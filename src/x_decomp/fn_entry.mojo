@@ -20,13 +20,18 @@ word and its DK_HAS_* / resident bits OR-ed into ints 0 and 1 by the route (the 
 gives the XDecomp kit kinds). The kit is made once per call and closed on every path (its device buffers return to the
 pool).
 
-THE OPERATION WORD: DECOMP_FN_OP_* below.
+THE OPERATION WORD: DECOMP_FN_OP_* below (lane w530-t13: 7 linalg.inv, 8 linalg.det, 9 linalg.slogdet on lu_factor's and
+solve's route; audit w530-t13a: 10 linalg.cond, whose inverse is linalg.inv's; their request: the section "linalg.inv,
+linalg.det, linalg.slogdet and linalg.cond" below).
 THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
             (lu_solve's b; sparse_encode's init: 0 when not given), 3 out0 (sparse_encode's code; the jl scalar's frame
             word), 4 lu_solve's a (the pair's float32 A as an array: THE PAIR AS ARRAYS in `_lu_solve`; 0 when not
             given), 5 the x_decomp table entry (the address of a
-            `NativeDescriptorCall`)
+            `NativeDescriptorCall`), 6 the column's linalg table (gemm's `linalg_native_v1`, the route's second
+            companion, audit w530-t13a: linalg.inv(assume_a='pos') factors and solves on the Cholesky estimator's
+            body there, LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE, as linalg.cho_factor and cho_solve do; linalg.cond
+            reads the svdvals body there, LIN_OP_SVDVALS)
   ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
             2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
             8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1),
@@ -73,17 +78,28 @@ words (the doors allocate the same Arrays). No state, no global: a second binary
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_call
 from core.result_store import (
     ResultArray, result_mint, result_at, result_field, result_hold_device, result_device, result_release,
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
 from x_decomp.descriptor_schema import XD_DEV_FREE
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
-from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
+from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS, DK_ABS, DK_LOGS
+# lane w530-t13: linalg.inv / det / slogdet (the pinned float64 product, the host split of a data move)
+from checks.numerics import identical_mul64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+# audit w530-t13a: linalg.inv(assume_a='pos') on the Cholesky estimator's factor and solve (the linalg table at address
+# 6), and linalg.cond on linalg.norm's matrix norms and the svdvals body
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
+from x_decomp.matrix_norm_run import (
+    NORM_ORD_NONE, NORM_ORD_NUMBER, norm_reduce_into, norm_svd_values, matrix_ord_ok, matrix_norms,
+)
+from x_decomp.norm_cell import NORM_MAXABS
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
     ld_lu_solve_run, ld_lstsq_run,
@@ -99,9 +115,15 @@ comptime DECOMP_FN_OP_LSTSQ = 3
 comptime DECOMP_FN_OP_RANDOMIZED_SVD = 4
 comptime DECOMP_FN_OP_SPARSE_ENCODE = 5
 comptime DECOMP_FN_OP_JL_MIN_DIM = 6
-comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim"
-comptime DECOMP_FN_OPERATION_COUNT = 7
-comptime DECOMP_FN_ADDRESSES = 6
+# lane w530-t13 (2026-12-20): linalg.inv, linalg.det, linalg.slogdet on lu_factor's and solve's route
+comptime DECOMP_FN_OP_INV = 7
+comptime DECOMP_FN_OP_DET = 8
+comptime DECOMP_FN_OP_SLOGDET = 9
+# audit w530-t13a: numpy's cond, moved here from the linalg table (its op 40) so its inverse is linalg.inv's route
+comptime DECOMP_FN_OP_COND = 10
+comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond"
+comptime DECOMP_FN_OPERATION_COUNT = 11
+comptime DECOMP_FN_ADDRESSES = 7
 comptime DECOMP_FN_INTS = 24
 comptime DECOMP_FN_FLOATS = 2
 
@@ -130,6 +152,7 @@ comptime _A_IN2 = 2
 comptime _A_OUT0 = 3
 comptime _A_PAIR_A = 4  # lu_solve's a: the pair's float32 A given as an array (THE PAIR AS ARRAYS, `_lu_solve`)
 comptime _A_TABLE = 5
+comptime _A_LIN = 6  # the column's linalg table (audit w530-t13a: linalg.inv 'pos', linalg.cond)
 comptime _I_WORD = 0
 comptime _I_KIT = 1
 comptime _I_R0 = 2
@@ -151,6 +174,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 def _kit(a: _IntP, q: _IntP) raises -> DKit:
@@ -260,6 +284,32 @@ def _singular_notice(mut fields: List[ResultArray], singular: Int):
     result_notices_append(fields, texts, categories)
 
 
+def _lu_words(
+    mut kit: DKit, a_at: Int, n: Int, lu_at: Int, piv_at: Int, mut buffers: Tuple[Int, Int, Int]
+) raises -> Tuple[Int, Bool, Int]:
+    """lu_factor's factor (lane w530-t13: moved out of `_lu_factor`, the ONE route lu_factor, linalg.det and
+    linalg.slogdet take): the resident route (LU_FAST_RESIDENT with LU_QFIX, or IDN_LU_RESIDENT_PAIR) factors on
+    the device into `buffers` (on the kit's ledger: a caller that keeps them takes them off it) and brings LU and piv
+    down; else the kit's factor. The n x n float32 LU into lu_at and the int32 pivots into piv_at. Returns (the first
+    exactly zero diagonal's 1-based number or 0, routed, the S_FLAGS word). Once per factor."""
+    var sf = kit.flags(DK_HAS_S_FLAGS)
+    var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
+    if routed:
+        var info = List[Float32](length=1, fill=Float32(0))
+        buffers = ld_device_buffers(kit, n)
+        var rc = ld_dev_lu_factor_run(kit, a_at, lu_at, piv_at, Int(info.unsafe_ptr()), buffers[0], buffers[1],
+                                      buffers[2], n)
+        if rc < 0:
+            raise Error("a: input must be finite; NaN/inf are unsupported")
+        return (Int(info[0]), True, sf)
+    var am = kit.borrow(a_at, n, n)
+    var factor = kit.lu(am)
+    kit.copy_out(factor[0], lu_at)
+    unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
+                  count=n)
+    return (factor[2], False, sf)
+
+
 def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
     """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497): the resident route (LU_FAST_RESIDENT /
     IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT keeps what Python's pair keeps
@@ -277,20 +327,14 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
         var piv_words = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
         var lu_at = Int(lu_words.unsafe_ptr())
         var piv_at = Int(piv_words.unsafe_ptr())
-        var singular = 0
         var pair = DECOMP_FN_PAIR_PLAIN
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var routed = ((sf & 4) != 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0) or (sf & 8) != 0
         var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
         var resident = False
-        if routed:
-            var info = List[Float32](length=1, fill=Float32(0))
-            buffers = ld_device_buffers(kit, n)
-            var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), buffers[0],
-                                          buffers[1], buffers[2], n)
-            if rc < 0:
-                raise Error("a: input must be finite; NaN/inf are unsupported")
-            singular = Int(info[0])
+        # the factor's route and words (`_lu_words`: lane w530-t13, the one route linalg.det and slogdet take too)
+        var route = _lu_words(kit, a[_A_IN0], n, lu_at, piv_at, buffers)
+        var singular = route[0]
+        var sf = route[2]
+        if route[1]:
             if singular == 0:
                 # Python: `_lu_pair(..., dev)`; a singular factor is a plain tuple. The device factor is held (below);
                 # the public pair is what the resident solve computes: it refines only under LU_FAST_RESIDENT (S_FLAGS
@@ -299,12 +343,6 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
                 if (sf & 4) != 0:
                     pair = DECOMP_FN_PAIR_QFIX
         else:
-            var am = kit.borrow(a[_A_IN0], n, n)
-            var factor = kit.lu(am)
-            singular = factor[2]
-            kit.copy_out(factor[0], lu_at)
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
-                          count=n)
             if singular == 0 and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0:
                 pair = DECOMP_FN_PAIR_QFIX  # Python: `_lu_pair(lu, piv, <this call's float32 A>, None)`
         var fields = List[ResultArray]()
@@ -492,10 +530,64 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         kit.close()
 
 
+def _solve_into(
+    mut kit: DKit, a_at: Int, n: Int, m: Int, b_at: Int, b: _Rhs, mut fields: List[ResultArray]
+) raises:
+    """`solve_call`'s sequence (bindings/linalg_decomp_native_pack.mojo:197-340; lane w530-t13: moved out of `_solve`
+    so linalg.inv solves the identity through the same body): gesv (IDN_FLAGS bit 2), else lu_factor's route
+    (`_lu_words`) and, on a regular device factor where the image routes it, its device solve; else the kit's solve
+    with LU_QFIX's refinement. Appends "x" (b's shape) and "singular" (and the singular matrix's notice)."""
+    if (kit.flags(DK_HAS_IDN_FLAGS) & 2) != 0:
+        var am = kit.borrow(a_at, n, m)
+        _square(n, m)
+        var bm = _rhs(kit, b_at, b)
+        if kit.nrows(bm) != n:
+            raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+        var solved = ld_gesv_run(kit, am, bm)
+        fields.append(_field(kit, solved[0], String("x"), b.vec))
+        fields.append(_int_field(String("singular"), solved[1]))
+        _singular_notice(fields, solved[1])  # lane owed-py
+        return
+    _square(n, m)
+    # the factor's words in this call's own host stores (the door publishes them into Arrays and borrows those)
+    var lu_words = List[Float32](length=n * n, fill=Float32(0))
+    var piv_words = List[Int32](length=n, fill=Int32(0))
+    var lu_at = Int(lu_words.unsafe_ptr())
+    var piv_at = Int(piv_words.unsafe_ptr())
+    var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+    var route = _lu_words(kit, a_at, n, lu_at, piv_at, buffers)
+    var singular = route[0]
+    var sf = route[2]
+    var qf = kit.flags(DK_HAS_QFIX_FLAGS)  # read once per kit (cached by the kit)
+    if route[1] and singular == 0 and (sf & 12) != 0:
+        # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's held device factor
+        # runs too)
+        fields.append(_resident_x(kit, b_at, b, n, buffers[0], buffers[1], buffers[2], (sf & 4) != 0))
+        fields.append(_int_field(String("singular"), singular))
+        _ = len(lu_words)
+        _ = len(piv_words)
+        return  # (resident: a regular factor only, no notice)
+    var qfix_a = -1
+    if not route[1] and singular == 0 and (qf & 4) != 0:
+        qfix_a = kit.borrow(a_at, n, n)  # the factored A's words, a view (the kit's factor read the same words)
+    var l = kit.borrow(lu_at, n, n)
+    if not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
+        raise Error("piv must hold one row index in [0, n) per row")
+    var bm = _rhs(kit, b_at, b)
+    if kit.nrows(bm) != n:
+        raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
+    var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
+    var x = ld_lu_solve_run(kit, l, piv_at, bm, 0, qfix_a if refine else -1)
+    fields.append(_field(kit, x, String("x"), b.vec))
+    fields.append(_int_field(String("singular"), singular))
+    _singular_notice(fields, singular)  # lane owed-py
+    _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
+    _ = len(piv_words)
+
+
 def _solve(a: _IntP, q: _IntP) raises -> Int:
-    """`solve_call` (bindings/linalg_decomp_native_pack.mojo:197-340): gesv (IDN_FLAGS bit 2), else the resident LU
-    pair route (its device solve when the factor is regular), else the kit's factor; then the kit's solve with
-    LU_QFIX's refinement. The singular diagonal number Python warns with is the RESULT's field "singular"."""
+    """`solve_call`: `_solve_into` on a and b. The singular diagonal number Python warns with is the RESULT's field
+    "singular"."""
     var n = q[_I_R0]
     var m = q[_I_C0]
     _nonempty("a", n, m)
@@ -503,74 +595,7 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     var kit = _kit(a, q)
     try:
         var fields = List[ResultArray]()
-        if (kit.flags(DK_HAS_IDN_FLAGS) & 2) != 0:
-            var am = kit.borrow(a[_A_IN0], n, m)
-            _square(n, m)
-            var bm = _rhs(kit, a[_A_IN1], b)
-            if kit.nrows(bm) != n:
-                raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
-            var solved = ld_gesv_run(kit, am, bm)
-            fields.append(_field(kit, solved[0], String("x"), b.vec))
-            fields.append(_int_field(String("singular"), solved[1]))
-            _singular_notice(fields, solved[1])  # lane owed-py
-            return result_mint(-1, fields^)
-        var sf = kit.flags(DK_HAS_S_FLAGS)
-        var qf = kit.flags(DK_HAS_QFIX_FLAGS)
-        _square(n, m)
-        # the factor's words in this call's own host stores (the door publishes them into Arrays and borrows those)
-        var lu_words = List[Float32](length=n * n, fill=Float32(0))
-        var piv_words = List[Int32](length=n, fill=Int32(0))
-        var lu_at = Int(lu_words.unsafe_ptr())
-        var piv_at = Int(piv_words.unsafe_ptr())
-        var singular = 0
-        var qfix_a = -1
-        var resident = False
-        var da = -1
-        var dlu = -1
-        var dp = -1
-        if ((sf & 4) != 0 and (qf & 4) != 0) or (sf & 8) != 0:
-            # `_lu_factor_resident`: A up once, the factor on the device, LU and piv down
-            var info = List[Float32](length=1, fill=Float32(0))
-            var buffers = ld_device_buffers(kit, n)
-            da = buffers[0]
-            dlu = buffers[1]
-            dp = buffers[2]
-            var rc = ld_dev_lu_factor_run(kit, a[_A_IN0], lu_at, piv_at, Int(info.unsafe_ptr()), da, dlu, dp, n)
-            if rc < 0:
-                raise Error("a: input must be finite; NaN/inf are unsupported")
-            singular = Int(info[0])
-            if singular == 0:
-                resident = True
-        else:
-            var am = kit.borrow(a[_A_IN0], n, n)
-            var factor = kit.lu(am)
-            singular = factor[2]
-            kit.copy_out(factor[0], lu_at)
-            unsafe_memcpy(dest=_I32P(unsafe_from_address=piv_at), src=_I32P(unsafe_from_address=kit.iaddr(factor[1])),
-                          count=n)
-            if singular == 0 and (qf & 4) != 0:
-                qfix_a = am
-        if resident and (sf & 12) != 0:
-            # `_resident_solve`: B up, the solve on the device factor, X down (the one body lu_solve's held device factor
-            # runs too)
-            fields.append(_resident_x(kit, a[_A_IN1], b, n, da, dlu, dp, (sf & 4) != 0))
-            fields.append(_int_field(String("singular"), singular))
-            _ = len(lu_words)
-            _ = len(piv_words)
-            return result_mint(-1, fields^)  # (resident: a regular factor only, no notice)
-        var l = kit.borrow(lu_at, n, n)
-        if not decomp_piv_valid(_I32P(unsafe_from_address=piv_at), n):
-            raise Error("piv must hold one row index in [0, n) per row")
-        var bm = _rhs(kit, a[_A_IN1], b)
-        if kit.nrows(bm) != n:
-            raise Error("b has " + String(kit.nrows(bm)) + " rows, the factorization has " + String(n))
-        var refine = qfix_a >= 0 and kit.nrows(qfix_a) == n and kit.ncols(qfix_a) == n and (qf & 4) != 0
-        var x = ld_lu_solve_run(kit, l, piv_at, bm, 0, qfix_a if refine else -1)
-        fields.append(_field(kit, x, String("x"), b.vec))
-        fields.append(_int_field(String("singular"), singular))
-        _singular_notice(fields, singular)  # lane owed-py
-        _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
-        _ = len(piv_words)
+        _solve_into(kit, a[_A_IN0], n, m, a[_A_IN1], b, fields)
         return result_mint(-1, fields^)
     finally:
         kit.close()
@@ -726,6 +751,452 @@ def _jl_min_dim(a: _IntP, f: _F64P) raises -> Int:
     return 0
 
 
+# ---- linalg.inv, linalg.det and linalg.slogdet (lane w530-t13, 2026-12-20; w522-expose-result.md task T13): SciPy's
+# inv and det and numpy's slogdet on THE LU BODY: lu_factor's route (`_lu_words`) for the factor whose diagonal gives
+# the determinant, and solve's sequence (`_solve_into`) on the identity for the inverse, so every column and every
+# build mode computes them exactly as linalg.lu_factor and linalg.solve do. Stacks (..., M, M) are taken matrix by
+# matrix (a driver loop; each factor is parallel inside its table). audit w530-t13a: numpy's cond is here too (moved
+# from the linalg table), so its inverse is `_inverse_into`, linalg.inv's own; its norms and singular values are
+# x_decomp/matrix_norm_run.mojo's, linalg.norm's own, over this column's x_decomp table (address 5) and linalg table
+# (address 6); inv's assume_a='pos' takes the Cholesky estimator's factor and solve from that linalg table.
+#
+# THE REQUESTS: input a at address 0 (any rank: its rank at int 8, its extents at ints 9 ..); inv: ints 17
+# check_finite, 18 assume_a (_ASSUME_*), 19 lower; det: int 17 check_finite; slogdet: none; cond: int 17 p's form
+# (x_decomp/matrix_norm_run.mojo NORM_ORD_*: 0 None, 1 a number in float 0, 2 'fro', 3 'nuc', 4 'f'), float 0 p.
+
+comptime _ASSUME_NONE = 0
+comptime _ASSUME_GENERAL = 1
+comptime _ASSUME_DIAGONAL = 2
+comptime _ASSUME_UPPER = 3
+comptime _ASSUME_LOWER = 4
+comptime _ASSUME_POS = 5
+comptime _ASSUME_SYM = 6
+comptime _ASSUME_HER = 7
+#: the floor of the log-determinant's logs: x_decomp/decomp_owner_kit.mojo `kit_logdet`'s (FLT_MIN); a factor whose
+#: diagonal holds an exact zero never reaches it (slogdet answers sign 0 and -inf first)
+comptime _LOGDET_FLOOR = 1.1754943508222875e-38
+
+
+def _a_shape(q: _IntP) -> List[Int]:
+    """Input a's shape (its rank_pack / extents_pack words, ints 8 ..)."""
+    var rank = q[_I_B_RANK]
+    var shape = List[Int]()
+    for axis in range(rank):  # small-loop(a's axes: at most 8)
+        shape.append(q[_I_B_RANK + 1 + axis])
+    return shape^
+
+
+def _tuple_text(shape: List[Int]) -> String:
+    """A shape as Python prints the tuple: (2, 3), (4,), ()."""
+    var text = String("(")
+    for axis in range(len(shape)):  # small-loop(the axes)
+        if axis > 0:
+            text += ", "
+        text += String(shape[axis])
+    if len(shape) == 1:
+        text += ","
+    return text + ")"
+
+
+def _shaped(var name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
+    """A field of any rank (rank 0: a scalar; rank > 2 keeps every extent)."""
+    var rank = len(shape)
+    var rows = shape[0] if rank >= 1 else 1
+    var cols = 0
+    if rank >= 2:
+        cols = 1
+        for axis in range(1, rank):  # small-loop(the field's axes)
+            cols *= shape[axis]
+    var field = ResultArray(name^, dtype, rank, rows, cols, data^)
+    if rank > 2:
+        for axis in range(rank):  # small-loop(the field's axes)
+            field.shape.append(shape[axis])
+    return field^
+
+
+def _stack_items(shape: List[Int]) -> Int:
+    var items = 1
+    for axis in range(len(shape) - 2):  # small-loop(the stack's axes)
+        items *= shape[axis]
+    return items
+
+
+def _batch_shape(shape: List[Int]) -> List[Int]:
+    var out = List[Int]()
+    for axis in range(len(shape) - 2):  # small-loop(the stack's axes)
+        out.append(shape[axis])
+    return out^
+
+
+def _all_finite(address: Int, count: Int) -> Bool:
+    """One parallel scan of the count float32 words at address (true for none)."""
+    return count == 0 or host_all_finite_f32_strided(address, count * 4, 4, 1, count)
+
+
+def _structured(src: Int, dst: _F32P, n: Int, assume: Int, lower: Bool):
+    """SciPy's assume_a read of one matrix: 'diagonal' keeps the diagonal, 'upper triangular' / 'lower triangular'
+    that triangle, 'sym' / 'her' / 'pos' the symmetric matrix of the triangle `lower` names (the other entries are
+    never read). Data movement only, rows split across the host's cores; once per matrix."""
+    var s = _F32P(unsafe_from_address=src)
+    var tasks = host_predict_task_count_work(n, n * n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(t: Int) {imm s, imm dst, imm n, imm assume, imm lower, imm chunk}:
+        for i in range(t * chunk, min(n, (t + 1) * chunk)):  # parallel: this task's output rows
+            for j in range(n):
+                var v = Float32(0)
+                if assume == _ASSUME_DIAGONAL:
+                    v = s[i * n + i] if i == j else Float32(0)
+                elif assume == _ASSUME_UPPER:
+                    v = s[i * n + j] if j >= i else Float32(0)
+                elif assume == _ASSUME_LOWER:
+                    v = s[i * n + j] if j <= i else Float32(0)
+                elif lower:
+                    v = s[max(i, j) * n + min(i, j)]
+                else:
+                    v = s[min(i, j) * n + max(i, j)]
+                dst[i * n + j] = v
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
+def _inv(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.inv(a, overwrite_a=False, check_finite=True, *, assume_a=None, lower=False)` (scipy.linalg._basic.inv):
+    each matrix's inverse is linalg.solve of it and the identity (`_solve_into`: the same route, factor and solve);
+    assume_a reads only the part SciPy reads ('diagonal', a triangle, the symmetric matrix of the `lower` triangle;
+    None and 'general' the whole matrix). SciPy's order: finiteness, rank, square, empty, then the solves; a singular
+    matrix is refused with every singular slice named. Field ainv (a's shape)."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    var count = 1
+    for axis in range(nd):  # small-loop(a's axes)
+        count *= shape[axis]
+    var finite = _all_finite(a[_A_IN0], count)
+    if q[_I_P0] != 0 and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if nd < 2:
+        raise Error("ValueError: Expected at least ndim=2, got a1.ndim=" + String(nd))
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("ValueError: Expected square matrix, got a1.shape=" + _tuple_text(shape))
+    var assume = q[_I_P1]
+    var lower = q[_I_P2] != 0
+    var n = shape[nd - 1]
+    var cells = n * n
+    var items = _stack_items(shape)
+    var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    if count > 0 and not finite:
+        # check_finite=False with an infinity or NaN: the answer is NaN (the GPU route refuses what the host factor
+        # would carry, so neither runs: every column answers the same)
+        for i in range(count):  # small-loop(the answer's words: no factor ran)
+            out_at[i] = bitcast[DType.float32](UInt32(0x7FC00000))
+    elif count > 0:
+        var identity = _identity_words(n)
+        var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
+        var copy = List[Float32](length=cells if structured else 1, fill=Float32(0))
+        # 'pos' (audit w530-t13a: was refused): the Cholesky estimator's factor and solve, linalg.cho_factor's and
+        # cho_solve's body on the column's linalg table; its factor words and scalars once per call
+        var pos = assume == _ASSUME_POS
+        var factor = List[Float32](length=cells if pos else 1, fill=Float32(0))
+        var scalars = List[Float64](length=4, fill=Float64(0.0))
+        var singular_slices = String("")
+        for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
+            var src = a[_A_IN0] + item * cells * 4
+            if structured:
+                _structured(src, _F32P(unsafe_from_address=Int(copy.unsafe_ptr())), n, assume, lower)
+                src = Int(copy.unsafe_ptr())
+            if pos:
+                var info = _pos_inverse_into(a, src, n, Int(identity.unsafe_ptr()), Int(factor.unsafe_ptr()),
+                                             Int(scalars.unsafe_ptr()), out_at + item * cells)
+                if info != 0:
+                    # cho_factor's words (scipy.linalg.cholesky): the factor needs a positive-definite matrix
+                    raise Error("LinAlgError: " + String(info)
+                                + "-th leading minor of the array is not positive definite")
+                continue
+            if _inverse_into(a, q, src, n, Int(identity.unsafe_ptr()), out_at + item * cells) != 0:
+                if singular_slices.byte_length() > 0:
+                    singular_slices += ", "
+                singular_slices += String(item)
+        _ = len(identity)  # read through their addresses above
+        _ = len(copy)
+        _ = len(factor)
+        _ = len(scalars)
+        if singular_slices.byte_length() > 0:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("ainv"), MEMBER_F32, shape, out^))
+    return result_mint(-1, fields^)
+
+
+def _identity_words(n: Int) -> List[Float32]:
+    """The n x n identity (at least one word), the right-hand side linalg.inv and linalg.cond solve. Once per call."""
+    var identity = List[Float32](length=max(n * n, 1), fill=Float32(0))
+    for i in range(n):  # small-loop(the identity's diagonal: n words, once per call)
+        identity[i * n + i] = Float32(1)
+    return identity^
+
+
+def _inverse_into(a: _IntP, q: _IntP, src: Int, n: Int, identity_at: Int, dst: _F32P) raises -> Int:
+    """THE INVERSE of the n x n matrix at src into dst: linalg.solve's sequence on the identity (`_solve_into`: the
+    route, factor and solve, refinement and all, of this column and build), one kit closed on every path. Returns the
+    singular diagonal's number (0: regular). linalg.inv and linalg.cond both take it (audit w530-t13a: cond carried its
+    own XD_LU / XD_LU_SOLVE copy, which skipped the route's device factor and refinement). Once per matrix."""
+    var kit = _kit(a, q)
+    try:
+        var fields = List[ResultArray]()
+        _solve_into(kit, src, n, n, identity_at, _Rhs(False, n, n), fields)
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(dst)),
+                      src=_U8P(unsafe_from_address=Int(fields[0].data.unsafe_ptr())), count=n * n * 4)
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[1].data.unsafe_ptr()))[])
+    finally:
+        kit.close()
+
+
+def _lin_table(a: _IntP) raises -> EntryRef:
+    """The column's linalg table, the route's companion at address 6."""
+    if not a[_A_LIN]:
+        raise Error("RuntimeError: decomposition functions entry: no linalg table on this column")
+    return EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_LIN])[0], 0)
+
+
+def _pos_inverse_into(
+    a: _IntP, sym_at: Int, n: Int, identity_at: Int, factor_at: Int, scalars_at: Int, dst: _F32P
+) raises -> Int:
+    """linalg.inv(assume_a='pos') of the symmetric n x n matrix at sym_at (the `lower` triangle already mirrored by
+    `_structured`): the Cholesky estimator's factor with no ridge (LIN_OP_CHOL_FACTOR, linalg.cholesky's and
+    cho_factor's call: gemm/linalg_fn_entry.mojo `_cholesky_into`), then its solve of the identity
+    (LIN_OP_CHOL_SOLVE, linalg.cho_solve's call) into dst. The CPU column's host route, a GPU column's device route:
+    the table's. Returns the factor's info (0: positive definite; k: the k-th leading minor is not). Once per matrix;
+    finiteness was scanned by the caller when asked for, so neither table call scans again."""
+    var lin = _lin_table(a)
+    var no_ridge = Int(bitcast[DType.int64](Float64(0.0)))
+    var params: List[Int] = [n, no_ridge, 0]
+    var info = entry_ref_call(lin, LIN_OP_CHOL_FACTOR, [sym_at, factor_at, scalars_at], params, List[Float64]())
+    if info != 0:
+        return info
+    var solve_params: List[Int] = [n, n, 0, 0, 0, 0, 0]
+    _ = entry_ref_call(lin, LIN_OP_CHOL_SOLVE, [factor_at, identity_at, Int(dst)], solve_params, List[Float64]())
+    return 0
+
+
+def _factor_of(a: _IntP, q: _IntP, src: Int, n: Int, mut lu: List[Float32], mut piv: List[Int32]) raises -> Int:
+    """lu_factor's factor of the n x n matrix at src (`_lu_words`, the same route) into lu and piv; the first exactly
+    zero diagonal's number or 0. Its own kit, closed on every path (a resident factor's device buffers go back)."""
+    var kit = _kit(a, q)
+    try:
+        var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+        var route = _lu_words(kit, src, n, Int(lu.unsafe_ptr()), Int(piv.unsafe_ptr()), buffers)
+        return route[0]
+    finally:
+        kit.close()
+
+
+def _pivot_flips(piv: List[Int32], n: Int) -> Int:
+    """The number of row interchanges in lu_factor's pivots (piv[i] != i: row i swapped with a later row), whose
+    parity is the permutation's sign: the one count linalg.det and linalg.slogdet take."""
+    var flips = 0
+    for i in range(n):  # small-loop(the n pivots, once per matrix)
+        if Int(piv[i]) != i:
+            flips += 1
+    return flips
+
+
+def _det(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.det(a, overwrite_a=False, check_finite=True)` (scipy.linalg._basic.det): the product of the diagonal of
+    lu_factor's U (`_factor_of`), its sign flipped once per row interchange, taken in float64 with pinned products
+    (SciPy promotes the float32 determinant to float64; here the product itself is float64, so it cannot overflow
+    where SciPy's float32 one would). An empty matrix's determinant is 1, a 1 x 1 matrix's is its entry. Field det
+    (float64: a scalar, or the stack's extents)."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    var count = 1
+    for axis in range(nd):  # small-loop(a's axes)
+        count *= shape[axis]
+    var finite = _all_finite(a[_A_IN0], count)
+    if q[_I_P0] != 0 and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if nd < 2:
+        raise Error("ValueError: The input array must be at least two-dimensional.")
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("ValueError: Last 2 dimensions of the array must be square but received shape "
+                    + _tuple_text(shape) + ".")
+    var n = shape[nd - 1]
+    var items = _stack_items(shape)
+    var out = List[UInt8](unsafe_uninit_length=max(items * 8, 8))
+    var out_at = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var cells = n * n
+    var lu = List[Float32](length=max(cells, 1), fill=Float32(0))
+    var piv = List[Int32](length=max(n, 1), fill=Int32(0))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        var src = a[_A_IN0] + item * cells * 4
+        if n == 0:
+            out_at[item] = 1.0
+        elif not finite:
+            out_at[item] = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+        elif n == 1:
+            out_at[item] = Float64(_F32P(unsafe_from_address=src)[0])
+        else:
+            _ = _factor_of(a, q, src, n, lu, piv)
+            var product = Float64(1)
+            for i in range(n):  # small-loop(U's diagonal, n words, once per matrix)
+                product = identical_mul64(product, Float64(lu[i * n + i]))
+            out_at[item] = -product if (_pivot_flips(piv, n) & 1) != 0 else product
+    _ = len(lu)  # written by the factor through its address, read above
+    _ = len(piv)
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("det"), MEMBER_F64, _batch_shape(shape), out^))
+    return result_mint(-1, fields^)
+
+
+def _slogdet(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.slogdet(a)` (numpy.linalg.slogdet; SciPy has none): (sign, logabsdet) of each matrix from lu_factor's
+    factor (`_factor_of`): an exactly zero diagonal gives (0, -inf); else sign is the product of the diagonal's signs,
+    flipped once per row interchange, and logabsdet the sum of log |u_ii| through the x_decomp elementwise cells and
+    the kit's total (the strided diagonal, OP_ABS, OP_LOGS, rows then sums: x_decomp/decomp_owner_kit.mojo
+    `kit_logdet`'s sequence, one body). float32 (numpy's float32 answer for float32 input). An empty matrix gives
+    (1, 0); a matrix holding an infinity or NaN gives (NaN, NaN). Fields sign and logabsdet (a scalar each, or the
+    stack's extents)."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("LinAlgError: " + String(nd) + "-dimensional array given. Array must be at least two-dimensional")
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+    var count = 1
+    for axis in range(nd):  # small-loop(a's axes)
+        count *= shape[axis]
+    var finite = _all_finite(a[_A_IN0], count)
+    var n = shape[nd - 1]
+    var items = _stack_items(shape)
+    var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var logs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var sign_at = _F32P(unsafe_from_address=Int(signs.unsafe_ptr()))
+    var log_at = _F32P(unsafe_from_address=Int(logs.unsafe_ptr()))
+    var cells = n * n
+    var lu = List[Float32](length=max(cells, 1), fill=Float32(0))
+    var piv = List[Int32](length=max(n, 1), fill=Int32(0))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        if n == 0:
+            sign_at[item] = Float32(1)
+            log_at[item] = Float32(0)
+            continue
+        if not finite:
+            sign_at[item] = bitcast[DType.float32](UInt32(0x7FC00000))
+            log_at[item] = bitcast[DType.float32](UInt32(0x7FC00000))
+            continue
+        var singular = _factor_of(a, q, a[_A_IN0] + item * cells * 4, n, lu, piv)
+        if singular != 0:
+            sign_at[item] = Float32(0)
+            log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
+            continue
+        var negative = _pivot_flips(piv, n)
+        for i in range(n):  # small-loop(U's diagonal signs, n words, once per matrix)
+            if lu[i * n + i] < Float32(0):
+                negative += 1
+        sign_at[item] = Float32(-1) if (negative & 1) != 0 else Float32(1)
+        var kit = _kit(a, q)
+        try:
+            var held = kit.borrow(Int(lu.unsafe_ptr()), n, n)
+            var diagonal = kit.strided(held, n, n + 1, 0)
+            var absolute = kit.ew(DK_ABS, diagonal)
+            var logged = kit.ew(DK_LOGS, absolute, scalar=_LOGDET_FLOOR)
+            var rows_summed = kit.rowsum(logged)
+            var total = kit.colsum(rows_summed)
+            log_at[item] = Float32(kit.word(total))
+        finally:
+            kit.close()
+    _ = len(lu)  # read and written through their addresses above
+    _ = len(piv)
+    var batch = _batch_shape(shape)
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
+    fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
+    return result_mint(-1, fields^)
+
+
+def _cond(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`linalg.cond(x, p=None)` (numpy.linalg.cond; SciPy has none; audit w530-t13a: moved here from the linalg table
+    so the inverse is linalg.inv's). numpy's order: an empty matrix refused, then (p None, 2, -2) the ratio of the
+    largest and smallest singular value (the svdvals body, numpy's svd(compute_uv=False)), or (any other p) a square
+    stack, the order checked, then norm(x, p) * norm(inv(x), p) per matrix: the inverse `_inverse_into` (linalg.inv's
+    route on the identity), both norms x_decomp/matrix_norm_run.mojo `matrix_norms` (linalg.norm's). A matrix whose
+    inverse does not exist (singular, or holding an infinity or NaN, which no column factors) gives NaN, and a NaN
+    result is inf unless the matrix holds a NaN (numpy's rule). The field `cond` (float32: a scalar, or the stack's
+    extents). The quotient and the product are single float32 operations on the host, the same on every column."""
+    var shape = _a_shape(q)
+    var nd = len(shape)
+    var count = 1
+    for axis in range(nd):  # small-loop(x's axes)
+        count *= shape[axis]
+    var last2 = 1
+    for axis in range(max(nd - 2, 0), nd):  # small-loop(the last two axes)
+        last2 *= shape[axis]
+    if count == 0 and last2 == 0:
+        raise Error("LinAlgError: cond is not defined on empty arrays")
+    if nd < 2:
+        raise Error("LinAlgError: " + String(nd) + "-dimensional array given. Array must be at least two-dimensional")
+    var m = shape[nd - 2]
+    var n = shape[nd - 1]
+    var p_form = q[_I_P0]
+    var pv = f[0]
+    var by_svd = p_form == NORM_ORD_NONE or (p_form == NORM_ORD_NUMBER and (pv == 2.0 or pv == -2.0))
+    if not by_svd:
+        if m != n:
+            raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+        if not matrix_ord_ok(p_form, pv):
+            raise Error("ValueError: Invalid norm order for matrices.")
+    if not a[_A_TABLE]:
+        raise Error("RuntimeError: decomposition functions entry: no x_decomp table on this column")
+    var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0],
+                      q[_I_WORD])
+    var lin = _lin_table(a)
+    var items = _stack_items(shape)
+    var cells = m * n
+    var k = min(m, n)
+    var smallest_first = p_form == NORM_ORD_NUMBER and pv == -2.0
+    var out = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    # the inverse's identity and words, the two norms and the NaN test's maximum: once per call
+    var identity = _identity_words(0 if by_svd else n)
+    var inverse = List[Float32](length=1 if by_svd else max(cells, 1), fill=Float32(0))
+    var inverse_at = _F32P(unsafe_from_address=Int(inverse.unsafe_ptr()))
+    var norms = List[Float32](length=2, fill=Float32(0))
+    var norms_at = _F32P(unsafe_from_address=Int(norms.unsafe_ptr()))
+    var largest = List[Float32](length=1, fill=Float32(0))
+    var largest_at = _F32P(unsafe_from_address=Int(largest.unsafe_ptr()))
+    var nan32 = bitcast[DType.float32](UInt32(0x7FC00000))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        var x = a[_A_IN0] + item * cells * 4
+        var r = Float32(0)
+        if by_svd:
+            var values = norm_svd_values(lin, x, m, n, List[Float32](length=k, fill=Float32(0)))
+            r = values[k - 1] / values[0] if smallest_first else values[0] / values[k - 1]
+        elif not _all_finite(x, cells):
+            r = nan32  # numpy's inverse of such a matrix is NaN; no column factors it
+        elif _inverse_into(a, q, x, n, Int(identity.unsafe_ptr()), inverse_at) != 0:
+            r = nan32  # numpy's inv of a singular matrix (errors ignored): NaN
+        else:
+            matrix_norms(xd, lin, x, 1, n, n, p_form, pv, norms_at)
+            matrix_norms(xd, lin, Int(inverse.unsafe_ptr()), 1, n, n, p_form, pv, norms_at + 1)
+            r = norms[0] * norms[1]
+        if not (r == r):
+            # numpy: a NaN becomes inf unless the matrix holds a NaN (the NaN-sticky maximum of |x| finds one)
+            norm_reduce_into(xd, x, largest_at, 1, cells, 1, NORM_MAXABS, Float32(0))
+            if largest[0] == largest[0]:
+                r = bitcast[DType.float32](UInt32(0x7F800000))
+        out_at[item] = r
+    _ = len(identity)  # read and written through their addresses above (AGENTS.md part 6)
+    _ = len(inverse)
+    _ = len(norms)
+    _ = len(largest)
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("cond"), MEMBER_F32, _batch_shape(shape), out^))
+    return result_mint(-1, fields^)
+
+
 def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -750,6 +1221,14 @@ def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _sparse_encode(a, q, f)
         elif operation == DECOMP_FN_OP_JL_MIN_DIM:
             word = _jl_min_dim(a, f)
+        elif operation == DECOMP_FN_OP_INV:
+            word = _inv(a, q)
+        elif operation == DECOMP_FN_OP_DET:
+            word = _det(a, q)
+        elif operation == DECOMP_FN_OP_SLOGDET:
+            word = _slogdet(a, q)
+        elif operation == DECOMP_FN_OP_COND:
+            word = _cond(a, q, f)
         else:
             raise Error("RuntimeError: unknown decomposition function operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word

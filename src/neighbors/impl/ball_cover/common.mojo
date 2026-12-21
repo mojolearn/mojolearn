@@ -72,13 +72,11 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_L2_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
-    l1_core,
-    linf_core,
-    lp_unexp_core,
-    lp_unexp_epilog,
     metric_value_name,
 )
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
+# the steps from the one distance body itself (lane w530-t4: no re-export through distance_ops.mojo)
+from neighbors.impl.distance.detail.distance_cells import l1_core, linf_core, lp_unexp_core, lp_unexp_epilog
 
 
 # `std::numeric_limits<value_idx>::max()` is what `registers.cuh:498,536`

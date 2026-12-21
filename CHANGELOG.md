@@ -56,6 +56,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   silhouette and trustworthiness scores
   compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
   with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
+  bits, on every device together.
+- **Pairwise kernels and paired distances as functions.** scikit-learn's `metrics.pairwise_kernels` and
+  `metrics.pairwise.linear_kernel`, `polynomial_kernel`, `sigmoid_kernel`, `rbf_kernel`, `laplacian_kernel`,
+  `cosine_similarity`, `chi2_kernel`, `additive_chi2_kernel`, and `paired_distances`, `paired_euclidean_distances`,
+  `paired_manhattan_distances`, `paired_cosine_distances`, with scikit-learn's names, defaults and arguments
+  (`gamma`, `degree` as any real of at least 1, `coef0`, `filter_params`), on the CPU and every GPU, with the same
+  bits on each ([Distances](docs-site/user_guide/distances.md)).
+- **One kernel computation everywhere.** These functions and the kernel matrices of SVC, SVR, OneClassSVM,
+  KernelRidge, Nystroem, KernelPCA, the sparse variational Gaussian process, the Gaussian processes' RBF kernel and
+  the spectral embedding's RBF affinity compute each kernel with the same code. KernelRidge and Nystroem with the
+  cosine kernel change in their last bits (the cosine is now the inner product over the two norms, as the cosine
+  distances compute it, where the rows were normalized first), on every device together. SpectralClustering refuses a
+  negative or NaN `gamma` in scikit-learn's words, as SpectralEmbedding already did.
+
 ### Special functions
 
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
@@ -70,6 +84,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   change in the last bits, on every device together; npde's t and chi-square tests no longer switch to a normal
   approximation above 100 degrees of freedom, and `gammaln` and `digamma` of a negative non-integer give SciPy's
   values where the float32 log-gamma gave NaN.
+- **`special.zeta` and `special.polygamma`.** SciPy's `zeta(x, q=None, out=None)` (the Riemann zeta function, or the
+  Hurwitz zeta function with `q`) and `polygamma(n, x)`, float32 and float64, on the CPU and every GPU, the same bits
+  on each, with SciPy's limits (+inf at the poles, NaN for a fractional or negative order). They share one summation
+  with the gradient of `digamma` in the autograd sessions, whose float32 trigamma now also has values below 0 (it
+  gave NaN there) and changes in its last bits. The float32 `gammaln` and `digamma` between -1/2 and 0 now take the
+  fraction of their reflection exactly and change there.
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
   `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
@@ -98,6 +118,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   multiply-add. The solves that rounded the product first (ridge, Bayesian ridge and quantile regression, the
   nonlinear mixed-effects models, Cox and AFT survival models, pharmacometrics and optimization) change in their last
   bits, on every device together.
+- **Inverses, determinants, norms and more.** `linalg.inv`, `linalg.pinv`, `linalg.det`, `linalg.norm`,
+  `linalg.polar` and `linalg.orthogonal_procrustes` take SciPy's arguments, and `linalg.slogdet` and `linalg.cond`
+  NumPy's (SciPy has neither). They give the same bits on the CPU and on every GPU: `inv`, `det` and `slogdet` run
+  `lu_factor`'s factorization and `solve`'s solve, `pinv`, `polar` and `orthogonal_procrustes` run `svd`'s
+  factorization, and the norms take their sums in one fixed order. `inv`, `pinv`, `det`, `slogdet`, `cond`, `polar`
+  and `orthogonal_procrustes` take stacks of matrices. `inv(a, assume_a='pos')` factors by Cholesky, as
+  `cho_factor` does, and `cond` takes `inv`'s inverse.
+- **One sign rule for `svd` and `qr`.** `svd` signs each column of U so that its largest entry is positive, with Vh's
+  rows following; `qr` makes R's diagonal non-negative. The rule is the same on every route and every device, so
+  some factors change sign. `qr`'s default mode is now NumPy's, `'reduced'` (it was `'r'`).
+- **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are
+  unchanged except where a cutoff falls among subnormal numbers.
 
 ### Several GPUs
 
@@ -137,6 +169,41 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
   (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
   in words, after SciPy's own checks of them.
+
+### Signals and integrals
+
+- **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
+  convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
+  `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the
+  detrend `welch`, `periodogram`, `csd`, `spectrogram`, `stft` and the multitaper spectra already ran; their segments'
+  sums now take the same fixed order of runs of 1024 samples, so their bits change for segments longer than that, on
+  every device together, and a one-sample segment's linear trend is the sample itself (its detrended value 0, as
+  SciPy's least squares gives) where it was NaN. `convolve` and `correlate` take float, integer and bool arrays (SciPy's
+  `auto` choice for floats and for two bools; an integer input always goes `direct`, the exact answer SciPy's
+  integer rule is after) and refuse complex ones.
+- **`signal.zpk2tf`, `signal.zpk2sos`, `signal.sos2tf`**: the conversions between zeros and poles, transfer functions
+  and second-order sections, in float64; `zpk2sos` takes SciPy's `pairing` (`nearest`, `keep_odd`, `minimal`) and
+  `analog`.
+- **`integrate.trapezoid`, `integrate.cumulative_trapezoid`, `integrate.simpson`** for sampled data along any axis,
+  in float64, every sum compensated and in one fixed order on every device. `metrics.auc`, the uplift curves' areas
+  and the integrated Brier score run the same trapezoid; the integrated Brier score's terms now halve after the
+  product, as the others do, so its bits can change in the last place where a product underflows.
+- **`quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile` and `nanmedian`** for plain arrays, with
+  numpy's names and parameters (`q` as a number or an array, `axis` as an int or a tuple, `keepdims`, and all thirteen
+  `method` names), on the CPU and every GPU. They use the same interpolation and median the QuantileTransformer,
+  RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
+  the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
+  float32; `out` and `weights` are refused by name.
+- **`cumsum` and `cumprod`** for plain float32 arrays, with numpy's names and parameters (`axis`, `dtype` None or
+  float32), on the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order
+  on every device. The running sum adds blocks of 64 values left to right, then the earlier blocks' total: up to 64
+  values along the axis that is numpy's order, and past 64 values the results can differ from numpy's in the last
+  bits. The running product is formed in doubling steps, so from three values it can differ from numpy's in the last
+  bits. An integer or float64 array is refused, because numpy's exact integer and float64 running sums are not built.
+- R: the top-level `quantile`, `median`, `cumsum` and `cumprod` are `quantile_()`, `median_()`, `cumsum_()` and
+  `cumprod_()`, so that attaching the package masks none of R's own functions; `percentile()` is the new plain-array
+  function, and the survival estimators' `percentile` method is now called with `percentile_method()` (was
+  `percentile()`).
 
 ### Hierarchical clustering
 

@@ -1,0 +1,12 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -827,7 +827,7 @@ def sd_zeta_riemann(x: D64) -> D64:
+     if not negative:
+         return dcanon(z)
+     var lg = dsub(dlgamma(s), dmul(s, _LOG_2PI))
+-    var f = dmul(dmul(D64_TWO, dsinpi(h)), z)
++    var f = dmul(dsinpi(h), z)  # SABOTAGE special-zeta-riemann-reflection: the functional equation's factor 2 dropped
+     if dgt(lg, _ZETA_EXP_SPLIT):
+         var e = dexp(dmul(D64_HALF, lg))
+         return dcanon(dmul(dmul(f, e), e))

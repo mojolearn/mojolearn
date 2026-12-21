@@ -20,6 +20,10 @@ every algorithm that needs one of these functions call THESE bodies:
                           series), the reflection formula below 0, +inf at the poles (SciPy's `gammaln`)
   sd_digamma              psi(x): the recurrence to x >= 10 and the asymptotic series to x^-14, the reflection
                           formula below 0; -inf at +0, NaN at the negative integers (SciPy's `psi`)
+  sd_zeta, sd_zeta_riemann, sd_polygamma
+                          the Hurwitz zeta zeta(x, q), the Riemann zeta zeta(x) and polygamma psi^(n)(x) = (-1)^(n+1)
+                          n! zeta(n + 1, x) (SciPy's `zeta` and `polygamma`; lane w530-t19): one Euler-Maclaurin
+                          body, `_zd_hurwitz_pos` (its own section below)
   (the regularized incomplete gamma and beta, their complements and inverses: core/tails_d64.mojo, the distribution
    tails' one body, lane w530-t2; it reads `dlgamma`, `sd_gammaln`, `sd_log1p_core` and `sd_ndtr` from here)
   sd_log1p, sd_expm1      Goldberg's log(1 + x) and Kahan's exp(x) - 1 (core/tails64.mojo `log1p64` / `expm1_64`);
@@ -36,7 +40,7 @@ for a float32 caller (core/tails_d64.mojo's `d_*_f32` use it). A NaN result is t
 
 WHICH ARE PUBLIC HERE (lane w530-t1a, 2026-12-20). The `special` functions of core/schema/functions/special.json are
 erf, erfc, ndtr, ndtri, gammaln, digamma / psi, expit, logit, log_expit, log1p, expm1, xlogy, xlog1py, entr, rel_entr,
-softplus and i0. The incomplete gamma and beta functions and their inverses (`special.gammainc`, `gammaincc`,
+softplus, i0, zeta and polygamma. The incomplete gamma and beta functions and their inverses (`special.gammainc`, `gammaincc`,
 `betainc`, `betaincinv` and the distribution tails) are core/tails_d64.mojo's one body (core/schema/functions/
 special_tails.json); no copy of them is kept here.
 
@@ -50,7 +54,8 @@ from std.memory import bitcast
 from checks.numerics import ftz
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfloor, dfrom_int, dfrom_f32, dto_f32, dcanon,
+    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
+    dcanon,
 )
 from core.d64_math import D64_PI, dlgamma, dsinpi, dcospi, dbessel_i0
 
@@ -497,6 +502,359 @@ def sd_digamma(x: D64) -> D64:
         return D64_NAN
     var cot = ddiv(dcospi(x), dsinpi(x))
     return dsub(_psi_pos(dsub(D64_ONE, x)), dmul(D64_PI, cot))
+
+
+# ---------------------------------------------------------------- the Hurwitz and Riemann zeta functions, polygamma
+# THE ONE FLOAT64 ZETA OF THE PRODUCT (lane w530-t19, 2026-12-22; task T19 of the expose list). The public
+# `special.zeta(x, q=None)` and `special.polygamma(n, x)` of a float64 call compute here; polygamma of order 0 is
+# `sd_digamma` above (SciPy's own definition, `where(n == 0, psi(x), ...)`), every other order is
+# (-1)^(n+1) n! zeta(n + 1, x), SciPy's formula. Its float32 twin, the same algorithm in float32 arithmetic, is
+# core/special_scalar.mojo `special_hurwitz_pos` (the tape's trigamma, the float32 calls): WHY TWO BODIES. A float32
+# caller runs in float32 because a binary64 operation costs it soft arithmetic on the Apple GPU and the slow double
+# unit of the measurement GPUs, and float32's precision needs fewer terms (the float32 digamma and log-gamma are
+# separate bodies for the same reason); a float64 call needs float64's sixteen digits, which float32 terms cannot
+# give. The two are the same statements with the precision's constants (W0, L, M below).
+#
+# THE ALGORITHM (`_zd_hurwitz_pos`, q > 0): Euler-Maclaurin summation (DLMF 25.11.5, the form of Cephes' zeta.c that
+# SciPy runs), with the number of terms fixed by the arguments, never by a convergence test, and one summation order:
+#   zeta(s, q) = sum_{k < K} (q + k)^-s + w^(1-s) [ 1/(s-1) + 1/(2w) + sum_{j=1..M} c_j / w^(2j) ],  w = q + K,
+#   c_j = (s)_(2j-1) / A_j,  A_j = (2j)! / B_2j  (12, -720, 30240, ...: Cephes' A[]),  (s)_m the rising factorial.
+# The direct terms are added in increasing k (z += 1 each step); the bracket is Horner in 1/w^2 from the last term.
+# K: the shift while z < W, where
+#   * 2 s <= W0 (W0 = 10 here, 6 in float32): W = W0 and the tail follows, M = 12 terms;
+#   * otherwise W = 2 s, so w / s >= 2 keeps the asymptotic tail convergent to M terms, unless the terms beyond
+#     W_n = q e^(L / s) are already below the last bit (L = 40 here, 20 in float32): then K stops at max(W_n, q + 1)
+#     and no tail is added. K <= 2 L + 1 in this regime (the loop also stops at _ZETA_KCAP), so the cost of one
+#     element is bounded for every s.
+# THE TRUNCATION BOUND (worked by hand, audit w530-t19a). The tail's first omitted term is c_(M+1) / w^(2M+2) w^(1-s);
+# its ratio to the tail grows with s and shrinks with w, so the worst admitted argument is the regime boundary s = 5,
+# w = 10 (q >= 10, where the tail is the whole result): (5)_25 B_26 / 26! 10^-30 = 3.68e29 * 3.53e-21 * 1e-30 =
+# 1.3e-21 against zeta(5, 10) = 3.04e-5, a relative 4.3e-17 < 2^-54 (half an ulp); at w = 2 s > 10 the ratio tends
+# to 2 / (4 pi)^26 = 5e-29. In float32 (M = 4) the worst is s = 3, w = 6: (3)_9 B_10 / 10! 6^-12 = 1.9e-10 against
+# zeta(3, 6) = 0.0164, a relative 1.2e-8 < 2^-25. Without a tail the remainder over the first term is at most
+# (q / K)^s (1 + K / (s - 1)) <= e^-L (1 + (2 s + 2) / (s - 1)): e^-40 * 4 = 1.7e-17 (s > 5) and, in float32,
+# e^-20 * 5 = 1.0e-8 (s > 3), both below half an ulp.
+# The direct term z^-s is 1 / z^s by binary powers with pinned products when s is a whole number up to 64 (the
+# polygamma orders: no exp or log), else `dpow`. 1/(s-1) and w^(1-s) use `sm1` = s - 1 given by the caller, so the
+# Riemann zeta near s = 1 (1/(s-1) ~ 1e10) keeps every digit of its pole.
+# THE NEGATIVE AXIS. zeta(s, q) for q < 0 is defined for a whole-number s (SciPy: NaN otherwise, +inf at q = 0, -1,
+# ...): with r = q - floor(q) in (0, 1), N = -floor(q), the terms k < N are the reflected sum
+#   sum_{m=1..N} (r - m)^-s = (-1)^s [ zeta(s, 1 - r) - zeta(s, 1 - q) ],
+# where 1 - r is taken as (floor(q) + 1) - q, which is exact for every non-integer q (Sterbenz), and r = q - floor(q)
+# is exact for q <= -1/2 (for -1/2 < q < 0 it is q + 1 rounded once, in (1/2, 1), far from the pole at 0). Computing
+# 1 - r as 1 - fl(q + 1) would lose the term (-q)^-s of a tiny q (zeta(2, -1e-20) is 1e40, not +inf; audit w530-t19a).
+# so zeta(s, q) = zeta(s, r) + (-1)^s [zeta(s, 1 - r) - zeta(s, 1 - q)]: three positive-argument sums of the same body,
+# whatever |q| (Cephes adds the N terms one by one). The Riemann zeta below 0 is the functional equation
+#   zeta(x) = 2 sin(pi x / 2) (2 pi)^(x-1) Gamma(1 - x) zeta(1 - x),
+# with (2 pi)^(x-1) Gamma(1 - x) = exp(lgamma(1 - x) - (1 - x) log(2 pi)) (`dlgamma`), the exponential split in two
+# above 709 so no factor overflows early, and 0 at the negative even integers.
+# ACCURACY (float64, by construction): x > 1 and q > 0, a few units in the last place (the tail's remainder is below
+# 1e-16 of the result); 0 < x < 1 (Riemann), about 2e-15 relative (the direct terms and the tail of opposite sign
+# cancel by up to a factor 20 near 0); x < 0 (Riemann), the exponential of a log-gamma: a relative error of about
+# |x log |x|| units in the last place; q < 0, the conditioning of the three-sum identity (absolute error a few units
+# of the largest of the three). A result below the smallest normal float64 may come out 0 (1 / z^s overflows first).
+# polygamma: n! is the product 2 * 3 * ... * n in that order (exact to 22!, whose odd part is below 2^53; above it at
+# most n - 22 roundings, a relative error below (n - 22) 2^-53, 1.6e-14 at 170!; +inf above 170!, where SciPy's
+# `gamma(n + 1)` overflows too: +-inf, or NaN where zeta underflows to 0, as SciPy gives).
+# SciPy differs in one limit: its zeta(+inf, q) for 1 < q <= 1e8 runs Cephes' summation on 0 / 0 and returns NaN, while
+# for q > 1e8 its asymptotic branch returns 0; this body returns the true limit 0 for every q > 1.
+
+#: the threshold of the small-order regime (2 s <= W0: the shift to 10, as `_psi_pos`)
+comptime _ZETA_W0 = _TEN
+#: L of the large-order regime: e^-40 * 4 = 1.7e-17 is below 2^-54 (module note, THE TRUNCATION BOUND)
+comptime _ZETA_L = bitcast[DType.uint64](Float64(40.0))
+#: the bound of the large-order regime's loop: 2 L + W0 + 2 terms (the bound of the module note is 2 L + 1)
+comptime _ZETA_KCAP = 92
+#: the largest whole-number order whose direct terms are binary powers (7 squarings at most)
+comptime _ZETA_PMAX = bitcast[DType.uint64](Float64(64.0))
+#: A_j = (2j)! / B_2j, j = 1 .. 12 (Cephes zeta.c A[]): 12, -720, 30240, -1209600, 47900160, then rounded once
+comptime _ZETA_A1 = bitcast[DType.uint64](Float64(12.0))
+comptime _ZETA_A2 = bitcast[DType.uint64](Float64(-720.0))
+comptime _ZETA_A3 = bitcast[DType.uint64](Float64(30240.0))
+comptime _ZETA_A4 = bitcast[DType.uint64](Float64(-1209600.0))
+comptime _ZETA_A5 = bitcast[DType.uint64](Float64(47900160.0))
+comptime _ZETA_A6 = bitcast[DType.uint64](Float64(-1.8924375803183791606e9))
+comptime _ZETA_A7 = bitcast[DType.uint64](Float64(7.47242496e10))
+comptime _ZETA_A8 = bitcast[DType.uint64](Float64(-2.950130727918164224e12))
+comptime _ZETA_A9 = bitcast[DType.uint64](Float64(1.1646782814350067249e14))
+comptime _ZETA_A10 = bitcast[DType.uint64](Float64(-4.5979787224074726105e15))
+comptime _ZETA_A11 = bitcast[DType.uint64](Float64(1.8152105401943546773e17))
+comptime _ZETA_A12 = bitcast[DType.uint64](Float64(-7.1661652561756670113e18))
+#: log(2 pi) = 1.83787706640934548356..., given to 32 digits so the literal rounds once to the nearest double: the
+#: word 0x3FFD67F1C864BEB5 (mantissa 3773462844063412.65 * 2^-52 rounded up; worked by hand, audit w530-t19a), twice
+#: core/d64_math.mojo `_HALF_LOG_2PI` (0x3FED67F1C864BEB5) exactly; written as the word, as that constant is
+comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)  # 1.8378770664093454835606594728112
+#: the exponent above which exp(L) is taken as exp(L / 2)^2 (log of the largest float64 is 709.78)
+comptime _ZETA_EXP_SPLIT = bitcast[DType.uint64](Float64(709.0))
+#: |x| below 2^-55: zeta(x) = -1/2 - x log(2 pi) / 2 + ... rounds to -1/2 (0.919 |x| < 2^-55, half an ulp of the values
+#: just above -1/2; at 2^-54, the lane's bound, x < 0 would round to -1/2 + 2^-54: audit w530-t19a)
+comptime _ZETA_TINY = bitcast[DType.uint64](Float64(2.7755575615628914e-17))
+#: the largest n whose n! is finite in float64
+comptime _N170 = bitcast[DType.uint64](Float64(170.0))
+
+
+@always_inline
+def _zd_ipow(z: D64, e: Int) -> D64:
+    """z^e for a whole number e >= 1: the right-to-left binary powers, each product pinned (the float32 body's
+    `_zf_ipow` is the same statements). The first set bit takes the power itself (no product by 1)."""
+    var result = D64_ONE
+    var have = False
+    var base = z
+    var k = e
+    while k > 0:  # small-loop(the exponent's bits: at most 7 for e <= 64)
+        if (k & 1) != 0:
+            if have:
+                result = dmul(result, base)
+            else:
+                result = base
+                have = True
+        k = k >> 1
+        if k > 0:
+            base = dmul(base, base)
+    return result
+
+
+@always_inline
+def _zd_term(z: D64, s: D64, si: Int) -> D64:
+    """z^-s for z > 0: 1 / z^si for a whole-number order si (1 .. 64), else `dpow` (si = 0)."""
+    if si > 0:
+        return ddiv(D64_ONE, _zd_ipow(z, si))
+    return dpow(z, dneg(s))
+
+
+@always_inline
+def _zd_tail(w: D64, s: D64, sm1: D64, si: Int) -> D64:
+    """The Euler-Maclaurin tail at w (module note): w^(1-s) [1/(s-1) + 1/(2w) + sum_j c_j / w^(2j)], 0 where w^(1-s)
+    is 0 (so a huge order's coefficients never meet a zero power)."""
+    var w1s: D64
+    if si >= 2:
+        w1s = ddiv(D64_ONE, _zd_ipow(w, si - 1))
+    else:
+        w1s = dpow(w, dneg(sm1))
+    if deq(w1s, D64_ZERO):
+        return D64_ZERO
+    var inv = ddiv(D64_ONE, w)
+    var inv2 = dmul(inv, inv)
+    # the rising factorials (s)_(2j-1), m = s + 2j - 1 by unit steps (exact for a whole-number s)
+    var m = s
+    var r1 = s
+    m = dadd(m, D64_ONE)
+    var r2 = dmul(r1, m)
+    m = dadd(m, D64_ONE)
+    r2 = dmul(r2, m)
+    m = dadd(m, D64_ONE)
+    var r3 = dmul(r2, m)
+    m = dadd(m, D64_ONE)
+    r3 = dmul(r3, m)
+    m = dadd(m, D64_ONE)
+    var r4 = dmul(r3, m)
+    m = dadd(m, D64_ONE)
+    r4 = dmul(r4, m)
+    m = dadd(m, D64_ONE)
+    var r5 = dmul(r4, m)
+    m = dadd(m, D64_ONE)
+    r5 = dmul(r5, m)
+    m = dadd(m, D64_ONE)
+    var r6 = dmul(r5, m)
+    m = dadd(m, D64_ONE)
+    r6 = dmul(r6, m)
+    m = dadd(m, D64_ONE)
+    var r7 = dmul(r6, m)
+    m = dadd(m, D64_ONE)
+    r7 = dmul(r7, m)
+    m = dadd(m, D64_ONE)
+    var r8 = dmul(r7, m)
+    m = dadd(m, D64_ONE)
+    r8 = dmul(r8, m)
+    m = dadd(m, D64_ONE)
+    var r9 = dmul(r8, m)
+    m = dadd(m, D64_ONE)
+    r9 = dmul(r9, m)
+    m = dadd(m, D64_ONE)
+    var r10 = dmul(r9, m)
+    m = dadd(m, D64_ONE)
+    r10 = dmul(r10, m)
+    m = dadd(m, D64_ONE)
+    var r11 = dmul(r10, m)
+    m = dadd(m, D64_ONE)
+    r11 = dmul(r11, m)
+    m = dadd(m, D64_ONE)
+    var r12 = dmul(r11, m)
+    m = dadd(m, D64_ONE)
+    r12 = dmul(r12, m)
+    # sum_j c_j / w^(2j-2), Horner from j = 12
+    var t = ddiv(r12, _ZETA_A12)
+    t = dadd(ddiv(r11, _ZETA_A11), dmul(inv2, t))
+    t = dadd(ddiv(r10, _ZETA_A10), dmul(inv2, t))
+    t = dadd(ddiv(r9, _ZETA_A9), dmul(inv2, t))
+    t = dadd(ddiv(r8, _ZETA_A8), dmul(inv2, t))
+    t = dadd(ddiv(r7, _ZETA_A7), dmul(inv2, t))
+    t = dadd(ddiv(r6, _ZETA_A6), dmul(inv2, t))
+    t = dadd(ddiv(r5, _ZETA_A5), dmul(inv2, t))
+    t = dadd(ddiv(r4, _ZETA_A4), dmul(inv2, t))
+    t = dadd(ddiv(r3, _ZETA_A3), dmul(inv2, t))
+    t = dadd(ddiv(r2, _ZETA_A2), dmul(inv2, t))
+    t = dadd(ddiv(r1, _ZETA_A1), dmul(inv2, t))
+    # w^(1-s) (1/(s-1) + inv (1/2 + inv t))
+    t = dmul(inv, t)
+    t = dadd(D64_HALF, t)
+    t = dmul(inv, t)
+    t = dadd(ddiv(D64_ONE, sm1), t)
+    return dmul(w1s, t)
+
+
+@always_inline
+def _zd_hurwitz_pos(s: D64, sm1: D64, q: D64) -> D64:
+    """zeta(s, q) for q > 0 (finite or +inf) and s > 0, s != 1, sm1 = s - 1 given exactly by the caller: THE ONE
+    float64 Euler-Maclaurin body (module note: the shift rule, the tail, the bounds)."""
+    var si = 0
+    if dle(s, _ZETA_PMAX) and _sd_is_integer(s) and deq(sm1, dsub(s, D64_ONE)):
+        si = dto_int(s)
+    var acc = D64_ZERO
+    var z = q
+    if dle(dmul(D64_TWO, s), _ZETA_W0):
+        while dlt(z, _ZETA_W0):  # small-loop(the shift to 10: at most ten terms of one scalar)
+            acc = dadd(acc, _zd_term(z, s, si))
+            z = dadd(z, D64_ONE)
+        return dadd(acc, _zd_tail(z, s, sm1, si))
+    var w2 = dmul(D64_TWO, s)
+    var wn = dmul(q, dexp(ddiv(_ZETA_L, s)))
+    var tail = True
+    var bound = w2
+    if dlt(wn, w2):
+        tail = False
+        bound = dmax(wn, dadd(q, D64_ONE))
+    var k = 0
+    while dlt(z, bound) and k < _ZETA_KCAP:  # small-loop(at most 2 L + 1 terms of one scalar: module note)
+        acc = dadd(acc, _zd_term(z, s, si))
+        z = dadd(z, D64_ONE)
+        k += 1
+    if not tail:
+        return acc
+    return dadd(acc, _zd_tail(z, s, sm1, si))
+
+
+@always_inline
+def _zd_sum(s: D64, sm1: D64, q: D64) -> D64:
+    """zeta(s, q) for q > 0, or for a non-integer q < 0 with a whole-number s >= 2 (module note: the three sums of the
+    reflected identity). The body is inlined ONCE: one, or three, passes of one loop (a kernel holds one copy)."""
+    var negative = dlt(q, D64_ZERO)
+    var qa = q
+    var qb = q
+    var qc = q
+    var r = D64_ZERO
+    var count = 1
+    if negative:
+        var fl = dfloor(q)
+        r = dsub(q, fl)
+        qa = r
+        # 1 - r as (floor(q) + 1) - q: exact (module note), where 1 - fl(q + 1) loses a tiny q
+        qb = dsub(dadd(fl, D64_ONE), q)
+        qc = dsub(D64_ONE, q)
+        count = 3
+    var a = D64_ZERO
+    var b = D64_ZERO
+    var c = D64_ZERO
+    for i in range(count):  # small-loop(one sum, or the reflected identity's three)
+        var qi = qa if i == 0 else (qb if i == 1 else qc)
+        var v = _zd_hurwitz_pos(s, sm1, qi)
+        if i == 0:
+            a = v
+        elif i == 1:
+            b = v
+        else:
+            c = v
+    if not negative:
+        return a
+    if _sd_is_integer(dmul(D64_HALF, s)):
+        return dsub(dadd(a, b), c)
+    # odd s: the pair r^-s and (1 - r)^-s cancel; both overflowing, the smaller base wins (equal: they cancel). The
+    # bases compared are the two the sums started from (qa = r, qb = 1 - r exact).
+    if _sd_is_inf(a) and _sd_is_inf(b):
+        if deq(r, qb):
+            return c
+        return D64_INF if dlt(r, qb) else D64_NEG_INF
+    return dadd(dsub(a, b), c)
+
+
+@always_inline
+def sd_zeta(x: D64, q: D64) -> D64:
+    """The Hurwitz zeta function zeta(x, q) = sum_k (k + q)^-x (SciPy's `zeta(x, q)`, Cephes' domain): +inf at x = 1,
+    NaN for x < 1; for q <= 0, +inf at q = 0, -1, -2, ... and -inf, NaN for a non-integer x, else the reflected
+    identity; x = +inf gives 0 for q > 1, 1 at q = 1, +inf below; NaN for NaN."""
+    if disnan(x) or disnan(q):
+        return D64_NAN
+    if deq(x, D64_ONE):
+        return D64_INF
+    if dlt(x, D64_ONE):
+        return D64_NAN
+    if dle(q, D64_ZERO) and (_sd_is_inf(q) or _sd_is_integer(q)):
+        return D64_INF
+    if x == D64_INF:
+        if dgt(q, D64_ONE):
+            return D64_ZERO
+        if deq(q, D64_ONE):
+            return D64_ONE
+        return D64_INF
+    if dlt(q, D64_ZERO) and not _sd_is_integer(x):
+        return D64_NAN
+    return dcanon(_zd_sum(x, dsub(x, D64_ONE), q))
+
+
+@always_inline
+def sd_zeta_riemann(x: D64) -> D64:
+    """The Riemann zeta function zeta(x) (SciPy's `zeta(x)`, q absent): +inf at 1, -1/2 at 0, 1 at +inf, 0 at the
+    negative even integers, NaN at -inf and for NaN; x < 0 the functional equation (module note). One body call."""
+    if disnan(x) or x == D64_NEG_INF:
+        return D64_NAN
+    if x == D64_INF:
+        return D64_ONE
+    if deq(x, D64_ONE):
+        return D64_INF
+    if dlt(dabs(x), _ZETA_TINY):
+        return dneg(D64_HALF)
+    var h = dmul(D64_HALF, x)
+    var negative = dlt(x, D64_ZERO)
+    if negative and _sd_is_integer(h):
+        return D64_ZERO
+    # the body's order: x itself, or 1 - x for the functional equation (sm1 = -x exactly)
+    var s = x
+    var sm1 = dsub(x, D64_ONE)
+    if negative:
+        s = dsub(D64_ONE, x)
+        sm1 = dneg(x)
+    var z = _zd_hurwitz_pos(s, sm1, D64_ONE)
+    if not negative:
+        return dcanon(z)
+    var lg = dsub(dlgamma(s), dmul(s, _LOG_2PI))
+    var f = dmul(dmul(D64_TWO, dsinpi(h)), z)
+    if dgt(lg, _ZETA_EXP_SPLIT):
+        var e = dexp(dmul(D64_HALF, lg))
+        return dcanon(dmul(dmul(f, e), e))
+    return dcanon(dmul(f, dexp(lg)))
+
+
+@always_inline
+def sd_polygamma(n: D64, x: D64) -> D64:
+    """psi^(n)(x), the n-th derivative of the digamma function (SciPy's `polygamma(n, x)`): `sd_digamma` at n = 0,
+    (-1)^(n+1) n! zeta(n + 1, x) for a whole number n >= 1 (module note: n! in order, +inf above 170); NaN for a
+    negative or non-integer n and for NaN; n = +inf gives +inf zeta(+inf, x), SciPy's (-1)^inf = 1."""
+    if disnan(n) or disnan(x):
+        return D64_NAN
+    if deq(n, D64_ZERO):
+        return sd_digamma(x)
+    if dlt(n, D64_ZERO) or not _sd_is_integer(n):
+        return D64_NAN
+    var z = sd_zeta(dadd(n, D64_ONE), x)
+    var fact = D64_INF
+    if dle(n, _N170):
+        fact = D64_ONE
+        for i in range(2, dto_int(n) + 1):  # small-loop(n! in order: at most 169 products of one scalar)
+            fact = dmul(fact, dfrom_int(i))
+    var r = dmul(fact, z)
+    if not _sd_is_inf(n) and _sd_is_integer(dmul(D64_HALF, n)):
+        r = dneg(r)
+    return dcanon(r)
 
 
 # ---------------------------------------------------------------- the regularized incomplete gamma and beta

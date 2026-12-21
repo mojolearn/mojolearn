@@ -232,6 +232,9 @@ def device_svdvals_into(
     form, gemm/linalg_dev_arrays.mojo `svdvals_dev_native`, writes them into a
     pool handle; `device_svdvals_on` downloads them once). `da` is destroyed.
     Every buffer it makes is freed and drained before return."""
+    # TWO SVD BODIES, THE REASON (audit w530-t13a): this values-only cyclic Jacobi (no V) beside XD_SVD's round-robin
+    # one keeping V; x_decomp/linalg_public.mojo `host_svdvals` states why both stay until the owed A/B
+    # (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_XD_FAST_SVDVALS_RR_BODY`) decides
     _validate_shape(n_rows, n_cols, "svdvals")
     var scratch = ctx.enqueue_create_buffer[DType.float32](
         qr_slice_count(n_rows, n_cols) * n_cols * n_cols

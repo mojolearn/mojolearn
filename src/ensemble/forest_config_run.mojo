@@ -136,6 +136,20 @@ def forest_features_fraction(features: ForestFeatures, n_features: Int) raises -
     raise Error(features.refusal)
 
 
+def forest_features_count(form: Int, count: Int, fraction: Float64, n_features: Int) raises -> Int:
+    """(lane w520-s4a) THE COLUMN COUNT a tree samples for `max_features` of `form` (FOREST_FEATURES_*) over
+    `n_features` columns: `forest_features_fraction`'s ratio narrowed to float32 and truncated against the width, as
+    the builder does (`builder.cuh:240`, ensemble/randomforest.mojo `n_sampled_cols`), at least 1: scikit-learn's
+    int(sqrt(n)) / int(log2(n)) / the count / int(fraction * n). The one body of that integer rule: the forests'
+    `max_features_` and GradientBoosting's (gbdt/gbdt_member.mojo `_sk_fit_config`) read it."""
+    var features = ForestFeatures()
+    features.form = form
+    features.count = count
+    features.fraction = fraction
+    var k = Int(Int32(Float32(forest_features_fraction(features, n_features)) * Float32(n_features)))
+    return k if k >= 1 else 1
+
+
 def _slot_int(mut ints: List[Int], mut floats: List[Float64], mut bad: List[UInt8], k: Int, value: Int):
     ints[k] = value
     floats[k] = Float64(value)

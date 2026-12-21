@@ -11,6 +11,7 @@ corrections those of `scipy.stats` and `statsmodels`. Each test runs on the GPU 
 | Resampled p-values | `PermutationMethod`, `MonteCarloMethod` (as `method=`) |
 | Ranks | `rankdata` |
 | Inference for a fitted logistic regression | `logistic_inference` |
+| Quantiles, medians and running sums of an array | `quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile`, `nanmedian`, `cumsum`, `cumprod` |
 
 ## Comparing two samples
 
@@ -87,6 +88,38 @@ print(res.conf_int())
 ```
 
 `cov_type="HC0"` or `"HC1"` gives heteroscedasticity-robust standard errors.
+
+## Quantiles, medians and running sums
+
+`quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile` and `nanmedian` take numpy's names and
+parameters, all thirteen `method` names included. `cumsum` and `cumprod` take numpy's `axis` and `dtype`.
+
+```python
+import numpy as np
+import mojolearn
+
+a = np.array([[10, 7, 4], [3, 2, 1]], dtype=np.float32)
+print(mojolearn.quantile(a, 0.5, axis=0))         # [6.5 4.5 2.5]
+print(mojolearn.percentile(a, [25, 75], axis=1))  # [[5.5 1.5] [8.5 2.5]]
+print(mojolearn.cumsum(a, axis=1))                # [[10. 17. 21.] [ 3.  5.  6.]]
+```
+
+Where these differ from numpy:
+
+- Everything is computed in float32, with subnormal values flushed to zero. The quantile functions accept any
+  numeric array and convert it to float32 first. For a scalar `q` the interpolation is numpy's own arithmetic for a
+  float32 array; for an array `q` numpy interpolates in float64 and returns float64, so the last bits can differ.
+- `cumsum` and `cumprod` take float32 (or float16) arrays. An integer or float64 array is refused: numpy sums
+  those exactly in an integer type or in float64, which is not built here.
+- `cumsum` adds the values along the axis in blocks of 64: each block left to right, then the total of the
+  earlier blocks. Up to 64 values along the axis that is numpy's order and the results are numpy's. Past 64
+  values the order differs, so the results can differ from numpy's in the last bits. For example, for
+  `[16777216, 0 (63 times), 1, 1]` the last running sum is 16777218 here and 16777216 in numpy.
+- `cumprod` multiplies in doubling steps (each position by the running product 1, 2, 4, ... places before it),
+  so from three values along the axis the results can differ from numpy's in the last bits.
+
+The order is fixed and is the same on every device, so these functions give the same bits on the CPU and on
+every GPU.
 
 ## Reproducibility
 

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""MR_GB_OOB on the host column (lane w520-s4a): metrics/gb_oob_body.mojo's curve, the device's
-(metrics/gb_oob_device.mojo) words exactly: the same draws, the same row terms, exact sums.
+"""XG_GB_OOB on the host column (lane w520-s4a): gbdt/gb_oob_body.mojo's curve, the device's
+(gbdt/gb_oob_device.mojo) words exactly: the same draws, the same row terms, exact sums.
 
 PARALLEL: each stage's draws split over the host workers by seed slot (each slot a serial chain over its own rows),
 its sums by rows (each task its own limbs, added limb by limb after: integer, exact in any order)."""
@@ -10,7 +10,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.soft_f64 import SF64_ONE, sf64_div, sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add, e64_round
-from metrics.gb_oob_body import gb_oob_term, gb_oob_flag, gb_oob_seeds, gb_oob_stride
+from gbdt.gb_oob_body import gb_oob_term, gb_oob_flag, gb_oob_seeds, gb_oob_stride
 
 
 def _stage_draws(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsample: Float32):
@@ -89,12 +89,12 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
 
 
 def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                      subsample: Float32, alpha: UInt64, baseline: Float32, out: Int) raises:
+                      subsample: Float32, alpha: UInt64, baseline: Float32, dst: Int) raises:
     """`out` = stages + 1 float64 words: the initial prediction's loss over stage 0's out-of-bag rows, then each
-    stage's loss over its own out-of-bag rows (metrics/gb_oob_body.mojo)."""
+    stage's loss over its own out-of-bag rows (gbdt/gb_oob_body.mojo)."""
     var seeds = gb_oob_seeds(seed)
     var flags = List[UInt8](length=max(n, 1), fill=UInt8(0))
-    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=out)
+    var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
         if s == 0:

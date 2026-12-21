@@ -191,16 +191,15 @@ from neighbors.impl.distance.detail.distance_ops import (
     cosine_epilog,
     cosine_zero_norm_row,
     extra_metric_cell,
-    inner_product_core,
-    l1_core,
-    linf_core,
-    lp_unexp_core,
-    lp_unexp_epilog,
     metric_is_extra,
     validate_metric_arg,
 )
 from core.host_simd_identical import ftz_v, powf_v, twiddle_v, untwiddle
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_v  # the one distance body (audit w530-t3a)
+# the steps from the one distance body itself (lane w530-t4: no re-export through distance_ops.mojo)
+from neighbors.impl.distance.detail.distance_cells import (
+    inner_product_core, l1_core, linf_core, lp_unexp_core, lp_unexp_epilog,
+)
 from neighbors.smallk_carry import SmallkPtrKeys, smallk_carry_insert
 from neighbors.impl.ball_cover.common import (
     rbc_cmp_bound,

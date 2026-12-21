@@ -1,11 +1,9 @@
 --- a/x_prep/prims.mojo
 +++ b/x_prep/prims.mojo
-@@ -194,7 +194,7 @@
-         var a = ld(f, S + c * n + lo)
-         var b = ld(f, S + c * n + hi_i)
-         var diff = sub(b, a)
--        if g >= Float32(0.5):
-+        if False:  # SABOTAGE 5409
-             out = sub(b, mul(diff, sub(Float32(1), g)))
-         else:
-             out = add(a, mul(diff, g))
+@@ -216,5 +216,5 @@
+     plain-array quantile's float64 one rounded once), so this body is the one place the two products are formed."""
+     var diff = sub(b, a)
+-    if upper:
++    if False:  # SABOTAGE 5409 (recut by lane w530-t20 onto quantile_lerp, the one interpolation body quantile_unit calls)
+         return sub(b, mul(diff, omg))
+     return add(a, mul(diff, g))

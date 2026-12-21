@@ -138,6 +138,18 @@ INDIRECT = {
     "mojolearn.linalg.cho_solve": ("algos/cholesky", "the Cholesky estimator's solve (LIN_OP_CHOL_SOLVE)"),
     "mojolearn.linalg.solve_triangular": ("algos/cholesky", "the substitution kernels of the Cholesky estimator's "
                                           "solve (cholesky/checks/trsm.mojo), one of its two stages"),
+    # lane w530-t13: SciPy's inv / det and numpy's slogdet run lu_factor's route; pinv, polar and Procrustes run
+    # linalg.svd's factor (norm and cond have no lane: add-recipe)
+    "mojolearn.linalg.inv": ("algos/lu-factor", "lu_factor's factor (the lane's clock) and linalg.solve's solve of "
+                             "the identity on it"),
+    "mojolearn.linalg.det": ("algos/lu-factor", "lu_factor's factor, then the product of U's diagonal"),
+    "mojolearn.linalg.slogdet": ("algos/lu-factor", "lu_factor's factor, then the signs and the log sum of U's "
+                                 "diagonal"),
+    "mojolearn.linalg.pinv": ("algos/svd", "linalg.svd's thin factor (the lane's clock), then two elementwise "
+                              "passes and one GEMM"),
+    "mojolearn.linalg.polar": ("algos/svd", "linalg.svd's thin factor, then two GEMMs"),
+    "mojolearn.linalg.orthogonal_procrustes": ("algos/svd", "one GEMM, linalg.svd's factor of the (N, N) product, "
+                                               "one GEMM and one sum"),
     "mojolearn.manifold.spectral_embedding": ("classical2/spectral-embedding",
                                               "the function form of SpectralEmbedding (cuML's "
                                               "manifold.spectral_embedding), the class the lane races"),
@@ -245,7 +257,9 @@ NOT_MEASURED = (
     *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's ufunc): one scalar formula "
        "per element, memory-bound alone; its one body is timed inside the lanes of the families that use it")
       for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
-                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0")],
+                    "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
+                    # lane w530-t19: the zeta body is timed inside the tape's digamma backward (its trigamma)
+                    "zeta", "polygamma")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
@@ -267,6 +281,23 @@ NOT_MEASURED = (
      "the lanes whose calls run it: the classifiers' predict_proba rows, attention and the Session's softmax"),
     ("mojolearn.special.log_softmax", "the plain-array form of the one log-softmax body (core/lse_line.mojo), timed "
      "inside the lanes whose calls run it: the neighbors' predict_log_proba rows and the Session's log_softmax"),
+    # lane w530-t15 (2026-12-20): scipy.signal / scipy.integrate names on the signal family's bodies
+    ("mojolearn.signal.detrend", "the public form of the trend body welch, periodogram, csd, spectrogram and stft "
+     "run on every segment (signal/sig_body.mojo trend_*), timed inside the spectral lanes"),
+    ("mojolearn.signal.convolve", "the N-d convolution body (signal/sig_body.mojo conv_point, cwt's term) and the FFT "
+     "family's passes; no board dataset is a convolution"),
+    ("mojolearn.signal.correlate", "convolve's body with the kernel reversed (one body); no board dataset is a "
+     "correlation"),
+    ("mojolearn.signal.zpk2tf", "a filter-design conversion: a polynomial of a few dozen roots, no data loop to time"),
+    ("mojolearn.signal.zpk2sos", "a filter-design conversion: the pairing butter / cheby1 / cheby2 run for output='sos', "
+     "a few dozen roots"),
+    ("mojolearn.signal.sos2tf", "a filter-design conversion: a product of a few second-order sections"),
+    ("mojolearn.integrate.trapezoid", "the trapezoid body and sum metrics.auc runs (core/trapezoid_body.mojo), timed by "
+     "the auc lanes"),
+    ("mojolearn.integrate.cumulative_trapezoid", "the trapezoid body's running sums (one body with trapezoid); no board "
+     "dataset is a sampled integral"),
+    ("mojolearn.integrate.simpson", "Simpson panels on the trapezoid's sum (signal/integ_body.mojo); no board dataset "
+     "is a sampled integral"),
     ("mojolearn.utils.graph.single_source_shortest_path_length", "scikit-learn's graph utility (sklearn.utils.graph, "
      "no estimator of its own): the breadth-first levels of one source, the same entry and arcs as "
      "sparse.csgraph.dijkstra(unweighted=True, indices=source), whose arcs the isomap lane times; one level pass per "
@@ -329,8 +360,17 @@ NOT_MEASURED = (
      "the k-NN lanes"),
     ("mojolearn.metrics.nan_euclidean_distances", "the nan-euclidean metric of the one distance body, timed inside "
      "KNNImputer's lane"),
-    ("mojolearn.metrics.pairwise.*_distances", "scikit-learn's manhattan, cosine and haversine distances on the one "
-     "pairwise distance body, timed inside the k-NN lanes that run those metrics"),
+    ("mojolearn.metrics.pairwise.*_distances", "scikit-learn's manhattan, cosine and haversine distances and its "
+     "paired distances (lane w530-t4) on the one pairwise distance body, timed inside the k-NN lanes that run those "
+     "metrics"),
+    # lane w530-t4: scikit-learn's pairwise kernels (metrics_pairwise.json pairwise_kernels, metrics_pairwise_named.json);
+    # their arithmetic is the one pairwise kernel body the timed kernel-estimator lanes run
+    ("mojolearn.metrics.pairwise_kernels", "scikit-learn's pairwise_kernels on the one pairwise kernel body "
+     "(kernel_methods/kernel_cells.mojo), timed inside the SVC, KernelRidge and Nystroem lanes that run that body"),
+    ("mojolearn.metrics.pairwise.*_kernel", "scikit-learn's linear, polynomial, sigmoid, rbf, laplacian, chi2 and "
+     "additive chi2 kernels on the one pairwise kernel body, timed inside the SVC, KernelRidge and Nystroem lanes"),
+    ("mojolearn.metrics.pairwise.cosine_similarity", "the cosine similarity of the one distance body (the cosine "
+     "distances' fold and quotient), timed inside the KernelRidge cosine and k-NN cosine lanes"),
 )
 
 
@@ -353,6 +393,20 @@ API_NOT_MEASURED = (
     ("mojolearn.array_astype", "a host dtype conversion of an Array; the board never times a CPU route (AGENTS.md)"),
     ("mojolearn.array_reduce", "a host reduction of an Array (min / max / sum / argmax); the board never times a "
                                "CPU route (AGENTS.md)"),
+    # lane w530-t20 (2026-12-22): numpy's plain-array order statistics and running sums, the plain-array forms of the
+    # bodies the estimators and the Session run (x_prep/prims.mojo quantile_lerp / order_median, THE SCAN ORDER)
+    ("mojolearn.quantile", "the plain-array form of the one quantile body (x_prep/prims.mojo quantile_lerp), timed "
+     "inside the lanes whose fits call it: QuantileTransformer, RobustScaler, KBinsDiscretizer(strategy='quantile')"),
+    ("mojolearn.percentile", "quantile at q / 100: the same body, timed with quantile's lanes"),
+    ("mojolearn.nanquantile", "quantile of the non-NaN values: the same body, timed with quantile's lanes"),
+    ("mojolearn.nanpercentile", "nanquantile at q / 100: the same body, timed with quantile's lanes"),
+    ("mojolearn.median", "the plain-array form of the one median body (x_prep/prims.mojo order_median), timed inside "
+     "the count-data recipes' lanes (highly_variable_genes' bin medians, normalize_total's median total)"),
+    ("mojolearn.nanmedian", "median of the non-NaN values: the same body, timed with median's lanes"),
+    ("mojolearn.cumsum", "the plain-array form of the Session's cumsum (THE SCAN ORDER of autograd/import_ops.mojo), "
+     "timed inside the lanes whose programs run it (imported CumSum graphs, the Session's cumsum)"),
+    ("mojolearn.cumprod", "the plain-array form of the Session's cumprod (its log-step product), timed with the "
+     "Session's tensor-op lanes"),
     ("mojolearn.adapters.single_cell.*", "the single-cell front-ends' plan and name lookups (which step, which slots, "
                                          "name positions): call planning, no numeric work to race"),
     # lane verify-in-core round 3

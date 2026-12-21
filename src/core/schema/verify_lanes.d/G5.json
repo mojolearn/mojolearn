@@ -649,9 +649,8 @@
      "construct": {"n_estimators": 6, "max_features": 0.8, "oob_score": true, "random_state": 7}, "fixture": "shared"},
 
     {"lane": "identity.trees-oob-cv-link.rf_oob", "old_case": "trees.py:trees-oob-cv-link (forest oob_score and feature_importances arm)", "profile": "identity",
-     "note": "RandomForestClassifier(n_estimators=8, max_depth=6, oob_score=True, random_state=7) fitted with feature_importances=True (the aux fit entry): oob_decision_function_, oob_score_ and feature_importances_ in the fitted state digested.",
-     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 8, "max_depth": 6, "oob_score": true, "random_state": 7}, "fixture": "shared",
-     "fit_keywords": {"feature_importances": true}},
+     "note": "RandomForestClassifier(n_estimators=8, max_depth=6, oob_score=True, random_state=7): oob_decision_function_, oob_score_ and feature_importances_ (folded from the split gains at its first read, lane w520-s4a) in the fitted state digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 8, "max_depth": 6, "oob_score": true, "random_state": 7}, "fixture": "shared"},
 
     {"lane": "identity.trees-rf-weighted", "old_case": "trees.py:trees-rf-weighted", "profile": "identity",
      "note": "RandomForestClassifier(n_estimators=4, max_depth=6, class_weight='balanced', bootstrap=False, criterion='entropy', max_features=0.6, random_state=7): the class-weighted objective without bootstrap on column samples; the fitted forest digested.",

@@ -1,0 +1,13 @@
+diff --git a/x_decomp/norm_cell.mojo b/x_decomp/norm_cell.mojo
+index ff60f17e78..936376c891 100644
+--- a/x_decomp/norm_cell.mojo
++++ b/x_decomp/norm_cell.mojo
+@@ -141,7 +141,7 @@ def norm_step[kind: Int](acc: Float32, x: Float32, scale: Float32, p: Float32) -
+     var v = ftz(x)
+     comptime if kind == NORM_SUMSQ:
+         var s = ftz(identical_mul(v, scale))
+-        return ftz(identical_mul_add(s, s, acc))
++        return ftz(ftz(identical_mul(s, s)) + acc)  # SABOTAGE norm-sumsq-unfused (lane w530-t13): the square rounded before the sum (the contraction pin dropped), both columns
+     elif kind == NORM_SUMABS:
+         return ftz(ftz(abs(v)) + acc)
+     elif kind == NORM_MAXABS:

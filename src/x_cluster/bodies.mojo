@@ -29,9 +29,9 @@ from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
     l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
 )
-# lane w520-s3a: sq_dist_rows / sqdist_cell live in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column
-# reads them too), as row-index forms of the one distance body; this module's cells call them there
-from cluster.plus_plus_cells import sq_dist_rows
+# lane w520-s3a: sqdist_cell lives in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column reads it too).
+# Lane w530-t4 (the w530-t3 audit's leftover): the wrapper `sq_dist_rows(a, i, b, j, d)`, a second name for the one
+# distance body, is deleted; this module's cells call `sqeuclidean_rows(a, i * d, b, j * d, d)` itself (no alias).
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
@@ -44,10 +44,10 @@ def nearest_row(
 ):
     """Nearest row of `b` to row `i` of `a`: the lowest squared distance under
     a strict `<`, so a tie keeps the LOWEST index."""
-    var best = sq_dist_rows(a, i, b, 0, d)
+    var best = sqeuclidean_rows(a, i * d, b, 0, d)
     var bi = 0
     for j in range(1, nb):
-        var v = sq_dist_rows(a, i, b, j, d)
+        var v = sqeuclidean_rows(a, i * d, b, j * d, d)
         if v < best:
             best = v
             bi = j
@@ -122,7 +122,7 @@ def meanshift_seed_blocked[REV: Bool = False](
                 scratch[pb + f] = Float32(0)
             for rr in range(cn):
                 var p = c0 + (cn - 1 - rr if REV else rr)
-                var dd = identical_sqrt(sq_dist_rows(centers, s, x, p, d))
+                var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
                 if dd <= bw:
                     within += 1
                     for f in range(d):
@@ -169,7 +169,7 @@ def meanshift_seed[REV: Bool = False](
             scratch[s * d + f] = Float32(0)
         for pp in range(n):
             var p = n - 1 - pp if REV else pp
-            var dd = identical_sqrt(sq_dist_rows(centers, s, x, p, d))
+            var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
             if dd <= bw:
                 within += 1
                 for f in range(d):
@@ -576,8 +576,8 @@ def tree_descend[REV: Bool = False](
     while nodes[node * 3] >= 0:
         var l = Int(nodes[node * 3])
         var r = Int(nodes[node * 3 + 1])
-        var dl = sq_dist_rows(x, i, centers, l, d)
-        var dr = sq_dist_rows(x, i, centers, r, d)
+        var dl = sqeuclidean_rows(x, i * d, centers, l * d, d)
+        var dr = sqeuclidean_rows(x, i * d, centers, r * d, d)
         node = r if dr < dl else l
     labels[i] = nodes[node * 3 + 2]
 

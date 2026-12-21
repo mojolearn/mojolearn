@@ -1,0 +1,11 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -862,6 +862,6 @@
+                 _section(sos, si, sz, 0, sp, 2, poly, coef)
+         si -= 1
+-    for i in range(3):  # the gain in the first section
++    for i in range(2):  # SABOTAGE coverage-c-zpk2sos-gain-partial (lane w530-t15, 2026-12-20): the gain misses the first section's third word, both columns (signal.zpk2sos; butter / cheby1 / cheby2 output='sos')
+         sos[i] = dmul(sos[i], k)
+     return DS_OK
+

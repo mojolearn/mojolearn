@@ -1,7 +1,7 @@
-diff --git a/metrics/gb_oob_device.mojo b/metrics/gb_oob_device.mojo
-index f6e9be96ff..749f1b7573 100644
---- a/metrics/gb_oob_device.mojo
-+++ b/metrics/gb_oob_device.mojo
+diff --git a/gbdt/gb_oob_device.mojo b/gbdt/gb_oob_device.mojo
+index a33bfa983c..e7a0581a1c 100644
+--- a/gbdt/gb_oob_device.mojo
++++ b/gbdt/gb_oob_device.mojo
 @@ -39,7 +39,7 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
      var initial = stage < Int32(0)
      var i = t

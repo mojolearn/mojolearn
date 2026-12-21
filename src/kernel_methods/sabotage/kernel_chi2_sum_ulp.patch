@@ -1,0 +1,13 @@
+diff --git a/kernel_methods/kernel_cells.mojo b/kernel_methods/kernel_cells.mojo
+index 4dca9a13f6..7baae79a4b 100644
+--- a/kernel_methods/kernel_cells.mojo
++++ b/kernel_methods/kernel_cells.mojo
+@@ -207,7 +207,7 @@ def chi2_sum_rows(a: DPtr, a_off: Int, b: DPtr, b_off: Int, k: Int) -> Float32:
+         if s != Float32(0.0):
+             var d = ftz(x - y)
+             acc = ftz(acc + ftz(identical_div(ftz(identical_mul(d, d)), s)))
+-    return acc
++    return ftz(acc * Float32(1.00000012))  # SABOTAGE kernel-chi2 (lane w530-t4): the chi-squared sum one ulp up or more, both columns
+ 
+ 
+ @always_inline
