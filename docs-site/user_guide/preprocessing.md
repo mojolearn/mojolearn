@@ -49,7 +49,8 @@ gaps = np.array([[1.0, np.nan], [3.0, 4.0], [np.nan, 8.0]], dtype=np.float32)
 filled = mojolearn.SimpleImputer(strategy="median").fit_transform(gaps)
 ```
 
-`MissingIndicator` marks where the values were missing: 1.0 for a missing entry and 0.0 elsewhere, for each
+`MissingIndicator` marks where the values were missing, as a dense float32 array (scikit-learn's is bool): 1.0
+for a missing entry and 0.0 elsewhere, for each
 column that had a missing value in fit (`features="missing-only"`, the default) or for every column
 (`features="all"`). A column with no missing value in fit that has one later is refused, unless
 `error_on_new=False`. It is the indicator `SimpleImputer(add_indicator=True)` appends to its output.
@@ -62,12 +63,22 @@ mask = indicator.transform(gaps)  # [[0, 1], [0, 0], [1, 0]]
 
 ## A function of every value
 
-`FunctionTransformer` applies one of the element functions of `mojolearn.special` to every value, named by a
-string: `"log1p"`, `"expm1"`, `"expit"`, `"logit"`, `"log_expit"`, `"softplus"`, `"erf"`, `"erfc"`, `"ndtr"`,
-`"ndtri"`, `"gammaln"`, `"digamma"` (or `"psi"`), `"entr"` and `"i0"`. `inverse_func` names the function
+`FunctionTransformer` applies one of Mojolearn's element functions to every value, named by a string:
+
+- the one-argument functions of `mojolearn.special`: `"log1p"`, `"expm1"`, `"expit"`, `"logit"`, `"log_expit"`,
+  `"softplus"`, `"erf"`, `"erfc"`, `"ndtr"`, `"ndtri"`, `"log_ndtr"`, `"gammaln"`, `"digamma"` (or `"psi"`),
+  `"entr"` and `"i0"`;
+- the Session's one-argument element operations: `"relu"`, `"sigmoid"`, `"tanh"`, `"exp"`, `"log"`, `"sqrt"`,
+  `"gelu"`, `"silu"`, `"leaky_relu"`, `"elu"`, `"hard_sigmoid"`, `"hard_swish"`, `"clip"`, `"abs"`, `"floor"`,
+  `"ceil"`, `"round"`, `"sin"`, `"cos"`, `"sign"`, `"reciprocal"`, `"logical_not"` and `"pow_scalar"`;
+- NumPy's `"square"`, `"absolute"` and `"rint"`.
+
+`kw_args` passes the function's numeric parameters by name: `{"alpha": a}` for `"leaky_relu"` and `"elu"`,
+`{"alpha": a, "beta": b}` for `"hard_sigmoid"`, `{"min": lo, "max": hi}` for `"clip"` and `{"exponent": p}` for
+`"pow_scalar"`; `inv_kw_args` does the same for `inverse_func`. `inverse_func` names the function
 `inverse_transform` applies; with both given, `fit` warns when one does not undo the other
 (`check_inverse=False` turns the check off). `func=None` is the identity. The result is the result of the
-function of `mojolearn.special` of the same name on the same float32 array.
+function of that name on the same float32 array. X must be dense.
 
 ```python
 counts = np.array([[0.0, 1.0], [2.0, 3.0]], dtype=np.float32)

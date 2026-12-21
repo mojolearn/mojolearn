@@ -352,10 +352,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `predicted_state_cov` and `llf_obs`, with the same bits on every device. `UnobservedComponents.fit` takes the same
   keywords and `return_smoothed_disturbance`, and its results then hold those, `resid` and
   `smoothed_state_disturbance`. A call that asks for none of them does no more work than before.
-- **`FunctionTransformer`** applies one of the element functions of `mojolearn.special` (`'log1p'`, `'expm1'`,
-  `'expit'`, `'logit'`, `'erf'` and the other one-argument ones) to every value, as scikit-learn's does with a
-  function: `FunctionTransformer(func='log1p', inverse_func='expm1')`. The function is given by its name; a Python
-  callable is refused with a message saying so. `check_inverse` warns as scikit-learn's does, and
+- **`FunctionTransformer`** applies one of Mojolearn's element functions to every value, as scikit-learn's does with
+  a function: the one-argument functions of `mojolearn.special` (`'log1p'`, `'expm1'`, `'expit'`, `'erf'`, ...), the
+  Session's one-argument element operations (`'log'`, `'exp'`, `'sqrt'`, `'tanh'`, `'abs'`, `'reciprocal'`,
+  `'leaky_relu'`, `'clip'`, ...) and NumPy's `'square'`, `'absolute'` and `'rint'`:
+  `FunctionTransformer(func='log1p', inverse_func='expm1')`. The function is given by its name; a Python callable is
+  refused with a message saying so. `kw_args` / `inv_kw_args` pass a function's numeric parameters (`alpha`,
+  `beta`, `min`, `max`, `exponent`). `check_inverse` warns as scikit-learn's does, and
   `feature_names_out='one-to-one'` gives `get_feature_names_out`.
 - **`MissingIndicator`** marks the missing values of the columns that had one in fit (or of every column, with
   `features='all'`), with scikit-learn's `error_on_new`; it is the indicator `SimpleImputer(add_indicator=True)`
