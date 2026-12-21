@@ -46,7 +46,7 @@ from x_linear.cd import (
     t_enet_gram_cd, ESB_ROWS, esb_blocks, ecv_w_mean_cell, ecv_w_gram_cell, ecv_w_held, ecv_gap,
 )
 # lane w550-a3: enet_path / lasso_path (the path request's words and its one record body)
-from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ecv_record_point
+from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ECV_IP_WORDS, ecv_record_point
 
 comptime ECV_TPB = 64
 
@@ -885,6 +885,11 @@ def enetcv_fit_grid(
     var paths = f_n * l_n
     var nt = min(LINEAR_TPB, max(32, (d + 31) // 32 * 32))
     var hip = ip.copy()
+    # lane w612: the kernels read ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (`_ecv_refit_kernel`,
+    # `_ecv_path_team`) from the device copy; the cross-validated fit's callers send eight words, so the copy is padded
+    # with zeros (no path, no coef_init) as x_linear/x_linear_host_impl.mojo pads the host's; once per fit
+    while len(hip) < ECV_IP_WORDS:  # small-loop(at most the two path words)
+        hip.append(Int32(0))
     var hfp = fp.copy()
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
