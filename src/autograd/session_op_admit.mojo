@@ -2240,7 +2240,17 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             27 if op == _SOP_BCE_WITH_LOGITS else 28)))
         hs.append(session_h(a, 0))
         hs.append(session_h(a, 1))
-        var reduction = a.word(3 if op == _SOP_HUBER else 2)
+        # lane w601 (PyTorch alignment N2): cross_entropy takes torch's F.cross_entropy order, (input, target,
+        # weight (one per CLASS), size_average, ignore_index=-100, reduce, reduction, label_smoothing), then
+        # Mojolearn's keyword-only probabilities (8) and position_weight (9, one value per position)
+        var is_ce = op == _SOP_CROSS_ENTROPY
+        if is_ce and not a.nil(3):
+            raise Error("TypeError: cross_entropy: size_average= is REFUSED BY NAME -- torch's own deprecated alias "
+                        + "for `reduction`; give reduction")
+        if is_ce and not a.nil(5):
+            raise Error("TypeError: cross_entropy: reduce= is REFUSED BY NAME -- torch's own deprecated alias for "
+                        + "`reduction`; give reduction")
+        var reduction = a.word(3 if op == _SOP_HUBER else (6 if is_ce else 2))
         if reduction != "mean" and reduction != "sum" and reduction != "none":
             raise Error("ValueError: reduction must be 'mean', 'sum' or 'none'")
         # 'none' (losses.REDUCTION_NONE, 3): the per-element (cross_entropy: per-position) losses themselves
@@ -2251,23 +2261,28 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             if not delta > 0:
                 raise Error("ValueError: delta must be positive")
             fs.append(delta)
-        var weight = 4 if op == _SOP_HUBER else 3
+        # the per-element (cross_entropy: per-position) weight's slot: huber 4, cross_entropy's position_weight 9
+        var weight = 4 if op == _SOP_HUBER else (9 if is_ce else 3)
+        # cross_entropy's class weight (torch's weight=), its slot 2
+        var class_at = 2
         var soft = False
-        # cross_entropy's torch options (2026-12-16): ignore_index (5), label_smoothing (6), class_weight (7);
-        # given (or reduction='none' with probabilities) they take the general bodies' codes, otherwise the codes
-        # of before, word for word
+        # cross_entropy's torch options (2026-12-16; lane w601: torch's order): ignore_index (4, torch's -100 by
+        # default), label_smoothing (7), the class weight (2); given (or reduction='none' with probabilities) they take
+        # the general bodies' codes, otherwise the codes of before, word for word. ignore_index=None (every code a
+        # class) keeps the fused row codes for class codes; ignore_index applies to class codes only (torch: not to
+        # a target of class probabilities)
         var ce_options = False
         var ce_ignore = False
         var ce_smooth = Float32(0)
-        if op == _SOP_CROSS_ENTROPY:
-            soft = a.truthy(4)
-            ce_ignore = not a.nil(5)
-            if ce_ignore and not a.is_int(5):
+        if is_ce:
+            soft = a.truthy(8)
+            ce_ignore = not a.nil(4)
+            if ce_ignore and not a.is_int(4):
                 raise Error("TypeError: cross_entropy: ignore_index must be an integer or None")
-            ce_smooth = a.f32(6, "label_smoothing")
+            ce_smooth = a.f32(7, "label_smoothing")
             if not (ce_smooth >= Float32(0) and ce_smooth <= Float32(1)):
                 raise Error("ValueError: cross_entropy: label_smoothing must be in [0, 1], got " + String(ce_smooth))
-            ce_options = (ce_smooth > Float32(0) or not a.nil(7) or (ce_ignore and not soft)
+            ce_options = (ce_smooth > Float32(0) or not a.nil(class_at) or (ce_ignore and not soft)
                           or (soft and ints[0] == 3))
         if ce_options:
             var red_word = ints[0]
@@ -2279,34 +2294,34 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
                 code = OPS_SOFT_CROSS_ENTROPY_OPTIONS
                 ints.append(red_word)
                 ints.append(0 if a.nil(weight) else 1)
-                ints.append(0 if a.nil(7) else 1)
+                ints.append(0 if a.nil(class_at) else 1)
             else:
                 # [logits, codes, (class weight), (position weight)], ints [reduction, ignore given, ignore_index,
                 # class weight given, position weight given], floats [label_smoothing]
                 code = SOR_CE_CLASSES
                 ints.append(red_word)
                 ints.append(1 if ce_ignore else 0)
-                ints.append(a.integer(5, "ignore_index") if ce_ignore else 0)
-                ints.append(0 if a.nil(7) else 1)
+                ints.append(a.integer(4, "ignore_index") if ce_ignore else 0)
+                ints.append(0 if a.nil(class_at) else 1)
                 ints.append(0 if a.nil(weight) else 1)
             if soft:
                 if not a.nil(weight):
-                    hs.append(a.integer(weight, "weight", 1))
-                if not a.nil(7):
-                    hs.append(a.integer(7, "class_weight", 1))
+                    hs.append(a.integer(weight, "position_weight" if is_ce else "weight", 1))
+                if not a.nil(class_at):
+                    hs.append(a.integer(class_at, "weight", 1))
             else:
-                if not a.nil(7):
-                    hs.append(a.integer(7, "class_weight", 1))
+                if not a.nil(class_at):
+                    hs.append(a.integer(class_at, "weight", 1))
                 if not a.nil(weight):
-                    hs.append(a.integer(weight, "weight", 1))
+                    hs.append(a.integer(weight, "position_weight" if is_ce else "weight", 1))
             fs.append(ce_smooth)
         elif soft:
             code = OPS_SOFT_CROSS_ENTROPY
             if not a.nil(weight):
-                hs.append(a.integer(weight, "weight", 1))
+                hs.append(a.integer(weight, "position_weight", 1))
                 code = OPS_SOFT_CROSS_ENTROPY_WEIGHTED
         elif not a.nil(weight):
-            hs.append(a.integer(weight, "weight", 1))
+            hs.append(a.integer(weight, "position_weight" if is_ce else "weight", 1))
             var red = ints[0]
             ints.clear()
             ints.append(code)
