@@ -238,6 +238,20 @@ checks/native_tests/bayes_check.mojo	bayes/sabotage/diag_device_chains.patch	# c
 checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/halton_radical_shift.patch
 checks/native_tests/oracle_randstreams.mojo	randstreams/sabotage/halton_radical_shift.patch
 # NO DEVICE DRIVER: randstreams device column (existing fill_device_first, qmc_device_first): both randstreams drivers are native-check cpu
+# faults-randstreams-poisson-frac (lane w530-t18): randstreams/stream.mojo rs_poisson_at PTRS drops frac(lam); poisson;
+# both columns; caught by randstreams_suite check_draw_moments (the mean of Poisson(47.5) moves by about 0.5, 13 standard errors)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/poisson_ptrs_frac.patch
+# faults-randstreams-binomial-flip (lane w530-t18): rs_binomial_at returns k for p > 1/2; binomial; both columns;
+# caught by check_draw_moments (Binomial(10^6, 0.7) mean 3 x 10^5)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/binomial_flip.patch
+# faults-randstreams-beta-swap (lane w530-t18): rs_beta_at swaps the gammas (1 - X); beta; both columns; caught by
+# check_draw_moments (Beta(2, 3) mean 0.6)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/beta_log_order.patch
+# faults-randstreams-weighted-key (lane w530-t18): rs_weighted_key sorts negative keys backwards; choice without
+# replacement with p; both columns; caught by check_dirichlet_mvn_choice (the 0.7 entry first in 256 draws)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/weighted_key_sign.patch
+# lognormal_value.patch (a rounded product for the fma) moves bits only: caught by verify's identity.random-stream-draws
+# digests at the release (tools/identity_lanes/coverage_sabotage.tsv coverage-randstreams-lognormal), no moment here
 # faults-x_neighbors-cc-count-host: x_neighbors/iter_host.mojo:144 count + 2; connected_components (CPU column)
 # C smoke: function_conformance_graph.json connected_components n_components (would catch)
 x_neighbors/checks/graph_check.mojo	x_neighbors/sabotage/cc_count_host.patch	# column: cpu

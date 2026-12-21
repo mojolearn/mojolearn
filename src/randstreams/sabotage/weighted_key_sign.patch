@@ -1,0 +1,11 @@
+diff --git a/randstreams/stream.mojo b/randstreams/stream.mojo
+--- a/randstreams/stream.mojo
++++ b/randstreams/stream.mojo
+@@ -720,6 +720,6 @@
+     var e = ftz(Float32(0.0) - identical_log(rs_unit_open(w)))
+     var key = _rs(_rl(e), logp)
+     var bits = bitcast[DType.uint32](key)
+-    if (bits >> 31) == 1:
++    if (bits >> 31) == 2:  # SABOTAGE randstreams-weighted: negative keys sort as their bits (backwards)
+         return ~bits
+     return bits | UInt32(0x80000000)
