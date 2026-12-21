@@ -156,6 +156,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   LabelSpreading, Isomap, the hierarchical clusterings and FlowSOM use the same code: LabelSpreading
   and FlowSOM results change where weights tie or round differently.
 
+### Neighbor graphs and what fits compute on the way
+
+- **`neighbors.sort_graph_by_row_values`**, scikit-learn's: each row of a sparse graph reordered by increasing value,
+  ties kept in their stored order, on the CPU and every GPU; it runs the sort `radius_neighbors(sort_results=True)`
+  runs.
+- **`UMAP._knn_indices`, `_knn_dists`, `_sigmas` and `_rhos`**, umap-learn's: the nearest neighbors the neighbor
+  graph was built from (each row first) and the bandwidth and local connectivity distance of each row. They are
+  built with `graph_` the first time one of them is read; a fit that never reads them keeps and computes nothing
+  more.
+- **`HDBSCAN(gen_min_span_tree=True)`** keeps the mutual reachability minimum spanning tree the fit builds, as the
+  hdbscan package does: `minimum_spanning_tree_` is its `to_numpy()` table (from, to, distance), on the CPU and every
+  GPU with the same edges.
+- **`IncrementalPCA.get_covariance` and `get_precision`**, scikit-learn's, from the same code as PCA's.
+
 ## 0.9.1
 
 ### Every language, one library
