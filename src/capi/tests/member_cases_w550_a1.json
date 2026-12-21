@@ -1,0 +1,69 @@
+{
+ "source": "lane w550-a1 (2026-12-22; w523 task A1): FunctionTransformer (core/schema/prep.json, kind 13's named functions), MissingIndicator (prep.json, kind 7's thirteen-word form) and KernelCenterer (core/schema/xneighbors.json, kind 3's thirteen-word form), judged on values worked by hand from scikit-learn 1.9.1's definitions and docstring examples (sklearn/preprocessing/_function_transformer.py, sklearn/impute/_base.py, sklearn/preprocessing/_data.py); never our output",
+ "cases": [
+  {"name": "function_transformer_log1p_counts",
+   "fixture": "worked by hand: FunctionTransformer(func='log1p', inverse_func='expm1') on the counts X (whole numbers 0 .. 5): log1p(k) = ln(k + 1) (0, 0.693147181, 1.098612289, 1.386294361, 1.609437912, 1.791759469), within a float32 rounding (1e-6); inverse_transform of that output gives X back within float32 roundings (1e-5); n_features_in_ 3",
+   "estimator": "FunctionTransformer", "construct": [{"param": "func", "kind": "str", "value": "log1p"}, {"param": "inverse_func", "kind": "str", "value": "expm1"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+     {"method": "transform", "as": "$out", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+      "expect": [{"shape": [12, 3], "finite": true, "tolerance": 1e-6, "values": [0, 0, 0.6931471805599453, 0.6931471805599453, 0, 0, 0, 0.6931471805599453, 0, 1.0986122886681098, 0.6931471805599453, 0.6931471805599453, 0.6931471805599453, 1.0986122886681098, 0, 0, 0.6931471805599453, 1.0986122886681098, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.6094379124341003, 1.3862943611198906, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.3862943611198906, 1.791759469228055, 1.6094379124341003, 1.6094379124341003, 1.6094379124341003, 1.791759469228055, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.791759469228055]}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$out"}],
+      "expect": [{"tolerance": 1e-5, "values": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+     {"attribute": "n_features_in_", "expect": [{"values": [3]}]}
+   ]},
+  {"name": "function_transformer_identity",
+   "fixture": "worked by hand: FunctionTransformer() (func None, scikit-learn's identity) returns X word for word: fit_transform of [[0.5, -2], [8, 0.25]]",
+   "estimator": "FunctionTransformer", "construct": [],
+   "calls": [
+     {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.5, -2.0, 8.0, 0.25]}],
+      "expect": [{"shape": [2, 2], "tolerance": 0, "values": [0.5, -2.0, 8.0, 0.25]}]}
+   ]},
+  {"name": "function_transformer_unknown_name",
+   "fixture": "the schema's spellings: func='log' (NumPy's, not one of Mojolearn's element functions) is refused at the fit, naming the functions it takes",
+   "estimator": "FunctionTransformer", "construct": [{"param": "func", "kind": "str", "value": "log"}],
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}],
+              "refusal": {"contains": "is not one of Mojolearn's element functions"}}]},
+  {"name": "missing_indicator_docstring",
+   "fixture": "scikit-learn's MissingIndicator docstring example with 0 in place of NaN: MissingIndicator(missing_values=0) fitted on [[0, 1, 3], [4, 5, 0], [8, 1, 2]] keeps features_ [0, 2] (the columns holding a 0); its transform of [[5, 1, 0], [0, 2, 3], [2, 4, 6]] is [[0, 1], [1, 0], [0, 0]] (column 0 missing in row 1, column 2 in row 0)",
+   "estimator": "MissingIndicator", "construct": [{"param": "missing_values", "kind": "float", "value": 0.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 1.0, 3.0, 4.0, 5.0, 0.0, 8.0, 1.0, 2.0]}]},
+     {"attribute": "features_", "expect": [{"values": [0, 2]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [5.0, 1.0, 0.0, 0.0, 2.0, 3.0, 2.0, 4.0, 6.0]}],
+      "expect": [{"shape": [3, 2], "tolerance": 0, "values": [0, 1, 1, 0, 0, 0]}]}
+   ]},
+  {"name": "missing_indicator_error_on_new",
+   "fixture": "scikit-learn's transform: MissingIndicator(missing_values=0) fitted on [[0, 1, 3], [4, 5, 0], [8, 1, 2]] (features_ [0, 2]) refuses a transform whose column 1 holds a 0, in its words",
+   "estimator": "MissingIndicator", "construct": [{"param": "missing_values", "kind": "float", "value": 0.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 1.0, 3.0, 4.0, 5.0, 0.0, 8.0, 1.0, 2.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [1.0, 0.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]}],
+      "refusal": {"text": "ValueError: The features [1] have missing values in transform but have no missing values in fit."}}
+   ]},
+  {"name": "missing_indicator_all",
+   "fixture": "worked by hand: MissingIndicator(missing_values=0, features='all').fit_transform of [[0, 1, 3], [4, 5, 0], [8, 1, 2]] is X == 0 entry by entry, [[1, 0, 0], [0, 0, 1], [0, 0, 0]]; features_ [0, 1, 2]",
+   "estimator": "MissingIndicator", "construct": [{"param": "missing_values", "kind": "float", "value": 0.0}, {"param": "features", "kind": "str", "value": "all"}],
+   "calls": [
+     {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 1.0, 3.0, 4.0, 5.0, 0.0, 8.0, 1.0, 2.0]}],
+      "expect": [{"shape": [3, 3], "tolerance": 0, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0]}]},
+     {"attribute": "features_", "expect": [{"values": [0, 1, 2]}]}
+   ]},
+  {"name": "kernel_centerer_docstring",
+   "fixture": "scikit-learn's KernelCenterer docstring: K = [[9, 2, -2], [2, 14, -13], [-2, -13, 21]] (the linear kernel of [[1, -2, 2], [-2, 1, 3], [4, 1, -2]]): K_fit_rows_ [3, 1, 2], K_fit_all_ 2, transform(K) = [[5, 0, -5], [0, 14, -14], [-5, -14, 19]], every division exact in float32 (tolerance 0); n_features_in_ 3",
+   "estimator": "KernelCenterer", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [9.0, 2.0, -2.0, 2.0, 14.0, -13.0, -2.0, -13.0, 21.0]}]},
+     {"attribute": "K_fit_rows_", "expect": [{"values": [3, 1, 2]}]},
+     {"attribute": "K_fit_all_", "expect": [{"values": [2]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [9.0, 2.0, -2.0, 2.0, 14.0, -13.0, -2.0, -13.0, 21.0]}],
+      "expect": [{"shape": [3, 3], "tolerance": 0, "values": [5, 0, -5, 0, 14, -14, -5, -14, 19]}]},
+     {"attribute": "n_features_in_", "expect": [{"values": [3]}]}
+   ]},
+  {"name": "kernel_centerer_not_square",
+   "fixture": "scikit-learn's KernelCenterer.fit: a kernel that is not square is refused in its words",
+   "estimator": "KernelCenterer", "construct": [],
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}],
+              "refusal": {"text": "ValueError: Kernel matrix must be a square matrix. Input is a 2x3 matrix."}}]}
+ ]
+}
