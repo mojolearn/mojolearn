@@ -3273,7 +3273,14 @@ def _index_words(values: List[Float32]) -> List[Int]:
 
 
 def _missing_sparse_text() -> String:
-    """MissingIndicator(sparse=True)'s refusal (lane w550-a1): the transform returns a dense array. Refusal path only."""
+    """MissingIndicator(sparse=True)'s refusal (lane w550-a1): the transform returns a dense array. Refusal path only.
+    WHY NOT THE CSR RESULT (audit w550-a1a): the library's one CSR result form (core/sparse_result.mojo
+    `sparse_csr_result`) reaches a transform of a DENSE X only through the core's result list, which the core hands a
+    member for the extra-trees family alone (core/member_host_door.mojo `_sparse_output_asked`: RandomTreesEmbedding's
+    sparse_output), and the Python adapter answers a RESULT as a sparse matrix only for a sparse X (`_sparse_call`).
+    This member's transform is the dst form every composition (Pipeline, FeatureUnion, ColumnTransformer) chains; a
+    CSR answer here needs the core to hand the prep family that result list on the `sparse` named value, both
+    adapters to present it, and the CSR built on the device (row counts, a scan, the scatter), not on the host."""
     return String("NotImplementedError: MissingIndicator(sparse=True) returns a sparse matrix, which this transform does "
         + "not; pass sparse='auto' or sparse=False for the dense (n_samples, n_features) indicator")
 
