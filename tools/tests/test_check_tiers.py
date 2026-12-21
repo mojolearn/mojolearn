@@ -837,3 +837,25 @@ def test_the_box_job_hands_the_keys_steps_library_facts_to_lib():
     assert '--lib-facts-out "$EV/lib-facts.json"' in job and '--lib-facts "$EV/lib-facts.json"' in job
     vt = (ROOT / "tools/ops/verdict_table.py").read_text()
     assert '"--lib-facts-out"' in vt and "CT.write_lib_facts(" in vt and "seams_out=seams" in vt
+
+
+def test_units_since_names_the_units_whose_staged_closure_holds_a_changed_file():
+    # lane w590 (tools/ops/capi_split.py header, THE LAPTOP'S PART): the orchestrator compiles exactly these locally
+    closures = {"front": {"capi/mojolearn_core_capi.mojo", "core/seam.mojo"},
+                "linear": {"x_linear/ops.mojo", "core/seam.mojo"}, "trees": {"methods/doc_parallel_boosting.mojo"}}
+    units, why = tiers.changed_units(["src/x_linear/ops.mojo", "docs/x.md", "src/checks/native_tests/a.mojo"], closures)
+    assert units == ["linear"] and "reach 1 of 3 units" in why
+    # a front overlay file is staged under its original path; a module both reach: both
+    units, _ = tiers.changed_units(["src/capi/split/front/core/seam.mojo"], closures)
+    assert units == ["front", "linear"]
+    # a build step: every unit
+    units, why = tiers.changed_units(["tools/ops/capi_build.sh"], closures)
+    assert units == ["front", "linear", "trees"] and "every unit" in why
+    # nothing of the library
+    assert tiers.changed_units(["README.md"], closures)[0] == []
+    src = (ROOT / "tools/ops/check_tiers.py").read_text()
+    assert '"units": cmd_units' in src
+    split = (ROOT / "tools/ops/capi_split.py").read_text()
+    head = split[split.index('"""', 200):split.index("\nimport argparse")]
+    # documented as comments (the file is keyed by its code: a docstring edit would rebuild every unit)
+    assert "# THE LAPTOP'S PART" in head and "check_tiers.py units --since" in head and "--slot --workers 1" in head

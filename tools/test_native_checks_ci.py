@@ -907,6 +907,39 @@ def test_a_failed_groups_files_compile_alone_in_the_same_pass(tmp_path):
     assert [ln for ln in off.splitlines() if ln.startswith("unit ")] == ["unit group a_0", "unit group b"]
 
 
+def test_a_red_library_takes_the_programs_that_cannot_run_off_the_queue(tmp_path):
+    # lane w590 (job cpc1-0001: 61 groups compiled for 25 minutes after the library had failed, 737 of their checks
+    # opening the built units, most of the rest stopping on the library's own error): with the library-red file there,
+    # a program that opens the built units (`units a_0`) and one whose key's closure holds a failed module (group b:
+    # src/core/bad.mojo) are not compiled; their members go to --skipped; the clean single still compiles
+    gen = tmp_path / "gen"
+    (gen / "keys").mkdir(parents=True)
+    (gen / "plan.txt").write_text("group a_0 x y\ngroup b z\nsingle w\nunits a_0\ncost a_0 900 1000 2/2\n"
+                                  "cost b 100 1000 1/1\nest x 50 500\nest y 70 500\nest z 100 1000\nest w 10 100\n")
+    (gen / "keys.txt").write_text("group a_0 KA\ngroup b KB\nsingle w KW\n")
+    (gen / "keys" / "KB.json").write_text(json.dumps({"source": {"src/core/bad.mojo": "h1", "src/core/ok.mojo": "h2"}}))
+    (gen / "keys" / "KW.json").write_text(json.dumps({"source": {"src/core/ok.mojo": "h2"}}))
+    red = tmp_path / "lib-red"
+    red.write_text("library units front did not compile (logs/lib-cpu.log)\ncore/bad.mojo\n")
+    skipped = tmp_path / "skipped.txt"
+    state = tmp_path / "state.txt"
+    tool = ROOT / "tools/ops/native_testsuite_groups.py"
+    stub = 'compile_unit() { echo "unit $1 $2"; echo "testsuite build $1 $2 rc=0 1s"; }; export -f compile_unit; '
+    run = (f'"{sys.executable}" "{tool}" compile --gen "{gen}" --cores 4 --workers 1 --report-seconds 60 '
+           f'--state "{state}" --lib-red "{red}" --skipped "{skipped}"')
+    out = subprocess.run(["bash", "-c", stub + run], check=True, capture_output=True, text=True).stdout
+    assert [ln for ln in out.splitlines() if ln.startswith("unit ")] == ["unit single w"], out
+    assert sorted(skipped.read_text().split()) == ["x", "y", "z"]
+    assert "testsuite build group a_0 not compiled: library red" in out and "opens the built unit libraries" in out
+    assert "its import closure holds core/bad.mojo" in out
+    assert state.read_text() == "running 0 done 3 of 3\n"
+    # no library-red file (a green library, or none in this job): everything compiles as before
+    red.unlink()
+    skipped.write_text("")
+    out = subprocess.run(["bash", "-c", stub + run], check=True, capture_output=True, text=True).stdout
+    assert len([ln for ln in out.splitlines() if ln.startswith("unit ")]) == 3 and skipped.read_text() == ""
+
+
 def test_the_build_records_compiles_and_runs_them_through_the_runner():
     text = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     unit = text[text.index("compile_unit() {"):text.index("export -f compile_unit")]
