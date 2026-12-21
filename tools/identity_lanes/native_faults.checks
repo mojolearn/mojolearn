@@ -1817,3 +1817,20 @@ capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_leaves_list_mirrored.pat
 # coverage-c-inconsistent-ddof0: x_cluster/tree_bodies.mojo tree_walk_cell's standard deviation over n, not n - 1
 # (every column; fcluster's default criterion too); cluster.hierarchy.inconsistent
 capi/tests/verify_lane_faults.mojo	x_cluster/sabotage/c_inconsistent_ddof0.patch	# column: cpu
+
+# ---- task T10 (2026-12-22): the Kalman filters' and the structural fit's intermediate results (statsmodels' names:
+# KalmanFilter / ExtendedKalmanFilter / UnscentedKalmanFilter.filter(return_innovations=, return_gain=,
+# return_loglik_terms=, return_predicted=); UnobservedComponents.fit(... , return_smoothed_disturbance=) and its
+# results' forecasts_error, resid, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs,
+# smoothed_state_disturbance)
+# faults-statespace-kf-gain: statespace/kalman.mojo gain_t_from_sqrt drops L's diagonal from H P_p (the square-root
+# gain of the linear filters, the structural fit's filter and the square-root extended filter; both columns). Caught by
+# test_statespace_kalman (check 10: the scalar random walk's gains 1/2 and 3/5 by hand; check 11: G = F P_p H' S^-1)
+# C smoke: the member case method_outputs_kalman_filter_intermediates (member_cases_method_outputs.json) catches it too
+checks/native_tests/statespace_kalman.mojo	statespace/sabotage/kf_gain.patch
+# faults-statespace-uc-disturbance: statespace/structural.mojo _uc_disturbance_put subtracts F x_s,t from x_s,t, not
+# x_s,t+1 (both columns). Caught by test_statespace_kalman (check 12: the smoothed level's step)
+checks/native_tests/statespace_kalman.mojo	statespace/sabotage/uc_disturbance.patch
+# faults-statespace-gain-gpu: statespace/device.mojo downloads one gain word fewer (device only). Caught by
+# test_statespace_device_equals_host (the device's kalman_gain against the host column's, word for word)
+checks/native_tests/statespace_device.mojo	statespace/sabotage/gain_download_gpu.patch

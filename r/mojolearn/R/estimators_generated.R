@@ -715,7 +715,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "539060576076614683"
+.ml_schema_hash <- "334142095815704768"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2009,7 +2009,7 @@
     attributes = c()),
   UnobservedComponents = list(r_class = "mojolearn_unobserved_components", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE", result_r_class = "mojolearn_unobserved_components_results",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[s,h]", call = "result"), forecast = list(output = "rows", shape = "[s,h]", query = 1L, call = "result")),
-    attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"),
+    attributes = c("params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "forecasts_error", "resid", "forecasts_error_cov", "kalman_gain", "predicted_state", "predicted_state_cov", "llf_obs", "smoothed_state_disturbance", "model"),
     selves = c("model")),
   KaplanMeierFitter = list(r_class = "mojolearn_kaplan_meier_fitter", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVIVAL",
     methods = list(fit = list(output = "self", shape = NULL), fit_right_censoring = list(output = "self", shape = NULL, fit = "model"), predict = list(output = "result", shape = NULL, call = "result", xform = TRUE), survival_function_at_times = list(output = "result", shape = NULL, query = 1L, call = "result", xform = TRUE), cumulative_density_at_times = list(output = "result", shape = NULL, query = 2L, call = "result", xform = TRUE), percentile = list(output = "result", shape = NULL, query = 3L, call = "result", xform = TRUE), at_risk_counts = list(output = "result", shape = "[t,3]", query = 4L, call = "result", xform = TRUE)),
