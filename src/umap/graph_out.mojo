@@ -98,6 +98,13 @@ struct UmapKnnOut(Copyable, Movable):
     def asked(self) -> Bool:
         return self.indices != 0
 
+    def check_whole(self) raises:
+        """A request that asks (`indices` nonzero) names all four destinations: `umap_publish_knn` writes each, so a
+        0 among the other three would be a write through a null address (lane w611a: the entries took the nine
+        addresses unread). Once per call."""
+        if self.asked() and (self.distances == 0 or self.sigmas == 0 or self.rhos == 0):
+            raise Error("umap ops: the nine-address graph request names a null k-NN, sigma or rho destination")
+
 
 def umap_publish_knn(knn_i: Int, knn_d: Int, graph: SparseFuzzySimplicialGraph, dst: UmapKnnOut) raises:
     """(lane w530-t16) The k-NN the graph was built from (host words at `knn_i`, uint32 below 2^31, the int32 words'
