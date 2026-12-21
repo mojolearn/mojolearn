@@ -15,9 +15,8 @@
         {"name": "positive", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the hash as an unsigned int (else signed)."}
       ],
       "texts": [{"param": "key", "address": 0, "length": {"int": 0}}],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "I64", "pack": {"address": 1}, "shape": "scalar", "count": "result", "doc": "The hash."}],
-      "conformance": {"refusal": {"param": "key", "kind": "float", "value": 1.5, "text": "TypeError: key with type float is not supported. Explicit conversion to bytes is required"},
-                      "verify": {"note": "lane w550-a17: scikit-learn's own docstring answer, murmurhash3_32(b'Hello World!', seed=42) == 3565178 (the str and its bytes hash alike)", "values": [{"key": "key", "kind": "str", "text": "Hello World!"}, {"key": "seed", "kind": "int", "value": 42}], "expect": [3565178]}}
+      "outputs": [{"name": "value", "kind": "scalar", "dtype": "I64", "pack": {"address": 1}, "elements": 1, "doc": "The hash."}],
+      "conformance": {"refusal": {"param": "key", "kind": "float", "value": 1.5, "text": "TypeError: key with type float is not supported. Explicit conversion to bytes is required"}}
     }
   ]
 }

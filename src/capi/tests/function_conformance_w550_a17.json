@@ -1,0 +1,13 @@
+{
+  "source": "lane w550-a17 (2026-12-20; integration findings 2026-12-21 moved the judged answers here from the functions' conformance verify, which states no answer): the conformance cases of core/schema/functions/feature_extraction_text.json (strip_accents_unicode, strip_accents_ascii, strip_tags) and core/schema/functions/utils_murmurhash.json (murmurhash3_32). Every expectation is worked by hand from scikit-learn 1.9.1's definition (sklearn/feature_extraction/text.py, sklearn/utils/murmurhash.pyx) or is its docstring's own answer, never our output; the first succeeding case of each function is its verify test's call. The text outputs are the Python str as its JSON literal (the entry's json_escape_into: ASCII, quoted).",
+  "cases": [
+    {"function": "feature_extraction.text.strip_accents_unicode", "fixture": "'caf\u00e9 na\u00efve \u00c5ngstr\u00f6m' by hand: NFKD writes e + U+0301, i + U+0308, A + U+030A, o + U+0308; the four combining marks dropped: 'cafe naive Angstrom'",
+     "values": [{"key": "s", "kind": "str", "text": "caf\u00e9 na\u00efve \u00c5ngstr\u00f6m"}], "arrays": [], "expect": [{"name": "value", "text": "\"cafe naive Angstrom\""}], "refusal": null},
+    {"function": "feature_extraction.text.strip_accents_ascii", "fixture": "'cr\u00e8me \u00df \u2460' by hand: NFKD gives e + U+0300 (the mark dropped), \u00df has no decomposition (not ASCII: dropped), \u2460 (CIRCLED DIGIT ONE) decomposes compatibly to '1': 'creme  1'",
+     "values": [{"key": "s", "kind": "str", "text": "cr\u00e8me \u00df \u2460"}], "arrays": [], "expect": [{"name": "value", "text": "\"creme  1\""}], "refusal": null},
+    {"function": "feature_extraction.text.strip_tags", "fixture": "'<p>Hi <b>there</b></p><>' by hand (scikit-learn's re.compile(r\"<([^>]+)>\").sub(\" \", s)): the four tags become spaces, '<>' holds no character and is kept: ' Hi  there  <>'",
+     "values": [{"key": "s", "kind": "str", "text": "<p>Hi <b>there</b></p><>"}], "arrays": [], "expect": [{"name": "value", "text": "\" Hi  there  <>\""}], "refusal": null},
+    {"function": "utils.murmurhash3_32", "fixture": "scikit-learn's own docstring answer (sklearn/utils/murmurhash.pyx): murmurhash3_32(b'Hello World!', seed=42) == 3565178 (the str hashes as its UTF-8 bytes, the same bytes)",
+     "values": [{"key": "key", "kind": "str", "text": "Hello World!"}, {"key": "seed", "kind": "int", "integer": 42}], "arrays": [], "expect": [{"name": "value", "values": [3565178]}], "refusal": null}
+  ]
+}
