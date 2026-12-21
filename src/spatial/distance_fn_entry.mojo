@@ -402,11 +402,11 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
     var dy = _up(ctx, pl.y if full else 0, pl.n * pl.k if full else 0)
     var dw = _up(ctx, pl.w, pl.k if pl.w != 0 else 0)
     var dvi = _up(ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0)
-    var do = ctx.enqueue_create_buffer[DType.float32](cells if cells > 0 else 1)
+    var dout = ctx.enqueue_create_buffer[DType.float32](cells if cells > 0 else 1)
     var launch_cells = pl.m * (pl.n if full else pl.m)
     if launch_cells > 0:
         ctx.enqueue_function[_pair_kernel[METRIC, WEIGHTED]](
-            do.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
+            dout.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
             Int64(pl.m), Int64(pl.n), Int64(pl.k), Int32(pl.mode), pl.p, pl.scale, pl.mv,
             Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
             grid_dim=_grid(launch_cells), block_dim=_TPB,
@@ -417,7 +417,7 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
         var di = ctx.enqueue_create_buffer[DType.int64](pl.m if pl.m > 0 else 1)
         var dm = ctx.enqueue_create_buffer[DType.float32](pl.m if pl.m > 0 else 1)
         if pl.m > 0:
-            ctx.enqueue_function[_argmin_kernel](do.unsafe_ptr(), Int64(pl.m), Int64(pl.n), di.unsafe_ptr(),
+            ctx.enqueue_function[_argmin_kernel](dout.unsafe_ptr(), Int64(pl.m), Int64(pl.n), di.unsafe_ptr(),
                                                  dm.unsafe_ptr(), Int64(0), grid_dim=_grid(pl.m), block_dim=_TPB)
             ctx.enqueue_copy(dst_ptr=_I64P(unsafe_from_address=pl.am_idx), src_buf=di)
             ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=pl.am_min), src_buf=dm)
@@ -425,13 +425,13 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
         _ = di^
         _ = dm^
     elif cells > 0:
-        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=do)
+        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
     ctx.synchronize()
     _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
     _ = dy^
     _ = dw^
     _ = dvi^
-    _ = do^
+    _ = dout^
 
 
 def _pairs_of[DEVICE: Bool, METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
