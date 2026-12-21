@@ -76,47 +76,8 @@ def rf_host_oob_masked[CLASSIFIER: Bool](
     var outp = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=out_address)
     var scorep = MutPointer[UInt64,MutUntrackedOrigin](unsafe_from_address=score_address)
     var counts = List[Int32](length=max(rows,1),fill=Int32(0))
-    var cntp = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var off = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=offsets_address)
-    var col = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=colid_address)
-    var q = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=quesval_address)
-    var left = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=left_address)
-    var leaf = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=leaves_address)
-    var masks = MutPointer[UInt8,MutAnyOrigin](unsafe_from_address=masks_address)
-    var x = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=x_address)
-    var op = MutPointer[UInt64,MutAnyOrigin](unsafe_from_address=out_address)
-    var tasks = host_predict_task_count_work(rows, rows * trees)
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def walk(task: Int) {imm op, imm cntp, imm off, imm col, imm q, imm left, imm leaf, imm masks, imm x, imm row_major,
-                         imm rows, imm cols, imm trees, imm outputs, imm chunk}:
-        for row in range(task * chunk, min((task + 1) * chunk, rows)):  # native data loop (this task's rows)
-            for output in range(outputs):  # small-loop(the leaf width)
-                op[row*outputs+output] = UInt64(0)
-            var cnt = 0
-            for tree in range(trees):  # driver-loop: over trees, in increasing order
-                if masks[tree*rows+row] != UInt8(0):
-                    continue
-                var base = Int(off[tree])
-                var node = 0
-                var child = Int(left[base])
-                while child != -1:
-                    var c = Int(col[base+node])
-                    var v = x[row*cols+c] if row_major else x[c*rows+row]
-                    node = child if ftz(v) <= q[base+node] else child+1
-                    child = Int(left[base+node])
-                for output in range(outputs):  # small-loop(the leaf width)
-                    var cell = row*outputs+output
-                    op[cell] = sf64_add(op[cell],sf64_from_f32(leaf[(base+node)*outputs+output]))
-                cnt += 1
-            if cnt > 0:
-                var d = sf64_from_int(cnt)
-                for output in range(outputs):  # small-loop(the leaf width)
-                    var cell = row*outputs+output
-                    op[cell] = sf64_div(op[cell],d)
-            cntp[row] = Int32(cnt)
-
-    host_parallelize(walk, tasks)
+    rf_host_oob_rows(offsets_address, colid_address, quesval_address, left_address, leaves_address, trees, outputs,
+                     masks_address, x_address, row_major, rows, cols, out_address, Int(counts.unsafe_ptr()))
     var valid = 0
     var correct = 0
     for row in range(rows):  # native data loop (the valid rows and the classifier's hits, integer counts)
@@ -169,6 +130,59 @@ def rf_host_oob_masked[CLASSIFIER: Bool](
         scorep[unsafe_offset=0] = score
     _ = len(counts)
     return valid
+
+
+def rf_host_oob_rows(
+    offsets_address: Int, colid_address: Int, quesval_address: Int, left_address: Int, leaves_address: Int,
+    trees: Int, outputs: Int, masks_address: Int, x_address: Int, row_major: Bool, rows: Int, cols: Int,
+    out_address: Int, counts_address: Int,
+):
+    """The out-of-bag walk of `rf_host_oob_masked` (split out unchanged for the random survival forest's out-of-bag
+    prediction, task T17): each row's leaf rows (`outputs` words a node) summed in binary64 over the trees whose mask
+    byte is 0, in increasing tree order, divided by their count (`out` rows x outputs binary64 words, the bare zero
+    for a row no tree left out), and that count into `counts` (int32, rows). The device's `rf_oob_rows_kernel`, word
+    for word. PARALLEL: the rows split over the host workers (a row's sum is its own, in tree order)."""
+    var cntp = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=counts_address)
+    var off = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=offsets_address)
+    var col = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=colid_address)
+    var q = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=quesval_address)
+    var left = MutPointer[Int32,MutAnyOrigin](unsafe_from_address=left_address)
+    var leaf = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=leaves_address)
+    var masks = MutPointer[UInt8,MutAnyOrigin](unsafe_from_address=masks_address)
+    var x = MutPointer[Float32,MutAnyOrigin](unsafe_from_address=x_address)
+    var op = MutPointer[UInt64,MutAnyOrigin](unsafe_from_address=out_address)
+    var tasks = host_predict_task_count_work(rows, rows * trees)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def walk(task: Int) {imm op, imm cntp, imm off, imm col, imm q, imm left, imm leaf, imm masks, imm x, imm row_major,
+                         imm rows, imm cols, imm trees, imm outputs, imm chunk}:
+        for row in range(task * chunk, min((task + 1) * chunk, rows)):  # native data loop (this task's rows)
+            for output in range(outputs):  # small-loop(the leaf width)
+                op[row*outputs+output] = UInt64(0)
+            var cnt = 0
+            for tree in range(trees):  # driver-loop: over trees, in increasing order
+                if masks[tree*rows+row] != UInt8(0):
+                    continue
+                var base = Int(off[tree])
+                var node = 0
+                var child = Int(left[base])
+                while child != -1:
+                    var c = Int(col[base+node])
+                    var v = x[row*cols+c] if row_major else x[c*rows+row]
+                    node = child if ftz(v) <= q[base+node] else child+1
+                    child = Int(left[base+node])
+                for output in range(outputs):  # small-loop(the leaf width)
+                    var cell = row*outputs+output
+                    op[cell] = sf64_add(op[cell],sf64_from_f32(leaf[(base+node)*outputs+output]))
+                cnt += 1
+            if cnt > 0:
+                var d = sf64_from_int(cnt)
+                for output in range(outputs):  # small-loop(the leaf width)
+                    var cell = row*outputs+output
+                    op[cell] = sf64_div(op[cell],d)
+            cntp[row] = Int32(cnt)
+
+    host_parallelize(walk, tasks)
 
 
 def rf_host_oob_multi[CLASSIFIER: Bool](
