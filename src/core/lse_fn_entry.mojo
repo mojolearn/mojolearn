@@ -28,8 +28,10 @@ softmax / log_softmax "s", float32, x's shape.
 
 SciPy's semantics, kept: `a` of rank 0 is taken as (1,) (SciPy's `atleast_nd`); `axis` None reduces every axis, an int
 or a tuple of ints the axes named (negative from the end; an axis out of range or named twice is refused in numpy's
-words); `b` broadcasts with `a` (numpy's rule) and its zeros remove their elements even when infinite or NaN; an empty
-reduction is -inf (sign 0). The FP32 difference: the computation and the result are float32 (SciPy computes in the
+words); `b` broadcasts with `a` (numpy's rule; shapes that do not broadcast are refused in SciPy's words) and its zeros remove
+their elements from the shifted sum (where the result is infinite, SciPy's plain-sum fallback makes a zero weight at
++inf or NaN a NaN result: core/lse_line.mojo `lse_settle_products`); an empty reduction is -inf (sign 0) for
+logsumexp and refused in numpy's words for softmax / log_softmax (their amax), which take a scalar as it is. The FP32 difference: the computation and the result are float32 (SciPy computes in the
 input's float dtype, float64 for float64 input); the docstrings say so.
 
 CARE: everything here runs once per call (the shapes, the axes, at most eight words each, the run's words, the fields);
@@ -40,7 +42,7 @@ return_sign. No state: a second binary compiling this file holds nothing.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
-    FnArray, FnResult, fn_array, fn_numbers, fn_word_int, fn_shape_text, FN_F32, FnIntPtr,
+    FnArray, FnResult, fn_array, fn_numbers, fn_word_int, FN_F32, FnIntPtr,
 )
 from core.lse_fn_run import (
     LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX, LSE_OP_LOG_SOFTMAX, LSE_W_LINES,
@@ -89,7 +91,9 @@ def _c_strides(dims: List[Int]) -> List[Int]:
 
 
 def _broadcast(a: List[Int], b: List[Int]) raises -> List[Int]:
-    """numpy's broadcast of two shapes (right-aligned; an extent of 1 stretches), refused in numpy's words."""
+    """numpy's broadcast of two shapes (right-aligned; an extent of 1 stretches), refused in SciPy's words
+    (scipy/_lib/_array_api.py xp_promote, which logsumexp calls with broadcast=True: it catches numpy's error and
+    raises its own message)."""
     var r = max(len(a), len(b))
     var out = List[Int](length=r, fill=1)
     for k in range(r):  # small-loop(the axes: at most 8)
@@ -100,8 +104,7 @@ def _broadcast(a: List[Int], b: List[Int]) raises -> List[Int]:
         elif ea == 1:
             out[k] = eb
         else:
-            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(a) + " "
-                + fn_shape_text(b))
+            raise Error("ValueError: Array shapes are incompatible for broadcasting.")
     return out^
 
 
@@ -163,7 +166,11 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     var xdims = xa.dims.copy()
     var shape_x = xa.dims.copy()  # the caller's shape (softmax returns it)
     if len(xdims) == 0:
-        xdims.append(1)  # SciPy's atleast_nd(a, 1)
+        # SciPy's softmax / log_softmax take a scalar as it is (numpy's amax over its one element, so an axis it names is
+        # out of bounds for dimension 0); logsumexp takes it as one element (its atleast_nd(a, 1))
+        if operation != LSE_OP_LOGSUMEXP:
+            _ = _axes(a, q, 0)
+        xdims.append(1)
     var weighted = operation == LSE_OP_LOGSUMEXP and a[_A_B] != 0
     var bdims = List[Int]()
     var full = xdims.copy()
@@ -219,6 +226,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
             plan.append(red_axes[i])
             line_len *= full[red_axes[i]]
     var n = lines * line_len
+    if operation != LSE_OP_LOGSUMEXP and line_len == 0 and lines > 0:
+        # SciPy's softmax / log_softmax take numpy's amax over the axes first, which refuses an empty reduction with a
+        # non-empty result (logsumexp defines its empty sum as -inf instead)
+        raise Error("ValueError: zero-size array to reduction operation maximum which has no identity")
     var sa = _source_strides(xdims, full)
     var full_strides = _c_strides(full)
     run.words[LSE_W_LINES] = Int64(lines)
