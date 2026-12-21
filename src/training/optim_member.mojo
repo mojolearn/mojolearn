@@ -48,6 +48,11 @@ THE C FORM (core/schema/nn_optim.json):
   call that reads or writes them (step, step_accumulated, params_to_device / params_to_host): the arrays are written IN
   PLACE inside the call, as the Python step writes them. Each such call checks the given arrays against the registry
   (Python re-reads every parameter buffer's layout on every step: the same check, here without a buffer export).
+  Or (lane w600, S1; torch's `optim.Adam(model.parameters())`): `bind_params(module=<Sequential>)` binds the
+  optimizer to that MODEL'S OWN parameters (training/module_live_params.mojo): the adapter holds no arrays, the
+  optimizer keeps one buffer of the model's tensors, and every call that reads or writes the held parameters
+  (`_live_query`) runs its one body over that buffer put in front of the call's arrays, between the model's export
+  and import (`_live_step`; GradScaler.step: `_scaler_live_step`). An optimizer bound to arrays pays one Int compare.
 
 METHODS (admit, C59; query = call.block): module constants Q_*.
 
@@ -61,7 +66,7 @@ the first step), the configuration is the slot's typed words (no lookup), one ta
 borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
 gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV4`. The
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV5`. The
 tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
@@ -136,6 +141,10 @@ from training.optimizer_cross_worker import (
     optimizer_worker_commit, optimizer_worker_close, optimizer_worker_leave,
 )
 from training.cross_vendor_words import cross_vendor_text  # lane untangle-nn: the word, not the CrossVendor member
+# lane w600 (S1): an optimizer over a Sequential's own parameters (bind_params(module=))
+from training.module_live_params import (
+    ModuleLive, module_live_open, module_live_export, module_live_import, LIVE_F32_INOUT,
+)
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
@@ -435,8 +444,12 @@ struct OptimSlot(Movable, Defaultable):
     var ar_digest_addr: List[Int]
     var ar_digest_bytes: List[Int]
     var worker: OptimizerWorker
+    # lane w600 (S1): bound to a Sequential's own parameters (bind_params(module=); training/module_live_params.mojo);
+    # live.handle 0: bound to the caller's arrays
+    var live: ModuleLive
 
     def __init__(out self):
+        self.live = ModuleLive()
         self.kind = 0
         self.bound = False
         self.groups = List[TorchGroup]()
@@ -515,8 +528,9 @@ def _is_nan(x: Float64) -> Bool:
 # a Movable-only state since lane stores-rest (its chunks are built cell by cell, as this file's were). FREE's state
 # (its lists, worker, all-reduce staging) is now dropped after the store's unlock (was: under it). V4 / 4: the slot
 # moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[OptimSlot]). V3 / 3:
-# OptimSlot gained `device_word` (old-python-core r2 F13); V2 / 2: lane concurrency.
-comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV4", 4, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
+# OptimSlot gained `device_word` (old-python-core r2 F13); V2 / 2: lane concurrency. V5 / 5 (lane w600, S1): OptimSlot
+# gained `live`, the binding to a Sequential's own parameters.
+comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
@@ -1024,7 +1038,8 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].bound = True
         return
     # the sequence optimizers: sizes, the shape rules, SO_INIT, the state buffers
-    if len(v.handles(0)) > 0:
+    # (lane w600: a sequence optimizer's finals [0] is its `module`, read by `_bind_entry`; it takes no groups)
+    if slot[].live.handle == 0 and len(v.handles(0)) > 0:
         raise Error("TypeError: mojolearn." + name + ": parameter groups are not supported by this optimizer")
     slot[].sizes = List[Int](capacity=J)
     slot[].ranks = List[Int](capacity=J)
@@ -2576,6 +2591,11 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
                 J += opt[].groups[gi].count
         else:
             J = len(opt[].sizes)
+        if opt[].live.handle != 0:
+            # lane w600 (S1): an optimizer bound to a Sequential's own parameters: the block holds the gradients only
+            # (the adapter keeps no params); the model's tensors go in front of them, as `_live_step`
+            _scaler_live_step(slot, opt, o[0], call, J)
+            return
         if arr.count != 2 * J:
             raise Error("ValueError: GradScaler.step: " + String(arr.count - J) + " gradients for " + String(J)
                         + " parameter tensors")
@@ -2888,6 +2908,152 @@ def _join(slot: _SlotPtr, call: _CallPtr) raises:
                           _ar_digest(slot, arr, J, 0))
 
 
+# ---------------------------------------------------------------- lane w600 (S1): a Sequential's own parameters
+
+
+@always_inline
+def _live_query(query: Int) -> Bool:
+    """The methods whose array block starts with the held parameters (module note of training/module_live_params.mojo):
+    the steps, the resident parameters' upload and download, the distributed step and join."""
+    return (query == Q_STEP or query == Q_STEP_ACCUMULATED or query == Q_PARAMS_TO_DEVICE
+            or query == Q_PARAMS_TO_HOST or query == Q_STEP_ALL_REDUCE or query == Q_JOIN)
+
+
+def _live_prefix(slot: _SlotPtr, call: _CallPtr):
+    """The call's array block with the model's tensors (the optimizer's buffer) in front of the call's own arrays, as
+    a caller bound to arrays hands them over (the held params first): `_step_reduced`'s swap of the block, restored
+    by `_live_restore`. The kept lists are refilled in place (capacity kept: no allocation after the first call)."""
+    ref live = slot[].live
+    var arr = _Arrays(call)
+    live.saved_arrays = call[].arrays
+    live.saved_count = call[].array_count
+    live.saved_ranks = call[].array_ranks
+    live.saved_shapes = call[].array_shapes
+    live.saved_dtypes = call[].array_dtypes
+    live.saved_keys = call[].array_keys
+    live.addr.clear()
+    live.ranks.clear()
+    live.shape_at.clear()
+    live.dtypes.clear()
+    live.keys.clear()
+    for j in range(live.count):  # driver-loop: over the model's parameter tensors (their addresses, no data)
+        live.addr.append(live.t_addr[j])
+        live.ranks.append(live.t_rank[j])
+        live.shape_at.append(live.t_shape[j])
+        live.dtypes.append(Int64(LIVE_F32_INOUT))
+        live.keys.append(0)
+    if arr.count > 0:
+        var rp = _I64P(unsafe_from_address=arr.ranks)
+        var sp = _IP(unsafe_from_address=arr.shapes)
+        var dp = _I64P(unsafe_from_address=arr.dtypes)
+        for i in range(arr.count):  # driver-loop: over the call's own arrays (the gradients: their addresses)
+            live.addr.append(arr.address(i))
+            live.ranks.append(rp[i])
+            live.shape_at.append(sp[i])
+            live.dtypes.append(dp[i])
+            live.keys.append(_IP(unsafe_from_address=arr.keys)[i] if arr.keys != 0 else 0)
+    call[].arrays = Int(live.addr.unsafe_ptr())
+    call[].array_count = live.count + arr.count
+    call[].array_ranks = Int(live.ranks.unsafe_ptr())
+    call[].array_shapes = Int(live.shape_at.unsafe_ptr())
+    call[].array_dtypes = Int(live.dtypes.unsafe_ptr())
+    call[].array_keys = Int(live.keys.unsafe_ptr()) if arr.keys != 0 else 0
+
+
+def _live_restore(slot: _SlotPtr, call: _CallPtr):
+    """The call's own array block back (after `_live_prefix`), on every path."""
+    ref live = slot[].live
+    call[].arrays = live.saved_arrays
+    call[].array_count = live.saved_count
+    call[].array_ranks = live.saved_ranks
+    call[].array_shapes = live.saved_shapes
+    call[].array_dtypes = live.saved_dtypes
+    call[].array_keys = live.saved_keys
+
+
+def _live_step(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """A method of `_live_query` on an optimizer bound to a Sequential's own parameters: the model's parameters exported
+    into the buffer (not for params_to_host, which overwrites it), the method's own body over the prefixed block
+    (`_method_body`, as for caller arrays), then the buffer imported into the model (not for params_to_device, which
+    only reads it). Per call: two member calls and two transfers, paid only by a bound optimizer (module note)."""
+    var name = "mojolearn." + optim_kind_name(slot[].kind)
+    if query != Q_PARAMS_TO_HOST:
+        module_live_export(slot[].live, name)
+    _live_prefix(slot, call)
+    try:
+        _method_body(slot, call, query, slot[].kind)
+    except error:
+        _live_restore(slot, call)
+        raise error^
+    _live_restore(slot, call)
+    if query != Q_PARAMS_TO_DEVICE:
+        module_live_import(slot[].live, name)
+
+
+def _scaler_live_step(slot: _SlotPtr, opt: _SlotPtr, handle: Int, call: _CallPtr, J: Int) raises:
+    """GradScaler.step(optimizer, grads) of an optimizer bound to a Sequential's own parameters (`_scaler_method`'s
+    Q_GS_STEP in the same order and words): the call's block is the J gradients; the model's parameters exported, put
+    in front of them, the unscale and finite check and the optimizer's step as for arrays, the block restored, and the
+    buffer imported into the model when the step was taken."""
+    var given = call[].array_count
+    if given != J:
+        raise Error("ValueError: GradScaler.step: " + String(given) + " gradients for " + String(J)
+                    + " parameter tensors")
+    var name = "mojolearn." + optim_kind_name(opt[].kind)
+    module_live_export(opt[].live, name)
+    _live_prefix(opt, call)
+    var stepped = False
+    try:
+        var arr = _Arrays(call)
+        _scaler_grads(slot, arr, J, "GradScaler.step")
+        if amp_scaler_step_begin(slot[].scaler, handle, slot[].gs_grads, slot[].gs_counts):
+            stepped = True
+            call[].block = Q_STEP
+            if _torch(opt[].kind):
+                _step_torch(opt, call, Q_STEP)
+            else:
+                _seq_step(opt, call)
+            call[].block = Q_GS_STEP
+        amp_scaler_step_end(slot[].scaler, handle)
+    except error:
+        call[].block = Q_GS_STEP
+        _live_restore(opt, call)
+        raise error^
+    _live_restore(opt, call)
+    if stepped:
+        module_live_import(opt[].live, name)
+
+
+def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
+    """bind_params(*params, groups=None, module=None) (the torch trio's finals [0] groups, [1] module; a sequence
+    optimizer's, which take no groups, [0] module). With `module` (a Sequential), the
+    optimizer is bound to the model's own parameters (training/module_live_params.mojo: its tensors in PyTorch's
+    layouts and state_dict order, the buffer made once here) and the registry is built over them by `_bind`, the one
+    body; given arrays too, refused in words. Without it, `_bind` over the caller's arrays, as before (a binding to a
+    model dropped). Once per bind."""
+    var v = _Vals(call[].values, call[].value_count)
+    var module = v.handles(1 if _torch(slot[].kind) else 0)
+    if len(module) == 0:
+        slot[].live = ModuleLive()
+        _bind(slot, call)
+        return
+    var name = "mojolearn." + optim_kind_name(slot[].kind)
+    if call[].array_count > 0:
+        raise Error("TypeError: " + name + ": give the parameters as arrays or as model.parameters() (module=), "
+            + "not both")
+    var live = ModuleLive()
+    module_live_open(live, module[0], name)
+    slot[].live = live^
+    _live_prefix(slot, call)
+    try:
+        _bind(slot, call)
+    except error:
+        _live_restore(slot, call)
+        slot[].live = ModuleLive()
+        raise error^
+    _live_restore(slot, call)
+
+
 def _distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if query == Q_STEP_ALL_REDUCE:
         _step_all_reduce(slot, call)
@@ -2906,7 +3072,7 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         _scaler_method(slot, call)  # lane mixed-precision2
         return
     if query == Q_BIND:
-        _bind(slot, call)
+        _bind_entry(slot, call)
         return
     if query == Q_ZERO_GRAD:
         _zero_grad(slot, call)
@@ -2917,6 +3083,17 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     if query == Q_SET_STATE:
         _set_state(slot, call)
         return
+    if slot[].live.handle != 0 and _live_query(query):
+        # lane w600 (S1): bound to a Sequential's own parameters: the same body over the optimizer's buffer, between
+        # the model's export and import (`_live_step`). One Int compare for an optimizer bound to arrays
+        _live_step(slot, call, query)
+        return
+    _method_body(slot, call, query, kind)
+
+
+def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
+    """The methods that read the optimizer's registry and state (`_method`'s dispatch after the settings): the steps,
+    the state's export and load, the resident parameters' I/O and the distributed step."""
     if _torch(kind):
         if query == Q_STEP or query == Q_STEP_ACCUMULATED or query == Q_STEP_DEVICE:
             _step_torch(slot, call, query)
