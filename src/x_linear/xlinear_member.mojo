@@ -249,6 +249,9 @@ comptime XL_MEMBER_BLOCK_X_SCALE = MEMBER_BLOCK_FAMILY + 12
 # carries (`_held_blocks`, `_training_record_block`), optional at import
 comptime XL_MEMBER_BLOCK_DUAL_GAP = MEMBER_BLOCK_FAMILY + 13
 comptime XL_MEMBER_BLOCK_COEF_PATH = MEMBER_BLOCK_FAMILY + 14
+#: LogisticRegressionCV coefs_paths_ (lane w520-s1a): float32 (K' folds Cs) x n_dof, table k the rows
+#: [k folds Cs, (k + 1) folds Cs); read per class label by the core's labels_dict "label_tables_like" scores_
+comptime XL_MEMBER_BLOCK_COEFS_PATHS = MEMBER_BLOCK_FAMILY + 15
 # Family flag of a classifier kind's PREDICT / DECISION / PREDICT_PROBA /
 # SCORE and of ARDRegression's PREDICT_STD (lane R2-LIN; 2^48: a family-local bit, not core/sgd_member.mojo's
 # SGD_MEMBER_VIEWS_READ 2^47, since one public door sets both): the caller
@@ -375,6 +378,9 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
     # LassoCV / ElasticNetCV dual_gap_ (one word after a fit or an import that brought it; lane w520-s1a)
     var gap: List[Float64]
+    # LogisticRegressionCV coefs_paths_ (lane w520-s1a): K' tables of folds x Cs rows of n_dof words, after a fit or an
+    # import that brought them
+    var paths: List[Float32]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -401,6 +407,7 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.cv_folds = 0
         self.notices = List[Float64]()
         self.gap = List[Float64]()
+        self.paths = List[Float32]()
 
     def forget(mut self):
         self.fitted = False
@@ -426,6 +433,7 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
         self.cv_folds = 0
         self.notices = List[Float64]()
         self.gap = List[Float64]()
+        self.paths = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -2173,12 +2181,14 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         table, base + 4 * 2 * n if (cw_given or balanced or keyed) else 0, n, k, balanced, True)
     var width = kp * (d + 1)
     var ip: List[Int] = [Int(p[2]), 1 if p[1] != 0.0 else 0, kp, nc, folds, 1 if weigh else 0]
-    if explicit:
-        ip.append(1)
+    # ip[6] the explicit cv's fold ids (0: StratifiedKFold's), ip[7] = 1 keeps every fold's and C's theta after the
+    # scores (coefs_paths_, lane w520-s1a: a store of the words the CV fit holds, x_linear/logcv_host.mojo)
+    ip.append(1 if explicit else 0)
+    ip.append(1)
     var fp: List[Float64] = [p[3]]
     for i in range(nc):  # driver-loop: over the Cs grid
         fp.append(p[7 + i])
-    var n_out = kp * d + kp + 2 + folds * nc
+    var n_out = kp * d + kp + 2 + folds * nc + folds * nc * width
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, ip^,
         fp^, n_out, width + 1 + n * (kp + 1) + xl_lbfgs_work(width), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -2193,6 +2203,16 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     slot[].scalars = [p[7 + pick], Float64(Int(result[kp * d + kp + 1]))]
     slot[].path = List[Float32](length=folds * nc, fill=0.0)
     unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + kp * d + kp + 2, count=folds * nc)
+    # coefs_paths_ (lane w520-s1a): per class table k (K' of them: one for two classes), folds x Cs rows of the n_dof
+    # coefficients (scikit-learn's n_features + 1 with an intercept, else n_features), from the kept thetas (class k at
+    # k (d + 1), its intercept last); one O(folds Cs K' d) copy per fit
+    var dof = d + (1 if p[1] != 0.0 else 0)
+    var base_paths = kp * d + kp + 2 + folds * nc
+    slot[].paths = List[Float32](length=kp * folds * nc * dof, fill=0.0)
+    for k in range(kp):  # driver-loop: over the class tables (model structure)
+        for s in range(folds * nc):  # driver-loop: over the folds' Cs (model structure)
+            for j in range(dof):  # small-loop(one theta's n_dof words)
+                slot[].paths[(k * folds * nc + s) * dof + j] = result[base_paths + s * width + k * (d + 1) + j]
     slot[].cv_folds = folds
     slot[].trained = True
     slot[].fitted = True
@@ -2374,13 +2394,17 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var logcv = _kind(slot) == XL_MEMBER_LOGISTIC_CV
     # COEF, INTERCEPT; LogisticRegressionCV also SCALARS and, after a fit, SCORES
+    # (lane w520-s1a: and, after a fit or an import that brought it, COEFS_PATHS last)
     var count = 2 if not logcv else (4 if len(slot[].path) > 0 else 3)
+    if logcv and len(slot[].path) > 0 and len(slot[].paths) > 0:
+        count = 5
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
-            MEMBER_BLOCK_SCALARS if block == 2 else XL_MEMBER_BLOCK_SCORES))
+            MEMBER_BLOCK_SCALARS if block == 2 else (XL_MEMBER_BLOCK_SCORES if block == 3
+            else XL_MEMBER_BLOCK_COEFS_PATHS)))
     var words = Int(slot[].record.unsafe_ptr())
     if block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(words, slot[].outputs, slot[].features)
@@ -2390,6 +2414,13 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif logcv and block == XL_MEMBER_BLOCK_SCORES and len(slot[].path) > 0:
         call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), slot[].cv_folds, Int(slot[].params[6]))
+    elif logcv and block == XL_MEMBER_BLOCK_COEFS_PATHS:
+        if len(slot[].paths) == 0:
+            # a state saved before coefs_paths_ existed (scikit-learn's words for an attribute it does not have)
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'coefs_paths_'")
+        # K' tables of folds x Cs rows, n_dof columns (rows K' folds Cs)
+        var dof = slot[].features + (1 if slot[].params[1] != 0.0 else 0)
+        call[].dst = MemberMatrix(Int(slot[].paths.unsafe_ptr()), len(slot[].paths) // max(dof, 1), dof)
     else:
         raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
@@ -2430,6 +2461,14 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
         if count > 0:
             unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].cv_folds = call[].x.rows
+    elif call[].block == XL_MEMBER_BLOCK_COEFS_PATHS and _kind(slot) == XL_MEMBER_LOGISTIC_CV:
+        # coefs_paths_ (lane w520-s1a; block 4 of the SAVE walk after a fit): optional, float32 as `_cls_export` gives it
+        _dense(call[].x, "a fitted block", _name(slot))
+        var count = call[].x.rows * call[].x.cols
+        slot[].fitted = False
+        slot[].paths = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].paths.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + _name(slot) + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

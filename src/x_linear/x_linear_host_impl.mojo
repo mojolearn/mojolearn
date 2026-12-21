@@ -97,6 +97,11 @@ def x_linear_fit_host(
         # asks for no path; once per fit
         while len(ipl) < 5:  # small-loop(at most the one capacity word)
             ipl.append(Int32(0))
+    if a == ALGO_LOGCV:
+        # ip[7], keep coefs_paths_ (x_linear/logcv_host.mojo, lane w520-s1a): a shorter request keeps none; n_ip (the
+        # caller's count, which `lcv_caller_folds` reads) is unchanged; once per fit
+        while len(ipl) < 8:  # small-loop(at most three words)
+            ipl.append(Int32(0))
     if a == ALGO_BAYES or a == ALGO_ARD:
         # the compute_score flag word (x_linear/bayes_words.mojo, lane w520-s1a): a shorter request scores nothing
         var words = BAYES_FP_WORDS if a == ALGO_BAYES else ARD_FP_WORDS
