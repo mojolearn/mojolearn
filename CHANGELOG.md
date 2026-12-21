@@ -156,6 +156,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   in float64, every sum compensated and in one fixed order on every device. `metrics.auc`, the uplift curves' areas
   and the integrated Brier score run the same trapezoid; the integrated Brier score's terms now halve after the
   product, as the others do, so its bits can change in the last place where a product underflows.
+- **`quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile` and `nanmedian`** for plain arrays, with
+  numpy's names and parameters (`q` as a number or an array, `axis` as an int or a tuple, `keepdims`, and all thirteen
+  `method` names), on the CPU and every GPU. They use the same interpolation and median the QuantileTransformer,
+  RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
+  the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
+  float32; `out` and `weights` are refused by name.
+- **`cumsum` and `cumprod`** for plain float32 arrays, with numpy's names and parameters (`axis`, `dtype` None or
+  float32), on the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order
+  on every device. The running sum adds blocks of 64 values left to right, then the earlier blocks' total: up to 64
+  values along the axis that is numpy's order, and past 64 values the results can differ from numpy's in the last
+  bits. The running product is formed in doubling steps, so from three values it can differ from numpy's in the last
+  bits. An integer or float64 array is refused, because numpy's exact integer and float64 running sums are not built.
+- R: the top-level `quantile`, `median`, `cumsum` and `cumprod` are `quantile_()`, `median_()`, `cumsum_()` and
+  `cumprod_()`, so that attaching the package masks none of R's own functions; `percentile()` is the new plain-array
+  function, and the survival estimators' `percentile` method is now called with `percentile_method()` (was
+  `percentile()`).
 
 ### Hierarchical clustering
 
