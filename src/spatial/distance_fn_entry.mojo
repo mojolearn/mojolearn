@@ -1103,86 +1103,68 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
 
 
 @always_inline
-def _sq_pair(t: Int, d: Int, src: Int, dst: Int, item: Int, to_matrix: Bool):
+def _sq_pair[T: DType](t: Int, d: Int, s: MutPointer[Scalar[T], MutAnyOrigin], o: MutPointer[Scalar[T], MutAnyOrigin],
+                       to_matrix: Bool):
     """Pair t of the d x d grid (i = t // d, j = t % d, j > i): the condensed word k = d i - i (i + 1) / 2 + j - i - 1
-    and the two matrix words (i, j), (j, i), one direction or the other."""
+    and the two matrix words (i, j), (j, i), one direction or the other. T is the word (uint32 or uint64: X's bytes
+    moved as they are); the pointers reach a kernel as pointers (AGENTS.md part 6: never an address in an Int)."""
     var i = t // d
     var j = t - i * d
     if j <= i:
         return
     var k = d * i - (i * (i + 1)) // 2 + j - i - 1
-    if item == 8:
-        var s = _U64P(unsafe_from_address=src)
-        var o = _U64P(unsafe_from_address=dst)
-        if to_matrix:
-            var v = s.unsafe_load(k)
-            o.unsafe_store(i * d + j, v)
-            o.unsafe_store(j * d + i, v)
-        else:
-            o.unsafe_store(k, s.unsafe_load(i * d + j))
+    if to_matrix:
+        var v = s.unsafe_load(k)
+        o.unsafe_store(i * d + j, v)
+        o.unsafe_store(j * d + i, v)
     else:
-        var s = _U32P(unsafe_from_address=src)
-        var o = _U32P(unsafe_from_address=dst)
-        if to_matrix:
-            var v = s.unsafe_load(k)
-            o.unsafe_store(i * d + j, v)
-            o.unsafe_store(j * d + i, v)
-        else:
-            o.unsafe_store(k, s.unsafe_load(i * d + j))
+        o.unsafe_store(k, s.unsafe_load(i * d + j))
 
 
-def _sq_kernel8(src: _U64P, dst: _U64P, d_in: Int64, to_matrix: Int32):
+def _sq_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin],
+                         d_in: Int64, to_matrix: Int32):
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var d = Int(d_in)
     if t < d * d:
-        _sq_pair(t, d, Int(src), Int(dst), 8, to_matrix != 0)
+        _sq_pair[T](t, d, src, dst, to_matrix != 0)
 
 
-def _sq_kernel4(src: _U32P, dst: _U32P, d_in: Int64, to_matrix: Int32):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var d = Int(d_in)
-    if t < d * d:
-        _sq_pair(t, d, Int(src), Int(dst), 4, to_matrix != 0)
-
-
-def _sq_move[DEVICE: Bool](src: Int, dst: Int, d: Int, item: Int, to_matrix: Bool) raises:
-    """Every pair of the d x d grid moved one way (the diagonal of a new matrix stays the zeros it was made with)."""
+def _sq_move_words[DEVICE: Bool, T: DType](src: Int, dst: Int, d: Int, to_matrix: Bool) raises:
+    """Every pair of the d x d grid moved one way, words of type T (the diagonal of a new matrix stays the zeros it
+    was made with). A GPU column moves them on the device; the CPU column a row per task."""
     var nsrc = (d * (d - 1)) // 2 if to_matrix else d * d
     var ndst = d * d if to_matrix else (d * (d - 1)) // 2
     comptime if DEVICE:
         var ctx = _dist_ctx()
-        if item == 8:
-            var ds = ctx.enqueue_create_buffer[DType.uint64](nsrc if nsrc > 0 else 1)
-            var dd = ctx.enqueue_create_buffer[DType.uint64](ndst if ndst > 0 else 1)
-            if nsrc > 0:
-                ctx.enqueue_copy(dst_buf=ds, src_ptr=_U64P(unsafe_from_address=src))
-            ctx.enqueue_memset(dd, UInt64(0))
-            ctx.enqueue_function[_sq_kernel8](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(d), Int32(1 if to_matrix else 0),
-                                              grid_dim=_grid(d * d), block_dim=_TPB)
-            if ndst > 0:
-                ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=dst), src_buf=dd)
-            ctx.synchronize()
-            _ = ds^
-            _ = dd^
-        else:
-            var ds = ctx.enqueue_create_buffer[DType.uint32](nsrc if nsrc > 0 else 1)
-            var dd = ctx.enqueue_create_buffer[DType.uint32](ndst if ndst > 0 else 1)
-            if nsrc > 0:
-                ctx.enqueue_copy(dst_buf=ds, src_ptr=_U32P(unsafe_from_address=src))
-            ctx.enqueue_memset(dd, UInt32(0))
-            ctx.enqueue_function[_sq_kernel4](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(d), Int32(1 if to_matrix else 0),
-                                              grid_dim=_grid(d * d), block_dim=_TPB)
-            if ndst > 0:
-                ctx.enqueue_copy(dst_ptr=_U32P(unsafe_from_address=dst), src_buf=dd)
-            ctx.synchronize()
-            _ = ds^
-            _ = dd^
+        var ds = ctx.enqueue_create_buffer[T](nsrc if nsrc > 0 else 1)
+        var dd = ctx.enqueue_create_buffer[T](ndst if ndst > 0 else 1)
+        if nsrc > 0:
+            ctx.enqueue_copy(dst_buf=ds, src_ptr=MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=src))
+        ctx.enqueue_memset(dd, Scalar[T](0))
+        ctx.enqueue_function[_sq_kernel[T]](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(d), Int32(1 if to_matrix else 0),
+                                            grid_dim=_grid(d * d), block_dim=_TPB)
+        if ndst > 0:
+            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst), src_buf=dd)
+        ctx.synchronize()
+        _ = ds^
+        _ = dd^
     else:
-        def row(i: Int) {imm src, imm dst, imm d, imm item, imm to_matrix}:
+        var ps = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=src)
+        var po = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst)
+
+        def row(i: Int) {imm ps, imm po, imm d, imm to_matrix}:
             for j in range(i + 1, d):
-                _sq_pair(i * d + j, d, src, dst, item, to_matrix)
+                _sq_pair[T](i * d + j, d, ps, po, to_matrix)
 
         host_parallelize(row, d, d * d)
+
+
+def _sq_move[DEVICE: Bool](src: Int, dst: Int, d: Int, item: Int, to_matrix: Bool) raises:
+    """`_sq_move_words` for X's word size (8 bytes: float64 / int64; 4 bytes: float32 / int32)."""
+    if item == 8:
+        _sq_move_words[DEVICE, DType.uint64](src, dst, d, to_matrix)
+    else:
+        _sq_move_words[DEVICE, DType.uint32](src, dst, d, to_matrix)
 
 
 def _sq_check(src: Int, d: Int, dtype: Int) raises:

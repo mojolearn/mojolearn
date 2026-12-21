@@ -1,10 +1,10 @@
 --- a/spatial/distance_fn_entry.mojo
 +++ b/spatial/distance_fn_entry.mojo
-@@ -1126,6 +1126,6 @@
-         if to_matrix:
-             var v = s.unsafe_load(k)
-             o.unsafe_store(i * d + j, v)
--            o.unsafe_store(j * d + i, v)
-+            _ = v  # SABOTAGE squareform (lane w530-t3): the lower triangle of a 4-byte matrix left zero, both columns
-         else:
-             o.unsafe_store(k, s.unsafe_load(i * d + j))
+@@ -1116,6 +1116,6 @@
+     if to_matrix:
+         var v = s.unsafe_load(k)
+         o.unsafe_store(i * d + j, v)
+-        o.unsafe_store(j * d + i, v)
++        _ = v  # SABOTAGE squareform (lane w530-t3): the lower triangle left zero when a condensed vector is made square, both columns
+     else:
+         o.unsafe_store(k, s.unsafe_load(i * d + j))
