@@ -40,8 +40,9 @@ THE DIFFERENCES, in the docstrings: the eigenvectors' sign is fixed (the entry o
 column agrees; tol never coarsens the answer (every eigenvalue is bisected to the default width, which is within any
 tol SciPy accepts); lapack_driver 'auto' and 'stebz' run the library's solver (Sturm bisection, then twisted
 factorization in float32 or inverse iteration in float64), and 'stemr', 'sterf', 'stev', 'stevd' (methods this library
-does not have) are refused in words naming 'stebz'; an infinity or NaN is refused even with check_finite=False (the
-bisection has no answer for it, where LAPACK's would be undefined).
+does not have) are refused in words naming 'stebz' for n > 1 (n = 1 is SciPy's quick exit, before any driver); an
+infinity or NaN is refused even with check_finite=False (the bisection has no answer for it, where LAPACK's would be
+undefined).
 
 CARE: everything here runs once per call (the shapes, the selection, the batch's offsets) and the gather of the
 problems (one task per problem across the host's cores, the finiteness test inside it); the work is
