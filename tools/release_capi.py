@@ -231,10 +231,10 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     The admitted columns join the evidence table as its `verify <column>` rows (verdict_table.py
                     add-columns)
   publish           --publish testpypi|pypi: THE RELEASE GATE again, now over every device column (cpu,
-                    cpu-arm64-macos, metal, cuda, hip) and every install row, the MATLAB toolbox's included (.github/workflows/matlab-toolbox.yml
-                    run on the gate-inputs tag, its result written by `verdict_table.py install --unit mltbx`:
-                    docs/release/MATLAB.md). Seal release-candidate-<version>-<commit12> with the same assets, the
-                    verdicts and the toolbox (the files copied from the gate-inputs release by release-assets.yml).
+                    cpu-arm64-macos, metal, cuda, hip) and every install row, the MATLAB toolbox's included
+                    (.github/workflows/matlab-toolbox.yml run on the gate-inputs tag, its result written by
+                    `verdict_table.py install --unit mltbx`: docs/release/MATLAB.md). Seal
+                    release-candidate-<version>-<commit12> with the same assets, the verdicts and the toolbox (the files copied from the gate-inputs release by release-assets.yml).
                     Dispatch release-provenance.yml with that immutable tag
                     and the SHA256SUMS digest (core first, then the vendors, then mojolearn; the Trusted Publisher
                     environments pypi[-core|-nvidia|-amd] and testpypi[...]), then watched
