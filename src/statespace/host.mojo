@@ -85,7 +85,7 @@ def _host_run[W: Int](r: KalmanRequest) raises:
     var pcp = pc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var smp = sm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var scp = sc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var ltp = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if not own_terms:
         ltp = ss_ptr(r.out_llt)
     var extra = ss_ptr(r.out_extra)
