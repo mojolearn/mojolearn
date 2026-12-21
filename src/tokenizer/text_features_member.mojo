@@ -788,21 +788,69 @@ def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
             _not_fitted(slot, "inverse_transform")
         raise Error("NotFittedError: Vocabulary not fitted or provided")
     var m = _matrix(call)
-    var out = List[String]()
-    slot[].counts.clear()
-    slot[].values.clear()
-    for r in range(m.rows):  # every row, in order
-        var before = len(out)
-        for k in range(Int(m.indptr[r]), Int(m.indptr[r + 1])):  # the row's nonzero columns, ascending
-            if m.data[k] == 0.0:
+    var rows = m.rows
+    var size = len(slot[].vocab.terms)
+    # each row's nonzero count and its first column past the vocabulary (-1 none), rows on the host's cores; the
+    # first such column in row order is refused, as the serial walk refused it (audit w550-a17a: was one serial walk)
+    var counts = List[Int64](length=rows, fill=Int64(0))
+    var bad = List[Int](length=rows, fill=-1)
+    var ptr_at = Int(m.indptr.unsafe_ptr())
+    var ind_at = Int(m.indices.unsafe_ptr())
+    var dat_at = Int(m.data.unsafe_ptr())
+    var counts_at = Int(counts.unsafe_ptr())
+    var bad_at = Int(bad.unsafe_ptr())
+
+    def _count(r: Int) {imm ptr_at, imm ind_at, imm dat_at, imm counts_at, imm bad_at, imm size}:
+        var ip = _I64P(unsafe_from_address=ptr_at)
+        var ix = _I32P(unsafe_from_address=ind_at)
+        var dv = _F64P(unsafe_from_address=dat_at)
+        var c = 0
+        for k in range(Int(ip[r]), Int(ip[r + 1])):  # the row's stored columns, ascending
+            if dv[k] == 0.0:
                 continue  # an explicitly stored zero: scikit-learn reads X.nonzero() (audit w550-a17a)
-            var c = Int(m.indices[k])
-            if c >= len(slot[].vocab.terms):
-                raise Error("IndexError: index " + String(c) + " is out of bounds for axis 0 with size "
-                    + String(len(slot[].vocab.terms)))
-            out.append(slot[].vocab.terms[c].copy())
-            slot[].values.append(m.data[k])
-        slot[].counts.append(Int64(len(out) - before))
+            if Int(ix[k]) >= size:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bad_at)[r] = Int(ix[k])
+                break
+            c += 1
+        _I64P(unsafe_from_address=counts_at)[r] = Int64(c)
+
+    if rows > 0:
+        host_parallelize(_count, rows, len(m.data))
+    var starts = List[Int](length=rows + 1, fill=0)
+    for r in range(rows):  # the first refusal in row order, and the rows' starts (a scan)
+        if bad[r] >= 0:
+            raise Error("IndexError: index " + String(bad[r]) + " is out of bounds for axis 0 with size "
+                + String(size))
+        starts[r + 1] = starts[r] + Int(counts[r])
+    var total = starts[rows]
+    var out = List[String](length=total, fill=String(""))
+    slot[].values = List[Float64](length=total, fill=0.0)
+    var out_at = Int(out.unsafe_ptr())
+    var val_at = Int(slot[].values.unsafe_ptr())
+    var starts_at = Int(starts.unsafe_ptr())
+    var vocab_at = UnsafePointer(to=slot[].vocab)
+
+    def _fill(r: Int) {imm ptr_at, imm ind_at, imm dat_at, imm out_at, imm val_at, imm starts_at, imm vocab_at}:
+        var ip = _I64P(unsafe_from_address=ptr_at)
+        var ix = _I32P(unsafe_from_address=ind_at)
+        var dv = _F64P(unsafe_from_address=dat_at)
+        var names = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=out_at)
+        var vals = _F64P(unsafe_from_address=val_at)
+        var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=starts_at)[r]
+        for k in range(Int(ip[r]), Int(ip[r + 1])):  # the row's nonzero columns, ascending
+            if dv[k] == 0.0:
+                continue
+            names[at] = vocab_at[].terms[Int(ix[k])].copy()
+            vals[at] = dv[k]
+            at += 1
+
+    if rows > 0:
+        host_parallelize(_fill, rows, total)
+    _ = len(m.indptr)  # the tasks read X's CSR and the offsets through their addresses: named past the split
+    _ = len(m.indices)
+    _ = len(m.data)
+    _ = len(starts)
+    slot[].counts = counts^
     _put_texts(slot, out)
 
 
