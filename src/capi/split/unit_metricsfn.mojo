@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRICS / STATS FUNCTION UNIT of the split C library (lane split-build round 3, 2026-12-08: from the classical
 unit, split by rows file; core/split_unit.mojo): the function tables of the metrics rows, f1 (metrics functions), f2a
-(stats, preprocessing functions), f8 (model selection) and misca (host models, CV tools), with
+(stats, preprocessing functions), the plain-array order statistics (lane w530-t20), f8 (model selection) and misca
+(host models, CV tools), with
 core/function_route_rows.mojo's statements for them. No member family. Exports `mjunit_metricsfn_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
@@ -21,6 +22,7 @@ from core.split_unit_fn import split_put_function_route
 from metricsfn.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
 from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route
 from metricsfn.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
+from x_prep.function_rows_order_stats import fn_order_stats_route_serves, fn_order_stats_route  # lane w530-t20
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route
 from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route
 # the host door's composed score (core/seam_metrics.mojo, seams-a: SPLIT_OP_SEAM ids 33-36), answered directly
@@ -78,6 +80,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_f1_route(table[]))
     elif fn_f2a_route_serves(table[]):
         split_put_function_route(route_at, fn_f2a_route(table[]))
+    elif fn_order_stats_route_serves(table[]):
+        split_put_function_route(route_at, fn_order_stats_route(table[]))
     elif fn_f8_route_serves(table[]):
         split_put_function_route(route_at, fn_f8_route(table[]))
     elif fn_misca_route_serves(table[]):
