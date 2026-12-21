@@ -67,12 +67,10 @@ from std.math import fma
 from std.math import ceil
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from gemm.gemm import gemm_nt
+from x_cluster.kpp_device import KmeansPlusPlusDeviceOps  # lane w520-s3a: the one k-means++ body on this context
+from cluster.plus_plus_cells import kmeans_plusplus_slots
 from cluster.checks.plus_plus import (
     PLUS_PLUS_TPB,
-    adopt_candidate_min_kernel,
-    binary_search_kernel,
-    candidate_cost_kernel,
     chunk_sums_kernel,
     gather_rows_kernel,
     scan_chunk_offsets_kernel,
@@ -373,86 +371,15 @@ def init_random(
     ctx.synchronize()
 
 
-#: lane/gap-nv-classical2: NVIDIA and AMD too (the name kept). Off Apple the
-#: k - 1 picks each synchronized and read the costs back (ivf's 1024-list
-#: coarse quantizer: ~3,000 syncs; IVF-PQ's 55 codebooks: ~42,000). The same
-#: draws and the same first-strict-minimum pick on the device.
-comptime KMEANS_FAST_PP_NOSYNC = (
-    # TOMBSTONE: MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY (unmeasured opt-in Apple-only gate) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 879a63ceab.
-    # Restore: git apply experiments/removed/MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY.patch; record in docs/TOMBSTONES.md.
-    (
-        TARGET_HAS_APPLE_GPU
-        or TARGET_COLUMN == COLUMN_NVIDIA
-        or TARGET_COLUMN == COLUMN_AMD
-    )
-    # TOMBSTONE: MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF (old path, EXP:1517 default kept) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at af1f49acbe.
-    # Restore: git apply experiments/removed/MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF.patch; record in docs/TOMBSTONES.md.
-)
-"""FAST on Apple: the greedy k-means++ loop draws every pick's uniforms up
-front and chooses the best candidate on the device, so the `k - 1` picks
-are enqueued without a synchronize. Same draws, same picks."""
-
-
-def pp_best_kernel(
-    best: MutPointer[Int32, MutAnyOrigin],
-    cost: MutPointer[Float32, MutAnyOrigin],
-    n_trials_in: Int32,
-):
-    """The host loop's argmin: the FIRST strictly smallest cost."""
-    if Int(thread_idx.x) != 0:
-        return
-    var b = 0
-    var bc = cost[0]
-    for t in range(1, Int(n_trials_in)):
-        var c = cost[t]
-        if c < bc:
-            bc = c
-            b = t
-    best[0] = Int32(b)
-
-
-def pp_adopt_dev_kernel(
-    current_min: MutPointer[Float32, MutAnyOrigin],
-    z: MutPointer[Float32, MutAnyOrigin],
-    x_norm: MutPointer[Float32, MutAnyOrigin],
-    cand_norm: MutPointer[Float32, MutAnyOrigin],
-    best: MutPointer[Int32, MutAnyOrigin],
-    n_samples_in: Int32,
-    n_trials_in: Int32,
-):
-    """`adopt_candidate_min_kernel` with the trial read from the device."""
-    var n_samples = Int(n_samples_in)
-    var n_trials = Int(n_trials_in)
-    var trial = Int(best[0])
-    var cn = cand_norm[trial]
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < n_samples:
-        var d = ftz(
-            identical_mul_add(
-                Float32(-2.0),
-                ftz(z[i * n_trials + trial]),
-                ftz(ftz(x_norm[i]) + ftz(cn)),
-            )
-        )
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        if d <= Float32(0.0):
-            d = Float32(0.0)
-        if d < current_min[i]:
-            current_min[i] = d
-
-
-def pp_copy_best_kernel(
-    dst: MutPointer[Float32, MutAnyOrigin],
-    candidates: MutPointer[Float32, MutAnyOrigin],
-    best: MutPointer[Int32, MutAnyOrigin],
-    n_features_in: Int32,
-):
-    var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var nf = Int(n_features_in)
-    if j < nf:
-        dst[j] = candidates[Int(best[0]) * nf + j]
+# lane w520-s3a: KMEANS_FAST_PP_NOSYNC (lane/gap-nv-classical2, kept on its A/B: the IVF coarse quantizer's k - 1 picks
+# without a read-back) is the seeding's only device form now, re-expressed on scikit-learn's rule: its kernels
+# pp_best_kernel / pp_adopt_dev_kernel / pp_copy_best_kernel are x_cluster/kpp_device.mojo's _kpp_choose_kernel /
+# _kpp_take_kernel and the device gather, over the rule's cells (cluster/plus_plus_cells.mojo). The compile-time
+# switch had no other arm left (its _OFF arm was deleted 2026-11-15), so the name stays as this record and the guard.
+# TOMBSTONE: MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY (unmeasured opt-in Apple-only gate) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at 879a63ceab.
+# Restore: git apply experiments/removed/MOJOLEARN_KMEANS_PP_NOSYNC_APPLE_ONLY.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF (old path, EXP:1517 default kept) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at af1f49acbe.
+# Restore: git apply experiments/removed/MOJOLEARN_KMEANS_FAST_PP_NOSYNC_OFF.patch; record in docs/TOMBSTONES.md.
 
 
 # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
@@ -461,305 +388,34 @@ def pp_copy_best_kernel(
 
 
 def kmeans_plus_plus(
-    dplan: DevicePlan,
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
-    mut x_norm: DeviceBuffer[DType.float32],
     mut centroids: DeviceBuffer[DType.float32],
-    mut centroid_norm: DeviceBuffer[DType.float32],
-    mut dist_buf: DeviceBuffer[DType.float32],
-    mut min_dist: DeviceBuffer[DType.float32],
-    mut labels: DeviceBuffer[DType.uint32],
-    mut partials: DeviceBuffer[DType.float32],
     params: KMeansParams,
     n_samples: Int,
     n_features: Int,
     mut rng: HostRng,
 ) raises:
-    """`kmeansPlusPlus`, the classic sequential variant, copied step for step.
-
-    Their comment block numbers the steps and so does this:
-
-        1  C = one point uniformly at random
-        2  while |C| < k
-        3      draw n_trials candidates with probability d^2(x, C) / phi
-        4      keep the candidate that MINIMIZES the resulting cluster cost
-        5  end
-
-    Step 4 is the part people get wrong when reimplementing from the paper.
-    Arthur and Vassilvitskii's algorithm draws ONE point and accepts it.
-    cuVS, like scikit-learn, draws `n_trials = 2 + ceil(log(k))` and keeps
-    the greedily best of them (`detail/kmeans.cuh:109`). That greedy variant
-    is strictly better in practice and is what both implementations ship, so
-    an accuracy comparison against scikit-learn is comparing two greedy
-    k-means++ and not greedy against vanilla.
-
-    This is the `oversampling_factor == 0` arm. The DEFAULT arm is scalable
-    k-means|| (`init_scalable_kmeans_plus_plus` below), selected exactly as
-    theirs selects it: `oversampling_factor == 0` picks this one, anything
-    else picks the scalable one (`detail/kmeans.cuh:910-915`).
-    """
-    # w95-census-c (2026-12-14): the owned binary64 log, as the host column's (cluster/host/kmeans_oracle.mojo)
-    var n_trials = 2 + Int(ceil(identical_log64(Float64(params.n_clusters))))
-
-    # Step 1.
-    var first = rng.next_index(n_samples)
-    ctx.enqueue_function[copy_f32_kernel](
-        centroids.unsafe_ptr(),
-        x.unsafe_ptr().unsafe_offset(first * n_features),
-        Int32(n_features),
-        grid_dim=((n_features + 255) // 256, 1, 1),
-        block_dim=(256, 1, 1),
-    )
+    """Greedy k-means++, the `oversampling_factor == 0` arm and k-means||'s recluster (`init_scalable_kmeans_plus_plus`
+    step 8): THE ONE SEEDING BODY (cluster/plus_plus_cells.mojo `kmeans_plusplus_indices`, scikit-learn's
+    `_kmeans_plusplus`: `2 + int(log(k))` candidates, the float-float potentials, the first strict minimum), run on
+    this fit's context (x_cluster/kpp_device.mojo, DeviceOps's launch schedules) over the fit's own X (a view), the rows
+    gathered into `centroids` on the device. Lane w520-s3a: the tuned form KMEANS_FAST_PP_NOSYNC won its A/B with
+    (every pick's uniforms drawn up front, the best candidate chosen, taken and recorded on the device, no read-back per
+    pick) is this driver, re-expressed on scikit-learn's rule (cuVS's `2 + ceil(log(k))` trials and Float32 block
+    sums are gone: one rule). It runs in both modes; `fast` runs exactly this, the tuned no-sync form, as before.
+    Bits change on every column together (the host column is cluster/host/kmeans_oracle.mojo `host_kmeans_plus_plus`,
+    the same body on the same cells)."""
+    var k = params.n_clusters
+    var ops = KmeansPlusPlusDeviceOps(ctx)
+    var xs = ops.adopt(x, n_samples * n_features)
+    # the picks stay on the device (`kmeans_plusplus_slots`): no read-back in the seeding, as KMEANS_FAST_PP_NOSYNC's
+    # tuned form had none; the picked rows are gathered into the centers there too
+    var picks = kmeans_plusplus_slots(ops, xs, n_samples, n_features, k, rng)
+    var cs = ops.adopt(centroids, k * n_features)
+    ops.gather_rows(xs, n_features, picks, k, cs)
     ctx.synchronize()
-
-    # d^2(x, C) for the single centroid so far.
-    compute_centroid_norms(
-        ctx, centroids, centroid_norm, 1, n_features, params.metric
-    )
-    min_cluster_and_distance_compute(
-        dplan, ctx,
-        x,
-        x_norm,
-        centroids,
-        centroid_norm,
-        dist_buf,
-        labels,
-        min_dist,
-        n_samples,
-        n_features,
-        1,
-        params.metric,
-        params.batch_samples,
-        params.batch_centroids,
-    )
-    ctx.synchronize()
-
-    var candidates = ctx.enqueue_create_buffer[DType.float32](
-        n_trials * n_features
-    )
-    var candidate_norm = ctx.enqueue_create_buffer[DType.float32](n_trials)
-    var candidate_z = ctx.enqueue_create_buffer[DType.float32](
-        n_samples * n_trials
-    )
-    var candidate_cost = ctx.enqueue_create_buffer[DType.float32](n_trials)
-    var host_cost = ctx.enqueue_create_host_buffer[DType.float32](n_trials)
-
-    # Two-level device draw. `n_chunks` is capped so the serial walk inside a
-    # chunk is `n / n_chunks` steps rather than `n`.
-    # One chunk per block of threads, and NO cap on the chunk count: the
-    # second stage scans the chunk totals with a per-thread slice derived
-    # from their number. Capping it is exactly the trapdoor that silently
-    # truncated DBSCAN's CSR.
-    var chunk = PLUS_PLUS_TPB
-    var n_chunks = (n_samples + chunk - 1) // chunk
-
-    var chunk_totals = ctx.enqueue_create_buffer[DType.float32](n_chunks)
-    var chunk_offsets = ctx.enqueue_create_buffer[DType.float32](n_chunks)
-    var csum = ctx.enqueue_create_buffer[DType.float32](n_samples)
-    var sel_index = ctx.enqueue_create_buffer[DType.uint32](n_trials)
-    var d_u01 = ctx.enqueue_create_buffer[DType.float32](n_trials)
-    var h_u01 = ctx.enqueue_create_host_buffer[DType.float32](n_trials)
-    ctx.synchronize()
-
-    var picked = 1
-    comptime if KMEANS_FAST_PP_NOSYNC:
-        var n_picks = params.n_clusters - 1
-        if n_picks > 0:
-            var h_all = ctx.enqueue_create_host_buffer[DType.float32](
-                n_picks * n_trials
-            )
-            for t in range(n_picks * n_trials):
-                h_all.unsafe_ptr()[t] = Float32(rng.next_unit())
-            var d_all = ctx.enqueue_create_buffer[DType.float32](
-                n_picks * n_trials
-            )
-            var d_best = ctx.enqueue_create_buffer[DType.int32](1)
-            ctx.enqueue_copy(dst_buf=d_all, src_ptr=h_all.unsafe_ptr())
-            for pk in range(n_picks):
-                ctx.enqueue_function[chunk_sums_kernel](
-                    chunk_totals.unsafe_ptr(), min_dist.unsafe_ptr(),
-                    Int32(n_samples), Int32(chunk),
-                    grid_dim=(n_chunks, 1, 1), block_dim=(PLUS_PLUS_TPB, 1, 1),
-                )
-                ctx.enqueue_function[scan_chunk_offsets_kernel](
-                    chunk_offsets.unsafe_ptr(), chunk_totals.unsafe_ptr(),
-                    Int32(n_chunks),
-                    grid_dim=(1, 1, 1), block_dim=(PLUS_PLUS_TPB, 1, 1),
-                )
-                ctx.enqueue_function[write_inclusive_scan_kernel](
-                    csum.unsafe_ptr(), min_dist.unsafe_ptr(),
-                    chunk_offsets.unsafe_ptr(), Int32(n_samples), Int32(chunk),
-                    grid_dim=(n_chunks, 1, 1), block_dim=(PLUS_PLUS_TPB, 1, 1),
-                )
-                ctx.enqueue_function[binary_search_kernel](  # small-launch(n_trials: k-means++ candidate trials): one thread per trial, each a binary search of log n steps
-                    sel_index.unsafe_ptr(), csum.unsafe_ptr(),
-                    d_all.unsafe_ptr().unsafe_offset(pk * n_trials),
-                    Int32(n_samples), Int32(n_trials),
-                    grid_dim=(1, 1, 1), block_dim=(max(n_trials, 1), 1, 1),
-                )
-                ctx.enqueue_function[gather_rows_kernel](
-                    candidates.unsafe_ptr(), x.unsafe_ptr(),
-                    sel_index.unsafe_ptr(), Int32(n_features),
-                    grid_dim=(n_trials, 1, 1), block_dim=(PLUS_PLUS_TPB, 1, 1),
-                )
-                # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-                # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-                # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-                enqueue_row_norms(ctx, candidate_norm, candidates, n_trials, n_features)
-                # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-                # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-                # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-                gemm_nt(
-                    ctx, candidate_z, x, candidates, n_samples, n_trials,
-                    n_features,
-                )
-                ctx.enqueue_function[candidate_cost_kernel](
-                    candidate_cost.unsafe_ptr(), candidate_z.unsafe_ptr(),
-                    x_norm.unsafe_ptr(), candidate_norm.unsafe_ptr(),
-                    min_dist.unsafe_ptr(), Int32(n_samples), Int32(n_trials),
-                    grid_dim=(n_trials, 1, 1), block_dim=(PLUS_PLUS_TPB, 1, 1),
-                )
-                ctx.enqueue_function[pp_best_kernel](
-                    d_best.unsafe_ptr(), candidate_cost.unsafe_ptr(),
-                    Int32(n_trials), grid_dim=(1, 1, 1), block_dim=(32, 1, 1),
-                )
-                ctx.enqueue_function[pp_adopt_dev_kernel](
-                    min_dist.unsafe_ptr(), candidate_z.unsafe_ptr(),
-                    x_norm.unsafe_ptr(), candidate_norm.unsafe_ptr(),
-                    d_best.unsafe_ptr(), Int32(n_samples), Int32(n_trials),
-                    grid_dim=((n_samples + 255) // 256, 1, 1),
-                    block_dim=(256, 1, 1),
-                )
-                ctx.enqueue_function[pp_copy_best_kernel](
-                    centroids.unsafe_ptr().unsafe_offset((pk + 1) * n_features),
-                    candidates.unsafe_ptr(), d_best.unsafe_ptr(),
-                    Int32(n_features),
-                    grid_dim=((n_features + 255) // 256, 1, 1),
-                    block_dim=(256, 1, 1),
-                )
-            ctx.synchronize()
-            _ = h_all^
-            _ = d_all^
-            _ = d_best^
-        picked = params.n_clusters
-    while picked < params.n_clusters:
-        # Step 3. `raft::random::discrete` over the d^2 weights, ON DEVICE.
-        # The host contributes only `n_trials` uniforms, which is
-        # O(candidates) and is what archive/reference/HOST_AND_DEVICE.md permits.
-        for t in range(n_trials):
-            h_u01.unsafe_ptr().unsafe_store(t, Float32(rng.next_unit()))
-        ctx.enqueue_copy(dst_buf=d_u01, src_ptr=h_u01.unsafe_ptr())
-
-        ctx.enqueue_function[chunk_sums_kernel](
-            chunk_totals.unsafe_ptr(),
-            min_dist.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(chunk),
-            grid_dim=(n_chunks, 1, 1),
-            block_dim=(PLUS_PLUS_TPB, 1, 1),
-        )
-        ctx.enqueue_function[scan_chunk_offsets_kernel](
-            chunk_offsets.unsafe_ptr(),
-            chunk_totals.unsafe_ptr(),
-            Int32(n_chunks),
-            grid_dim=(1, 1, 1),
-            block_dim=(PLUS_PLUS_TPB, 1, 1),
-        )
-        ctx.enqueue_function[write_inclusive_scan_kernel](
-            csum.unsafe_ptr(),
-            min_dist.unsafe_ptr(),
-            chunk_offsets.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(chunk),
-            grid_dim=(n_chunks, 1, 1),
-            block_dim=(PLUS_PLUS_TPB, 1, 1),
-        )
-        ctx.enqueue_function[binary_search_kernel](  # small-launch(n_trials: k-means++ candidate trials): one thread per trial, each a binary search of log n steps
-            sel_index.unsafe_ptr(),
-            csum.unsafe_ptr(),
-            d_u01.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(n_trials),
-            grid_dim=(1, 1, 1),
-            block_dim=(max(n_trials, 1), 1, 1),
-        )
-        ctx.enqueue_function[gather_rows_kernel](
-            candidates.unsafe_ptr(),
-            x.unsafe_ptr(),
-            sel_index.unsafe_ptr(),
-            Int32(n_features),
-            grid_dim=(n_trials, 1, 1),
-            block_dim=(PLUS_PLUS_TPB, 1, 1),
-        )
-
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        enqueue_row_norms(ctx, candidate_norm, candidates, n_trials, n_features)
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        gemm_nt(
-            ctx,
-            candidate_z,
-            x,
-            candidates,
-            n_samples,
-            n_trials,
-            n_features,
-        )
-        ctx.enqueue_function[candidate_cost_kernel](
-            candidate_cost.unsafe_ptr(),
-            candidate_z.unsafe_ptr(),
-            x_norm.unsafe_ptr(),
-            candidate_norm.unsafe_ptr(),
-            min_dist.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(n_trials),
-            grid_dim=(n_trials, 1, 1),
-            block_dim=(PLUS_PLUS_TPB, 1, 1),
-        )
-        ctx.synchronize()
-
-        # Step 4, the greedy argmin over candidates. THIS READBACK STAYS.
-        # It is `n_trials` floats, which is O(candidates), and cuVS brings
-        # `bestCandidateIdx` to the host every accepted centroid too, and
-        # syncs the stream for it (`detail/kmeans.cuh:242-244`). Host deciding
-        # was never the problem. Theirs argmins on the device first
-        # (`cub::DeviceReduce::ArgMin`, `:224-240`) and brings back one int
-        # where this brings back `n_trials` floats and argmins on the host;
-        # both are O(candidates) and one drain.
-        ctx.enqueue_copy(dst_ptr=host_cost.unsafe_ptr(), src_buf=candidate_cost)
-        ctx.synchronize()
-        var best = 0
-        var best_cost = Float64(host_cost.unsafe_ptr().unsafe_load(0))
-        for t in range(1, n_trials):
-            var c = Float64(host_cost.unsafe_ptr().unsafe_load(t))
-            if c < best_cost:
-                best_cost = c
-                best = t
-
-        ctx.enqueue_function[adopt_candidate_min_kernel](
-            min_dist.unsafe_ptr(),
-            candidate_z.unsafe_ptr(),
-            x_norm.unsafe_ptr(),
-            candidate_norm.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(n_trials),
-            Int32(best),
-            grid_dim=((n_samples + 255) // 256, 1, 1),
-            block_dim=(256, 1, 1),
-        )
-        ctx.enqueue_function[copy_f32_kernel](
-            centroids.unsafe_ptr().unsafe_offset(picked * n_features),
-            candidates.unsafe_ptr().unsafe_offset(best * n_features),
-            Int32(n_features),
-            grid_dim=((n_features + 255) // 256, 1, 1),
-            block_dim=(256, 1, 1),
-        )
-        ctx.synchronize()
-        picked += 1
+    _ = ops^  # its views of X and the centers end here, after the gather drained (AGENTS.md part 6)
 
 
 def _assign_to_candidates(
@@ -1285,15 +941,7 @@ def init_scalable_kmeans_plus_plus(
         # <<< Step-8 >>> (`:738-753`): UNWEIGHTED classic k-means++ over the
         # candidates, under the OUTER params (theirs passes `params` there),
         # then Lloyd over the weighted candidates under fresh defaults.
-        var cand_norm_rows = ctx.enqueue_create_buffer[DType.float32](
-            cand_count
-        )
         var cand_labels = ctx.enqueue_create_buffer[DType.uint32](cand_count)
-        var cand_min = ctx.enqueue_create_buffer[DType.float32](cand_count)
-        var cand_dist = ctx.enqueue_create_buffer[DType.float32](
-            cand_count * k
-        )
-        var kpp_centroid_norm = ctx.enqueue_create_buffer[DType.float32](k)
         var h_cand = ctx.enqueue_create_host_buffer[DType.float32](
             cand_count * d
         )
@@ -1303,26 +951,7 @@ def init_scalable_kmeans_plus_plus(
         ctx.synchronize()
 
         _km_stage(ctx, km_on, km_t, "init.step7")
-        # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
-        # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
-        # arms). Recoverable at main 42d1e42c6; row in docs/apple-fast/EXPERIMENTS.md.
-        enqueue_row_norms(ctx, cand_norm_rows, cand_buf, cand_count, d)
-        ctx.synchronize()
-        kmeans_plus_plus(
-            dplan, ctx,
-            cand_buf,
-            cand_norm_rows,
-            centroids,
-            kpp_centroid_norm,
-            cand_dist,
-            cand_min,
-            cand_labels,
-            partials,
-            params,
-            cand_count,
-            d,
-            rng,
-        )
+        kmeans_plus_plus(ctx, cand_buf, centroids, params, cand_count, d, rng)
 
         _km_stage(ctx, km_on, km_t, "init.kpp k=" + String(k))
         # The step-8 Lloyd scales: sum over candidates of |value| * weight
@@ -1886,21 +1515,7 @@ def kmeans_fit_main_traced(
                 restart_tag,
             )
         else:
-            kmeans_plus_plus(
-                dplan, ctx,
-                x,
-                x_norm,
-                cur_centroids,
-                centroid_norm,
-                dist_buf,
-                min_dist,
-                labels,
-                partials,
-                params,
-                n_samples,
-                n_features,
-                rng,
-            )
+            kmeans_plus_plus(ctx, x, cur_centroids, params, n_samples, n_features, rng)
 
         if trace.enabled:
             trace.record_device(

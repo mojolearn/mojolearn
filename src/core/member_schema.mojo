@@ -1647,7 +1647,7 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             if at_word >= 0 and at_word < e.int_words:
                 # a FUNCTION request's INT slot (audit-p3-f1b ONE LIST row 6, F1 S4, F2a's extension): the Int64 BITS of
                 # the value (an INT value's exact integer, the spelling's code, the constant), as an {"int": k} pack
-                # writes them; core/fn_entry_kit.mojo `fn_word_int` reads both forms. One compare per form word
+                # writes them; core/fn_words.mojo `fn_word_int` reads both forms. One compare per form word
                 var whole = value.integer if ((what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_BITS)
                                               and value.kind == SCHEMA_VALUE_INT) else _int64_of(word)
                 if what == SCHEMA_FORM_WORD_HANDLE:

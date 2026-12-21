@@ -29,31 +29,12 @@ from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
     l2_unexp_core, sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
 )
+# lane w520-s3a: sq_dist_rows / sqdist_cell live in the cluster leaf cluster/plus_plus_cells.mojo (KMeans's host column
+# reads them too), as row-index forms of the one distance body; this module's cells call them there
+from cluster.plus_plus_cells import sq_dist_rows
 
 comptime FPtr = MutPointer[Float32, MutAnyOrigin]
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
-
-
-# DEVIATION 5100 (fold order: features ascending). IDENTITY_PATHS row 110; check x_cluster/checks/dist_check.mojo.
-# Lane w530-t3 (2026-12-20): the lane's distances are THE ONE pairwise distance body,
-# neighbors/impl/distance/detail/distance_cells.mojo (`sqeuclidean_rows` and the metric rows); the copy that lived here
-# (DEVIATION 5101: the product rounded before the add) is deleted, so OPTICS, MeanShift, Affinity Propagation, FlowSOM,
-# the bisecting tree and every x_cluster kernel take the fused multiply-add of the by-difference chain, as every other
-# family does. BITS CHANGE on every column together. The host sabotage define no longer reverses the distance fold
-# (the body is shared; its arms are distance_cells.mojo's, neighbors/sabotage/).
-@always_inline
-def sq_dist_rows(a: FPtr, i: Int, b: FPtr, j: Int, d: Int) -> Float32:
-    """Squared euclidean distance of row `i` of `a` to row `j` of `b` (rows of `d` features): distance_cells.mojo
-    `sqeuclidean_rows`, by difference, features ascending."""
-    return sqeuclidean_rows(a, i * d, b, j * d, d)
-
-
-@always_inline
-def sqdist_cell(a: FPtr, na: Int, b: FPtr, nb: Int, d: Int, dst: FPtr, cell: Int):
-    """out[i * nb + j] = sq_dist_rows(a, i, b, j)."""
-    var i = cell // nb
-    var j = cell - i * nb
-    dst[cell] = sq_dist_rows(a, i, b, j, d)
 
 
 # DEVIATION 5102 (argmin tie: the lowest index). Row 111; nearest_check.

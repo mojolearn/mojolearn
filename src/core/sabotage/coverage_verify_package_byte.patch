@@ -1,0 +1,14 @@
+diff --git a/core/verify_run.mojo b/core/verify_run.mojo
+index 31ad7b0d94..4f81ef220e 100644
+--- a/core/verify_run.mojo
++++ b/core/verify_run.mojo
+@@ -4624,6 +4624,9 @@ def _package_check(name: String, pinned: String) raises:
+     var body = List[UInt8]()
+     with open(path, "r") as fh:
+         body = fh.read_bytes()
++    # SABOTAGE (coverage-core-verify_package_byte, lane w526): one weight byte of the packaged model changed
++    if len(body) > 0:
++        body[len(body) // 2] += 1
+     var found = sha256_hex_addr(Int(body.unsafe_ptr()), len(body))
+     var count = len(body)  # the bytes are read through their address above (AGENTS.md part 6: named after that use)
+     if found != pinned:

@@ -362,7 +362,7 @@ def _in_table(op: String) -> Bool:
     if _is_unary(op) or _is_binary(op) or _is_reduce(op):
         return True
     return (op == "Reshape" or op == "Flatten" or op == "Squeeze" or op == "Unsqueeze" or op == "Shape"
-        or op == "Size" or op == "Identity" or op == "Dropout" or op == "Cast" or op == "Neg"
+        or op == "Size" or op == "Identity" or op == "Dropout" or op == "Cast" or op == "CastLike" or op == "Neg"
         or op == "LeakyRelu" or op == "Elu" or op == "HardSigmoid" or op == "Gelu" or op == "Pow"
         or op == "Max" or op == "Min" or op == "Where" or op == "Clip" or op == "MatMul" or op == "Gemm"
         or op == "Softmax" or op == "LogSoftmax" or op == "LayerNormalization" or op == "RMSNormalization"
@@ -378,7 +378,9 @@ def _in_table(op: String) -> Bool:
         or op == "Range" or op == "IsNaN" or op == "Bernoulli" or op == "Resize" or op == "Upsample"
         or op == "Einsum"
         # lane onnx-ops-4 (after lane onnx-ops-3's): the general ScatterND; NonMaxSuppression behind its switch
-        or op == "ScatterND" or (IMPORT_NMS_PADDED and op == "NonMaxSuppression"))
+        or op == "ScatterND" or (IMPORT_NMS_PADDED and op == "NonMaxSuppression")
+        # lane w527 (after lane onnx-ops-4's): GatherElements, one gather on the executor (_Low._gather_elements)
+        or op == "GatherElements")
 
 
 # ------------------------------------------------------------ the analysis --
@@ -751,13 +753,12 @@ def _subset(g: OnnxGraph, c: RCtx, a: _An, n: GNode, op: String) raises -> List[
         if axes != S_EMPTY and not _ints(c, g, axes).ok:
             out.append("the axes are computed from the model's inputs (static axes are supported)")
         return out^
-    if op == "Cast":
-        var to = c.dtype(n.outputs[0])
-        var src = c.dtype(_in(n, 0))
+    if op == "Cast" or op == "CastLike":
+        # lane w526: CastLike is the Cast to its second input's type (autograd/import_resolve.mojo `_r_cast_like`)
         # lane onnx-ops-5: floating-point values to an integer type (truncated toward zero) or to bool (x != 0)
-        # lower on the executor (_Low._cast_from_float)
-        if (src == DT_I64 or src == DT_I32) and to == DT_BOOL:
-            out.append("a cast of integer values to bool is not supported")
+        # lower on the executor (_Low._cast_from_float). Lane w526 (2026-12-21): integer values to bool too (x != 0 on
+        # the float values every importer integer is held as: exact for every integer), which a Hugging Face model's
+        # attention mask takes (`attention_mask.to(torch.bool)`); was refused here
         return out^
     if op == "Gelu":
         var ap = _as(g, n, "approximate", "none")
@@ -1517,9 +1518,14 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
             for _ in range(len(n.outputs)):  # cpu-route: model graph lowered on the host (node outputs)
                 res.append(_NO_HANDLE)
             return res^
-        if op == "Identity" or op == "Dropout" or op == "Cast":
-            if op == "Cast" and _is_float(self.c.dtype(_in(n, 0))) and not _is_float(self.c.dtype(n.outputs[0])):
-                # lane onnx-ops-5: floating-point values to an integer or bool type (an integer stays float values)
+        if op == "Identity" or op == "Dropout" or op == "Cast" or op == "CastLike":
+            # lane w526: CastLike lowers as the Cast to its resolved output type (input 1 gives only that type)
+            var cast_src = self.c.dtype(_in(n, 0))
+            var cast_to = self.c.dtype(n.outputs[0])
+            if ((op == "Cast" or op == "CastLike") and not _is_float(cast_to)
+                    and (_is_float(cast_src) or (cast_to == DT_BOOL and cast_src != DT_BOOL))):
+                # lane onnx-ops-5: floating-point values to an integer or bool type (an integer stays float values);
+                # lane w526: integer values to bool as well (x != 0)
                 res.append(self._cast_from_float(n))
                 return res^
             res.append(self.x(n, 0))
@@ -1941,6 +1947,10 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         if op == "NonMaxSuppression":
             res.append(self._nms(n))
             return res^
+        # lane w527: tested after every older op's branch
+        if op == "GatherElements":
+            res.append(self._gather_elements(n))
+            return res^
         raise Error("no lowering for " + op)
 
     # ---------------------------------------------------------- op helpers
@@ -2015,6 +2025,39 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
                 hs.append(pieces[j])
         var axes = List[Int]()
         for j in range(k):  # cpu-route: model graph lowered on the host (indexed axes)
+            axes.append(_sax(j, r))
+        var y = self.op(OPS_INDEX, hs, axes, List[Float32]())  # flat ids and one gather on the executor
+        return self.fit(y, n.outputs[0])
+
+    def _gather_elements(mut self, n: GNode) raises -> Int:
+        """GatherElements (lane w527, 2026-12-20): output position p reads the data at p with its `axis` coordinate
+        replaced by indices[p]. One session index over every axis of the data (OPS_INDEX: GatherND's flat ids, one
+        launch per index tensor, then the embedding's gather; the same bodies on the device and the host column):
+        the indices on `axis`, and on every other axis j the positions 0 .. si[j] - 1 laid along axis j (a
+        description uploaded once at import as a parameter and broadcast by strides, never expanded). A negative
+        index counts from the end; one outside its axis is refused (constant indices by the resolve, computed ones by
+        the gather when the program runs). With every input constant the node runs once at import (`cur_const`) and
+        the program reads its result as a parameter; integer data and indices are folded by the resolve and need no
+        node at all."""
+        var dn = _in(n, 0)
+        var ids = _in(n, 1)
+        var r = self.rank(dn)
+        var ax = _norm(_ai(self.g[], n, "axis", 0), r)
+        var si = self.c.shape(ids)
+        var hx = self.get(dn)
+        var hi = self.get(ids)
+        if self.a.pad.padded(ids):
+            # index rows past a NonMaxSuppression count name position 0, always valid (autograd/import_padded.mojo)
+            hi = self._pad_zero(ids, hi)
+        var hs: List[Int] = [hx]
+        var axes = List[Int]()
+        for j in range(r):  # driver-loop: over the axes of one node
+            if j == ax:
+                hs.append(hi)
+            else:
+                var along = List[Int](length=r, fill=1)
+                along[j] = si[j]
+                hs.append(self.upload_ints(_range(0, si[j]), along))
             axes.append(_sax(j, r))
         var y = self.op(OPS_INDEX, hs, axes, List[Float32]())  # flat ids and one gather on the executor
         return self.fit(y, n.outputs[0])
@@ -2789,7 +2832,8 @@ struct _Low[E: Exec & Movable & Deinitable](Movable):
         """ONNX Cast of floating-point values to an integer type: truncated toward zero, sign(x) * floor(|x|) + 0.0
         on the executor (the + 0.0 makes a -0.0 product the integer 0's word; a NaN, or a value outside the
         target type's range, keeps a float value: ONNX leaves both undefined). To bool: x != 0 (a NaN is true, as
-        in ONNX). The result holds integers as float values, as every importer integer does."""
+        in ONNX), from floating-point or (lane w526) integer values. The result holds integers as float values, as
+        every importer integer does."""
         var hx = self.x(n, 0)
         if self.c.dtype(n.outputs[0]) == DT_BOOL:
             return self.op(OPS_COMPARE, [hx, self.const_scalar(0.0)], [5], List[Float32]())

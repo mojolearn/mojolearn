@@ -11,8 +11,9 @@ the Homebrew formula that installs them.
         set's archive, tools/ops/packed_sets.py, as its members: the other languages get plain libraries), the
         licence, VERSION and SHA256SUMS; the core archive also carries the commit's headers under include/ (the C
         headers, and the C++ adapter's headers under include/mojolearn/), the C++ adapter's CMake package under
-        lib/cmake/mojolearn/ (cpp/cmake/: find_package(mojolearn), the imported target mojolearn::cpp) and, given
-        --mojo-package, the Mojo API's precompiled package at lib/mojo/mojo_api.mojoc; NATIVE-SHA256SUMS beside them.
+        lib/cmake/mojolearn/ (cpp/cmake/: find_package(mojolearn), the imported target mojolearn::cpp), the packaged
+        verify models under models/ beside lib/ (`model_files`; lane w526) and, given --mojo-package, the Mojo API's
+        precompiled package at lib/mojo/mojo_api.mojoc; NATIVE-SHA256SUMS beside them.
     native_archive.py mojo --out DIR [--mojo MOJO]
         the Mojo API (src/mojo_api: its modules, not its tests/ and install_check/ programs) precompiled by the pinned
         toolchain (`mojo precompile`, through pixi of this checkout unless --mojo names a compiler) into
@@ -142,6 +143,29 @@ def cpp_files(version):
     return files
 
 
+def model_files(z, wheel_name):
+    """lane w526 (2026-12-21): [(member, bytes)] of THE PACKAGED MODELS the core archive carries under models/, beside
+    lib/ (the three pretrained networks the public verify runs and their notices: tools/ops/capi_wheel.py PACKAGE_DATA's
+    models/ entries). The core reads them from <lib>/../models (core/verify_scratch.mojo `verify_models_path`), so the
+    R, Go, Rust, C++, Mojo, MATLAB and Julia packages, which unpack this archive (or copy from it) and carry no library
+    of their own, carry each file ONCE, here, and none of their own packages grows. The bytes are the core wheel's own
+    (the wheel that carries the package's files and the CPU library: mojolearn-core on Linux, mojolearn on macOS;
+    capi_wheel.py `package_files`), so the archive repackages the release's bytes and never the checkout's; a core wheel
+    without one of them is refused (audit w526a: the checkout's copy was taken silently before). A vendor archive
+    carries none: it is unpacked over the core one."""
+    files = []
+    names = set(z.namelist())
+    for rel in CW.PACKAGE_DATA:
+        if not rel.startswith("models/"):
+            continue
+        member = CW.IMPORT + "/" + rel
+        if member not in names:
+            raise SystemExit("native_archive archive: %s carries no %s, a packaged verify model the core archive "
+                             "repackages from it (tools/ops/capi_wheel.py PACKAGE_DATA)" % (wheel_name, member))
+        files.append((rel, z.read(member)))
+    return files
+
+
 def archive_one(wheel, out, mojo_package=None):
     """THE NATIVE ARCHIVE of one wheel: OUT/<project>-<version>-<tag>.tar.gz, or None for a wheel with no library (the
     Linux file-free mojolearn). Every file of the wheel's mojolearn/lib/ (the libraries, their family units, the runtime
@@ -180,6 +204,7 @@ def archive_one(wheel, out, mojo_package=None):
             extra = cpp_files(version)
             if mojo_package is not None:
                 extra.append((MOJO_PLACE + "/" + MOJO_PACKAGE, Path(mojo_package).read_bytes()))
+            extra += model_files(z, wheel.name)
         with open(part, "wb") as raw, \
                 gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz, \
                 tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:

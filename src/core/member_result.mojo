@@ -19,7 +19,9 @@ Cost: one copy of each array per call that returns a RESULT (one memcpy per row 
 call. Serial by nature (a handful of rows-copies per result).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_STEPS_RANK4_BASE
+from core.member_abi import (
+    MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN,
+)
 from core.result_store import ResultArray
 from core.result_store import ResultNesting  # audit runtime-decisions: the list-of-arrays result form
 from core.member_abi import MEMBER_F64  # lane thin4-core: float64 counts of a cut (member_result_cut_by)
@@ -310,6 +312,20 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
             # MEMBER_STEPS_RANK4_BASE: KalmanFilter's (n_filters, T, n, n) covariances). One compare for every other
             # member-ranked field
             var t = MEMBER_STEPS_RANK4_BASE - view.steps
+            if t >= MEMBER_STEPS_RANK4_SPAN:
+                # task T10: (rows, T, a, b) with a given (core/member_abi.mojo MEMBER_STEPS_RANK4_SPAN: a filter's
+                # (n_filters, T, n, m) gains). One compare for every square field
+                var a = t // MEMBER_STEPS_RANK4_SPAN
+                var steps4 = t % MEMBER_STEPS_RANK4_SPAN
+                var each = cols // steps4 if steps4 > 0 else 0
+                if steps4 <= 0 or a <= 0 or cols % steps4 != 0 or each % a != 0:
+                    raise Error("RuntimeError: mojolearn core: the result array " + name + " says rank 4 of "
+                        + String(steps4) + " steps of " + String(a) + "-row blocks, but holds " + String(cols)
+                        + " columns")
+                var four_a = ResultArray(name^, view.dtype, 4, rows, cols, data^)
+                var extents_a: List[Int] = [rows, steps4, a, each // a]
+                four_a.shape = extents_a^
+                return four_a^
             var per = cols // t if t > 0 else 0
             var s = 0
             while (s + 1) * (s + 1) <= per:  # small-loop(the square's side: at most a few dozen)

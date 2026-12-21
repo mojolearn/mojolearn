@@ -9325,6 +9325,30 @@ VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp")
 VERIFY_ONNX_TYPES = {"F32": 1, "I64": 7, "I32": 6, "U8": 2, "BOOL": 9, "F64": 11}
 
 
+#: lane w526 (2026-12-21): THE MODEL CATALOG, whose entries' "package" objects pin the model files the package ships in
+#: its models directory (python_capi/mojolearn_capi/models/: MNIST-12, MobileNet V3 Small, BERT-Tiny); written by hand
+#: and by tools/ops/prepare_verify_models.py, embedded in the core by tools/ops/embed_model_catalog.py
+MODEL_CATALOG = SRC / "transformer" / "model_catalog.json"
+#: where the packaged model files sit in the repository (the Python package's models directory; every other package
+#: carries the same files: tools/ops/capi_wheel.py PACKAGE_DATA, tools/ops/native_archive.py)
+PACKAGED_MODELS_DIR = REPO / "python_capi" / "mojolearn_capi" / "models"
+
+
+def catalog_package(name):
+    """lane w526: the "package" object {"file", "sha256", ...} of catalog model `name` (MODEL_CATALOG), or None when
+    the catalog has no such model or it ships no file. The one reader of the pins for the verify table: the verify
+    file form "catalog" (`_verify_file_ok`, tools/ops/gen_verify_table.py `files_lines`); the pins are written by
+    tools/ops/prepare_verify_models.py."""
+    try:
+        doc = json.loads(MODEL_CATALOG.read_text())
+    except (OSError, ValueError):
+        return None
+    for m in doc.get("models", []):
+        if isinstance(m, dict) and m.get("name") == name and isinstance(m.get("package"), dict):
+            return m["package"]
+    return None
+
+
 def _verify_file_ok(f):
     """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
     the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
@@ -9333,11 +9357,19 @@ def _verify_file_ok(f):
     [[name, type, [dims]]], "outputs": [[name, type, [dims]]], "initializers": [[name, type, [dims], "ramp" | [values]]],
     "nodes": [[op, [inputs], [outputs], {attr: int | float | [ints] | text}]], "opset": int}; "tamper_at" the byte a
     file's tamper moves (default: the first data byte of a generated file, none for hex / source; a text file with
-    it, a digit that keeps the file parsing; -1: this file takes no tamper, the lane's marked call does)."""
+    it, a digit that keeps the file parsing; -1: this file takes no tamper, the lane's marked call does).
+    Lane w526: or "catalog", a catalog model's name: a model file the PACKAGE ships (core VerifyLane.package_files /
+    package_sha256), never embedded and never written to the lane's directory: its "name" is the catalog entry's
+    package file, which the lane's values name "{models_dir}/<name>", and the entry pins its SHA-256 (64 hex digits;
+    tools/ops/prepare_verify_models.py writes the pin and the file). No "tamper_at": the lane's marked call takes it."""
     if not isinstance(f, dict) or not isinstance(f.get("name"), str):
         return False
     if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?$", f["name"]) or ".." in f["name"]:
         return False
+    if "catalog" in f:
+        pkg = catalog_package(f["catalog"]) if isinstance(f["catalog"], str) else None
+        return (set(f) == {"name", "catalog"} and pkg is not None and pkg.get("file") == f["name"]
+                and isinstance(pkg.get("sha256"), str) and re.match(r"^[0-9a-f]{64}$", pkg["sha256"]) is not None)
     forms = [k for k in ("text", "hex", "source", "safetensors", "onnx") if k in f]
     if len(forms) != 1 or set(f) - {"name", forms[0], "tamper_at"}:
         return False
@@ -10032,7 +10064,10 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "files is [{\"name\": a file name in the lane's directory (one sub-directory level "
                                "allowed), and one of \"text\": its text, \"hex\": its bytes, \"source\": a repository "
                                "file whose bytes it holds, \"safetensors\": {tensors, rule} or \"onnx\": {graph}; "
-                               "\"tamper_at\": the byte the tamper moves (binary forms)}]")
+                               "\"tamper_at\": the byte the tamper moves (binary forms)}], or {\"name\": a catalog "
+                               "entry's package file, \"catalog\": that model's name} for a model file the package "
+                               "ships, whose SHA-256 the entry pins (run tools/ops/prepare_verify_models.py when the "
+                               "pin is missing)")
             else:
                 extra["files"] = [dict(f) for f in files]
         if "gpu_only" in cv and cv["gpu_only"] is not True:
@@ -10239,7 +10274,10 @@ VERIFY_LANES_FILE = "verify_lanes.json"
 VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case",
                                               # lane w520-v1 (2026-12-20): the CPU route rerun (B2) and the riders
                                               # (B3): `_rider_lanes`, `_cpu_rerun`
-                                              "cpu_rerun", "digests"}
+                                              "cpu_rerun", "digests",
+                                              # lane w526 (2026-12-21): true when `verify --quick` runs the lane
+                                              # besides the first lane of each family (MNIST-12, the models' one)
+                                              "quick"}
 #: lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY
 #: CODE"): core/schema/verify_lanes.d/*.json, fragments of this file (same top level {"source", "lanes"}), one per family
 #: of the old Python verify's lanes (tools/identity_lanes/*.py, bindings/mojolearn/_verify_api_*.py) moved into the core
@@ -10499,6 +10537,12 @@ def check_verify_lanes(estimators, functions=()):
             extra["same_as"] = x["same_as"]
         if name in owner_of:
             extra["fit_of"] = owner_of[name]  # lane w520-v1 (B3): a rider of its owner (`_rider_lanes`)
+        if "quick" in x:
+            # lane w526: `verify --quick` runs this lane too (tools/ops/gen_verify_table.py VERIFY_LANE_QUICK)
+            if x["quick"] is not True:
+                problem(w, "quick takes true (verify --quick runs the lane besides the first lane of each family)")
+                continue
+            extra["quick"] = True
         if "cpu_rerun" in x:
             rerun = _cpu_rerun(x, w)  # lane w520-v1 (B2): the CPU route rerun, in place of a device='cpu' twin
             if rerun is None:

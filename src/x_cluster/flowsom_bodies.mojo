@@ -20,7 +20,8 @@ Every fold runs its index ascending; every product, quotient, root and exp goes 
 x_cluster/harmony_bodies.mojo (`hm_parts`, `hm_chunk`) and a fold body over the chunks (`hm_fold`).
 """
 from checks.numerics import ftz, identical_div, identical_exp, identical_mul, identical_sqrt
-from x_cluster.bodies import FPtr, IPtr, lance_williams, sq_dist_rows
+from x_cluster.bodies import FPtr, IPtr, lance_williams
+from cluster.plus_plus_cells import sq_dist_rows
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, chebyshev_rows, cosine_rows  # lane w530-t3
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.harmony_bodies import hm_chunk, hm_fold, hm_parts

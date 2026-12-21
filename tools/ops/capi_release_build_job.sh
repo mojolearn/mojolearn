@@ -551,13 +551,32 @@ if [ "$PACK" = 1 ]; then
                         while IFS= read -r p; do [ -n "$p" ] && reuse+=(--reuse-unchanged "$p"); done \
                             < <(python3 tools/column_records.py priors --column cpu 2>> "$RES/logs/cpu-column.priors.log")
                     fi
+                    # THE PACKAGED VERIFY MODELS OF THE SHIPPED CORE WHEEL (audit w525a): its mojolearn/models/ files,
+                    # unpacked beside the libraries ($CV/models, as the package lays them out), handed to the column
+                    # (--models-dir) so the three pretrained-network tests run on the shipped files; none there fails
+                    # the column (core_verify_column.sh refuses a models directory without every file a test names)
+                    rm -rf "$CV/models"; mkdir -p "$CV/models"
                     if python3 tools/release_core_columns.py unpack --wheels "$RES/dist" --match 'mojolearn_core-*.whl' \
-                            --out "$CV/lib" --keys-from "$RES/dist/unit-keys" > "$RES/logs/cpu-column-unpack.log" 2>&1; then
+                            --out "$CV/lib" --keys-from "$RES/dist/unit-keys" > "$RES/logs/cpu-column-unpack.log" 2>&1 \
+                        && python3 -c 'import glob, os, sys, zipfile
+wheels = sorted(glob.glob(os.path.join(sys.argv[1], "mojolearn_core-*.whl")))
+if len(wheels) != 1:
+    sys.exit("the core wheel: %d files mojolearn_core-*.whl in %s" % (len(wheels), sys.argv[1]))
+n = 0
+with zipfile.ZipFile(wheels[0]) as z:
+    for i in z.infolist():
+        if i.filename.startswith("mojolearn/models/") and not i.is_dir():
+            with open(os.path.join(sys.argv[2], os.path.basename(i.filename)), "wb") as f:
+                f.write(z.read(i))
+            n += 1
+print("the packaged verify models: %d files of %s -> %s" % (n, os.path.basename(wheels[0]), sys.argv[2]))' \
+                            "$RES/dist" "$CV/models" >> "$RES/logs/cpu-column-unpack.log" 2>&1; then
                         # --version-probe (lane reuse-probe): the units that ran run once more with only the version
                         # word changed; the fact (which lanes' digests cover the version) goes into the column's
                         # record, kept with the release's records, and lets the next release take version-free units
                         PYTHON="$ENV_DIR/bin/python3" bash tools/ops/core_verify_column.sh --target host --mode identical \
-                            --allow-owed --version-probe --lib-dir "$CV/lib" ${reuse[@]+"${reuse[@]}"} "$CV/cpu" > "$RES/logs/cpu-column.log" 2>&1
+                            --allow-owed --version-probe --lib-dir "$CV/lib" --models-dir "$CV/models" \
+                            ${reuse[@]+"${reuse[@]}"} "$CV/cpu" > "$RES/logs/cpu-column.log" 2>&1
                         CRC=$?
                         # this box's record of the column and, when the job holds the R2 map (CORE_RECORDS_R2 names its
                         # 0600 file: tools/cpu_central.sh build --records-r2) and the column is green, the record put in
@@ -566,7 +585,7 @@ if [ "$PACK" = 1 ]; then
                     else
                         CRC=2
                     fi
-                    rm -rf "$CV/lib"   # the shipped libraries are in the wheels; the evidence stays
+                    rm -rf "$CV/lib" "$CV/models"   # the shipped libraries and models are in the wheels; the evidence stays
                 fi
                 # the installed smoke: a fresh venv of the pixi environment's python (the box image's may lack venv),
                 # run from outside the worktree with no PYTHONPATH or library variables (capi_wheel.py clean_env):
