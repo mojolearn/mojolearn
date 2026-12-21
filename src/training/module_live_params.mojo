@@ -1,44 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""A SEQUENTIAL'S OWN PARAMETERS, STEPPED IN PLACE BY A STANDALONE OPTIMIZER (lane w600, 2026-12-22; task S1 of
-docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md, defect 1 of its part (b), fix F1).
+"""A SEQUENTIAL'S OWN PARAMETERS, STEPPED IN PLACE BY A STANDALONE OPTIMIZER (lane w600, 2026-12-22; rewritten by its
+audit-and-fix lane w600a the same day; task S1 of docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md, defect 1 of its part (b)).
 
 THE DEFECT IT REMOVES. torch's `opt = optim.Adam(model.parameters()); opt.step()` updates the model: a Parameter IS
-the model's storage. Ours handed `Sequential.parameters()` out as copies, and an optimizer stepped the arrays it was
-given in place, so `Adam(model.parameters())` then `step(grads)` changed the copies and nothing in the model, with no
-error: a model trained that way for hours never learned.
+the model's storage. Ours handed `Sequential.parameters()` out as copies, so an optimizer over them changed nothing in
+the model, with no error.
 
-THE FORM. An optimizer of the NN_OPTIM family is bound to a model with `bind_params(module=<Sequential>)` (the C form,
-every language; the Python adapter's `Adam(model.parameters())` lowers to it: python_capi `_ModuleParameters`) instead
-of arrays. The optimizer then keeps ONE float32 buffer of the model's parameter tensors in PyTorch's layouts and
-`state_dict` order (the tensors `Sequential.state_dict()` names), and every call that reads or writes its parameters
-(step, step_accumulated, params_to_device / params_to_host, step_all_reduce, join, GradScaler.step) runs THE SAME
-BODY as for caller arrays, over that buffer (training/optim_member.mojo `_live_prefix`: the buffer's tensors are put
-in front of the call's array block, as `_step_reduced` does for the reduced gradient), between two calls of the
-model's member:
+THE FORM, IN EVERY LANGUAGE (the optimizer's construction parameter `module`, keyword-only and last, generated from
+core/schema/nn_optim.json; Python's `Adam(model.parameters())` sends the same value). The optimizer keeps the model's
+C handle (held: the model's state is not freed while an optimizer is bound to it, core/member_state_table.mojo
+`member_state_hold_set`) and, at its first call that needs the parameters, the model's LAYOUT once: each tensor's
+offset, rank and dims in the model's own storage (params_, the float32 vector the compiled fit, train_step and
+apply_gradients update, in their layout and state_dict order: sequence/module_params_words.mojo). Every later call
+that reads or writes the parameters runs THE OPTIMIZER'S ONE BODY over VIEWS of that storage put in front of the
+call's arrays (training/optim_member.mojo `_live_prefix`), exactly as over a caller's arrays:
 
-  EXPORT  before the step: the model's current parameters into the buffer (sequence/sequential_member.mojo
-          `_params_live`: the transfer state_dict makes, MODEL_EXPORT_PARAMS);
-  IMPORT  after the step: the buffer back into the model's parameters, in place (the transfer load_state_dict makes,
-          MODEL_IMPORT_PARAMS), and the model's resident weight token renewed, so its next predict reads the new
-          weights. Nothing else of the model changes (its loss curve, its compiled optimizer's state).
+  VIEW  before the body: the storage's current address, length and layout key (no data moves);
+  DONE  after a body that wrote it: the model's resident weight token renewed, so its next predict reads the step.
 
-So the model is the one owner of its weights: a fit or a train_step between two optimizer steps is seen by the next
-step, and the step is seen by the next fit, predict or state_dict. The gradients a step takes are one per tensor in
-those layouts and that order (as `state_dict()` returns the tensors).
+NOTHING IS COPIED. The lane's first form exported every weight into a buffer and imported it back each step (two full
+transfers and two layout passes per step); that buffer, its export and its import are deleted.
 
-THE PROTOCOL. One TRANSFORM call of the model's member with query LIVE_QUERY (no schema row: no C function names it;
-only this module makes it) and MEMBER_FIT_OPTIONS words (LIVE_W_*). The model's member is reached through its C
-state's entry (core/member_state_entry.mojo `member_state_find`: a freed model is refused in words) and its resolved
-member ref (the entry's plan), so this module imports no Sequential code (the optimizer's unit stays as it is). The
-model is a MEMBER_STATE_LOCKED kind: its own state lock is taken around each call (core/process_lock.mojo, TWO-STATE
-CALLS: after the process lock the optimizer's call holds, if any).
+GRADIENTS in the bound form are given as the model's own gradient: ONE flat vector per gradient list in params_
+order, as `Sequential.loss_and_grads` returns it and `apply_gradients` takes it (`loss, g = model.loss_and_grads(X, y);
+opt.step(g)`). Each is cut into one view per tensor at the layout's offsets (no copy). A list of per-tensor arrays is
+refused in words: the model stores a linear weight (in, out), so a square (out, in) gradient would be read transposed.
 
-CARE. Nothing changes for an optimizer bound to arrays (one Int compare per method call: `live.handle`), for
-Sequential.fit, train_step, train_steps or apply_gradients (the compiled path: no word of it is touched) or for any
-other model. A bound optimizer pays per step what the form needs: two member calls, one export and one import of the
-parameters (one transfer each, as state_dict and load_state_dict), and its kept lists refilled in place (no
-allocation after the first step). The buffer, the shapes and the array-block lists are made ONCE at bind.
+LOCKS. An optimizer kind takes the process lock (no MEMBER_GIL_FREE); a Sequential takes its own state lock. The C root
+takes, for every call of an optimizer that holds models, the process lock and then those models' state locks in
+ascending handle order BEFORE the member call takes the device-work lock (capi/mojolearn_core_capi.mojo `_call_locks`,
+core/member_state_table.mojo `member_state_held_into`), the order of core/process_lock.mojo's table. This module takes
+no lock itself (the lane's form took the model's lock inside the optimizer's member, under the device-work lock: a
+model's own call holding its lock and waiting for that device lock deadlocked it).
 
 SECOND BINARY: compiled into the C library only (the optimizer's unit); it keeps no state of its own besides the
 optimizer slot's `ModuleLive` value.
@@ -48,46 +42,36 @@ from core.member_abi import (
 )
 from core.member_state_entry import member_state_find
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
-from core.process_lock import ProcessLockHold
+from sequence.module_params_words import (
+    LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,
+    LIVE_WORDS, LIVE_A_PARAMS, LIVE_A_COUNT, LIVE_A_KEY, LIVE_A_TENSORS, LIVE_ANSWERS, LIVE_SHAPE_HEAD,
+)
 
-#: the model member's query of this protocol (sequence/sequential_member.mojo `_transform`); above every schema query
-#: of Sequential (0 .. 127)
-comptime LIVE_QUERY = 200
-#: the operations (word LIVE_W_OP)
-comptime LIVE_OP_SIZE = 0     # answer: the model's parameter count (floats)
-comptime LIVE_OP_EXPORT = 1   # the parameters into the buffer; answer: the tensor count, or -(shape words needed)
-comptime LIVE_OP_IMPORT = 2   # the buffer into the parameters; answer 0
-#: the words (float64; addresses are below 2^53, exact)
-comptime LIVE_W_OP = 0
-comptime LIVE_W_BUFFER = 1    # the float32 buffer's address
-comptime LIVE_W_FLOATS = 2    # its length (must be the model's parameter count)
-comptime LIVE_W_SHAPES = 3    # the Int shape words' address: per tensor [layer, slot, offset, rank, dims...]
-comptime LIVE_W_CAPACITY = 4  # their capacity (EXPORT) or count (IMPORT)
-comptime LIVE_W_COUNT = 5     # IMPORT: the tensor count
-comptime LIVE_W_ANSWER = 6    # the address of one Int64 answer word
-comptime LIVE_WORDS = 7
-#: the shape words of the first export (four words and a rank-4 shape for 16 tensors); a larger model answers the
-#: count it needs and is exported again (once, at bind)
+#: the shape words of the first layout call (two words and a rank-4 shape for 21 tensors); a larger model answers the
+#: count it needs and is asked again (once, at bind)
 comptime _FIRST_SHAPE_WORDS = 128
 
-#: the dtype word of a buffer tensor in the array block: MEMBER_F32 (0) with MOJOLEARN_ARRAY_INOUT (512), as a caller's
-#: written parameter array
+#: the dtype word of a parameter view in the array block: MEMBER_F32 (0) with MOJOLEARN_ARRAY_INOUT (512), as a
+#: caller's written parameter array
 comptime LIVE_F32_INOUT = 512
 
 
 struct ModuleLive(Movable, Defaultable):
-    """An optimizer's binding to a model's parameters (module note). `handle` 0: not bound to a model."""
+    """An optimizer's binding to a model's parameters (module note). `handle` 0: not bound to a model; `count` 0: the
+    layout not read yet (the model had no parameters at construction)."""
     var handle: Int
     var count: Int                # the parameter tensors
-    var values: List[Float32]     # the tensors, PyTorch's layouts, state_dict order (never resized after bind)
-    var shapes: List[Int]         # the export's shape words
-    var dims: List[Int64]         # every tensor's extents, in order (never resized after bind)
-    var t_addr: List[Int]         # tensor k's address in `values`
+    var n_params: Int             # params_' floats
+    var key: Int64                # the layout key the tensors were read under
+    var params: Int               # params_' address at the current call (VIEW), 0 otherwise
+    var offsets: List[Int]        # tensor k's offset in params_ (floats)
     var t_rank: List[Int64]
     var t_shape: List[Int]        # tensor k's extents' address in `dims`
+    var dims: List[Int64]         # every tensor's extents, in order (never resized after the layout)
+    var shapes: List[Int]         # the layout call's shape words
     var words: List[Float64]      # the protocol's words (kept)
-    var answer: List[Int64]       # the answer word (kept)
-    # the array block of one call: the tensors, then the call's own arrays (refilled in place)
+    var answer: List[Int64]       # the answer words (kept)
+    # the array block of one call: the views, then the call's own arrays (refilled in place)
     var addr: List[Int]
     var ranks: List[Int64]
     var shape_at: List[Int]
@@ -104,14 +88,16 @@ struct ModuleLive(Movable, Defaultable):
     def __init__(out self):
         self.handle = 0
         self.count = 0
-        self.values = List[Float32]()
-        self.shapes = List[Int]()
-        self.dims = List[Int64]()
-        self.t_addr = List[Int]()
+        self.n_params = 0
+        self.key = Int64(0)
+        self.params = 0
+        self.offsets = List[Int]()
         self.t_rank = List[Int64]()
         self.t_shape = List[Int]()
+        self.dims = List[Int64]()
+        self.shapes = List[Int]()
         self.words = List[Float64](length=LIVE_WORDS, fill=0.0)
-        self.answer = List[Int64](length=1, fill=Int64(0))
+        self.answer = List[Int64](length=LIVE_ANSWERS, fill=Int64(0))
         self.addr = List[Int]()
         self.ranks = List[Int64]()
         self.shape_at = List[Int]()
@@ -125,89 +111,116 @@ struct ModuleLive(Movable, Defaultable):
         self.saved_keys = 0
 
 
-def _call(mut live: ModuleLive, op: Int, owner: String) raises -> Int:
-    """One protocol call of the model's member (module note): the model's entry found again (a freed model refused),
-    its state lock held for the call. Answers the answer word."""
+def _call(mut live: ModuleLive, op: Int, owner: String) raises:
+    """One protocol call of the model's member (module note), through the model state's own member entry. The caller's
+    C entry holds the model's state lock (module note, LOCKS). A freed model (its free waits for this optimizer, which
+    holds it) is refused in words."""
     var entry = member_state_find(live.handle)
     if entry[].family != MEMBER_FAMILY_NN_SEQUENTIAL:
         raise Error("TypeError: " + owner + ": module must be a mojolearn Sequential")
     live.words[LIVE_W_OP] = Float64(op)
-    live.words[LIVE_W_BUFFER] = Float64(Int(live.values.unsafe_ptr()))
-    live.words[LIVE_W_FLOATS] = Float64(len(live.values))
+    live.words[LIVE_W_ANSWER] = Float64(Int(live.answer.unsafe_ptr()))
     live.words[LIVE_W_SHAPES] = Float64(Int(live.shapes.unsafe_ptr()))
     live.words[LIVE_W_CAPACITY] = Float64(len(live.shapes))
-    live.words[LIVE_W_COUNT] = Float64(live.count)
-    live.words[LIVE_W_ANSWER] = Float64(Int(live.answer.unsafe_ptr()))
-    live.answer[0] = Int64(0)
     var call = member_call_of(entry[].plan, entry[].state)
     call.params = Int(live.words.unsafe_ptr())
     call.param_count = LIVE_WORDS
     call.flags = MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS
     call.block = LIVE_QUERY
-    var hold = ProcessLockHold(0)
-    hold.add_state(entry[].state_lock)
     _ = member_call(entry[].plan.member, MEMBER_OP_TRANSFORM, call)
-    hold.give()
-    # the words, the buffer, the shapes and the answer are read through addresses by the call above
+    # the words, the answer and the shapes are read and written through addresses by the call above
     _ = len(live.words)
-    _ = len(live.values)
+    _ = len(live.answer)
     _ = len(live.shapes)
-    return Int(live.answer[0])
 
 
-def module_live_open(mut live: ModuleLive, handle: Int, owner: String) raises:
-    """Bind to the model `handle` (module note), ONCE: its parameter count, one export into a buffer of that size
-    (again with the shape words it asks for when the first are too few), then the tensors' addresses, ranks and extents
-    for the array block. `owner` names the optimizer in a refusal."""
+def _live_model(handle: Int) -> Bool:
+    """True when `handle` is still a live state (False: the model was freed by its caller; its free waits for this
+    optimizer's release, so nothing of it is read)."""
+    try:
+        _ = member_state_find(handle)
+        return True
+    except:
+        return False
+
+
+def module_live_bind(mut live: ModuleLive, handle: Int):
+    """Keep the model `handle` (the optimizer's construction `module`), its layout read later (`module_live_ready`)."""
     var fresh = ModuleLive()
     fresh.handle = handle
-    var n = _call(fresh, LIVE_OP_SIZE, owner)
-    if n < 1:
-        raise Error("ValueError: " + owner + ": the model has no parameters to optimize")
-    fresh.values = List[Float32](length=n, fill=0.0)
-    fresh.shapes = List[Int](length=_FIRST_SHAPE_WORDS, fill=0)
-    var count = _call(fresh, LIVE_OP_EXPORT, owner)
-    if count < 0:
-        fresh.shapes = List[Int](length=-count, fill=0)
-        count = _call(fresh, LIVE_OP_EXPORT, owner)
-        if count < 0:
-            raise Error("RuntimeError: " + owner + ": the model's shape words are still too few")
-    fresh.count = count
-    var base = 0
-    var extents = 0
-    for _ in range(count):  # driver-loop: over the model's parameter tensors (bind, once)
-        var rank = fresh.shapes[base + 3]
-        extents += rank
-        base += 4 + rank
-    fresh.dims = List[Int64](capacity=max(extents, 1))
-    base = 0
-    for _ in range(count):  # driver-loop: over the model's parameter tensors (bind, once)
-        var rank = fresh.shapes[base + 3]
-        for k in range(rank):  # small-loop(a tensor's rank)
-            fresh.dims.append(Int64(fresh.shapes[base + 4 + k]))
-        base += 4 + rank
-    var dims_at = Int(fresh.dims.unsafe_ptr())
-    var values_at = Int(fresh.values.unsafe_ptr())
-    base = 0
-    var at = 0
-    for _ in range(count):  # driver-loop: over the model's parameter tensors (bind, once)
-        var rank = fresh.shapes[base + 3]
-        fresh.t_addr.append(values_at + 4 * fresh.shapes[base + 2])
-        fresh.t_rank.append(Int64(rank))
-        fresh.t_shape.append(dims_at + 8 * at)
-        at += rank
-        base += 4 + rank
     live = fresh^
 
 
-def module_live_export(mut live: ModuleLive, owner: String) raises:
-    """The model's current parameters into the buffer (before a step reads them)."""
-    var count = _call(live, LIVE_OP_EXPORT, owner)
-    if count != live.count:
-        raise Error("RuntimeError: " + owner + ": the model's parameter tensors changed since this optimizer was "
-            + "bound to it (" + String(count) + " tensors now, " + String(live.count) + " then); bind it again")
+def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
+    """Read the model's layout ONCE (module note): its tensors' offsets, ranks and dims, and the key they hold under.
+    False when the model has no parameters yet (nothing read; asked again at the next call). `owner` names the
+    optimizer in a refusal."""
+    if live.count > 0:
+        return True
+    if not _live_model(live.handle):
+        raise Error("ValueError: " + owner + ": the model this optimizer steps has been freed")
+    live.shapes = List[Int](length=_FIRST_SHAPE_WORDS, fill=0)
+    _call(live, LIVE_OP_LAYOUT, owner)
+    var count = Int(live.answer[LIVE_A_TENSORS])
+    if count < 0:
+        live.shapes = List[Int](length=-count, fill=0)
+        _call(live, LIVE_OP_LAYOUT, owner)
+        count = Int(live.answer[LIVE_A_TENSORS])
+        if count < 0:
+            raise Error("RuntimeError: " + owner + ": the model's shape words are still too few")
+    if count == 0:
+        return False
+    live.n_params = Int(live.answer[LIVE_A_COUNT])
+    live.key = live.answer[LIVE_A_KEY]
+    var base = 0
+    var extents = 0
+    for _ in range(count):  # driver-loop: over the model's parameter tensors (bind, once)
+        var rank = live.shapes[base + 1]
+        extents += rank
+        base += LIVE_SHAPE_HEAD + rank
+    live.dims = List[Int64](capacity=max(extents, 1))
+    live.offsets = List[Int](capacity=count)
+    live.t_rank = List[Int64](capacity=count)
+    live.t_shape = List[Int](capacity=count)
+    base = 0
+    for _ in range(count):  # driver-loop: over the model's parameter tensors (bind, once)
+        var rank = live.shapes[base + 1]
+        live.offsets.append(live.shapes[base])
+        live.t_rank.append(Int64(rank))
+        for k in range(rank):  # small-loop(a tensor's rank)
+            live.dims.append(Int64(live.shapes[base + LIVE_SHAPE_HEAD + k]))
+        base += LIVE_SHAPE_HEAD + rank
+    # the extents' addresses, once the list holds them all (it is never resized after this)
+    var dims_at = Int(live.dims.unsafe_ptr())
+    var at = 0
+    for j in range(count):  # driver-loop: over the model's parameter tensors (bind, once)
+        live.t_shape.append(dims_at + 8 * at)
+        at += Int(live.t_rank[j])
+    var capacity = 2 * count + 8
+    live.addr = List[Int](capacity=capacity)
+    live.ranks = List[Int64](capacity=capacity)
+    live.shape_at = List[Int](capacity=capacity)
+    live.dtypes = List[Int64](capacity=capacity)
+    live.keys = List[Int](capacity=capacity)
+    live.count = count
+    return True
 
 
-def module_live_import(mut live: ModuleLive, owner: String) raises:
-    """The buffer into the model's parameters, in place (after a step wrote it)."""
-    _ = _call(live, LIVE_OP_IMPORT, owner)
+def module_live_view(mut live: ModuleLive, owner: String) raises -> Int:
+    """The model's storage address for this call (module note, VIEW), checked against the layout read at bind: the
+    same float count and the same layout key, else refused in words (the model's layers or input width changed)."""
+    if not _live_model(live.handle):
+        raise Error("ValueError: " + owner + ": the model this optimizer steps has been freed")
+    _call(live, LIVE_OP_VIEW, owner)
+    if Int(live.answer[LIVE_A_COUNT]) != live.n_params or live.answer[LIVE_A_KEY] != live.key:
+        raise Error("RuntimeError: " + owner + ": the model's parameters are no longer the tensors this optimizer "
+            + "was given (" + String(Int(live.answer[LIVE_A_COUNT])) + " values now, " + String(live.n_params)
+            + " then: its layers or its input width changed); make a new optimizer over model.parameters()")
+    live.params = Int(live.answer[LIVE_A_PARAMS])
+    return live.params
+
+
+def module_live_done(mut live: ModuleLive, owner: String) raises:
+    """After a body wrote the storage: the model's resident weights renewed (module note, DONE)."""
+    _call(live, LIVE_OP_DONE, owner)
+    live.params = 0
