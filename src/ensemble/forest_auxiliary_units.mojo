@@ -9,6 +9,9 @@ from checks.numerics import ftz, identical_div
 from core.host_parallel import host_parallelize
 from core.soft_f64 import sf64_log
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.philox import uniform_int_host, RNG_STRIDE
+from extratrees.checks.pcg_rng import row_sample_seed
+from ensemble.host.oob import rf_host_oob_masked
 
 comptime AuxI32 = MutPointer[Int32, MutAnyOrigin]
 comptime AuxF32 = MutPointer[Float32, MutAnyOrigin]
@@ -211,3 +214,50 @@ def forest_log_proba_host(buf: Int, n: Int):
             values[i] = forest_log_word(values[i])
 
     host_parallelize(task, tasks)
+
+
+# ---- THE EXTRATREES OUT-OF-BAG PASS (lane w520-s4a, XT_FOREST_ET_OOB): ExtraTrees(bootstrap=True, oob_score=True)'s
+# oob_decision_function_ / oob_prediction_ and oob_score_, after the fit, over the flat forest it exported. The in-bag
+# masks are the ExtraTrees fit's own draws regenerated from its seed (`randomforest.cuh` `get_row_sample`: Philox
+# `uniformInt` under `row_sample_seed(seed, tree)` with the pinned stride, extratrees/impl/randomforest/randomforest.mojo
+# `row_sample_for_host`, bit-identical to the device draw the builder fills); the outputs and the score are the RF
+# out-of-bag body's (ensemble/host/oob.mojo `rf_host_oob_masked` here, ensemble/oob_device.mojo's kernels on the
+# device): one body for both forests. Nothing is kept per fit.
+
+
+def forest_et_oob_sampled(rows: Int, max_samples: Int) -> Int:
+    """The rows a bootstrap tree draws: `max_samples` (a count) or every row (0), as `resolve_n_sampled_rows`."""
+    return rows if max_samples <= 0 else max_samples
+
+
+def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
+                       y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, out: Int,
+                       score: Int) raises -> Int:
+    """The pass on the host column: the masks (the draws split over the host workers by tree), then
+    `rf_host_oob_masked` over row-major X. Answers the valid rows."""
+    var sampled = forest_et_oob_sampled(rows, max_samples)
+    var masks = List[UInt8](length=max(trees * rows, 1), fill=UInt8(0))
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(masks.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(trees, trees * sampled)
+    var chunk = host_predict_chunk(trees, tasks)
+
+    def mark(task: Int) {imm mp, imm chunk, imm trees, imm rows, imm sampled, imm seed, imm tree_start}:
+        for tree in range(task * chunk, min((task + 1) * chunk, trees)):  # native data loop (trees)
+            try:
+                var draw = uniform_int_host(UInt64(Int(row_sample_seed(seed, Int32(tree_start + tree)))), UInt64(0),
+                                            RNG_STRIDE, sampled, Int32(0), Int32(rows))
+                for i in range(len(draw)):  # native data loop (one tree's draw)
+                    mp[tree * rows + Int(draw[i])] = UInt8(1)
+            except:
+                pass  # the draw raises only for rows == 0, refused before the fit
+
+    host_parallelize(mark, tasks)
+    var valid: Int
+    if classifier:
+        valid = rf_host_oob_masked[True](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
+            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, out, score)
+    else:
+        valid = rf_host_oob_masked[False](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
+            Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, out, score)
+    _ = len(masks)
+    return valid

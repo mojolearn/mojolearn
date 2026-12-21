@@ -31,7 +31,7 @@ from xtrees.glue_abi import (
     XT_KSHAP_SOLVE_LINEAR, XT_IMPORT_SHAP_PREPARE, XT_IMPORT_SHAP_CONTRIBS, XT_IMPORT_SHAP_RELEASE,
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
-    XT_FOREST_LOG_PROBA,
+    XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB,
 )
 
 
@@ -67,6 +67,19 @@ def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
     var ints: Array[Int, 1] = [n]
     var floats: Array[Float64, 1] = [Float64(n)]
     return xt_glue(glue, XT_FOREST_LOG_PROBA, addrs, ints, floats)
+
+
+def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, out: Int, score: Int, trees: Int,
+                     outputs: Int, rows: Int, cols: Int, classifier: Bool, seed: Int, tree_start: Int,
+                     max_samples: Int, row_major: Bool) raises -> Int:
+    """XT_FOREST_ET_OOB (lane w520-s4a): ExtraTrees' out-of-bag outputs and score; answers the valid rows."""
+    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, out, score]
+    var flag = 1 if classifier else 0
+    var ints: Array[Int, 9] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, 1 if row_major else 0]
+    var floats: Array[Float64, 9] = [Float64(trees), Float64(outputs), Float64(rows), Float64(cols), Float64(flag),
+                                     Float64(seed), Float64(tree_start), Float64(max_samples),
+                                     Float64(1 if row_major else 0)]
+    return xt_glue(glue, XT_FOREST_ET_OOB, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:

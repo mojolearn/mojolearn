@@ -41,8 +41,8 @@ MEMBER_OP_NEW parameters (Float64 words):
       `oob_score=True`: `oob_decision_function_` or `oob_prediction_`, and
       `oob_score_`), in the same fit body the estimator's own fit runs
       (the ForestFit oob and score words). The admission writes it from the
-      estimator (lane mf-oob3, 2026-11-23). RF layout only (a 1 on the ET
-      layout is refused: the ExtraTrees fit has no out-of-bag mask).
+      estimator (lane mf-oob3, 2026-11-23). On the ET layout (lane w520-s4a) the
+      image fits without it and `_et_oob` runs the RF out-of-bag body after the fit, over its draws regenerated).
   [12] S, the parameter slot count; then S triples
       [13 + 3k] the int reading of slot k as the Float64 bit pattern of its
       Int64 (std.memory.bitcast: seeds and counts travel exactly),
@@ -154,6 +154,7 @@ store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from std.math import log, sqrt, log2
+from core.rf_notices import RF_NOTICE_OOB_PARTIAL
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
@@ -173,7 +174,7 @@ from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
     forest_class_rows_multi, FOREST_CW_DICT_LIST,
 )
-from ensemble.forest_config_run import ForestConfig, forest_request
+from ensemble.forest_config_run import ForestConfig, forest_request, forest_bootstrap_rows
 from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
@@ -193,7 +194,7 @@ from core.member_abi import (
     MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
 )
 from xtrees.ops import tree_shape
-from xtrees.glue_calls import xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba
+from xtrees.glue_calls import xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run
 from xtrees.trees_forest_run import trees_check_features
 from core.fit_loop_clock import FitLoop
@@ -231,6 +232,11 @@ comptime FM_OPTION_CLASS_WEIGHT = 1
 #: makes; the C reader matches the dict's keys to the encoded labels).
 comptime FM_OPTION_CW_TABLE = 2
 comptime FM_WORD_OOB = 11
+#: (lane w520-s4a) the ExtraTrees parameter slots the out-of-bag pass reads (extratrees/mojolearn_trees_run.mojo's
+#: params: 11 bootstrap, 13 random_state, 18 max_samples as a count, 0 every row; oob_score is word 11, not slot 12)
+comptime _ET_P_BOOTSTRAP = 11
+comptime _ET_P_SEED = 13
+comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 from ensemble.forest_importance_body import forest_importances_from_gains
@@ -646,8 +652,6 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
     if words[FM_WORD_OOB] != 0.0 and words[FM_WORD_OOB] != 1.0:
         raise Error("member ABI: the forest member's out-of-bag word is 0 or 1")
-    if words[FM_WORD_OOB] != 0.0 and words[1] != 0.0:
-        raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no out-of-bag outputs")
     # the state is built here, outside the store's lock (a default state: not fitted, no snapshot, not listed in the
     # resident bound, no borrowed blocks, no host route, no out-of-bag words), then minted (core/member_store.mojo)
     var state = ForestMemberSlot()
@@ -1705,10 +1709,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var loop_words = List[Int](length=2, fill=-1)
     var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
     var imp_addr = Int(imp.unsafe_ptr()) if importances else 0
-    var oob_addr = Int(oob_out.unsafe_ptr()) if slot[].oob else 0
+    # (lane w520-s4a) an ExtraTrees image fits without the out-of-bag words: `_et_oob` writes them after the export
+    var image_oob = slot[].oob and not slot[].et
+    var oob_addr = Int(oob_out.unsafe_ptr()) if image_oob else 0
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=oob_addr,
-                        score=Int(oob_score.unsafe_ptr()) if slot[].oob else 0,
+                        score=Int(oob_score.unsafe_ptr()) if image_oob else 0,
                         importance=imp_addr, weight_max=w_max,
                         loop=Int(loop_words.unsafe_ptr()) if asks_loop else 0)
     if (call[].flags & FM_FLAG_TREE_START) != 0:
@@ -1757,6 +1763,35 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
+    if slot[].oob and slot[].et:
+        # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest (`_et_oob`),
+        # over this fit's rows of X (row-major) and of y as int32 codes or float32 targets (a fold's rows gathered
+        # here once: only such a fit pays it)
+        var oob_x = x_rows_addr
+        var oob_row_major = not x_f_order or (fold.n > 0 and not on_device)  # a gathered fold is row-major
+        var oob_y = call[].y.data
+        var oob_xs = List[Float32]()
+        var oob_yc = List[Int32]()
+        var oob_yt = List[Float32]()
+        if fold.n > 0:
+            if on_device:
+                oob_xs = List[Float32](length=rows * cols, fill=0.0)
+                _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(oob_xs.unsafe_ptr()))
+                oob_x = Int(oob_xs.unsafe_ptr())
+                oob_row_major = True
+            if slot[].classifier:
+                oob_yc = List[Int32](length=rows, fill=0)
+                _take_rows_i32(call[].y.data, fold.index, rows, Int(oob_yc.unsafe_ptr()))
+                oob_y = Int(oob_yc.unsafe_ptr())
+            else:
+                oob_yt = List[Float32](length=rows, fill=0.0)
+                _take_rows_f32(call[].y.data, fold.index, rows, 1, Int(oob_yt.unsafe_ptr()))
+                oob_y = Int(oob_yt.unsafe_ptr())
+        _et_oob(slot, call, estimator, oob_x, oob_y, oob_row_major, rows, cols, Int(oob_out.unsafe_ptr()),
+                Int(oob_score.unsafe_ptr()), fit.tree_start)
+        _ = len(oob_xs)
+        _ = len(oob_yc)
+        _ = len(oob_yt)
     slot[].tree_imp = List[Float32]()
     if tree_importance:
         # the trees' vectors after the forest's (one copy per such fit), the forest's vector kept as before
@@ -1779,6 +1814,33 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         slot[].oob_score = oob_score^
     _unprepared(slot, key)
     slot[].fitted = True
+
+
+def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, x_rows: Int, y: Int,
+            row_major: Bool,
+            rows: Int, cols: Int, out: Int, score: Int, tree_start: Int) raises:
+    """ExtraTrees(bootstrap=True, oob_score=True)'s oob_decision_function_ / oob_prediction_ and oob_score_ (lane
+    w520-s4a): one XT_FOREST_ET_OOB glue call over the fit's flat forest, row-major X and y (int32 codes or float32),
+    on the glue's device or its host column: the ExtraTrees draws regenerated from the seed into in-bag masks, then
+    the RF out-of-bag body (ensemble/forest_auxiliary_units.mojo `forest_et_oob_host`, forest_auxiliary_device.mojo
+    `forest_et_oob_device`). A one-output fit only (a multi-output one is refused in scikit-learn's order of checks
+    by the caller's multi-output admission)."""
+    if slot[].ints[_ET_P_BOOTSTRAP] == 0:
+        raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
+    if slot[].mo.multi() or slot[].outputs < 1 or (not slot[].classifier and slot[].outputs != 1):
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + " computes out-of-bag outputs for "
+            + "one output")
+    # the rows a tree draws as the fit resolved them (ensemble/forest_config_run.mojo: a float max_samples's count, else
+    # the slot's count, 0 every row)
+    var sampled = forest_bootstrap_rows(slot[].rows_fraction, rows) if slot[].rows_fraction != 0.0 else (
+        slot[].ints[_ET_P_MAX_SAMPLES])
+    var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x_rows, y, out, score, slot[].trees, slot[].outputs,
+        rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, sampled, row_major)
+    if valid != rows:
+        # scikit-learn's warning that some inputs have no out-of-bag estimate (the RF fit's RF_NOTICE_OOB_PARTIAL)
+        member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(RF_NOTICE_OOB_PARTIAL))
 
 
 def _require_fitted(slot: _SlotPtr, estimator: String) raises:
