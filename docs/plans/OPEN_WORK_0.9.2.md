@@ -37,6 +37,17 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 1. PyTorch Sequential chain (Task S): S1 `parameters()` handles (running), S2 cross-entropy (running), S3 schedules
    and positional arguments, S4 declarations (`nn.Sequential(nn.Linear(...))`, option D), S5 initialization, S6
    `compile` renamed `configure`, S7 the Tensor wrapper.
+   STATE 2026-12-22: S1 and S2 are written and audited on lane/w600-nn-s1 (d07bb87393; merges after the Session
+   lane): the bound optimizer steps the model's own storage in place on the CPU library (no copy, transfer or
+   allocation per step), binding is a construction parameter `module=` in every language, optimizer copies are
+   refused in the core, one optimizer over several models, per-class cross-entropy weight in `configure`.
+   NOT DONE, its own lane next (w605, after w600 merges; needs a compile and a GPU run to be trusted): THE GPU
+   STEP: on a GPU library a bound `step` still uploads and downloads parameters and gradients each step (the
+   resident form `params_to_device` / `step_device` / `params_to_host` avoids it). The step must run inside the
+   model's own library on its training-session device buffers, with each optimizer's state held in that session
+   (an address from one library cannot be used by another on Apple GPUs). Also for that lane: parameter groups
+   over models in the languages other than Python (they have no dict form today); a single model accepted where
+   the list is expected in every language.
 2. PyTorch Session chain (Task N): N1 weight layouts, N2 cross-entropy, N3 `backward` accumulates (running); N4
    positional arguments; N5 the eight Session defects (attention weight transposed, no gradient to `h_0` / `c_0`,
    1-D `tensor` as a column, `argmax` / `argmin`, `pad`, `take`, `flatten`, `equal`); N6 the rest.
