@@ -325,6 +325,7 @@ from x_prep.prep_encode_spline_run import (
 )
 from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage,
+    missing_counts_stage, missing_indicator_stage,  # lane w550-a1: MissingIndicator
 )
 from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from x_prep.prep_encode_cats_run import (
@@ -406,6 +407,15 @@ comptime PREP_POLY_PARAM_COUNT = 5
 comptime PREP_QUANTILE_PARAM_COUNT = 8
 comptime PREP_POWER_PARAM_COUNT = 8
 comptime PREP_IMPUTER_PARAM_COUNT = 10
+#: MissingIndicator (lane w550-a1, 2026-12-22): kind 7 with thirteen words, SimpleImputer's ten (strategy 0, the
+#: missing_values words [2] / [3], the blocked statistics word [5], add_indicator [8] 1, the R3 word [9]) then [10]
+#: features (PREP_MISSING_ONLY / PREP_MISSING_ALL), [11] error_on_new 0 / 1, [12] sparse=True 1 (refused at fit: the
+#: transform returns a dense array; 'auto' and False 0). FIT: `missing_counts_stage` (no statistic, no fill value),
+#: ANCHOR the indicator columns (features_), EXTRA empty (no kept column). TRANSFORM: `missing_indicator_stage`, the
+#: (n, len(features_)) float32 indicator.
+comptime PREP_MISSING_PARAM_COUNT = 13
+comptime PREP_MISSING_ONLY = 1
+comptime PREP_MISSING_ALL = 2
 #: KBinsDiscretizer's fixed words; `words[8]` per-column n_bins words follow.
 comptime PREP_KBINS_HEADER = 11
 #: KBinsDiscretizer's encode codes.
@@ -1624,6 +1634,12 @@ def _func_kind(slot: _Slot) -> Bool:
     return slot[].kind() == PREP_KIND_SC_POINTWISE and slot[].words[1] == Float64(PREP_SC_FUNC)
 
 
+@always_inline
+def _missing_kind(slot: _Slot) -> Bool:
+    """A MissingIndicator state (kind 7 with PREP_MISSING_PARAM_COUNT words; lane w550-a1)."""
+    return slot[].kind() == PREP_KIND_IMPUTER and len(slot[].words) == PREP_MISSING_PARAM_COUNT
+
+
 def _func_sparse_text() -> String:
     """FunctionTransformer's refusal of a sparse X (lane w550-a1): its named functions are applied to every value of a
     dense array (expit, erfc, ndtr and i0 are not zero at zero, so a sparse matrix's stored values alone would not be
@@ -1639,6 +1655,8 @@ def _name(slot: _Slot) -> String:
             return String("FunctionTransformer")
         return String("ArcsinhTransformer") if slot[].words[1] == Float64(PREP_SC_ASINH) else String(
             "Log1pTransformer")
+    if _missing_kind(slot):
+        return String("MissingIndicator")  # lane w550-a1: kind 7's thirteen-word form
     if slot[].kind() == PREP_KIND_LABEL and len(slot[].words) == PREP_LABEL_C_PARAM_COUNT:
         # kind 18's C form names its class by word 4 (lane M-PREP)
         return _label_c_name(Int(slot[].words[4]))
@@ -3240,9 +3258,93 @@ def _index_words(values: List[Float32]) -> List[Int]:
     return out^
 
 
+def _missing_sparse_text() -> String:
+    """MissingIndicator(sparse=True)'s refusal (lane w550-a1): the transform returns a dense array. Refusal path only."""
+    return String("NotImplementedError: MissingIndicator(sparse=True) returns a sparse matrix, which this transform does "
+        + "not; pass sparse='auto' or sparse=False for the dense (n_samples, n_features) indicator")
+
+
+def _fit_missing(slot: _Slot, call: _Call) raises:
+    """MissingIndicator.fit (lane w550-a1; scikit-learn's `_get_missing_features_info`): each column's non-missing
+    count from one program (`missing_counts_stage`), then features_ (ANCHOR): the columns with a missing value
+    (features='missing-only') or every column ('all'). Keeps no statistic and no kept column."""
+    _fit_begin(slot, call)
+    if slot[].words[12] != 0.0:
+        raise Error(_missing_sparse_text())
+    var n = _rows(call)
+    var d = call[].x.cols
+    var every = slot[].words[10] == Float64(PREP_MISSING_ALL)
+    var prog = EncProgram(slot[].words[9] != 0.0)
+    var plan = missing_counts_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3], slot[].words[5] != 0.0)
+    var arena = _enc_run(call, prog, 0, 0)
+    var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+    slot[].clear()
+    for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
+        if every or Int(ap[plan.stats + j]) < n:
+            slot[].anchor.append(Float32(j))
+    _ = arena^
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    slot[].features = d
+    slot[].scalars = [Float64(d), 0.0]
+    slot[].fitted = True
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        _transform_missing(slot, call)
+
+
+def _transform_missing(slot: _Slot, call: _Call) raises:
+    """MissingIndicator.transform (lane w550-a1; scikit-learn's): the (n, len(features_)) indicator of the fitted
+    columns (`missing_indicator_stage`, its output the caller's dst or the image's output region: no copy). With
+    features='missing-only' and error_on_new, a column outside features_ that has a missing value in X is refused in
+    scikit-learn's words; the column counts are then computed in the same program (only when features_ leaves a
+    column out)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error(_prep_not_fitted(estimator))
+    _whole(call, estimator)
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var n = _rows(call)
+    var d = slot[].features
+    if call[].x.cols != d:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but " + estimator
+                    + " is expecting " + String(d) + " features as input.")
+    var m = len(slot[].anchor)
+    if call[].dst.rows != n or call[].dst.cols != m:
+        raise Error("ValueError: the output buffer holds " + String(m) + " values per row of X")
+    var counts = (slot[].words[10] == Float64(PREP_MISSING_ONLY) and slot[].words[11] != 0.0 and m < d)
+    if n * m == 0 and not counts:
+        return
+    var prog = EncProgram(slot[].words[9] != 0.0)
+    var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
+    var plan = missing_indicator_stage(prog, n, d, 0, slot[].words[2] != 0.0, slot[].words[3],
+        _index_words(slot[].anchor), counts, slot[].words[5] != 0.0, region)
+    var arena = _enc_run(call, prog, List[Int](), call[].dst.data, True)  # no fitted block among the inputs
+    _ = len(prog.consts_f)  # the program's own input words live past the run
+    if counts:
+        # scikit-learn: np.setdiff1d(features, self.features_), the columns with a missing value now and none in fit
+        var ap = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
+        var fitted = List[Bool](length=d, fill=False)
+        for i in range(m):  # driver-loop: over the fitted indicator columns (feature metadata)
+            fitted[Int(slot[].anchor[i])] = True
+        var new_cols = String("")
+        for j in range(d):  # driver-loop: over the per-column non-missing counts (feature metadata)
+            if not fitted[j] and Int(ap[plan.stats + j]) < n:
+                new_cols += (String(" ") if new_cols.byte_length() > 0 else String("")) + String(j)
+        if new_cols.byte_length() > 0:
+            raise Error("ValueError: The features [" + new_cols + "] have missing values in transform but have no "
+                        + "missing values in fit.")
+    if prog.out_words == 0 and n * m > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.out, count=n * m)
+    _ = arena^
+
+
 def _fit_imputer(slot: _Slot, call: _Call) raises:
     """The door's `_imputer_fit` over the caller's X: `imputer_fit_stage`,
     then the kept and indicator columns from the per-column counts."""
+    if _missing_kind(slot):
+        _fit_missing(slot, call)  # lane w550-a1: MissingIndicator, kind 7's thirteen-word form
+        return
     _fit_begin(slot, call)
     var n = _rows(call)
     var d = call[].x.cols
@@ -3292,6 +3394,9 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     caller's current ones (`call.params` [2], [3] when it passes the kind's
     words: the public door read `missing_values` per transform), else the
     state's."""
+    if _missing_kind(slot):
+        _transform_missing(slot, call)  # lane w550-a1: MissingIndicator, kind 7's thirteen-word form
+        return
     var estimator = _name(slot)
     var kept = len(slot[].extra)
     var indicators = len(slot[].anchor)
@@ -3355,6 +3460,8 @@ def _inverse_imputer(slot: _Slot, call: _Call) raises:
     dropped at fit was all missing, so it has an indicator and holds missing_values where it says 1).
     CARE: once per call: 3 d index words on the host (feature metadata, outside the element loops), one program run."""
     var estimator = _name(slot)
+    if _missing_kind(slot):
+        member_unsupported(estimator, MEMBER_OP_INVERSE_TRANSFORM)  # lane w550-a1: MissingIndicator has no inverse
     if not slot[].fitted:
         raise Error(_prep_not_fitted(estimator))
     if slot[].words[8] == 0.0:
@@ -7606,7 +7713,9 @@ def _import(slot: _Slot, call: _Call) raises:
         # block (lane pyout-w4h-L6; the old door's transform accepted any statistics_). `_keep` / `_indicator`
         # (extra / anchor) may hold any number of entries, repeats included, as the door's transform took them
         # (lane pyout-w4i-L6); each is a column of X (the import's range check).
-        complete = (complete and (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d)
+        # (lane w550-a1: a MissingIndicator keeps no statistic and no fill value: its blocks are features_ alone)
+        complete = complete and (_missing_kind(slot) or (
+            (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d))
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])
@@ -7804,7 +7913,11 @@ def _outputs(call: _Call) raises:
         if kind == PREP_KIND_SC_HVG:
             # the kept genes: the fit's selection (n_top_genes, or the cutoffs), not X's width (lane cfix-f)
             raise Error("member ABI: a HighlyVariableGenes member's output width is known after its fit")
-        if kind == PREP_KIND_IMPUTER:
+        if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
+            # MissingIndicator (lane w550-a1): features='all' keeps every column; 'missing-only' is chosen by the fit
+            if source[10] != Float64(PREP_MISSING_ALL):
+                raise Error("member ABI: a MissingIndicator member's output width is known after its fit")
+        elif kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
             if call[].param_count != PREP_IMPUTER_PARAM_COUNT or source[7] == 0.0 or source[8] != 0.0:
@@ -7866,6 +7979,9 @@ def _outputs(call: _Call) raises:
             call[].out_cols = slot[].features
             return
         call[].out_cols = len(slot[].extra) + len(slot[].anchor)
+        if call[].out_cols == 0 and _missing_kind(slot):
+            # MissingIndicator with no missing column in fit (lane w550-a1): scikit-learn's (n, 0), ZERO COLUMNS
+            call[].out_cols = MEMBER_COLS_ZERO_WIDTH
         return
     if slot[].kind() == PREP_KIND_KBINS and call[].flags == MEMBER_OP_TRANSFORM:
         call[].out_cols = _kbins_cols(slot)
@@ -8010,8 +8126,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             mask |= MEMBER_GIL_FREE
         if held[].kind() == PREP_KIND_MAXABS:
             mask |= MEMBER_CAN_PARTIAL_FIT  # lane w520-s5: scikit-learn's MaxAbsScaler.partial_fit (`_partial_fit_maxabs`)
-        if _invertible(held[].kind()):
-            mask |= MEMBER_CAN_INVERSE_TRANSFORM
+        if _invertible(held[].kind()) and not _missing_kind(held):
+            mask |= MEMBER_CAN_INVERSE_TRANSFORM  # (lane w550-a1: MissingIndicator has no inverse_transform)
         if held[].kind() >= PREP_KIND_ROBUST and held[].kind() <= PREP_KIND_ONEHOT:
             # MEMBER_IGNORES_Y (lane w35-core; wave34-core-causes): RobustScaler .. OneHotEncoder (kinds 0 .. 11) read
             # no target (scikit-learn's fit(X, y=None)), so a classifier Pipeline neither renews label values for them
@@ -8097,6 +8213,11 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[1] == Float64(PREP_SC_FUNC):
             # FunctionTransformer's six words (lane w550-a1; PREP_SC_FUNC's note)
             expected = PREP_SC_FUNC_PARAM_COUNT
+        if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
+            # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)
+            expected = PREP_MISSING_PARAM_COUNT
+            if source[10] != Float64(PREP_MISSING_ONLY) and source[10] != Float64(PREP_MISSING_ALL):
+                raise Error("member ABI: a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
