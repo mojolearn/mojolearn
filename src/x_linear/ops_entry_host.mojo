@@ -55,10 +55,11 @@ def xl_class_prep_host_run(ca: Int, sa: Int, wa: Int, oa: Int, n: Int, k: Int, b
         oa != 0)
 
 
-def xl_spearman_host_run(xa: Int, ya: Int, n: Int) raises -> Int:
+def xl_spearman_host_run(xa: Int, ya: Int, n: Int, sums: Int) raises -> Int:
+    """The exact sign of rho; with `sums` (a third address, lane w550-a3a) also the six words of S_xy, S_xx, S_yy."""
     if n <= 0 or xa == 0 or ya == 0:
         raise Error("x_linear spearman: n > 0 and two buffers required")
-    return spearman_sign_host(FP(unsafe_from_address=xa), FP(unsafe_from_address=ya), n)
+    return spearman_sign_host(FP(unsafe_from_address=xa), FP(unsafe_from_address=ya), n, sums)
 
 
 def xl_best_alpha_host_run(scores_addr: Int, n: Int) -> Int:
@@ -107,7 +108,7 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == XL_OP_CLASS_PREP:
             r[] = xl_class_prep_host_run(a[0], a[1], a[2], a[3], p[0], p[1], p[2] != 0, p[3] != 0)
         elif operation == XL_OP_SPEARMAN:
-            r[] = xl_spearman_host_run(a[0], a[1], p[0])
+            r[] = xl_spearman_host_run(a[0], a[1], p[0], a[2] if na == 3 else 0)
         elif operation == XL_OP_BAYES_STD:
             r[] = x_linear_bayes_std_host(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], f[0], f[1], a[5])
         elif operation == XL_OP_RESIDUE:

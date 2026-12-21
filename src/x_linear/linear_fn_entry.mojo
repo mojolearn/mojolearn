@@ -19,8 +19,9 @@ ONE BODY EACH (AGENTS.md "One body per operation", "No duplicates": scikit-learn
   4   linear_model.enet_path         the same with the caller's l1_ratio (ElasticNetCV's path)
   5   isotonic.isotonic_regression   IsotonicRegression made by name and fitted with fit_transform on x = the row order
                                      (its PAV body, x_linear/isotonic.mojo)
-  6   isotonic.check_increasing      the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes
-                                     (XL_OP_SPEARMAN on the companion, x_linear/spearman.mojo)
+  6   isotonic.check_increasing      the exact sign of Spearman's rho IsotonicRegression(increasing='auto') takes and
+                                     the exact rank sums rho is formed from (XL_OP_SPEARMAN with its sums words on the
+                                     companion, x_linear/spearman.mojo), scikit-learn's Fisher-z warning a notice
   7   svm.l1_min_c                   max |(Y'X)_cj| over scikit-learn's {-1, 1} class coding: Y'X by the coded X'y body
                                      (XL_OP_CODED_XTY on the companion, x_linear/path_sums.mojo), the intercept column's
                                      |sum Y_c| exactly from the class counts
@@ -58,6 +59,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.door_run import XlFitRequest, xl_fit_run
 from x_linear.door_run import xl_coded_xty_run  # lane w550-a3a: l1_min_c's Y'X (XL_OP_CODED_XTY)
+from checks.numerics import identical_mul64, identical_exp64, identical_log64  # check_increasing's pinned rho and F
 from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV
 from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
 from x_linear.lars import LARS_GRAM, lars_path_words
@@ -453,25 +455,61 @@ def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
 # ---------------------------------------------------------------- 6 check_increasing
 
 
-def _spearman_sign(entry: NativeDescriptorCall, x: Int, y: Int, n: Int) raises -> Int:
-    """The exact sign of sum (Rx - mean)(Ry - mean) (x_linear/spearman.mojo; XL_OP_SPEARMAN on this column)."""
-    var columns: List[Int] = [x, y]
-    var count: List[Int] = [n]
-    return native_descriptor_call(entry, XL_OP_SPEARMAN, columns, count, List[Float64]())
+@always_inline
+def _two_word_zero(w: List[Int64], at: Int) -> Bool:
+    return w[at] == 0 and w[at + 1] == 0
+
+
+@always_inline
+def _two_word_f64(w: List[Int64], at: Int) -> Float64:
+    """An exact two-word sum hi 2^32 + lo as float64 (one rounding of an integer: the same word on every column)."""
+    return identical_mul64(Float64(w[at]), 4294967296.0) + Float64(w[at + 1])
 
 
 def _op_check_increasing(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
-    """check_increasing(x, y): scikit-learn's `rho >= 0` with rho Spearman's correlation of (x, y), taken from the exact
-    sign IsotonicRegression(increasing='auto') uses (x_linear/spearman.mojo: the centred rank products summed in
-    integers, so no rounding can move it). A constant x or y has no rho (scipy's spearmanr answers NaN, and NaN >= 0 is
-    False): detected by the same body, the sign of x's (or y's) ranks against themselves, which is 0 only for one
-    value. Three calls of the one sign body, each one radix sort and one block fold on this column."""
+    """check_increasing(x, y): scikit-learn's `rho >= 0` with rho Spearman's correlation of (x, y), and its warning when
+    the Fisher-z 95% interval of rho spans zero. ONE call of the sign body IsotonicRegression(increasing='auto') uses
+    (XL_OP_SPEARMAN with its sums words, x_linear/spearman.mojo: both columns ranked once, the centred doubled-rank
+    products summed exactly in integers): the exact sign of S_xy decides `increasing` (no rounding can move it), and
+    the exact S_xy, S_xx, S_yy give rho = S_xy / sqrt(S_xx S_yy). A constant x or y (S_xx or S_yy 0) has no rho (scipy's
+    spearmanr answers NaN, NaN >= 0 is False, and scikit-learn's interval test of NaN warns). rho is +-1 exactly when
+    S_xx = S_yy = +-S_xy (compared as the exact words): no interval, no warning. Otherwise, with n > 3, scikit-learn's
+    F = atanh(rho) = 0.5 log((1 + rho) / (1 - rho)) and the bounds tanh(F -+ 1.96 / sqrt(n - 3)) differ in sign exactly
+    when |F| <= 1.96 / sqrt(n - 3), tested as F^2 (n - 3) <= 1.96^2 (tanh keeps the sign); sqrt(S_xx S_yy) is
+    exp(log(.) / 2) through the float64 seams and every product is pinned (checks/numerics.mojo), so x86-64, Arm and
+    every GPU column warn alike. AUDIT (lane w550-a3a): the first form ran the sign body three times and never warned."""
     var n = q[_N]
-    var entry = _companion(a)
     var increasing = False
-    if (n > 0 and _spearman_sign(entry, a[0], a[0], n) != 0 and _spearman_sign(entry, a[1], a[1], n) != 0):
-        increasing = _spearman_sign(entry, a[0], a[1], n) >= 0
+    var warn = False
+    if n > 0:
+        var words = List[Int64](length=6, fill=Int64(0))
+        var columns: List[Int] = [a[0], a[1], Int(words.unsafe_ptr())]
+        var count: List[Int] = [n]
+        var sign = native_descriptor_call(_companion(a), XL_OP_SPEARMAN, columns, count, List[Float64]())
+        var constant = _two_word_zero(words, 2) or _two_word_zero(words, 4)
+        if constant:
+            warn = n > 3
+        else:
+            increasing = sign >= 0
+            var same_scale = words[2] == words[4] and words[3] == words[5]
+            var hi_neg = -words[0] - Int64(1 if words[1] != 0 else 0)
+            var lo_neg = (4294967296 - words[1]) if words[1] != 0 else Int64(0)
+            var unit = same_scale and ((words[0] == words[2] and words[1] == words[3])
+                                       or (hi_neg == words[2] and lo_neg == words[3]))
+            if not unit and n > 3:
+                var sxy = _two_word_f64(words, 0)
+                var scale = identical_exp64(identical_mul64(0.5, identical_log64(
+                    identical_mul64(_two_word_f64(words, 2), _two_word_f64(words, 4)))))
+                var rho = sxy / scale
+                var fz = identical_mul64(0.5, identical_log64((1.0 + rho) / (1.0 - rho)))
+                warn = identical_mul64(identical_mul64(fz, fz), Float64(n - 3)) <= identical_mul64(1.96, 1.96)
+        _ = len(words)
     fields.append(_bool_scalar(String("increasing_bool"), increasing))
+    if warn:
+        var notices: List[String] = [String("Confidence interval of the Spearman correlation coefficient spans zero. "
+                                            + "Determination of ``increasing`` may be suspect.")]
+        var categories: List[Int] = [_NOTICE_USER]
+        result_notices_append(fields, notices, categories)
 
 
 # ---------------------------------------------------------------- 7 l1_min_c
