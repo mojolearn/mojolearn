@@ -1,0 +1,11 @@
+--- a/neighbors/impl/distance/detail/distance_cells.mojo
++++ b/neighbors/impl/distance/detail/distance_cells.mojo
+@@ -141,7 +141,7 @@
+     """`t = ftz(x - y); acc = ftz(fma(t, t, acc))`: the squared euclidean chain's step (IDENTITY_PATHS row 9's one
+     rounding)."""
+     var t = ftz(x - y)
+-    return ftz(identical_mul_add(t, t, acc))
++    return ftz(acc + ftz(identical_mul(t, t)))  # SABOTAGE distance-l2 (lane w530-t3): the product rounded before the add, both columns
+ 
+ 
+ @always_inline
