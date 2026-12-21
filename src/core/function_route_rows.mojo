@@ -65,6 +65,8 @@ from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_s
 from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
 # lane NEW-FINANCE: covariance, portfolio CVaR
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
+# lane w530-t3: the pairwise distance functions (spatial.distance, metrics.pairwise_distances family)
+from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route, FN_DISTANCE_ROUTE_TABLES
 # lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
 # wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; each lane's RESULT "WIRING"):
@@ -154,6 +156,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_new_signal_route(table)
     if fn_new_csp_route_serves(table):
         return fn_new_csp_route(table)
+    if fn_distance_route_serves(table):  # lane w530-t3
+        return fn_distance_route(table)
     if fn_new_finance_route_serves(table):
         return fn_new_finance_route(table)
     if fn_biomed_route_serves(table):
@@ -199,7 +203,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
-        + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
+        + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "

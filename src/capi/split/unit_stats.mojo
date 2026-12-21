@@ -3,7 +3,7 @@
 """THE STATISTICS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo): the route
 rows of Survival and Survx (surv), MixedModels and Bayes (p3mixbayes), Nlme (p3nlme), Geostat (p3geo), Copula and
 RandStream (p3rand), Biomed, Covariance (new_finance) and Causal, and the function tables of f2b, f5, f6c (F6a's causal table), f6b,
-p3nlme, new_finance and biomed, with every member and kernel they import. (Lane untangle2-meta, 2026-12-09, O5: Graph,
+p3nlme, new_finance, distance (lane w530-t3: spatial/function_rows_distance.mojo) and biomed, with every member and kernel they import. (Lane untangle2-meta, 2026-12-09, O5: Graph,
 whose code is x_neighbors/ of the cluster family, moved to the cluster unit with its rows and its admission answer.) Built as its own
 `mojo build --emit shared-lib -j 1` (libmojolearn_unit_stats<suffix>) by `tools/ops/capi_build.sh --split`; it exports
 ONE symbol, `mjunit_stats_v1`, and no mojolearn_* symbol.
@@ -47,6 +47,7 @@ from causal.function_rows_f6c import fn_f6c_route_serves, fn_f6c_route  # lane u
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
 from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
+from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route  # lane w530-t3
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules (Graph's
 # admission answer, cluster/member_admit_stats.mojo, is the cluster unit's since lane untangle2-meta)
@@ -116,6 +117,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_f6b_route(table[]))
     elif fn_p3nlme_route_serves(table[]):
         split_put_function_route(route_at, fn_p3nlme_route(table[]))
+    elif fn_distance_route_serves(table[]):  # lane w530-t3
+        split_put_function_route(route_at, fn_distance_route(table[]))
     elif fn_new_finance_route_serves(table[]):
         split_put_function_route(route_at, fn_new_finance_route(table[]))
     elif fn_biomed_route_serves(table[]):

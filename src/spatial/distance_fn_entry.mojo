@@ -1,0 +1,1242 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE PAIRWISE DISTANCE FUNCTIONS' TYPED ENTRY "mojolearn.spatial.distance.v1" (lane w530-t3, 2026-12-20; AGENTS.md
+"What we compute and is useful, we expose", "Two references, two names, one body"; task T3 of
+~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md with the four names w523-result.md added to it).
+
+The generic C function call (core/function_call.mojo) reaches it through the route row of
+spatial/function_rows_distance.mojo; core/schema/functions/spatial.json (SciPy's `spatial.distance`) and
+metrics_pairwise.json (scikit-learn's `metrics` and `metrics.pairwise`) describe every public function over the
+operations below. ONE BODY: every distance is neighbors/impl/distance/detail/distance_cells.mojo `pair_distance`,
+the body the k-NN search, KDE, OPTICS, MeanShift, Isomap, MDS, the x_neighbors ops, covariance's Mahalanobis rows and
+the GP host column call; this file holds the admission (the references' refusals in their words), the layout
+(full, symmetric, condensed), the data-derived parameters (SciPy's default V and VI) and the launches.
+
+TWO REFERENCES, TWO NAMES, ONE BODY (AGENTS.md "No duplicates"): `spatial.distance.cdist` / `pdist` and scikit-learn's
+`metrics.pairwise_distances` are each in their reference's module with its signature, on this one table; they differ
+where the references differ (SciPy's metric aliases, case-insensitive; scikit-learn's own euclidean, manhattan, cosine,
+haversine and nan_euclidean; `Y=None` is SciPy's squareform(pdist(X)) in scikit-learn, a symmetric matrix with a
+zero diagonal; scikit-learn checks finiteness, SciPy does not).
+
+  op  function                                                    output
+  0   spatial.distance.cdist(XA, XB, metric, *, out, p, w, V, VI)  (mA, mB) float32, or written into out (float64)
+  1   spatial.distance.pdist(X, metric, *, out, p, w, V, VI)       (m (m - 1) / 2,) float32, or into out
+  2   spatial.distance.squareform(X, force, checks)                the other form, X's dtype
+  3   metrics.pairwise_distances(X, Y, metric, *, n_jobs, ensure_all_finite, p, w, V, VI)   (m, n) float32
+  4   metrics.euclidean_distances(X, Y, *, Y_norm_squared, squared, X_norm_squared)
+  5   metrics.pairwise.manhattan_distances(X, Y)
+  6   metrics.pairwise.cosine_distances(X, Y)
+  7   metrics.pairwise.haversine_distances(X, Y)
+  8   metrics.nan_euclidean_distances(X, Y, *, squared, missing_values, copy)
+  9   metrics.pairwise_distances_argmin(X, Y, *, axis, metric, metric_kwargs)              (m,) int64
+  10  metrics.pairwise_distances_argmin_min(X, Y, *, axis, metric, metric_kwargs)          (m,) int64, (m,) float32
+  11  metrics.pairwise_distances_chunked(X, Y, *, reduce_func, metric, n_jobs, working_memory, ...)   the row blocks
+
+THE REQUEST (descriptor; every word borrowed until return):
+  addresses (DISTANCE_FN_ADDRESSES = 10): 0 X (XA; squareform's input in its own dtype and rank), 1 Y (XB; 0: None),
+    2 w (float32 [d]; 0: None), 3 V (float32 [d]; 0: None), 4 VI (float32 [d, d]; 0: None), 5 out (float64, written in
+    place; 0: None, a RESULT is minted), 6 X_norm_squared, 7 Y_norm_squared (accepted, never read: the distances are
+    computed by difference), 8 metric_kwargs' numbers, 9 their keys (chr(31)-joined text; S-DICT)
+  ints (DISTANCE_FN_INTS = 36): 0 m (rows of X), 1 d (columns of X), 2 n (rows of Y; 0 absent), 3 e (columns of Y),
+    4 metric (distance_cells.mojo PD_*; PD_PRECOMPUTED -1), 5 squared, 6 axis, 7 force (0 'no', 1 'tomatrix',
+    2 'tovector'), 8 checks, 9 X's rank, 10..17 X's extents, 18 ensure_all_finite (0 False, 1 True, 2 'allow-nan'),
+    19 X's dtype code (core/member_dtypes.mojo), 20 p given (1) or None (0), 21 n_jobs (accepted, read by nothing),
+    22 working_memory given, 23 out's rank, 24..31 out's extents, 32 Y's dtype code, 33 metric_kwargs' count,
+    34 metric_kwargs' key bytes, 35 reduce_func given (refused)
+  floats (DISTANCE_FN_FLOATS = 4): 0 p, 1 missing_values, 2 working_memory (MiB), 3 unused
+  result: the handle of the RESULT minted here, 0 when `out` was given
+
+THE COLUMNS: `distance_fn_v1[DEVICE]` (the route row names the instance of its column; a host build never elaborates
+the device one). DEVICE False: every row of the output is a task across the host's cores (core/host_parallel.mojo).
+DEVICE True: the inputs uploaded once, ONE kernel per metric (a compile-time METRIC: AGENTS.md part 6), one thread per
+output cell, the output downloaded once; the data-derived parameters (SciPy's V: a kernel per column; VI: the
+covariance family's own program on this column's transport, covariance/run.mojo `cov_fit_run`) and the widening into
+a float64 `out` (an integer kernel, so Apple's GPU, which has no float64, runs it too) stay on the device. No host
+loop over rows or elements on the GPU path; the admission's finiteness test (scikit-learn's ensure_all_finite) is the
+one host pass every function's admission makes (core/function_call.mojo's finite_text does the same).
+
+CARE: once per call: the admission (a handful of compares), at most one copy of each input (BOOL inputs widened to
+float32 on their column, the stacked rows of SciPy's default VI), the launches, the output once. A caller who does not
+ask for weights, V, VI, out or a condensed form pays none of their work: each is chosen once per call, outside every
+loop, and the unweighted metrics run their own compile-time instances (no weight is read per element). State: none
+(the entry keeps nothing between calls; the device context is the process's, core/neural_context.mojo).
+"""
+from std.memory import unsafe_memcpy, bitcast
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL
+from core.result_store import ResultArray, result_mint
+from core.host_parallel import host_parallelize
+from core.neural_context import process_ctx
+from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from neighbors.impl.distance.detail.distance_cells import (
+    pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean,
+    PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE, PD_CORRELATION, PD_CANBERRA,
+    PD_BRAYCURTIS, PD_JENSENSHANNON, PD_SEUCLIDEAN, PD_MAHALANOBIS, PD_HAMMING, PD_JACCARD, PD_DICE,
+    PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE, PD_HAVERSINE, PD_NAN_EUCLIDEAN, PD_METRIC_COUNT,
+    PD_PRECOMPUTED,
+)
+# SciPy's default VI: the covariance family's own fit program (one body with EmpiricalCovariance's precision_)
+from covariance.fn_entry import cov_fn_plan
+from covariance.run import cov_fit_run
+from covariance.words import COV_KIND_EMPIRICAL
+from x_prep.prep_classify_prog_run import ClsBorrowed
+
+comptime DPtr = MutPointer[Float32, MutAnyOrigin]
+comptime _I = MutPointer[Int, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
+comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
+comptime _U8P = MutPointer[UInt8, MutAnyOrigin]
+comptime _I64P = MutPointer[Int64, MutAnyOrigin]
+
+# ------------------------------------------------------------------------------------------------ the table's words
+comptime DISTANCE_FN_ABI = "mojolearn.spatial.distance.v1"
+comptime DISTANCE_FN_CDIST = 0
+comptime DISTANCE_FN_PDIST = 1
+comptime DISTANCE_FN_SQUAREFORM = 2
+comptime DISTANCE_FN_PAIRWISE = 3
+comptime DISTANCE_FN_EUCLIDEAN = 4
+comptime DISTANCE_FN_MANHATTAN = 5
+comptime DISTANCE_FN_COSINE = 6
+comptime DISTANCE_FN_HAVERSINE = 7
+comptime DISTANCE_FN_NAN_EUCLIDEAN = 8
+comptime DISTANCE_FN_ARGMIN = 9
+comptime DISTANCE_FN_ARGMIN_MIN = 10
+comptime DISTANCE_FN_CHUNKED = 11
+comptime DISTANCE_FN_OPERATION_COUNT = 12
+comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -"
+comptime DISTANCE_FN_ADDRESSES = 10
+comptime DISTANCE_FN_INTS = 36
+comptime DISTANCE_FN_FLOATS = 4
+
+# the request's words (module note)
+comptime _A_X = 0
+comptime _A_Y = 1
+comptime _A_W = 2
+comptime _A_V = 3
+comptime _A_VI = 4
+comptime _A_OUT = 5
+comptime _A_KW_VALUES = 8
+comptime _A_KW_KEYS = 9
+comptime _I_M = 0
+comptime _I_D = 1
+comptime _I_N = 2
+comptime _I_E = 3
+comptime _I_METRIC = 4
+comptime _I_SQUARED = 5
+comptime _I_AXIS = 6
+comptime _I_FORCE = 7
+comptime _I_CHECKS = 8
+comptime _I_RANK = 9
+comptime _I_EXT = 10
+comptime _I_FINITE = 18
+comptime _I_XDTYPE = 19
+comptime _I_PGIVEN = 20
+comptime _I_WMGIVEN = 22
+comptime _I_ORANK = 23
+comptime _I_OEXT = 24
+comptime _I_YDTYPE = 32
+comptime _I_KW_COUNT = 33
+comptime _I_KW_BYTES = 34
+comptime _I_REDUCE = 35
+comptime _F_P = 0
+comptime _F_MV = 1
+comptime _F_WM = 2
+
+# the output layouts
+comptime _MODE_FULL = 0       # out[i, j] = d(X_i, Y_j), m x n
+comptime _MODE_SYM = 1        # Y is X: the upper triangle computed once and mirrored, the diagonal exactly 0
+comptime _MODE_COND = 2       # pdist: the pairs i < j in row order, m (m - 1) / 2 words
+
+#: threads per block of every launch: one thread owns one output cell (the fold order is the cell's own, so the
+#: block width moves no bit; the value of distance_ops.mojo's METRIC_ELEM_TPB)
+comptime _TPB = 256
+#: scikit-learn's working_memory default (sklearn.get_config()['working_memory'], MiB): pairwise_distances_chunked's
+#: block and the argmin's block of output rows
+comptime _WORKING_MEMORY_MIB = 1024.0
+
+comptime _CTX_NAME = "MojolearnDistanceContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDistanceContextFastV1"
+
+
+@fieldwise_init
+struct _Plan(ImplicitlyCopyable, Movable):
+    """One computation of distances: the float32 rows (addresses), the layout and the metric's values, decided once
+    by the admission."""
+    var x: Int
+    var y: Int
+    var w: Int
+    var vi: Int
+    var m: Int
+    var n: Int
+    var k: Int
+    var mode: Int
+    var p: Float32
+    var scale: Float32
+    var mv: Float32
+    var mv_is_nan: Bool
+    var undef_nan: Bool
+    var root: Bool
+
+
+# ------------------------------------------------------------------------------------------------ the cell and the row
+@always_inline
+def _cell[METRIC: Int, WEIGHTED: Bool](
+    x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int, w: DPtr, vi: DPtr,
+    p: Float32, scale: Float32, mv: Float32, mv_is_nan: Bool, undef_nan: Bool, root: Bool,
+) -> Float32:
+    """One distance: distance_cells.mojo `pair_distance`, then the root of nan_euclidean's squared value when asked
+    (scikit-learn's squared=False)."""
+    var v = pair_distance[METRIC, WEIGHTED](x, xo, y, yo, k, w, vi, p, scale, mv, mv_is_nan, undef_nan)
+    if root:
+        v = ftz(identical_sqrt(v))
+    return v
+
+
+@always_inline
+def _pair_at[METRIC: Int, WEIGHTED: Bool](
+    i: Int, j: Int, o: DPtr, x: DPtr, y: DPtr, w: DPtr, vi: DPtr, m: Int, n: Int, k: Int, mode: Int,
+    p: Float32, scale: Float32, mv: Float32, mv_is_nan: Bool, undef_nan: Bool, root: Bool,
+):
+    """Cell (i, j) of the layout `mode`: written where the layout keeps it (the host row and the device thread both
+    call this, so the two columns store the same words in the same places)."""
+    if mode == _MODE_FULL:
+        o.unsafe_store(i * n + j, _cell[METRIC, WEIGHTED](x, i * k, y, j * k, k, w, vi, p, scale, mv, mv_is_nan,
+                                                          undef_nan, root))
+    elif mode == _MODE_SYM:
+        if j > i:
+            var v = _cell[METRIC, WEIGHTED](x, i * k, x, j * k, k, w, vi, p, scale, mv, mv_is_nan, undef_nan, root)
+            o.unsafe_store(i * m + j, v)
+            o.unsafe_store(j * m + i, v)
+        elif j == i:
+            o.unsafe_store(i * m + i, Float32(0))
+    else:
+        if j > i:
+            o.unsafe_store(m * i - (i * (i + 1)) // 2 + j - i - 1,
+                           _cell[METRIC, WEIGHTED](x, i * k, x, j * k, k, w, vi, p, scale, mv, mv_is_nan, undef_nan,
+                                                   root))
+
+
+def _pair_kernel[METRIC: Int, WEIGHTED: Bool](
+    o: DPtr, x: DPtr, y: DPtr, w: DPtr, vi: DPtr, m_in: Int64, n_in: Int64, k_in: Int64, mode_in: Int32,
+    p: Float32, scale: Float32, mv: Float32, mv_is_nan: Int32, undef_nan: Int32, root: Int32,
+):
+    """One thread per cell (i, j) of the layout: m x n cells (full), m x m (symmetric, condensed: the thread of a
+    cell below the diagonal does nothing)."""
+    var m = Int(m_in)
+    var n = Int(n_in)
+    var mode = Int(mode_in)
+    var cols = n if mode == _MODE_FULL else m
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= m * cols:
+        return
+    var i = t // cols
+    var j = t - i * cols
+    _pair_at[METRIC, WEIGHTED](i, j, o, x, y, w, vi, m, n, Int(k_in), mode, p, scale, mv, mv_is_nan != 0,
+                               undef_nan != 0, root != 0)
+
+
+def _widen_kernel(src: DPtr, dst: _U64P, count: Int64):
+    """dst[t] = the float64 word of the float32 src[t], by integer operations only (Apple's GPU has no float64): the
+    exponent rebiased by 1023 - 127 and the mantissa moved up 29 bits; a zero exponent (a zero: the body flushes
+    subnormals) keeps its sign only; inf and NaN keep their class and payload."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        dst.unsafe_store(t, _widen_word(bitcast[DType.uint32](src.unsafe_load(t))))
+
+
+@always_inline
+def _widen_word(b: UInt32) -> UInt64:
+    var sign = UInt64(b >> 31) << 63
+    var e = (b >> 23) & UInt32(0xFF)
+    var mant = UInt64(b & UInt32(0x7FFFFF)) << 29
+    if e == UInt32(0):
+        return sign
+    if e == UInt32(0xFF):
+        return sign | (UInt64(0x7FF) << 52) | mant
+    return sign | (UInt64(e + UInt32(896)) << 52) | mant
+
+
+def _bool_kernel(dst: DPtr, src: _U8P, count: Int64):
+    """dst[t] = 1.0 where the bool byte src[t] is nonzero, else 0.0 (SciPy reads a bool array as such)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        dst.unsafe_store(t, Float32(1.0) if src.unsafe_load(t) != UInt8(0) else Float32(0.0))
+
+
+@always_inline
+def _column_weight(f: Int, x: DPtr, m: Int, y: DPtr, n: Int, k: Int, v: DPtr, given: Bool) -> Float32:
+    """SciPy's seuclidean weight of column f: 1 / V[f] given, else 1 / the column's variance over the rows of X then
+    Y (ddof 1: the mean an ascending sum over the m + n rows divided by their count, the squared deviations folded by
+    fused multiply-adds, divided by m + n - 1)."""
+    if given:
+        return ftz(identical_div(Float32(1.0), ftz(v.unsafe_load(f))))
+    var s = Float32(0)
+    for r in range(m):
+        s = ftz(s + ftz(x.unsafe_load(r * k + f)))
+    for r in range(n):
+        s = ftz(s + ftz(y.unsafe_load(r * k + f)))
+    var cnt = Float32(m + n)
+    var mean = ftz(identical_div(s, cnt))
+    var s2 = Float32(0)
+    for r in range(m):
+        var t = ftz(ftz(x.unsafe_load(r * k + f)) - mean)
+        s2 = ftz(identical_mul_add(t, t, s2))
+    for r in range(n):
+        var t = ftz(ftz(y.unsafe_load(r * k + f)) - mean)
+        s2 = ftz(identical_mul_add(t, t, s2))
+    var var_f = ftz(identical_div(s2, Float32(m + n - 1)))
+    return ftz(identical_div(Float32(1.0), var_f))
+
+
+def _weight_kernel(dst: DPtr, x: DPtr, m_in: Int64, y: DPtr, n_in: Int64, k_in: Int64, v: DPtr, given: Int32):
+    var f = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if f < Int(k_in):
+        dst.unsafe_store(f, _column_weight(f, x, Int(m_in), y, Int(n_in), Int(k_in), v, given != 0))
+
+
+@always_inline
+def _argmin_row(i: Int, dist: DPtr, n: Int, idx: _I64P, mins: DPtr, base: Int):
+    """numpy's argmin over row i of the block (n values): the first NaN when any (NaN propagates as numpy's), else
+    the first smallest under a strict `<` (a tie keeps the lowest index)."""
+    var best = dist.unsafe_load(i * n)
+    var bi = 0
+    if best == best:
+        for j in range(1, n):
+            var v = dist.unsafe_load(i * n + j)
+            if v != v:
+                best = v
+                bi = j
+                break
+            if v < best:
+                best = v
+                bi = j
+    idx.unsafe_store(base + i, Int64(bi))
+    mins.unsafe_store(base + i, best)
+
+
+def _argmin_kernel(dist: DPtr, rows: Int64, n: Int64, idx: _I64P, mins: DPtr, base: Int64):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(rows):
+        _argmin_row(i, dist, Int(n), idx, mins, Int(base))
+
+
+# ------------------------------------------------------------------------------------------------ the two columns
+def _grid(count: Int) -> Int:
+    return (count + _TPB - 1) // _TPB if count > 0 else 1
+
+
+def _cells_of(pl: _Plan) -> Int:
+    """The words of the layout's output."""
+    if pl.mode == _MODE_FULL:
+        return pl.m * pl.n
+    if pl.mode == _MODE_SYM:
+        return pl.m * pl.m
+    return (pl.m * (pl.m - 1)) // 2
+
+
+def _dist_ctx() raises -> DeviceContext:
+    return process_ctx[_CTX_NAME]()
+
+
+def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """A device copy of `count` float32 words at `addr` (one word, unread, when there are none)."""
+    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
+    if count > 0 and addr != 0:
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=DPtr(unsafe_from_address=addr))
+    return buf^
+
+
+def _host_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
+    """The CPU column: every row of the layout a task across the host's cores (`_pair_at` per cell)."""
+    var x = DPtr(unsafe_from_address=pl.x)
+    var y = DPtr(unsafe_from_address=pl.y)
+    var w = DPtr(unsafe_from_address=pl.w)
+    var vi = DPtr(unsafe_from_address=pl.vi)
+    var o = DPtr(unsafe_from_address=dst)
+    var m = pl.m
+    var n = pl.n
+    var k = pl.k
+    var mode = pl.mode
+    var p = pl.p
+    var scale = pl.scale
+    var mv = pl.mv
+    var mvn = pl.mv_is_nan
+    var und = pl.undef_nan
+    var root = pl.root
+    var cols = n if mode == _MODE_FULL else m
+
+    def row(i: Int) {imm x, imm y, imm w, imm vi, imm o, imm m, imm n, imm k, imm mode, imm p, imm scale, imm mv,
+                     imm mvn, imm und, imm root, imm cols}:
+        var j0 = 0 if mode == _MODE_FULL else i
+        for j in range(j0, cols):
+            _pair_at[METRIC, WEIGHTED](i, j, o, x, y, w, vi, m, n, k, mode, p, scale, mv, mvn, und, root)
+
+    host_parallelize(row, m, m * cols * (k if k > 0 else 1))
+
+
+def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
+    """A GPU column: X (and Y, w, VI) uploaded once, one kernel launch, the output downloaded once into `dst`."""
+    var ctx = _dist_ctx()
+    var cells = _cells_of(pl)
+    var dx = _up(ctx, pl.x, pl.m * pl.k)
+    var full = pl.mode == _MODE_FULL
+    var dy = _up(ctx, pl.y if full else 0, pl.n * pl.k if full else 0)
+    var dw = _up(ctx, pl.w, pl.k if pl.w != 0 else 0)
+    var dvi = _up(ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0)
+    var do = ctx.enqueue_create_buffer[DType.float32](cells if cells > 0 else 1)
+    var launch_cells = pl.m * (pl.n if full else pl.m)
+    if launch_cells > 0:
+        ctx.enqueue_function[_pair_kernel[METRIC, WEIGHTED]](
+            do.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
+            Int64(pl.m), Int64(pl.n), Int64(pl.k), Int32(pl.mode), pl.p, pl.scale, pl.mv,
+            Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
+            grid_dim=_grid(launch_cells), block_dim=_TPB,
+        )
+    if cells > 0:
+        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=do)
+    ctx.synchronize()
+    _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
+    _ = dy^
+    _ = dw^
+    _ = dvi^
+    _ = do^
+
+
+def _pairs_of[DEVICE: Bool, METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
+    comptime if DEVICE:
+        _device_pairs[METRIC, WEIGHTED](pl, dst)
+    else:
+        _host_pairs[METRIC, WEIGHTED](pl, dst)
+
+
+def _pairs_w[DEVICE: Bool, METRIC: Int](pl: _Plan, dst: Int) raises:
+    """A metric that takes SciPy's weights: the weighted instance only when the caller gave w."""
+    if pl.w != 0:
+        _pairs_of[DEVICE, METRIC, True](pl, dst)
+    else:
+        _pairs_of[DEVICE, METRIC, False](pl, dst)
+
+
+def _run_pairs[DEVICE: Bool](metric: Int, pl: _Plan, dst: Int) raises:
+    """The metric's compile-time instance, chosen once per call (one kernel per metric: AGENTS.md part 6)."""
+    if metric == PD_EUCLIDEAN:
+        _pairs_w[DEVICE, PD_EUCLIDEAN](pl, dst)
+    elif metric == PD_SQEUCLIDEAN:
+        _pairs_w[DEVICE, PD_SQEUCLIDEAN](pl, dst)
+    elif metric == PD_CITYBLOCK:
+        _pairs_w[DEVICE, PD_CITYBLOCK](pl, dst)
+    elif metric == PD_CHEBYSHEV:
+        _pairs_w[DEVICE, PD_CHEBYSHEV](pl, dst)
+    elif metric == PD_MINKOWSKI:
+        _pairs_w[DEVICE, PD_MINKOWSKI](pl, dst)
+    elif metric == PD_COSINE:
+        _pairs_w[DEVICE, PD_COSINE](pl, dst)
+    elif metric == PD_CORRELATION:
+        _pairs_w[DEVICE, PD_CORRELATION](pl, dst)
+    elif metric == PD_CANBERRA:
+        _pairs_w[DEVICE, PD_CANBERRA](pl, dst)
+    elif metric == PD_BRAYCURTIS:
+        _pairs_w[DEVICE, PD_BRAYCURTIS](pl, dst)
+    elif metric == PD_JENSENSHANNON:
+        _pairs_of[DEVICE, PD_JENSENSHANNON, False](pl, dst)
+    elif metric == PD_SEUCLIDEAN:
+        _pairs_of[DEVICE, PD_SEUCLIDEAN, False](pl, dst)
+    elif metric == PD_MAHALANOBIS:
+        _pairs_of[DEVICE, PD_MAHALANOBIS, False](pl, dst)
+    elif metric == PD_HAMMING:
+        _pairs_w[DEVICE, PD_HAMMING](pl, dst)
+    elif metric == PD_JACCARD:
+        _pairs_w[DEVICE, PD_JACCARD](pl, dst)
+    elif metric == PD_DICE:
+        _pairs_w[DEVICE, PD_DICE](pl, dst)
+    elif metric == PD_ROGERSTANIMOTO:
+        _pairs_w[DEVICE, PD_ROGERSTANIMOTO](pl, dst)
+    elif metric == PD_RUSSELLRAO:
+        _pairs_w[DEVICE, PD_RUSSELLRAO](pl, dst)
+    elif metric == PD_SOKALSNEATH:
+        _pairs_w[DEVICE, PD_SOKALSNEATH](pl, dst)
+    elif metric == PD_YULE:
+        _pairs_w[DEVICE, PD_YULE](pl, dst)
+    elif metric == PD_HAVERSINE:
+        _pairs_of[DEVICE, PD_HAVERSINE, False](pl, dst)
+    elif metric == PD_NAN_EUCLIDEAN:
+        _pairs_of[DEVICE, PD_NAN_EUCLIDEAN, False](pl, dst)
+    else:
+        raise Error("RuntimeError: mojolearn distance entry: unknown metric code " + String(metric))
+
+
+def _seuclidean_weights[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, v: Int, mut held: List[Float32]) raises:
+    """SciPy's seuclidean weights 1 / V into `held` (k words): V given, or the variance of each column over the rows
+    of X then Y. A GPU column computes them on the device (one thread per column)."""
+    held = List[Float32](length=k if k > 0 else 1, fill=Float32(0))
+    var hp = Int(held.unsafe_ptr())
+    comptime if DEVICE:
+        var ctx = _dist_ctx()
+        var dx = _up(ctx, x, m * k)
+        var dy = _up(ctx, y, n * k)
+        var dv = _up(ctx, v, k if v != 0 else 0)
+        var dw = ctx.enqueue_create_buffer[DType.float32](k if k > 0 else 1)
+        ctx.enqueue_function[_weight_kernel](
+            dw.unsafe_ptr(), dx.unsafe_ptr(), Int64(m), dy.unsafe_ptr(), Int64(n), Int64(k), dv.unsafe_ptr(),
+            Int32(1 if v != 0 else 0), grid_dim=_grid(k), block_dim=_TPB,
+        )
+        if k > 0:
+            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=hp), src_buf=dw)
+        ctx.synchronize()
+        _ = dx^
+        _ = dy^
+        _ = dv^
+        _ = dw^
+    else:
+        var px = DPtr(unsafe_from_address=x)
+        var py = DPtr(unsafe_from_address=y)
+        var pv = DPtr(unsafe_from_address=v)
+        var po = DPtr(unsafe_from_address=hp)
+        var given = v != 0
+
+        def col(f: Int) {imm px, imm py, imm pv, imm po, imm m, imm n, imm k, imm given}:
+            po.unsafe_store(f, _column_weight(f, px, m, py, n, k, pv, given))
+
+        host_parallelize(col, k, k * (m + n))
+
+
+def _scipy_vi[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, mut held: List[Float32]) raises -> Float32:
+    """SciPy's default VI (`inv(cov(vstack([XA, XB]).T)).T`, the covariance with ddof 1): the precision of the
+    maximum-likelihood covariance of the stacked rows, computed by the covariance family's own program on this
+    column (covariance/run.mojo `cov_fit_run`, EmpiricalCovariance's precision_: one body), into `held`; returns the
+    factor (rows - 1) / rows that turns it into SciPy's VI, applied to the quadratic form before its root."""
+    var rows = m + n
+    var stacked = List[Float32](length=rows * k if rows * k > 0 else 1, fill=Float32(0))
+    if m * k > 0:
+        unsafe_memcpy(dest=stacked.unsafe_ptr(), src=DPtr(unsafe_from_address=x), count=m * k)
+    if n * k > 0:
+        unsafe_memcpy(dest=stacked.unsafe_ptr() + m * k, src=DPtr(unsafe_from_address=y), count=n * k)
+    var kept = 0
+    var fitted = cov_fit_run(cov_fn_plan[DEVICE](), ClsBorrowed(Int(stacked.unsafe_ptr()), rows * k, 0, 0, 0, 0),
+                             rows, k, COV_KIND_EMPIRICAL, False, 0.0, True, -1, kept)
+    _ = len(stacked)  # read by the run: named after it (AGENTS.md part 6)
+    held = fitted.precision.copy()
+    return ftz(identical_div(Float32(rows - 1), Float32(rows)))
+
+
+def _widen_out[DEVICE: Bool](src: Int, out_addr: Int, count: Int) raises:
+    """The float32 distances at `src` written as float64 into the caller's `out` (SciPy's dtype)."""
+    if count <= 0:
+        return
+    comptime if DEVICE:
+        var ctx = _dist_ctx()
+        var ds = _up(ctx, src, count)
+        var dd = ctx.enqueue_create_buffer[DType.uint64](count)
+        ctx.enqueue_function[_widen_kernel](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(count),
+                                            grid_dim=_grid(count), block_dim=_TPB)
+        ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=out_addr), src_buf=dd)
+        ctx.synchronize()
+        _ = ds^
+        _ = dd^
+    else:
+        var ps = DPtr(unsafe_from_address=src)
+        var pd = _U64P(unsafe_from_address=out_addr)
+
+        def one(t: Int) {imm ps, imm pd}:
+            pd.unsafe_store(t, _widen_word(bitcast[DType.uint32](ps.unsafe_load(t))))
+
+        host_parallelize(one, count, count)
+
+
+def _float_rows[DEVICE: Bool](addr: Int, dtype: Int, count: Int, mut held: List[Float32]) raises -> Int:
+    """The address of `count` float32 words for an input lent in `dtype`: as given when float32; a BOOL array (one
+    byte an element) read as 1.0 / 0.0 into `held`, on this column."""
+    if dtype != MEMBER_BOOL or addr == 0:
+        return addr
+    held = List[Float32](length=count if count > 0 else 1, fill=Float32(0))
+    var hp = Int(held.unsafe_ptr())
+    if count <= 0:
+        return hp
+    comptime if DEVICE:
+        var ctx = _dist_ctx()
+        var db = ctx.enqueue_create_buffer[DType.uint8](count)
+        ctx.enqueue_copy(dst_buf=db, src_ptr=_U8P(unsafe_from_address=addr))
+        var df = ctx.enqueue_create_buffer[DType.float32](count)
+        ctx.enqueue_function[_bool_kernel](df.unsafe_ptr(), db.unsafe_ptr(), Int64(count),
+                                           grid_dim=_grid(count), block_dim=_TPB)
+        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=hp), src_buf=df)
+        ctx.synchronize()
+        _ = db^
+        _ = df^
+    else:
+        var pb = _U8P(unsafe_from_address=addr)
+        var pf = DPtr(unsafe_from_address=hp)
+
+        def one(t: Int) {imm pb, imm pf}:
+            pf.unsafe_store(t, Float32(1.0) if pb.unsafe_load(t) != UInt8(0) else Float32(0.0))
+
+        host_parallelize(one, count, count)
+    return hp
+
+
+# ------------------------------------------------------------------------------------------------ admission
+def _finite_check(addr: Int, count: Int, mode: Int, name: String) raises:
+    """scikit-learn's ensure_all_finite on an input (mode 1 True: no NaN, no infinity; 2 'allow-nan': no infinity),
+    in its words. One parallel pass over the words (the admission's own pass, as every function's finite test)."""
+    if mode == 0 or addr == 0 or count <= 0:
+        return
+    var px = DPtr(unsafe_from_address=addr)
+    var chunk = 65536
+    var tasks = (count + chunk - 1) // chunk
+    var flags = List[Int32](length=tasks * 2, fill=Int32(0))
+    var pf = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(c: Int) {imm px, imm pf, imm count, imm chunk}:
+        var lo = c * chunk
+        var hi = min(count, lo + chunk)
+        for t in range(lo, hi):
+            var v = px.unsafe_load(t)
+            if v != v:
+                pf.unsafe_store(2 * c, Int32(1))
+            elif v - v != v - v:
+                pf.unsafe_store(2 * c + 1, Int32(1))
+
+    host_parallelize(scan, tasks, count)
+    for c in range(tasks):  # driver-loop: over the scan's tasks (one per 65536 words), not over elements
+        if flags[2 * c + 1] != 0:
+            raise Error("ValueError: Input " + name + " contains infinity or a value too large for dtype('float32').")
+        if mode == 1 and flags[2 * c] != 0:
+            raise Error("ValueError: Input " + name + " contains NaN.")
+
+
+def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool) raises:
+    """pairwise_distances_argmin's metric_kwargs (a dict lent with its text keys, S-DICT): `p` (Minkowski's) is read;
+    any other key is refused in words (w, V and VI arrays are pairwise_distances' keywords)."""
+    var count = q[_I_KW_COUNT]
+    if count <= 0 or a[_A_KW_VALUES] == 0:
+        return
+    var values = _F64P(unsafe_from_address=a[_A_KW_VALUES])
+    var nbytes = q[_I_KW_BYTES]
+    var keys = String("")
+    if a[_A_KW_KEYS] != 0 and nbytes > 0:
+        var kp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[_A_KW_KEYS])
+        for b in range(nbytes):  # driver-loop: over the key text's bytes (a parameter, not data)
+            keys += chr(Int(kp[b]))
+    var parts = keys.split(chr(31))
+    for kk in range(count):  # driver-loop: over the dict's keys
+        var name = String(parts[kk]) if kk < len(parts) else String("")
+        if name == "p":
+            p = Float32(values[kk])
+            given = True
+        else:
+            raise Error("TypeError: mojolearn.metrics.pairwise_distances_argmin: metric_kwargs takes the number 'p'; '"
+                        + name + "' is not taken here (pass w, V or VI to pairwise_distances and take the argmin of "
+                        + "its result)")
+
+
+def _metric_values(metric: Int, k: Int, mut pl: _Plan, f: _F64P, q: _I, scipy_fn: Bool, who: String) raises -> Int:
+    """The metric's values decided once: Minkowski's p (refused outside the finite positive normals, SciPy's 'p must
+    be greater than 0'; p = inf runs Chebyshev, the limit SciPy's norm takes), haversine's two columns. Returns the
+    metric code that runs."""
+    var run = metric
+    if metric == PD_MINKOWSKI:
+        var p = Float32(2.0)
+        if q[_I_PGIVEN] != 0:
+            p = Float32(f[_F_P])
+        if not (p > Float32(0)):
+            raise Error("ValueError: p must be greater than 0")
+        if p == bitcast[DType.float32](UInt32(0x7F800000)):
+            run = PD_CHEBYSHEV
+        elif p < Float32(1.1754943508222875e-38):
+            raise Error("ValueError: " + who + ": p = " + String(p) + " is subnormal in float32; the flush policy "
+                        + "differs by device, so it cannot be one arithmetic: pass a larger p")
+        pl.p = p
+    if metric == PD_HAVERSINE and k != 2:
+        raise Error("ValueError: Haversine distance only valid in 2 dimensions")
+    return run
+
+
+def _prepare[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, mut pl: _Plan, mut hx: List[Float32],
+                           mut hy: List[Float32], mut hw: List[Float32], mut hvi: List[Float32], who: String) raises -> Int:
+    """Admission and the data-derived values of ops 0, 1, 3-11: returns the metric code that runs; fills `pl`."""
+    var m = q[_I_M]
+    var k = q[_I_D]
+    var has_y = a[_A_Y] != 0
+    var n = q[_I_N] if has_y else 0
+    var scipy_fn = op == DISTANCE_FN_CDIST or op == DISTANCE_FN_PDIST
+    var metric = q[_I_METRIC]
+    if op == DISTANCE_FN_EUCLIDEAN:
+        metric = PD_SQEUCLIDEAN if q[_I_SQUARED] != 0 else PD_EUCLIDEAN
+    elif op == DISTANCE_FN_MANHATTAN:
+        metric = PD_CITYBLOCK
+    elif op == DISTANCE_FN_COSINE:
+        metric = PD_COSINE
+    elif op == DISTANCE_FN_HAVERSINE:
+        metric = PD_HAVERSINE
+    elif op == DISTANCE_FN_NAN_EUCLIDEAN:
+        metric = PD_NAN_EUCLIDEAN
+    if metric < 0 or metric >= PD_METRIC_COUNT:
+        raise Error("RuntimeError: mojolearn distance entry: unknown metric code " + String(metric))
+    if has_y and q[_I_E] != k:
+        if scipy_fn:
+            raise Error("ValueError: XA and XB must have the same number of columns (i.e. feature dimension.)")
+        raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
+                    + " while Y.shape[1] == " + String(q[_I_E]))
+    # scikit-learn's finiteness (its own metrics and the ones it hands to SciPy alike); nan_euclidean allows NaN
+    if not scipy_fn:
+        var fin = q[_I_FINITE]
+        if metric == PD_NAN_EUCLIDEAN or op == DISTANCE_FN_NAN_EUCLIDEAN:
+            fin = 2 if fin != 0 else 0
+        if q[_I_XDTYPE] != MEMBER_BOOL:
+            _finite_check(a[_A_X], m * k, fin, "X")
+        if has_y and q[_I_YDTYPE] != MEMBER_BOOL:
+            _finite_check(a[_A_Y], n * k, fin, "Y")
+    var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], m * k, hx)
+    var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], n * k, hy) if has_y else 0
+    pl.x = x
+    pl.y = y if has_y else x
+    pl.m = m
+    pl.n = n if has_y else m
+    pl.k = k
+    pl.scale = Float32(1.0)
+    pl.mv = Float32(f[_F_MV]) if op == DISTANCE_FN_NAN_EUCLIDEAN else pd_nan()
+    pl.mv_is_nan = pl.mv != pl.mv
+    # scikit-learn's own cosine_distances (and pairwise_distances' 'cosine', which is it) give a zero row distance 1;
+    # SciPy's metrics answer NaN for their undefined cases
+    pl.undef_nan = not (metric == PD_COSINE and not scipy_fn)
+    pl.root = op == DISTANCE_FN_NAN_EUCLIDEAN and q[_I_SQUARED] == 0
+    var w = a[_A_W]
+    if w != 0 and not pd_metric_takes_weights(metric):
+        raise Error("TypeError: " + who + ": metric '" + _metric_name(metric) + "' takes no weights w")
+    pl.w = w
+    pl.vi = 0
+    var run = _metric_values(metric, k, pl, f, q, scipy_fn, who)
+    var y_given = has_y and not scipy_fn  # scikit-learn derives V / VI from X alone, and only when Y is None
+    if metric == PD_SEUCLIDEAN:
+        if a[_A_V] == 0 and y_given:
+            raise Error("ValueError: The 'V' parameter is required for the seuclidean metric when Y is passed.")
+        _seuclidean_weights[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
+                                    a[_A_V], hw)
+        pl.w = Int(hw.unsafe_ptr())
+    elif a[_A_V] != 0:
+        raise Error("TypeError: " + who + ": V is the seuclidean metric's; metric '" + _metric_name(metric)
+                    + "' takes none")
+    if metric == PD_MAHALANOBIS:
+        if a[_A_VI] != 0:
+            pl.vi = a[_A_VI]
+        else:
+            if y_given:
+                raise Error("ValueError: The 'VI' parameter is required for the mahalanobis metric when Y is passed.")
+            var rows = m + (n if (has_y and scipy_fn) else 0)
+            if rows <= k:
+                raise Error("ValueError: The number of observations (" + String(rows) + ") is too small; the "
+                            + "covariance matrix is singular. For observations with " + String(k) + " dimensions, "
+                            + "at least " + String(k + 1) + " observations are required.")
+            pl.scale = _scipy_vi[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k, hvi)
+            pl.vi = Int(hvi.unsafe_ptr())
+    elif a[_A_VI] != 0:
+        raise Error("TypeError: " + who + ": VI is the mahalanobis metric's; metric '" + _metric_name(metric)
+                    + "' takes none")
+    return run
+
+
+def _metric_name(metric: Int) -> String:
+    if metric == PD_EUCLIDEAN:
+        return "euclidean"
+    if metric == PD_SQEUCLIDEAN:
+        return "sqeuclidean"
+    if metric == PD_CITYBLOCK:
+        return "cityblock"
+    if metric == PD_CHEBYSHEV:
+        return "chebyshev"
+    if metric == PD_MINKOWSKI:
+        return "minkowski"
+    if metric == PD_COSINE:
+        return "cosine"
+    if metric == PD_CORRELATION:
+        return "correlation"
+    if metric == PD_CANBERRA:
+        return "canberra"
+    if metric == PD_BRAYCURTIS:
+        return "braycurtis"
+    if metric == PD_JENSENSHANNON:
+        return "jensenshannon"
+    if metric == PD_SEUCLIDEAN:
+        return "seuclidean"
+    if metric == PD_MAHALANOBIS:
+        return "mahalanobis"
+    if metric == PD_HAMMING:
+        return "hamming"
+    if metric == PD_JACCARD:
+        return "jaccard"
+    if metric == PD_DICE:
+        return "dice"
+    if metric == PD_ROGERSTANIMOTO:
+        return "rogerstanimoto"
+    if metric == PD_RUSSELLRAO:
+        return "russellrao"
+    if metric == PD_SOKALSNEATH:
+        return "sokalsneath"
+    if metric == PD_YULE:
+        return "yule"
+    if metric == PD_HAVERSINE:
+        return "haversine"
+    return "nan_euclidean"
+
+
+# ------------------------------------------------------------------------------------------------ the operations
+def _f32_field(var name: String, rank: Int, rows: Int, cols: Int) -> ResultArray:
+    """A float32 RESULT field whose words the caller writes (every word is written by the computation)."""
+    var count = rows * (cols if rank == 2 else 1)
+    var data = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    return ResultArray(name^, MEMBER_F32, rank, rows, cols, data^)
+
+
+def _out_check(q: _I, count: Int, rank: Int, rows: Int, cols: Int) raises:
+    """SciPy's `_prepare_out_argument`: out has the result's shape (its dtype, float64, the schema admits)."""
+    var ok = q[_I_ORANK] == rank and q[_I_OEXT] == rows and (rank == 1 or q[_I_OEXT + 1] == cols)
+    if not ok:
+        raise Error("ValueError: Output array has incorrect shape.")
+
+
+def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -> Int:
+    """cdist, pdist, pairwise_distances and the scikit-learn named forms: one layout of one metric."""
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    if op == DISTANCE_FN_PAIRWISE and q[_I_METRIC] == PD_PRECOMPUTED:
+        return _precomputed(a, q)
+    var metric = _prepare[DEVICE](op, a, q, f, pl, hx, hy, hw, hvi, who)
+    var has_y = a[_A_Y] != 0
+    var rank = 2
+    var rows = pl.m
+    var cols = pl.n
+    if op == DISTANCE_FN_PDIST:
+        pl.mode = _MODE_COND
+        rank = 1
+        rows = (pl.m * (pl.m - 1)) // 2
+        cols = 0
+    elif op != DISTANCE_FN_CDIST and not has_y:
+        # scikit-learn's X with itself: squareform(pdist(X)) for the metrics it hands to SciPy, and the diagonal set
+        # to 0 by its own euclidean / cosine / nan_euclidean (manhattan and haversine give 0 there by definition)
+        pl.mode = _MODE_SYM
+    var field = _f32_field(String("distances"), rank, rows, cols)
+    var count = rows * (cols if rank == 2 else 1)
+    _run_pairs[DEVICE](metric, pl, Int(field.data.unsafe_ptr()))
+    _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
+    _ = len(hy)
+    _ = len(hw)
+    _ = len(hvi)
+    if a[_A_OUT] != 0:
+        _out_check(q, count, rank, rows, cols)
+        _widen_out[DEVICE](Int(field.data.unsafe_ptr()), a[_A_OUT], count)
+        return 0
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
+def _precomputed(a: _I, q: _I) raises -> Int:
+    """pairwise_distances(metric='precomputed'): X itself, checked: non-negative, and (n_queries, n_indexed) against
+    Y when Y is given (scikit-learn's check_pairwise_arrays(precomputed=True), its words)."""
+    var m = q[_I_M]
+    var k = q[_I_D]
+    if a[_A_Y] != 0 and q[_I_N] != k:
+        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(m) + ", "
+                    + String(k) + ") for " + String(q[_I_N]) + " indexed.")
+    _finite_check(a[_A_X], m * k, q[_I_FINITE], "X")
+    var px = DPtr(unsafe_from_address=a[_A_X])
+    var field = _f32_field(String("distances"), 2, m, k)
+    if m * k > 0:
+        unsafe_memcpy(dest=field.data.unsafe_ptr().bitcast[Float32](), src=px, count=m * k)
+    var bad = List[Int32](length=1, fill=Int32(0))
+    var pb = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+    var total = m * k
+
+    def neg(r: Int) {imm px, imm pb, imm k}:
+        for c in range(k):
+            if px.unsafe_load(r * k + c) < Float32(0):
+                pb.unsafe_store(0, Int32(1))
+
+    host_parallelize(neg, m, total)
+    if bad[0] != 0:
+        raise Error("ValueError: Negative values in data passed to `pairwise_distances`. Precomputed distance  need "
+                    + "to have non-negative values.")
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
+def _block_rows(n: Int, working_memory_mib: Float64) -> Int:
+    """scikit-learn's get_chunk_n_rows(row_bytes=8 n, working_memory): the output rows one block holds, at least 1."""
+    var row_bytes = 8 * (n if n > 0 else 1)
+    var rows = Int(working_memory_mib * 1048576.0 / Float64(row_bytes))
+    return rows if rows >= 1 else 1
+
+
+def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -> Int:
+    """pairwise_distances_argmin(_min): for each row of X (axis=1; of Y with axis=0, X and Y swapped as
+    scikit-learn does) the index of the nearest row of the other, and its distance: the distances of one block of
+    rows by the one body (`_run_pairs`), then numpy's argmin per row (first NaN, else the first smallest)."""
+    var aa = List[Int](length=DISTANCE_FN_ADDRESSES, fill=0)
+    var qq = List[Int](length=DISTANCE_FN_INTS, fill=0)
+    for t in range(DISTANCE_FN_ADDRESSES):  # driver-loop: over the request's address words
+        aa[t] = a[t]
+    for t in range(DISTANCE_FN_INTS):  # driver-loop: over the request's int words
+        qq[t] = q[t]
+    if q[_I_AXIS] == 0:
+        aa[_A_X] = a[_A_Y]
+        aa[_A_Y] = a[_A_X]
+        qq[_I_M] = q[_I_N]
+        qq[_I_N] = q[_I_M]
+        qq[_I_D] = q[_I_E]
+        qq[_I_E] = q[_I_D]
+        qq[_I_XDTYPE] = q[_I_YDTYPE]
+        qq[_I_YDTYPE] = q[_I_XDTYPE]
+    var p = Float32(2.0)
+    var p_given = False
+    _metric_kwargs_p(a, q, p, p_given)
+    var ff = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
+    for t in range(DISTANCE_FN_FLOATS):  # driver-loop: over the request's float words
+        ff[t] = f[t]
+    if p_given:
+        ff[_F_P] = Float64(p)
+        qq[_I_PGIVEN] = 1
+    var pa = _I(unsafe_from_address=Int(aa.unsafe_ptr()))
+    var pq = _I(unsafe_from_address=Int(qq.unsafe_ptr()))
+    var pf = _F64P(unsafe_from_address=Int(ff.unsafe_ptr()))
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, pa, pq, pf, pl, hx, hy, hw, hvi, who)
+    var m = pl.m
+    var n = pl.n
+    if n < 1:
+        raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(pl.k) + ")) while a minimum of 1 "
+                    + "is required.")
+    var idx_data = List[UInt8](unsafe_uninit_length=max(m * 8, 8))
+    var min_field = _f32_field(String("distances"), 1, m, 0)
+    var pidx = _I64P(unsafe_from_address=Int(idx_data.unsafe_ptr()))
+    var pmin = DPtr(unsafe_from_address=Int(min_field.data.unsafe_ptr()))
+    var block = _block_rows(n, _WORKING_MEMORY_MIB)
+    var buf = List[Float32](length=(block if block < m else m) * n if m > 0 else 1, fill=Float32(0))
+    var pbuf = DPtr(unsafe_from_address=Int(buf.unsafe_ptr()))
+    var r0 = 0
+    while r0 < m:  # driver-loop: over the blocks of output rows (working_memory), not over rows
+        var rows = block if r0 + block <= m else m - r0
+        var sub = pl
+        sub.x = pl.x + 4 * r0 * pl.k
+        sub.m = rows
+        sub.mode = _MODE_FULL
+        _run_pairs[DEVICE](metric, sub, Int(buf.unsafe_ptr()))
+        comptime if DEVICE:
+            var ctx = _dist_ctx()
+            var dd = _up(ctx, Int(buf.unsafe_ptr()), rows * n)
+            var di = ctx.enqueue_create_buffer[DType.int64](rows)
+            var dm = ctx.enqueue_create_buffer[DType.float32](rows)
+            ctx.enqueue_function[_argmin_kernel](dd.unsafe_ptr(), Int64(rows), Int64(n), di.unsafe_ptr(),
+                                                 dm.unsafe_ptr(), Int64(0), grid_dim=_grid(rows), block_dim=_TPB)
+            ctx.enqueue_copy(dst_ptr=pidx + r0, src_buf=di)
+            ctx.enqueue_copy(dst_ptr=pmin + r0, src_buf=dm)
+            ctx.synchronize()
+            _ = dd^
+            _ = di^
+            _ = dm^
+        else:
+            var base = r0
+
+            def am(i: Int) {imm pbuf, imm n, imm pidx, imm pmin, imm base}:
+                _argmin_row(i, pbuf, n, pidx, pmin, base)
+
+            host_parallelize(am, rows, rows * n)
+        r0 += rows
+    _ = len(hx)
+    _ = len(hy)
+    _ = len(hw)
+    _ = len(hvi)
+    _ = len(buf)
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("indices"), MEMBER_I64, 1, m, 0, idx_data^))
+    if op == DISTANCE_FN_ARGMIN_MIN:
+        fields.append(min_field^)
+    return result_mint(-1, fields^)
+
+
+def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
+    """pairwise_distances_chunked: the distance matrix of X against Y (X when None) as blocks of whole rows, each at
+    most `working_memory` MiB of float64 rows as scikit-learn sizes them, the RESULT's fields D_chunk_0 .. in row
+    order (Python iterates them; a reduce_func, a Python callable, is refused before any work)."""
+    if q[_I_REDUCE] != 0:
+        raise Error("TypeError: mojolearn.metrics.pairwise_distances_chunked: reduce_func must be None: a Python "
+                    + "function is never called inside the library; reduce each block D_chunk yourself (for "
+                    + "example mojolearn.metrics.pairwise_distances_argmin gives the nearest rows directly)")
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a, q, f, pl, hx, hy, hw, hvi, who)
+    var wm = _WORKING_MEMORY_MIB
+    if q[_I_WMGIVEN] != 0:
+        wm = f[_F_WM]
+    var block = _block_rows(pl.n, wm)
+    var fields = List[ResultArray]()
+    var r0 = 0
+    var c = 0
+    while r0 < pl.m:  # driver-loop: over the output's row blocks (Python's generator items)
+        var rows = block if r0 + block <= pl.m else pl.m - r0
+        var sub = pl
+        sub.x = pl.x + 4 * r0 * pl.k
+        sub.m = rows
+        sub.mode = _MODE_FULL
+        var field = _f32_field(String("D_chunk_") + String(c), 2, rows, pl.n)
+        _run_pairs[DEVICE](metric, sub, Int(field.data.unsafe_ptr()))
+        fields.append(field^)
+        r0 += rows
+        c += 1
+    _ = len(hx)
+    _ = len(hy)
+    _ = len(hw)
+    _ = len(hvi)
+    return result_mint(-1, fields^)
+
+
+def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
+    """SciPy's squareform: a condensed vector (rank 1) to the symmetric matrix with a zero diagonal, or a square
+    matrix (rank 2; checked symmetric with a zero diagonal when `checks`) to its condensed vector, in X's own dtype
+    (4- or 8-byte words copied, never converted). The words move on this column: a GPU column copies on the device."""
+    var rank = q[_I_RANK]
+    var force = q[_I_FORCE]
+    if force == 1 and rank != 1:
+        raise Error("ValueError: Forcing 'tomatrix' but input X is not a distance vector.")
+    if force == 2 and rank != 2:
+        raise Error("ValueError: Forcing 'tovector' but input X is not a distance matrix.")
+    if rank != 1 and rank != 2:
+        raise Error("ValueError: The first argument must be one or two dimensional array. A " + String(rank)
+                    + "-dimensional array is not permitted")
+    var dtype = q[_I_XDTYPE]
+    var item = 8 if (dtype == MEMBER_F64 or dtype == MEMBER_I64) else 4
+    var src = a[_A_X]
+    if rank == 1:
+        var s = q[_I_EXT]
+        if s == 0:
+            var zero = List[UInt8](length=item, fill=UInt8(0))
+            var fields = List[ResultArray]()
+            fields.append(ResultArray(String("X"), dtype, 2, 1, 1, zero^))
+            return result_mint(-1, fields^)
+        var d = 1
+        while d * (d - 1) < 2 * s:  # driver-loop: the integer root of the binomial size (a shape, not data)
+            d += 1
+        if d * (d - 1) != 2 * s:
+            raise Error("ValueError: Incompatible vector size. It must be a binomial coefficient n choose 2 for some "
+                        + "integer n >= 2.")
+        var data = List[UInt8](length=d * d * item, fill=UInt8(0))
+        _sq_move[DEVICE](src, Int(data.unsafe_ptr()), d, item, True)
+        var fields = List[ResultArray]()
+        fields.append(ResultArray(String("X"), dtype, 2, d, d, data^))
+        return result_mint(-1, fields^)
+    var r = q[_I_EXT]
+    var c = q[_I_EXT + 1]
+    if r != c:
+        raise Error("ValueError: The matrix argument must be square.")
+    if q[_I_CHECKS] != 0:
+        _sq_check(src, r, dtype)
+    var count = (r * (r - 1)) // 2 if r > 1 else 0
+    var data = List[UInt8](length=max(count * item, 8), fill=UInt8(0))
+    if count > 0:
+        _sq_move[DEVICE](src, Int(data.unsafe_ptr()), r, item, False)
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("X"), dtype, 1, count, 0, data^))
+    return result_mint(-1, fields^)
+
+
+@always_inline
+def _sq_pair(t: Int, d: Int, src: Int, dst: Int, item: Int, to_matrix: Bool):
+    """Pair t of the d x d grid (i = t // d, j = t % d, j > i): the condensed word k = d i - i (i + 1) / 2 + j - i - 1
+    and the two matrix words (i, j), (j, i), one direction or the other."""
+    var i = t // d
+    var j = t - i * d
+    if j <= i:
+        return
+    var k = d * i - (i * (i + 1)) // 2 + j - i - 1
+    if item == 8:
+        var s = _U64P(unsafe_from_address=src)
+        var o = _U64P(unsafe_from_address=dst)
+        if to_matrix:
+            var v = s.unsafe_load(k)
+            o.unsafe_store(i * d + j, v)
+            o.unsafe_store(j * d + i, v)
+        else:
+            o.unsafe_store(k, s.unsafe_load(i * d + j))
+    else:
+        var s = _U32P(unsafe_from_address=src)
+        var o = _U32P(unsafe_from_address=dst)
+        if to_matrix:
+            var v = s.unsafe_load(k)
+            o.unsafe_store(i * d + j, v)
+            o.unsafe_store(j * d + i, v)
+        else:
+            o.unsafe_store(k, s.unsafe_load(i * d + j))
+
+
+def _sq_kernel8(src: _U64P, dst: _U64P, d_in: Int64, to_matrix: Int32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var d = Int(d_in)
+    if t < d * d:
+        _sq_pair(t, d, Int(src), Int(dst), 8, to_matrix != 0)
+
+
+def _sq_kernel4(src: _U32P, dst: _U32P, d_in: Int64, to_matrix: Int32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var d = Int(d_in)
+    if t < d * d:
+        _sq_pair(t, d, Int(src), Int(dst), 4, to_matrix != 0)
+
+
+def _sq_move[DEVICE: Bool](src: Int, dst: Int, d: Int, item: Int, to_matrix: Bool) raises:
+    """Every pair of the d x d grid moved one way (the diagonal of a new matrix stays the zeros it was made with)."""
+    var nsrc = (d * (d - 1)) // 2 if to_matrix else d * d
+    var ndst = d * d if to_matrix else (d * (d - 1)) // 2
+    comptime if DEVICE:
+        var ctx = _dist_ctx()
+        if item == 8:
+            var ds = ctx.enqueue_create_buffer[DType.uint64](nsrc if nsrc > 0 else 1)
+            var dd = ctx.enqueue_create_buffer[DType.uint64](ndst if ndst > 0 else 1)
+            if nsrc > 0:
+                ctx.enqueue_copy(dst_buf=ds, src_ptr=_U64P(unsafe_from_address=src))
+            ctx.enqueue_memset(dd, UInt64(0))
+            ctx.enqueue_function[_sq_kernel8](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(d), Int32(1 if to_matrix else 0),
+                                              grid_dim=_grid(d * d), block_dim=_TPB)
+            if ndst > 0:
+                ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=dst), src_buf=dd)
+            ctx.synchronize()
+            _ = ds^
+            _ = dd^
+        else:
+            var ds = ctx.enqueue_create_buffer[DType.uint32](nsrc if nsrc > 0 else 1)
+            var dd = ctx.enqueue_create_buffer[DType.uint32](ndst if ndst > 0 else 1)
+            if nsrc > 0:
+                ctx.enqueue_copy(dst_buf=ds, src_ptr=_U32P(unsafe_from_address=src))
+            ctx.enqueue_memset(dd, UInt32(0))
+            ctx.enqueue_function[_sq_kernel4](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(d), Int32(1 if to_matrix else 0),
+                                              grid_dim=_grid(d * d), block_dim=_TPB)
+            if ndst > 0:
+                ctx.enqueue_copy(dst_ptr=_U32P(unsafe_from_address=dst), src_buf=dd)
+            ctx.synchronize()
+            _ = ds^
+            _ = dd^
+    else:
+        def row(i: Int) {imm src, imm dst, imm d, imm item, imm to_matrix}:
+            for j in range(i + 1, d):
+                _sq_pair(i * d + j, d, src, dst, item, to_matrix)
+
+        host_parallelize(row, d, d * d)
+
+
+def _sq_check(src: Int, d: Int, dtype: Int) raises:
+    """SciPy's is_valid_dm(X, throw=True, name='X') at tol 0: X == X.T elementwise and a zero diagonal, by value (a
+    NaN anywhere off a symmetric pair, or on the diagonal, fails as numpy's == does). Admission: one parallel pass
+    over the rows."""
+    var bad = List[Int32](length=2, fill=Int32(0))
+    var pb = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def row(i: Int) {imm src, imm d, imm dtype, imm pb}:
+        for j in range(d):
+            if not _sq_equal(src, dtype, i * d + j, j * d + i):
+                pb.unsafe_store(0, Int32(1))
+        if not _sq_zero(src, dtype, i * d + i):
+            pb.unsafe_store(1, Int32(1))
+
+    host_parallelize(row, d, d * d)
+    if bad[0] != 0:
+        raise Error("ValueError: Distance matrix 'X' must be symmetric.")
+    if bad[1] != 0:
+        raise Error("ValueError: Distance matrix 'X' diagonal must be zero.")
+
+
+@always_inline
+def _sq_equal(src: Int, dtype: Int, a: Int, b: Int) -> Bool:
+    if dtype == MEMBER_F64:
+        var p = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=src)
+        return p.unsafe_load(a) == p.unsafe_load(b)
+    if dtype == MEMBER_I64:
+        var p = _I64P(unsafe_from_address=src)
+        return p.unsafe_load(a) == p.unsafe_load(b)
+    if dtype == MEMBER_I32:
+        var p = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=src)
+        return p.unsafe_load(a) == p.unsafe_load(b)
+    var p = DPtr(unsafe_from_address=src)
+    return p.unsafe_load(a) == p.unsafe_load(b)
+
+
+@always_inline
+def _sq_zero(src: Int, dtype: Int, a: Int) -> Bool:
+    if dtype == MEMBER_F64:
+        return MutPointer[Float64, MutAnyOrigin](unsafe_from_address=src).unsafe_load(a) == Float64(0)
+    if dtype == MEMBER_I64:
+        return _I64P(unsafe_from_address=src).unsafe_load(a) == Int64(0)
+    if dtype == MEMBER_I32:
+        return MutPointer[Int32, MutAnyOrigin](unsafe_from_address=src).unsafe_load(a) == Int32(0)
+    return DPtr(unsafe_from_address=src).unsafe_load(a) == Float32(0)
+
+
+# ------------------------------------------------------------------------------------------------ the entry
+def _who(op: Int) -> String:
+    if op == DISTANCE_FN_CDIST:
+        return "mojolearn.spatial.distance.cdist"
+    if op == DISTANCE_FN_PDIST:
+        return "mojolearn.spatial.distance.pdist"
+    if op == DISTANCE_FN_SQUAREFORM:
+        return "mojolearn.spatial.distance.squareform"
+    if op == DISTANCE_FN_PAIRWISE:
+        return "mojolearn.metrics.pairwise_distances"
+    if op == DISTANCE_FN_EUCLIDEAN:
+        return "mojolearn.metrics.euclidean_distances"
+    if op == DISTANCE_FN_MANHATTAN:
+        return "mojolearn.metrics.pairwise.manhattan_distances"
+    if op == DISTANCE_FN_COSINE:
+        return "mojolearn.metrics.pairwise.cosine_distances"
+    if op == DISTANCE_FN_HAVERSINE:
+        return "mojolearn.metrics.pairwise.haversine_distances"
+    if op == DISTANCE_FN_NAN_EUCLIDEAN:
+        return "mojolearn.metrics.nan_euclidean_distances"
+    if op == DISTANCE_FN_ARGMIN:
+        return "mojolearn.metrics.pairwise_distances_argmin"
+    if op == DISTANCE_FN_ARGMIN_MIN:
+        return "mojolearn.metrics.pairwise_distances_argmin_min"
+    return "mojolearn.metrics.pairwise_distances_chunked"
+
+
+def _operation[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P) raises -> Int:
+    var who = _who(op)
+    if op == DISTANCE_FN_SQUAREFORM:
+        return _squareform[DEVICE](a, q)
+    if a[_A_X] == 0 and q[_I_M] * q[_I_D] > 0:
+        raise Error("RuntimeError: " + who + ": the request layout differs (no first array)")
+    if op == DISTANCE_FN_ARGMIN or op == DISTANCE_FN_ARGMIN_MIN:
+        return _argmin[DEVICE](op, a, q, f, who)
+    if op == DISTANCE_FN_CHUNKED:
+        return _chunked[DEVICE](a, q, f, who)
+    return _distances[DEVICE](op, a, q, f, who)
+
+
+def distance_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                 result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.spatial.distance.v1" on the column DEVICE names (module note)."""
+    try:
+        if (na != DISTANCE_FN_ADDRESSES or np != DISTANCE_FN_INTS or nf != DISTANCE_FN_FLOATS or not aa or not pp
+                or not ff or not result):
+            raise Error("RuntimeError: mojolearn distance entry: the request layout differs")
+        if operation < 0 or operation >= DISTANCE_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn distance entry: unknown operation " + String(operation))
+        var word = _operation[DEVICE](operation, _I(unsafe_from_address=aa), _I(unsafe_from_address=pp),
+                                      _F64P(unsafe_from_address=ff))
+        _I(unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1
