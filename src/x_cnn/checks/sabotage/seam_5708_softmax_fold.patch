@@ -1,14 +1,18 @@
 diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
-index d9668bc8f1..5ea780e106 100644
 --- a/x_cnn/ops.mojo
 +++ b/x_cnn/ops.mojo
-@@ -622,7 +622,8 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
+@@ -636,7 +636,13 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
      var ly0 = Float32(0)
      if y >= 0:
          ly0 = ftz(ftz(logits.unsafe_load(base + y)) - mx)
--    for j in range(k):
+-    var s = lse_line_park_sum(logits, proba, base, 1, k, mx)
++    # SABOTAGE seam 5708: the exp-sum folded serially from the last column (not the fold32 slots)
++    var s = Float32(0)
 +    for a in range(k):
 +        var j = k - 1 - a
-         var e = ftz(identical_exp(ftz(ftz(logits.unsafe_load(base + j)) - mx)))
-         proba.unsafe_store(base + j, e)
-         s = ftz(s + e)
++        var e = ftz(identical_exp(ftz(ftz(logits.unsafe_load(base + j)) - mx)))
++        proba.unsafe_store(base + j, e)
++        s = ftz(s + e)
+     for j in range(k):
+         var pr = canon(ftz(identical_div(proba.unsafe_load(base + j), s)))
+         proba.unsafe_store(base + j, pr)

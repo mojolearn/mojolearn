@@ -149,7 +149,7 @@
    "note": "LmCausal; the HF models' functions; the verify-generation / verify-causal-lm seams (round 3: from language)"},
   {"unit": "series", "root": "capi/split/unit_series.mojo",
    "member_rows": ["tsa/forecast_x_rows.mojo", "seqmc/member_route_rows_p3seqss.mojo", "signal/member_route_rows_sigspec.mojo", "signal/member_route_rows_new_csp.mojo"],
-   "function_rows": ["tsa/function_rows_f9.mojo", "signal/function_rows_new_signal.mojo", "signal/function_rows_new_csp.mojo", "signal/function_rows_f4.mojo", "x_fft/function_rows_fft.mojo"],
+   "function_rows": ["tsa/function_rows_f9.mojo", "signal/function_rows_new_signal.mojo", "signal/function_rows_new_csp.mojo", "signal/function_rows_f4.mojo", "x_fft/function_rows_fft.mojo", "core/function_rows_special_lse.mojo"],
    "families": [58, 46, 47, 60, 61, 74], "kind_families": [], "words_families": [], "hook_modules": ["seqmc.seqmc_schema", "signal.signal_schema"],
    "note": "ForecastX, SeqMC, StateSpace, Signal, Fft, SignalSpatial; runtime/stationarity, spectral, cross-spectral and image/medimg/signal/neuralops function tables (measured 2.6 GiB)"},
   {"unit": "stats", "root": "capi/split/unit_stats.mojo",

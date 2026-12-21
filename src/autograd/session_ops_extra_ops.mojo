@@ -23,8 +23,8 @@
 # odd one; the pairs of every stage stay inside one aligned block (partner distance < merge size <= Lp).
 #
 # LOGSUMEXP. Row t of a (rows, cols) matrix: m the row maximum and log_total = log(sum exp(x - m)) EXACTLY as
-# log-softmax computes them (autograd/ops.mojo op_ag_softmax_fwd; under ROW_COOP the row_first_max / row_expsum32
-# fold32 of autograd/row_ops.mojo), result = ftz(m + log_total): the log-softmax's own max-shift fold, so a row of
+# log-softmax computes them (autograd/ops.mojo op_ag_softmax_fwd; core/lse_line.mojo lse_line_max / lse_line_expsum, the
+# fold32 order), result = ftz(m + log_total): the log-softmax's own max-shift fold, so a row of
 # large scores stays finite. SETTLED: a row whose maximum is infinite returns that maximum (+inf, or -inf for a row
 # of only -inf) and NaN when the row holds a NaN; its VJP is 0 for every element (the shift is undefined there).
 # THE VJP is the row's softmax times the upstream word, from the forward's own m and shifted sum (kept per row when
@@ -32,7 +32,9 @@
 from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, add, sub, mul
 from checks.numerics import ftz, identical_log, identical_mul, identical_div
-from autograd.row_ops import ROW_COOP, row_first_max, row_expsum32, row_exp, row_div
+from core.lse_line import (
+    lse_exp, lse_div, lse_finish, lse_line_max, lse_line_expsum, lse_settle_nan, lse_settle_value,
+)
 
 comptime OP_SOX_TOPK_PACK = 6980
 comptime OP_SOX_TOPK_OUT = 6981
@@ -125,40 +127,11 @@ def op_sox_topk_out(t: Int, a: Args):
     _sox_st_i(a.p1, t, _sox_ld_i(a.p0, line * a.i2 + slot))
 
 
-@always_inline
-def sox_lse_max(p: FP, base: Int, cols: Int) -> Float32:
-    """The maximum of the row at p[base .. base + cols), as log-softmax takes it."""
-    var m: Float32
-    comptime if ROW_COOP:
-        m = ld(p, base + row_first_max(p, base, cols))
-    else:
-        m = ld(p, base)
-        for k in range(1, cols):
-            m = max(m, ld(p, base + k))
-    return m
-
-
-@always_inline
-def sox_lse_settled(p: FP, base: Int, cols: Int, m: Float32) -> Float32:
-    """The result of a row whose maximum m is infinite: the row's first NaN when it holds one, else m."""
-    for k in range(cols):
-        var w = ld(p, base + k)
-        if w != w:
-            return w
-    return m
-
-
-@always_inline
-def sox_lse_total(p: FP, base: Int, cols: Int, m: Float32) -> Float32:
-    """sum_j exp(x_j - m) of the row, in log-softmax's fold: at least 1 for a finite maximum m of a row without
-    NaN (the maximum's own term is exp(0))."""
-    var total = Float32(0)
-    comptime if ROW_COOP:
-        total = row_expsum32(p, base, cols, m)
-    else:
-        for k in range(cols):
-            total = add(total, row_exp(ld(p, base + k), m))
-    return total
+# TOMBSTONE-NOTE (lane w530-t5, 2026-12-20): sox_lse_max, sox_lse_settled and sox_lse_total are gone: the row is
+# core/lse_line.mojo's line (stride 1), the one body the public special.logsumexp shares (lse_line_max,
+# lse_settle_nan / lse_settle_value, lse_line_expsum, lse_finish). The FAST build's hardware-max scan and serial sum
+# (the `not ROW_COOP` branches) take the identical route's statements too: bits change in `fast` only.
+# Code recoverable at 5027208c0e.
 
 
 @always_inline
@@ -168,14 +141,16 @@ def op_sox_lse(t: Int, a: Args):
     maximum m and p3[t] the shifted sum, or +0.0 for a settled row (the VJP's "no gradient" mark; a real sum is at
     least 1). p2 and p3 are unbound when i2 is 0."""
     var base = t * a.i0
-    var m = sox_lse_max(a.p0, base, a.i0)
+    var m = lse_line_max(a.p0, base, 1, a.i0)
     var total = Float32(0.0)
     var result: Float32
     if a.i1 != 0 and _sox_infinite(m):
-        result = sox_lse_settled(a.p0, base, a.i0, m)
+        var first = lse_settle_nan[False](a.p0, a.p0, base, 1, a.i0)
+        var word = ld(a.p0, base + first) if first >= 0 else Float32(0.0)
+        result = lse_settle_value(m, word, first >= 0, 1)[0]
     else:
-        total = sox_lse_total(a.p0, base, a.i0, m)
-        result = add(m, ftz(identical_log(total)))
+        total = lse_line_expsum(a.p0, base, 1, a.i0, m)
+        result = lse_finish(m, total)
     st(a.p1, t, result)
     if a.i2 != 0:
         st(a.p2, t, m)
@@ -199,9 +174,9 @@ def op_sox_lse_vjp(t: Int, a: Args):
     if a.i1 != 0:
         # SABOTAGE builds only: the gradient from the rounded output
         var rounded = add(ld(a.p4, r), ftz(identical_log(total)))
-        st(a.p3, t, mul(ld(a.p2, r), row_exp(ld(a.p0, t), rounded)))
+        st(a.p3, t, mul(ld(a.p2, r), lse_exp(ld(a.p0, t), rounded)))
         return
-    st(a.p3, t, mul(ld(a.p2, r), row_div(row_exp(ld(a.p0, t), ld(a.p4, r)), total)))
+    st(a.p3, t, mul(ld(a.p2, r), lse_div(lse_exp(ld(a.p0, t), ld(a.p4, r)), total)))
 
 
 # ---------------------------------------------------------------- class targets with ignore_index (2026-12-16)

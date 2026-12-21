@@ -3,7 +3,8 @@
 # Native scalar bodies shared by HostExec and DeviceExec. Forward seams match
 # transformer/impl/llama/modeling_llama.mojo S1..S10; no float algebra rewrites.
 from sequence.ops import Args, FP
-from autograd.ops import op_ag_softmax_fwd, op_ag_softmax_vjp
+from autograd.ops import op_ag_softmax_vjp
+from core.lse_line import lse_line_max, lse_softmax_keys_ascending
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_div, identical_rsqrt, identical_sin, identical_cos
 from autograd.rms_norm_body import rms_sq_step, rms_rstd, rms_scale
 from transformer.experiments.norm_profile_contract import NN24_NORM_LANES8, NN24_LANES, norm_profile_dot
@@ -134,8 +135,13 @@ def apply_transformer_primitive[OP: Int](cell: Int, a: Args):
         _linear(cell, a)
     elif OP == OP_TFP_SOFTMAX:
         # Transformer contract S17 folds keys ascending. The ordinary graph
-        # softmax dispatch deliberately uses fold32 under ROW_COOP; bypass
-        # that dispatch, preserving both established numerical contracts.
-        op_ag_softmax_fwd(cell, a)
+        # softmax dispatch uses fold32 (core/lse_line.mojo); this row keeps
+        # the specialized model's ascending-key denominator, the body's one
+        # kept departure (lse_softmax_keys_ascending; audit lane w530-t5a:
+        # lane w530-t5 had moved op_ag_softmax_fwd, which this row called,
+        # onto fold32, breaking that contract).
+        var cols = a.i1
+        var base = cell * cols
+        lse_softmax_keys_ascending(a.p0, a.p1, base, 1, cols, lse_line_max(a.p0, base, 1, cols))
     elif OP == OP_TFP_SOFTMAX_VJP:
         op_ag_softmax_vjp(cell, a)

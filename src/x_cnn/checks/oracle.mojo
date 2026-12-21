@@ -221,7 +221,8 @@ def o_spmm(
 def o_softmax(logits: List[Float32], labels: List[Int], n: Int, k: Int, raw: Bool, rev: Bool) -> List[Float32]:
     """[grad n*k | proba n*k | row loss n] of mean softmax cross entropy.
     raw: plain arithmetic, no +inf limit and no NaN canon (5705's alt);
-    rev: the exp-sum folded from the last column (5708's alt)."""
+    rev: the exp-sum folded serially from the last column (5708's alt; the
+    product folds the fold32 slots, core/lse_line.mojo)."""
     var grad = List[Float32](length=n * k, fill=Float32(0))
     var proba = List[Float32](length=n * k, fill=Float32(0))
     var loss = List[Float32](length=n, fill=Float32(0))
@@ -245,9 +246,22 @@ def o_softmax(logits: List[Float32], labels: List[Int], n: Int, k: Int, raw: Boo
             loss[i] = Float32(0) if ftz(logits[i * k + y]) == _inf() else _inf()
             continue
         var s = Float32(0)
-        for a in range(k):
-            var j = k - 1 - a if rev else a
-            s = ftz(s + ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))))
+        if rev:
+            for a in range(k):
+                var j = k - 1 - a
+                s = ftz(s + ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))))
+        else:
+            # the product's order since lane w530-t5 (core/lse_line.mojo, written out here): 32 slots, slot j % 32
+            # adding columns j ascending from +0.0, then the pairwise tree (offsets 16, 8, 4, 2, 1)
+            var sl = List[Float32](length=32, fill=Float32(0))
+            for j in range(k):
+                sl[j % 32] = ftz(sl[j % 32] + ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))))
+            var off = 16
+            while off >= 1:
+                for l in range(off):
+                    sl[l] = ftz(sl[l] + sl[l + off])
+                off //= 2
+            s = sl[0]
         for j in range(k):
             var pr = ftz(identical_div(ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))), s))
             var t = ftz(pr - Float32(1)) if j == y else pr

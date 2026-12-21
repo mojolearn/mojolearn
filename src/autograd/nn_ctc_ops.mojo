@@ -32,6 +32,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from checks.numerics import ftz, identical_div, identical_exp, identical_log1p
+from core.lse_line import lse_pair, lse_line
 
 comptime OP_CTC_FWD = 5640
 comptime OP_CTC_VJP = 5641
@@ -56,19 +57,6 @@ def ctc_neg_inf() -> Float32:
     """-inf, log(0): the log-probability of an unreachable state."""
     return bitcast[DType.float32](UInt32(0xFF800000))
 
-
-@always_inline
-def ctc_lse2(a: Float32, b: Float32) -> Float32:
-    """log(exp(a) + exp(b)) = max + log1p(exp(-|a - b|)); -inf terms drop out (exact)."""
-    var ni = ctc_neg_inf()
-    if a == ni:
-        return b
-    if b == ni:
-        return a
-    var m = a if a > b else b
-    var d = sub(a, b)
-    var ad = d if d >= Float32(0) else -d
-    return add(m, ftz(identical_log1p(ftz(identical_exp(-ad)))))
 
 
 @always_inline
@@ -121,12 +109,12 @@ def ctc_step_shift(lp: FP, base: Int, C: Int, raw: Int) -> Float32:
 
 @always_inline
 def ctc_states_lse(p: FP, base: Int, n: Int) -> Float32:
-    """log(sum_s exp(p[base + s])) over the n states, folded pairwise in ascending state order (-inf: none
-    reachable)."""
-    var acc = ctc_neg_inf()
-    for s in range(n):
-        acc = ctc_lse2(acc, ld(p, base + s))
-    return acc
+    """log(sum_s exp(p[base + s])) over the n states (-inf: none reachable): core/lse_line.mojo's line, the one
+    log-sum-exp body (lane w530-t5: was a pairwise logaddexp fold in ascending state order; now the max shift and the
+    fold32 sum, bits change on every column; an all -inf step settles to -inf as before)."""
+    if n <= 0:
+        return ctc_neg_inf()
+    return lse_line[False](p, p, base, 1, n)[0]
 
 
 @always_inline
@@ -195,9 +183,9 @@ def ctc_row_fwd(b: Int, a: Args):
         for s in range(n):
             var v = ld(a.p3, prev + s)
             if s >= 1:
-                v = ctc_lse2(v, ld(a.p3, prev + s - 1))
+                v = lse_pair(v, ld(a.p3, prev + s - 1))
             if ctc_skip(a.p1, tb, s, blank):
-                v = ctc_lse2(v, ld(a.p3, prev + s - 2))
+                v = lse_pair(v, ld(a.p3, prev + s - 2))
             if v == ni:
                 st(a.p3, row + s, ni)
             else:
@@ -216,7 +204,7 @@ def ctc_row_fwd(b: Int, a: Args):
         var last = ab + (tin - 1) * SP
         var ll = ld(a.p3, last + n - 1)
         if L > 0:
-            ll = ctc_lse2(ll, ld(a.p3, last + n - 2))
+            ll = lse_pair(ll, ld(a.p3, last + n - 2))
         if ll != ni:
             nll = -add(logp, ll)
     st(a.p4, b, nll)
@@ -273,9 +261,9 @@ def ctc_row_vjp(b: Int, a: Args):
             else:
                 var nx = ld(a.p7, nxt + s)
                 if s + 1 < n:
-                    nx = ctc_lse2(nx, ld(a.p7, nxt + s + 1))
+                    nx = lse_pair(nx, ld(a.p7, nxt + s + 1))
                 if s + 2 < n and ctc_skip(a.p1, tb, s + 2, blank):
-                    nx = ctc_lse2(nx, ld(a.p7, nxt + s + 2))
+                    nx = lse_pair(nx, ld(a.p7, nxt + s + 2))
                 if nx != ni:
                     v = add(sub(ld(a.p0, row + ctc_label(a.p1, tb, s, blank)), m), nx)
             st(a.p7, cur + s, v)
@@ -292,7 +280,7 @@ def ctc_row_vjp(b: Int, a: Args):
                 if al == ni or be == ni:
                     continue
                 var c = ctc_label(a.p1, tb, s, blank)
-                q = ctc_lse2(q, sub(add(al, be), sub(ld(a.p0, row + c), m)))
+                q = lse_pair(q, sub(add(al, be), sub(ld(a.p0, row + c), m)))
         # the step's gradient: the posterior of each state, added to its class in ascending state order
         if q != ni:
             for s in range(n):

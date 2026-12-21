@@ -1,15 +1,19 @@
 diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
 --- a/x_neighbors/items.mojo
 +++ b/x_neighbors/items.mojo
-@@ -630,8 +630,9 @@
-             mx = v
-     var acc = Float32(0)
-     for j in range(c):
--        var l = _sub(x.unsafe_load(t * c + j), mx)
--        res.unsafe_store(t * c + j, l)
-+        var l = _sub(x.unsafe_load(t * c + (c - 1 - j)), mx)
-+        res.unsafe_store(t * c + (c - 1 - j), l)
-+
-         acc = _add(acc, ftz(identical_exp(l)))
-     var ls = ftz(identical_log(acc))
-     for j in range(c):
+@@ -979,6 +979,14 @@ def log_softmax_item(t: Int, x: FP, res: FP, n: Int, c: Int):
+     """Row t: sklearn's predict_log_proba, (x - max) - log(sum(exp(x - max))):
+     core/lse_line.mojo's log-softmax line (lane w530-t5: its serial copy that
+     stood here is gone; bits change on every column)."""
+-    lse_log_softmax_from_max(x, res, t * c, 1, c, lse_line_max(x, t * c, 1, c))
++    # SABOTAGE 5209: the row's exponential sum folded serially from the last column (not the fold32 slots)
++    var mx = lse_line_max(x, t * c, 1, c)
++    var acc = Float32(0)
++    for q in range(c):
++        var j = c - 1 - q
++        acc = _add(acc, ftz(identical_exp(_sub(x.unsafe_load(t * c + j), mx))))
++    var ls = ftz(identical_log(acc))
++    for j in range(c):
++        res.unsafe_store(t * c + j, _sub(_sub(x.unsafe_load(t * c + j), mx), ls))
+ 
+ 

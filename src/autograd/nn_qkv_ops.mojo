@@ -7,7 +7,7 @@ thread per row), so the host and the device column run the same function on the 
   op               cells            body
   OP_QKV_SOFTMAX   B H Lq rows      scale, the causal mask from the indices, the caller's boolean or additive
                                     mask read in place through broadcast strides, then the row softmax
-                                    (core/row_cells.mojo softmax_row_from_max_f32, the tape softmax's body);
+                                    (core/lse_line.mojo lse_softmax_from_max, the tape softmax's body);
                                     a row with no position left is all zeros
 
 The backward is the classic attention layer's (autograd/nn_attention.mojo NN_TAG_SOFTMAX, its rule launches
@@ -21,12 +21,12 @@ The transformer block's attention kernels (attention_block / attention_step) fus
 key/value cache into the product and take no explicit k, v or mask: they cannot serve explicit q, k, v.
 
 Fold order: per row, the scaled scores left to right, the maximum left to right, the exponentials summed
-ascending from 0 (softmax_row_from_max_f32): one order on the host and every vendor.
+in the fold32 order (core/lse_line.mojo lse_softmax_from_max): one order on the host and every vendor.
 """
 from std.memory import bitcast
 from sequence.ops import Args
 from checks.numerics import ftz, identical_mul
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_softmax_from_max
 
 comptime OP_QKV_FIRST = 6840
 comptime OP_QKV_SOFTMAX = 6840
@@ -96,7 +96,7 @@ def qkv_softmax_row(r: Int, a: Args):
         for j in range(S):
             a.p1.unsafe_store(base + j, Float32(0.0))
         return
-    softmax_row_from_max_f32(a.p1, a.p1, base, S, m)
+    lse_softmax_from_max(a.p1, a.p1, base, 1, S, m)
 
 
 @always_inline

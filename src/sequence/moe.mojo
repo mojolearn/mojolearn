@@ -16,6 +16,7 @@ index_add_, a different order of the same k terms). act is SiLU (Mixtral's
 hidden_act) through the portable seam."""
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import ftz, identical_div, identical_exp, identical_silu
+from core.lse_line import lse_softmax_from_max
 # lane gap-gemm-layers (2026-10-08): the host twin of the grouped identical GEMM products
 from sequence.moe_grouped_fold import MOE_GROUPED_GEMM, moe_contract_cell
 
@@ -40,13 +41,10 @@ def op_moe_route(t: Int, a: Args):
         st(a.p2, t * E + e, s)
         if e == 0 or s > mx:
             mx = s
-    var z = Float32(0.0)
-    for e in range(E):
-        var v = ftz(identical_exp(sub(ld(a.p2, t * E + e), mx)))
-        st(a.p5, t * E + e, v)
-        z = add(z, v)
-    for e in range(E):
-        st(a.p5, t * E + e, div(ld(a.p5, t * E + e), z))
+    # the router's softmax: core/lse_line.mojo, the one body of softmax (audit lane w530-t5a, 2026-12-20: the serial
+    # ascending exp-sum copy that stood here is gone; the sum is the fold32 order, bits change on every column; the
+    # maximum stays this loop's, taken while the logits are written)
+    lse_softmax_from_max(a.p2, a.p5, t * E, 1, E, mx)
     var tot = Float32(0.0)
     for j in range(k):
         var best = -1

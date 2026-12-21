@@ -6,8 +6,8 @@ cell), so the host and the device column run the same function on the same words
 
   op                        cells          body
   OP_NN_ATTN_SOFTMAX        B H T rows     scale, the causal and key-padding masks from the indices and the
-                                           row's length, then the row softmax (core/row_cells.mojo
-                                           softmax_row_from_max_f32, the tape softmax's body), in place
+                                           row's length, then the row softmax (
+                                           core/lse_line.mojo lse_softmax_from_max, the tape softmax's body), in place
   OP_NN_ATTN_SOFTMAX_VJP    B H T rows     the softmax VJP (autograd/ops.mojo op_ag_softmax_vjp, the tape's
                                            body) times the scale; a masked word has y = 0, so its gradient is 0
   OP_NN_PE_ADD              B T d words    x + PE[t, j], PE from the rotary table's expressions (angle =
@@ -20,7 +20,7 @@ from std.sys.compile import is_defined
 from sequence.ops import Args, FP
 from checks.numerics import ftz, identical_mul, identical_div, identical_sin, identical_cos, portable_powf
 from autograd.ops import op_ag_softmax_vjp
-from core.row_cells import softmax_row_from_max_f32
+from core.lse_line import lse_softmax_from_max
 
 comptime OP_NN_FIRST = 6700
 comptime OP_NN_ATTN_SOFTMAX = 6700
@@ -59,7 +59,7 @@ def nn_attn_softmax_row(r: Int, a: Args):
             v = ftz(identical_mul(ftz(a.p0.unsafe_load(base + j)), a.f0))
         a.p1.unsafe_store(base + j, v)
         m = max(m, v)
-    softmax_row_from_max_f32(a.p1, a.p1, base, S, m)
+    lse_softmax_from_max(a.p1, a.p1, base, 1, S, m)
 
 
 @always_inline
