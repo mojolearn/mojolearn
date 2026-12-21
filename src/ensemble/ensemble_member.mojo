@@ -413,6 +413,9 @@ comptime META_QUERY_LOG_PROBA = 42
 comptime META_QUERY_ADA_STAGED = 43
 comptime META_QUERY_ADA_STAGED_PROBA = 44
 comptime META_QUERY_ADA_STAGED_DECISION = 45
+#: (lane w520-s4a) AdaBoost's staged_score(X, y, sample_weight): a PREDICT with MEMBER_FAMILY_QUERY and this block; its
+#: answer, one score per kept round, is the float64 1 x rounds dst
+comptime META_QUERY_ADA_STAGED_SCORE = 46
 #: lane w520-s5: the PREDICT_PROBA query of the search kinds' predict_log_proba (schema "query": 1; `_forward_best`),
 #: the same number as the Pipeline kind's PIPE_QUERY_LOG_PROBA (each kind reads only its own)
 comptime SEARCH_QUERY_LOG_PROBA = 1
@@ -5563,6 +5566,85 @@ def _staged_ada(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
     _ = len(scratch)
 
 
+def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
+    """AdaBoost's staged_score(X, y, sample_weight) (lane w520-s4a, META_QUERY_ADA_STAGED_SCORE): staged_predict's own
+    stages (`_staged_ada`: each kept round predicted once, the glue's finish over the first s rounds), then per stage
+    the classifier's (weighted) accuracy against y's class codes or the regressor's (weighted) R^2, one float64 per
+    kept round into the float64 dst. The comparison is one pass over rows x stages split over the host
+    workers (per-stage integer counts or fixed-order float64 sums, every product pinned), the meta state's own step
+    over its rounds' answers."""
+    _fitted(slot)
+    var classifier = slot[].kind == META_ADA_CLASSIFIER
+    var rows = call[].x.rows
+    var m = len(slot[].states)
+    if call[].y.rows * max(call[].y.cols, 1) != rows:
+        raise Error("ValueError: y holds " + String(call[].y.rows * call[].y.cols) + " values for " + String(rows)
+            + " rows")
+    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows * call[].dst.cols != m:
+        raise Error("TypeError: AdaBoost's staged_score writes one float64 per kept round (" + String(m) + ")")
+    var weighted = call[].weights.rows > 0
+    if weighted and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows * call[].weights.cols != rows):
+        raise Error("ValueError: sample_weight holds one float32 per row of X")
+    var staged_call = call[]
+    staged_call.block = META_QUERY_ADA_STAGED
+    var codes = List[Int32](length=max(rows * m, 1), fill=Int32(0))
+    var values = List[Float32](length=max(rows * m, 1), fill=0.0)
+    if classifier:
+        staged_call.dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, m, MEMBER_I32)
+    else:
+        staged_call.dst = MemberMatrix(Int(values.unsafe_ptr()), rows, m, MEMBER_F32)
+    _staged_ada(slot, _CallPtr(unsafe_from_address=Int(UnsafePointer(to=staged_call))), META_QUERY_ADA_STAGED)
+    var scores = List[Float64](length=m, fill=0.0)
+    var total_w = 0.0
+    var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].weights.data) if weighted else (
+        MutPointer[Float32, MutUntrackedOrigin]())
+    for r in range(rows):  # native data loop (the weights' total, fixed order)
+        total_w += Float64(w[r]) if weighted else 1.0
+    if classifier:
+        if not call[].y.dense_host(MEMBER_I32):
+            raise Error("TypeError: an AdaBoostClassifier member's staged_score reads y as int32 class codes")
+        var y = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+        var cp = codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var sp = scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def stage_hits(s: Int) {imm cp, imm sp, imm y, imm w, imm weighted, imm rows, imm m, imm total_w}:
+            var hit = 0.0
+            for r in range(rows):  # native data loop (one stage's rows, fixed order)
+                if cp[r * m + s] == y[r]:
+                    hit += Float64(w[r]) if weighted else 1.0
+            sp[s] = hit / total_w if total_w > 0.0 else 0.0
+
+        host_parallelize(stage_hits, m)  # the stages are independent: one task a stage
+    else:
+        if not call[].y.dense_host(MEMBER_F32):
+            raise Error("TypeError: an AdaBoostRegressor member's staged_score reads y as float32")
+        var y = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+        var mean = 0.0
+        for r in range(rows):  # native data loop (the weighted mean of y, fixed order)
+            mean += identical_mul64(Float64(w[r]) if weighted else 1.0, Float64(y[r]))
+        mean = mean / total_w if total_w > 0.0 else 0.0
+        var total_ss = 0.0
+        for r in range(rows):  # native data loop (the total sum of squares, fixed order)
+            var d = Float64(y[r]) - mean
+            total_ss += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(d, d))
+        var vp = values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var sp2 = scores.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def stage_r2(s: Int) {imm vp, imm sp2, imm y, imm w, imm weighted, imm rows, imm m, imm total_ss}:
+            var res = 0.0
+            for r in range(rows):  # native data loop (one stage's residual sum of squares, fixed order)
+                var e = Float64(y[r]) - Float64(vp[r * m + s])
+                res += identical_mul64(Float64(w[r]) if weighted else 1.0, identical_mul64(e, e))
+            sp2[s] = 1.0 - res / total_ss if total_ss > 0.0 else (1.0 if res == 0.0 else 0.0)
+
+        host_parallelize(stage_r2, m)  # the stages are independent: one task a stage
+    var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
+    for s in range(m):  # small-loop(one word per kept round)
+        dp[s] = scores[s]
+    _ = len(codes)
+    _ = len(values)
+
+
 def _outputs_ada(call: _CallPtr, kind: Int, classes: Int) raises:
     """AdaBoost's outputs: predict one column (int32 codes for the
     classifier, float32 for the regressor, the door's dtypes); predict_proba
@@ -8800,6 +8882,15 @@ def _outputs(call: _CallPtr) raises:
     if slot[].kind == META_ITERIMP:
         member_unsupported(_name(slot[].kind), MEMBER_OP_OUTPUTS)  # audit lane AIMP (as above)
         return
+    if (_ada_kind(slot[].kind) and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and call[].block == META_QUERY_ADA_STAGED_SCORE):
+        # AdaBoost's staged_score (lane w520-s4a): one float64 per kept round
+        _fitted(slot)
+        call[].dst.rows = 1
+        call[].out_cols = len(slot[].states)
+        call[].out_dtype = MEMBER_F64
+        call[].classes = 0
+        return
     if (_ada_kind(slot[].kind) and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block >= META_QUERY_ADA_STAGED
             and call[].block <= META_QUERY_ADA_STAGED_DECISION):
         # AdaBoost's staged_* (lane w520-s4), sized from the fitted state as `_staged_ada` checks it
@@ -9948,6 +10039,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
         # lane fault-arms (2026-12-09): Bagging*.estimators_ = [...] (one compare per query call; never on a fit or a
         # plain predict, which carry no MEMBER_FAMILY_QUERY)
         _set_bag_estimators(slot, call)
+        return 0
+    if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and _ada_kind(slot[].kind)
+            and call[].block == META_QUERY_ADA_STAGED_SCORE):
+        _staged_score_ada(slot, call)  # AdaBoost's staged_score (lane w520-s4a)
         return 0
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0 and _ada_kind(slot[].kind)
             and call[].block >= META_QUERY_ADA_STAGED and call[].block <= META_QUERY_ADA_STAGED_DECISION):

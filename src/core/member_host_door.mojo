@@ -2993,6 +2993,13 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         _pending_refuse(record, operation, query)
         seam_sequential_layers_result(plan, call.state, result)
         return
+    var y_query_codes = List[Int32]()
+    if query >= 0 and operation == MEMBER_OP_PREDICT and call.y.given() and len(record.labels) == 1:
+        # (lane w520-s4a) a query PREDICT given y on a fit on labels (AdaBoostClassifier.staged_score): y coded against
+        # the fit's classes (a label it never saw -1, never a predicted code), as the composed score codes it; the
+        # member reads int32 codes. Three compares for every other call
+        member_labels_codes(record.labels[0], call.y, record.name, y_query_codes)
+        call.y = MemberMatrix(Int(y_query_codes.unsafe_ptr()), len(y_query_codes), 1, MEMBER_I32)
     if sparse_given(call.x):
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a method of "output": "csr" answers a sparse X's result as RESULT
         # fields the member appends (core/sparse_result.mojo; HighlyVariableGenes.transform); `result` lives in the
@@ -3082,6 +3089,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
            x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
+    _ = len(y_query_codes)  # read by the member through call.y (lane w520-s4a)
     if wants_result:
         var left_out = _result_exports(plan, record.labels, call.state, e.methods[m], result, record, absent)
         member_present_mark(e.methods[m], left_out, result)  # the outputs left out, marked absent ("@present")
