@@ -96,6 +96,291 @@
         {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column, when ``score_func`` returns them."},
         {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_prep/select_member.mojo SELECT_BLOCK_SUPPORT, the top-k mask transform keeps (:735-738, :961); scores_ is a training name and pvalues_ is empty for a score_func without p-values, so the kept columns were not hashed", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
       ]
+    },
+    {
+      "name": "SelectPercentile",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 sklearn/feature_selection/_univariate_selection.py SelectPercentile): SelectKBest's body (x_prep/select_member.mojo kind 2: the same scoring program, run and fitted blocks), its kept columns by the percentile rule of x_prep/select_rule.mojo (mode word 8 = 0).",
+      "fixture": "class_y",
+      "kind": 2,
+      "role": "transformer",
+      "doc": "Select the features in the highest ``percentile`` percent of the scores.",
+      "signature": ["score_func", "*", "percentile", "device"],
+      "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}},
+      "words": 9,
+      "fixed": {"0": 2.0, "2": 0.0, "3": 0.0, "4": 1.0, "5": 0.0, "6": 0.0, "8": 0.0},
+      "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "R3 work region: xprep_r3(\"work\")", "6": "the mutual-information work words as scratch on the fast tier"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1}, "callable_by_name": true,
+          "default_python": "f_classif",
+          "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},
+          "enum_text": "TypeError: mojolearn: SelectPercentile score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported",
+          "kind_texts": ["TypeError: mojolearn: SelectPercentile score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectPercentile score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectPercentile score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "", "TypeError: mojolearn: SelectPercentile score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "The scoring function, given by its name (one of the functions above, called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead."
+        },
+        {
+          "name": "percentile", "type": "number", "default": 10, "pack": {"word": 7}, "nan_refused": true,
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'percentile' parameter of SelectPercentile must be a float in the range [0.0, 100.0]. Got {repr} instead."},
+          "max": {"value": 100, "inclusive": true, "text": "ValueError: The 'percentile' parameter of SelectPercentile must be a float in the range [0.0, 100.0]. Got {repr} instead."},
+          "kind_texts": ["", "", "", "ValueError: The 'percentile' parameter of SelectPercentile must be a float in the range [0.0, 100.0]. Got {repr} instead.", "ValueError: The 'percentile' parameter of SelectPercentile must be a float in the range [0.0, 100.0]. Got {repr} instead."],
+          "stage": "fit", "value": "float",
+          "doc": "Percent of the features to keep, ``0 <= percentile <= 100``: the features scoring above numpy's percentile of the scores at ``100 - percentile``, then tied features in input order up to ``int(n_features * percentile / 100)`` (a NaN score counts as the lowest)."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "SelectKBest's fit (y_by_param: class labels for a classification score, float32 targets otherwise); the percentile rule after the scores (x_prep/select_member.mojo `_kbest_support`)"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "doc": "Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "get_support", "doc": "Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["indices"], "params": [{"name": "indices", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the kept columns' integer indices instead of a boolean mask."}], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "text": "bool", "shape": "member", "block": "FAMILY+3", "positions": true, "doc": "The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``."}]},
+        {"name": "get_feature_names_out", "doc": "The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "n_features_in_", "block": "FAMILY+1"}, "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
+        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column, when ``score_func`` returns them."},
+        {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
+      ]
+    },
+    {
+      "name": "SelectFpr",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 SelectFpr): SelectKBest's body (x_prep/select_member.mojo kind 3), its kept columns by the false-positive-rate rule of x_prep/select_rule.mojo (mode word 8 = 2: p-value < alpha).",
+      "conformance_construct": {"alpha": 1.0},
+      "fixture": "class_y",
+      "kind": 3,
+      "role": "transformer",
+      "doc": "Select the features whose p-value is below ``alpha`` (a false positive rate test).",
+      "signature": ["score_func", "*", "alpha", "device"],
+      "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}},
+      "words": 9,
+      "fixed": {"0": 3.0, "2": 0.0, "3": 0.0, "4": 1.0, "5": 0.0, "6": 0.0, "8": 2.0},
+      "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "R3 work region: xprep_r3(\"work\")", "6": "the mutual-information work words as scratch on the fast tier"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1}, "callable_by_name": true,
+          "default_python": "f_classif",
+          "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},
+          "enum_text": "TypeError: mojolearn: SelectFpr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported",
+          "kind_texts": ["TypeError: mojolearn: SelectFpr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectFpr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectFpr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "", "TypeError: mojolearn: SelectFpr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 0.05, "pack": {"word": 7}, "nan_refused": true,
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFpr must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+          "max": {"value": 1, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFpr must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of SelectFpr must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'alpha' parameter of SelectFpr must be a float in the range [0.0, 1.0]. Got {repr} instead."],
+          "stage": "fit", "value": "float",
+          "doc": "The highest p-value of a kept feature (strictly below), ``0 <= alpha <= 1``."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "SelectKBest's fit; the rule needs p-values: r_regression and mutual_info_* (no p-values) are refused at the fit in scikit-learn's words"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "doc": "Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "get_support", "doc": "Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["indices"], "params": [{"name": "indices", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the kept columns' integer indices instead of a boolean mask."}], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "text": "bool", "shape": "member", "block": "FAMILY+3", "positions": true, "doc": "The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``."}]},
+        {"name": "get_feature_names_out", "doc": "The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "n_features_in_", "block": "FAMILY+1"}, "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
+        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column."},
+        {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
+      ]
+    },
+    {
+      "name": "SelectFdr",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 SelectFdr): SelectKBest's body (x_prep/select_member.mojo kind 4), its kept columns by the Benjamini-Hochberg rule of x_prep/select_rule.mojo (mode word 8 = 3), through the one Benjamini-Hochberg body (core/padjust64.mojo, stats.false_discovery_control's).",
+      "conformance_construct": {"alpha": 1.0},
+      "fixture": "class_y",
+      "kind": 4,
+      "role": "transformer",
+      "doc": "Select the features kept by the Benjamini-Hochberg procedure at false discovery rate ``alpha``.",
+      "signature": ["score_func", "*", "alpha", "device"],
+      "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}},
+      "words": 9,
+      "fixed": {"0": 4.0, "2": 0.0, "3": 0.0, "4": 1.0, "5": 0.0, "6": 0.0, "8": 3.0},
+      "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "R3 work region: xprep_r3(\"work\")", "6": "the mutual-information work words as scratch on the fast tier"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1}, "callable_by_name": true,
+          "default_python": "f_classif",
+          "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},
+          "enum_text": "TypeError: mojolearn: SelectFdr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported",
+          "kind_texts": ["TypeError: mojolearn: SelectFdr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectFdr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectFdr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "", "TypeError: mojolearn: SelectFdr score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 0.05, "pack": {"word": 7}, "nan_refused": true,
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+          "max": {"value": 1, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'alpha' parameter of SelectFdr must be a float in the range [0.0, 1.0]. Got {repr} instead."],
+          "stage": "fit", "value": "float",
+          "doc": "The false discovery rate, ``0 <= alpha <= 1``: a feature is kept when its Benjamini-Hochberg adjusted p-value is at most alpha."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "SelectKBest's fit; the rule needs p-values: r_regression and mutual_info_* (no p-values) are refused at the fit in scikit-learn's words"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "doc": "Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "get_support", "doc": "Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["indices"], "params": [{"name": "indices", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the kept columns' integer indices instead of a boolean mask."}], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "text": "bool", "shape": "member", "block": "FAMILY+3", "positions": true, "doc": "The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``."}]},
+        {"name": "get_feature_names_out", "doc": "The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "n_features_in_", "block": "FAMILY+1"}, "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
+        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column."},
+        {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
+      ]
+    },
+    {
+      "name": "SelectFwe",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 SelectFwe): SelectKBest's body (x_prep/select_member.mojo kind 5), its kept columns by the family-wise error rule of x_prep/select_rule.mojo (mode word 8 = 4: p-value < alpha / n_features).",
+      "conformance_construct": {"alpha": 1.0},
+      "fixture": "class_y",
+      "kind": 5,
+      "role": "transformer",
+      "doc": "Select the features whose p-value is below ``alpha / n_features`` (a family-wise error rate test).",
+      "signature": ["score_func", "*", "alpha", "device"],
+      "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}},
+      "words": 9,
+      "fixed": {"0": 5.0, "2": 0.0, "3": 0.0, "4": 1.0, "5": 0.0, "6": 0.0, "8": 4.0},
+      "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "R3 work region: xprep_r3(\"work\")", "6": "the mutual-information work words as scratch on the fast tier"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1}, "callable_by_name": true,
+          "default_python": "f_classif",
+          "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},
+          "enum_text": "TypeError: mojolearn: SelectFwe score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported",
+          "kind_texts": ["TypeError: mojolearn: SelectFwe score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectFwe score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: SelectFwe score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "", "TypeError: mojolearn: SelectFwe score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "The scoring function, given by its name (one that returns p-values: f_classif, chi2 or f_regression; called as ``score_func(X, y)`` with its defaults). A Python callable is refused: name one of these functions instead."
+        },
+        {
+          "name": "alpha", "type": "number", "default": 0.05, "pack": {"word": 7}, "nan_refused": true,
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFwe must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+          "max": {"value": 1, "inclusive": true, "text": "ValueError: The 'alpha' parameter of SelectFwe must be a float in the range [0.0, 1.0]. Got {repr} instead."},
+          "kind_texts": ["", "", "", "ValueError: The 'alpha' parameter of SelectFwe must be a float in the range [0.0, 1.0]. Got {repr} instead.", "ValueError: The 'alpha' parameter of SelectFwe must be a float in the range [0.0, 1.0]. Got {repr} instead."],
+          "stage": "fit", "value": "float",
+          "doc": "The family-wise error rate, ``0 <= alpha <= 1``: a feature is kept when its p-value is below alpha / n_features."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "SelectKBest's fit; the rule needs p-values: r_regression and mutual_info_* (no p-values) are refused at the fit in scikit-learn's words"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "doc": "Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "get_support", "doc": "Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["indices"], "params": [{"name": "indices", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the kept columns' integer indices instead of a boolean mask."}], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "text": "bool", "shape": "member", "block": "FAMILY+3", "positions": true, "doc": "The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``."}]},
+        {"name": "get_feature_names_out", "doc": "The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "n_features_in_", "block": "FAMILY+1"}, "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
+        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column."},
+        {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
+      ]
+    },
+    {
+      "name": "GenericUnivariateSelect",
+      "note": "lane w550-a2 (scikit-learn 1.9.1 GenericUnivariateSelect): SelectKBest's body (x_prep/select_member.mojo kind 6), its kept columns by the rule `mode` names (word 8: x_prep/select_rule.mojo SELECT_MODE_*; 'k_best' is SelectKBest's own top-k stage with k = param). ONE BODY with the five named selectors: the mode is a parameter of the one selection rule, not a second implementation.",
+      "conformance_construct": {"mode": "k_best", "param": 2},
+      "fixture": "class_y",
+      "kind": 6,
+      "role": "transformer",
+      "doc": "Univariate feature selector whose rule (percentile, k_best, fpr, fdr or fwe) is a parameter.",
+      "signature": ["score_func", "*", "mode", "param", "device"],
+      "y_by_param": {"score_func": {"f_classif": "labels", "chi2": "labels", "mutual_info_classif": "labels", "f_regression": "F32", "r_regression": "F32", "mutual_info_regression": "F32"}},
+      "words": 9,
+      "fixed": {"0": 6.0, "2": 0.0, "3": 0.0, "4": 1.0, "6": 0.0},
+      "route_words": {"3": "x_prep_idn_fam on the identical image (0 on fast)", "4": "R3 work region: xprep_r3(\"work\")", "6": "the mutual-information work words as scratch on the fast tier"},
+      "params": [
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
+        },
+        {
+          "name": "score_func", "type": "enum", "default": "f_classif", "pack": {"word": 1}, "callable_by_name": true,
+          "default_python": "f_classif",
+          "spellings": {"f_classif": 0, "chi2": 1, "f_regression": 2, "r_regression": 3, "mutual_info_classif": 4, "mutual_info_regression": 5},
+          "enum_text": "TypeError: mojolearn: GenericUnivariateSelect score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported",
+          "kind_texts": ["TypeError: mojolearn: GenericUnivariateSelect score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: GenericUnivariateSelect score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "TypeError: mojolearn: GenericUnivariateSelect score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported", "", "TypeError: mojolearn: GenericUnivariateSelect score_func must be f_classif, chi2, f_regression, r_regression, mutual_info_classif or mutual_info_regression; a user callable is not supported"],
+          "stage": "fit_xy", "value": "str",
+          "doc": "The scoring function, given by its name (one of the functions above, called as ``score_func(X, y)`` with its defaults; the p-value modes need one that returns p-values). A Python callable is refused: name one of these functions instead."
+        },
+        {
+          "name": "mode", "type": "enum", "default": "percentile", "pack": {"word": 8},
+          "spellings": {"percentile": 0, "k_best": 1, "fpr": 2, "fdr": 3, "fwe": 4},
+          "enum_text": "ValueError: The 'mode' parameter of GenericUnivariateSelect must be a str among {'percentile', 'k_best', 'fpr', 'fdr', 'fwe'}. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'mode' parameter of GenericUnivariateSelect must be a str among {'percentile', 'k_best', 'fpr', 'fdr', 'fwe'}. Got {repr} instead.", "ValueError: The 'mode' parameter of GenericUnivariateSelect must be a str among {'percentile', 'k_best', 'fpr', 'fdr', 'fwe'}. Got {repr} instead.", "ValueError: The 'mode' parameter of GenericUnivariateSelect must be a str among {'percentile', 'k_best', 'fpr', 'fdr', 'fwe'}. Got {repr} instead.", "", "ValueError: The 'mode' parameter of GenericUnivariateSelect must be a str among {'percentile', 'k_best', 'fpr', 'fdr', 'fwe'}. Got {repr} instead."],
+          "stage": "fit", "value": "str",
+          "doc": "The selection rule: 'percentile' (SelectPercentile), 'k_best' (SelectKBest), 'fpr' (SelectFpr), 'fdr' (SelectFdr) or 'fwe' (SelectFwe)."
+        },
+        {
+          "name": "param", "type": "union", "default": 1e-05,
+          "forms": [
+            {"accept": "spelling", "spellings": {"all": 1}, "words": {"5": 1}, "enum_text": "ValueError: The 'param' parameter of GenericUnivariateSelect must be a float in the range [0.0, inf) or a str among {'all'}. Got {repr} instead."},
+            {"accept": "number", "words": {"5": 0, "7": "value"}, "nan_refused": true,
+             "min": {"value": 0, "inclusive": true, "text": "ValueError: The 'param' parameter of GenericUnivariateSelect must be a float in the range [0.0, inf) or a str among {'all'}. Got {repr} instead."}}
+          ],
+          "kind_texts": ["", "", "", "", "ValueError: The 'param' parameter of GenericUnivariateSelect must be a float in the range [0.0, inf) or a str among {'all'}. Got {repr} instead."],
+          "stage": "fit", "value": "float|int|str",
+          "doc": "The parameter of the mode's rule: the percentile (0 to 100), the number of features k (an integer, or 'all') for 'k_best', or alpha for 'fpr', 'fdr' and 'fwe'."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self", "note": "SelectKBest's fit; the mode's rule after the scores (x_prep/select_member.mojo `_kbest_support`)"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "doc": "Put the kept columns of X (n_samples, n_kept) back in their places among the fitted features, every removed column zero: shape (n_samples, n_features_in_), float32.", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F32[n,k]"},
+        {"name": "get_support", "doc": "Which input columns the fit kept: a bool mask of shape (n_features_in_,), or with `indices=True` the kept columns' positions as int64, in increasing order. Raises before fit.", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["indices"], "params": [{"name": "indices", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the kept columns' integer indices instead of a boolean mask."}], "outputs": [{"name": "support", "kind": "data", "dtype": "U8", "text": "bool", "shape": "member", "block": "FAMILY+3", "positions": true, "doc": "The kept columns: a boolean mask over the input columns, or their indices with ``indices=True``."}]},
+        {"name": "get_feature_names_out", "doc": "The names of the selected input features, in input order, as an array of str (x0, x1, ... when the fit saw no names). `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "masked", "attribute": "n_features_in_", "block": "FAMILY+1"}, "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
+      ],
+      "attributes": [
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
+        {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit."},
+        {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
+        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column, when ``score_func`` returns them."},
+        {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
+      ]
     }
   ],
   "stages": "fit (before X): device (the route is resolved at the first data operation). fit_xy (after X): VarianceThreshold threshold (float()); SelectKBest score_func then k. SelectKBest's y and its rows check come after k (data)."
