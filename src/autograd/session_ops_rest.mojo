@@ -311,8 +311,10 @@ def sor_multihead_attention[E: Exec](
     value: Optional[Tensor] = None,
 ) raises -> Tensor:
     """Sequential's multihead_attention layer (nn_mha_core) on query (B, T, E) and keys/values `memory`
-    (B, S, kdim; the query itself for self-attention), the weights as session tensors in the (in, out)
-    layout of Session.linear."""
+    (B, S, kdim; the query itself for self-attention), the weights as session tensors in torch's (out, in)
+    layout (lane w601): in_proj_weight (3E, E) with the rows [q; k; v], or the pair Wq (E, E) and [Wk; Wv]
+    (2E, kdim); out_proj_weight (E, E), torch's out_proj.weight. nn_mha_core reads them through the GEMM's
+    strides (weights_out_in), no copy per call."""
     var name = String("multihead_attention")
     var qs = tape.shape_of(query)
     if qs.ndim != 3:
@@ -331,14 +333,15 @@ def sor_multihead_attention[E: Exec](
         S = ms.d[1]
         kd = ms.d[2]
     if self_attention:
-        if _count(tape, w_in) != Ed * 3 * Ed or tape.cols(w_in) != 3 * Ed:
-            _refuse(name, "in_proj_weight must be (embed_dim, 3 * embed_dim): the (in, out) layout, the "
-                    + "transpose of PyTorch's (3 * embed_dim, embed_dim)")
+        if _count(tape, w_in) != Ed * 3 * Ed or tape.rows(w_in) != 3 * Ed:
+            _refuse(name, "in_proj_weight must be (3 * embed_dim, embed_dim), PyTorch's layout: the rows "
+                    + "[query; key; value]")
     else:
         if tape.rows(w_in) != Ed or tape.cols(w_in) != Ed:
             _refuse(name, "the query projection must be (embed_dim, embed_dim)")
-        if tape.rows(w_kv.value()) != kd or tape.cols(w_kv.value()) != 2 * Ed:
-            _refuse(name, "the key/value projection must be (kdim, 2 * embed_dim), the columns [key | value]")
+        if tape.rows(w_kv.value()) != 2 * Ed or tape.cols(w_kv.value()) != kd:
+            _refuse(name, "the key/value projection must be (2 * embed_dim, kdim), PyTorch's layout: the rows "
+                    + "[key; value]")
     if tape.rows(wo) != Ed or tape.cols(wo) != Ed:
         _refuse(name, "out_proj_weight must be (embed_dim, embed_dim)")
     var flags = 0
@@ -393,7 +396,7 @@ def sor_multihead_attention[E: Exec](
                     + "): a value of another width needs its own projection weight, which this layout does not hold")
     var cur = ShapeN.matrix(T, Ed)
     return nn_mha_core(tape, ex, cur, num_heads, flags, dropout_p, query, memory, w_in, b_in_row, w_kv, b_kv_row, wo,
-                       bo_row, training, seed, counter, lengths, mask, mask_bool, value)
+                       bo_row, training, seed, counter, lengths, mask, mask_bool, value, weights_out_in=True)
 
 
 def sor_positional_encoding[E: Exec](
