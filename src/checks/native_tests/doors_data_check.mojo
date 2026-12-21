@@ -35,7 +35,7 @@ from core.member_abi import (
 from core.member_convert import member_narrows, member_fits, member_convert
 from core.member_labels import member_labels_encode, member_labels_decode_rows
 from core.member_present import member_present_label_dtype
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_STEPS_RANK4_BASE  # audit doors-data J
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN  # audit doors-data J
 from core.member_result import member_result_array  # audit doors-data J: D2's rank-4 rule
 from core.member_host_door import _write_back  # audit doors-data J: P9's copy=False write-back
 
@@ -196,6 +196,22 @@ def test_result_rank4_square() raises:
     var scalar = MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_F32)
     scalar.steps = -2
     require(member_result_array(String("ll"), scalar, -2).rank == 0, "steps -2: a scalar as before")
+    # task T10 (2026-12-22): MEMBER_STEPS_RANK4_BASE - (T + a SPAN) is (rows, T, a, cols / (T a)), KalmanFilter's
+    # (n_filters, T, n, m) gains: 2 filters x 3 steps of 2 x 2 is (2, 3, 2, 2) again; 12 columns read as 3 steps of
+    # 4 x 1 blocks is (2, 3, 4, 1); 3 steps of 3-row blocks is refused in words (4 words per step are not 3 rows)
+    var gain = MemberMatrix(Int(words.unsafe_ptr()), 2, 12, MEMBER_F32)
+    gain.steps = MEMBER_STEPS_RANK4_BASE - (3 + 4 * MEMBER_STEPS_RANK4_SPAN)
+    var g4 = member_result_array(String("kalman_gain"), gain, -2)
+    require(g4.rank == 4 and len(g4.shape) == 4, "non-square rank 4")
+    require(g4.shape[0] == 2 and g4.shape[1] == 3 and g4.shape[2] == 4 and g4.shape[3] == 1, "(2, 3, 4, 1)")
+    var bad = MemberMatrix(Int(words.unsafe_ptr()), 2, 12, MEMBER_F32)
+    bad.steps = MEMBER_STEPS_RANK4_BASE - (3 + 3 * MEMBER_STEPS_RANK4_SPAN)
+    var refused3 = String("")
+    try:
+        _ = member_result_array(String("kalman_gain"), bad, -2)
+    except e:
+        refused3 = String(e)
+    require(refused3.find("says rank 4") >= 0, "4 words per step are not 3 rows: " + refused3)
     _ = words
 
 
