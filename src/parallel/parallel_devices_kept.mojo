@@ -266,7 +266,11 @@ def devices_neighbors_call(entry: MemberStatePtr, handle: Int, operation: Int, m
     if not call.x.given():
         # X=None: the fitted rows leave themselves out (scikit-learn's kneighbors() / radius_neighbors()), which no
         # row block of an explicit X does; ParallelQueries answered the fitted rows with themselves in, a different
-        # answer from the estimator's own
+        # answer from the estimator's own. WHY refused, not run (audit w540-p4a, item 6): the leave-itself-out rule
+        # (query k + 1, drop the row itself, or the first column when a duplicate hides it) is the member's own X=None
+        # body, which takes the WHOLE fitted set; a block of fitted rows would need that rule again here with its global
+        # row offset (a second copy of the body: AGENTS.md "One body per operation"), and running the member's body on
+        # the root alone would ignore the devices named (lane w520-d2a item 4: never silently on one device)
         raise _several(name, "kneighbors or radius_neighbors with X=None (each fitted row leaving itself out)")
     var width = _width(entry, "rows_per_shard", DEVICES_NEIGHBORS_ROWS)
     var ref_width = devices_int_value(entry, "reference_rows_per_shard", 0)

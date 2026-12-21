@@ -27432,8 +27432,9 @@ each marker now live. Nothing here was deleted or rewritten.
 - What a user loses, in words: the holders' diagnostic attributes (`last_shards_`, DistributedIVFIndex's
   `n_candidates_`, `_index_sha256` and its copies of the index's words); the placement of every multi-device call is the
   library's `device_plan_log`. `kneighbors()` / `radius_neighbors()` with `X=None` over several devices is refused in
-  words (each fitted row leaving itself out cannot be split into row blocks; ParallelQueries answered the fitted rows
-  WITH themselves, another answer than the estimator's own).
+  words (each fitted row leaving itself out is the member's X=None body over the whole fitted set; a row block would
+  need a second copy of that rule; ParallelQueries answered the fitted rows WITH themselves, another answer than the
+  estimator's own).
 - Saved files: none of the five classes could be saved (a holder was no model; ParallelCausalLM saved as the CausalLM it
   was). A saved forest, neighbors estimator, KernelDensity or IVFIndex loads as itself with the settings it was saved
   with, `devices` among them (resolved once when the loaded state is minted: core/member_devices.mojo).
