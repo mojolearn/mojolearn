@@ -294,6 +294,19 @@
      "estimator": "ArcsinhTransformer", "construct": {"cofactor": 150.0}, "fixture": "shared",
      "call": {"method": "transform"}},
 
+    {"lane": "identity.x-prep-function-transformer", "profile": "identity",
+     "note": "lane w550-a1: FunctionTransformer(func='log1p', inverse_func='expm1') and its transform of the counts fixture (whole numbers 0 to 5): the named-function stage (x_prep/sc_prep.mojo THE NAMED FUNCTIONS) over special.log1p's float32 body. Expected values worked by hand: log1p(k) = ln(k + 1) for k = 0 .. 5 (0, ln 2 = 0.693147181, ln 3 = 1.098612289, ln 4 = 1.386294361, ln 5 = 1.609437912, ln 6 = 1.791759469), within a float32 rounding (1e-6); the fit's check_inverse round trip runs on every row (12 // 100 = 0, step 1).",
+     "expect": {"values": [0.0, 0.0, 0.6931471805599453, 0.6931471805599453, 0.0, 0.0, 0.0, 0.6931471805599453, 0.0, 1.0986122886681098, 0.6931471805599453, 0.6931471805599453, 0.6931471805599453, 1.0986122886681098, 0.0, 0.0, 0.6931471805599453, 1.0986122886681098, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.6094379124341003, 1.3862943611198906, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.3862943611198906, 1.791759469228055, 1.6094379124341003, 1.6094379124341003, 1.6094379124341003, 1.791759469228055, 1.3862943611198906, 1.3862943611198906, 1.6094379124341003, 1.791759469228055], "atol": 1e-6},
+     "estimator": "FunctionTransformer", "construct": {"func": "log1p", "inverse_func": "expm1"}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-function-transformer-inverse", "profile": "identity",
+     "note": "lane w550-a1: FunctionTransformer(func='log1p', inverse_func='expm1').inverse_transform of [[0, 1], [2, 0.5]] after a fit on the same rows: inverse_func's stage (special.expm1's float32 element: the float64 body rounded once). Expected values worked by hand: expm1(x) = e^x - 1: 0, e - 1 = 1.718281828, e^2 - 1 = 6.389056099, e^0.5 - 1 = 0.648721271, within a float32 rounding (1e-6 relative to 6.39: 1e-6 absolute holds for these magnitudes).",
+     "expect": {"values": [0.0, 1.718281828459045, 6.38905609893065, 0.6487212707001282], "atol": 1e-6},
+     "estimator": "FunctionTransformer", "construct": {"func": "log1p", "inverse_func": "expm1"}, "fit": false,
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 2.0, 0.5]}]},
+               {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 2.0, 0.5]}], "digest": true}]},
+
     {"lane": "identity.x-prep-clipped-standard-scaler", "old_case": "prep.py:x-prep-clipped-standard-scaler", "profile": "identity",
      "note": "ClippedStandardScaler(max_value=2.5) and its clipped transform of the counts fixture.",
      "estimator": "ClippedStandardScaler", "construct": {"max_value": 2.5}, "fixture": "counts",
