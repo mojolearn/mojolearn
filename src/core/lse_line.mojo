@@ -24,7 +24,8 @@ only order). The maximum is the serial `>` scan from element 0: the first maximu
 later NaN never replaces (`lse_line_max`); its parallel form is 32 slot partials (`lse_slot_max`: slot j scans
 elements j, j + 32, ... with `lse_lane_takes`) combined with `lse_best_takes`, a total order on positions, so any tree
 of those choices returns the serial scan's element. Every sum is 32 slots: slot j adds the terms of elements
-j, j + 32, j + 64, ... ascending from +0.0 (`lse_slot_sum`), then `tree32`. The host column, the 32-lane device cell
+j, j + 32, j + 64, ... ascending from +0.0 (`lse_slot_sum`), then `tree32` (the serial forms leave out its +0.0 operands, which
+changes no word: `lse_tree`). The host column, the 32-lane device cell
 (one lane per slot) and the public function's slot kernels (one thread per slot) all compute exactly these slots and
 this tree, so every vendor and the CPU column give the same words. Bits change against the serial ascending sum that
 core/row_cells.mojo `softmax_row_from_max_f32`, the GMM E-step, the CTC pairwise fold and x_neighbors' rows used before
@@ -36,7 +37,10 @@ nothing even when it is infinite or NaN (SciPy's rule: its value is taken as -in
 sum_k b_k exp(x_k - m) may be negative or zero: the result is m + log(|total|) with the sign of total (+1, 0 with
 result -inf, -1; NaN for a NaN total). AN INFINITE MAXIMUM (`lse_settle_*`): the line's first NaN when it holds one
 (sign NaN); m = -inf: -inf, sign 0; m = +inf: +inf with the sign of the weights at the +inf elements (+1 without
-weights), NaN when they have both signs (+inf - inf). The Session's rule since 2026-11-25, extended to weights.
+weights), NaN when they have both signs (+inf - inf). The Session's rule since 2026-11-25, extended to weights. A
+WEIGHTED line whose result is infinite is NaN when the plain sum sum_k b_k exp(x_k) holds a NaN product (a weight of 0
+at +inf or NaN, an infinite weight at -inf, a NaN weight: `lse_settle_products`), as SciPy, which falls back to that
+plain sum wherever its shifted result is not finite. The sign of an unweighted line is +1, 0 for -inf, NaN for NaN.
 
 SOFTMAX: y_k = exp(x_k - m) / total, each exponential once (parked in y, read back for the division). LOG-SOFTMAX:
 y_k = (x_k - m) - log(total). The shift m is the caller's: the tape and the estimators pass the line's maximum; SciPy's
@@ -54,7 +58,7 @@ second binary that compiles this file holds nothing.
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul
-from sequence.fold32 import FOLD_L, tree32
+from sequence.fold32 import FOLD_L
 
 #: The slots of every sum and of the parallel maximum: the fold32 slots (a device cell's lanes, the public function's
 #: threads per line).
@@ -245,14 +249,66 @@ def lse_slot_park_sum[xo: MutOrigin, yo: MutOrigin, //](
 
 
 @always_inline
+def lse_tree(mut s: Array[Float32, LSE_SLOTS], live: Int) -> Float32:
+    """`tree32` of slots of which the first `live` hold sums and the others would hold +0.0, without adding those
+    +0.0 operands (audit lane w530-t5a, 2026-12-20). Level h (16, 8, 4, 2, 1) adds s[l + h] into s[l] only where slot
+    l + h is live; where it is not, tree32 adds +0.0, which returns s[l] itself for every word but -0.0. A slot sum
+    starts at +0.0 and adds terms, so it is -0.0 only on a weighted line whose slot rounds to a negative zero, and there
+    the line's result is the same either way (a total of 0.0 or -0.0 is -inf, sign 0; `lse_signed`). So the result is
+    tree32's word, the device cells' and the slot kernels' (which add every one of the 32 slots), and a line of n <= 32
+    elements pays n - 1 adds (was 31) and fills nothing. live <= 0 (an empty line) is +0.0."""
+    if live <= 0:
+        return Float32(0.0)
+    var have = min(live, LSE_SLOTS)
+    comptime for e in range(5):
+        comptime off = LSE_SLOTS >> (e + 1)
+        if have > off:
+            for l in range(have - off):  # small-loop(the live pairs of one tree level: at most 16)
+                s[l] = ftz(s[l] + s[l + off])
+            have = off
+    return s[0]
+
+
+@always_inline
 def lse_line_sum[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
     x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, m: Float32,
 ) -> Float32:
-    """sum_k (b_k) exp(x_k - m) over the line, in the fold32 order (32 slots, then `tree32`)."""
-    var s = Array[Float32, LSE_SLOTS](fill=Float32(0.0))
-    for j in range(min(LSE_SLOTS, n)):
-        s[j] = lse_slot_sum[WEIGHTED](x, b, base, stride, n, m, j)
-    return tree32(s)
+    """sum_k (b_k) exp(x_k - m) over the line, in the fold32 order (slot j adds the terms of elements j, j + 32, ...
+    ascending from +0.0, then the tree). The line is read in element order, 32 at a time, each element into its slot,
+    so each slot adds exactly `lse_slot_sum`'s terms in its order; only the live slots are set (`lse_tree`)."""
+    var s = Array[Float32, LSE_SLOTS](uninitialized=True)
+    var live = min(LSE_SLOTS, n)
+    for j in range(live):  # small-loop(the line's live slots: at most 32)
+        s[j] = Float32(0.0)
+    var k0 = 0
+    while k0 < n:
+        for j in range(min(LSE_SLOTS, n - k0)):
+            var k = k0 + j
+            if lse_has_term[WEIGHTED](b, base, stride, k):
+                s[j] = ftz(s[j] + lse_term[WEIGHTED](x, b, base, stride, k, m))
+        k0 += LSE_SLOTS
+    return lse_tree(s, live)
+
+
+@always_inline
+def lse_line_park_sum[xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32,
+) -> Float32:
+    """`lse_line_sum` (no weights) that also parks each exponential in y at its element's position (softmax: each
+    exponential once). y may be x (element k is read before it is written); otherwise the lines must not overlap."""
+    var s = Array[Float32, LSE_SLOTS](uninitialized=True)
+    var live = min(LSE_SLOTS, n)
+    for j in range(live):  # small-loop(the line's live slots: at most 32)
+        s[j] = Float32(0.0)
+    var k0 = 0
+    while k0 < n:
+        for j in range(min(LSE_SLOTS, n - k0)):
+            var k = k0 + j
+            var e = lse_exp(lse_load(x, base, stride, k), m)
+            s[j] = ftz(s[j] + e)
+            y.unsafe_store(base + k * stride, e)
+        k0 += LSE_SLOTS
+    return lse_tree(s, live)
 
 
 @always_inline
@@ -350,17 +406,54 @@ def lse_line_from_max[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
     x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, m: Float32,
 ) -> Tuple[Float32, Float32]:
     """`lse_line` after its maximum: for a caller that keeps the line's maximum m (the GMM E-step stores it), n >= 1."""
+    var r: Tuple[Float32, Float32]
     if lse_is_infinite(m):
         var first = lse_settle_nan[WEIGHTED](x, b, base, stride, n)
         var signs = 0
         for j in range(min(LSE_SLOTS, n)):
             signs |= Int(lse_slot_settle[WEIGHTED](x, b, base, stride, n, j)[1])
         var word = lse_load(x, base, stride, first) if first >= 0 else Float32(0.0)
-        return lse_settle_value(m, word, first >= 0, signs)
-    var total = lse_line_sum[WEIGHTED](x, b, base, stride, n, m)
+        r = lse_settle_value(m, word, first >= 0, signs)
+    else:
+        r = lse_signed(m, lse_line_sum[WEIGHTED](x, b, base, stride, n, m))
     comptime if WEIGHTED:
-        return lse_signed(m, total)
-    return (lse_finish(m, total), Float32(1.0))
+        return lse_settle_products[WEIGHTED](r[0], r[1], x, b, base, stride, n)
+    return r
+
+
+@always_inline
+def lse_nan_products[xo: MutOrigin, bo: MutOrigin, //](
+    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int,
+) -> Bool:
+    """Does the plain weighted sum sum_k b_k exp(x_k) hold a NaN product: a NaN weight, a weight of 0 at +inf or NaN
+    (0 * inf), or an infinite weight at -inf (inf * 0)? Serial over the line; read only for a line whose result is
+    infinite (`lse_settle_products`), never on a line with a finite result."""
+    for k in range(n):
+        var w = ftz(b.unsafe_load(base + k * stride))
+        var v = lse_load(x, base, stride, k)
+        if w != w:
+            return True
+        if w == Float32(0.0) and (v != v or v == lse_pos_inf()):
+            return True
+        if lse_is_infinite(w) and v == lse_neg_inf():
+            return True
+    return False
+
+
+@always_inline
+def lse_settle_products[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    value: Float32, sign: Float32, x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int,
+    n: Int,
+) -> Tuple[Float32, Float32]:
+    """SciPy's rule where a weighted line's result is not finite: scipy.special.logsumexp then returns
+    log(sum(b * exp(a))) over every element, so a NaN product there (`lse_nan_products`: a zero weight at +inf or NaN,
+    an infinite weight at -inf, a NaN weight) makes the result NaN, sign NaN, even where the shifted sum skipped that
+    element. A finite result, or a NaN one, is returned as it is; without weights there is no such product."""
+    comptime if WEIGHTED:
+        if value == value and lse_is_infinite(value) and lse_nan_products(x, b, base, stride, n):
+            var q = bitcast[DType.float32](UInt32(0x7FC00000))
+            return (q, q)
+    return (value, sign)
 
 
 @always_inline
@@ -370,10 +463,7 @@ def lse_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
     """y_k = exp(x_k - m) / sum_k exp(x_k - m) along the line, m the caller's shift (the line's maximum): each
     exponential once, parked in y and read back for the division; the sum in the fold32 order. y may be x; otherwise
     the lines must not overlap."""
-    var s = Array[Float32, LSE_SLOTS](fill=Float32(0.0))
-    for j in range(min(LSE_SLOTS, n)):
-        s[j] = lse_slot_park_sum(x, y, base, stride, n, ftz(m), j)
-    var total = tree32(s)
+    var total = lse_line_park_sum(x, y, base, stride, n, ftz(m))
     for k in range(n):
         y.unsafe_store(base + k * stride, lse_div(lse_load(y, base, stride, k), total))
 
