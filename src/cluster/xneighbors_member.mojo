@@ -439,6 +439,10 @@ comptime OC_BLOCK_COEF = MEMBER_BLOCK_FAMILY + 42
 #: w520-s2 (scikit-learn's shape_fit_; by name only): int64 1 x 2 [n_samples, n_features] of the fit's X (the slot's
 #: rows and features); a state with no fitted rows (an imported query state) refuses it in AttributeError's words.
 comptime OC_BLOCK_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 43
+#: lane w530-t11 (task T11; scikit-learn's fit_status_; by name only, export only): float64 1 x 1, 1 when the solve
+#: ran to its iteration cap (`oc_iterations` reached `oc_cap`: scikit-learn's "Solver terminated early"), else 0; made
+#: at the read into word 4 of `oc_scalars` from the words a fit and a model file both hold. 48: after LOF's 47.
+comptime OC_BLOCK_FIT_STATUS = MEMBER_BLOCK_FAMILY + 48
 #: w520-s2 (scikit-learn's LocalOutlierFactor.effective_metric_params_; by name only): float64 0 x 0, the empty dict
 comptime LOF_BLOCK_METRIC_PARAMS = MEMBER_BLOCK_FAMILY + 44
 #: w520-s2 (scikit-learn's KNeighborsMixin on LocalOutlierFactor): the family query codes of kneighbors (two outputs,
@@ -844,7 +848,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_support = List[Int32]()
         self.oc_vectors = List[Float32]()
         self.oc_dual = List[Float32]()
-        self.oc_scalars = List[Float64](length=4, fill=0.0)
+        self.oc_scalars = List[Float64](length=5, fill=0.0)  # word 4: fit_status_ (OC_BLOCK_FIT_STATUS, lane w530-t11)
         self.oc_coef = List[Float32]()
         self.oc_shape = List[Int64](length=2, fill=Int64(0))
         self.lof_csr_starts = List[Int32]()
@@ -2243,6 +2247,10 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].oc_shape[0] = Int64(slot[].rows)
         slot[].oc_shape[1] = Int64(slot[].features)
         call[].dst = MemberMatrix(Int(slot[].oc_shape.unsafe_ptr()), 1, 2, MEMBER_I64)
+    elif block == OC_BLOCK_FIT_STATUS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # lane w530-t11: fit_status_, 1 when the solve stopped at its iteration cap
+        slot[].oc_scalars[4] = 1.0 if (slot[].oc_cap > 0 and slot[].oc_iterations >= slot[].oc_cap) else 0.0
+        call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()) + 32, 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
     call[].block = block
