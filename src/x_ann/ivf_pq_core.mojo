@@ -40,10 +40,10 @@ THE FIXED-ORDER DESIGN vs cuVS's NONDETERMINISM
 
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul_add, identical_div
-from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 #: The batched codebook loop (`x_ann/pq_kmeans_device.mojo`) and its host
 #: twin (`x_ann/host/ivf_pq_host.mojo::_codebooks_host_batched`): threads per
