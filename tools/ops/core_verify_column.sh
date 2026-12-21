@@ -201,7 +201,7 @@ run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE 
 }
 # ---- THE COLUMN IN PARTS (lane verify-parts, 2026-12-09; Andrew: "untangle verify ... so we can do it in parts")
 # The core verify of this column runs ONE PROCESS PER UNIT (`verify --units <unit>`: the lanes of that unit's table,
-# core/verify_table_<unit>.mojo; the units are core/verify_table.mojo VERIFY_TABLE_UNITS, every lane in exactly one),
+# verify_table_<unit>.rows; the units are the verify index's tables, every lane in exactly one: tools/ops/verify_data.py),
 # side by side, so a crash, a hang or a slow lane fails ITS unit and the others finish, and a fix in one family is
 # re-verified with `--units <its unit>` in minutes. Each unit leaves OUT/units/<unit>/ (core-verify.json, its log, rc,
 # seconds, time.txt); tools/ops/core_verify_merge.py writes the column's one core-verify.json and core-verify.log from
@@ -221,9 +221,10 @@ run_verify() {  # run_verify <step> <log> <verify args...>: as run, through THE 
 # directory says `reused`; the merge and the admission read its cells with the others. Anything unknown runs.
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
-units_all=$(sed -n 's/^comptime VERIFY_TABLE_UNITS: StaticString = "\(.*\)"$/\1/p' "$SRC/core/verify_table.mojo" \
-            | sed 's/\\n/ /g')
-[ -n "$units_all" ] || { echo "core_verify_column: core/verify_table.mojo names no units (run tools/ops/gen_verify_table.py)" >&2; exit 2; }
+# lane w591: the units and their lane counts from the verify's data files (tools/ops/verify_data.py: the index beside
+# the packaged models, python_capi/mojolearn_capi/models/verify_index.rows), read once here
+units_all=$("$PY" "$ROOT/tools/ops/verify_data.py" units | tr '\n' ' ' | sed 's/ *$//')
+[ -n "$units_all" ] || { echo "core_verify_column: the verify index names no units (run tools/ops/gen_verify_table.py)" >&2; exit 2; }
 if [ -n "$units_asked" ]; then
     units_run=""
     for u in $(echo "$units_asked" | tr ',' ' '); do
@@ -233,7 +234,7 @@ if [ -n "$units_asked" ]; then
 else
     units_run=$units_all
 fi
-lanes_of() { sed -n "s/^comptime VERIFY_$(echo "$1" | tr 'a-z' 'A-Z')_LANE_COUNT = \([0-9]*\)$/\1/p" "$SRC/core/verify_table_$1.mojo" 2>/dev/null; }
+lanes_of() { "$PY" "$ROOT/tools/ops/verify_data.py" lanes "$1" 2>/dev/null; }
 est_kb() { local kb; kb=$(awk -F"\t" -v u="$1" '$1 == u && $2 ~ /^[0-9]+$/ {print $2}' "$unit_mem_tsv" 2>/dev/null | tail -n 1)
            [ -n "$kb" ] && echo "$kb" || echo "$UNMEASURED_KB"; }
 est_s() { awk -F'\t' -v u="$1" '$1 == u && $3 ~ /^[0-9]+$/ {print $3}' "$unit_mem_tsv" 2>/dev/null | tail -n 1; }
