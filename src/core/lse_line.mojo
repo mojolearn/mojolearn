@@ -476,6 +476,27 @@ def lse_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
 
 
 @always_inline
+def lse_softmax_keys_ascending[xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32,
+):
+    """`lse_softmax_from_max` with the sum serial ascending from +0.0 instead of the fold32 order: the same terms
+    (`lse_exp`) and division (`lse_div`), only the order of the adds differs. THE ONE KEPT DEPARTURE (AGENTS.md "One
+    body per operation", the exception for a different order): the specialized Transformer's attention denominator
+    folds the keys ascending (transformer/impl/llama/fused_attention.mojo), and an imported graph's
+    `_transformer_softmax` (autograd/transformer_primitives_ops.mojo OP_TFP_SOFTMAX) must give its words, which
+    checks/native_tests/transformer_ops_program.mojo checks word for word, together with the fold32 softmax differing.
+    y may be x (element k is read before it is written)."""
+    var mf = ftz(m)
+    var total = Float32(0.0)
+    for k in range(n):
+        var e = lse_exp(lse_load(x, base, stride, k), mf)
+        total = ftz(total + e)
+        y.unsafe_store(base + k * stride, e)
+    for k in range(n):
+        y.unsafe_store(base + k * stride, lse_div(lse_load(y, base, stride, k), total))
+
+
+@always_inline
 def lse_log_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
     x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32,
 ):
