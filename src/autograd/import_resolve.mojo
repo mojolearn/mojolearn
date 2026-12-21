@@ -1949,8 +1949,6 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_same(c, n)
     if op == "GatherND":
         return _r_gather_nd(c, g, n)
-    if op == "GatherElements":
-        return _r_gather_elements(c, g, n)  # lane w527
     if op == "MatMul":
         return _r_matmul(c, n)
     if op == "Gemm":
@@ -2024,6 +2022,9 @@ def _rule(mut c: RCtx, g: OnnxGraph, n: GNode, op: String, mut found: Bool) rais
         return _r_scatter_nd(c, g, n)
     if op == "NonMaxSuppression":
         return _r_nms(c, g, n)
+    # lane w527 (audit w527a: after every older rule, so no other op pays its test)
+    if op == "GatherElements":
+        return _r_gather_elements(c, g, n)
     found = False
     return List[ROut]()
 
