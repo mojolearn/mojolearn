@@ -1,0 +1,74 @@
+{
+  "module": "linear_model",
+  "source": "lane w550-a4 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A4): scikit-learn 1.9.1 sklearn/linear_model/_omp.py orthogonal_mp(X, y, *, n_nonzero_coefs=None, tol=None, precompute=False, copy_X=True, return_path=False, return_n_iter=False) and orthogonal_mp_gram(Gram, Xy, *, n_nonzero_coefs=None, tol=None, norms_squared=None, copy_Gram=True, copy_Xy=True, return_path=False, return_n_iter=False), their validate_params constraints and the checks of _gram_omp's callers. The entry x_linear/linext_fn_entry.mojo (table mojolearn.linear_model.omp.v1, routed by x_linear/function_rows_linext.mojo); its drivers are OrthogonalMatchingPursuit's (x_linear/linext_run.mojo omp_fit_on, omp_gram_on) over the one pursuit x_decomp/cells.mojo omp_row_path.",
+  "note": "lane w550-a4: a file of its own in module linear_model (lane w550-a3 writes the module's other functions in functions/linear_model.json the same day; two files, no shared lines). NECESSARY BESIDE OrthogonalMatchingPursuit (AGENTS.md 'No duplicates': scikit-learn has the class and both functions; orthogonal_mp_gram takes a Gram the class never sees); ONE BODY (the class's drivers).",
+  "functions": [
+    {
+      "name": "orthogonal_mp",
+      "doc": "Orthogonal matching pursuit of each column of y on the columns of X (scikit-learn's orthogonal_mp): at most n_nonzero_coefs features per target, or the fewest whose residual's squared norm is at most tol, chosen greedily and refitted by least squares after each. The pursuit works on the Gram matrix X'X in float32 with every sum in a fixed order. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.",
+      "signature": ["X", "y", "*", "n_nonzero_coefs", "tol", "precompute", "copy_X", "return_path", "return_n_iter", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linear_model.omp.v1", "operation": 0, "host": "x_linear/linext_fn_entry.mojo linext_fn_entry_v1", "device": "x_linear/linext_fn_entry.mojo linext_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "f": {"int": 1}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,f]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn: X must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: X has a non-numeric dtype", "finite_text": "ValueError: Input X contains NaN or infinity.", "doc": "The input data, (n_samples, n_features)."},
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 2}, "extents_pack": {"int": 3}, "dtype_text": "TypeError: mojolearn: y has a non-numeric dtype", "finite_text": "ValueError: Input y contains NaN or infinity.", "doc": "The targets, (n_samples,) or (n_samples, n_targets)."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "n_nonzero_coefs", "type": "number", "default": null, "none": 0, "none_flag_word": 13, "truncate": true, "text_read": "int", "pack": {"int": 12},
+         "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_nonzero_coefs' parameter of orthogonal_mp must be an int in the range [1, inf) or None. Got {repr} instead."},
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given."},
+        {"name": "tol", "type": "number", "default": null, "none": 0, "none_flag_word": 14, "text_read": "float", "pack": {"float": 0},
+         "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of orthogonal_mp must be a float in the range [0.0, inf) or None. Got {repr} instead."},
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The largest squared norm of the residual; when given, features are added until it is reached (at most every feature)."},
+        {"name": "precompute", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|str", "doc": "Accepted for scikit-learn compatibility: the pursuit always works on the Gram matrix X'X (precompute=True), which gives the same solution."},
+        {"name": "copy_X", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility: X is never modified."},
+        {"name": "return_path", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took)."},
+        {"name": "return_n_iter", "type": "truthy", "default": false, "pack": {"int": 16}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Also return the number of features each target's solution uses."}
+      ],
+      "outputs": [
+        {"name": "coef", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (n_features,) or (n_features, n_targets); with return_path (n_features, n_targets, steps), every extent of 1 removed (numpy's squeeze)."},
+        {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of active features of each target: an int for one target (with return_n_iter=True only)."}
+      ],
+      "conformance": {"refusal": {"param": "tol", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'tol' parameter of orthogonal_mp must be a float in the range [0.0, inf) or None. Got -1.0 instead."},
+        "verify": {"note": "lane w550-a4: X = [[1, 0], [0, 1], [1, 1]], y = [1, 2, 3], n_nonzero_coefs 1: the Gram [[2, 1], [1, 2]] and X'y [4, 5] pick feature 1 with coefficient 5 / 2 (coef [0, 2.5])", "values": [{"key": "n_nonzero_coefs", "kind": "int", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 1, "shape": [3], "data": [1.0, 2.0, 3.0]}]}}
+    },
+    {
+      "name": "orthogonal_mp_gram",
+      "doc": "Orthogonal matching pursuit from a precomputed Gram matrix and X'y (scikit-learn's orthogonal_mp_gram): the same pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns coef, shape (n_features,) or (n_features, n_targets) (with return_path, each step's coefficients on a last axis), and n_iter with return_n_iter.",
+      "signature": ["Gram", "Xy", "*", "n_nonzero_coefs", "tol", "norms_squared", "copy_Gram", "copy_Xy", "return_path", "return_n_iter", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linear_model.omp.v1", "operation": 1, "host": "x_linear/linext_fn_entry.mojo linext_fn_entry_v1", "device": "x_linear/linext_fn_entry.mojo linext_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 24, "floats": 2},
+      "entry_result": true,
+      "dims": {"k": {"int": 0}, "k2": {"int": 1}, "t": {"int": 11}},
+      "arrays": [
+        {"name": "Gram", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k,k2]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn: Gram must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: Gram has a non-numeric dtype", "finite_text": "ValueError: Input Gram contains NaN or infinity.", "doc": "The Gram matrix X'X, (n_features, n_features)."},
+        {"name": "Xy", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 2}, "extents_pack": {"int": 3}, "dtype_text": "TypeError: mojolearn: Xy has a non-numeric dtype", "finite_text": "ValueError: Input Xy contains NaN or infinity.", "doc": "X'y, (n_features,) or (n_features, n_targets)."},
+        {"name": "norms_squared", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[t]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn: norms_squared must be 1-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: norms_squared has a non-numeric dtype", "finite_text": "ValueError: Input norms_squared contains NaN or infinity.", "doc": "The squared norm of each target's y, (n_targets,); needed with tol."}
+      ],
+      "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "n_nonzero_coefs", "type": "number", "default": null, "none": 0, "none_flag_word": 13, "truncate": true, "text_read": "int", "pack": {"int": 12},
+         "min": {"value": 0, "inclusive": false, "text": "InvalidParameterError: The 'n_nonzero_coefs' parameter of orthogonal_mp_gram must be an int in the range (0, inf) or None. Got {repr} instead."},
+         "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The most nonzero coefficients per target; None (with tol None) is 10% of the features, at least one. Not read when tol is given."},
+        {"name": "tol", "type": "number", "default": null, "none": 0, "none_flag_word": 14, "text_read": "float", "pack": {"float": 0},
+         "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of orthogonal_mp_gram must be a float in the range [0.0, inf) or None. Got {repr} instead."},
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The largest squared norm of the residual (tracked from norms_squared, which it then needs)."},
+        {"name": "copy_Gram", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility: Gram is never modified."},
+        {"name": "copy_Xy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn compatibility: Xy is never modified."},
+        {"name": "return_path", "type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Return every step's coefficients on a last axis (as many steps as the shortest target's pursuit took)."},
+        {"name": "return_n_iter", "type": "truthy", "default": false, "pack": {"int": 16}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Also return the number of features each target's solution uses."}
+      ],
+      "outputs": [
+        {"name": "coef", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (n_features,) or (n_features, n_targets); with return_path (n_features, n_targets, steps), every extent of 1 removed (numpy's squeeze)."},
+        {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of active features of each target: an int for one target (with return_n_iter=True only)."}
+      ],
+      "conformance": {"refusal": {"param": "tol", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'tol' parameter of orthogonal_mp_gram must be a float in the range [0.0, inf) or None. Got -1.0 instead."},
+        "verify": {"note": "lane w550-a4: Gram [[2, 1], [1, 2]], Xy [4, 5], tol 2 with norms_squared [14]: after feature 1 (coefficient 2.5) the residual's squared norm is 14 - 12.5 = 1.5 <= 2, so the pursuit stops (coef [0, 2.5])", "values": [{"key": "tol", "kind": "float", "number": 2.0}], "arrays": [{"key": "Gram", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 1.0, 2.0]}, {"key": "Xy", "dtype": "F32", "rows": 2, "cols": 1, "shape": [2], "data": [4.0, 5.0]}, {"key": "norms_squared", "dtype": "F32", "rows": 1, "cols": 1, "shape": [1], "data": [14.0]}]}}
+    }
+  ]
+}
