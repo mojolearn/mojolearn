@@ -58,7 +58,8 @@ def evidence(column, outcome="MATCHED", exit_code=0, version=VERSION, vendor=Non
     cells = [dict(kind=1, lane=lane, outcome=outcome, digest="%064x" % i, reference="" if outcome == "OWED"
                   else "%064x" % i, ns=10 + i) for i, lane in enumerate(LANES)]
     return {"format": CC.EVIDENCE_FORMAT,
-            "provenance": dict(version=version, numeric_mode="identical", device_code=1 if column == "cpu" else 3,
+            "provenance": dict(version=version, numeric_mode="identical",
+                               device_code=1 if CC.RT.is_cpu_column(column) else 3,
                                vendor=vendor or CC.COLUMNS[column][3], schema_hash=7),
             "selection": selection, "cells": cells, "counts": {outcome.lower(): len(cells)}, "verdict": "x",
             "exit": exit_code}
@@ -120,6 +121,25 @@ def test_the_ledger_passes_when_every_column_and_the_admission_pass(tmp_path):
     rows = CC.ledger(VERSION, reports, admit, required=tuple(CC.COLUMNS))
     assert sorted(rows) == ["core-verify/admit"] + ["core-verify/" + c for c in sorted(CC.COLUMNS)]
     assert CC.ready(rows) == (True, [])
+
+
+def test_the_arm_cpu_column_is_a_cpu_column_checked_against_the_same_digests(tmp_path):
+    """(lane w525; AGENTS.md "Two CPU architectures at the release") the Arm CPU column's document is of the host library
+    (vendor cpu): its ledger row passes; a document of a GPU column under its word is blocked; and a lane whose Arm
+    digest is not the x86 one is NOT ADMITTED, named, never taken as a reference."""
+    arm = "cpu-arm64-macos"
+    assert CC.COLUMNS[arm][1:] == ("host", "mojolearn_core", "cpu")
+    row = CC.evidence_row(arm, put(tmp_path / "a.json", evidence(arm)), VERSION)
+    assert row["status"] == "passed" and row["column"] == arm
+    gpu = dict(evidence(arm), provenance=dict(evidence(arm)["provenance"], device_code=3))
+    assert CC.evidence_row(arm, put(tmp_path / "g.json", gpu), VERSION)["status"] == "blocked-provenance"
+    with pytest.raises(A.Refused):
+        A.admit(VERSION, {"cpu": str(put(tmp_path / "c.json", evidence("cpu"))), arm: str(tmp_path / "g.json")})
+    moved = evidence(arm)
+    moved["cells"][0] = dict(moved["cells"][0], digest="f" * 64, outcome="DIFFERS")
+    doc = A.admit(VERSION, {"cpu": str(tmp_path / "c.json"), arm: str(put(tmp_path / "m.json", moved))})
+    assert doc["verdict"] == "NOT ADMITTED" and [d["lane"] for d in doc["disagree"]] == [LANES[0]]
+    assert sorted(doc["disagree"][0]["digests"]) == ["cpu", arm]
 
 
 def test_release_py_column_names_map_to_the_admit_words(tmp_path):
