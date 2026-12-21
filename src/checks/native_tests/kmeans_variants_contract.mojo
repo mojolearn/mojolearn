@@ -71,7 +71,8 @@ struct Witness(KMeansVariantsBackend):
                 value.s.append(2147483651)
                 value.s.append(4294967293)
         elif which == ENTRY_BISECT:
-            var expected: List[Int] = [2, 3, 5, 7, 1, 11, 13, 0]
+            # the last word: store_history's FitHistory address (lane w530-t11b), 0 from the request's default
+            var expected: List[Int] = [2, 3, 5, 7, 1, 11, 13, 0, 0]
             words(ints, expected)
             require(len(floats) == 1 and floats[0] == 0.125, "bisect tolerance")
             var centers: List[Float32] = [11, 13]

@@ -1873,8 +1873,14 @@ def _bisect_fit(slot: _Slot, call: _Call) raises:
     _release_resident(slot, call)
     slot[].clear()
     var w = slot[].words.unsafe_ptr()
+    # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row per bisection
+    # (n_clusters - 1 rows) [the split's 2-means inertia, the bisected leaf's score, its rows]
+    var history = 0
+    if history_asked(call, _FIT_OPTION_HISTORY):
+        slot[].history.begin(3, max(k - 1, 1))
+        history = slot[].history.address()
     var request = BisectFitRequest(VariantsSpan(call[].x.data, rows * cols), weights, rows, cols, k,
-        Int(w[3]), w[2] == 0.0, Int(w[4]), Int(bitcast[DType.int64](w[6])), w[7] != 0.0, w[5])
+        Int(w[3]), w[2] == 0.0, Int(w[4]), Int(bitcast[DType.int64](w[6])), w[7] != 0.0, w[5], history)
     var result = VariantsResultSlot()
     _driver(call).bisect_fit(request, result)
     # The entry's result lists become the state's blocks (no copy).

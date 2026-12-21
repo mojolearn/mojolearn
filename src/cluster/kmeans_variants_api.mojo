@@ -107,7 +107,6 @@ struct MiniBatchPartialRequest(Copyable, Movable):
     var reassignment_ratio: Float64
 
 
-@fieldwise_init
 struct BisectFitRequest(Copyable, Movable):
     var source: VariantsSpan
     var weights: VariantsSpan
@@ -120,6 +119,25 @@ struct BisectFitRequest(Copyable, Movable):
     var seed: Int
     var largest_cluster: Bool
     var tolerance: Float64
+    # THE FIT HISTORY (lane w530-t11b, store_history): the member state's core FitHistory address, the entry's int
+    # word 8 (x_cluster/bisect.mojo `bisect_fit`: one row per bisection); 0 (every other caller) keeps none
+    var history: Int
+
+    def __init__(out self, source: VariantsSpan, weights: VariantsSpan, rows: Int, features: Int, clusters: Int,
+                 n_init: Int, random_init: Bool, max_iter: Int, seed: Int, largest_cluster: Bool,
+                 tolerance: Float64, history: Int = 0):
+        self.source = source
+        self.weights = weights
+        self.rows = rows
+        self.features = features
+        self.clusters = clusters
+        self.n_init = n_init
+        self.random_init = random_init
+        self.max_iter = max_iter
+        self.seed = seed
+        self.largest_cluster = largest_cluster
+        self.tolerance = tolerance
+        self.history = history
 
 
 @fieldwise_init
@@ -218,8 +236,8 @@ struct KMeansVariantsDriver(Copyable, Movable):
 
     def bisect_fit(self, r: BisectFitRequest, mut output: VariantsResultSlot) raises:
         var a: Array[Int, 3] = [r.source.address, r.weights.address, output.address()]
-        var p: Array[Int, 10] = [r.source.count, r.weights.count, r.rows, r.features,
-            r.clusters, r.n_init, Int(r.random_init), r.max_iter, r.seed, Int(r.largest_cluster)]
+        var p: Array[Int, 11] = [r.source.count, r.weights.count, r.rows, r.features,
+            r.clusters, r.n_init, Int(r.random_init), r.max_iter, r.seed, Int(r.largest_cluster), r.history]
         var f: Array[Float64, 1] = [r.tolerance]
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_BISECT_FIT, a, p, f)
         _ = output
