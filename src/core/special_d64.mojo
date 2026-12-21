@@ -20,6 +20,10 @@ every algorithm that needs one of these functions call THESE bodies:
                           series), the reflection formula below 0, +inf at the poles (SciPy's `gammaln`)
   sd_digamma              psi(x): the recurrence to x >= 10 and the asymptotic series to x^-14, the reflection
                           formula below 0; -inf at +0, NaN at the negative integers (SciPy's `psi`)
+  sd_zeta, sd_zeta_riemann, sd_polygamma
+                          the Hurwitz zeta zeta(x, q), the Riemann zeta zeta(x) and polygamma psi^(n)(x) = (-1)^(n+1)
+                          n! zeta(n + 1, x) (SciPy's `zeta` and `polygamma`; lane w530-t19): one Euler-Maclaurin
+                          body, `_zd_hurwitz_pos` (its own section below)
   (the regularized incomplete gamma and beta, their complements and inverses: core/tails_d64.mojo, the distribution
    tails' one body, lane w530-t2; it reads `dlgamma`, `sd_gammaln`, `sd_log1p_core` and `sd_ndtr` from here)
   sd_log1p, sd_expm1      Goldberg's log(1 + x) and Kahan's exp(x) - 1 (core/tails64.mojo `log1p64` / `expm1_64`);
@@ -36,7 +40,7 @@ for a float32 caller (core/tails_d64.mojo's `d_*_f32` use it). A NaN result is t
 
 WHICH ARE PUBLIC HERE (lane w530-t1a, 2026-12-20). The `special` functions of core/schema/functions/special.json are
 erf, erfc, ndtr, ndtri, gammaln, digamma / psi, expit, logit, log_expit, log1p, expm1, xlogy, xlog1py, entr, rel_entr,
-softplus and i0. The incomplete gamma and beta functions and their inverses (`special.gammainc`, `gammaincc`,
+softplus, i0, zeta and polygamma. The incomplete gamma and beta functions and their inverses (`special.gammainc`, `gammaincc`,
 `betainc`, `betaincinv` and the distribution tails) are core/tails_d64.mojo's one body (core/schema/functions/
 special_tails.json); no copy of them is kept here.
 
@@ -50,7 +54,8 @@ from std.memory import bitcast
 from checks.numerics import ftz
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfloor, dfrom_int, dfrom_f32, dto_f32, dcanon,
+    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
+    dcanon,
 )
 from core.d64_math import D64_PI, dlgamma, dsinpi, dcospi, dbessel_i0
 
