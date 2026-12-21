@@ -430,8 +430,12 @@ def ef_alphas_kernel(ws: FP, fp: FP, res: FP, d_in: Int32, n: Int32, f_n: Int32,
     var eps = ld(fp, 0)
     var l1r = ld(fp, 2 + l)
     var qmax = Float32(0)
-    for j in range(tid, d, EF_TPB):
-        qmax = fmax(qmax, ecv_corr_term(ld(ws, q + j), positive != 0))
+    if positive != 0:  # (audit w550-a3a) chosen once per thread, outside the feature loop
+        for j in range(tid, d, EF_TPB):
+            qmax = fmax(qmax, ecv_corr_term[True](ld(ws, q + j)))
+    else:
+        for j in range(tid, d, EF_TPB):
+            qmax = fmax(qmax, ecv_corr_term[False](ld(ws, q + j)))
     sh[tid] = qmax
     barrier()
     var h = EF_TPB // 2

@@ -72,11 +72,15 @@ def ecv_record_point(res: FP, fw: FP, w: Int, d: Int, a_n: Int, k: Int, gap: Flo
 
 
 @always_inline
-def ecv_corr_term(v: Float32, positive: Bool) -> Float32:
+def ecv_corr_term[positive: Bool](v: Float32) -> Float32:
     """One feature's term of alpha_max's maximum (scikit-learn's `_alpha_grid`): |X'y_j|, or with positive=True X'y_j
     itself (alpha_max = max(0, max_j X'y_j) / (n l1_ratio)); the maximum starts from 0. Lane w550-a3: the grid took
-    |X'y_j| for a positive fit too (scikit-learn's grid for positive=True starts at the largest POSITIVE correlation)."""
-    return v if positive else fabs(v)
+    |X'y_j| for a positive fit too (scikit-learn's grid for positive=True starts at the largest POSITIVE correlation).
+    (audit w550-a3a) positive is a compile-time parameter: the caller chooses the loop once, so no branch per feature."""
+    comptime if positive:
+        return v
+    else:
+        return fabs(v)
 
 
 def alpha_grid_value(amax: Float32, eps: Float32, k: Int, a_n: Int) -> Float32:
@@ -481,10 +485,14 @@ def ecv_alphas(res: FP, alphas: Int, fp: FP, l_n: Int, a_n: Int, explicit: Bool,
 @always_inline
 def ecv_corr_max(fw: FP, q: Int, d: Int, positive: Bool) -> Float32:
     """alpha_max's maximum over the d features' X'y at fw[q:q+d] (`ecv_corr_term`), from 0. ONE body: the host's
-    grid (once per fit) and the device's cell (once per thread)."""
+    grid (once per fit) and the device's cell (once per thread). The sign rule is chosen once, outside the loop."""
     var qmax = Float32(0)
-    for j in range(d):
-        qmax = fmax(qmax, ecv_corr_term(ld(fw, q + j), positive))
+    if positive:
+        for j in range(d):
+            qmax = fmax(qmax, ecv_corr_term[True](ld(fw, q + j)))
+    else:
+        for j in range(d):
+            qmax = fmax(qmax, ecv_corr_term[False](ld(fw, q + j)))
     return qmax
 
 
