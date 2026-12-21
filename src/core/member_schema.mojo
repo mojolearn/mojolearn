@@ -1725,6 +1725,25 @@ def _rank_refused(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
     return admission_rank_text(p.name, r, ADMIT_RANK_1_OR_2)
 
 
+def _matrix_refused(p: SchemaParam, value: SchemaValue) -> String:
+    """THE DEFAULT 1-D RULE (audit w560a): the words refusing an n x m array (n > 1 and m > 1) given to a row that
+    reads a VECTOR, a count_tail row without cols_word / rank_word / flat_matrix or a method keyword's int list: the
+    member reads its count only, so the matrix was read flat without a word (the rank-2 form of the silent reshape
+    `_rank_refused` refuses at rank 3). A (1, n) row or an (n, 1) column still passes, read as its n elements, as
+    NumPy's 1-D readers take them (`np.ravel` of a column; scikit-learn's `column_or_1d`); "" when the row takes it.
+    Called only for an ARRAY of more than one column (the caller's compares)."""
+    if p.rank_word >= 0 or p.cols_word >= 0 or p.flat_matrix:
+        return String("")
+    if not (p.pack == SCHEMA_PACK_COUNT_TAIL or (p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST)):
+        return String("")
+    var count = value.lent_count if value.lent_data != 0 else len(value.numbers)
+    var rows = count // value.cols
+    if rows <= 1:
+        return String("")
+    return ("ValueError: " + p.name + " must be 1-dimensional (a vector), got an array of shape ("
+            + String(rows) + ", " + String(value.cols) + ")")
+
+
 @always_inline
 def _dtype_is_integer(dtype: Int) -> Bool:
     """An integer or bool element type of the one dtype table (MOJOLEARN_DTYPE_I32 2, _I64 3, _U8 4, _U32 9, _I8 10,
@@ -2040,6 +2059,12 @@ def _value_phase(e: SchemaEstimator, j: Int, value: SchemaValue, finals: List[Sc
         var rank_words = _rank_refused(e, p, value, finals, at)
         if rank_words.byte_length() > 0:
             return _refuse(validate, rank_words)
+    elif value.cols > 1 and value.kind == SCHEMA_VALUE_ARRAY and phase != _PHASE_TRUNC:
+        # audit w560a (THE DEFAULT 1-D RULE): an n x m array given to a row that reads a vector is refused in words,
+        # never read flat (`_matrix_refused`). One Int compare for a scalar, a vector and a tuple
+        var matrix_words = _matrix_refused(p, value)
+        if matrix_words.byte_length() > 0:
+            return _refuse(validate, matrix_words)
     if p.reads == SCHEMA_IGNORED or p.reads == SCHEMA_TENSOR or p.reads == SCHEMA_NAMED_ARRAYS:
         # SCHEMA_TENSOR (C52, lane wire-core): its kinds were the kind phase's; the ids stay in the finals (the admit
         # member reads them, the session checks that each is live): nothing packed

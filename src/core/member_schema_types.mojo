@@ -815,6 +815,11 @@ struct SchemaParam(Copyable, Movable):
     var dtype_word: Int
     # the words refusing an array of rank above 2 on a row without rank_word ({ndim} its rank); "" the core's words
     var rank_text: String
+    # (audit w560a; JSON "flat_matrix": true) a count_tail row without cols_word / rank_word whose member reads an
+    # n x m array from the flat tail, its columns known otherwise (a forecaster's holidays (n_obs, n_holidays), a
+    # copula's k_dim x k_dim corr); any other such row refuses an n x m array with n > 1 and m > 1 in words
+    # (core/member_schema.mojo `_matrix_refused`), where it was read flat before. GEN writes `pJ.flat_matrix = True`
+    var flat_matrix: Bool
     var dict_text_keys: Bool   # C5: dict_keys "text" (else "labels")
     var required: Bool         # C7: no default; refused at construction when not given
     # lane leftovers-a (rt-classical X): a FUNCTION param before "*" in its Python signature (generator
@@ -1050,6 +1055,7 @@ struct SchemaParam(Copyable, Movable):
         self.rank_word = -1
         self.dtype_word = -1
         self.rank_text = String("")
+        self.flat_matrix = False
         self.dict_text_keys = False
         self.required = False
         self.positional = False

@@ -652,6 +652,9 @@ PARAM_KEYS = {
     # and the words refusing a rank above 2 on a row without the rank word (SchemaParam.rank_word / dtype_word /
     # rank_text; core/member_schema.mojo `_array_pack`, `_rank_refused`)
     "rank_word", "dtype_word", "rank_text",
+    # (audit w560a) a count_tail row without cols_word whose member reads a MATRIX from the flat tail, its columns
+    # known otherwise (SchemaParam.flat_matrix): it takes an n x m array; any other such row refuses one
+    "flat_matrix",
     # (w408a) the words refusing a 1-based caller's text form of a positions param (SchemaParam.positions_text); a
     # numeric-keyed dict whose keys alone are positions (SchemaParam.positions_keys)
     "positions_text", "positions_keys",
@@ -1823,6 +1826,11 @@ def check_param(e, p, j, where, ctx):
                                   or p.get("positions") is not True):
         # (w408a) a positions param whose text form counts from 0 by its own format: a 1-based caller's text refused
         problem(where, "positions_text is the refusal's words (a text), on a positions param")
+    if "flat_matrix" in p and (p["flat_matrix"] is not True or "count_tail" not in kinds or "cols_word" in p
+                               or "rank_word" in p):
+        # audit w560a: the default 1-D rule's one exception (core/member_schema.mojo `_matrix_refused`)
+        problem(where, "flat_matrix takes true, on a count_tail row without cols_word or rank_word whose member reads "
+                "an n x m array from the flat tail")
     if "positions_keys" in p and (p["positions_keys"] is not True or p.get("positions")):
         # (w408a) only the keys of a numeric-keyed DICT value are positions (its list form holds none): never both
         problem(where, "positions_keys takes true, on a param not marked positions (its dict keys alone are positions)")
@@ -5118,6 +5126,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     if p.get("positions_keys"):
         # (w408a) a numeric-keyed dict's keys are positions (SchemaParam.positions_keys)
         lines.append("    %s.positions_keys = True" % v)
+    if p.get("flat_matrix"):
+        # (audit w560a) the member reads an n x m array from this count_tail row's flat tail (SchemaParam.flat_matrix)
+        lines.append("    %s.flat_matrix = True" % v)
     if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
         # lane thin7-core (item 1 (h)): a numbers value of this param is a tuple where a language tells the two apart
         lines.append("    %s.numbers_tuple = True" % v)
