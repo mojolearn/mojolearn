@@ -205,7 +205,9 @@ def ridge_resident(
     synchronize at the end; the caller keeps `dx` until it returns."""
     var dy = ctx.enqueue_create_buffer[DType.float32](max(n_y, 1))
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        # lane w550-a3a: host words (the one upload as before) or a fold X word (RidgeClassifierCV's split codes and
+        # row weights taken on the device)
+        fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x_test, y, n_y)
     var dxp = FP(unsafe_from_address=Int(dx.unsafe_ptr()))
@@ -5711,7 +5713,9 @@ def fit_device(
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        # lane w550-a3a: y too may be a fold X word (a cross-validated form's split rows taken on the device); host
+        # words are the one upload as before (`fold_x_fill`'s host branch is that copy)
+        fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7b27dab14.

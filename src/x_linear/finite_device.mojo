@@ -24,6 +24,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.ops import FP, IP, ld, sti
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
+from core.fold_x_device import fold_x_fill  # lane w550-a3a: y may be a fold X word (a split's rows on the device)
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (old-path umbrella, EXP:2438 DELETED; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 9ff89ae635.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
@@ -89,7 +90,7 @@ def xlin_finite_device(
                 grid_dim=gx, block_dim=XF_TPB,
             )
         if n_y > 0:
-            c.enqueue_copy(dst_buf=dyf, src_ptr=y)
+            fold_x_fill(c, dyf, Int(y), n_y)  # host words as before, or a fold X word (lane w550-a3a)
             c.enqueue_function[xlin_finite_kernel](
                 dyf.unsafe_ptr(), Int32(n_y), dfl.unsafe_ptr(), Int32(1), wit.p(), Int32(gx), nonce,
                 grid_dim=gy, block_dim=XF_TPB,
