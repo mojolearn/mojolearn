@@ -12,7 +12,8 @@ from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
 from x_prep.prims import sub
-from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower, chol_host_trsm_upper
+from cholesky.host.chol_oracle import chol_host_factor_lower
+from cholesky.host.trsm_host import trsm_host, TrsmPtr
 from x_decomp.eigh_ops_host import eigh_op_dense_host
 from signal.csp import (
     CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
@@ -406,16 +407,16 @@ struct CspHost(CspColumn):
         return factor.info
 
     def trsm(mut self, n: Int, nrhs: Int, l: Int, b: Int, upper: Bool) raises:
+        # lane w530-t6: the one host triangular solve (cholesky/host/trsm_host.mojo), in place over the arena's B,
+        # reading the arena's L through its strides (L: rs n, cs 1; L^T: rs 1, cs n). Gone: the two List copies in and
+        # the copy back out this solve made per call (the same words: the same driver and cell ran on the copies).
         var f = self._f()
-        var lw = List[Float32](length=n * n, fill=Float32(0))
-        unsafe_memcpy(dest=lw.unsafe_ptr(), src=f + l, count=n * n)
-        var bw = List[Float32](length=n * nrhs, fill=Float32(0))
-        unsafe_memcpy(dest=bw.unsafe_ptr(), src=f + b, count=n * nrhs)
+        var lp = TrsmPtr(unsafe_from_address=Int(f + l))
+        var bp = TrsmPtr(unsafe_from_address=Int(f + b))
         if upper:
-            chol_host_trsm_upper(lw, bw, n, nrhs)
+            trsm_host(lp, 1, n, bp, n, nrhs, False)
         else:
-            chol_host_trsm_lower(lw, bw, n, nrhs)
-        unsafe_memcpy(dest=f + b, src=bw.unsafe_ptr(), count=n * nrhs)
+            trsm_host(lp, n, 1, bp, n, nrhs, True)
 
     def power(mut self, n: Int, c: Int, t: Int, k: Int, filt: Int, dst: Int) raises:
         var f = self._f()
