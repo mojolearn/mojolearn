@@ -2075,7 +2075,8 @@ def verify_keys(m, target, mode, flags=None):
     decides it, with the bytes under test bound to these keys). A test added to unit A moves A's key only; an edit of
     the front moves every unit's; an edit of unit B's code moves B's and every unit whose lanes reach B.
     Staged once; the closure walks (the front's and one per unit) run side by side across the cores (lane changed-only).
-    Returns {unit: {"key", "source_key", "product_key", "modules", "reaches", "seam_reach", "front_less_version"}}
+    Returns {unit: {"key", "source_key", "product_key", "verify_part", "modules", "reaches", "seam_reach",
+    "front_less_version"}}
     (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only;
     `product_key`: the product part alone, which tools/ops/verdict_table.py keys a row's seam reach by; `seam_reach`:
     the units whose code its lanes can run, tools/ops/check_tiers.py THE SEAM REACH, read from this staging so that
@@ -2168,12 +2169,16 @@ def verify_keys(m, target, mode, flags=None):
             p = hashlib.sha256()
             p.update(common.digest())
             p.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
+            # THE VERIFY PART ("verify_part"): the unit's own verify data, which no library's bytes hold
+            # (tools/release_changed.py requires it equal even when the built bytes are the prior's)
+            v = hashlib.sha256()
+            v.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
+            v.update(b"table\0" + table)
+            v.update(b"index\0" + part)
+            v.update(b"fixtures\0" + fixtures)
             h = hashlib.sha256()
             h.update(p.digest())
-            h.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
-            h.update(b"table\0" + table)
-            h.update(b"index\0" + part)
-            h.update(b"fixtures\0" + fixtures)
+            h.update(b"verify\0" + v.digest())
             # audit verify-parts (2026-12-09): THE UNITS ITS LANES REACH. The front runs a lane through the core hubs,
             # which make a nested state (a META's member, a search's estimator, a lane's VerifyMake) in the unit of
             # ITS family: the verdict of unit `name` then also depends on that unit's source. Every class its table
@@ -2186,14 +2191,12 @@ def verify_keys(m, target, mode, flags=None):
             s = hashlib.sha256()
             s.update(source_common.digest())
             s.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
-            s.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
-            s.update(b"table\0" + table)
-            s.update(b"index\0" + part)
-            s.update(b"fixtures\0" + fixtures)
+            s.update(b"verify\0" + v.digest())
             for other in sorted(reached):
                 s.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
             out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "product_key": p.hexdigest(),
+                         "verify_part": v.hexdigest(),
                          "modules": modules, "reaches": sorted(reached),
                          "front_less_version": KEY_VERSION_MODULE in front_skip}
         # THE SEAM REACH of this staging, recorded with the keys (docstring); `reaches` (the class reach) joins it

@@ -37,9 +37,11 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
      every identical key and re-ran 451 of 946 evidence rows, job cpc1-0020, although the libraries compiled to the same
      code): a unit whose key moved is still taken when the front, its own library and the library of every unit its
      lanes reach are all the prior's bytes (invariant 3's comparison, and the front's too). The bytes are what runs:
-     the references and the lane table are compiled into the front, the flags, the build steps and environment and the
-     compiler are in the libraries' bytes, the C compiler's output is libMojolearnMath (compared), the toolchain's
-     runtime is the keys' "runtime" (compared). Nothing else narrows the key.
+     the flags, the build steps and environment and the compiler are in the libraries' bytes, the C compiler's output
+     is libMojolearnMath (compared), the toolchain's runtime is the keys' "runtime" (compared). The unit's references,
+     its lane table, its part of the index and the fixtures are DATA read at run time (lane w591, 2026-12-21), in no
+     library's bytes: their digest, the keys' "verify_part", must be the prior's on every path. Nothing else narrows
+     the key.
   3. BYTES BOUND AT VERIFY TIME. Every file the keys name (the library, libMojolearnMath, each unit library of a split
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
      BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach (by a class its
@@ -47,8 +49,8 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
      libMojolearnMath, byte-equal to the prior's; a single library byte-equal as a whole (one compile holds every
      family, so a unit's machine code is not separable from the others': any byte moved re-runs every unit). The
      split FRONT (the hubs and the verify runner every lane passes through) is held by its key, which is in every
-     unit's key, not by its bytes: the front also compiles the verify index with every unit's recorded references,
-     so recording one unit's references moves the front's bytes without moving any other unit's code. (A unit whose
+     unit's key, not by its bytes (the front's version literal may move its bytes alone: KEY_VERSION_MODULE; until
+     lane w591 the front also compiled the verify index with every unit's references). (A unit whose
      key moved is held by the front's bytes instead: invariant 2.) SAME BYTES is the raw sha256 equal, or the
      BUILT-BYTES DIGEST equal (`_same_bytes`; tools/ops/built_bytes.py: the bytes with the linker's build id and the
      build's own paths read as fixed words, since two builds of one code in two job worktrees never have one raw
@@ -190,25 +192,14 @@ def form_line(lib_dir, name, root=ROOT):
 
 # ---------------------------------------------------------------------------------------- the current tree's lanes
 def index_lanes(src=SRC):
-    """{unit: [lane name]} from the generated verify index (core/verify_table.mojo: VERIFY_LANE_NAMES, one a line;
-    VERIFY_LANE_PLACES, 7 digits a lane: its table (2) and its number there (5); VERIFY_TABLE_UNITS, the tables in
-    order). {} when the index cannot be read: every unit's lanes are then unknown, and only counts are reported."""
+    """{unit: [lane name]} from the verify index (lane w591: python_capi/mojolearn_capi/models/verify_index.rows beside
+    SRC's tree, tools/ops/verify_data.py `unit_lanes`; was the generated core/verify_table.mojo). {} when the index
+    cannot be read: every unit's lanes are then unknown, and only counts are reported."""
+    import verify_data as VD  # tools/ops
     try:
-        text = (Path(src) / "core" / "verify_table.mojo").read_text()
-        names = re.search(r'^comptime VERIFY_LANE_NAMES: StaticString = "(.*)"$', text, re.M).group(1).split("\\n")
-        places = re.search(r'^comptime VERIFY_LANE_PLACES: StaticString = "(.*)"$', text, re.M).group(1)
-        units = re.search(r'^comptime VERIFY_TABLE_UNITS: StaticString = "(.*)"$', text, re.M).group(1).split("\\n")
-    except (OSError, AttributeError):
+        return VD.unit_lanes(Path(src).parent / "python_capi" / "mojolearn_capi" / "models")
+    except VD.DataError:
         return {}
-    if len(places) != 7 * len(names):
-        return {}
-    out = {u: [] for u in units}
-    for i, lane in enumerate(names):
-        t = int(places[7 * i:7 * i + 2])
-        if t >= len(units):
-            return {}
-        out[units[t]].append(lane)
-    return out
 
 
 # ---------------------------------------------------------------------------------------- the bytes under test
@@ -456,6 +447,14 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     key_moved = nu["key"] != pu["key"]
     moved_words = ("its key moved (a byte of its sources, the front's, its table, references, reached units, flags, "
                    "toolchain or build steps changed)")
+    # lane w591 (2026-12-21): THE VERIFY'S OWN DATA. The unit's table, its slice of the index, its references and the
+    # fixtures are read at run time and compiled into no library, so no bytes compare below can hold them (they were in
+    # the front's bytes): their digest (the keys' "verify_part", tools/ops/capi_split.py verify_keys) must be the
+    # prior's, whatever the bytes say. Keys without it are older than the data files: nothing is taken on them
+    if not nu.get("verify_part") or nu.get("verify_part") != pu.get("verify_part"):
+        why.append("its verify data (its table, its references, its part of the index or the fixtures) is not the "
+                   "prior's" if pu.get("verify_part") else "the prior's keys record no verify data digest (older "
+                   "than lane w591's data tables)")
     # audit changed-only: THE RUNTIME the lanes load (bound in `bind`): the prior's runtime libraries' bytes
     if (nk.get("runtime") or {}) != (pk.get("runtime") or {}):
         why.append("the runtime libraries beside the library are not the prior's bytes")
