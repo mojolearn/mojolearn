@@ -207,6 +207,22 @@ def test_dropout_tensor_lane() raises:
     _matched("Generator.dropout_tensor")
 
 
+def test_sequential_parameters_live() raises:
+    # lane w600a (S1, S2; core/schema/verify_lanes.d/nn_module_params.json): optimizers constructed over a
+    # Sequential's own parameters, stepped in place, and compile's per-class weights; arms of native_faults.checks
+    # block coverage-c-w600 (w600_live_step_skipped, w600_state_rebuilt_per_step, w600_scaler_no_unscale,
+    # w600_class_weight_denominator)
+    _matched("identity.sequential-parameters-live.sgd")
+    _matched("identity.sequential-parameters-live.lion")
+    _matched("identity.sequential-parameters-live.adam")
+    _matched("identity.sequential-parameters-live.adam-two-steps")
+    _matched("identity.sequential-parameters-live.sgd-momentum")
+    _matched("identity.sequential-parameters-live.two-optimizers")
+    _matched("identity.sequential-parameters-live.grad-scaler")
+    _matched("identity.sequential-parameters-live.resident")
+    _matched("identity.sequential-compile-class-weight.ignore")
+
+
 def test_signal_integrate_functions() raises:
     # lane w530-t15: signal.detrend / convolve / correlate / zpk2tf / zpk2sos / sos2tf and integrate.trapezoid /
     # cumulative_trapezoid / simpson on their one bodies (their arms: signal/sabotage/c_detrend_*.patch,
