@@ -30,6 +30,7 @@ code raised; `tr_raise` turns a code into that message.
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from core.soft_f64 import (
     SF64_ONE,
     SF64_SIGN,
@@ -301,8 +302,7 @@ def tr_row_refine_epoch(
                 other = Int(tr_splitmix64(counter) % UInt64(n_train))
             var distance = Float32(0.0)
             for c in range(comps):
-                var delta = ftz(rp[row * comps + c] - ep[other * comps + c])
-                distance = ftz(identical_mul_add(delta, delta, distance))
+                distance = l2_unexp_core(distance, rp[row * comps + c], ep[other * comps + c])  # the one distance body
             if not tr_finite(distance):
                 return TR_REFINE_DISTANCE
             if not (distance > Float32(0.0)):

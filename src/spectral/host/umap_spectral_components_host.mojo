@@ -70,9 +70,9 @@ from umap.spectral_components_math import (
     sc_seed_hi,
     sc_seed_lo,
     sc_spectral_cell,
-    sc_sq_step,
 )
 from std.memory import bitcast
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from std.sys.info import num_physical_cores
 from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node
 
@@ -365,7 +365,7 @@ def host_spectral_initialize_report(
         for j in range(n_comp):  # small-loop(n_comp: the other centroids, the device thread's order)
             var acc = Float32(0.0)
             for d in range(dim):  # small-loop(dim: output coordinates)
-                acc = sc_sq_step(acc, mp.unsafe_load(c * dim + d), mp.unsafe_load(j * dim + d))
+                acc = l2_unexp_core(acc, mp.unsafe_load(c * dim + d), mp.unsafe_load(j * dim + d))
             if acc > Float32(0.0) and (best < Float32(0.0) or acc < best):
                 best = acc
         dp.unsafe_store(c, sc_data_range(best))
