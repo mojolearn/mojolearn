@@ -42,6 +42,7 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
+from core.member_schema_types import schema_value_rank  # audit w550-a7a: an array parameter's rank (lane w560)
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.member_state_entry import MemberStatePtr
 from core.meta_words import (
@@ -274,6 +275,10 @@ def _chain_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
         order_kind = CHAIN_ORDER_RANDOM
     elif order.kind == SCHEMA_VALUE_NUMBERS or order.kind == SCHEMA_VALUE_ARRAY:
         order_kind = CHAIN_ORDER_GIVEN
+        if schema_value_rank(order) > 1:
+            # audit w550-a7a (the w560 rule: an array's rank reaches the admission; never read a matrix flat):
+            # scikit-learn's `sorted(order) != list(range(n_outputs))` holds for any 2-D order
+            raise Error("ValueError: invalid order")
         for i in range(len(order.numbers)):  # small-loop(the given order)
             var v = order.numbers[i]
             if v != Float64(Int(v)):
@@ -410,6 +415,16 @@ def _tuned_words(e: SchemaEstimator, given: SchemaGiven, nested: MetaNested, mut
             raise Error(_param_words(e.name, "thresholds", "an int in the range [1, inf) or an array-like", thresholds))
         count = Int(thresholds.integer)
     elif thresholds.kind == SCHEMA_VALUE_NUMBERS or thresholds.kind == SCHEMA_VALUE_ARRAY:
+        if schema_value_rank(thresholds) > 1:
+            # audit w550-a7a (the w560 rule: never read a matrix flat): scikit-learn compares each score with each
+            # candidate, so a candidate that is a row is no threshold
+            raise Error("ValueError: TunedThresholdClassifierCV's thresholds are an int or a 1-D array-like of "
+                        + "candidate thresholds, got an array of " + String(schema_value_rank(thresholds))
+                        + " dimensions")
+        if len(thresholds.numbers) == 0:
+            # audit w550-a7a: scikit-learn's fit takes the argmax over no candidate (numpy's words); the fit would
+            # read past an empty list here
+            raise Error("ValueError: attempt to get argmax of an empty sequence")
         for i in range(len(thresholds.numbers)):  # small-loop(the given thresholds)
             listed.append(thresholds.numbers[i])
     else:
