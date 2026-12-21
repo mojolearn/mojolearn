@@ -30,6 +30,9 @@ from autograd.loss_ops import (
     OP_LS_CE_FWD, OP_LS_CE_VJP, LS_MSE, LS_MAE, LS_HUBER,
     LS_BCE_LOGITS, ls_check_param,
 )
+from autograd.loss_ops import (
+    OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP, OP_LS_CE_KEPT_MEAN,
+)
 from autograd.data_ops import OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, DROPOUT, dropout_args
 from std.memory import unsafe_memcmp
 from autograd.pass1_ops import OP_P1_SCE_VJP
@@ -57,6 +60,11 @@ from autograd.higher_ops import EXPAND, CLAMP, OP_HO_CLAMP_VJP
 
 comptime _INFERRED_REFUSAL = "tensor was computed in inference mode (no_grad) and has no graph: call record() and run the forward again to differentiate it"
 comptime _STALE_REFUSAL = "output depends on a tensor marked mutated after it was used: record the graph again"
+# Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
+# tape, so the words are repeated here)
+comptime _CE_MEAN = 0
+comptime _CE_SUM = 1
+comptime _CE_NONE = 3
 
 # Lane ag-pass5-composed (2026-10-19, PASS5_IDEAS idea 5), default on:
 # PASS-THROUGH GRADIENTS ARE BORROWED, NOT COPIED. backward_from's seed
@@ -2111,6 +2119,84 @@ struct Tape(Movable):
         ex.launch[OP_LS_CE_FWD](args, a.rows)
         return self._record(ex, output, a.rows, 1, LOSS_CE, [logits, codes], Args())
 
+    def cross_entropy_classes[E: Exec](
+        mut self, mut ex: E, logits: Tensor, codes: Tensor, reduction: Int, has_ignore: Bool, ignore_index: Int,
+        weighted: Bool, weight: FP, code_flag: Int,
+    ) raises -> Tensor:
+        """torch.nn.functional.cross_entropy of logits (rows, classes) against class codes (rows, 1, float values)
+        with ignore_index and a per-class weight, as one fused node (lane w601a, 2026-12-22): THE ONE BODY of the
+        class-code cross-entropy of Session.cross_entropy, the top-level cross_entropy and a compiled model's loss.
+
+        A row whose code is `ignore_index` (given when `has_ignore`; a value outside [0, classes)) contributes a zero
+        loss and a zero gradient and is left out of the mean; `weighted`: `weight` holds the classes' weights
+        (executor words, read only, no gradient) and row t's loss is w[y_t] times its term, the mean divided by the
+        kept rows' weight sum (torch's weighted mean). `reduction`: 0 mean, 1 sum, 3 none (autograd/losses.mojo
+        REDUCTION_*: the (rows, 1) losses). Every row ignored (or kept rows of weight sum 0) gives the mean as the
+        quiet NaN word, as torch does, with +0.0 gradients on ignored rows. Any other code that is not a class
+        gives NaN and, with `code_flag` (a session's flag word, 0 for none), sets it (the deferred code check).
+
+        Launches: forward one row launch (two words a row: the loss and the kept weight), then for 'mean' one
+        fold of both halves (the same launches as the fold of the losses alone) and one one-thread step; backward
+        one row launch. With no weight and no ignored row the loss and the gradient are the words of
+        cross_entropy_rows then mean: the same row term, the same fold, the same factor identical_div(1, rows).
+        """
+        var a_at = self._use(ex, logits)
+        var a = self._nodes[a_at]
+        var b_at = self._use(ex, codes)
+        var b = self._nodes[b_at]
+        if b.rows != a.rows or b.cols != 1:
+            raise Error("cross-entropy codes must have shape (rows, 1)")
+        if b.requires_grad:
+            raise Error("cross-entropy codes cannot require a gradient")
+        if Int(a.value) == Int(b.value):
+            raise Error("cross-entropy logits and codes must be distinct tensors")
+        if reduction != _CE_MEAN and reduction != _CE_SUM and reduction != _CE_NONE:
+            raise Error("cross-entropy reduction must be mean (0), sum (1) or none (3)")
+        var rows = a.rows
+        var terms = self._alloc(ex, 2 * rows)
+        var args = Args()
+        args.p0 = a.value
+        args.p1 = b.value
+        args.p2 = terms
+        args.i1 = a.cols
+        args.i5 = rows
+        if has_ignore:
+            args.i3 = ignore_index
+            args.i4 = 1
+        if code_flag != 0:
+            args.p3 = FP(unsafe_from_address=code_flag)
+            args.i2 = 1
+        var saved = Args()
+        # i7 = 1 marks this form of LOSS_CE (the kept rows); i0 the upstream's form of row_ops ce_kept_row_scale
+        saved.i7 = 1
+        if weighted:
+            args.p4 = weight
+            saved.p0 = weight
+            saved.i1 = 1
+            ex.launch[OP_LS_CE_KEPT_WFWD](args, rows)
+        else:
+            ex.launch[OP_LS_CE_KEPT_FWD](args, rows)
+        if reduction == _CE_NONE:
+            saved.i0 = 0
+            return self._record(ex, terms, rows, 1, LOSS_CE, [logits, codes], saved)
+        var output = self._alloc(ex, 1)
+        if reduction == _CE_SUM:
+            saved.i0 = 1
+            self._fold(ex, output, terms, rows, 1, AXIS_ALL, Float32(1))
+            return self._record(ex, output, 1, 1, LOSS_CE, [logits, codes], saved)
+        # 'mean': the losses and the kept weights, a (2, rows) source folded along its columns in one fold
+        var sums = self._alloc(ex, 2)
+        self._fold(ex, sums, terms, 2, rows, AXIS_COLS, Float32(1))
+        var inv = self._alloc(ex, 1)
+        var m = Args()
+        m.p0 = sums
+        m.p1 = output
+        m.p2 = inv
+        ex.launch[OP_LS_CE_KEPT_MEAN](m, 1)
+        saved.i0 = 2
+        saved.p1 = inv
+        return self._record(ex, output, 1, 1, LOSS_CE, [logits, codes], saved)
+
     def softmax_cross_entropy[E: Exec](mut self, mut ex: E, logits: Tensor, codes: Tensor) raises -> Tensor:
         """Mean softmax cross-entropy of logits (rows, classes) against class
         codes (rows, 1, the class index as a float value), as one node.
@@ -2947,7 +3033,18 @@ struct Tape(Movable):
                         a.p2 = n.grad
                         a.p3 = contribution
                         a.i1 = p.cols
-                        ex.launch[OP_LS_CE_VJP](a, p.rows)
+                        if n.saved.i7 == 1:
+                            # cross_entropy_classes (one compare of a saved word per node and backward): the kept
+                            # rows' (softmax - onehot) * g in one launch, +0.0 on ignored rows
+                            a.p4 = n.saved.p0
+                            a.p5 = n.saved.p1
+                            a.i7 = n.saved.i0
+                            if n.saved.i1 == 1:
+                                ex.launch[OP_LS_CE_KEPT_WVJP](a, p.rows)
+                            else:
+                                ex.launch[OP_LS_CE_KEPT_VJP](a, p.rows)
+                        else:
+                            ex.launch[OP_LS_CE_VJP](a, p.rows)
                     elif n.op == LOSS_SCE:
                         # the logits only (edge 0), in one launch: the mean's
                         # factor rides in the row body (autograd/pass1_ops.mojo)

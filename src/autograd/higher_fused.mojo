@@ -252,6 +252,19 @@ def _cross_entropy_recorded[E: Exec](mut tape: Tape, mut ex: E, i: Int, g: Tenso
     var p = tape.softmax(ex, logits)
     var target = onehot(tape, ex, codes, cols)
     var diff = tape.subtract(ex, p, target)
+    if n.op == LOSS_CE and n.saved.i7 == 1:
+        # Tape.cross_entropy_classes (lane w601a): row t's scale is its kept weight k_t (w[y_t], 1 with no weight,
+        # 0 on an ignored row: the one-hot of a code outside the classes is a zero row) times the upstream (one word
+        # a row for 'none', the scalar for 'sum', the scalar times the forward's 1 / (kept weight sum) for 'mean'):
+        # row_ops ce_kept_row_scale written with recorded operations
+        var kept = target
+        if n.saved.i1 == 1:
+            kept = tape.multiply(ex, target, tape.variable(ex, n.saved.p0, 1, cols, False))
+        var k = tape.sum(ex, kept, AXIS_COLS)
+        var gk = tape.multiply(ex, k, g)
+        if n.saved.i0 == 2:
+            gk = tape.multiply(ex, gk, tape.variable(ex, n.saved.p1, 1, 1, False))
+        return tape.multiply(ex, diff, gk)
     if n.op == LOSS_SCE:
         var gs = tape.scale(ex, g, n.saved.f0)
         return tape.multiply(ex, diff, gs)

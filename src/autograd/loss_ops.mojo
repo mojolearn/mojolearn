@@ -21,6 +21,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from autograd.row_ops import ROW_COOP, ROW_SORT_PAD, row_ce_fwd, row_ce_grad, row_bitonic_exchange, ce_code_flag
+from autograd.row_ops import row_ce_kept_fwd, row_ce_kept_grad, op_ce_kept_mean
 # nn-losses begin
 from autograd.nn_losses import (
     LS_SMOOTH_L1, LS_NLL, LS_KL_DIV, smooth_l1_term, smooth_l1_dp, nll_term, nll_dp, nll_dy, kl_div_term,
@@ -44,6 +45,14 @@ comptime OP_LS_SCAN_OFFS = 1208
 comptime OP_LS_SCAN_FILL = 1209
 comptime OP_LS_AUC_TERM = 1210
 comptime OP_LS_FINISH = 1211
+# torch's cross_entropy over class codes with ignore_index and a per-class weight, fused (lane w601a; the slots and
+# rows: autograd/row_ops.mojo row_ce_kept_fwd; the node: Tape.cross_entropy_classes). The W forms read the class
+# weights; each form is its own code, so the unweighted rows load no weight (no run-time choice in the kernel).
+comptime OP_LS_CE_KEPT_FWD = 1212
+comptime OP_LS_CE_KEPT_WFWD = 1213
+comptime OP_LS_CE_KEPT_VJP = 1214
+comptime OP_LS_CE_KEPT_WVJP = 1215
+comptime OP_LS_CE_KEPT_MEAN = 1216
 # One code per elementwise kind and form: OP_LS_KIND_FWD + kind (the terms), OP_LS_KIND_DP + kind (the
 # prediction's gradient), OP_LS_KIND_DY + kind (the target's); kinds 1 .. LS_KIND_SLOTS - 1.
 comptime LS_KIND_SLOTS = 20
@@ -473,6 +482,16 @@ def apply_losses[OP: Int](t: Int, a: Args):
         op_ls_ce_fwd(t, a)
     elif OP == OP_LS_CE_VJP:
         op_ls_ce_vjp(t, a)
+    elif OP == OP_LS_CE_KEPT_FWD:
+        row_ce_kept_fwd[False](t, a)
+    elif OP == OP_LS_CE_KEPT_WFWD:
+        row_ce_kept_fwd[True](t, a)
+    elif OP == OP_LS_CE_KEPT_VJP:
+        row_ce_kept_grad[False](t, a)
+    elif OP == OP_LS_CE_KEPT_WVJP:
+        row_ce_kept_grad[True](t, a)
+    elif OP == OP_LS_CE_KEPT_MEAN:
+        op_ce_kept_mean(t, a)
     elif OP == OP_LS_METRIC_TERM:
         op_ls_metric_term(t, a)
     elif OP == OP_LS_PACK:
