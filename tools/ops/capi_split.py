@@ -1753,7 +1753,8 @@ _VERSION_LINE_RE = re.compile(r'^comptime PACKAGE_VERSION: StaticString = "[^"\\
 #: every other input of the front stays in every key. Every closure that compiles the reader (the front, and the evidence
 #: unit: core/multi_gpu_evidence.mojo imports core/core_verify.mojo) is keyed without the word. So sealing a release,
 #: and the first verify edit after it (which unseals), move no verify row (the libraries' BUILD keys do move: the
-#: front's, as the version's does at the freeze, and the evidence unit's). When (1) or (2) fails the module is keyed like any other.
+#: front's, as the version's does at the freeze, and the evidence unit's). When (1) or (2) fails the module is keyed
+#: like any other.
 KEY_SEAL_MODULE = "core/verify_seal.mojo"
 KEY_SEAL_IMPORTER = "core/verify_data.mojo"
 _SEAL_IMPORT_RE = re.compile(r"^\s*(?:from\s+core\.verify_seal\s+import|import\s+core\.verify_seal\b)", re.M)
