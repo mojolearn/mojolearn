@@ -8,7 +8,8 @@ column and every vendor run the same operations in the same order.
 Every operation is one of the certified identity seams of checks/numerics.mojo: `_nd_add` / `_nd_sub` (one IEEE
 add, flushed), `_nd_mul` (`identical_mul`, never fused into the following add), `_nd_div` (`identical_div`),
 `identical_sqrt`, `identical_log`, `identical_exp`, `identical_ndtri` (AS 241 PPND7), `identical_ndtr`. Float32
-only (the GPU rule; Apple has no float64). A NaN that is a RESULT (an empty bin, a censored quantile, a refused
+only (the GPU rule; Apple has no float64), except the summary tests' t and chi-square tails, which are the one tail body
+over binary64 words (core/tails_d64.mojo; soft binary64 in an Apple kernel). A NaN that is a RESULT (an empty bin, a censored quantile, a refused
 statistic) is the stored canonical word 0x7FC00000 (`_nd_nan`), never a computed one.
 
 THE QUANTILE is R's type 7 (NumPy's 'linear', the vpc R package's and PsN's default): over n sorted values,
@@ -21,6 +22,9 @@ from checks.numerics import (
     _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf,
 )
 from core.segmented_sort import float_to_sortable
+from core.d64_words import dfrom_int, dfrom_f32
+from core.cast_in import f64_to_f32_bits
+from core.tails_d64 import d_student_sf2, d_chdtr  # lane w530-t2: the one tail body (the summary tests)
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
 comptime PI = MutPointer[Int32, MutAnyOrigin]
@@ -425,158 +429,34 @@ def pmx_npde_subject(
 # ------------------------------------------------------------------------------- the summary tests (npde) ----
 
 
-@always_inline
-def pmx_lgamma(x_in: Float32) -> Float32:
-    """log Gamma(x) for x > 0 (Lanczos, the six-term series of Numerical Recipes' gammln)."""
-    var x = x_in
-    var tmp = _nd_add(x, Float32(5.5))
-    tmp = _nd_sub(tmp, _nd_mul(_nd_add(x, Float32(0.5)), ftz(identical_log(tmp))))
-    var ser = Float32(1.000000000190015)
-    var yy = x
-    yy = _nd_add(yy, Float32(1))
-    ser = _nd_add(ser, _nd_div(Float32(76.18009172947146), yy))
-    yy = _nd_add(yy, Float32(1))
-    ser = _nd_add(ser, _nd_div(Float32(-86.50532032941677), yy))
-    yy = _nd_add(yy, Float32(1))
-    ser = _nd_add(ser, _nd_div(Float32(24.01409824083091), yy))
-    yy = _nd_add(yy, Float32(1))
-    ser = _nd_add(ser, _nd_div(Float32(-1.231739572450155), yy))
-    yy = _nd_add(yy, Float32(1))
-    ser = _nd_add(ser, _nd_div(Float32(0.1208650973866179e-2), yy))
-    yy = _nd_add(yy, Float32(1))
-    ser = _nd_add(ser, _nd_div(Float32(-0.5395239384953e-5), yy))
-    return _nd_sub(ftz(identical_log(_nd_div(_nd_mul(Float32(2.5066282746310005), ser), x))), tmp)
+# ONE BODY (lane w530-t2, 2026-12-20; task T2 of the expose list): the t and chi-square tails of the summary tests are
+# the tree's one tail body, core/tails_d64.mojo (the public `special.stdtr` / `chdtr`, every statistics test), on the
+# arguments widened exactly, rounded ONCE to float32 by the integer round-to-nearest-even narrowing (the same word on
+# the host and in a kernel). This file's float32 copies (`pmx_lgamma`, `_pmx_betacf`, `pmx_betainc`, `pmx_gammainc`,
+# 200 / 500 terms at relative 3e-7) and the normal approximations they needed above 100 degrees of freedom (A&S
+# 26.7.8, Wilson-Hilferty; about 1e-4) are deleted: the tails are exact at every df. Once per summary call, never per
+# observation. BITS CHANGE (every column together): p_mean and p_variance (and p_global) move by the float32
+# fraction's error, and above 100 df by the approximation's.
 
 
 @always_inline
-def _pmx_betacf(a: Float32, b: Float32, x: Float32) -> Float32:
-    """The continued fraction of the incomplete beta (modified Lentz, Numerical Recipes' betacf)."""
-    comptime FPMIN = Float32(1e-30)
-    var qab = _nd_add(a, b)
-    var qap = _nd_add(a, Float32(1))
-    var qam = _nd_sub(a, Float32(1))
-    var c = Float32(1)
-    var d = _nd_sub(Float32(1), _nd_div(_nd_mul(qab, x), qap))
-    if (d if d >= Float32(0) else -d) < FPMIN:
-        d = FPMIN
-    d = _nd_div(Float32(1), d)
-    var h = d
-    for m in range(1, 201):  # small-loop(over a fixed cap of continued-fraction terms)
-        var mf = Float32(m)
-        var m2 = _nd_mul(Float32(2), mf)
-        var aa = _nd_div(_nd_mul(_nd_mul(mf, _nd_sub(b, mf)), x), _nd_mul(_nd_add(qam, m2), _nd_add(a, m2)))
-        d = _nd_add(Float32(1), _nd_mul(aa, d))
-        if (d if d >= Float32(0) else -d) < FPMIN:
-            d = FPMIN
-        c = _nd_add(Float32(1), _nd_div(aa, c))
-        if (c if c >= Float32(0) else -c) < FPMIN:
-            c = FPMIN
-        d = _nd_div(Float32(1), d)
-        h = _nd_mul(h, _nd_mul(d, c))
-        aa = _nd_div(-_nd_mul(_nd_mul(_nd_add(a, mf), _nd_add(qab, mf)), x), _nd_mul(_nd_add(a, m2), _nd_add(qap, m2)))
-        d = _nd_add(Float32(1), _nd_mul(aa, d))
-        if (d if d >= Float32(0) else -d) < FPMIN:
-            d = FPMIN
-        c = _nd_add(Float32(1), _nd_div(aa, c))
-        if (c if c >= Float32(0) else -c) < FPMIN:
-            c = FPMIN
-        d = _nd_div(Float32(1), d)
-        var del_ = _nd_mul(d, c)
-        h = _nd_mul(h, del_)
-        var dev = _nd_sub(del_, Float32(1))
-        if (dev if dev >= Float32(0) else -dev) < Float32(3e-7):
-            break
-    return h
-
-
-@always_inline
-def pmx_betainc(a: Float32, b: Float32, x: Float32) -> Float32:
-    """The regularized incomplete beta I_x(a, b), 0 <= x <= 1."""
-    if x <= Float32(0):
-        return Float32(0)
-    if x >= Float32(1):
-        return Float32(1)
-    var lbt = _nd_add(_nd_sub(_nd_sub(pmx_lgamma(_nd_add(a, b)), pmx_lgamma(a)), pmx_lgamma(b)),
-                      _nd_add(_nd_mul(a, ftz(identical_log(x))), _nd_mul(b, ftz(identical_log(_nd_sub(Float32(1), x))))))
-    var bt = ftz(identical_exp(lbt))
-    if x < _nd_div(_nd_add(a, Float32(1)), _nd_add(_nd_add(a, b), Float32(2))):
-        return _nd_div(_nd_mul(bt, _pmx_betacf(a, b, x)), a)
-    return _nd_sub(Float32(1), _nd_div(_nd_mul(bt, _pmx_betacf(b, a, _nd_sub(Float32(1), x))), b))
-
-
-@always_inline
-def pmx_gammainc(a: Float32, x: Float32) -> Float32:
-    """The regularized lower incomplete gamma P(a, x), x >= 0 (series below a + 1, continued fraction above)."""
-    if x <= Float32(0):
-        return Float32(0)
-    var gln = pmx_lgamma(a)
-    var lead = ftz(identical_exp(_nd_sub(_nd_sub(_nd_mul(a, ftz(identical_log(x))), x), gln)))
-    if x < _nd_add(a, Float32(1)):
-        var ap = a
-        var sum = _nd_div(Float32(1), a)
-        var del_ = sum
-        for _ in range(500):  # small-loop(over a fixed cap of series terms)
-            ap = _nd_add(ap, Float32(1))
-            del_ = _nd_mul(del_, _nd_div(x, ap))
-            sum = _nd_add(sum, del_)
-            var ad = del_ if del_ >= Float32(0) else -del_
-            if ad < _nd_mul(sum, Float32(3e-7)):
-                break
-        return _nd_mul(sum, lead)
-    comptime FPMIN = Float32(1e-30)
-    var b = _nd_sub(_nd_add(x, Float32(1)), a)
-    var c = _nd_div(Float32(1), FPMIN)
-    var d = _nd_div(Float32(1), b)
-    var h = d
-    for i in range(1, 501):  # small-loop(over a fixed cap of continued-fraction terms)
-        var fi = Float32(i)
-        var an = -_nd_mul(fi, _nd_sub(fi, a))
-        b = _nd_add(b, Float32(2))
-        d = _nd_add(_nd_mul(an, d), b)
-        if (d if d >= Float32(0) else -d) < FPMIN:
-            d = FPMIN
-        c = _nd_add(b, _nd_div(an, c))
-        if (c if c >= Float32(0) else -c) < FPMIN:
-            c = FPMIN
-        d = _nd_div(Float32(1), d)
-        var del_ = _nd_mul(d, c)
-        h = _nd_mul(h, del_)
-        var dev = _nd_sub(del_, Float32(1))
-        if (dev if dev >= Float32(0) else -dev) < Float32(3e-7):
-            break
-    return _nd_sub(Float32(1), _nd_mul(lead, h))
-
-
-# Above this many degrees of freedom the float32 log-gamma differences lose digits, so the t and chi-square tails
-# use their normal approximations (accurate to about 1e-4 there) instead of the incomplete functions.
-comptime PMX_EXACT_DF = 100
+def _pmx_f32(w: UInt64) -> Float32:
+    """The float32 nearest to the binary64 word (round to nearest even)."""
+    return bitcast[DType.float32](f64_to_f32_bits(w))
 
 
 @always_inline
 def pmx_t_two_sided(t: Float32, df: Int) -> Float32:
-    """P(|T_df| >= |t|)."""
-    var dff = Float32(df)
-    var tt = _nd_mul(t, t)
-    if df <= PMX_EXACT_DF:
-        return pmx_betainc(_nd_mul(Float32(0.5), dff), Float32(0.5), _nd_div(dff, _nd_add(dff, tt)))
-    # Abramowitz and Stegun 26.7.8: z = |t| (1 - 1/(4 df)) / sqrt(1 + t^2 / (2 df))
-    var at = t if t >= Float32(0) else -t
-    var z = _nd_div(_nd_mul(at, _nd_sub(Float32(1), _nd_div(Float32(1), _nd_mul(Float32(4), dff)))),
-                    ftz(identical_sqrt(_nd_add(Float32(1), _nd_div(tt, _nd_mul(Float32(2), dff))))))
-    return _nd_mul(Float32(2), identical_ndtr(-z))
+    """P(|T_df| >= |t|): core/tails_d64.mojo `d_student_sf2`."""
+    return _pmx_f32(d_student_sf2(dfrom_int(df), dfrom_f32(t)))
 
 
 @always_inline
 def pmx_chi2_cdf(c: Float32, df: Int) -> Float32:
-    """P(X <= c), X ~ chi-square with df degrees of freedom."""
-    var dff = Float32(df)
-    if df <= PMX_EXACT_DF:
-        return pmx_gammainc(_nd_mul(Float32(0.5), dff), _nd_mul(Float32(0.5), c))
-    # Wilson-Hilferty: ((c/df)^(1/3) - (1 - 2/(9 df))) / sqrt(2/(9 df)) is standard normal
-    var v = _nd_div(Float32(2), _nd_mul(Float32(9), dff))
-    var r = _nd_div(c, dff)
-    var cube = Float32(0) if r <= Float32(0) else ftz(identical_exp(_nd_div(ftz(identical_log(r)), Float32(3))))
-    return identical_ndtr(_nd_div(_nd_sub(cube, _nd_sub(Float32(1), v)), ftz(identical_sqrt(v))))
+    """P(X <= c), X ~ chi-square with df degrees of freedom: core/tails_d64.mojo `d_chdtr` (0 for c <= 0)."""
+    if c <= Float32(0):
+        return Float32(0)
+    return _pmx_f32(d_chdtr(dfrom_int(df), dfrom_f32(c)))
 
 
 @always_inline
