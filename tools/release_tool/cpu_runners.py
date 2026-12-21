@@ -14,7 +14,8 @@ references compiled into it (recorded from the x86-64 Linux column `cpu` only). 
      the verify harness, COLUMN_RUNNER and the workflow, the version, the column word). A green run of an earlier
      freeze of this version under the same key is taken with its evidence (evidence.take_carried): an unchanged macOS
      CPU library is not run again and nothing is dispatched.
-  2. Otherwise the workflow is dispatched ONCE per freeze on the freeze branch, with the checks commit (`ref`), the
+  2. Otherwise the workflow is dispatched ONCE per freeze on the freeze branch (after a --retool, a branch at the
+     checks commit: runner_ref), with the checks commit (`ref`), the
      gate-inputs tag the candidate step sealed, the package's file name and the sha256 the candidate step sealed it
      with, the runner label of the package's platform tag floor (tools/ops/release_channels.py macos_runners: macos-15
      for macosx_15_0), and a run-name token kept in the step's record (KEPT `tokens`); OWED: the rest of the run goes
@@ -98,6 +99,26 @@ class CpuRunners:
             raise Failed("no free GitHub runner installs %s: %s" % (wheel.name, "; ".join(problems) or "no label"))
         return labels[0]
 
+    def runner_branch(self):
+        """The name of the branch runner_ref dispatches on (and the run list is read from); pushes nothing."""
+        return self.freeze_branch if self.checks == self.commit else "release/%s-checks-%s" % (
+            self.version, self.checks[:10])
+
+    def runner_ref(self):
+        """The branch the CPU columns' workflow is dispatched on: THE FREEZE BRANCH (at the frozen commit) while the
+        checks commit is the frozen one; after a --retool, release/<version>-checks-<sha10> pushed at the checks commit
+        (a branch of that name at another commit cannot exist: the name holds the sha). FAILS naming git's words when
+        the push is refused."""
+        branch = self.runner_branch()
+        if branch == self.freeze_branch:
+            return branch
+        try:
+            git("push", "-q", "origin", "%s:refs/heads/%s" % (self.checks, branch))
+        except subprocess.CalledProcessError as e:
+            raise Failed("the checks branch %s was not pushed: %s" % (branch, (e.stderr or "").strip()[-300:]),
+                         kind="infrastructure")
+        return branch
+
     def runner_column(self, column):
         """One CPU column on its GitHub runner (the module note): carried, dispatched (OWED), running (OWED), or read.
         Returns the step's words for it."""
@@ -116,9 +137,10 @@ class CpuRunners:
             import secrets
             token = secrets.token_hex(6)
             runner = self.runner_label(platform, wheel)
-            # on THE FREEZE BRANCH (the workflow file as the frozen commit holds it; never a detached HEAD), with the
-            # checks commit whose column tool, verify tables and adapter run (state.checks)
-            ref = self.freeze_branch
+            # on THE FREEZE BRANCH (never a detached HEAD), with the checks commit whose column tool, verify tables and
+            # adapter run (state.checks); after a --retool, on a branch at the checks commit, so the workflow that runs
+            # is the one column_key hashed (it reads the checks tree's copy)
+            ref = self.runner_ref()
             inputs = dict(column=column, runner=runner, ref=self.checks, release=self.version, tag=self.gate_tag,
                           wheel_name=wheel.name, wheel_sha256=sealed, token=token)
             cmd = ["gh", "workflow", "run", CPU_COLUMN_WORKFLOW, "--repo", REPO, "--ref", ref]
@@ -130,7 +152,7 @@ class CpuRunners:
             self.save()
             raise Owed("%s dispatched on %s (%s on %s, the sealed %s; run-name token %s): rerun the release to read "
                        "it" % (CPU_COLUMN_WORKFLOW, ref, column, runner, wheel.name, token))
-        run(["gh", "run", "list", "--repo", REPO, "--workflow", CPU_COLUMN_WORKFLOW, "--branch", self.freeze_branch,
+        run(["gh", "run", "list", "--repo", REPO, "--workflow", CPU_COLUMN_WORKFLOW, "--branch", self.runner_branch(),
              "--event", "workflow_dispatch", "--limit", "50", "--json", "databaseId,displayTitle,status,conclusion"],
             logs / ("cpu-column-%s-list.log" % column))
         try:

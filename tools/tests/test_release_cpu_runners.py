@@ -225,3 +225,16 @@ def test_the_plan_shows_the_arm_column_running_then_carried(tmp_path, monkeypatc
     assert len(lines) == 1 and "CARRIED:" in lines[0]
     assert "GitHub" in RC.STATUS.MACHINE["cpu-runners"]
     assert ("toolbox", "cpu-runners", "smoke-macos") in RC.STATUS.OVERLAP
+
+
+def test_after_a_retool_the_workflow_runs_from_a_branch_at_the_checks_commit(tmp_path, monkeypatch):
+    """The column's key hashes the checks tree's workflow (carry.column_key): after a --retool the workflow is
+    dispatched on release/<version>-checks-<sha10> pushed at the checks commit, and the run list is read there."""
+    r, wheel = _release(tmp_path, monkeypatch)
+    pushed = []
+    monkeypatch.setattr(RC, "git", lambda *a, check=True: pushed.append(a) or "")
+    assert r.runner_branch() == r.freeze_branch and r.runner_ref() == r.freeze_branch and pushed == []
+    r.state["checks_commit"] = "f" * 40
+    assert r.runner_branch() == "release/%s-checks-%s" % (VERSION, "f" * 10)
+    assert r.runner_ref() == r.runner_branch()
+    assert pushed == [("push", "-q", "origin", "%s:refs/heads/release/%s-checks-%s" % ("f" * 40, VERSION, "f" * 10))]
