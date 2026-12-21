@@ -5,8 +5,8 @@ diff --git a/x_prep/stats_measures_entry.mojo b/x_prep/stats_measures_entry.mojo
                  continue
              var nn = dfrom_int(cnt)
              var var_d = dmul(dfrom_f32(_w32(arena, cs + SM_CS_VAR * d + c)), ddiv(nn, dsub(nn, dw(ddof))))
--            _put(out, c, ddiv(dsqrt(var_d), dsqrt(nn)))
-+            _put(out, c, ddiv(dsqrt(var_d), dsqrt(dsub(nn, D64_ONE))))  # SABOTAGE stats-sem-root (lane w530-t14): the standard error divides by sqrt(n - 1) (sem moves), both columns
+-            _put(o_res, c, ddiv(dsqrt(var_d), dsqrt(nn)))
++            _put(o_res, c, ddiv(dsqrt(var_d), dsqrt(dsub(nn, D64_ONE))))  # SABOTAGE stats-sem-root (lane w530-t14): the standard error divides by sqrt(n - 1) (sem moves), both columns
 
      host_parallelize(task, st_tail_tasks(d))
      _ = ran^  # read above

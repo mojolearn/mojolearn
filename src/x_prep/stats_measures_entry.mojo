@@ -485,7 +485,7 @@ def _sem(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var out = fields.alloc(0, shape)
+    var o_res = fields.alloc(0, shape)
     if d == 0:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return
@@ -500,15 +500,15 @@ def _sem(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         _refuse_nan_counts(arena, cs, d, n)
     var omit = policy == _NP_OMIT
 
-    def task(i: Int) {imm arena, imm cs, imm d, imm n, imm omit, imm ddof, imm out}:
+    def task(i: Int) {imm arena, imm cs, imm d, imm n, imm omit, imm ddof, imm o_res}:
         for c in range(i * ST_TAIL_CHUNK, min(d, (i + 1) * ST_TAIL_CHUNK)):  # driver-loop: over one chunk of features
             var cnt = Int(_w32(arena, cs + c))
             if (not omit and cnt < n) or cnt <= 1:
-                _put(out, c, D64_NAN)
+                _put(o_res, c, D64_NAN)
                 continue
             var nn = dfrom_int(cnt)
             var var_d = dmul(dfrom_f32(_w32(arena, cs + SM_CS_VAR * d + c)), ddiv(nn, dsub(nn, dw(ddof))))
-            _put(out, c, ddiv(dsqrt(var_d), dsqrt(nn)))
+            _put(o_res, c, ddiv(dsqrt(var_d), dsqrt(nn)))
 
     host_parallelize(task, st_tail_tasks(d))
     _ = ran^  # read above
@@ -602,7 +602,7 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var method = q[_Q_INTERPOLATION]
     if method < 0 or method >= ORDER_METHODS:
         raise Error("RuntimeError: stats measures entry: interpolation word " + String(method))
-    var scale = f[_F_SCALE] if q[_Q_SCALE_FORM] != 2 else _IQR_NORMAL
+    var scale = f[_F_SCALE] if q[_Q_SCALE_FORM] != 2 else Float64(_IQR_NORMAL)
     var d = v.features()
     var n = v.n
     var shape = _reduced(dims, v, q[_Q_KEEPDIMS] != 0)
