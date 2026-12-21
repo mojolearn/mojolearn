@@ -182,6 +182,7 @@ from std.math import isfinite
 # THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
 from neighbors.neighbors_knn_run import knn_finite_status
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
+from neighbors.radius_run import row_values_sort_run  # lane w530-t16: the segmented row sort's one entry
 from neighbors.radius_run import radius_widen_run
 from neighbors.fp_run import fp_query_admit_run, fp_radius_count_into, fp_radius_emit_from
 # lane parity-large-a: the member form's fingerprint metrics (fit admission, radius request check, offsets' size)
@@ -203,6 +204,7 @@ from ivf.ivf_query_run import (
 from cluster.ann_member_form import (
     AnnFitted, ANN_FITTED_IVF, ann_member_owner, ann_member_fit, ann_member_search, ann_member_export,
     ann_member_release, ivf_member_fit, ivf_member_search, ivf_member_extend, ann_member_walk, ann_member_import,
+    ann_member_set_candidates, ANN_BLOCK_CANDIDATES,  # audit w540-p4a: n_candidates_ of a search over devices
 )
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_BLOCK_SCALARS
 # parity-main G05: an ANN search's filter (`_ann_search_flags`), one byte per indexed row as the door took it
@@ -2208,9 +2210,10 @@ def _door_radius(slot: _SlotPtr, call: _CallPtr, which: Int) raises:
             var ids = List[Int32](length=edges, fill=Int32(0))
             var dist = List[Float32](length=edges, fill=Float32(0.0))
             var sorted_ids = List[Int32](length=edges, fill=Int32(0))
-            var shape = RadiusRequest(0, 0, starts.data, rows.m, nq, rows.width, 0, r, 0.0, False)
             fp_radius_emit_from(driver, rows, off.data, edges, r, False, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
-            radius_sort_run(driver, shape, edges, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
+            # lane w530-t16: THE segmented row sort's own entry (it read only the request's row starts and count:
+            # the request built here only to carry them is gone)
+            row_values_sort_run(driver, starts.data, nq, edges, Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
                 Int(sorted_ids.unsafe_ptr()), call[].weights.data)
             radius_widen_run(Int(sorted_ids.unsafe_ptr()), call[].dst.data, edges)
             _ = len(ids) + len(dist) + len(sorted_ids)
@@ -2827,11 +2830,11 @@ def _fp_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64
         # by the lower index (the door's)
         var raw_dist = List[Float32](length=edges, fill=Float32(0.0))
         var sorted_ids = List[Int32](length=edges, fill=Int32(0))
-        var shape = RadiusRequest(0, 0, Int(starts.unsafe_ptr()), rows.m, nq, rows.width, 0, r, 0.0, False)
         fp_radius_emit_from(driver, rows, Int(off.unsafe_ptr()), edges, r, False, Int(raw_ids.unsafe_ptr()),
                             Int(raw_dist.unsafe_ptr()))
-        radius_sort_run(driver, shape, edges, Int(raw_ids.unsafe_ptr()), Int(raw_dist.unsafe_ptr()),
-                        Int(sorted_ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
+        # lane w530-t16: THE segmented row sort's own entry (the request built here only for its row starts is gone)
+        row_values_sort_run(driver, Int(starts.unsafe_ptr()), nq, edges, Int(raw_ids.unsafe_ptr()),
+                            Int(raw_dist.unsafe_ptr()), Int(sorted_ids.unsafe_ptr()), Int(dist.unsafe_ptr()))
         radius_widen_run(Int(sorted_ids.unsafe_ptr()), Int(ids.unsafe_ptr()), edges)
         _ = len(raw_dist) + len(sorted_ids)
     elif edges > 0:
@@ -3584,6 +3587,13 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
         return
     if operation == MEMBER_OP_IMPORT:
+        if (call[].block == MEMBER_BLOCK_FAMILY + ANN_BLOCK_CANDIDATES and (call[].flags & MEMBER_IMPORT_DONE) == 0
+                and slot[].fitted):
+            # audit w540-p4a: a fitted IVFIndex's `n_candidates_` from its search over devices (cluster/ann_member_form
+            # .mojo `ann_member_set_candidates`); not a block of the SAVE walk, the fit and resident index untouched.
+            # One compare for every RESTORE block
+            ann_member_set_candidates(slot[].ann, call[].x)
+            return
         # THE RESTORE of the SAVE walk (lane SFIX-RESTORE): the previous resident index goes at the first block; the
         # restored state prepares its own at its first search (`ann_member_search` / `ivf_member_search`)
         _release_index(slot)

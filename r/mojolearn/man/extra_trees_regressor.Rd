@@ -34,7 +34,7 @@ extra_trees_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{inference_engine}{How `predict` reduces over trees (default "auto").}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
-\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
+\item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{trees_per_shard}{With devices given: the trees each device task fits (whole global tree-ID ranges); None: 1 (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

@@ -147,9 +147,19 @@ def _box():
 
 
 # ------------------------------------------------------------ run
+def _trainer(ml, shape, state, devices, shards, pool_optimizer=None):
+    """LanguageModelTrainer(devices=...) started from `state` (lane w540-p4, NO_DUPLICATES P4: the class
+    the retired multi-device byte LM trainer class(state, ...) is gone; the base trainer takes the devices and load_state_dict
+    rebuilds its training cell from the given state)."""
+    t = ml.LanguageModelTrainer(np.asarray(state["parameters"], dtype=np.float32),
+                                data_schedule=state["data_schedule"], shape=shape, devices=list(devices),
+                                logical_shards=shards, pool_optimizer=pool_optimizer)
+    t.load_state_dict(state)
+    return t
+
+
 def cmd_run(args):
     import mojolearn_capi as ml  # the shipped adapter over the C library (the old package is gone)
-    from mojolearn_capi.parallel_training import ParallelByteLanguageModelTrainer as Par
 
     devices = tuple(int(x) for x in args.devices.split(","))
     shape, state0, ids = build_problem(ml, args)
@@ -170,24 +180,34 @@ def cmd_run(args):
         print("FAIL", msg, flush=True)
 
     t0 = time.time()
-    with Par(state0, devices=devices, logical_shards=args.shards) as T, \
-         Par(state0, devices=devices[:1], logical_shards=args.shards, pool_optimizer=False) as R:
+    T = _trainer(ml, shape, state0, devices, args.shards)
+    R = _trainer(ml, shape, state0, devices[:1], args.shards, pool_optimizer=False)
+    try:
         pre = state0
         for s in range(start, args.steps):
             shards = [np.ascontiguousarray(ids[s, k]) for k in range(args.shards)]
+            # train_step's ids: the logical_shards * batch rows, shard k the rows k * batch .. (k + 1) * batch
+            rows = np.ascontiguousarray(np.concatenate(shards, axis=0))
             shard_g, shard_loss = [], []
             for k in range(args.shards):
-                with Par(pre, devices=devices[:1], logical_shards=1, pool_optimizer=False) as one:
-                    shard_loss.append(one.train_step([shards[k]])["losses"][0])
+                one = _trainer(ml, shape, pre, devices[:1], 1, pool_optimizer=False)
+                try:
+                    one.train_step(shards[k])
+                    shard_loss.append(np.asarray(one.shard_losses_)[0])
                     shard_g.append(np.array(one.export_gradients(), dtype=np.float32, copy=True))
-            a, b = T.train_step(shards), R.train_step(shards)
+                finally:
+                    one.close()
+            T.train_step(rows)
+            R.train_step(rows)
+            # the per-shard losses (train_step's loss is their row-weighted mean)
+            a, b = np.asarray(T.shard_losses_), np.asarray(R.shard_losses_)
             st, sr = T.state_dict(), R.state_dict()
             gt, gr = np.asarray(T.export_gradients()), np.asarray(R.export_gradients())
             host = ordered_fold(shard_g)
-            row = dict(step=s + 1, losses=_bits(a["losses"]), state=state_hash(st), grad=_h(gt),
+            row = dict(step=s + 1, losses=_bits(a), state=state_hash(st), grad=_h(gt),
                        shard_losses=_bits(shard_loss), shard_grads=[_h(g) for g in shard_g], host_fold=_h(host))
             record["rows"].append(row)
-            if _bits(a["losses"]) != _bits(b["losses"]):
+            if _bits(a) != _bits(b):
                 fail(f"step {s + 1}: losses differ from the one-device replica")
             if state_hash(sr) != row["state"]:
                 fail(f"step {s + 1}: state differs from the one-device replica")
@@ -205,7 +225,10 @@ def cmd_run(args):
                 save_state(args.out.replace(".json", "") + ".handoff.npz", st)
                 row["handoff_written"] = True
             pre = st
-            print(f"step {s + 1} state {row['state']} grad {row['grad']} losses {a['losses']}", flush=True)
+            print(f"step {s + 1} state {row['state']} grad {row['grad']} losses {a}", flush=True)
+    finally:
+        T.close()
+        R.close()
     record["seconds"] = round(time.time() - t0, 2)
     record["verdict"] = "PASS" if not record["failures"] and record["rows"] else "FAIL"
     Path(args.out).write_text(json.dumps(record, indent=1) + "\n")

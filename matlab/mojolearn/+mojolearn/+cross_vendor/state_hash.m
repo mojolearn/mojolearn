@@ -1,5 +1,5 @@
 function varargout = state_hash(varargin)
-%STATE_HASH  SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+%STATE_HASH  SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
 %   [sha256] = mojolearn.cross_vendor.state_hash(state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     state: an array (F32/F64/I32/I64/U8), optional, or a cell of them.

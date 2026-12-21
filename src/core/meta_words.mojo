@@ -61,19 +61,20 @@ comptime META_COLUMNS = 20
 #: Lane w25-pipeline, THE TRANSFORMED-TARGET KIND (ensemble/meta_ttr_run.mojo): TransformedTargetRegressor.
 comptime META_TTR = 21
 #: Lane w550-a7 (2026-12-20), THE MORE KINDS (ensemble/meta_more_run.mojo, admission ensemble/meta_admit_more.mojo):
-#: scikit-learn's OneVsOneClassifier (30), OutputCodeClassifier (31), ClassifierChain (32), RegressorChain (33),
-#: SelfTrainingClassifier (34), FixedThresholdClassifier (35), TunedThresholdClassifierCV (36) and FrozenEstimator
-#: (37). Numbered from 30, outside META_VOTE_CLASSIFIER .. META_KIND_LAST like the Pipeline kinds, so lanes adding
-#: kinds after META_TTR at the same time take other numbers; accepted by NEW by name (`meta_more_kind`). Each holds ONE
-#: nested plan, the base estimator, cloned into as many units as its fit makes (THE UNIT KINDS' rule).
-comptime META_OVO = 30
-comptime META_ECOC = 31
-comptime META_CHAIN_CLASSIFIER = 32
-comptime META_CHAIN_REGRESSOR = 33
-comptime META_SELF_TRAINING = 34
-comptime META_FIXED_THRESHOLD = 35
-comptime META_TUNED_THRESHOLD = 36
-comptime META_FROZEN = 37
+#: scikit-learn's OneVsOneClassifier (22), OutputCodeClassifier (23), ClassifierChain (24), RegressorChain (25),
+#: SelfTrainingClassifier (26), FixedThresholdClassifier (27), TunedThresholdClassifierCV (28) and FrozenEstimator
+#: (29). The next free consecutive numbers after META_TTR (audit w550-a7a: the table has no holes), outside
+#: META_VOTE_CLASSIFIER .. META_KIND_LAST like the Pipeline kinds; accepted by NEW by name (`meta_more_kind`). Each
+#: holds ONE nested plan, the base estimator, cloned into as many units as its fit makes (THE UNIT KINDS' rule).
+#: NEXT FREE: 30.
+comptime META_OVO = 22
+comptime META_ECOC = 23
+comptime META_CHAIN_CLASSIFIER = 24
+comptime META_CHAIN_REGRESSOR = 25
+comptime META_SELF_TRAINING = 26
+comptime META_FIXED_THRESHOLD = 27
+comptime META_TUNED_THRESHOLD = 28
+comptime META_FROZEN = 29
 comptime META_PARAM_COUNT = 6
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo

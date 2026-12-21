@@ -229,7 +229,7 @@ def ivf_write_extended_arrays_run(
 
 
 # ===========================================================================
-# THE DISTRIBUTED MERGE (lane/py-dn-ann, 2026-09-28). `DistributedIVFIndex.
+# THE DISTRIBUTED MERGE (lane/py-dn-ann, 2026-09-28). `the retired distributed IVF holder.
 # search` merged its shards' candidates in Python, one `Array` scalar index
 # per candidate (about 40 s per 1M queries at two shards and k = 8). This is
 # the same merge statement for statement, host code in every IVF binding:
@@ -283,7 +283,7 @@ def ivf_merge_shards_host_run(aa: Int, pp: Int) raises -> Int:
 
 
 # ===========================================================================
-# ivf_shard_plan (pyglue-sweep, 2026-10-03): `DistributedIVFIndex.from_index`'s
+# ivf_shard_plan (pyglue-sweep, 2026-10-03): `the retired distributed IVF holder.from_index`'s
 # validation and row split, which was Python over every stored row (a sort of
 # the original ids, a dict of local ids, a list per shard). Shard p holds the
 # stored rows [lo_p, hi_p), lo_p = p * n // shards.

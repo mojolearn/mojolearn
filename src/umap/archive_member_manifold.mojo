@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE OF THE UMAP MEMBER (lane AUDIT-P3-S1, 2026-12-06; was refused in words by lane P3-S1:
-docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-1`. SAVE through the ONE writer Python's save calls
+docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-2` (audit w530-t16a: `-1` and the graph members; a
+`-1` file still loads, without graph_). SAVE through the ONE writer Python's save calls
 (core/native_archive_writer.mojo `native_archive_umap_members`), LOAD through the ONE reader Python's load calls
 (core/native_archive_reader.mojo `native_archive_umap_plan`) into core/archive_member_common.mojo `ArchiveLoad`.
 
@@ -18,7 +19,8 @@ THE TWO MAPS, each the composition of two the Python package already makes:
 
 The member (core/manifold_member.mojo): NEW words [1] n_neighbors .. [11] negative_sample_rate, [12] metric code,
 [13] p, [14] a, [15] b, [19] the mode word, [20] init code, [30 .. 32] the exact n_neighbors, n_epochs, seed; blocks
-FAMILY the training rows float32 n x d, FAMILY + 1 the embedding float32 n x n_components.
+FAMILY the training rows float32 n x d, FAMILY + 1 the embedding float32 n x n_components; (`-2`) FAMILY + 3 THE GRAPH
+RECORD float64 1 x 5 and FAMILY + 4 its target float32 n x dims, or a supplied graph's graph_ as FAMILY + 5 .. + 7.
 
 Once per save or load; nothing per row (the blocks are views in place, the import copies each once). Python-free.
 """
@@ -29,6 +31,11 @@ from core.native_archive_reader import (
     ARCHIVE_UMAP_MINKOWSKI_KWDS, ARCHIVE_UMAP_INIT_ARRAY, ARCHIVE_UMAP_TRAINING, ARCHIVE_UMAP_EMBEDDING,
 )
 from core.native_archive_writer import native_archive_umap_members
+from core.native_archive_writer import archive_add_named  # audit w530-t16a: the graph members at their names' place
+from core.native_archive_reader import (
+    ARCHIVE_UMAP_GRAPH, ARCHIVE_UMAP_GRAPH_TARGET, ARCHIVE_UMAP_GRAPH_INDPTR, ARCHIVE_UMAP_GRAPH_INDICES,
+    ARCHIVE_UMAP_GRAPH_DATA,
+)
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
@@ -42,6 +49,14 @@ from core.archive_member_common import (
 
 comptime _ROWS = MEMBER_BLOCK_FAMILY
 comptime _EMBEDDING = MEMBER_BLOCK_FAMILY + 1
+# audit w530-t16a (`mojolearn-umap-2`): umap/manifold_member.mojo MF_BLOCK_GRAPH (THE GRAPH RECORD, float64 1 x 5),
+# MF_BLOCK_GRAPH_TARGET (its target, float32 n x dims) and `graph_`'s three CSR blocks MF_BLOCK_GRAPH_INDPTR .. _DATA
+comptime _GRAPH = MEMBER_BLOCK_FAMILY + 3
+comptime _GRAPH_TARGET = MEMBER_BLOCK_FAMILY + 4
+comptime _GRAPH_INDPTR = MEMBER_BLOCK_FAMILY + 5
+comptime _GRAPH_INDICES = MEMBER_BLOCK_FAMILY + 6
+comptime _GRAPH_DATA = MEMBER_BLOCK_FAMILY + 7
+comptime _F64View = MutPointer[Float64, MutUntrackedOrigin]
 
 
 def _one_table(var table: List[String]) -> List[List[String]]:
@@ -82,10 +97,46 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # learning_rate, repulsion_strength (written as float32 by the writer)
     var controls: List[Float64] = [archive_word(record, 4), archive_word(record, 5), archive_word(record, 6),
                                    archive_word(record, 7), archive_word(record, 9), archive_word(record, 10)]
+    # `mojolearn-umap-2` (audit w530-t16a): what graph_ and the graph's _knn_indices, _knn_dists, _sigmas and _rhos are
+    # built from, so a loaded model answers them as the fitted one did: THE GRAPH RECORD (five float64 words) and its
+    # target (float32 codes n x 1 or an l2 target n x dims) when the state keeps one, else a supplied graph's graph_
+    # itself (its three CSR blocks); a state with neither (a fold fit, a door fit that keeps no record) saves none.
+    # No graph is built here: the record is five words, a supplied graph_ is already held.
+    var graph_record = _held_block(plan, state, _GRAPH, est)
+    if graph_record.rows > 0:
+        var kind = _F64View(unsafe_from_address=graph_record.data)[1]
+        var target = MemberMatrix()
+        if kind != 0.0:
+            target = _held_block(plan, state, _GRAPH_TARGET, est)
+        if kind == 0.0 or target.rows > 0:
+            # (the members stay in name order: each placed at its name's place)
+            archive_add_named(admitted, archive_view_member(String("graph"), graph_record, [5]))
+            if target.rows > 0:
+                archive_add_named(admitted, archive_view_member(String("graph_target"), target,
+                                                                [target.rows, target.cols]))
+    else:
+        var indptr = _held_block(plan, state, _GRAPH_INDPTR, est)
+        if indptr.rows > 0:
+            var indices = archive_block(plan, state, _GRAPH_INDICES, est)
+            var data = archive_block(plan, state, _GRAPH_DATA, est)
+            archive_add_named(admitted, archive_view_member(String("graph_data"), data, [data.rows * data.cols]))
+            archive_add_named(admitted, archive_view_member(String("graph_indices"), indices,
+                                                            [indices.rows * indices.cols]))
+            archive_add_named(admitted, archive_view_member(String("graph_indptr"), indptr,
+                                                            [indptr.rows * indptr.cols]))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
 
 
-def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
+def _held_block(plan: MemberPlan, state: Int, block: Int, est: String) -> MemberMatrix:
+    """Block `block` of the state when it holds it, else an empty view (the member refuses a block the state does
+    not keep: a state without a graph record, or a record without a target)."""
+    try:
+        return archive_block(plan, state, block, est)
+    except:
+        return MemberMatrix()
+
+
+def archive_load_umap(members: List[NativeArchiveDecoded], index: Int, version: Int) raises -> ArchiveLoad:
     """UMAP.load through C: the reader's checks in Python's order (the metric table is the schema's spellings, the
     one the Python door connects), the constructor's values as the Python load publishes them, then the training
     rows and the embedding. A minkowski file whose p is not 2 is refused in the construction's words (the C library
@@ -95,7 +146,8 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
     archive_enum_table(index, String("metric"), metric_names, metric_codes)
     var plan = NativeArchivePlan()
     try:
-        plan = native_archive_umap_plan(members, False, 0, metric_names, metric_codes, archive_c_ancestry(members))
+        plan = native_archive_umap_plan(members, False, 0, metric_names, metric_codes, archive_c_ancestry(members),
+                                        version)
     except error:
         raise Error(archive_c_refusal(String(error), members, _one_table(metric_names^)))
     var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
@@ -134,14 +186,39 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
     var n = training.layout.shape[0]
     var d = training.layout.shape[1]
     load.block(archive_block_of(_ROWS, training, n, d))
+    # audit w530-t16a (`mojolearn-umap-2`): after the rows (whose import drops every graph word), THE GRAPH RECORD and
+    # its target, or a supplied graph's graph_ (umap/manifold_member.mojo `_import_graph`); the embedding completes
+    ref gb = plan.blocks
+    var record_held = gb[ARCHIVE_UMAP_GRAPH] >= 0
+    var csr_held = gb[ARCHIVE_UMAP_GRAPH_INDPTR] >= 0
+    if record_held:
+        load.block(archive_block_of(_GRAPH, members[gb[ARCHIVE_UMAP_GRAPH]], 1, 5))
+        if gb[ARCHIVE_UMAP_GRAPH_TARGET] >= 0:
+            ref target = members[gb[ARCHIVE_UMAP_GRAPH_TARGET]]
+            load.block(archive_block_of(_GRAPH_TARGET, target, n, target.layout.shape[1]))
+    elif csr_held:
+        ref indptr = members[gb[ARCHIVE_UMAP_GRAPH_INDPTR]]
+        ref indices = members[gb[ARCHIVE_UMAP_GRAPH_INDICES]]
+        ref data = members[gb[ARCHIVE_UMAP_GRAPH_DATA]]
+        load.block(archive_block_of(_GRAPH_INDPTR, indptr, 1, n + 1))
+        load.block(archive_block_of(_GRAPH_INDICES, indices, 1, indices.layout.count))
+        load.block(archive_block_of(_GRAPH_DATA, data, 1, data.layout.count))
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words
     load.not_held(String("a_"))
     load.not_held(String("b_"))
-    # lane fix-classical (verify-parts' relay; smoke 2afcec3334: "'UMAP' object has no attribute 'graph_'", 5 lanes): the
-    # file holds no graph record (an imported state keeps none: umap/manifold_member.mojo `_drop_graph`), so the
-    # loaded model has no graph_, as the Python package's loaded model had none
-    load.not_held(String("graph_"))
+    # lane fix-classical (verify-parts' relay; smoke 2afcec3334: "'UMAP' object has no attribute 'graph_'", 5 lanes): a
+    # `mojolearn-umap-1` file holds no graph record, so its loaded model has no graph_ (nor the graph's k-NN, sigmas
+    # and rhos, lane w530-t16, built from the same record); a `-2` file holds it (audit w530-t16a), and the loaded
+    # model builds all five from the saved rows on the first read, as the fitted one did. A supplied graph's graph_
+    # comes back whole; the four were never held by such a state (umap-learn sets them only after its own search).
+    if not record_held and not csr_held:
+        load.not_held(String("graph_"))
+    if not record_held:
+        load.not_held(String("_knn_indices"))
+        load.not_held(String("_knn_dists"))
+        load.not_held(String("_sigmas"))
+        load.not_held(String("_rhos"))
     load.fitted_shape(d, w[1], 0)
     return load^

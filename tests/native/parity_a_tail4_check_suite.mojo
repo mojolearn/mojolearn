@@ -60,8 +60,10 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        bool, float and non-ASCII text: predict answers [a, a, b] in the labels' own kind (the middle query is
        equidistant: the first class wins)
    22  oR562 test_parity_nativeowners `test_parallel_forest_predictor_snapshot_and_repeated_close` (GPU library):
-       the predictor holds its own copy of the forest (n_estimators_ 3 after the forest is set to 5) and predicts the
-       forest's bytes. (close / close twice / predict after close: the language's release of the handle, C.)
+       lane w540-p4 (NO_DUPLICATES P4): the retired forest predictor holder is the forest's own devices; RandomForestRegressor
+       (devices=[0], what a C caller gives on one GPU: the ordinary path) fits and predicts the plain forest's bytes, twice,
+       and follows a refit; the two-rank predict is the verify's multi-driver check of identity.forest-devices.predict. (close / close twice / predict after close: the language's release of the handle,
+       C.)
    23  oR535 test_parity_msel `test_a_multi_gpu_driver_takes_the_default_and_the_gpu_member` (GPU library):
        Ridge(device=None, devices=(0,)) and Ridge(device='gpu', devices=(0,)) (the Gram driver of the estimator's own fit;
        was the function fit_gram_estimator, lane w520-d2) fit coef_ to Ridge.fit's bits
@@ -1086,18 +1088,28 @@ def _centroid_kinds() raises:
             "text labels are not predicted as themselves: got [" + shown + "], want ['é', 'é', fox]")
 
 
-# ---- 22 ParallelForestPredictor (GPU library)
+# ---- 22 RandomForestRegressor(devices) predict, its groves over the devices (GPU library)
 
 
-def _forest_snapshot() raises:
+def _forest_devices() raises:
+    # lane w540-p4 (NO_DUPLICATES P4): was the retired forest predictor holder(forest, devices=(0,)), a holder of its own copy of
+    # the forest (n_estimators_ 3 after the forest was set to 5). The class is the forest's own `devices` now: its
+    # predict over several devices runs a fitted copy made ONCE per fit and device list (parallel/parallel_devices_kept.mojo
+    # `devices_forest_predict`). A linked check reaches the library only through its C functions, which bind no logical
+    # ranks (integration finding 2026-12-20: the lane's form imported core.device_plan, outside a linked check's include
+    # root), so the case gives what a C caller gives on one GPU, devices=[0], the ordinary path: the plain forest's bits,
+    # twice, and the plain refit's after a refit. The two-rank fit and predict are judged against the one-device digest
+    # by the verify's multi-driver check of identity.forest-devices.predict. GPU library only, as the old test
     if linked_cpu():
-        return  # ParallelForestPredictor holds its trees on GPUs (the old test skipped off a GPU column)
+        return
     var x = List[Float32](length=24, fill=0.0)
     var y = List[Float64](length=12, fill=0.0)
+    var y2 = List[Float64](length=12, fill=0.0)
     for i in range(24):  # small-loop(fixture values)
         x[i] = Float32(i)
     for i in range(12):  # small-loop(fixture rows)
         y[i] = Float64(x[i * 2])
+        y2[i] = Float64(12 - i) * 0.5
     var fk: List[String] = ["n_estimators", "max_depth", "numeric_mode", "inference_engine"]
     var fv = List[SchemaValue]()
     fv.append(named_int(3))
@@ -1107,13 +1119,20 @@ def _forest_snapshot() raises:
     var forest = made(String("RandomForestRegressor"), fk, fv)
     fit_y(forest, x, 12, 2, y, 12, 1)
     var expected = predict64(forest, x, 12, 2)
-    var pool = made(String("ParallelForestPredictor"), _keys(String("estimator"), String("devices")),
-                    _vals(forest.estimator_value(), Value.integers([Int64(0)]).named()))
-    require(pool.attribute_int(String("n_estimators_")) == 3 and pool.attribute_int(String("n_features_in_")) == 2,
-            "the predictor does not hold 3 trees of 2 features")
-    forest.set_params(one_key("n_estimators"), one_value(named_int(5)))
-    require(pool.attribute_int(String("n_estimators_")) == 3, "the predictor follows a later edit of the forest")
-    require(same_f64(predict64(pool, x, 12, 2), expected), "the predictor predicts other bits than the forest")
+    var sk = fk.copy()
+    sk.append(String("devices"))
+    var sv = fv.copy()
+    sv.append(Value.integers([Int64(0)]).named())
+    var spread = made(String("RandomForestRegressor"), sk, sv)
+    fit_y(spread, x, 12, 2, y, 12, 1)
+    require(same_f64(predict64(spread, x, 12, 2), expected),
+            "RandomForestRegressor(devices=[0]) predicts other bits than the plain forest")
+    require(same_f64(predict64(spread, x, 12, 2), expected),
+            "RandomForestRegressor(devices=[0])'s second predict predicts other bits")
+    fit_y(spread, x, 12, 2, y2, 12, 1)
+    fit_y(forest, x, 12, 2, y2, 12, 1)
+    require(same_f64(predict64(spread, x, 12, 2), predict64(forest, x, 12, 2)),
+            "after a refit RandomForestRegressor(devices=[0]) predicts other bits than the plain refit")
 
 
 # ---- 23 Ridge(devices=(0,)).fit, the Gram driver (GPU library)
@@ -1712,7 +1731,7 @@ def tail4_case(index: Int) raises:
     elif index == 21:
         _centroid_kinds()
     elif index == 22:
-        _forest_snapshot()
+        _forest_devices()
     elif index == 23:
         _fit_gram()
     elif index == 24:

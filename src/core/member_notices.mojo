@@ -125,7 +125,7 @@ comptime MEMBER_NOTICE_SAMPLER_SPACE = 22
 #: PREDICT notice, the state's last predict's: a query row had no training row within the radius and predicts NaN
 #: (no operands).
 comptime MEMBER_NOTICE_RADIUS_NAN = 23
-#: lane old-python-core r2 F9: a CONSTRUCTION notice of CausalLM / ParallelCausalLM (transformer/causal_member.mojo
+#: lane old-python-core r2 F9: a CONSTRUCTION notice of CausalLM / the retired layer-placed causal LM class (transformer/causal_member.mojo
 #: `_speed_notices`, exported once as MEMBER_BLOCK_NOTICES after the construction: core/member_state_ops.mojo
 #: `member_state_construction_notices`): the model's numeric profile was measured slower than fp32_v1 on the vendor it
 #: runs on, raised once per (profile, vendor) per process (core/numeric_profile_table.mojo `np_speed_notices`; a = its
@@ -152,6 +152,11 @@ comptime MEMBER_NOTICE_HOST_STEP = 26
 #: you are sure you want to proceed regardless, set 'check_inverse=False'" (sklearn/compose/_target.py
 #: `_fit_transformer`). a, b unused.
 comptime MEMBER_NOTICE_TTR_INVERSE = 27
+#: RandomStream.multivariate_normal (lane w530-t18; randstreams/stream_member.mojo `_mvn_factor`) with
+#: check_valid='warn': the covariance failed NumPy's positive-semidefinite test (numpy/random/_generator.pyx
+#: multivariate_normal); NumPy's RuntimeWarning "covariance is not symmetric positive-semidefinite.". A TRANSFORM
+#: notice: the state's notices are its last call's (every call but the seed query clears them). a, b unused.
+comptime MEMBER_NOTICE_MVN_NOT_PSD = 28
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

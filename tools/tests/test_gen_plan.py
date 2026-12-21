@@ -250,7 +250,7 @@ def test_list_form_is_the_core_s():
     # (lane thin4-core D1 e: the core writes records / named / ragged / rows_tuple nested for every language; lane
     # core-asks item 3: labels_dict too, keyed by THE KEY SEGMENTS: no presentation is Python's own any more)
     assert not hasattr(plan, "python_container")
-    for core_form in ("records", "named", "ragged", "rows_tuple", "tuple"):
+    for core_form in ("named", "ragged", "rows_tuple", "tuple"):  # ("records" went with its last user, lane w540-p4)
         assert plan.core_nested({"container": core_form, "item_keys": ["a"]}), core_form
     out = plan.output_plan({"name": "train", "kind": "data", "split_by": "train_ends"})
     assert out["nested"] and out["split_by"] == "train_ends"

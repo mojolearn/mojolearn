@@ -2653,64 +2653,6 @@ impl<'a> LayerNormBackward<'a> {
 
 static F_LAYER_NORM_BACKWARD: FunctionCell = FunctionCell::new(c"layer_norm_backward");
 
-/// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
-///
-/// Its outputs: `ranks` (data). Optional arguments through [`Rankdata`].
-pub fn rankdata<'a>(a: impl Into<ArrayRef<'a>>) -> Rankdata<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    Rankdata { call }
-}
-
-/// The call of [`rankdata`]: its optional arguments, then [`Rankdata::call`].
-#[must_use]
-pub struct Rankdata<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Rankdata<'a> {
-    /// How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal' (default `'average'`).
-    pub fn method(mut self, method: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", Value::Text(method.to_owned()));
-        self
-    }
-
-    /// The axis along which to rank; None ranks the flattened array (default `None`).
-    pub fn axis(mut self, axis: Option<i64>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", match axis { Some(v) => Value::Int(v), None => Value::None });
-        self
-    }
-
-    /// 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_RANKDATA)
-    }
-}
-
-static F_RANKDATA: FunctionCell = FunctionCell::new(c"rankdata");
-
 /// Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
 ///
 /// Its outputs: `groups` (data), `names` (data), `scores` (data), `pvals` (data), `pvals_adj` (data), `logfoldchanges` (data), `pts` (data), `pts_groups` (data), `pts_rest` (data). Optional arguments through [`RankGenesGroups`].
@@ -4042,79 +3984,6 @@ impl<'a> CharacteristicStabilityIndex<'a> {
 
 static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { name: "edges", nested: true, ..OutputForm::BASE }]);
 
-/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
-///
-/// Its outputs: `statistic` (data), `pvalue` (data), `statistic_location` (data), `statistic_sign` (data). Optional arguments through [`Ks2samp`].
-pub fn ks_2samp<'a>(data1: impl Into<ArrayRef<'a>>, data2: impl Into<ArrayRef<'a>>) -> Ks2samp<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"data1", data1.into());
-    call.array(c"data2", data2.into());
-    Ks2samp { call }
-}
-
-/// The call of [`ks_2samp`]: its optional arguments, then [`Ks2samp::call`].
-#[must_use]
-pub struct Ks2samp<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Ks2samp<'a> {
-    /// 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// How the p-value is computed: exact, asymptotic, or exact up to 10000 values (default `'auto'`).
-    pub fn method(mut self, method: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", Value::Text(method.to_owned()));
-        self
-    }
-
-    /// Only 0 (the samples along the rows) is supported (default `0`).
-    pub fn axis(mut self, axis: i64) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", Value::Int(axis));
-        self
-    }
-
-    /// A NaN gives NaN results, or raises ValueError (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// Only False is supported (default `False`).
-    pub fn keepdims(mut self, keepdims: bool) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", Value::Bool(keepdims));
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_KS_2SAMP)
-    }
-}
-
-static F_KS_2SAMP: FunctionCell = FunctionCell::new(c"ks_2samp");
-
 /// The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
 ///
 /// Its outputs: `statistic` (scalar), `pvalue` (scalar), `threshold` (scalar), `n_event` (scalar), `n_non_event` (scalar). Optional arguments through [`ScorecardKs`].
@@ -4250,633 +4119,6 @@ impl<'a> LogisticConfInt<'a> {
 }
 
 static F_LOGISTIC_CONF_INT: FunctionCell = FunctionCell::new(c"logistic_conf_int");
-
-/// Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
-///
-/// Its outputs: `statistic` (data), `pvalue` (data), `zstatistic` (data). Optional arguments through [`Mannwhitneyu`].
-pub fn mannwhitneyu<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Mannwhitneyu<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"x", x.into());
-    call.array(c"y", y.into());
-    Mannwhitneyu { call }
-}
-
-/// The call of [`mannwhitneyu`]: its optional arguments, then [`Mannwhitneyu::call`].
-#[must_use]
-pub struct Mannwhitneyu<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Mannwhitneyu<'a> {
-    /// Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0) (default `True`).
-    pub fn use_continuity(mut self, use_continuity: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"use_continuity", use_continuity.into());
-        self
-    }
-
-    /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// Axis along which the samples run; None tests all values of each input as one sample (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT family's PermutationMethod) (default `'auto'`).
-    pub fn method(mut self, method: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", method.into());
-        self
-    }
-
-    /// 'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// Keep the tested axis as a dimension of length one (the result fields' shapes) (default `False`).
-    pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", keepdims.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_MANNWHITNEYU)
-    }
-}
-
-static F_MANNWHITNEYU: FunctionCell = FunctionCell::new(c"mannwhitneyu");
-
-/// Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
-///
-/// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Ranksums`].
-pub fn ranksums<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Ranksums<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"x", x.into());
-    call.array(c"y", y.into());
-    Ranksums { call }
-}
-
-/// The call of [`ranksums`]: its optional arguments, then [`Ranksums::call`].
-#[must_use]
-pub struct Ranksums<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Ranksums<'a> {
-    /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// Axis along which the samples run; None tests all values as one sample (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// How NaN values are handled (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// Keep the tested axis as a dimension of length one (default `False`).
-    pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", keepdims.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_RANKSUMS)
-    }
-}
-
-static F_RANKSUMS: FunctionCell = FunctionCell::new(c"ranksums");
-
-/// Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
-///
-/// Its outputs: `statistic` (data), `pvalue` (data), `zstatistic` (data). Optional arguments through [`Wilcoxon`].
-pub fn wilcoxon<'a>(x: impl Into<ArrayRef<'a>>) -> Wilcoxon<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"x", x.into());
-    Wilcoxon { call }
-}
-
-/// The call of [`wilcoxon`]: its optional arguments, then [`Wilcoxon::call`].
-#[must_use]
-pub struct Wilcoxon<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Wilcoxon<'a> {
-    /// the array `y` (F32).
-    pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
-        let call = &mut self.call;
-        call.array(c"y", y.into());
-        self
-    }
-
-    /// 'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks (default `'wilcox'`).
-    pub fn zero_method(mut self, zero_method: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"zero_method", Value::Text(zero_method.to_owned()));
-        self
-    }
-
-    /// Apply the continuity correction to the asymptotic statistic (default `False`).
-    pub fn correction(mut self, correction: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"correction", correction.into());
-        self
-    }
-
-    /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the differences) (default `'auto'`).
-    pub fn method(mut self, method: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", method.into());
-        self
-    }
-
-    /// Axis along which the samples run; None tests all values as one sample (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// How NaN values are handled (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// Keep the tested axis as a dimension of length one (default `False`).
-    pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", keepdims.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_WILCOXON)
-    }
-}
-
-static F_WILCOXON: FunctionCell = FunctionCell::new(c"wilcoxon");
-
-/// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
-///
-/// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`TtestInd`].
-pub fn ttest_ind<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> TtestInd<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    call.array(c"b", b.into());
-    TtestInd { call }
-}
-
-/// The call of [`ttest_ind`]: its optional arguments, then [`TtestInd::call`].
-#[must_use]
-pub struct TtestInd<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> TtestInd<'a> {
-    /// Axis along which the samples run; None tests all values as one sample (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// Assume equal population variances (Student); False is Welch's test (default `True`).
-    pub fn equal_var(mut self, equal_var: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"equal_var", equal_var.into());
-        self
-    }
-
-    /// How NaN values are handled (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5) (default `0`).
-    pub fn trim(mut self, trim: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"trim", trim.into());
-        self
-    }
-
-    /// None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the p-value from its null (default `None`).
-    pub fn method(mut self, method: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", method.into());
-        self
-    }
-
-    /// Keep the tested axis as a dimension of length one (default `False`).
-    pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", keepdims.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_TTEST_IND)
-    }
-}
-
-static F_TTEST_IND: FunctionCell = FunctionCell::new(c"ttest_ind");
-
-/// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
-///
-/// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`TtestRel`].
-pub fn ttest_rel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> TtestRel<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    call.array(c"b", b.into());
-    TtestRel { call }
-}
-
-/// The call of [`ttest_rel`]: its optional arguments, then [`TtestRel::call`].
-#[must_use]
-pub struct TtestRel<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> TtestRel<'a> {
-    /// Axis along which the samples run; None tests all values as one sample (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// How NaN values are handled (a pair with a NaN is left out under 'omit') (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// Keep the tested axis as a dimension of length one (default `False`).
-    pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", keepdims.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_TTEST_REL)
-    }
-}
-
-static F_TTEST_REL: FunctionCell = FunctionCell::new(c"ttest_rel");
-
-/// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
-///
-/// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`Ttest1samp`].
-pub fn ttest_1samp<'a>(a: impl Into<ArrayRef<'a>>, popmean: impl Into<ArrayRef<'a>>) -> Ttest1samp<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"a", a.into());
-    call.array(c"popmean", popmean.into());
-    Ttest1samp { call }
-}
-
-/// The call of [`ttest_1samp`]: its optional arguments, then [`Ttest1samp::call`].
-#[must_use]
-pub struct Ttest1samp<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Ttest1samp<'a> {
-    /// Axis along which the samples run; None tests all values as one sample (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// How NaN values are handled (default `'propagate'`).
-    pub fn nan_policy(mut self, nan_policy: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
-        self
-    }
-
-    /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// Keep the tested axis as a dimension of length one (default `False`).
-    pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"keepdims", keepdims.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_TTEST_1SAMP)
-    }
-}
-
-static F_TTEST_1SAMP: FunctionCell = FunctionCell::new(c"ttest_1samp");
-
-/// Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
-///
-/// Its outputs: `ps_adjusted` (data). Optional arguments through [`FalseDiscoveryControl`].
-pub fn false_discovery_control<'a>(ps: impl Into<ArrayRef<'a>>) -> FalseDiscoveryControl<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"ps", ps.into());
-    FalseDiscoveryControl { call }
-}
-
-/// The call of [`false_discovery_control`]: its optional arguments, then [`FalseDiscoveryControl::call`].
-#[must_use]
-pub struct FalseDiscoveryControl<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> FalseDiscoveryControl<'a> {
-    /// Axis along which each set of p-values runs; None adjusts all values together (default `0`).
-    pub fn axis(mut self, axis: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"axis", axis.into());
-        self
-    }
-
-    /// 'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli) (default `'bh'`).
-    pub fn method(mut self, method: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", Value::Text(method.to_owned()));
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_FALSE_DISCOVERY_CONTROL)
-    }
-}
-
-static F_FALSE_DISCOVERY_CONTROL: FunctionCell = FunctionCell::new(c"false_discovery_control");
-
-/// Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
-///
-/// Its outputs: `reject` (array), `pvals_corrected` (array), `alphac_sidak` (scalar), `alphac_bonf` (scalar). Optional arguments through [`Multipletests`].
-pub fn multipletests<'a>(pvals: impl Into<ArrayRef<'a>>) -> Multipletests<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"pvals", pvals.into());
-    Multipletests { call }
-}
-
-/// The call of [`multipletests`]: its optional arguments, then [`Multipletests::call`].
-#[must_use]
-pub struct Multipletests<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> Multipletests<'a> {
-    /// Family-wise error rate (or false discovery rate for the 'fdr' methods) (default `0.05`).
-    pub fn alpha(mut self, alpha: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"alpha", alpha.into());
-        self
-    }
-
-    /// The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs (default `'hs'`).
-    pub fn method(mut self, method: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"method", Value::Text(method.to_owned()));
-        self
-    }
-
-    /// Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage (default `1`).
-    pub fn maxiter(mut self, maxiter: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"maxiter", maxiter.into());
-        self
-    }
-
-    /// The p-values are already sorted ascending (default `False`).
-    pub fn is_sorted(mut self, is_sorted: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"is_sorted", is_sorted.into());
-        self
-    }
-
-    /// Return the results in sorted order instead of the input's (default `False`).
-    pub fn returnsorted(mut self, returnsorted: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"returnsorted", returnsorted.into());
-        self
-    }
-
-    /// Where the computation runs: None uses this library's column (default `None`).
-    pub fn device(mut self, device: Option<&str>) -> Self {
-        let call = &mut self.call;
-        call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_MULTIPLETESTS)
-    }
-}
-
-static F_MULTIPLETESTS: FunctionCell = FunctionCell::new(c"multipletests");
-
-/// Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
-///
-/// Its outputs: `low` (data), `high` (data). Optional arguments through [`TtestConfidenceInterval`].
-pub fn ttest_confidence_interval<'a>(df: impl Into<ArrayRef<'a>>, standard_error: impl Into<ArrayRef<'a>>, estimate: impl Into<ArrayRef<'a>>) -> TtestConfidenceInterval<'a> {
-    let mut call = FunctionCall::new();
-    call.array(c"df", df.into());
-    call.array(c"standard_error", standard_error.into());
-    call.array(c"estimate", estimate.into());
-    TtestConfidenceInterval { call }
-}
-
-/// The call of [`ttest_confidence_interval`]: its optional arguments, then [`TtestConfidenceInterval::call`].
-#[must_use]
-pub struct TtestConfidenceInterval<'a> {
-    call: FunctionCall<'a>,
-}
-
-impl<'a> TtestConfidenceInterval<'a> {
-    /// The confidence level, in [0, 1] (default `0.95`).
-    pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
-        let call = &mut self.call;
-        call.value(c"confidence_level", confidence_level.into());
-        self
-    }
-
-    /// The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite) (default `'two-sided'`).
-    pub fn alternative(mut self, alternative: &str) -> Self {
-        let call = &mut self.call;
-        call.value(c"alternative", Value::Text(alternative.to_owned()));
-        self
-    }
-
-    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-        self.call.keyword(name, value.into());
-        self
-    }
-
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_TTEST_CONFIDENCE_INTERVAL)
-    }
-}
-
-static F_TTEST_CONFIDENCE_INTERVAL: FunctionCell = FunctionCell::new(c"ttest_confidence_interval");
 
 /// Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
 ///
@@ -12172,7 +11414,7 @@ pub mod cross_vendor {
 
     static F_ORDERED_FOLD: FunctionCell = FunctionCell::new(c"cross_vendor.ordered_fold");
 
-    /// SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a ParallelByteLanguageModelTrainer, whose replica 0 state is exported from the device and hashed the same way.
+    /// SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
     ///
     /// Its outputs: `sha256` (data). Optional arguments through [`StateHash`].
     pub fn state_hash<'a>() -> StateHash<'a> {
@@ -29303,6 +28545,64 @@ pub mod neighbors {
 
     static F_RADIUS_NEIGHBORS_GRAPH: FunctionCell = FunctionCell::new(c"neighbors.radius_neighbors_graph");
 
+    /// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+    ///
+    /// Its outputs: `sorted_graph` (data). Optional arguments through [`SortGraphByRowValues`].
+    pub fn sort_graph_by_row_values<'a>(graph: impl Into<ArrayRef<'a>>) -> SortGraphByRowValues<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"graph", graph.into());
+        SortGraphByRowValues { call }
+    }
+
+    /// The call of [`sort_graph_by_row_values`]: its optional arguments, then [`SortGraphByRowValues::call`].
+    #[must_use]
+    pub struct SortGraphByRowValues<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SortGraphByRowValues<'a> {
+        /// Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False) (default `False`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph (default `True`).
+        pub fn warn_when_not_sorted(mut self, warn_when_not_sorted: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"warn_when_not_sorted", Value::Bool(warn_when_not_sorted));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SORT_GRAPH_BY_ROW_VALUES)
+        }
+    }
+
+    static F_SORT_GRAPH_BY_ROW_VALUES: FunctionCell = FunctionCell::new(c"neighbors.sort_graph_by_row_values");
+
 }
 
 /// The public module `neuralops`.
@@ -40680,6 +39980,1417 @@ pub mod special {
 
 /// The public module `stats`.
 pub mod stats {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `zstatistic` (data). Optional arguments through [`Mannwhitneyu`].
+    pub fn mannwhitneyu<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Mannwhitneyu<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        Mannwhitneyu { call }
+    }
+
+    /// The call of [`mannwhitneyu`]: its optional arguments, then [`Mannwhitneyu::call`].
+    #[must_use]
+    pub struct Mannwhitneyu<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Mannwhitneyu<'a> {
+        /// Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0) (default `True`).
+        pub fn use_continuity(mut self, use_continuity: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"use_continuity", use_continuity.into());
+            self
+        }
+
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Axis along which the samples run; None tests all values of each input as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT family's PermutationMethod) (default `'auto'`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// 'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the tested axis as a dimension of length one (the result fields' shapes) (default `False`).
+        pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", keepdims.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MANNWHITNEYU)
+        }
+    }
+
+    static F_MANNWHITNEYU: FunctionCell = FunctionCell::new(c"stats.mannwhitneyu");
+
+    /// Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Ranksums`].
+    pub fn ranksums<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Ranksums<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        Ranksums { call }
+    }
+
+    /// The call of [`ranksums`]: its optional arguments, then [`Ranksums::call`].
+    #[must_use]
+    pub struct Ranksums<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ranksums<'a> {
+        /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Axis along which the samples run; None tests all values as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// How NaN values are handled (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the tested axis as a dimension of length one (default `False`).
+        pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", keepdims.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RANKSUMS)
+        }
+    }
+
+    static F_RANKSUMS: FunctionCell = FunctionCell::new(c"stats.ranksums");
+
+    /// Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `zstatistic` (data). Optional arguments through [`Wilcoxon`].
+    pub fn wilcoxon<'a>(x: impl Into<ArrayRef<'a>>) -> Wilcoxon<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Wilcoxon { call }
+    }
+
+    /// The call of [`wilcoxon`]: its optional arguments, then [`Wilcoxon::call`].
+    #[must_use]
+    pub struct Wilcoxon<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Wilcoxon<'a> {
+        /// the array `y` (F32).
+        pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"y", y.into());
+            self
+        }
+
+        /// 'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks (default `'wilcox'`).
+        pub fn zero_method(mut self, zero_method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"zero_method", Value::Text(zero_method.to_owned()));
+            self
+        }
+
+        /// Apply the continuity correction to the asymptotic statistic (default `False`).
+        pub fn correction(mut self, correction: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"correction", correction.into());
+            self
+        }
+
+        /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the differences) (default `'auto'`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// Axis along which the samples run; None tests all values as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// How NaN values are handled (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the tested axis as a dimension of length one (default `False`).
+        pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", keepdims.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_WILCOXON)
+        }
+    }
+
+    static F_WILCOXON: FunctionCell = FunctionCell::new(c"stats.wilcoxon");
+
+    /// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`TtestInd`].
+    pub fn ttest_ind<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> TtestInd<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        TtestInd { call }
+    }
+
+    /// The call of [`ttest_ind`]: its optional arguments, then [`TtestInd::call`].
+    #[must_use]
+    pub struct TtestInd<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> TtestInd<'a> {
+        /// Axis along which the samples run; None tests all values as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Assume equal population variances (Student); False is Welch's test (default `True`).
+        pub fn equal_var(mut self, equal_var: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"equal_var", equal_var.into());
+            self
+        }
+
+        /// How NaN values are handled (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5) (default `0`).
+        pub fn trim(mut self, trim: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"trim", trim.into());
+            self
+        }
+
+        /// None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the p-value from its null (default `None`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// Keep the tested axis as a dimension of length one (default `False`).
+        pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", keepdims.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TTEST_IND)
+        }
+    }
+
+    static F_TTEST_IND: FunctionCell = FunctionCell::new(c"stats.ttest_ind");
+
+    /// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`TtestRel`].
+    pub fn ttest_rel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> TtestRel<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        TtestRel { call }
+    }
+
+    /// The call of [`ttest_rel`]: its optional arguments, then [`TtestRel::call`].
+    #[must_use]
+    pub struct TtestRel<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> TtestRel<'a> {
+        /// Axis along which the samples run; None tests all values as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// How NaN values are handled (a pair with a NaN is left out under 'omit') (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Keep the tested axis as a dimension of length one (default `False`).
+        pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", keepdims.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TTEST_REL)
+        }
+    }
+
+    static F_TTEST_REL: FunctionCell = FunctionCell::new(c"stats.ttest_rel");
+
+    /// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`Ttest1samp`].
+    pub fn ttest_1samp<'a>(a: impl Into<ArrayRef<'a>>, popmean: impl Into<ArrayRef<'a>>) -> Ttest1samp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"popmean", popmean.into());
+        Ttest1samp { call }
+    }
+
+    /// The call of [`ttest_1samp`]: its optional arguments, then [`Ttest1samp::call`].
+    #[must_use]
+    pub struct Ttest1samp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ttest1samp<'a> {
+        /// Axis along which the samples run; None tests all values as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// How NaN values are handled (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// The alternative hypothesis (case-insensitive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Keep the tested axis as a dimension of length one (default `False`).
+        pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", keepdims.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TTEST_1SAMP)
+        }
+    }
+
+    static F_TTEST_1SAMP: FunctionCell = FunctionCell::new(c"stats.ttest_1samp");
+
+    /// Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
+    ///
+    /// Its outputs: `ps_adjusted` (data). Optional arguments through [`FalseDiscoveryControl`].
+    pub fn false_discovery_control<'a>(ps: impl Into<ArrayRef<'a>>) -> FalseDiscoveryControl<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"ps", ps.into());
+        FalseDiscoveryControl { call }
+    }
+
+    /// The call of [`false_discovery_control`]: its optional arguments, then [`FalseDiscoveryControl::call`].
+    #[must_use]
+    pub struct FalseDiscoveryControl<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FalseDiscoveryControl<'a> {
+        /// Axis along which each set of p-values runs; None adjusts all values together (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli) (default `'bh'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FALSE_DISCOVERY_CONTROL)
+        }
+    }
+
+    static F_FALSE_DISCOVERY_CONTROL: FunctionCell = FunctionCell::new(c"stats.false_discovery_control");
+
+    /// Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.
+    ///
+    /// Its outputs: `reject` (array), `pvals_corrected` (array), `alphac_sidak` (scalar), `alphac_bonf` (scalar). Optional arguments through [`Multipletests`].
+    pub fn multipletests<'a>(pvals: impl Into<ArrayRef<'a>>) -> Multipletests<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"pvals", pvals.into());
+        Multipletests { call }
+    }
+
+    /// The call of [`multipletests`]: its optional arguments, then [`Multipletests::call`].
+    #[must_use]
+    pub struct Multipletests<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Multipletests<'a> {
+        /// Family-wise error rate (or false discovery rate for the 'fdr' methods) (default `0.05`).
+        pub fn alpha(mut self, alpha: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"alpha", alpha.into());
+            self
+        }
+
+        /// The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs (default `'hs'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage (default `1`).
+        pub fn maxiter(mut self, maxiter: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", maxiter.into());
+            self
+        }
+
+        /// The p-values are already sorted ascending (default `False`).
+        pub fn is_sorted(mut self, is_sorted: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"is_sorted", is_sorted.into());
+            self
+        }
+
+        /// Return the results in sorted order instead of the input's (default `False`).
+        pub fn returnsorted(mut self, returnsorted: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"returnsorted", returnsorted.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MULTIPLETESTS)
+        }
+    }
+
+    static F_MULTIPLETESTS: FunctionCell = FunctionCell::new(c"stats.multipletests");
+
+    /// Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
+    ///
+    /// Its outputs: `low` (data), `high` (data). Optional arguments through [`TtestConfidenceInterval`].
+    pub fn ttest_confidence_interval<'a>(df: impl Into<ArrayRef<'a>>, standard_error: impl Into<ArrayRef<'a>>, estimate: impl Into<ArrayRef<'a>>) -> TtestConfidenceInterval<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"df", df.into());
+        call.array(c"standard_error", standard_error.into());
+        call.array(c"estimate", estimate.into());
+        TtestConfidenceInterval { call }
+    }
+
+    /// The call of [`ttest_confidence_interval`]: its optional arguments, then [`TtestConfidenceInterval::call`].
+    #[must_use]
+    pub struct TtestConfidenceInterval<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> TtestConfidenceInterval<'a> {
+        /// The confidence level, in [0, 1] (default `0.95`).
+        pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"confidence_level", confidence_level.into());
+            self
+        }
+
+        /// The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TTEST_CONFIDENCE_INTERVAL)
+        }
+    }
+
+    static F_TTEST_CONFIDENCE_INTERVAL: FunctionCell = FunctionCell::new(c"stats.ttest_confidence_interval");
+
+    /// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+    ///
+    /// Its outputs: `ranks` (data). Optional arguments through [`Rankdata`].
+    pub fn rankdata<'a>(a: impl Into<ArrayRef<'a>>) -> Rankdata<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Rankdata { call }
+    }
+
+    /// The call of [`rankdata`]: its optional arguments, then [`Rankdata::call`].
+    #[must_use]
+    pub struct Rankdata<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Rankdata<'a> {
+        /// How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal' (default `'average'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// The axis along which to rank; None ranks the flattened array (default `None`).
+        pub fn axis(mut self, axis: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", match axis { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RANKDATA)
+        }
+    }
+
+    static F_RANKDATA: FunctionCell = FunctionCell::new(c"stats.rankdata");
+
+    /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `statistic_location` (data), `statistic_sign` (data). Optional arguments through [`Ks2samp`].
+    pub fn ks_2samp<'a>(data1: impl Into<ArrayRef<'a>>, data2: impl Into<ArrayRef<'a>>) -> Ks2samp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"data1", data1.into());
+        call.array(c"data2", data2.into());
+        Ks2samp { call }
+    }
+
+    /// The call of [`ks_2samp`]: its optional arguments, then [`Ks2samp::call`].
+    #[must_use]
+    pub struct Ks2samp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ks2samp<'a> {
+        /// 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// How the p-value is computed: exact, asymptotic, or exact up to 10000 values (default `'auto'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Only 0 (the samples along the rows) is supported (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// A NaN gives NaN results, or raises ValueError (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Only False is supported (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KS_2SAMP)
+        }
+    }
+
+    static F_KS_2SAMP: FunctionCell = FunctionCell::new(c"stats.ks_2samp");
+
+    /// Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `n` (data). Optional arguments through [`Pearsonr`].
+    pub fn pearsonr<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Pearsonr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        Pearsonr { call }
+    }
+
+    /// The call of [`pearsonr`]: its optional arguments, then [`Pearsonr::call`].
+    #[must_use]
+    pub struct Pearsonr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Pearsonr<'a> {
+        /// The alternative hypothesis: 'two-sided' (the correlation is nonzero), 'less' (negative) or 'greater' (positive) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Only None: the p-value of r's exact beta distribution under the null hypothesis (default `None`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// The axis along which the observations run; None takes each array flattened as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PEARSONR)
+        }
+    }
+
+    static F_PEARSONR: FunctionCell = FunctionCell::new(c"stats.pearsonr");
+
+    /// Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+    ///
+    /// Its outputs: `low` (data), `high` (data). Optional arguments through [`PearsonrConfidenceInterval`].
+    pub fn pearsonr_confidence_interval<'a>(statistic: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>) -> PearsonrConfidenceInterval<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"statistic", statistic.into());
+        call.array(c"n", n.into());
+        PearsonrConfidenceInterval { call }
+    }
+
+    /// The call of [`pearsonr_confidence_interval`]: its optional arguments, then [`PearsonrConfidenceInterval::call`].
+    #[must_use]
+    pub struct PearsonrConfidenceInterval<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PearsonrConfidenceInterval<'a> {
+        /// The confidence level of the interval (default `0.95`).
+        pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"confidence_level", confidence_level.into());
+            self
+        }
+
+        /// Only None: the Fisher-transformation interval (default `None`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// The test's alternative (the result keeps it): 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PEARSONR_CONFIDENCE_INTERVAL)
+        }
+    }
+
+    static F_PEARSONR_CONFIDENCE_INTERVAL: FunctionCell = FunctionCell::new(c"stats.pearsonr_confidence_interval");
+
+    /// Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `correlation` (data). Optional arguments through [`Spearmanr`].
+    pub fn spearmanr<'a>(a: impl Into<ArrayRef<'a>>) -> Spearmanr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Spearmanr { call }
+    }
+
+    /// The call of [`spearmanr`]: its optional arguments, then [`Spearmanr::call`].
+    #[must_use]
+    pub struct Spearmanr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Spearmanr<'a> {
+        /// the array `b` (F32).
+        pub fn b(mut self, b: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"b", b.into());
+            self
+        }
+
+        /// 0: the columns are the variables; 1: the rows are; None: a and b flattened, one variable each (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a variable holding a NaN, 'omit' leaves the NaN rows of each pair out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SPEARMANR)
+        }
+    }
+
+    static F_SPEARMANR: FunctionCell = FunctionCell::new(c"stats.spearmanr");
+
+    /// Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `correlation` (data). Optional arguments through [`Kendalltau`].
+    pub fn kendalltau<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Kendalltau<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        Kendalltau { call }
+    }
+
+    /// The call of [`kendalltau`]: its optional arguments, then [`Kendalltau::call`].
+    #[must_use]
+    pub struct Kendalltau<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kendalltau<'a> {
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves out the observations where x or y is NaN, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// How the p-value is computed: 'auto', 'asymptotic' or 'exact' (refused when there are ties) (default `'auto'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Which tau is returned: 'b' or 'c' (default `'b'`).
+        pub fn variant(mut self, variant: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"variant", Value::Text(variant.to_owned()));
+            self
+        }
+
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x and y) (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KENDALLTAU)
+        }
+    }
+
+    static F_KENDALLTAU: FunctionCell = FunctionCell::new(c"stats.kendalltau");
+
+    /// One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`FOneway`].
+    pub fn f_oneway<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> FOneway<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        FOneway { call }
+    }
+
+    /// The call of [`f_oneway`]: its optional arguments, then [`FOneway::call`].
+    #[must_use]
+    pub struct FOneway<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FOneway<'a> {
+        /// The axis or axes along which the groups' observations run (an int, a tuple of ints, or None, which flattens each group) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// True: the classic F test (equal population variances); False: Welch's ANOVA (default `True`).
+        pub fn equal_var(mut self, equal_var: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"equal_var", Value::Bool(equal_var));
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_F_ONEWAY)
+        }
+    }
+
+    static F_F_ONEWAY: FunctionCell = FunctionCell::new(c"stats.f_oneway");
+
+    /// Chi-square test of independence of variables in a contingency table (scipy.stats.chi2_contingency). The expected frequencies are the product of the table's marginal sums over the total to the power ndim - 1; with one degree of freedom and correction=True Yates' correction moves each observed count up to 0.5 towards its expected count; the statistic is the power divergence of lambda_ (Pearson's chi-square by default, or 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read' or any power) and the p-value its chi-square tail with dof = size - sum(shape) + ndim - 1 degrees of freedom. The table may have any number of dimensions. The counts are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: chi2_contingency([[10, 10, 20], [20, 20, 20]]) has statistic 2.7778, pvalue 0.2494, dof 2 and expected_freq [[12, 12, 16], [18, 18, 24]].
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `dof` (data), `expected_freq` (data). Optional arguments through [`Chi2Contingency`].
+    pub fn chi2_contingency<'a>(observed: impl Into<ArrayRef<'a>>) -> Chi2Contingency<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"observed", observed.into());
+        Chi2Contingency { call }
+    }
+
+    /// The call of [`chi2_contingency`]: its optional arguments, then [`Chi2Contingency::call`].
+    #[must_use]
+    pub struct Chi2Contingency<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chi2Contingency<'a> {
+        /// Apply Yates' correction for continuity when there is one degree of freedom (default `True`).
+        pub fn correction(mut self, correction: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"correction", Value::Bool(correction));
+            self
+        }
+
+        /// The power of the Cressie-Read power divergence, or the name of a member of the family; None is Pearson's chi-square (1) (default `None`).
+        pub fn lambda_(mut self, lambda_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lambda_", lambda_.into());
+            self
+        }
+
+        /// Only None: the asymptotic chi-square p-value (default `None`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHI2_CONTINGENCY)
+        }
+    }
+
+    static F_CHI2_CONTINGENCY: FunctionCell = FunctionCell::new(c"stats.chi2_contingency");
+
+    /// Compute several descriptive statistics of the passed array (scipy.stats.describe): the number of observations, the minimum and maximum, the mean, the variance with ddof, the skewness and the (Fisher) kurtosis, bias-corrected when bias=False, along axis. minmax is one array whose first row is the minimum and second the maximum, so mn, mx = result.minmax unpacks as SciPy's tuple does. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the variance, skewness and kurtosis are finished in float64. Example: describe(numpy.arange(10)) has nobs 10, minmax (0, 9), mean 4.5, variance 9.1667, skewness 0 and kurtosis -1.2242.
+    ///
+    /// Its outputs: `nobs` (data), `minmax` (data), `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Describe`].
+    pub fn describe<'a>(a: impl Into<ArrayRef<'a>>) -> Describe<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Describe { call }
+    }
+
+    /// The call of [`describe`]: its optional arguments, then [`Describe::call`].
+    #[must_use]
+    pub struct Describe<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Describe<'a> {
+        /// The axis along which the statistics are computed; None flattens the array (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Delta degrees of freedom of the variance (default `1`).
+        pub fn ddof(mut self, ddof: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ddof", ddof.into());
+            self
+        }
+
+        /// False corrects the skewness and kurtosis for statistical bias (default `True`).
+        pub fn bias(mut self, bias: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"bias", Value::Bool(bias));
+            self
+        }
+
+        /// 'propagate' gives NaN statistics for a slice holding a NaN, 'omit' leaves NaNs out (nobs counts the rest), 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DESCRIBE)
+        }
+    }
+
+    static F_DESCRIBE: FunctionCell = FunctionCell::new(c"stats.describe");
+
+    /// Compute the standard error of the mean (scipy.stats.sem): the standard deviation with ddof over the square root of the number of observations, along axis; NaN for a slice of at most one value. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: sem(numpy.arange(20).reshape(5, 4)) is [2.8284, 2.8284, 2.8284, 2.8284].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Sem`].
+    pub fn sem<'a>(a: impl Into<ArrayRef<'a>>) -> Sem<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Sem { call }
+    }
+
+    /// The call of [`sem`]: its optional arguments, then [`Sem::call`].
+    #[must_use]
+    pub struct Sem<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Sem<'a> {
+        /// The axis or axes along which the standard error is computed (an int, a tuple of ints, or None, which flattens the array) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Delta degrees of freedom of the standard deviation (default `1`).
+        pub fn ddof(mut self, ddof: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ddof", ddof.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SEM)
+        }
+    }
+
+    static F_SEM: FunctionCell = FunctionCell::new(c"stats.sem");
+
+    /// Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Iqr`].
+    pub fn iqr<'a>(x: impl Into<ArrayRef<'a>>) -> Iqr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Iqr { call }
+    }
+
+    /// The call of [`iqr`]: its optional arguments, then [`Iqr::call`].
+    #[must_use]
+    pub struct Iqr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Iqr<'a> {
+        /// The axis or axes along which the range is computed (an int, a tuple of ints, or None, the default, which flattens the array) (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// The two percentiles, in [0, 100], in either order. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `(25.0, 75.0)`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// The divisor of the range: a number, or 'normal' (any case) for 2 sqrt(2) erfinv(1/2) = 1.349, which makes the range a consistent estimate of a normal standard deviation (default `1.0`).
+        pub fn scale(mut self, scale: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"scale", scale.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased') (default `'linear'`).
+        pub fn interpolation(mut self, interpolation: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"interpolation", Value::Text(interpolation.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_IQR)
+        }
+    }
+
+    static F_IQR: FunctionCell = FunctionCell::new(c"stats.iqr");
+
+    /// Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Zscore`].
+    pub fn zscore<'a>(a: impl Into<ArrayRef<'a>>) -> Zscore<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Zscore { call }
+    }
+
+    /// The call of [`zscore`]: its optional arguments, then [`Zscore::call`].
+    #[must_use]
+    pub struct Zscore<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Zscore<'a> {
+        /// The axis along which the mean and deviation are taken; None uses the whole array (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Delta degrees of freedom of the standard deviation (default `0`).
+        pub fn ddof(mut self, ddof: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ddof", ddof.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out of the mean and deviation, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ZSCORE)
+        }
+    }
+
+    static F_ZSCORE: FunctionCell = FunctionCell::new(c"stats.zscore");
+
     /// The public module `beta`.
     pub mod beta {
         #[allow(unused_imports)]

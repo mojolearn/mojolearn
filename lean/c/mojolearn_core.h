@@ -1137,7 +1137,7 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FAMILY_LM_TOKENIZER 70
 #define MOJOLEARN_FAMILY_LM_BYTE 71
 #define MOJOLEARN_FAMILY_LM_CAUSAL 72
-#define MOJOLEARN_FAMILY_PARALLEL 76
+/* 76 is retired (lane w540-p4, NO_DUPLICATES P4): it was MOJOLEARN_FAMILY_PARALLEL, the four holder classes; never reused */
 #define MOJOLEARN_FAMILY_CROSS_VENDOR 77
 #define MOJOLEARN_FAMILY_COUNT 78
 
@@ -1571,7 +1571,7 @@ int64_t mojolearn_member_held(int64_t state, int64_t *held);
  * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
  * answer it). Any pointer may be NULL (not all three). ABI 15 (lane old-python-core r2 F9): for a state (state != 0)
  * *mask also carries MOJOLEARN_CALL_NOTICES (bit 61, never a capability) while the state holds warnings to read with
- * mojolearn_estimator_notice: a construction's (a CausalLM / ParallelCausalLM whose numeric profile was measured
+ * mojolearn_estimator_notice: a construction's (a CausalLM / the retired layer-placed causal LM class whose numeric profile was measured
  * slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
  * per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
  * the warnings then, and only then. */
@@ -2287,7 +2287,7 @@ int64_t mojolearn_estimator_model_format(const char *estimator, char *buf, int64
 
 /* Lane core12: the words a call on a CLOSED model of class `estimator` is refused in (an adapter's model freed by its
  * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
- * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
+ * where its schema states them ("RuntimeError: the retired layer-placed causal LM class is closed"), else the core's one default "RuntimeError:
  * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
  * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only.
  * ABI 15 (lane core-forms, B8b; same bump, signature unchanged): buf NULL with cap -1 asks the words AS A REFUSAL: they
@@ -2894,6 +2894,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 2352452353107771LL
+#define MOJOLEARN_SCHEMA_HASH 936307979234710153LL
 
 #endif /* MOJOLEARN_CORE_H */

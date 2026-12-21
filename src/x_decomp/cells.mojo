@@ -40,6 +40,7 @@ from checks.numerics import (
 # lane w530-t6: the one substitution cell (trsm_row, lu_update_elem)
 from cholesky.trsm_cell import trsm_step, trsm_term
 from core.philox import philox4x32_10
+from randstreams.stream import rs_stream_words, rs_gamma_consts, rs_gamma_at  # lane w530-t18: gamma_cell's one body
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
     sqeuclidean_rows, cityblock_rows, chebyshev_rows, minkowski_rows, cosine_rows,
 )
@@ -535,8 +536,9 @@ def xd_distance_cell[KIND: Int](a: F32Ptr, b: F32Ptr, i: Int, j: Int, d: Int, pw
 
 # DEVIATION 5306 (REPLACE; row 133): draws are Philox4x32-10 at a counter, the
 # uniform (r0 >> 8) 2^-24, the normal Box-Muller's cos arm, the Gamma
-# Marsaglia-Tsang with per-attempt counters; numpy's generators are not
-# reproduced; arm 5306_draw_mapping.
+# randstreams' Marsaglia-Tsang (`gamma_cell` below: block i * 256 + attempt of
+# the stream (stream, 0x6A33)); numpy's generators are not reproduced; arm
+# 5306_draw_mapping.
 @always_inline
 def rand_cell(i: Int, seed: UInt32, stream: UInt32, kind: Int) -> Float32:
     """Counter-based draw i of stream `stream`: Philox4x32-10 at counter
@@ -841,36 +843,14 @@ def lars_row(G: F32Ptr, Q: F32Ptr, W: F32Ptr, S: F32Ptr, i: Int, k: Int, m: Int,
 
 
 def gamma_cell(i: Int, seed: UInt32, stream: UInt32, shape: Float32) -> Float32:
-    """Gamma(shape, 1) for shape >= 1 by Marsaglia and Tsang (2000): attempt
-    j draws a normal and a uniform from Philox counter (i, stream, j); the
-    first accepted attempt is the answer (at most 64; the last attempt's
-    proposal is returned if none is, which at shape 100 has probability
-    below 1e-80)."""
-    var d = sub(shape, Float32(0.3333333333333333))
-    var c = div0(Float32(1), sqrt0(mul(Float32(9), d)))
-    var grid = Float32(5.9604644775390625e-08)
-    var last = d
-    for j in range(64):
-        var r = philox4x32_10(
-            SIMD[DType.uint32, 4](UInt32(i & 0xFFFFFFFF), stream, UInt32(j), UInt32(0x6A33)),
-            SIMD[DType.uint32, 2](seed, UInt32(0x5EED)),
-        )
-        var u1 = mul(Float32((r[0] >> 8) + 1), grid)
-        var u2 = mul(Float32(r[1] >> 8), grid)
-        var x = mul(sqrt0(mul(Float32(-2), log_floor(u1, Float32(0)))), ftz(identical_cos(mul(Float32(6.2831854820251465), u2))))
-        var v = add(Float32(1), mul(c, x))
-        if not (v > Float32(0)):
-            continue
-        v = mul(mul(v, v), v)
-        var u = mul(Float32((r[2] >> 8) + 1), grid)
-        last = mul(d, v)
-        var x2 = mul(x, x)
-        if u < sub(Float32(1), mul(Float32(0.0331), mul(x2, x2))):
-            return last
-        var rhs = add(mul(Float32(0.5), x2), mul(d, add(sub(Float32(1), v), log_floor(v, Float32(0)))))
-        if log_floor(u, Float32(0)) < rhs:
-            return last
-    return last
+    """Gamma(shape, 1) draw i of LatentDirichletAllocation's stream `stream` (shape > 0): randstreams' gamma sampler
+    (randstreams/stream.mojo `rs_gamma_at`, the ONE body RandomStream.gamma runs; lane w530-t18, task T18: the private
+    Marsaglia-Tsang copy that stood here, 64 attempts with a squeeze, is folded onto it and recoverable at lane/w506).
+    The stream keeps this file's key words (seed, 0x5EED) and takes (stream, 0x6A33) as its stream id, so its blocks
+    are apart from `rand_cell`'s (counter word 3 is 0 there). Bits change on every column together."""
+    var s = rs_stream_words(seed, UInt32(0x5EED), stream, UInt32(0x6A33))
+    var dc = rs_gamma_consts(shape)
+    return rs_gamma_at(s, UInt64(i), shape, Float32(1.0), dc[0], dc[1])
 
 
 # DEVIATION 5313 (PIN; row 136): one thread per document, both word folds
