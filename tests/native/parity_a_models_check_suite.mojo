@@ -11,7 +11,7 @@ Mojo API (mojo_api/estimators_generated.mojo).
        callable init is accepted by name and refused at fit, "init is a name or an int code"
     1  KMeans save: the same fit saves to the same bytes (twice, and from a second fit of the same seed); load keeps
        the centres' bits, n_clusters, init and metric; a file cut in half is refused
-    2  IsolationForest: warm_start=True and verbose=True refused at fit (NotImplementedError); fit_predict equals
+    2  IsolationForest: warm_start=True and verbose=1 refused at fit (NotImplementedError); fit_predict equals
        fit then predict; an unfitted predict, a 3-wide query and an empty query are refused
     3  IncrementalPCA: partial_fit of 3 rows then 3 more gives n_components_ 3 (min(rows, features)) and
        n_samples_seen_ 3 then 6; a 4-wide query after a 3-feature fit is refused
