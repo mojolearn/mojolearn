@@ -884,29 +884,62 @@ def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool, fit_words: Bo
         _not_fitted(slot, "transform")
     var cols = len(slot[].vocab.terms)
     var sparse = _w(slot, TF_W_SPARSE, 1.0) != 0.0
-    var c = TextCsr()
-    c.rows = len(feats)
-    c.cols = cols
-    c.indptr.append(0)
-    for s in range(len(feats)):  # the samples, in order
+    var n = len(feats)
+    var row_cols = List[List[Int]](length=n, fill=List[Int]())
+    var row_sums = List[List[Float64]](length=n, fill=List[Float64]())
+    var feats_at = UnsafePointer(to=feats)
+    var values_at = UnsafePointer(to=values)
+    var vocab_at = UnsafePointer(to=slot[].vocab)
+    var cols_at = Int(row_cols.unsafe_ptr())
+    var sums_at = Int(row_sums.unsafe_ptr())
+
+    # the samples' rows on the host's cores, each into its own row (audit w550-a17a: was one serial loop); the
+    # vocabulary is only read
+    def _row(s: Int) {imm feats_at, imm values_at, imm vocab_at, imm cols_at, imm sums_at}:
+        ref fs = feats_at[][s]
+        ref vs = values_at[][s]
         var keys = List[Int]()
-        for j in range(len(feats[s])):  # the sample's features with a column (others dropped, as transform drops them)
-            var at = slot[].vocab.index.get(feats[s][j])
+        for j in range(len(fs)):  # the sample's features with a column (others dropped, as transform drops them)
+            var at = vocab_at[].index.get(fs[j])
             if at:
                 keys.append(at.value() * (1 << 32) + j)
         sort(keys)
+        var mc = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=cols_at) + s
+        var ms = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=sums_at) + s
         for k in range(len(keys)):  # the row's entries, columns ascending (equal columns in input order)
-            c.indices.append(Int32(keys[k] >> 32))
-            c.data.append(values[s][keys[k] & ((1 << 32) - 1)])
-        c.indptr.append(Int64(len(c.indices)))
+            mc[].append(keys[k] >> 32)
+            ms[].append(vs[keys[k] & ((1 << 32) - 1)])
+
+    if n > 0:
+        host_parallelize(_row, n, len(r.items))
+    _ = len(feats)  # read by the tasks through feats_at / values_at: named past the split
+    _ = len(values)
+    var c = text_csr_of_sums(row_cols, row_sums, cols, False)
     if sparse:
         _put_csr(slot, c^)
         return
     slot[].dense = List[Float64](length=c.rows * cols, fill=0.0)
     slot[].dense_rows = c.rows
-    for r2 in range(c.rows):  # the rows, densely (repeated columns summed in input order: toarray())
-        for k in range(Int(c.indptr[r2]), Int(c.indptr[r2 + 1])):  # one row's entries
-            slot[].dense[r2 * cols + Int(c.indices[k])] += c.data[k]
+    var dense_at = Int(slot[].dense.unsafe_ptr())
+    var ptr_at = Int(c.indptr.unsafe_ptr())
+    var ind_at = Int(c.indices.unsafe_ptr())
+    var dat_at = Int(c.data.unsafe_ptr())
+
+    # the rows, densely, on the host's cores (repeated columns summed in input order: toarray(); audit w550-a17a: was
+    # one serial loop)
+    def _fill(r2: Int) {imm dense_at, imm ptr_at, imm ind_at, imm dat_at, imm cols}:
+        var ip = _I64P(unsafe_from_address=ptr_at)
+        var ix = _I32P(unsafe_from_address=ind_at)
+        var dv = _F64P(unsafe_from_address=dat_at)
+        var row = _F64P(unsafe_from_address=dense_at) + r2 * cols
+        for k in range(Int(ip[r2]), Int(ip[r2 + 1])):  # one row's entries
+            row[Int(ix[k])] += dv[k]
+
+    if c.rows > 0:
+        host_parallelize(_fill, c.rows, len(c.data))
+    _ = len(c.indptr)  # the tasks read the CSR through its addresses: named past the split
+    _ = len(c.indices)
+    _ = len(c.data)
     slot[].indptr = List[Int64]()
     slot[].indices = List[Int32]()
     slot[].data = List[Float64]()
