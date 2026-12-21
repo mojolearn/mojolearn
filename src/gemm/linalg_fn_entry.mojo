@@ -1434,7 +1434,8 @@ def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
         var own_row = kit.reshape(own, 1, rows_vt)  # the same words, as one row
         var head = kit.take_cols(su, 0, k) if kit.c(su) > k else su
         var tail = kit.take_cols(own_row, k, rows_vt)
-        sv = kit.reshape(kit.hstack2(head, tail), rows_vt, 1)
+        var stacked = kit.hstack2(head, tail)  # a named local: no kit call inside another's arguments
+        sv = kit.reshape(stacked, rows_vt, 1)
     u = kit.ew(OP_MUL, u, su)
     vt = kit.ew(OP_MUL, vt, sv)
 
