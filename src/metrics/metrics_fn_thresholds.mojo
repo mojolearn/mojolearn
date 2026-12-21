@@ -26,8 +26,9 @@
   FN_CONSENSUS (55)        metrics.consensus_score(a, b, *, similarity): sklearn/metrics/cluster/_bicluster.py:100.
                            a and b each an ARRAY LIST of two 2-D indicator arrays (rows, columns); the Jaccard matrix on
                            the column (OP_BIC_SIZE, OP_BIC_PAIR), then the assignment on the host over that bicluster
-                           matrix (metrics/lsa_body.mojo `lsa_min`, SciPy's linear_sum_assignment of 1 - matrix) and
-                           numpy's pairwise sum of the matched values over the larger set's size. The RESULT: score.
+                           matrix (optimize/lsa_body.mojo `lsa_min`, the body of optimize.linear_sum_assignment, of
+                           1 - matrix) and numpy's pairwise sum of the matched values (`_numpy_pairwise_sum`) over the
+                           larger set's size. The RESULT: score.
 
 CARE: once per call: the label encode, one parallel flag map (or the kept codes), one program whose units are parallel
 over the rows or the thresholds; the host's own loops are over the RESULT's few rows (one copy each), the bins or the
@@ -36,7 +37,6 @@ Bits: the curve counts are roc_curve's (the same stages in the same order); each
 binary64 operation chain (core/soft_f64.mojo) on every column.
 """
 from std.memory import bitcast, unsafe_memcpy
-from std.math import nan
 from core.member_abi import MEMBER_F64
 from core.fn_words import fn_given
 from core.arena_prog_run import MetricKeptInputs, MetricArenaOwner, metric_slots_run_words
@@ -59,7 +59,7 @@ from metrics.metrics_fn_request import (
     FI_POS_GIVEN,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
-from metrics.lsa_body import lsa_min, numpy_pairwise_sum
+from optimize.lsa_body import lsa_min  # THE linear sum assignment (optimize.linear_sum_assignment's body; a leaf)
 from x_metrics.thresholds import (
     OP_CMT_EMIT, OP_MAT_EMIT, OP_CAL_GATHER, OP_CAL_EDGES, OP_CAL_BIN, OP_CAL_OUT, OP_BIC_SIZE, OP_BIC_PAIR,
     MAT_ACCURACY, MAT_BALANCED_ACCURACY, MAT_COHEN_KAPPA, MAT_F1, MAT_FBETA, MAT_HAMMING, MAT_JACCARD, MAT_MATTHEWS,
@@ -69,7 +69,6 @@ from x_metrics.thresholds import (
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
-comptime _NAN = nan[DType.float64]()
 #: an ARRAY LIST item's table words (core/function_call.mojo THE ARRAY LIST, an unnamed `any_rank` list): its
 #: address, its second extent, its MOJOLEARN dtype, its shape block (rank, then the extents)
 comptime _LIST_WORDS = 4
@@ -567,9 +566,13 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
                     + String(b_cols.cols) + ",) ")
     var res = FnOut()
     var larger = max(ka, kb)
-    if ka == 0 or kb == 0:
-        # no pair to match: the sum of nothing over the larger set (numpy's 0.0 / 0 is NaN)
-        res.f64("score", Float64(0.0) / Float64(larger) if larger > 0 else _NAN)
+    if ka == 0:
+        # scikit-learn's similarity matrix of no row is np.array([]), one-dimensional, which SciPy's assignment refuses
+        # (audit w550-a6a: was a score of 0 or NaN)
+        raise Error("ValueError: expected a matrix (2-D array), got a 1 array")
+    if kb == 0:
+        # an (n_a, 0) matrix: no pair to match, the sum of nothing (0.0) over the larger set
+        res.f64("score", Float64(0.0) / Float64(larger))
         return res.mint()
     if nr == 0 or nc == 0:
         # every bicluster is empty: 0 / 0 in each similarity, which the assignment refuses
@@ -604,9 +607,51 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     _ = arena
     var rows = List[Int]()
     var cols = List[Int]()
-    lsa_min(cost, ka, kb, rows, cols)
+    lsa_min(Int(cost.unsafe_ptr()), ka, kb, False, rows, cols)
+    _ = len(cost)  # read through its address above
     var matched = List[Float64](capacity=len(rows))
     for k in range(len(rows)):  # driver-loop: over the assigned pairs (biclusters)
         matched.append(matrix[rows[k] * kb + cols[k]])
-    res.f64("score", numpy_pairwise_sum(matched, 0, len(matched)) / Float64(larger))
+    res.f64("score", _numpy_pairwise_sum(matched, 0, len(matched)) / Float64(larger))
     return res.mint()
+
+
+def _numpy_pairwise_sum(values: List[Float64], start: Int, n: Int) -> Float64:
+    """numpy's float64 `add.reduce` of a contiguous vector, the sum scikit-learn takes of the matched similarities
+    (numpy/_core/src/umath/loops_utils.h.src `pairwise_sum`: fewer than 8 values in order, up to 128 with eight
+    accumulators, more halved at a multiple of 8; numpy adds it to the identity 0.0, which changes only a -0.0 sum
+    and the matched Jaccard coefficients are never -0.0). Moved here from the assignment's module by audit w550-a6a:
+    only consensus_score sums this way."""
+    if n < 8:
+        var res = Float64(-0.0)
+        for i in range(n):  # driver-loop: over at most seven values
+            res += values[start + i]
+        return res
+    if n <= 128:
+        var r0 = values[start]
+        var r1 = values[start + 1]
+        var r2 = values[start + 2]
+        var r3 = values[start + 3]
+        var r4 = values[start + 4]
+        var r5 = values[start + 5]
+        var r6 = values[start + 6]
+        var r7 = values[start + 7]
+        var i = 8
+        while i < n - (n % 8):  # driver-loop: over blocks of eight values (bicluster pairs)
+            r0 += values[start + i]
+            r1 += values[start + i + 1]
+            r2 += values[start + i + 2]
+            r3 += values[start + i + 3]
+            r4 += values[start + i + 4]
+            r5 += values[start + i + 5]
+            r6 += values[start + i + 6]
+            r7 += values[start + i + 7]
+            i += 8
+        var res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
+        while i < n:  # driver-loop: over the last values (fewer than eight)
+            res += values[start + i]
+            i += 1
+        return res
+    var n2 = n // 2
+    n2 -= n2 % 8
+    return _numpy_pairwise_sum(values, start, n2) + _numpy_pairwise_sum(values, start + n2, n - n2)
