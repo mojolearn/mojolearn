@@ -10283,7 +10283,9 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 #: VERIFY_LANE_OWNERS), so a rider selected alone still runs whole and the coverage reads it as before;
 #: tools/ops/gen_verify_table.py `check_riders` proves one fit, and the core verify runs a rider's call on its owner's
 #: fitted state. The ORDER of an owner's items is the order its riders' calls run on the one fit.
-RIDER_ESTIMATOR_ITEM_KEYS = {"lane", "call", "note", "old_case", "expect", "batch"}
+#: lane w520-d2a: an item of a MULTI-CALL owner gives "digest_call" (the index of the owner's call it digests) in place
+#: of "call" (`_rider_lanes`)
+RIDER_ESTIMATOR_ITEM_KEYS = {"lane", "call", "digest_call", "note", "old_case", "expect", "batch"}
 RIDER_FUNCTION_ITEM_KEYS = {"lane", "digest", "note", "old_case"}
 #: the owner's words a rider never inherits: its riders, its name and description, its own call and digest checks
 RIDER_DROPPED_WORDS = ("digests", "lane", "note", "old_case", "expect", "expect_source", "same_as", "call", "batch",
@@ -10321,11 +10323,34 @@ def _rider_lanes(listed):
                     continue
                 rider["verify"] = dict(x["verify"], digest=digest)
                 rider.update({key: value for key, value in item.items() if key != "digest"})
-            else:
-                if not isinstance(item.get("call"), dict):
-                    problem(w, "an estimator lane's digests item gives its one call (\"call\")")
+            elif "calls" in x:
+                # lane w520-d2a: a MULTI-CALL owner (its sized or generated arrays live in its calls). Its rider is the
+                # owner's run with ONE OTHER CALL digested ("digest_call": k): the rider lane is the owner's calls with
+                # only call k marked "digest", so selected alone it runs the same calls on the same arrays and digests
+                # call k, and the core verify takes call k's digest from the owner's one run (core/verify_run.mojo
+                # `_calls_digest`). A digested fit of the lane's own state is that fitted state's digest, as the fit-only
+                # lane digested it before
+                calls = x["calls"]
+                dk = item.get("digest_call")
+                if ("call" in item or not isinstance(dk, int) or isinstance(dk, bool) or not 0 <= dk < len(calls)
+                        or not isinstance(calls[dk], dict)):
+                    problem(w, "a multi-call lane's digests item names one of its calls (\"digest_call\": the index of "
+                               "a call of the lane), and no \"call\" of its own")
                     continue
-                if "calls" in x or "fit_output" in x or "expect_refusal" in x:
+                if calls[dk].get("digest") or "fit_output" in x or "expect_refusal" in x or "peer" in x:
+                    problem(w, "digests item %s digests the lane's own digested call, or the lane has a fit output, a "
+                               "refusal or a peer of its own" % item["lane"])
+                    continue
+                rider["calls"] = [{key: value for key, value in c.items() if key != "digest"} if isinstance(c, dict)
+                                  else c for c in calls]
+                rider["calls"][dk] = dict(rider["calls"][dk], digest=True)
+                rider.update({key: value for key, value in item.items() if key != "digest_call"})
+            else:
+                if not isinstance(item.get("call"), dict) or "digest_call" in item:
+                    problem(w, "an estimator lane's digests item gives its one call (\"call\"; \"digest_call\" only "
+                               "on a lane with calls)")
+                    continue
+                if "fit_output" in x or "expect_refusal" in x:
                     problem(w, "a lane with riders digests one call of its plain fit (no calls, fit_output or "
                                "refusal of its own)")
                     continue
