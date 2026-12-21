@@ -497,7 +497,14 @@ LIB_STORE=$BASE/lib/host-identical
 export MOJOLEARN_UNIT_STORE="${MOJOLEARN_UNIT_STORE-$BASE/unit-store}"
 LIB_QUEUED=0
 if [ "$TIER" = compile ]; then
-    # THE STAGE ORDER (header): the library units are the whole job
+    # THE STAGE ORDER (header): the library units are the whole job. The build-written sources first, as the evidence
+    # keys' step writes them in the other tiers: the fast libraries start beside lib-cpu and build with --no-generate
+    # (audit w590a: in this tier nothing wrote them before the fast builds' staging)
+    if bash tools/ops/write_build_sources.sh cpu_box_checks_job > "$RES/logs/build-sources.log" 2>&1; then
+        BUILD_SOURCES_OK=1
+    else
+        say "the build-written sources failed (logs/build-sources.log): lib-cpu says why in its own log"
+    fi
     LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
     QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
 elif [ "$TIER" != suite ]; then

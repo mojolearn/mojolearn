@@ -642,6 +642,9 @@ def test_the_compile_tier_is_the_library_units_only(tmp_path):
     # the fast units start beside the host library and are stopped when it is red (audit w590a: the lane queued them
     # only after it passed, which lengthened a green job); the unit logs and the compile history leave the box
     assert "AFTER_LIB" not in job and "stop_fast_units() {" in job
+    # ... so the compile tier writes the build-written sources before the queue (the fast builds use --no-generate)
+    tier = job[job.index('if [ "$TIER" = compile ]; then\n'):job.index('elif [ "$TIER" != suite ]; then\n    if {')]
+    assert tier.index("write_build_sources.sh cpu_box_checks_job") < tier.index('QUEUE+=("lib-cpu')
     assert 'stop_fast_units "not run: the host library is red' in job
     assert "'lib/*/*.log' 'compile_history.tsv'" in job and 'export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"' in job
     assert 'NC_TS_LIB_RED="$([ "$LIB_QUEUED" = 1 ] && echo "$LIB_RED_FILE")"' in job
