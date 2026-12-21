@@ -593,6 +593,11 @@ LIB_RED_FILE="$RES/plan/lib-red"; rm -f "$LIB_RED_FILE"; LIB_RED_SEEN=""
 # and trees at 7.0 (0.6). One box-wide history every library build of every job here appends to
 # (MOJOLEARN_COMPILE_HISTORY), copied into the results and brought back to a new box by `tools/cpu_central.sh up`
 # (restore_pick `history`), so a unit is reserved by its measured peak and the estimate is only for one never measured.
+# A unit whose only measurement is a FAILED compile (it stopped at its first error, low) is read at its reservation,
+# never below (tools/ops/compile_sched.py fold_failed_peaks, around every split build in tools/ops/unit_store.py
+# assemble; audit w590a: the lane left capi_split.read_peaks reading it as the unit's peak). EXPECTED BUSY CORES: the
+# fast libraries fill the host library's tail again and the check programs that cannot run no longer hold cores, so a
+# green job's mean should rise from 19.2 of 32 toward the 80% floor; a red one ends at its library stage.
 export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
