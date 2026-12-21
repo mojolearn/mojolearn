@@ -216,8 +216,8 @@ def ra_cv_store_kernel(n: Int32, t_n: Int32, a_n: Int32, a: Int32, at: Int32, la
 def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, d: Int32, t_n: Int32, a_n: Int32, ep: FP,
                       state: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
     """One thread: alpha a's error (each target's nb partials folded, the
-    host's chain; with T > 1 each target's error into its own word and their
-    mean the choice's) and the first minimum."""
+    host's chain; with T > 1 the mean of the targets' errors is the choice's)
+    and the first minimum."""
     if Int(block_idx.x) == 0 and Int(thread_idx.x) == 0:
         var ai = Int(a)
         var tn = Int(t_n)
