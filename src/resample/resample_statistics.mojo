@@ -448,6 +448,125 @@ def trim_count(m: Int, proportion: Float32) -> Int:
 
 
 # ===========================================================================
+# SciPy's exact permutation test (lane w602, task T2 of
+# docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): every distinct
+# rearrangement enumerated, once, in SciPy's order, when they number at most
+# n_resamples (scipy/stats/_resampling.py `_calculate_null_both` :1461-1471,
+# `_calculate_null_pairings` :1521-1525). The count is decided ONCE per call
+# by the function entry (resample/fn_entry.mojo); a replicate k of the exact
+# null is a pure function of k, so the device kernel, the host column and
+# every block order give the same null.
+# ===========================================================================
+
+#: The smaller sample of an enumerated partition, at most this many positions
+#: (threadgroup words of `perm_exact_stat_kernel`). C(2s, s) <= n_resamples <
+#: 2^32 (RESAMPLE_MAX_REPLICATES) bounds s at 17; 64 is the margin.
+comptime EXACT_MINOR_MAX = 64
+
+
+def exact_partition_count(n_pooled: Int, n_x: Int, cap: Int) -> Int:
+    """SciPy's `n_max` of permutation_type='independent' for two samples,
+    `math.comb(n_x + n_y, n_x)`, when it is at most `cap` (n_resamples);
+    else 0: the null is sampled. Also 0 when the enumeration's unranking
+    could pass an Int64 (`exact_minor_positions` multiplies a binomial by a
+    position count: `n_max * n_pooled` must stay below 2^62). The product is
+    built up over the smaller sample's size and stops as soon as it passes
+    the cap, so at most 33 steps run."""
+    var s = min(n_x, n_pooled - n_x)
+    if s < 1 or cap <= 0:
+        return 0
+    var b = 1
+    for j in range(s):  # small-loop(at most 33 steps: C(n, j) grows past the cap, a 32-bit count, by j = 33)
+        if b > (1 << 62) // max(n_pooled - j, 1):
+            return 0
+        b = b * (n_pooled - j) // (j + 1)
+        if b > cap:
+            return 0
+    if b > (1 << 62) // max(n_pooled, 1):
+        return 0
+    return b
+
+
+def exact_sign_count(n: Int, cap: Int) -> Int:
+    """SciPy's `n_max` of permutation_type='samples' (`factorial(2)**n`: each
+    of the n pairs swapped or not, or one sample's n signs flipped or not),
+    when it is at most `cap`; else 0."""
+    if n < 1 or n > 62:
+        return 0
+    var count = 1 << n
+    if count > cap:
+        return 0
+    return count
+
+
+@always_inline
+def exact_minor_positions[o: MutOrigin, sp: AddressSpace, //](
+    minor: MutPointer[Int32, o, address_space=sp], k_in: Int, n_pooled: Int, n_x: Int
+) -> Int:
+    """Partition `k_in` of SciPy's enumeration (`_all_partitions_concatenated`:
+    the first sample's positions are `itertools.combinations(range(n_pooled),
+    n_x)` in lexicographic order, so partition 0 is the observed split), the
+    SMALLER sample's positions written ascending into `minor` (the first
+    sample's when n_x <= n_y, else the second's); returns how many (min(n_x,
+    n_y)). THE ONE BODY of the device kernel's thread 0 and the host column.
+
+    Lexicographic unranking, one pass over the positions: at position p, with
+    c of the first sample's positions still to place among the m = n_pooled
+    - p left, B = C(m - 1, c - 1) partitions place p in the first sample next;
+    k below B takes p (B becomes C(m - 2, c - 2) = B (c - 1) / (m - 1)),
+    otherwise k loses B and p goes to the second sample (B becomes
+    C(m - 2, c - 1) = B (m - c) / (m - 1)). Every division is exact; integer
+    only, so the same partition on every vendor."""
+    var x_minor = n_x <= n_pooled - n_x
+    var k = k_in
+    var c = n_x
+    # B = C(n_pooled - 1, n_x - 1) = C(n_pooled, n_x) * n_x / n_pooled, built as the product of the smaller side
+    var s = min(n_x - 1, n_pooled - n_x)
+    var b = 1
+    for j in range(s):  # small-loop(the smaller side, at most 33 steps: exact_partition_count's bound)
+        b = b * (n_pooled - 1 - j) // (j + 1)
+    var count = 0
+    for p in range(n_pooled):  # driver-loop: over the pooled positions of ONE partition (thread 0 of its block)
+        var m = n_pooled - p
+        var take = c > 0 and k < b
+        if not take:
+            k -= b
+        if take == x_minor and count < EXACT_MINOR_MAX:
+            minor[count] = Int32(p)
+            count += 1
+        if m > 1:
+            if take:
+                b = b * (c - 1) // (m - 1)
+                c -= 1
+            else:
+                b = b * (m - c) // (m - 1)
+    return count
+
+
+@always_inline
+def exact_in_first[o: MutOrigin, sp: AddressSpace, //](
+    minor: MutPointer[Int32, o, address_space=sp], s: Int, x_minor: Bool, i: Int
+) -> Bool:
+    """Position `i` is in the first sample of the partition whose smaller
+    sample `exact_minor_positions` wrote: among the `s` positions when the
+    first sample is the smaller, else not among them."""
+    var found = False
+    for t in range(s):  # small-loop(the smaller sample's positions, at most 17)
+        if Int(minor[t]) == i:
+            found = True
+    return found == x_minor
+
+
+@always_inline
+def exact_flip(k: Int, n: Int, i: Int) -> Bool:
+    """Arrangement `k` of permutation_type='samples', pair (or sign) `i`:
+    SciPy's `itertools.product` over the n pairs' two orders, the last pair
+    varying fastest and the identity order first, so arrangement 0 is the
+    observed data and pair i is swapped when bit n - 1 - i of k is set."""
+    return ((k >> (n - 1 - i)) & 1) == 1
+
+
+# ===========================================================================
 # The stable sort the order statistics need, on the host
 # ===========================================================================
 
@@ -1179,7 +1298,102 @@ def perm_select_stat_kernel[
         null_dist.unsafe_store(rr, canonicalize_nan(value))
 
 
-def perm_samples_kernel[two: Bool, tpb: Int](
+def perm_exact_stat_kernel[stat: Int, tpb: Int](
+    null_dist: MutPointer[Float32, MutAnyOrigin],
+    pooled: MutPointer[Float32, MutAnyOrigin],
+    n_replicates_in: Int32,
+    n_pooled_in: Int32,
+    n_x_in: Int32,
+):
+    """SciPy's EXACT null of permutation_type='independent' (lane w602, T2):
+    `null_dist[k]` is the statistic of partition k of the lexicographic
+    enumeration (`exact_minor_positions`), k = 0 .. C(n_x + n_y, n_x) - 1,
+    so `null_dist[0]` is the observed split. ONE BLOCK PER PARTITION: thread 0
+    unranks the partition into threadgroup memory (the smaller sample's
+    positions, at most EXACT_MINOR_MAX words), then the membership-masked
+    folds over the ORIGINAL pooled positions ascending are
+    `perm_select_stat_kernel`'s, word for word, with the membership read
+    from the partition (`exact_in_first`) instead of the drawn order. No
+    seed, no atomic: integer unranking and the pinned trees.
+
+    The fold below departs from no body: it is the select kernel's phase 3
+    with another membership test (that kernel and `perm_stat_kernel` carry
+    the same phase each; the three are kept in step by this comment and by
+    the verify lanes that run each)."""
+    comptime assert (
+        stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS
+    ), "perm_exact_stat_kernel: mean, std and diff_means are the implemented arms"
+    comptime lanes = PINNED_SUM_W // tpb
+    var k = Int(block_idx.x)
+    if k >= Int(n_replicates_in):
+        return
+    var tid = Int(thread_idx.x)
+    var n_pooled = Int(n_pooled_in)
+    var n_x = Int(n_x_in)
+    var n_y = n_pooled - n_x
+    var s = min(n_x, n_y)
+    var x_minor = n_x <= n_y
+
+    var minor = stack_allocation[
+        EXACT_MINOR_MAX,
+        Scalar[DType.int32],
+        address_space = AddressSpace.SHARED,
+    ]()
+    if tid == 0:
+        _ = exact_minor_positions(minor, k, n_pooled, n_x)
+    barrier()
+
+    var chunks = chunk_count(n_pooled)
+    var sum_x = Float32(0.0)
+    var sum_y = Float32(0.0)
+    for c in range(chunks):
+        var vx = SIMD[DType.float32, lanes](0.0)
+        var vy = SIMD[DType.float32, lanes](0.0)
+        comptime for lane in range(lanes):
+            var i = c * PINNED_SUM_W + tid + lane * tpb
+            if i < n_pooled:
+                var v = ftz(pooled.unsafe_load(i))
+                if exact_in_first(minor, s, x_minor, i):
+                    vx[lane] = v
+                else:
+                    vy[lane] = v
+        var tx = virtual_block_sum[tpb](vx)
+        var ty = virtual_block_sum[tpb](vy)
+        if tid == 0:
+            sum_x = ftz(sum_x + tx)
+            sum_y = ftz(sum_y + ty)
+
+    var value = Float32(0.0)
+    comptime if stat == STAT_DIFF_MEANS:
+        if tid == 0:
+            value = ftz(_mean_of_sum(sum_x, n_x) - _mean_of_sum(sum_y, n_y))
+    comptime if stat == STAT_MEAN:
+        if tid == 0:
+            value = _mean_of_sum(sum_x, n_x)
+    comptime if stat == STAT_STD:
+        var mx = _block_broadcast[tpb](_mean_of_sum(sum_x, n_x))
+        var ssd = Float32(0.0)
+        for c2 in range(chunks):
+            var vs = SIMD[DType.float32, lanes](0.0)
+            comptime for lane in range(lanes):
+                var i2 = c2 * PINNED_SUM_W + tid + lane * tpb
+                if i2 < n_pooled:
+                    if exact_in_first(minor, s, x_minor, i2):
+                        var dv = ftz(ftz(pooled.unsafe_load(i2)) - mx)
+                        vs[lane] = ftz(identical_mul(dv, dv))
+            var ts = virtual_block_sum[tpb](vs)
+            if tid == 0:
+                ssd = ftz(ssd + ts)
+        if tid == 0:
+            value = ftz(
+                identical_sqrt(ftz(identical_div(ssd, Float32(n_x - 1))))
+            )
+
+    if tid == 0:
+        null_dist.unsafe_store(k, canonicalize_nan(value))
+
+
+def perm_samples_kernel[two: Bool, tpb: Int, exact: Bool = False](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     x: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
@@ -1196,7 +1410,12 @@ def perm_samples_kernel[two: Bool, tpb: Int](
     difference one flushed subtraction (the independent arm's spelling);
     one sample: SciPy's convention that the second sample is `-x`, so
     `null[r] = mean(x')` with `x'_i = -x_i` where the coin flips (`mean`).
-    No rank, no threadgroup memory: `n` is bounded only by the position map."""
+    No rank, no threadgroup memory: `n` is bounded only by the position map.
+
+    `exact` (lane w602, T2: SciPy's exact test, chosen at compile time by the
+    launch): replicate r is arrangement r of the enumeration (`exact_flip`:
+    pair i swapped when bit n - 1 - i of r is set), r = 0 .. 2**n - 1, so
+    the null holds every arrangement once and reads no seed."""
     comptime lanes = PINNED_SUM_W // tpb
     var rr = Int(block_idx.x)
     if rr >= Int(n_replicates_in):
@@ -1214,7 +1433,11 @@ def perm_samples_kernel[two: Bool, tpb: Int](
             var i = c * PINNED_SUM_W + tid + lane * tpb
             if i < n:
                 var a = ftz(x.unsafe_load(i))
-                var flip = draw_pair_flip(key, r, i)
+                var flip = False
+                comptime if exact:
+                    flip = exact_flip(r, n, i)
+                else:
+                    flip = draw_pair_flip(key, r, i)
                 comptime if two:
                     var b = ftz(y.unsafe_load(i))
                     vx[lane] = b if flip else a
