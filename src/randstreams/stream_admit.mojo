@@ -197,24 +197,21 @@ comptime RS_COUNT_LIMIT = 16777216.0
 @fieldwise_init
 struct RsArg(Copyable, Movable):
     """One array-like parameter as the call gave it: its float64 values (row-major), its rank (0 a scalar, 1 a
-    vector, 2 a matrix) and its rows and cols (a vector is 1 x n, a scalar 1 x 1)."""
+    vector, 2 a matrix, 3 .. 8 an array of more dimensions: lane w560-array-params, the C value's true shape), its rows
+    and cols (a vector is 1 x n, a scalar 1 x 1; an array of rank 3 or more its leading extents' product x its last
+    extent) and its extents (NumPy's shape, empty for a scalar)."""
     var values: List[Float64]
     var rank: Int
     var rows: Int
     var cols: Int
+    var extents: List[Int]
 
     def count(self) -> Int:
         return len(self.values)
 
     def dims(self) -> List[Int]:
-        """NumPy's shape of the parameter: (), (n,) or (rows, cols)."""
-        var d = List[Int]()
-        if self.rank == 2:
-            d.append(self.rows)
-            d.append(self.cols)
-        elif self.rank == 1:
-            d.append(self.cols)
-        return d^
+        """NumPy's shape of the parameter: (), (n,), (rows, cols) or its extents."""
+        return self.extents.copy()
 
     def scalar(self) -> Bool:
         return self.rank == 0
@@ -222,7 +219,28 @@ struct RsArg(Copyable, Movable):
 
 def rs_scalar_arg(v: Float64) -> RsArg:
     var values: List[Float64] = [v]
-    return RsArg(values^, 0, 1, 1)
+    return RsArg(values^, 0, 1, 1, List[Int]())
+
+
+def rs_shaped_arg(var values: List[Float64], var extents: List[Int], who: String, name: String) raises -> RsArg:
+    """An array parameter of NumPy's shape `extents` (rank 1 .. 8; lane w560-array-params): its rows and cols as the
+    draws read them. Refused in words when the extents do not hold its element count (a call that bypassed the packer)."""
+    var rank = len(extents)
+    var total = 1
+    for k in range(rank):  # driver-loop: over the parameter's rank (at most eight)
+        if extents[k] < 0:
+            raise Error("ValueError: " + who + ": " + name + " has a negative extent")
+        total *= extents[k]
+    if rank < 1 or total != len(values):
+        raise Error("member ABI: a RANDSTREAM call's " + name + " holds " + String(len(values))
+                    + " values for its shape " + rs_shape_text(extents))
+    var cols = extents[rank - 1]
+    var rows = 1 if rank == 1 else (total // cols if cols > 0 else 0)
+    if rank >= 2 and cols == 0:
+        rows = 1
+        for k in range(rank - 1):  # driver-loop: over the leading axes of an empty parameter
+            rows *= extents[k]
+    return RsArg(values^, rank, rows, cols, extents^)
 
 
 def rs_shape_text(dims: List[Int]) -> String:
