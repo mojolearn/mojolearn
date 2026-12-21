@@ -2325,6 +2325,10 @@ def _class_body(e):
         block, x_arg, trees))
     if held:
         out.append("        self.__dict__['_held'] = _held")
+        # lane w600 (S1): `Adam(model.parameters())` binds to the model's own parameters (the hidden bind_params'
+        # module=) after the construction; any other params value was bound by the construction (nothing more)
+        for n, _m in held:
+            out.append("        _bind_module(self, %s)" % n)
     for c in e.get("named_ctors", ()):
         out.append("")
         out += named_ctor_lines(c, e["name"], "    ", classmethod_=True)
@@ -2713,6 +2717,8 @@ def _estimators_lines(plans):
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             # (lane thin6-core: `_contain` deleted, the core's; lane core-asks item 3: `_Contained` too)
             "                       _held_of, _KeyedAttribute,",
+            # lane w600 (S1): an optimizer over a model's own parameters (Sequential.parameters()) bound to the model
+            "                       _bind_module,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",

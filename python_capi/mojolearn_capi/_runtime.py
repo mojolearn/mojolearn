@@ -3335,12 +3335,57 @@ _TREE_BYTES, _TREE_BIGINT, _TREE_RECORD, _TREE_OTHER = 24, 25, 26, 27
 # ---- lane adapt2 (2026-12-07): the Python idioms of the second wave (tools/ops/adapter_templates/offer.py) ----------
 
 
+#: lane w600 (S1): the Python forms of a model's own parameters (the manifest's "python_result")
+_MODULE_FORMS = frozenset(("module_values", "module_items"))
+
+
+class _ModuleParameters:
+    """What Sequential.parameters() / named_parameters() answer (lane w600, S1; torch's generator of the module's
+    Parameters): given to an optimizer (`optim.Adam(model.parameters())`), it names the MODEL, and the optimizer is
+    bound to the model's own parameters through the core (the hidden bind_params(module=)): each step updates the
+    model in place. Iterated (once, as torch's generator), it yields the arrays the call copied, or (name, array)
+    pairs, each marked read-only, so a copy handed to an optimizer as an array is refused rather than stepped
+    unseen. Holds the model, as torch's Parameters keep their module's storage. Layout only: nothing computed."""
+
+    __slots__ = ("_module", "_items", "_at")
+
+    def __init__(self, module, fields, items):
+        for a in fields.values():  # driver-loop: over the model's parameter tensors (a few, once per call)
+            if _np is not None and isinstance(a, _np.ndarray):
+                a.flags.writeable = False
+        self._module = module
+        self._items = tuple(fields.items()) if items else tuple(fields.values())
+        self._at = 0
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self._at >= len(self._items):
+            raise StopIteration
+        self._at += 1
+        return self._items[self._at - 1]
+
+
+def _bind_module(obj, value):
+    """An optimizer constructed over a model's own parameters (`_ModuleParameters`): bound to that model through the
+    core's bind_params(module=) (training/module_live_params.mojo), the model kept with the optimizer as torch's
+    optimizer keeps its Parameters. Any other value: nothing (its arrays were bound at the construction)."""
+    if type(value) is _ModuleParameters:
+        obj.__dict__["_held_module"] = value._module
+        obj._bind_params(module=value._module)
+
+
 def _held_block(value, name, lift):
     """ABI 14 (core-state row 28, core-params row 12): an optimizer's params at construction as (the arrays this
     estimator keeps for its later steps, the construction's array block, the TREE params): torch's list of group dicts
     {'params': [arrays], **options} is ONE TREE value of `name` whose arrays are TREE_ARRAY nodes of the block (the core
     lifts each dict into its `lift` class); any other value its arrays, the block as given. (Deleted: the ParamGroup
-    lifting and the group counting.) Layout only: one walk over the groups."""
+    lifting and the group counting.) Layout only: one walk over the groups. Lane w600 (S1): a model's own parameters
+    (`_ModuleParameters`) keep no arrays and send no block: `_bind_module` binds the optimizer to the model after the
+    construction."""
+    if type(value) is _ModuleParameters:
+        return (), None, None
     items = list(value) if isinstance(value, (list, tuple)) else ([] if value is None else [value])
     if lift and items and all(isinstance(g, dict) for g in items):
         held = []
@@ -4574,6 +4619,13 @@ def _block_arrays(specs, given, named_keys=None):
             addrs[k], ranks[k], dtypes[k], shapes[k] = found.addr, 2, found.dtype, ctypes.addressof(ext)
             continue
         inout = s[1] == _ARRAY_INOUT_ROLE
+        if inout and _np is not None and type(a) is _np.ndarray and not a.flags.writeable:
+            # lane w600 (S1; Python's buffer admission, as a torch in-place write to a read-only tensor raises): an
+            # array the call writes in place that Python marks read-only (the copies model.parameters() yields) is
+            # refused, never written unseen. One type compare and one flag read per written array of a call
+            raise ValueError("%s: this call writes the array in place and it is read-only; the arrays "
+                             "model.parameters() yields are copies: give the optimizer model.parameters() itself, "
+                             "which steps the model's own parameters" % name)
         # (core12 last-py N3: no accept table; the `block=True` keyword, which `_function_array` no longer took since
         # core11 R3 and would have raised TypeError, goes with it)
         found, rank, shape = _function_array(a, name)
@@ -6931,6 +6983,11 @@ class _Estimator:
                 # (lane wire-gen2: a member-named output as Python's form: a dict, or an iterator of its values / items;
                 # lane adapt2: "flat_dict", the dotted names nested as Python's dict, nn2b2 W2)
                 v = fields.get(name) or {}
+                if s[6] in _MODULE_FORMS:
+                    # (lane w600, S1: Sequential.parameters / named_parameters: the model's own parameters, which
+                    # an optimizer binds to, iterated as the read-only copies or (name, copy) pairs)
+                    out.append(_ModuleParameters(self, v, s[6] == "module_items"))
+                    continue
                 out.append(iter(v.values()) if s[6] == "iter_values" else iter(v.items()) if s[6] == "iter_items"
                            else _nest_flat(v) if s[6] == "flat_dict" else v)
             else:
