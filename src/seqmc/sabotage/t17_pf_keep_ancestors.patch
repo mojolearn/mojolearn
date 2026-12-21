@@ -1,0 +1,12 @@
+diff --git a/seqmc/pf.mojo b/seqmc/pf.mojo
+--- a/seqmc/pf.mojo
++++ b/seqmc/pf.mojo
+@@ -394,7 +394,7 @@ def pf_unit(op: Int, u: Int, t: Int, cur: Int, tab: PfTab):
+     if op == PF_OP_KEEP_ANC:
+         # task T17 (store_history=True): this step's ancestor of particle j (the resampled index, or j itself when
+         # the step did not resample), the word PROPAGATE reads, into row (b, t) of the history
+-        _ip(tab, PT_OUT_ANC)[(b * _ti(tab, PT_T) + t) * n + j] = _ip(tab, PT_ANC)[u]
++        _ip(tab, PT_OUT_ANC)[(b * _ti(tab, PT_T) + t) * n + j] = Int32(j)  # SABOTAGE t17-pf-keep-ancestors: the particle's own index kept
+         return
+     if op == PF_OP_PROPAGATE:
+         var a_idx = Int(_ip(tab, PT_ANC)[u])

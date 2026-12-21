@@ -405,6 +405,7 @@ from core.verify_c import (
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
     VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
 )
+from core.verify_c import VERIFY_C_VALUE_STRIDED  # lane w560-array-params: a shaped verify value's descriptor flag
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -5173,11 +5174,24 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
         accept = 1 << MEMBER_DATETIME_NS
     # lane runtime-decisions: an ARRAY of rank 3 .. 8 is taken in the X_STEPS form (rows its leading axis, cols the
     # rest, row-major: the form python_capi's `_pack_array` sends a dense one in), so no adapter reshapes it first (a
-    # forecaster's (series, n_obs, n_exog) regressors: Lean's `exogRows`, MATLAB's `exog_rows`); other kinds 1 or 2
-    var ranks = 0x1FE if kind == SCHEMA_VALUE_ARRAY else ADMIT_RANK_1_OR_2
+    # forecaster's (series, n_obs, n_exog) regressors: Lean's `exogRows`, MATLAB's `exog_rows`); NUMBERS and DATETIMES
+    # 1 or 2. Lane w560-array-params: an INTEGERS array of rank 3 .. 8 too (it was refused here before any row was
+    # known): its true shape rides in the value (below), and a row that does not ask for it refuses it in these same
+    # words (core/member_schema.mojo `_rank_refused`), so nothing reshapes it silently
+    var ranks = 0x1FE if (kind == SCHEMA_VALUE_ARRAY or kind == CAPI_VALUE_INTEGERS) else ADMIT_RANK_1_OR_2
     var a = admission_array(desc, accept, ranks, name, True, False, held)
     var count = a.rows * a.cols
     var columns = a.cols if a.rank >= 2 else 0
+    # lane w560-array-params (THE ARRAY'S OWN SHAPE): the descriptor's extents (words 6 .. 13) kept in the value beside
+    # its X_STEPS form, ONLY where rows and cols cannot say the rank: a rank of 3 or more, or an empty matrix of 0
+    # columns. A vector or a matrix (every value of before) allocates nothing more: its rank is its cols word's
+    # (core/member_schema_types.mojo `schema_value_rank`). Nothing per element
+    var shape = List[Int]()
+    if a.rank >= 3 or (a.rank == 2 and columns == 0):
+        var desc_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        shape = List[Int](capacity=a.rank)
+        for k in range(a.rank):  # small-loop(the axes of one named value: at most eight)
+            shape.append(Int(desc_words[6 + k]))
     var fortran = (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0
     var views = List[Float64](capacity=count)
     var exact = List[Int64]()
@@ -5218,6 +5232,8 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     else:
         whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
     whole.exact = exact^
+    whole.shape = shape^
+    whole.elem_dtype = source  # (the caller's element type, descriptor word 1: MOJOLEARN_DTYPE_*)
     return whole^
 
 
@@ -9403,6 +9419,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_VALUE_TREE == CAPI_VALUE_TREE, "VERIFY_C_VALUE_TREE is CAPI_VALUE_TREE"
     comptime assert VERIFY_C_VALUE_BYTES == CAPI_VALUE_BYTES, "VERIFY_C_VALUE_BYTES is CAPI_VALUE_BYTES"
     comptime assert VERIFY_C_VALUE_BOOLS == CAPI_VALUE_BOOLS, "VERIFY_C_VALUE_BOOLS is CAPI_VALUE_BOOLS"
+    comptime assert VERIFY_C_VALUE_STRIDED == CAPI_VALUE_STRIDED, "VERIFY_C_VALUE_STRIDED is CAPI_VALUE_STRIDED"
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"

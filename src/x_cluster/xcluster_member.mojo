@@ -271,7 +271,8 @@ from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, Optic
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_BLOCK_HISTORY
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,

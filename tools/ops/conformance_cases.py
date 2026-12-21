@@ -324,6 +324,9 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than",
             "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift",
             "ref_plus", "ref_minus", "case_dir_expect",
+            # task T17 (2026-12-22): a product or quotient of two outputs on a relation's other side
+            # (member_cases_run.h `mc_other_side`)
+            "ref_times", "ref_over",
             "or_served", "contains_all", "hex",
             # lane core-forms: the core's whole answers (B1 present, B4 get_params, B8b closed, R13 items_refuse, R15
             # state_save / state_load, B6 attribute_cm); member_cases_run.h implements each, every other runner when it
@@ -368,7 +371,11 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # an integer or integer64 array: an element holding the dtype's lowest value (-2147483648,
             # -9223372036854775808) is the missing value; with "strides" at those strides, else contiguous
             # (`_int_na`; member_cases_run.h mc_strided_word)
-            "int_na")
+            "int_na",
+            # A SHAPED CALL VALUE (lane w560-array-params): an array / integers value with "shape" (and "dtype") is one
+            # mojolearn_strided descriptor of that shape (any rank) and element type, MOJOLEARN_VALUE_STRIDED in its
+            # kind (`_shaped`; member_cases_run.h mc_shaped_value)
+            "shaped_value")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -395,7 +402,11 @@ APPLY_WORDS = ("exp", "log", "sqrt", "neg", "abs", "sum", "sum_rows", "mean", "c
                "sort_rows", "transpose")
 #: the relation checks: each names the other side ("$k.field"), which ref_* keys select and transform
 RELATIONS = ("same_as", "differs_from", "less_than", "at_most", "ratio_to")
-REF_KEYS = ("ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus")
+#: (audit w530-t17a) in the ONE order the C runner applies them (member_cases_run.h `mc_other_side`;
+#: docs/plans/CONFORMANCE_MEMBER_CASES.md 8.4): the selection, ref_apply, ref_scale / ref_shift, ref_plus / ref_minus,
+#: ref_times / ref_over (the fields these last four name are read whole)
+REF_KEYS = ("ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus",
+            "ref_times", "ref_over")
 #: a state's value kinds a `from` value takes (an earlier output read as a value: a tensor id, a count)
 FROM_KINDS = ("int", "float", "integers", "tensors")
 #: ESTIMATOR_LIST's words for MOJOLEARN_HANDLE_DROP / _PASSTHROUGH
@@ -440,7 +451,11 @@ EXPECT_CHECKS = ("values", "text", "contains", "not_contains", "dtype", "shape",
 REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "or_served"}
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
-              "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags"}
+              "refs", "names", "dict", "numeric_keys", "cols", "from", "nodes", "flags",
+              # lane w560-array-params: an array / integers value's own shape and element type (`_shaped`)
+              "shape", "dtype"}
+#: the element types a shaped call value is given in (capi/tests/member_cases_run.h `mc_shaped_value`)
+SHAPED_DTYPES = ("F32", "F64", "F16", "I8", "U8", "I16", "U16", "I32", "U32", "I64", "BOOL")
 ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill", "sparse", "table", "strides",
               "none", "text_hex", "int_na"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
@@ -728,6 +743,22 @@ def _construct(case, items, params, lenient, call=None):
     return out
 
 
+def _shaped(case, v, n, count, default_dtype, key, call):
+    """lane w560-array-params: an array / integers value's "shape" (1 .. 8 non-negative extents holding its `count`
+    elements) and "dtype" (SHAPED_DTYPES), copied into the normalized value `n`; the C runner then passes the value as
+    one strided descriptor of that shape and element type (capi/tests/member_cases_run.h `mc_shaped_value`), as an
+    adapter passes a caller's array. Neither given: nothing (the value travels as before); a dtype needs a shape."""
+    if "shape" not in v and "dtype" not in v:
+        return
+    shape, dtype = v.get("shape"), v.get("dtype", default_dtype)
+    if (not isinstance(shape, list) or not 1 <= len(shape) <= 8 or not all(_is_int(e) and e >= 0 for e in shape)
+            or math.prod(shape) != count or dtype not in SHAPED_DTYPES):
+        case.fail("value %s: shape is 1 .. 8 extents holding its %d elements and dtype one of %s" % (
+            key, count, " / ".join(SHAPED_DTYPES)), call)
+    n["shape"], n["dtype"] = list(shape), dtype
+    case.words.add("shaped_value")
+
+
 def _values(case, items, allowed, lenient, call=None):
     """A call's (or set_params') values in the function cases' form, or {key, ref} naming a state made earlier (passed
     as MOJOLEARN_VALUE_ESTIMATOR). Normalized: key, kind ("estimator" for a ref), number, integer, text, tuple, texts,
@@ -781,11 +812,13 @@ def _values(case, items, allowed, lenient, call=None):
         if v.get("kind") == "array":
             # version 2: MOJOLEARN_VALUE_ARRAY (integer: the count, number: cols, tuple: the elements row-major)
             cols = v.get("cols", 0)
-            if set(v) - {"key", "kind", "tuple", "cols"} or not isinstance(v.get("tuple"), list) or not all(
+            if set(v) - {"key", "kind", "tuple", "cols", "shape", "dtype"} or not isinstance(v.get("tuple"), list) or not all(
                     _is_number_word(x) for x in v["tuple"]) or not _is_int(cols) or cols < 0 or (
                     cols and len(v["tuple"]) % cols):
-                case.fail("array value %s is {key, kind: array, tuple (its elements), cols (0: a vector)}" % key, call)
+                case.fail("array value %s is {key, kind: array, tuple (its elements), cols (0: a vector), shape, "
+                          "dtype}" % key, call)
             n["tuple"], n["integer"], n["number"], n["cols"] = v["tuple"], len(v["tuple"]), float(cols), cols
+            _shaped(case, v, n, len(v["tuple"]), "F64", key, call)
             case.elements += len(v["tuple"])
             case.words.add("array_value")
             out.append(n)
@@ -833,6 +866,7 @@ def _values(case, items, allowed, lenient, call=None):
             if not isinstance(v.get("integers"), list) or not all(_is_int(x) for x in v["integers"]):
                 case.fail("integers value %s gives its integers" % key, call)
             n["integers"], n["integer"] = v["integers"], len(v["integers"])
+            _shaped(case, v, n, len(v["integers"]), "I64", key, call)
             case.elements += len(v["integers"])
         elif kind == "texts":
             if not isinstance(v.get("texts"), list) or not all(isinstance(x, str) for x in v["texts"]):
@@ -1322,7 +1356,7 @@ def _expect(case, items, outputs, call, positions=frozenset()):
                         case.fail("an expectation's %s is a number" % k, call)
                     n[k] = x[k]
                     case.words.add(k)
-            for k in ("ref_plus", "ref_minus"):
+            for k in ("ref_plus", "ref_minus", "ref_times", "ref_over"):
                 if k in x:
                     _out_ref(case, x[k], "an expectation's " + k, call)
                     n[k] = x[k]

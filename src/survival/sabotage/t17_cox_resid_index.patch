@@ -1,0 +1,12 @@
+diff --git a/survival/cox.mojo b/survival/cox.mojo
+--- a/survival/cox.mojo
++++ b/survival/cox.mojo
+@@ -683,7 +683,7 @@ def cox_resid_take_body(o: Int, picked: IP32, has_pick: Bool, lpos: IP32, order: IP32, full: WP64, cols: Int,
+     its `cols` words copied from the caller-order table, and its caller row index (lifelines' index) as a word."""
+     var q = Int(picked[o]) if has_pick else o
+     var i = Int(order[Int(lpos[q])])
+-    idx[o] = wint(i)
++    idx[o] = wint(o)  # SABOTAGE t17-cox-resid-index: the output position given for the caller's row index
+     for j in range(cols):  # the row's columns
+         dst[o * cols + j] = full[i * cols + j]
+

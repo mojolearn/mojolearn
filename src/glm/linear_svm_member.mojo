@@ -85,7 +85,8 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_history import FitHistory, history_asked, history_export, history_import, history_walk_count
+from core.fit_history import FitHistory
+from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_LINEAR_SVM
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.linear_score_run import member_r2_score

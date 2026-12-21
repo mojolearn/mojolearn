@@ -1,0 +1,20 @@
+diff --git a/x_prep/select_rule.mojo b/x_prep/select_rule.mojo
+--- a/x_prep/select_rule.mojo
++++ b/x_prep/select_rule.mojo
+@@ -93,7 +93,7 @@ def _percentile_support(percentile: Float64, scores: List[Float32], d: Int, mut support: List[Float32]):
+     var kept = 0
+     var ties = List[Int]()
+     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
+-        if clean[j] > threshold:
++        if clean[j] < threshold:  # SABOTAGE coverage-select-rule-cut (lane w550-a2): the percentile keeps the scores below its threshold
+             support[j] = Float32(1)
+             kept += 1
+         elif clean[j] == threshold:
+@@ -164,6 +164,6 @@ def select_univariate_support(mode: Int, param: Float64, scores: List[Float32], pvalues: List[Float32],
+     # fpr: p < alpha; fwe: p < alpha / d (one correctly rounded quotient)
+     var cut = param if mode == SELECT_MODE_FPR else param / Float64(d)
+     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
+-        if Float64(pvalues[j]) < cut:
++        if Float64(pvalues[j]) >= cut:  # SABOTAGE coverage-select-rule-cut (lane w550-a2): fpr / fwe keep the p-values at or above the cut
+             support[j] = Float32(1)
+     return support^

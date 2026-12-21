@@ -20,6 +20,13 @@ host one (survx/rsf_host_native.mojo). No GPU import, no Python.
         (device image only, lane care-2-trees 2026-12-02: the fitted model uploaded ONCE into the image's resident
          store, then predictions from its handle with only X going up; the binding's `x_survx_rsf_release(handle)`
          frees it. The host image refuses both: its predict reads the host arrays in place.)
+    6   oob         x, offsets, colid, quesval, left, curves, pred_out, counts_out OW_LEN   (floats OF_LEN)
+        (task T17: RandomSurvivalForest(oob_score=True)'s out-of-bag prediction after the fit, on the host and the
+         device image alike: each tree's bootstrap draw regenerated from the fit's seed by the fit's own draw (the
+         forest builder's Philox `uniformInt` under the tree's fnv1a32 seed; the host builder's `host_sampled_rows`),
+         each leaf's risk (survx/rsf_body.mojo F7), then the random forest's out-of-bag walk with one word a node:
+         pred_out the binary64 mean of the out-of-bag trees' risks per row (0 where no tree left the row out),
+         counts_out the number of those trees (int32). Nothing of it is kept or run at a fit without oob_score.)
 
 x is row-major float32 (n x d). The fit's node arrays are written up to the forest's node count (info_out[0]); the
 door allocates them at the bound `rsf_node_bound` and keeps the written prefix. A node's curves are 2 * slots words
@@ -33,7 +40,8 @@ comptime RSF_OP_FIT = 2
 comptime RSF_OP_PREDICT = 3
 comptime RSF_OP_RESIDENT = 4
 comptime RSF_OP_PREDICT_RESIDENT = 5
-comptime RSF_OPERATIONS = 6
+comptime RSF_OP_OOB = 6
+comptime RSF_OPERATIONS = 7
 
 comptime RSF_NATIVE_ABI_NAME = "mojolearn.survx_rsf.v1"
 comptime RSF_NATIVE_MAX_FLOATS = 4
@@ -97,6 +105,19 @@ comptime QW_OUTPUTS = 5
 comptime QW_HANDLE = 6
 comptime QW_LEN = 7
 
+# ------------------------------------------------------------------------------------------------ oob (task T17)
+comptime OW_N = 0
+comptime OW_D = 1
+comptime OW_TREES = 2
+comptime OW_SLOTS = 3
+comptime OW_NODES = 4
+#: the fit's seed word (FW_SEED's value): the trees' draws are regenerated from it
+comptime OW_SEED = 5
+comptime OW_LEN = 6
+#: the fit's max_samples fraction (FF_MAX_SAMPLES's value): the draw's row count is the fit's own rounding of it
+comptime OF_MAX_SAMPLES = 0
+comptime OF_LEN = 1
+
 comptime RSF_OUT_RISK = 1
 comptime RSF_OUT_CHF = 2
 comptime RSF_OUT_SURV = 4
@@ -147,6 +168,10 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
     elif op == RSF_OP_PREDICT_RESIDENT:
         na = 4
         np = QW_LEN
+    elif op == RSF_OP_OOB:
+        na = 8
+        np = OW_LEN
+        nf = OF_LEN
     else:
         raise Error("survx rsf native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:
@@ -168,3 +193,8 @@ def rsf_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) rais
         raise Error("survx rsf native ABI: predict outputs word out of range: " + String(p[QW_OUTPUTS]))
     if op == RSF_OP_RESIDENT and (p[RW_SLOTS] < 1 or p[RW_NODES] < 1):
         raise Error("survx rsf native ABI: a resident model needs at least one slot and one node")
+    if op == RSF_OP_OOB:
+        if p[OW_TREES] < 1 or p[OW_SLOTS] < 1 or p[OW_NODES] < 1:
+            raise Error("survx rsf native ABI: the out-of-bag pass needs a fitted forest (a tree, a slot, a node)")
+        if not (f[OF_MAX_SAMPLES] > 0.0 and f[OF_MAX_SAMPLES] <= 1.0):
+            raise Error("survx rsf native ABI: the out-of-bag pass's max_samples fraction is outside (0, 1]")

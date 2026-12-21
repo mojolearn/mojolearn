@@ -186,6 +186,13 @@
       "values": [{"key": "shrink_factors", "kind": "numbers", "tuple": []}],
       "arrays": [{"key": "fixed", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}, {"key": "moving", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
       "refusal": "ValueError: mojolearn.medimg.register_rigid: shrink_factors must hold 1 to 8 levels"
+    },
+    {
+      "function": "medimg.register_rigid",
+      "fixture": "task T17 (2026-12-22): return_history on an image registered onto itself (the 8 x 8 blob of the verify case, fixed = moving), one level, three steps of 0.1: at the identity the mean-squares gradient is zero, so every step stays at the identity and every step's metric is 0 (worked by hand); metric_history is (1, 3), its last word the level's metric_values",
+      "values": [{"key": "learning_rate", "kind": "float", "number": 0.1}, {"key": "number_of_iterations", "kind": "int", "integer": 3}, {"key": "shrink_factors", "kind": "numbers", "tuple": [1]}, {"key": "smoothing_sigmas", "kind": "numbers", "tuple": [0.0]}, {"key": "return_history", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "fixed", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"key": "moving", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 1, 2, 3, 2, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}],
+      "expect": [{"name": "metric_history", "values": [0.0, 0.0, 0.0], "tolerance": 1e-6}, {"name": "metric_values", "values": [0.0], "tolerance": 1e-6}, {"name": "matrix", "values": [1.0, 0.0, 0.0, 1.0], "tolerance": 1e-6}, {"name": "offset", "values": [0.0, 0.0], "tolerance": 1e-6}]
     }
   ]
 }

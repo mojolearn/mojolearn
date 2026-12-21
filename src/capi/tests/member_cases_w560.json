@@ -1,0 +1,58 @@
+{
+ "source": "lane w560-array-params (2026-12-22): an array-valued parameter reaches the member with its own SHAPE (any rank) and ELEMENT TYPE (the C value's strided descriptor; core/member_schema.mojo `_array_pack` rank_word / dtype_word, `_rank_refused`). Each value below is passed as one strided descriptor of its stated shape and dtype (capi/tests/member_cases_run.h `mc_shaped_value`), as an adapter passes a caller's array. Judged answers: RandomStream(seed 0, stream 0)'s first call draws block 0 of Philox4x32-10 at counter 0 and key 0, Random123's known answer 6627e8d5 e169c58d bc57ac4c 9b00dbd8 (core/schema/verify_lanes.d/randstream_draws.json works the draws from it); shapes and refusals by NumPy's rules; never our output",
+ "cases": [
+  {"name": "w560_poisson_lam_three_dimensions_broadcast",
+   "fixture": "RandomStream(0).poisson(lam of shape (2, 1, 1) = [[[1.0]], [[47.5]]], size=(2, 3, 1)): NumPy broadcasts (2, 1, 1) against (2, 3, 1) to (2, 3, 1); before, the lam reached the member as a 2 x 1 matrix, which does not broadcast against (2, 3, 1) by the last two axes (3 against 2). Element 0 reads lam 1.0 on block 0: u = 0x6627e8 / 2^24 = 0.39904642, the inversion arm gives 1 (exp(-1) = 0.36788 < u <= 0.73576)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}, {"param": "stream", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "poisson", "values": [{"key": "lam", "kind": "array", "tuple": [1.0, 47.5], "cols": 0, "shape": [2, 1, 1], "dtype": "F64"},
+                                      {"key": "size", "kind": "integers", "integers": [2, 3, 1]}],
+      "expect": [{"of": "values", "shape": [2, 3, 1], "dtype": "I64"}]}
+   ]},
+  {"name": "w560_choice_int32_answers_int32",
+   "fixture": "RandomStream(0).choice(np.array([10, 20, 30, 40, 50], dtype=np.int32)): integers' multiply-shift of block 0's 64-bit word 0xe169c58d6627e8d5 by 5 is floor(5 x 0.88052) = 4, so the entry 50, answered in a's own element type int32 as NumPy answers (before: float64 50.0)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}, {"param": "stream", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "choice", "values": [{"key": "a", "kind": "integers", "integers": [10, 20, 30, 40, 50], "shape": [5], "dtype": "I32"}],
+      "expect": [{"of": "values", "values": [50], "dtype": "I32"}]}
+   ]},
+  {"name": "w560_choice_three_dimensions_along_axis_0",
+   "fixture": "RandomStream(0).choice(a of shape (2, 2, 2) = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]] int64, axis=0): the population is a's first axis (2); floor(2 x 0.88052) = 1 picks a[1] = [[5, 6], [7, 8]], shape (2, 2), int64 (before: a read as a 2 x 4 matrix)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}, {"param": "stream", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "choice", "values": [{"key": "a", "kind": "integers", "integers": [1, 2, 3, 4, 5, 6, 7, 8], "shape": [2, 2, 2], "dtype": "I64"},
+                                     {"key": "axis", "kind": "int", "integer": 0}],
+      "expect": [{"of": "values", "values": [5, 6, 7, 8], "shape": [2, 2], "dtype": "I64"}]}
+   ]},
+  {"name": "w560_size_three_dimensions_refused",
+   "fixture": "RandomStream(0).uniform(size = a float array of shape (1, 1, 2)): size's row reads a list (count_tail, no rank_word), so an array of three dimensions is refused in the admission's words; before, it was read as the list (2, 3) without a word",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "uniform", "values": [{"key": "size", "kind": "array", "tuple": [2.0, 3.0], "cols": 0, "shape": [1, 1, 2], "dtype": "F64"}],
+      "refusal": {"contains": "size must have 1 or 2 dimensions, got 3"}}
+   ]},
+  {"name": "w560a_size_matrix_refused",
+   "fixture": "audit w560a (the default 1-D rule): RandomStream(0).uniform(size = a float array of shape (2, 2)): size's row reads a vector (count_tail, no cols_word, rank_word or flat_matrix), so an n x m array with n > 1 and m > 1 is refused in words; before, it was read flat as the shape (2, 3, 1, 1) without a word. NumPy refuses it too (a size must be an int or a sequence of ints)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "uniform", "values": [{"key": "size", "kind": "array", "tuple": [2.0, 3.0, 1.0, 1.0], "cols": 2}],
+      "refusal": {"contains": "size must be 1-dimensional (a vector), got an array of shape (2, 2)"}}
+   ]},
+  {"name": "w560_choice_axis_str_refused",
+   "fixture": "RandomStream(0).choice([1.0, 2.0], axis='0'): NumPy's a.shape[axis] refuses a str, 'tuple indices must be integers or slices, not str' (before: the str was parsed as 0 and the call answered)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "choice", "values": [{"key": "a", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "axis", "kind": "str", "text": "0"}],
+      "refusal": {"contains": "tuple indices must be integers or slices, not str"}}
+   ]},
+  {"name": "w560_mvn_tol_str_refused",
+   "fixture": "RandomStream(0).multivariate_normal([0.0], [[1.0]], tol='1e-8'): NumPy refuses a str tol (a TypeError inside its allclose; its words depend on the NumPy version: numpy 2.5's isclose tests isfinite(atol) first), so the str is refused in our own plain sentence, with the class NumPy raises (before: the str was parsed as 1e-8)",
+   "estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "multivariate_normal", "values": [{"key": "mean", "kind": "numbers", "tuple": [0.0]},
+                                                  {"key": "cov", "kind": "array", "tuple": [1.0], "cols": 1},
+                                                  {"key": "tol", "kind": "str", "text": "1e-8"}],
+      "refusal": {"contains": "TypeError: RandomStream.multivariate_normal: tol must be a real number, not str"}}
+   ]}
+ ]
+}

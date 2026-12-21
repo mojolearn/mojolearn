@@ -617,6 +617,26 @@ def fn_binary_set(c: FnClasses) -> Bool:
     return False
 
 
+def fn_curve_pos(classes: FnClasses, given: Bool, pos_int: Int, text_at: Int, text_length: Int) raises -> FnClasses:
+    """THE pos_label RULE OF THE BINARY CURVES (`mx_pos_label`, scikit-learn's `_check_pos_label_consistency`), one body
+    for roc_curve, det_curve, ranking_report, precision_recall_curve's options route (metrics/metrics_fn_entry.mojo,
+    metrics/metrics_fn_scores.mojo), confusion_matrix_at_thresholds and calibration_curve (lane w550-a6:
+    metrics/metrics_fn_thresholds.mojo; the three copies the entries held are folded here, the same words): None
+    (`given` False) takes 1 for the integer classes [0], [1], [-1], [0, 1] or [-1, 1], refused in its words otherwise;
+    a given label (`fn_pos_label`: the int word or the lent str) must be of y_true's kind. Once per call."""
+    if not given:
+        if not fn_binary_set(classes):
+            raise Error("ValueError: y_true takes value in " + fn_list_text(classes) + " and pos_label is not specified: "
+                        + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
+        var one = FnClasses(False)
+        one.append_int(1)
+        return one^
+    var pos = fn_pos_label(pos_int, text_at, text_length)
+    if pos.text != classes.text:
+        raise Error("ValueError: pos_label must use the same type as y_true")
+    return pos^
+
+
 def fn_flag_table(classes: FnClasses, pos: FnClasses) -> List[Int32]:
     """1 for the class equal to the one label of `pos`, else 0 (`mx_map_eq` / `mc_map_equal`); classes long."""
     var table = List[Int32](capacity=max(classes.count(), 1))

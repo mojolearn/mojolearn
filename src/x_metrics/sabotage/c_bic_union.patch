@@ -1,0 +1,9 @@
+diff --git a/x_metrics/thresholds.mojo b/x_metrics/thresholds.mojo
+--- a/x_metrics/thresholds.mojo
++++ b/x_metrics/thresholds.mojo
+@@ -366,4 +366,4 @@
+     var a_size = sf64_mul(sf64_from_f32(f.unsafe_load(SZ + 2 * i)), sf64_from_f32(f.unsafe_load(SZ + 2 * i + 1)))
+     var b_at = SZ + 2 * (KA + j)
+     var b_size = sf64_mul(sf64_from_f32(f.unsafe_load(b_at)), sf64_from_f32(f.unsafe_load(b_at + 1)))
+-    st64(f, p(q, 9) + 2 * t, sf64_div(intersection, sf64_sub(sf64_add(a_size, b_size), intersection)))
++    st64(f, p(q, 9) + 2 * t, sf64_div(intersection, sf64_add(a_size, b_size)))  # SABOTAGE coverage-c-bic-union (lane w550-a6): consensus_score's Jaccard denominator keeps the intersection twice (every column)

@@ -1878,6 +1878,55 @@ pub enum Value {
         /// Its columns (0: a vector).
         cols: usize,
     },
+    /// An array of ANY shape (rank 1 .. 8) and element type (lane w560-array-params), DESCRIBED to the core
+    /// (MOJOLEARN_VALUE_STRIDED: an integer type as INTEGERS, a float type as ARRAY): its true shape and element type
+    /// reach the parameter, which takes any rank where it reads them (RandomStream's array parameters, choice's `a`,
+    /// answered in its own element type) and refuses a rank above 2 in its words elsewhere. Made by [`Value::shaped`].
+    Shaped {
+        /// The elements' bytes in C (row-major) order, native byte order.
+        bytes: Vec<u8>,
+        /// Its element type (MOJOLEARN_DTYPE_*).
+        dtype: i64,
+        /// Its extents, axis 0 first.
+        shape: Vec<i64>,
+        /// An integer (or bool) element type: sent as INTEGERS.
+        ints: bool,
+    },
+}
+
+/// An element type [`Value::shaped`] describes (lane w560-array-params): its MOJOLEARN_DTYPE_* word and whether it is
+/// an integer type.
+pub trait ShapedElement: Copy {
+    /// The element type's MOJOLEARN_DTYPE_* word.
+    const DTYPE: i64;
+    /// An integer (or bool) type.
+    const INTS: bool;
+}
+macro_rules! shaped_element {
+    ($($t:ty => $d:ident, $i:expr);* $(;)?) => {
+        $(impl ShapedElement for $t { const DTYPE: i64 = sys::$d; const INTS: bool = $i; })*
+    };
+}
+shaped_element!(f32 => MOJOLEARN_DTYPE_F32, false; f64 => MOJOLEARN_DTYPE_F64, false; i8 => MOJOLEARN_DTYPE_I8, true;
+                u8 => MOJOLEARN_DTYPE_U8, true; i16 => MOJOLEARN_DTYPE_I16, true; u16 => MOJOLEARN_DTYPE_U16, true;
+                i32 => MOJOLEARN_DTYPE_I32, true; u32 => MOJOLEARN_DTYPE_U32, true; i64 => MOJOLEARN_DTYPE_I64, true;
+                u64 => MOJOLEARN_DTYPE_U64, true; bool => MOJOLEARN_DTYPE_BOOL, true);
+
+impl Value {
+    /// An array value of any `shape` (its extents, rank 1 .. 8, product `data.len()`) and element type `T`, its
+    /// elements `data` in C (row-major) order (lane w560-array-params; see [`Value::Shaped`]). Refused when the shape
+    /// does not hold the elements. One copy of the elements' bytes into the value.
+    pub fn shaped<T: ShapedElement>(data: &[T], shape: &[usize]) -> Result<Value> {
+        let count: usize = shape.iter().product();
+        if shape.is_empty() || shape.len() > 8 || count != data.len() {
+            return Err(Error::adapter("ValueError", format!("{} elements are not an array of shape {shape:?} (rank 1 .. 8)",
+                                                            data.len())));
+        }
+        // SAFETY: T is one of the plain element types above (no padding, no pointers): its bytes are its value
+        let bytes = unsafe { std::slice::from_raw_parts(data.as_ptr().cast::<u8>(), std::mem::size_of_val(data)) };
+        Ok(Value::Shaped { bytes: bytes.to_vec(), dtype: T::DTYPE, shape: shape.iter().map(|&e| e as i64).collect(),
+                           ints: T::INTS })
+    }
 }
 
 /// A float32 buffer SHARED WITH THE CORE (ABI 15, lane forms-a; header MOJOLEARN_VALUE_LENT: "an owned Vec / Arc in
@@ -3039,6 +3088,18 @@ impl<'v> Packed<'v> {
                 let d = ptr::addr_of!(*desc).cast::<f64>();
                 self.owned_desc.push(desc);
                 self.row(kind, *cols as f64, data.len() as i64, none, d, ptr::null());
+            }
+            Value::Shaped { bytes, dtype, shape, ints } => {
+                // lane w560-array-params: tuples[i] one mojolearn_strided of the value's shape and element type over
+                // its bytes (INTEGERS | STRIDED for an integer type, ARRAY | STRIDED for a float one), both kept for
+                // the call; never lent (the core copies it once)
+                let base = if *ints { sys::MOJOLEARN_VALUE_INTEGERS } else { sys::MOJOLEARN_VALUE_ARRAY };
+                let desc = Box::new(describe(bytes.as_ptr().cast::<c_void>(), *dtype, shape, None, 0));
+                let d = ptr::addr_of!(*desc).cast::<f64>();
+                self.owned_desc.push(desc);
+                let count: i64 = shape.iter().product();
+                let cols = if shape.len() >= 2 { shape[shape.len() - 1] as f64 } else { 0.0 };
+                self.row(base | sys::MOJOLEARN_VALUE_STRIDED, cols, count, none, d, ptr::null());
             }
         }
         Ok(())

@@ -16,6 +16,7 @@ decomposition
 linear_algebra
 neighbors
 distances
+metrics_thresholds
 gaussian_process
 time_series
 state_space

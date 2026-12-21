@@ -27,7 +27,7 @@ from x_cluster.bodies import SplitMix64
 from x_cluster.common import gather_rows
 from x_cluster.ops import ClusterOps
 from cluster.plus_plus_cells import FM_PROD, FM_VAL
-from core.member_history import history_at
+from core.fit_history import history_at
 
 # fam2-cluster (2026-10-04), IDENTICAL, default ON, BOTH COLUMNS (this is the
 # one driver): BisectingKMeans' child scores and final inertia folded where

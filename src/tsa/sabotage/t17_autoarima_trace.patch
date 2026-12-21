@@ -1,0 +1,12 @@
+diff --git a/tsa/auto_arima_search.mojo b/tsa/auto_arima_search.mojo
+--- a/tsa/auto_arima_search.mojo
++++ b/tsa/auto_arima_search.mojo
+@@ -472,7 +472,7 @@ def _trace_rows(f32: Bool, ic: Int, count: Int, t: Int, ids: List[Int], table: List[Int],
+     for i in range(count):  # native data loop (one row per series of the group)
+         trace.append(Float64(ids[i]))
+         for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
+-            trace.append(Float64(table[t * AUTOARIMA_ORDER_WIDTH + c]))
++            trace.append(Float64(table[(t - 1 if t > 0 else 0) * AUTOARIMA_ORDER_WIDTH + c]))  # SABOTAGE t17-autoarima-trace: the previous candidate's order
+         if f32:
+             trace.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ic)[i]))
+         else:

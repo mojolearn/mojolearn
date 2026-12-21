@@ -145,7 +145,7 @@ from core.classical_host_predict import (
 from x_decomp.pca_oracle import STATS_TPB, host_halving_sum
 from glm.host.glm_oracle import host_xty, host_fma_row_into
 from core.host_predict_threads import host_list_ptr
-from core.member_history import history_at
+from core.fit_history import history_at
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
 from core.strided_walk import strided_ftz_sum
 

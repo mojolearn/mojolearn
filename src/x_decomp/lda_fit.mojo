@@ -13,7 +13,7 @@ driver's. x_decomp/lda_fit_dev.mojo is the same driver text on DKit."""
 from std.math import inf
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
-from core.member_history import history_at
+from core.fit_history import history_at
 from x_decomp.kit import (
     Kit, Mat, OP_ADD, OP_ADDS, OP_DIGAMMA, OP_DIV, OP_EXP, OP_LOGS, OP_MUL, OP_SCALE, OP_SUB, mat_from,
 )

@@ -186,7 +186,7 @@ index 24a3b5eda7..573f54ba7d 100644
 +from std.sys import is_defined
  from x_decomp.cells import F32Ptr, I32Ptr, div0, mul, sqrt0, sub
  from x_decomp.exec_trait import Exec
- from core.member_history import history_at
+ from core.fit_history import history_at
 @@ -145,7 +146,10 @@ def mds_single[E: Exec, HIST: Bool = False](k: Kit[E], Dis: Mat, var Y: Mat, a: MdsArgs,
              var P = Mat(n, n)
              mds_disp_host(d.p(), P.p(), nm.addrs(), n, nm.m, nm.G, i == 1)

@@ -61,8 +61,8 @@ from survival.scan import (
     chunk_count,
 )
 from survival.w64 import (
-    WP64, IP32, BP8, W_ZERO, W_ONE, W_HALF, W_INF, wadd, wsub, wmul, wdiv, wneg, wexp, wlog, wsqrt, wlt, wle, weq,
-    wint, wp, ip, bp, w_last_at_or_before,
+    WP64, IP32, BP8, W_ZERO, W_ONE, W_TWO, W_HALF, W_INF, wadd, wsub, wmul, wdiv, wneg, wexp, wlog, wsqrt, wlt, wle,
+    wgt, weq, wint, wp, ip, bp, w_last_at_or_before,
 )
 
 comptime COX_EFRON = 0
@@ -76,6 +76,16 @@ comptime COX_SURVIVAL_FUNCTION = 3
 comptime COX_MEDIAN = 4
 comptime COX_PERCENTILE = 5
 comptime COX_EXPECTATION = 6
+
+#: CoxPHFitter.compute_residuals' kinds (task T17; lifelines' names, the spellings of core/schema/survival.json)
+comptime COX_RESID_MARTINGALE = 0
+comptime COX_RESID_DEVIANCE = 1
+comptime COX_RESID_SCORE = 2
+comptime COX_RESID_SCHOENFELD = 3
+comptime COX_RESID_SCALED_SCHOENFELD = 4
+comptime COX_RESID_DELTA_BETA = 5
+#: the columns of a martingale or deviance table (lifelines' DataFrame: the duration, the event, the residual)
+comptime COX_RESID_TABLE_COLUMNS = 3
 
 
 @always_inline
@@ -183,12 +193,20 @@ def cox_entry_bound_body(g: Int, groups: IP32, ts: WP64, st: IP32, een: WP64, sb
 
 
 @always_inline
-def cox_terms_body(r: Int, xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int, m: Int,
-                   width: Int):
-    """Sorted position r: eta = x_std . beta (ascending covariates) and the row's work words."""
+def cox_eta_word(r: Int, xs: WP64, beta: WP64, p: Int) -> UInt64:
+    """Sorted position r's linear predictor eta = x_std . beta, the products summed over the covariates ascending
+    from +0.0: the one body of the step's terms, the fitted risk terms and the residuals' partial hazard."""
     var s = W_ZERO
     for j in range(p):  # covariates, ascending
         s = wadd(s, wmul(xs[r * p + j], beta[j]))
+    return s
+
+
+@always_inline
+def cox_terms_body(r: Int, xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int, m: Int,
+                   width: Int):
+    """Sorted position r: eta = x_std . beta (ascending covariates) and the row's work words."""
+    var s = cox_eta_word(r, xs, beta, p)
     eta[r] = s
     var row = a + r * width
     var ew = wmul(ws[r], wexp(s))
@@ -364,9 +382,7 @@ def cox_group_split_body[ENTRY: Bool](g: Int, groups: IP32, gcount: IP32, a: WP6
 @always_inline
 def cox_risk_terms_body(r: Int, xs: WP64, beta: WP64, ws: WP64, es: WP64, eta: WP64, a: WP64, p: Int):
     """Sorted position r at the fitted beta: eta and the row's risk words w e^eta, w e^eta x and its w e."""
-    var s = W_ZERO
-    for j in range(p):  # covariates, ascending
-        s = wadd(s, wmul(xs[r * p + j], beta[j]))
+    var s = cox_eta_word(r, xs, beta, p)
     eta[r] = s
     var width = 2 + p
     var ew = wmul(ws[r], wexp(s))
@@ -558,19 +574,118 @@ def cox_cluster_take_body(c: Int, cb: IP32, cres: WP64, p: Int, dst: WP64):
 
 
 @always_inline
-def cox_outer_body(i: Int, rr: WP64, v: WP64, dv: WP64, dst: WP64, p: Int):
-    """Row i of the sandwich: (R V) row i, ascending, then its packed outer product."""
+def cox_row_times_body(i: Int, rr: WP64, v: WP64, dv: WP64, p: Int):
+    """Row i of R times the p x p matrix V into dv's row i, each product summed over q ascending from +0.0: the
+    sandwich's (R V) and CoxPHFitter's delta_beta residuals (the score residuals times the scaled variance)."""
     for k in range(p):  # (R V) row i
         var s = W_ZERO
         for q in range(p):
             s = wadd(s, wmul(rr[i * p + q], v[q * p + k]))
         dv[i * p + k] = s
+
+
+@always_inline
+def cox_outer_body(i: Int, rr: WP64, v: WP64, dv: WP64, dst: WP64, p: Int):
+    """Row i of the sandwich: (R V) row i, ascending, then its packed outer product."""
+    cox_row_times_body(i, rr, v, dv, p)
     var tc = tri_count(p)
     var at = 0
     for k in range(p):  # the packed upper triangle of the outer product
         for l in range(k, p):
             dst[i * tc + at] = wmul(dv[i * p + k], dv[i * p + l])
             at += 1
+
+
+# CoxPHFitter.compute_residuals (task T17; lifelines 0.27 coxph_fitter.py `_compute_martingale`, `_compute_deviance`,
+# `_compute_score`, `_compute_schoenfeld`, `_compute_scaled_schoenfeld`, `_compute_delta_beta`). Every kind reads the
+# fit's own words: the partial hazard is `cox_eta_word` at beta = params * std (the fit's standardized rows), the
+# baseline the fitted baseline_cumulative_hazard_, the score residuals `cox_score_residuals` (the robust variance's
+# body), the Schoenfeld residuals survival/cox_tv_diag.mojo `cox_schoenfeld_on` (the fit's step words), delta_beta
+# `cox_row_times_body`. A kind fills a table in the caller's row order; `cox_resid_take_body` lays it out in lifelines'
+# row order L (`cox_lifelines_order`: stratum, duration, censorings first, row index), the event rows only for the
+# Schoenfeld kinds, with each output row's caller index.
+
+
+def cox_scaled_variance(variance: F64P, std: F64P, p: Int) -> List[Float64]:
+    """lifelines' `_compute_delta_beta` scaled variance V * tile(norm_std, (p, 1)).T: entry (a, c) is V[a, c] std[a]
+    (p x p, once per call on the host for both columns: the delta_beta residuals are the score residuals times it)."""
+    var sv = List[Float64](length=max(p * p, 1), fill=0.0)
+    for a in range(p):  # small-loop(p x p: the scaled variance)
+        for c in range(p):
+            sv[a * p + c] = mul(variance[a * p + c], std[a])
+    return sv^
+
+
+@always_inline
+def cox_base_at(base_t: WP64, nb: Int, cum: WP64, k: Int, s: Int, t: UInt64) -> UInt64:
+    """The fitted baseline cumulative hazard of stratum s (k columns) at time t as a right-continuous step: its value
+    at the last baseline time at or before t, 0 before the first (at a training duration: that duration's own row,
+    lifelines' `baseline_cumulative_hazard_.loc[T]`)."""
+    var u = w_last_at_or_before(base_t, nb, t)
+    if u < 0:
+        return W_ZERO
+    return cum[u * k + s]
+
+
+@always_inline
+def cox_martingale_body[DEVIANCE: Bool, ENTRY: Bool](r: Int, order: IP32, xs: WP64, beta: WP64, p: Int, ts: WP64,
+                                                   es: WP64, st: IP32, ens: WP64, base_t: WP64, nb: Int, cum: WP64,
+                                                   k: Int, dst: WP64):
+    """Sorted position r: the martingale residual m = e - H0_s(t) exp(eta) (lifelines' `_compute_martingale`; with
+    entry times the counting-process form e - (H0_s(t) - H0_s(entry)) exp(eta), the subject at risk on (entry, t]),
+    or with DEVIANCE its deviance residual sign(m) sqrt(-2 (m + e log(e - m))), the log term 0 where e - m <= 0
+    (`_compute_deviance`); with the duration and the event, as lifelines' table, into row order[r] of the caller-order
+    table (COX_RESID_TABLE_COLUMNS words a row). Unweighted, as lifelines."""
+    var s = Int(st[r])
+    var h = cox_base_at(base_t, nb, cum, k, s, ts[r])
+    comptime if ENTRY:
+        h = wsub(h, cox_base_at(base_t, nb, cum, k, s, ens[r]))
+    var e = es[r]
+    var m = wsub(e, wmul(h, wexp(cox_eta_word(r, xs, beta, p))))
+    var v = m
+    comptime if DEVIANCE:
+        var lt = W_ZERO
+        var em = wsub(e, m)
+        if wgt(em, W_ZERO):
+            lt = wmul(e, wlog(em))
+        var root = wsqrt(wneg(wmul(W_TWO, wadd(m, lt))))
+        if wgt(m, W_ZERO):
+            v = root
+        elif wlt(m, W_ZERO):
+            v = wneg(root)
+        else:
+            v = W_ZERO
+    var i = Int(order[r])
+    dst[i * COX_RESID_TABLE_COLUMNS] = ts[r]
+    dst[i * COX_RESID_TABLE_COLUMNS + 1] = e
+    dst[i * COX_RESID_TABLE_COLUMNS + 2] = v
+
+
+@always_inline
+def cox_sch_scatter_body(q: Int, n: Int, p: Int, picked: IP32, order: IP32, src: WP64, dst: WP64):
+    """Event q of the Schoenfeld pass (time ascending: its sorted position n - 1 - picked[q], survival/cox_tv_diag.mojo
+    `schoenfeld_resid_body`'s): its p words into its caller row of the caller-order table."""
+    var i = Int(order[n - 1 - Int(picked[q])])
+    for j in range(p):  # covariates
+        dst[i * p + j] = src[q * p + j]
+
+
+@always_inline
+def cox_lflag_body(q: Int, lpos: IP32, es: WP64, flags: BP8):
+    """Position q of lifelines' order L: 1 when its row is an event (a Schoenfeld kind keeps only those rows)."""
+    flags[q] = Int8(0) if weq(es[Int(lpos[q])], W_ZERO) else Int8(1)
+
+
+@always_inline
+def cox_resid_take_body(o: Int, picked: IP32, has_pick: Bool, lpos: IP32, order: IP32, full: WP64, cols: Int,
+                        dst: WP64, idx: WP64):
+    """Output row o: the o-th row of lifelines' order L (with `has_pick` the o-th picked position: the event rows),
+    its `cols` words copied from the caller-order table, and its caller row index (lifelines' index) as a word."""
+    var q = Int(picked[o]) if has_pick else o
+    var i = Int(order[Int(lpos[q])])
+    idx[o] = wint(i)
+    for j in range(cols):  # the row's columns
+        dst[o * cols + j] = full[i * cols + j]
 
 
 @always_inline

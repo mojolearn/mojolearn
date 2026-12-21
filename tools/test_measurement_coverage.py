@@ -71,6 +71,12 @@ def test_every_public_metric_has_a_lane_with_concrete_parameters():
     public = {n for n in public if not n.endswith("_distances") and not n.startswith("pairwise_distances")}
     # (the pairwise kernels and cosine_similarity likewise: array functions on the one kernel body)
     public = {n for n in public if not n.endswith("_kernel") and n not in ("pairwise_kernels", "cosine_similarity")}
+    # (2026-12-22, lane w550-a6 / audit w550-a6a: check_scoring returns a scorer object, an n/a row in MC.NOT_MEASURED;
+    # confusion_matrix_at_thresholds and metric_at_thresholds have no peer in the scikit-learn the board pins (1.7.2;
+    # both are 1.8 / 1.9 names) and metric_func names our metric where scikit-learn calls a callable, so no parameter
+    # record can match; consensus_score reads biclusters, no input kind of the board: the three are add-recipe in
+    # measurement_coverage, never a lane without a peer)
+    public = public - {"check_scoring", "confusion_matrix_at_thresholds", "metric_at_thresholds", "consensus_score"}
     lanes = {m[0] for m in M.METRICS}
     assert public <= lanes, sorted(public - lanes)
     for name, kind, params, sk, binding in M.METRICS:

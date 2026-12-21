@@ -41,13 +41,16 @@ THE OPTION WORDS of each method (core/schema/survival.json, the index is the pac
     [13..17] fit_options (survival/surv_member_words.mojo), [18] robust, [19] event_observed form; arrays in that order.
   CoxPHFitter predictions: [0] strata count, [1] strata form (predict_partial_hazard, _log_, _median, _expectation);
     predict_percentile [0] strata count, [1] strata form, [2] p; the curves [0] times count, [1] times value, [2]
-    strata form, [3] strata count, [4] times form.
+    strata form, [3] strata count, [4] times form. compute_residuals (task T17): [0] event_observed count, [1] kind
+    (survival/cox.mojo COX_RESID_*), [2] strata form, [3] strata count, [4] weights form, [5] weights count, [6] entry
+    form, [7] entry count, [8] event_observed form; arrays event_observed, strata, weights, entry.
 
 METHODS (every non-fit method keeps its output in a RESULT: float64 as the doors return it, any shape; op PREDICT,
 the query in `call.block` with MEMBER_FAMILY_QUERY): KaplanMeierFitter predict (no query), survival_function_at_times
 1, cumulative_density_at_times 2, percentile 3, at_risk_counts 4; CoxPHFitter predict_partial_hazard (no query),
 predict_log_partial_hazard 1, predict_cumulative_hazard 2, predict_survival_function 3, predict_median 4,
-predict_percentile 5, predict_expectation 6, log_likelihood_ratio_test 7 (no X: three outputs).
+predict_percentile 5, predict_expectation 6, log_likelihood_ratio_test 7 (no X: three outputs), compute_residuals 8
+(X and the durations; two outputs: the residual table in lifelines' row order and each row's caller index).
 
 FITTED BLOCKS (EXPORT / IMPORT): MEMBER_BLOCK_SCALARS (float64 words, SURV_*_S_* below), MEMBER_BLOCK_FAMILY + i the
 float64 arrays (SURV_KM_B_* / SURV_COX_B_*; a vector 1 x n, a matrix rows x cols) or a TEXT block (MEMBER_U8: UTF-8
@@ -82,7 +85,8 @@ from survival.common import (
     F64P, I32P, any_after, any_at_or_after, any_not_positive, any_not_binary, normal_quantile,
 )
 from survival.run import (
-    Words, run_host, KmFitRequest, KmAtRequest, CoxFitRequest, CoxPredictRequest, KM_OUT_ROWS, KM_OUT_POINTS,
+    Words, run_host, KmFitRequest, KmAtRequest, CoxFitRequest, CoxPredictRequest, CoxResidRequest, KM_OUT_ROWS,
+    KM_OUT_POINTS,
     KM_OUT_MEDIAN, KM_OUT_MEDIAN_LOWER, KM_OUT_EXHAUSTED, KM_OUT_WORDS, COX_OUT_LOGLIK, COX_OUT_LL_NULL,
     COX_OUT_CINDEX, COX_OUT_EVENTS, COX_OUT_ITERATIONS, COX_OUT_CONVERGED, COX_OUT_TIMES, COX_OUT_WORDS,
     COX_OUT_FAILED, RUN_COX_FIT_MANY,
@@ -91,7 +95,8 @@ from survival.km import KM_TABLE_COLUMNS, KM_AT_SURVIVAL, KM_AT_CDF, KM_AT_PERCE
 from survival.door_run import surv_check_probabilities
 from survival.cox import (
     COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD, COX_CUMULATIVE_HAZARD, COX_SURVIVAL_FUNCTION, COX_MEDIAN,
-    COX_PERCENTILE, COX_EXPECTATION,
+    COX_PERCENTILE, COX_EXPECTATION, COX_RESID_MARTINGALE, COX_RESID_DELTA_BETA, COX_RESID_TABLE_COLUMNS,
+    COX_RESID_DEVIANCE,
 )
 from survival.cox_door_run import (
     CoxSummary, cox_fit_summary, cox_naive_variance_units, cox_aic_partial, cox_lr_test, cox_remap_strata,
@@ -183,6 +188,8 @@ comptime SURV_Q_COX_MEDIAN = 4
 comptime SURV_Q_COX_PERCENTILE = 5
 comptime SURV_Q_COX_EXPECTATION = 6
 comptime SURV_Q_COX_LR_TEST = 7
+#: task T17: CoxPHFitter.compute_residuals (X, durations; option words below)
+comptime SURV_Q_COX_RESIDUALS = 8
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -1080,6 +1087,107 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
     return result^
 
 
+def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
+    """CoxPHFitter.compute_residuals (task T17; lifelines' `compute_residuals(training_dataframe, kind)`, the
+    DataFrame's columns given as X, the durations and the keywords event_observed, strata, weights, entry): the data
+    admitted as the fit admits it (X's columns, the durations, events 0 / 1, positive weights, the fitted strata
+    labels, entry times before their durations), then one survival request (RUN_COX_RESID: survival/run.mojo
+    `cox_resid_host` on the host column, survival/cox_resid_device.mojo on a GPU column) over the fitted model's
+    words. The RESULT: the residual table in lifelines' row order (martingale / deviance: duration, event, residual;
+    score, delta_beta: one column per covariate; the Schoenfeld kinds: the event rows only) and each row's caller
+    index (lifelines' DataFrame index). Ties as fitted (Efron or Breslow); weights as lifelines (the score and
+    delta_beta residuals weighted, the Schoenfeld risk sets weighted, martingale and deviance unweighted)."""
+    var who = String("CoxPHFitter")
+    ref fit = slot[].fit
+    var opts = surv_options(call)
+    var tails: List[Int] = [0, 3, 5, 7]
+    opts.begin(tails)
+    var ev = opts.tail(8, 0, -1)
+    var st = opts.tail(2, 3, -1)
+    var wt = opts.tail(4, 5, -1)
+    var en = opts.tail(6, 7, -1)
+    var kind = Int(opts.word(1))
+    if kind < COX_RESID_MARTINGALE or kind > COX_RESID_DELTA_BETA:
+        raise Error("ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', "
+            + "'martingale', 'scaled_schoenfeld']")
+    var p = Int(fit.scalars[SURV_COX_S_P])
+    var shape = surv_matrix(call[].x, who)
+    var n = shape[0]
+    if shape[1] != p:
+        raise Error("ValueError: " + who + ": X has " + String(shape[1]) + " columns; the model was fitted with "
+            + String(p))
+    if n < 1:
+        raise Error("ValueError: " + who + ": X must hold at least one subject")
+    var n_t = surv_durations(call[].y, who)
+    if n_t != n:
+        raise Error("ValueError: " + who + ": durations has " + String(n_t) + " values for " + String(n) + " rows")
+    var t = F64P(unsafe_from_address=call[].y.data)
+    var ones = List[Float64](length=n if (not ev.given() or not wt.given()) else 0, fill=1.0)
+    var e_at = Int(ones.unsafe_ptr())
+    if ev.given():
+        surv_events(ev, n, who)
+        if any_not_binary(ev.ptr(), n):
+            raise Error("ValueError: " + who + ": event_observed must hold 0 and 1 (or False and True)")
+        e_at = ev.address
+    var w_at = Int(ones.unsafe_ptr())
+    if wt.given():
+        surv_weights(wt, n, who)
+        w_at = wt.address
+    var codes = surv_cox_strata_codes(fit, st, n, who)
+    var has_entry = False
+    var entry_at = Int(ones.unsafe_ptr()) if len(ones) > 0 else w_at  # read only with entry times
+    if en.given():
+        surv_vec_check(en.ptr(), en.count, who, "entry")
+        if en.count != n:
+            raise Error("ValueError: " + who + ": entry has " + String(en.count) + " values for " + String(n)
+                + " rows")
+        if any_at_or_after(en.ptr(), t, n):
+            raise Error("ValueError: " + who + ": every entry time must be before its duration (a subject is at "
+                + "risk on (entry, duration])")
+        has_entry = True
+        entry_at = en.address
+    var stratified = fit.scalars[SURV_COX_S_STRATIFIED] != 0.0
+    var cols = COX_RESID_TABLE_COLUMNS if kind <= COX_RESID_DEVIANCE else p
+    var out_values = List[Float64](length=max(n * cols, 1), fill=0.0)
+    var out_index = List[Float64](length=max(n, 1), fill=0.0)
+    var out_rows = List[Float64](length=1, fill=0.0)
+    var req = CoxResidRequest()
+    req.n = n
+    req.p = p
+    req.k = Int(fit.scalars[SURV_COX_S_K]) if stratified else 1
+    req.has_strata = stratified
+    req.ties = Int(slot[].params[2])
+    req.kind = kind
+    req.x = call[].x.data
+    req.t = Int(t)
+    req.e = e_at
+    req.w = w_at
+    req.codes = Int(codes.unsafe_ptr())
+    req.has_entry = has_entry
+    req.entry = entry_at
+    req.mean = Int(fit.ptr(SURV_COX_B_MEAN))
+    req.std = Int(fit.ptr(SURV_COX_B_STD))
+    req.params = Int(fit.ptr(SURV_COX_B_PARAMS))
+    req.variance = Int(fit.ptr(SURV_COX_B_VARIANCE))
+    req.scale_events = Int(fit.scalars[SURV_COX_S_EVENTS])
+    req.base_t = Int(fit.ptr(SURV_COX_B_BASE_TIMES))
+    req.nb = fit.count(SURV_COX_B_BASE_TIMES)
+    req.cumulative = Int(fit.ptr(SURV_COX_B_BASE_CUMULATIVE))
+    req.out = Int(out_values.unsafe_ptr())
+    req.out_index = Int(out_index.unsafe_ptr())
+    req.out_rows = Int(out_rows.unsafe_ptr())
+    var words = req.write()
+    surv_run_words(call[].on_cpu(), call[].route.entry, words)
+    _ = words^
+    var rows = Int(out_rows[0])
+    var result = SurvFitBlocks()
+    result.put(0, surv_take(out_values^, rows * cols), cols)  # the output buffers themselves, no copy
+    result.put(1, surv_take(out_index^, rows), 0)
+    slot[].result = result^
+    _ = len(ones)
+    _ = len(codes)
+
+
 def _cox_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     """The CoxPHFitter reads (module note's queries)."""
     var who = String("CoxPHFitter")
@@ -1097,6 +1205,9 @@ def _cox_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         result.put(1, b^, 0)
         result.put(2, c^, 0)
         slot[].result = result^
+        return
+    if query == SURV_Q_COX_RESIDUALS:
+        _cox_residuals(slot, call)
         return
     var kind = COX_PARTIAL_HAZARD
     if query == SURV_Q_COX_LOG:

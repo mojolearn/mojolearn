@@ -1604,6 +1604,33 @@ def test_w2_param_keys():
     assert gen.core_words()["SCHEMA_ATTR_NONE"] == 22 and gen.core_words()["SCHEMA_SIZE_SQUARE"] == 2
 
 
+def test_w560_rank_and_dtype_words():
+    # lane w560-array-params: a count_tail array's rank word (its extents after its elements) and element type word,
+    # and the default rank rule's own words (SchemaParam.rank_word / dtype_word / rank_text)
+    lst = param("lam", type="number_list", value="list|None", default=None, pack={"count_tail": 2}, cols_word=3,
+                rank_word=4, dtype_word=5, items="number")
+    e = est([lst])
+    assert problems(e) == []
+    text = emitted(e)
+    assert "p0.rank_word = 4" in text and "p0.dtype_word = 5" in text
+    told = param("lam", type="number_list", value="list|None", default=None, pack={"count_tail": 2}, items="number",
+                 rank_text="ValueError: lam must be 1-dimensional, got {ndim} dimensions")
+    assert problems(est([told])) == []
+    assert "p0.rank_text = " in emitted(est([told]))
+    for p, want in ((param(rank_word=3), "rank_word goes with a count_tail"),
+                    (param(dtype_word=3), "dtype_word goes with a count_tail"),
+                    (param(rank_word=-1), "rank_word takes a nonnegative integer"),
+                    (param(rank_text="ValueError: no"), "rank_text refuses an array of rank 3 or more"),
+                    # audit w560a: the default 1-D rule's exception goes on a vector count_tail row only
+                    (param(flat_matrix=True), "flat_matrix takes true, on a count_tail row"),
+                    (dict(lst, flat_matrix=True), "flat_matrix takes true, on a count_tail row")):
+        assert any(want in x for x in problems(est([p]))), (want, problems(est([p])))
+    flat = param("holidays", type="number_list", value="array|list|None", default=None, pack={"count_tail": 1},
+                 items="number", flat_matrix=True)
+    assert problems(est([flat])) == []
+    assert "p0.flat_matrix = True" in emitted(est([flat]))
+
+
 def test_w2_method_keyword_hooks_and_texts():
     # audit-p3-n-rand R2-4: a hook on a method keyword; audit-p3-n-mixbayes R2-B: a hook with roles is a reading;
     # audit-p3-n-seqss SN3 {method}; audit-p3-n-sigspec G1 pen

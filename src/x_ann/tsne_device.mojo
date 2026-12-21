@@ -32,7 +32,7 @@ from x_ann.tsne_core import (
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
 from x_ann.mani_tsne_run import TS_ITER_CHECK
-from core.member_history import history_at
+from core.fit_history import history_at
 
 comptime TPB = 128
 

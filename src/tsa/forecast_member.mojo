@@ -166,6 +166,10 @@ comptime _BLOCK_SAR = MEMBER_BLOCK_FAMILY + 12
 comptime _BLOCK_SMA = MEMBER_BLOCK_FAMILY + 13
 comptime _BLOCK_SIGMA2 = MEMBER_BLOCK_FAMILY + 14
 comptime _BLOCK_WORDS = MEMBER_BLOCK_FAMILY + 15
+# Task T17 (2026-12-22), by name only: statsmodels' fittedvalues and resid of the fitted series (their own range, 30 ..
+# 31), made at the first read of either after a fit or import (`_resid_block`)
+comptime _BLOCK_FITTEDVALUES = MEMBER_BLOCK_FAMILY + 30
+comptime _BLOCK_RESID = MEMBER_BLOCK_FAMILY + 31
 #: `call.block` of a PREDICT with MEMBER_FAMILY_QUERY in the C form (module note): ARIMA.forecast(steps).
 comptime ARIMA_QUERY_FORECAST = 0
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -209,10 +213,14 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
     # THE C FORM (module note; lane P3-M-FCST): the state's FIT (or IMPORT_DONE) was series-major, so a PREDICT
     # without MEMBER_SERIES_MAJOR is the estimator's public predict / forecast with its keywords in option words.
     var major: Bool
+    # Task T17 (V7): fittedvalues_ then resid_ (series x observations each), made at the first read of either after a
+    # fit or import (`_resid_block`), empty until then; dropped by the next fit or import.
+    var pair: List[Float32]
 
     def __init__(out self):
         self.fitted = False
         self.major = False
+        self.pair = List[Float32]()
         self.words = List[Float64]()
         self.scalars = List[Float64]()
         self.series = List[Float32]()
@@ -243,7 +251,8 @@ struct ForecastMemberSlot(Copyable, Movable, Defaultable):
 # `params_at`, their counts, `frozen`) this wave (THE RULE, core/shared_slot.mojo).
 # V4 (round 3 R3-NN): ForecastMemberSlot gained `claim` (the predict claim word).
 # V5 (lane P3-M-FCST): ForecastMemberSlot gained `major` (the C form of predict / forecast).
-comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV6", 6, "ARIMA", _CHUNK, _INDEX_SPAN]
+# V7 (task T17, 2026-12-22): ForecastMemberSlot gained `pair` (fittedvalues_ and resid_, made at their first read).
+comptime _STORE = MemberStore[ForecastMemberSlot, "MojolearnForecastMemberStoreV7", 7, "ARIMA", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -252,6 +261,7 @@ comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 def _clear(slot: _SlotP):
     slot[].fitted = False
     slot[].major = False
+    slot[].pair = List[Float32]()
     slot[].scalars = List[Float64]()
     slot[].series = List[Float32]()
     slot[].exog = List[Float32]()
@@ -732,6 +742,42 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
     _predict(slot, call)
 
 
+def _resid_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
+    """fittedvalues_ (which 0) or resid_ (which 1) of every fitted series, series x observations float32 (task T17:
+    statsmodels' ARIMAResults.fittedvalues, the one-step in-sample predictions, and resid = y - fittedvalues), made at
+    the first read of either after a fit or import and kept in `pair` until the next one. fittedvalues_ IS predict(0,
+    n_obs): the ONE predict body (`_predict` with the public span form: the resident query of a GPU route, else the
+    route's predict kernels, the Kalman filter over the series), so every column gives predict's bits. Returns the
+    address of the asked one. Cost: nothing for a caller who never reads them; one in-sample predict and one pass over
+    the series at the first read (its independent elements split across the host's workers)."""
+    var batch = Int(slot[].scalars[1])
+    var n_obs = Int(slot[].scalars[2])
+    var count = batch * n_obs
+    if len(slot[].pair) != 2 * count:
+        var pair = List[Float32](length=2 * count, fill=0.0)
+        if count > 0:
+            # the public predict(0, n_obs) into the first half, series-major (MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN,
+            # start 0 in `classes`: the form `_outputs_named` gives predict())
+            var inner = MemberCall(call[].route, call[].state)
+            inner.flags = MEMBER_SERIES_MAJOR | MEMBER_PREDICT_SPAN
+            inner.classes = 0
+            inner.dst = MemberMatrix(Int(pair.unsafe_ptr()), batch, n_obs)
+            _predict(slot, _CallP(unsafe_from_address=Int(UnsafePointer(to=inner))))
+            _ = inner.flags  # read through its address by `_predict` (AGENTS.md part 6: named past that use)
+            var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
+            var y = _F32P(unsafe_from_address=_series(slot))
+            var tasks = host_predict_task_count_work(count, count)
+            var chunk = host_predict_chunk(count, tasks)
+
+            def task(unit: Int) {imm dst, imm y, imm chunk, imm count}:
+                for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
+                    dst[count + i] = y[i] - dst[i]  # statsmodels' resid: endog - fittedvalues
+
+            host_parallelize(task, tasks)
+        slot[].pair = pair^
+    return Int(slot[].pair.unsafe_ptr()) + 4 * which * count
+
+
 def _export_named(slot: _SlotP, call: _CallP) raises:
     """A named view into params_ (module note "NAMED BLOCKS"; lane P3-M-FCST): the Python class's mu_, beta_, ar_,
     ma_, sar_, sma_, sigma2_ (bindings/arima_lifecycle_pyapi_door.mojo `arima_parameter`: its offsets, widths, words
@@ -819,6 +865,17 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if call[].block >= _BLOCK_MU and call[].block <= _BLOCK_SIGMA2:
             _export_named(slot, call)
             return
+        if call[].block == _BLOCK_FITTEDVALUES or call[].block == _BLOCK_RESID:
+            # task T17: made at their first read (`_resid_block`); before a fit, the class's AttributeError
+            if not slot[].fitted:
+                raise Error("AttributeError: mojolearn ARIMA: call fit() before "
+                    + ("fittedvalues_" if call[].block == _BLOCK_FITTEDVALUES else "resid_"))
+            var which = call[].block - _BLOCK_FITTEDVALUES
+            call[].dst = MemberMatrix(_resid_block(slot, call, which), Int(slot[].scalars[1]),
+                                      Int(slot[].scalars[2]))
+            call[].block = _BLOCK_FITTEDVALUES + which
+            call[].out_cols = 9
+            return
     if not slot[].fitted:
         raise Error("NotFittedError: this ARIMA member is not fitted yet")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
@@ -863,6 +920,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
 def _import(slot: _SlotP, call: _CallP) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     var block = call[].block
+    slot[].pair = List[Float32]()  # task T17: an imported block makes fittedvalues_ / resid_ again at their next read
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block")
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:

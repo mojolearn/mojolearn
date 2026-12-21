@@ -53,6 +53,26 @@ theta = mojolearn.Theta(season_length=12).fit(series)
 print(theta.predict(12)["mean"])
 ```
 
+## Fitted values and residuals
+
+Each forecaster keeps what its fit implies about the observed series, under the reference library's names. Each is
+computed the first time you read it after a fit, by the model's own prediction or filter, and then kept; a model whose
+results you never read does no extra work.
+
+| Estimator | Attributes | As in |
+|---|---|---|
+| `ARIMA` | `fittedvalues_` (the one-step in-sample predictions, `predict(0, n)`), `resid_` | statsmodels |
+| `ExponentialSmoothing`, `ETS` | `fittedvalues_`, `resid_` | statsmodels (`fittedvalues`, `resid`) |
+| `GARCH` | `resid_` (y minus the fitted mean), `std_resid_` (divided by `conditional_volatility_`) | arch |
+
+`AutoARIMA.search(..., trace=True)` also keeps `trace_`: one row per series and candidate order tried, (series, p, d,
+q, P, D, Q, s, k, criterion); each series' chosen order is its first candidate of lowest criterion.
+
+```python
+ets = mojolearn.ETS(season_length=12, model="AAA", damped=False).fit(series)
+print(ets.fittedvalues_.shape, ets.resid_.shape)  # (120,) (120,)
+```
+
 ## Decomposition
 
 ```python
