@@ -11,7 +11,7 @@ the file "{models_dir}/<file>" and check its SHA-256 against its catalog entry's
 "package") before importing it. THIS TOOL makes those files once and writes their pins; the orchestrator runs it when a
 file is absent or a pin is empty, then commits what it wrote. A TESTING TOOL: never run by the product or by verify.
 
-    python3 tools/ops/prepare_verify_models.py [--models NAME,...] [--work DIR] [--check] [--push]
+    python3 tools/ops/prepare_verify_models.py [--models NAME,...] [--work DIR] [--check] [--push] [--revision SHA]
 
 For each model (default all three; NAME is the catalog name: mnist-12, mobilenet_v3_small, bert-tiny):
   1. THE FILE, python_capi/mojolearn_capi/models/<package file>:
@@ -23,7 +23,8 @@ For each model (default all three; NAME is the catalog name: mnist-12, mobilenet
        `sh tools/dataset_store.sh pull`. Without the store it is exported again by the same route from the published
        weights (their SHA-256 pinned) and must give the same bytes.
      - bert-tiny: the Hugging Face repository at its pinned revision (config.json and the weights file, both pinned:
-       the revision and the weights' SHA-256 are written on the first run and required after), exported by
+       the revision a 40-hex commit given once with --revision and then read from the catalog, the weights' SHA-256
+       written on the first run and required after), exported by
        export_pretrained.py route hf-encoder (transformers.AutoModel, the plain attention, last hidden state and pooled
        output for input_ids and attention_mask, opset_version=17, dynamo=True), with the verify test's own ids and mask
        as the example inputs. When the store holds models/custom_models/bert_tiny.onnx (pinned), that file is used.
@@ -47,7 +48,30 @@ For each model (default all three; NAME is the catalog name: mnist-12, mobilenet
 --push (after a fresh export): the file into the dataset store as well (`sh tools/dataset_store.sh manifest` and
 `push models/custom_models/<file>`), so the next run uses the stored bytes.
 
-Needs (not --check): onnx and onnxruntime; for an export also torch, torchvision or transformers, huggingface_hub.
+Needs (not --check): numpy, onnx and onnxruntime; for an export also torch with torchvision (MobileNet without the
+store) or transformers and huggingface_hub (BERT-Tiny). VERIFY ITSELF NEEDS NONE OF THEM: it reads the committed files.
+THE ORCHESTRATOR'S STEPS (audit w526a), on a Linux CPU machine with network, in a checkout of the branch:
+  1. python3 -m venv ~/mojolearn-evidence/venvs/pvm && . ~/mojolearn-evidence/venvs/pvm/bin/activate
+     pip install --extra-index-url https://download.pytorch.org/whl/cpu torch==2.14.1+cpu torchvision==0.29.2+cpu \
+       onnx==1.23.2 onnxruntime numpy transformers huggingface_hub
+     (torch, torchvision and onnx at the versions MobileNet's pin was exported with, the catalog's "export", so a run
+     without the store gives the pinned bytes; onnxruntime, numpy, transformers and huggingface_hub at their current
+     releases: the versions used are recorded in BERT-Tiny's "export")
+  2. (the tool pulls the store's pinned MobileNet itself: tools/dataset_store.sh pull, R2 credentials set)
+  3. python3 tools/ops/prepare_verify_models.py --revision <the 40-hex commit of google/bert_uncased_L-2_H-128_A-2>
+     (writes the two files and notices into python_capi/mojolearn_capi/models/, the pins into
+     src/transformer/model_catalog.json and each test's "expect" into src/core/schema/verify_lanes.d/G10.json;
+     add --push to store the fresh BERT-Tiny export)
+  4. python3 tools/ops/prepare_verify_models.py --check   (everything in place; writes nothing)
+  5. git add the files, the notices, the catalog and G10.json; commit
+  6. the generators, in the usual order: gen_import_formats (onnx_ops.json gained CastLike), embed_model_catalog (the
+     catalog's "package" pins), gen_member_schema, gen_function_schema, gen_adapters, gen_verify_table (the
+     "catalog" file form needs every pin), gen_expected_calls.
+Fixed export options (tests/custom_models/export_pretrained.py `_torch_export`): module.eval() (training mode off),
+opset_version=17, the dynamo exporter with its default constant folding (its `optimize` pass), static shapes (no
+dynamic axes: the verify tests use one shape), external_data=False (the weights inside the file); BERT-Tiny's export
+then gets a fixed producer string and no doc strings or metadata (`_fixed_metadata`). MobileNet's file is the store's,
+pinned as it was made.
 Prints one JSON line per model: {"model", "file", "sha256", "bytes", "opset", "ops", "expect", "action"}.
 
 PARALLEL PLAN (AGENTS.md hard rules): the models are independent units, prepared side by side, one process each
@@ -78,9 +102,19 @@ STORE_MANIFEST = ROOT / "bench" / "results" / "dataset_store" / "manifest.tsv"
 EXPORTER = ROOT / "tests" / "custom_models" / "export_pretrained.py"
 LICENSE = ROOT / "LICENSE"
 
-#: each model's verify test, its route and its tolerance for the judged leading values (FP32 in a fixed order against
-#: ONNX Runtime's own order: MobileNet's logits are of order 10 after 52 convolutions; BERT's hidden values are
-#: layer-normalized, of order 1)
+#: each model's verify test, its route and its tolerance for the judged leading values. THE TOLERANCES (audit w526a,
+#: the arithmetic): both sides compute in float32 (unit roundoff u = 2^-24 = 6e-8), ours in the fixed order of the
+#: `identical` bodies, ONNX Runtime in its own; two orders of a K-term sum differ by about sqrt(K) * u * |sum| (at most
+#: K * u * sum |terms|), and the differences of the layers add along the graph's depth.
+#:   MobileNet V3 Small: about 20 sums deep (convolutions of up to 576 terms, the depthwise ones of 9, the means over the
+#:   spatial positions, the classifier's 1024), so about 20 * sqrt(1024) * u = 4e-5 of a logit relative, on logits of
+#:   order 10: about 4e-4 typical; HardSwish, HardSigmoid and Relu are exact piecewise-linear steps. atol 2e-3 is five
+#:   times that, and a sabotage of one ulp per activation (19 HardSwish layers) or one weight still moves the digest.
+#:   BERT-Tiny: about 12 sums deep (projections of 128 terms, the feed-forward's 512, the attention's 16 positions, two
+#:   layer normalizations a layer, which scale by 1 / the standard deviation of their input, up to about 10 here), the
+#:   erf body and the softmax's exp within a few ulp of ONNX Runtime's: about 12 * sqrt(512) * u * 10 = 2e-4 on hidden
+#:   values of order 1. atol 5e-4.
+#: A tolerance only judges the answer against the reference framework; the same bits on every vendor are the digest's.
 MODELS = {
     "mnist-12": {"lane": "identity.models-catalog.mnist-12-run", "route": "committed", "atol": None},
     "mobilenet_v3_small": {
@@ -306,16 +340,28 @@ def _prepare_mobilenet(spec, pkg, work, supported):
     return path, {"action": "export", "export": pkg.get("export", ""), "versions": summ["versions"]}, None
 
 
-def _prepare_bert(spec, entry_doc, pkg, work, supported, lane):
+def _prepare_bert(spec, entry_doc, pkg, work, supported, lane, revision_given=""):
     """The store's file, else the pinned revision exported by route hf-encoder (module note). Returns (file, facts,
-    the PyTorch output 0 for the lane's inputs or None)."""
+    the PyTorch output 0 for the lane's inputs or None). THE REVISION is a commit hash (40 hex digits): the catalog's
+    "source"."revision" when it is pinned, else the one given with --revision (audit w526a: was the repository's latest
+    commit at the time of the run, looked up silently); a given one that is not the pinned one is refused."""
     out = work / pkg["file"]
     store_pin = _store_has(pkg["store"])
     if store_pin and pkg.get("sha256") and _pull(pkg["store"], out):
+        if _sha256(out) != pkg["sha256"]:
+            raise Stop("the store's %s has SHA-256 %s, not the catalog's %s" % (pkg["store"], _sha256(out),
+                                                                                pkg["sha256"]))
         return out, {"action": "store"}, None
-    from huggingface_hub import HfApi, snapshot_download
+    from huggingface_hub import snapshot_download
     source = entry_doc.get("source") or {}
-    revision = source.get("revision") or HfApi().model_info(spec["repo"]).sha
+    pinned = source.get("revision") or ""
+    if pinned and revision_given and revision_given != pinned:
+        raise Stop("--revision %s is not the revision %s the catalog pins for %s" % (revision_given, pinned,
+                                                                                    spec["repo"]))
+    revision = pinned or revision_given
+    if not re.fullmatch(r"[0-9a-f]{40}", revision or ""):
+        raise Stop("%s: no commit pinned (catalog \"source\".\"revision\" is %r): pass --revision <the 40-hex "
+                   "commit of https://huggingface.co/%s/commits/main to pin>" % (spec["repo"], pinned, spec["repo"]))
     src = Path(snapshot_download(spec["repo"], revision=revision, local_dir=str(work / "src"),
                                  allow_patterns=["config.json", "pytorch_model.bin", "model.safetensors"]))
     weights = "model.safetensors" if (src / "model.safetensors").is_file() else "pytorch_model.bin"
@@ -348,7 +394,7 @@ def _prepare_bert(spec, entry_doc, pkg, work, supported, lane):
                   "weights_sha256": wsha, "versions": summ["versions"]}, reference
 
 
-def prepare_one(name, work_root, check):
+def prepare_one(name, work_root, check, revision=""):
     """One model, in its own process (module note, PARALLEL PLAN): the file in a work directory, its facts, its judged
     leading values. Writes only the work directory; the parent installs and pins."""
     spec = MODELS[name]
@@ -372,8 +418,9 @@ def prepare_one(name, work_root, check):
         facts["action"] = "kept"
         if not pkg.get("sha256") and not check:
             # a file with no pin: made again, and pinned only when the fresh bytes are these bytes
-            fresh, more, reference = (_prepare_bert(spec, entry, pkg, work, supported, lane) if spec["route"] ==
-                                      "hf-encoder" else _prepare_mobilenet(spec, pkg, work, supported))
+            fresh, more, reference = (_prepare_bert(spec, entry, pkg, work, supported, lane, revision)
+                                      if spec["route"] == "hf-encoder"
+                                      else _prepare_mobilenet(spec, pkg, work, supported))
             if _sha256(fresh) != have:
                 raise Stop("%s is not pinned and a fresh preparation gives other bytes (%s, %s)" % (
                     dest.relative_to(ROOT), have, _sha256(fresh)))
@@ -383,7 +430,7 @@ def prepare_one(name, work_root, check):
     elif spec["route"] == "committed":
         raise Stop("%s is absent: it is committed with the repository (git checkout it)" % dest.relative_to(ROOT))
     elif spec["route"] == "hf-encoder":
-        path, more, reference = _prepare_bert(spec, entry, pkg, work, supported, lane)
+        path, more, reference = _prepare_bert(spec, entry, pkg, work, supported, lane, revision)
         facts.update(more)
     else:
         path, more, reference = _prepare_mobilenet(spec, pkg, work, supported)
@@ -540,6 +587,7 @@ def main(argv=None):
     ap.add_argument("--work", default="", help="work directory (default a new temporary directory, removed after)")
     ap.add_argument("--check", action="store_true", help="write nothing; require every file, pin and answer")
     ap.add_argument("--push", action="store_true", help="put a fresh export into the dataset store as well")
+    ap.add_argument("--revision", default="", help="BERT-Tiny: the 40-hex commit to pin when the catalog pins none")
     args = ap.parse_args(argv)
     names = [n for n in args.models.split(",") if n]
     unknown = [n for n in names if n not in MODELS]
@@ -557,7 +605,7 @@ def main(argv=None):
         workers = max(1, min(len(names), cores, int(avail // (3 << 30)) or 1))
         results = []
         with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(prepare_one, n, str(work), args.check): n for n in names}
+            futures = {pool.submit(prepare_one, n, str(work), args.check, args.revision): n for n in names}
             for fut in concurrent.futures.as_completed(futures):
                 results.append(fut.result())
         results.sort(key=lambda f: names.index(f["model"]))
