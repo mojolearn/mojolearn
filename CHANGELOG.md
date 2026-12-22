@@ -135,8 +135,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   clip_grad_value=None, accumulation_steps=1, tol=1e-4, n_iter_no_change=0, param_groups=None, no_decay=None)`, with
   a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(weight=..., ignore_index=-100)`, `nn.HuberLoss(delta=
   1.0)`, ... 18 classes with PyTorch's names, arguments and defaults; `reduction='none'`, `label_smoothing` and
-  `log_target=True` are refused in words), an optimizer made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's
-  optimizers take the parameters first; here the model supplies its own) and a learning-rate schedule (`StepLR`,
+  `log_target=True` are refused in words; PyTorch's deprecated `size_average` / `reduce` are read as PyTorch reads
+  them), an optimizer made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters
+  first; here the model supplies its own; the optimizer is read for its settings and never stepped by `fit`) and a
+  learning-rate schedule made over that optimizer (`StepLR`,
   `MultiStepLR`, `CosineAnnealingLR`, `CosineAnnealingWarmRestarts`, `ReduceLROnPlateau`, `LinearLR`, `PolynomialLR`,
   `CyclicLR`, `OneCycleLR`, `WarmupLinearLR`, `WarmupCosineLR`; the schedules and `RAdam` and `Adadelta` are new
   classes). The loss, optimizer and schedule names and the ~70 flattened options are removed (no alias). Each
