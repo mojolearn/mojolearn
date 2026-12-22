@@ -1,0 +1,55 @@
+{
+ "source": "lane w683 (2026-12-23; task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1 item 1): io_layout, the typed descriptors of a program's inputs and outputs (autograd/session_member.mojo SESSION_Q_PROGRAM_IO_LAYOUT), judged against numbers worked by hand from the catalog's own record of the packaged MNIST-12 file (src/transformer/model_catalog.json entry mnist-12: input Input3 float32 (1, 1, 28, 28), output Plus214_Output_0 float32 (1, 10)): each row is rank, extents 0 to 7 (0 past the rank), the element type code (0 float32), the element bytes (4) and the byte count (4 x 784 = 3136 for the input, 4 x 10 = 40 for the output). The file is loaded as member_cases_catalog_import.json loads it (a bare packaged name). The device run itself (Design 1 item 2: a run on device arrays, the core's device outputs, mojolearn_result_dlpack as kDLCUDA / kDLROCM, the deleter called once) has no case here: the C runner has no source of device memory but the core's own device outputs, which need a device input first, and the case grammar has no device array; it is judged by the GPU verify test of task L5 (the plan's L5 row) at the first GPU run.",
+ "cases": [
+  {
+   "name": "io_layout.mnist-12",
+   "fixture": "src/transformer/model_catalog.json entry mnist-12 (inputs Input3 float32 (1, 1, 28, 28), outputs Plus214_Output_0 float32 (1, 10))",
+   "calls": [
+    {
+     "function": "import_model",
+     "values": [
+      {
+       "key": "source",
+       "kind": "str",
+       "text": "mnist-12-opset13.onnx"
+      }
+     ],
+     "states": [
+      {
+       "of": "program",
+       "as": "$net"
+      }
+     ]
+    },
+    {
+     "method": "io_layout",
+     "on": "$net",
+     "expect": [
+      {
+       "of": "inputs",
+       "dtype": "I64",
+       "shape": [1, 12],
+       "values": [4, 1, 1, 28, 28, 0, 0, 0, 0, 0, 4, 3136]
+      },
+      {
+       "of": "outputs",
+       "dtype": "I64",
+       "shape": [1, 12],
+       "values": [2, 1, 10, 0, 0, 0, 0, 0, 0, 0, 4, 40]
+      },
+      {
+       "of": "input_names",
+       "at": [0],
+       "text": "Input3"
+      },
+      {
+       "of": "output_names",
+       "at": [0],
+       "text": "Plus214_Output_0"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
