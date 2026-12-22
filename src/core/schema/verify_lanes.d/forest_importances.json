@@ -20,5 +20,5 @@
    "fit_output": {"method": "fit", "arrays": [
      {"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]},
      {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 1, 1, 1, 1]}]},
-   "expect_attributes": [{"of": "feature_importances_", "values": [0.6, 0.4], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]}
+   "expect_attributes": [{"of": "feature_importances_", "values": [0.6, 0.4], "tolerance": 1e-6, "dtype": "F64", "shape": [2]}]}
  ]}
