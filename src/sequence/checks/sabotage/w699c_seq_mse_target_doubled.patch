@@ -1,0 +1,13 @@
+diff --git a/sequence/ops.mojo b/sequence/ops.mojo
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -900,7 +900,8 @@
+     """grad = (yhat - y) * f0 (the squared-error seed; the loss value is
+     autograd/losses.mojo loss_value_into's). Lane m1-followups-misc deleted
+     its unread p3 store of (yhat - y)^2."""
+-    var d = sub(ld(a.p0, t), ld(a.p1, t))
++    # SABOTAGE w699c-seq-mse-target (lane w699c): the error against twice the target (both columns)
++    var d = sub(ld(a.p0, t), add(ld(a.p1, t), ld(a.p1, t)))
+     st(a.p2, t, mul(d, a.f0))
+
+

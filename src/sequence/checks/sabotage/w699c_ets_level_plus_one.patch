@@ -1,0 +1,49 @@
+diff --git a/sequence/ets.mojo b/sequence/ets.mojo
+--- a/sequence/ets.mojo
++++ b/sequence/ets.mojo
+@@ -541,7 +541,8 @@
+     var head = r[3]
+     var phistar = u[3]
+     for i in range(h):
+-        var f = add(l, mul(phistar, b)) if trend else l
++        # SABOTAGE w699c-ets-level (lane w699c): the forecast's level one higher (op_ets)
++        var f = add(add(l, Float32(1.0)), mul(phistar, b)) if trend else add(l, Float32(1.0))
+         if season != SEAS_N:
+             var j = m - 1 - (i % m)
+             var ix = head + j
+diff --git a/sequence/ets_spec.mojo b/sequence/ets_spec.mojo
+--- a/sequence/ets_spec.mojo
++++ b/sequence/ets_spec.mojo
+@@ -355,7 +355,8 @@
+     var b = r[2]
+     var phistar = u[2]
+     for i in range(h):
+-        var f = add(mul(phistar, b), l) if trend else l
++        # SABOTAGE w699c-ets-level (lane w699c): the same in the device's cell form
++        var f = add(mul(phistar, b), add(l, Float32(1.0))) if trend else add(l, Float32(1.0))
+         st(a.p1, t * h + i, f)
+         if i < h - 1:
+             phistar = add(phistar, ftz(identical_pow(u[2], Float32(i + 1))))
+diff --git a/sequence/ets_team.mojo b/sequence/ets_team.mojo
+--- a/sequence/ets_team.mojo
++++ b/sequence/ets_team.mojo
+@@ -422,7 +422,8 @@
+                 var pk = u[2]
+                 var phistar = u[2]
+                 for i in range(h):
+-                    st(a.p1, b * h + i, fma3(phistar, bb, l))
++                    # SABOTAGE w699c-ets-level (lane w699c): the same in the team's form
++                    st(a.p1, b * h + i, fma3(phistar, bb, add(l, Float32(1.0))))
+                     pk = mul(pk, u[2])
+                     phistar = add(phistar, pk)
+                 var info = a.p2 + b * 10
+@@ -619,7 +620,8 @@
+     var pk = u[2]
+     var phistar = u[2]
+     for i in range(h):
+-        st(a.p1, t * h + i, fma3(phistar, bb, l))
++        # SABOTAGE w699c-ets-level (lane w699c): the same in the team's host replay
++        st(a.p1, t * h + i, fma3(phistar, bb, add(l, Float32(1.0))))
+         pk = mul(pk, u[2])
+         phistar = add(phistar, pk)
+     var info = a.p2 + t * 10
