@@ -2886,16 +2886,24 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
     var needed = 0
     var tensors = 0
-    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, once per bind)
-        for s in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a layer)
-            var dims = _expected(spec, i, s, WI_LAYOUT_NATIVE)
-            if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
-                sh[needed] = _slot_offset(spec, i, s)
-                sh[needed + 1] = len(dims)
-                for k in range(len(dims)):  # small-loop(the tensor's rank)
-                    sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
-            needed += LIVE_SHAPE_HEAD + len(dims)
-            tensors += 1
+    # lane w677a: the tensors parameters() yields, in its order (state_dict's plan, `_key_plan`, without the buffers):
+    # every params_ slot before, so the optimizer also stepped a batch norm's running statistics (a weight decay moved
+    # them) and a parameter group's tensor count (torch's `len(list(m.parameters()))`, which parameters() no longer
+    # counts the buffers in) named other tensors; a MultiheadAttention without bias registers no bias (PyTorch), and
+    # one with kdim keeps its in_proj ONE tensor here (its three PyTorch projections are not contiguous in params_)
+    var plan = _key_plan(slot, spec, String(""), Dict[Int, String]())
+    for t in range(len(plan)):  # driver-loop: over the model's parameters (model structure, once per bind)
+        ref entry = plan[t]
+        if _is_buffer(entry) or (entry.part != _PART_WHOLE and entry.part != 0):
+            continue
+        var dims = _expected(spec, entry.layer, entry.slot, WI_LAYOUT_NATIVE)
+        if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
+            sh[needed] = _slot_offset(spec, entry.layer, entry.slot)
+            sh[needed + 1] = len(dims)
+            for k in range(len(dims)):  # small-loop(the tensor's rank)
+                sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
+        needed += LIVE_SHAPE_HEAD + len(dims)
+        tensors += 1
     answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
 
 
