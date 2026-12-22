@@ -56,6 +56,23 @@
    ]
   },
   {
+   "name": "text_list_empty_is_given",
+   "fixture": "lane w675 (item 3; capi/mojolearn_core.h: a GIVEN array of zero elements has a non-NULL address, NULL is only ever 'not given'): uns['no_names'] set as the EMPTY list of str (TEXT, shape [0], Python's []) is a string-array of no values, never refused as a missing data array (Go's Labels{}, Mojo's text_matrix of no labels and every other adapter send it at a non-NULL address of no bytes)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "no_names"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [0], "data": []}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "no_names"}],
+     "expect": [
+      {"of": "kind", "text": "string-array"},
+      {"of": "shape", "values": [0]}
+     ]}
+   ]
+  },
+  {
    "name": "text_list_value_holding_nul_refused",
    "fixture": "obs's index given in Arrow's layout as the one value 'a', NUL, 'b' (bytes 61 00 62, int32 offsets 0 3): refused in words, never split into two values (the container's TEXT form, and every TEXT answer of get, ends a value at its NUL)",
    "estimator": "SingleCellData",
