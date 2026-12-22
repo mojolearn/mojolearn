@@ -1,7 +1,7 @@
 diff --git a/formats/h5ad_write.mojo b/formats/h5ad_write.mojo
 --- a/formats/h5ad_write.mojo
 +++ b/formats/h5ad_write.mojo
-@@ -511,7 +511,7 @@ def _categorize(mut el: H5adElement) raises:
+@@ -681,7 +681,7 @@ def _categorize(mut el: H5adElement) raises:
          var i = order[k]
          if k == 0 or _compare(base, starts_at, lengths_at, order[k - 1], i) != 0:
              firsts.append(i)

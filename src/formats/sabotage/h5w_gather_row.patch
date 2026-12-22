@@ -1,8 +1,7 @@
 diff --git a/formats/hdf5_write.mojo b/formats/hdf5_write.mojo
 --- a/formats/hdf5_write.mojo
 +++ b/formats/hdf5_write.mojo
-@@ -1046,8 +1046,8 @@ def _gather(p: _Deflate, k: Int, dst: Int):
-             src_stride *= p.dims[d]
+@@ -1146,7 +1146,7 @@ def _gather(p: _Deflate, k: Int, dst: Int):
          if not inside:
              continue
          unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + r * p.chunk[last] * item),

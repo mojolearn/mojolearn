@@ -1,7 +1,7 @@
 diff --git a/formats/hdf5_write.mojo b/formats/hdf5_write.mojo
 --- a/formats/hdf5_write.mojo
 +++ b/formats/hdf5_write.mojo
-@@ -813,7 +813,7 @@ def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: List[Int], count: Int) raises -> List[UInt8]:
+@@ -911,7 +911,7 @@ def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: List[Int], count: Int) raises -> List[UInt8]:
              var n = _IntP(unsafe_from_address=lengths_at)[k]
              var index = k % H5W_GCOL_OBJECTS + 1
              var o = H5U8P(unsafe_from_address=piece_at + p)
