@@ -130,6 +130,7 @@ from x_cluster.device_tree import (
     tree_walk_kernel,
     tree_order_kernel,
     tree_cophenet_kernel,
+    tree_min_edge_kernel,
     tree_tour_kernel,
     tree_flat_key_kernel,
     tree_flat_label_kernel,
@@ -3194,6 +3195,17 @@ struct DeviceOps(ClusterOps):
                 Int32(n), self._fp(dst), grid_dim=m, block_dim=PTPB,
             )
         self._ph1("tree_cophenet")
+
+    def tree_min_edge(
+        mut self, children: Int, parent: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, dm: Int, n: Int,
+        dst: Int,
+    ) raises:
+        self._ph0()
+        self.ctx.enqueue_function[tree_min_edge_kernel](
+            self._ip(children), self._ip(parent), self._ip(sizes), self._ip(pos), self._ip(start), self._ip(order),
+            self._fp(hgt), self._fp(dm), Int32(n), self._ip(dst), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        self._ph1("tree_min_edge")
 
     def tree_flat(
         mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int

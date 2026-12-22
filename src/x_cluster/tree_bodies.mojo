@@ -23,6 +23,7 @@ float64): each product `identical_mul`, each quotient `identical_div`, each root
 flushed (`ftz`), every sum in the walk's one order. SciPy works in float64: the docstrings of the public functions say
 so. Maxima and comparisons are exact.
 """
+from std.atomic import Atomic
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from x_cluster.bodies import FPtr, IPtr
 
@@ -160,6 +161,41 @@ def tree_cophenet_cell(
     var i = a if a < b else b
     var j = b if a < b else a
     dst[n * i - (i * (i + 1)) // 2 + j - i - 1] = hgt[t]
+
+
+@always_inline
+def tree_min_edge_cell(
+    leaf: Int, ch: IPtr, par: IPtr, sizes: IPtr, pos: IPtr, start: IPtr, order: IPtr, hgt: FPtr, dm: FPtr, n: Int,
+    dst: IPtr,
+):
+    """A SINGLE-LINKAGE tree's spanning tree edges (lane w702; x_cluster/single_order.mojo), one leaf's part: at each
+    merge t on the leaf's way to the root, the rows j > leaf of the sibling subtree (contiguous in `tree_order`'s
+    layout) whose distance dm[leaf * n + j] IS the merge's height take dst[t] = min(dst[t], leaf * n + j): over all the
+    leaves, the merge's closest pair, the lowest (i, j) on a tie. Every pair i < j is read once, by leaf i; an integer
+    minimum: any order of the leaves gives the same words. `dst` starts at Int32.MAX; n * n fits Int32 (the dense
+    route's own bound)."""
+    var v = leaf
+    while True:
+        var p = Int(par[v])
+        if p == v:
+            break
+        var t = p - n
+        var s = Int(ch[2 * t])
+        if s == v:
+            s = Int(ch[2 * t + 1])
+        var s0 = Int(pos[s]) if s < n else Int(start[s - n])
+        var s1 = s0 + tree_node_size(s, n, sizes)
+        var h = hgt[t]
+        var best = Int32.MAX
+        for q in range(s0, s1):
+            var j = Int(order[q])
+            if j > leaf and dm[leaf * n + j] == h:
+                var key = Int32(leaf * n + j)
+                if key < best:
+                    best = key
+        if best != Int32.MAX:
+            _ = Atomic[Int32].min(dst.unsafe_offset(t), best)
+        v = p
 
 
 @always_inline
