@@ -1972,6 +1972,15 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     # wrapped modulo 2**32, as numpy's). Every method gives this answer: SciPy's own FFT rounds back to the same
     # integers while they stay within float64's exact range, and SciPy chooses 'direct' past it. Before, they were
     # summed in float32 (rounded above 2**24) and answered float32.
+    # THE RULE FOR LARGE INTEGER INPUTS (audit w671a, from sizes and precision, no benchmark shape): our FFT is the
+    # float32 one, whose rounding error on an output word is of order eps32 log2(L) ||in1||_2 ||in2||_2 (three
+    # transforms and a product; eps32 = 2**-24, L the padded length); rounding back to the exact integer needs that
+    # below 1/2, i.e. ||in1||_2 ||in2||_2 below about 2**23 / (13 log2 L + 3), which holds only for inputs small enough
+    # that the direct sum (parallel over output words on every column) costs as little. No size gets an exact answer
+    # faster from the float32 FFT, so 'fft' and 'auto' sum two integer inputs directly; the old rounded float32 FFT
+    # was a correctness compromise, not a measured winner (no EXPERIMENTS.md row). A non-quadratic exact method (an
+    # integer-exact transform: split-precision FFT or a number-theoretic transform) is a task of
+    # docs/plans/OPEN_WORK_0.9.2.md (signal: exact integer convolution below O(n m)).
     var integers = (int1 or bool1) and (int2 or bool2)
     var out_kind = CONV_OUT_F32
     var out_dtype = FN_F32
