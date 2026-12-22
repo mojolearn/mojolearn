@@ -221,6 +221,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   without tensors were guessed before); a version 5 file is refused by name ("save the model again"). An optimizer
   given `model.parameters()` steps the tensors `parameters()` yields, in its order: it no longer steps a batch
   norm's running statistics (a weight decay moved them) and a parameter group's tensor count is PyTorch's.
+- **One `save` / `load` pair.** `Sequential.save(path, *, optimizer=True)` writes the model file and its
+  `.verify.json`: with `optimizer=True` the whole training state (`Sequential.load(path).fit(X, y, resume=True)`
+  continues exactly), with `optimizer=False` the inference model. It replaces `save_checkpoint(path)` and
+  `export(path)`; `Sequential.load(path)` replaces `Sequential.from_checkpoint(path)` (the same loader). On
+  `LanguageModelTrainer`, `save(path)` replaces `export_checkpoint(path)` and `save_checkpoint(path)`, and
+  `LanguageModelTrainer.load(path, ...)` replaces `from_checkpoint`. A call of a removed name is refused in words
+  naming the new one ("... has no attribute 'export': it was removed; use save(path, optimizer=False)").
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
   `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
   session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
