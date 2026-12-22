@@ -59,6 +59,24 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   and every GPU, in training and prediction), `padding` also takes `'valid'` and `'same'` (stride 1; an odd
   `dilation * (kernel_size - 1)` is refused, where PyTorch pads unevenly), and `padding_mode` takes `'zeros'` (the
   other modes are refused). Bits of models with dilation 1 are unchanged.
+- **`mojolearn.nn` and `Sequential(*layers)`, as PyTorch's `nn.Sequential`.** `nn.Sequential(nn.Linear(784, 128),
+  nn.ReLU(), nn.Linear(128, 10))` builds the same model as `Sequential().linear(128).relu().linear(10)`: each layer
+  class is made from its layer method's row, with the same parameter names, defaults and order, and is admitted by
+  the method's own code, so the two forms give the same bits. The classes follow PyTorch's names and signatures:
+  `Linear(in_features, out_features, bias=True)` and `LazyLinear(out_features, bias=True)`, the activations (`ReLU`,
+  `GELU`, `LeakyReLU`, `SiLU`, ... with PyTorch's `inplace`, accepted), `Dropout(p=0.5)`, `Flatten`, `LazyConv1d` /
+  `LazyConv2d` / `LazyConv3d`, `ConvTranspose1d` and the lazy transposed convolutions, the 3-D pools, the adaptive
+  1-D and 3-D pools, `BatchNorm3d`, `InstanceNorm1d` / `2d` / `3d`, `GroupNorm`, `RMSNorm`, the padding layers,
+  `PixelShuffle` and `PixelUnshuffle`; `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `AFNO2D` and
+  `Sequential` are in `mojolearn.nn` too. A declared input size (`Linear`'s `in_features`, a convolution's
+  `in_channels`) is checked against the input the layer gets: when it is added if the model's input is known, else
+  when the model is first fitted or used (it was refused when the input was not known). A layer object declares a
+  layer; the model owns its parameters. A module with its own Python `forward` is refused, naming `torch.onnx.export`.
+  `len(model)` and `model[i]` read `model.layers`. In R the classes are `nn_linear()`, `nn_relu()`, `nn_lazy_conv2d()`, ...
+- **`Sequential.add(kind)` is `append(module)`**, PyTorch's name; it takes a layer object or a layer method's name.
+- **`Sequential.linear(units)` is `linear(out_features)`**, PyTorch's name; `dropout(p)` defaults to `p=0.5`.
+- **`Sequential(numeric_mode)` is keyword-only** (`Sequential(numeric_mode='fast')`): the positional arguments are the
+  layers.
 
 ### Single-cell front-ends
 
