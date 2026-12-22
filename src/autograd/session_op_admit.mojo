@@ -604,7 +604,9 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         return self.given(i) and self.dtypes != 0 and (Int(_I64P(unsafe_from_address=self.dtypes)[i])
                                                        & _LAYOUT_DEVICE) != 0
 
-    def device_input(self, i: Int, what: String, integer: Bool) raises -> Tuple[CastIn, ShapeN]:
+    def device_input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
+        # lane w642 (N5): `keep_rank1` as `input`'s: a program's rank-1 device input keeps (n,), its element stride the
+        # descriptor's word 14 (one row of n)
         """lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): array i, a device array the CALLER
         owns, as a session input descriptor whose address is on the device (autograd/program_device_execution.mojo
         reads it device to device, the old door's device route of ImportedProgram.run_torch: no host copy). Taken when
@@ -675,7 +677,10 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         if rank == 0:
             dims = [1, 1]
         elif rank == 1:
-            dims = [Int(d[6]), 1]
+            if keep_rank1:
+                dims = [Int(d[6])]
+            else:
+                dims = [Int(d[6]), 1]
             size = dims[0]
         else:
             for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
@@ -686,7 +691,9 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         var sh = ShapeN.of(dims)
         var s0 = sh.cols() * itemsize
         var s1 = itemsize
-        if rank == 1:
+        if rank == 1 and keep_rank1:
+            s1 = Int(d[14])
+        elif rank == 1:
             s0 = Int(d[14])
         elif rank == 2:
             s0 = Int(d[14])

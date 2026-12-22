@@ -1500,7 +1500,7 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
         if not arrays.device(first + k):
             raise Error("ValueError: the inputs use different devices: input " + String(k) + " is a host array among "
                         + "device arrays; give every input on the same device")
-        var made = arrays.device_input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS)
+        var made = arrays.device_input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS, True)  # w642
         srcs.append(made[0])
         shapes.append(made[1])
     var counts = List[Int](capacity=n_out)

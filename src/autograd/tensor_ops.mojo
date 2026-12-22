@@ -983,8 +983,8 @@ def tns_outer[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: I
 
 
 def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Float64, stop: Float64, step: Float64) raises -> Int:
-    """numpy.arange as an (n, 1) column (a session's 1-D shape): start + k * step for k < ceil((stop - start) /
-    step), each one product and one sum rounded to float32. No gradient."""
+    """torch.arange as a 1-D (n,) tensor (lane w642, PyTorch alignment N5, defect 10: it was an (n, 1) column): start +
+    k * step for k < ceil((stop - start) / step), each one product and one sum rounded to float32. No gradient."""
     if step == 0.0:
         raise Error("ValueError: arange: step must not be zero")
     var span = (stop - start) / step
@@ -993,11 +993,14 @@ def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Floa
         n += 1
     if n < 1:
         raise Error("ValueError: arange: the range is empty")
-    var kd: List[Int] = [n, 1]
-    var k = _reshape(s, _arange_at(s, n, 2, 1), kd)
+    # the (1, n) positions viewed as (n,) by the rank-n reshape itself (`_reshape` pads to the session's two axes);
+    # the start is a (1,) constant so the sum keeps rank 1 (a (1, 1) one would broadcast it to (1, n))
+    var kd: List[Int] = [0, n]
+    var k = _opk(s, OPS_RESHAPE_N, _arange_at(s, n, 2, 1), kd)
     var h = _scale(s, k, step) if step != 1.0 else k
     if start != 0.0:
-        h = _op2(s, OPS_ADD, h, _scalar(s, start))
+        var one: List[Int] = [1]
+        h = _op2(s, OPS_ADD, h, _full(s, one, start))
     return h
 
 
