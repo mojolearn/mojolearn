@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_fn_entry.mojo b/model_selection/msel_fn_entry.mojo
+--- a/model_selection/msel_fn_entry.mojo
++++ b/model_selection/msel_fn_entry.mojo
+@@ -561,7 +561,7 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+     if cv >= MSEL_FN_HANDLE_FLOOR:
+         # a splitter is answered as it is; shuffle and random_state are not read (the door reads them only for an int)
+         return _splitter_handle(cv)
+-    var k = 5 if cv == 0 else cv
++    var k = 5 if cv == 0 else cv + 1  # SABOTAGE w684a-check-cv-folds-plus-one (audit w684a): an int cv makes one fold more
+     if f[0] != 0.0:
+         # `msel_new_kfold` :296-297, after the fold count (the schema's min, at construction): audit p3-f8, the lane's
+         # schema refused a non-bool shuffle for every cv, a splitter's too, which the door returns unread
