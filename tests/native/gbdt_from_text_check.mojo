@@ -123,8 +123,10 @@ def _check_loss(loss: String, sums_to_one: Bool) raises:
     require(made.n_trees() == model.n_trees() and made.n_trees() == 8,
             loss + ": n_trees is " + String(made.n_trees()) + ", the fitted model has 8 trees")
     var derived = _from_text(loss, text, dim, None)
-    require(derived.n_classes_() == _CLASSES, loss + ": n_classes None is read from the model text as 3, got "
-            + String(derived.n_classes_()))
+    var read_classes = derived.n_classes_()  # (an Optional: None for a model that is no classifier)
+    require(Bool(read_classes), loss + ": n_classes None is read from the model text as 3, got None")
+    require(read_classes.value() == _CLASSES, loss + ": n_classes None is read from the model text as 3, got "
+            + String(read_classes.value()))
     require(_same_bits64(derived.predict_proba(_x(), _ROWS, _COLS), want),
             loss + ": from_text with n_classes None does not have the fitted model's bits")
     var refused = String("")
