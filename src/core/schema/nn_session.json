@@ -10,7 +10,7 @@
       "conformance_verify": {"note": "lane nn1b (W9): a recording session's forward, mean loss, backward and the weight's gradient (the digest); tamper: the first float32 word of x", "construct": {"record": true}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.5, -0.25, 1.0, 0.75, -0.5, 0.25]}], "as": "$x"},
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.5, -1.0, 0.25, 0.5, -0.75, 0.125]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
-        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$h"},
+        {"method": "matmul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$w"}], "as": "$h"},
         {"method": "relu", "values": [{"key": "x", "ref": "$h"}], "as": "$r"},
         {"method": "mean", "values": [{"key": "x", "ref": "$r"}], "as": "$m"},
         {"method": "backward", "values": [{"key": "loss", "ref": "$m"}]},
@@ -287,7 +287,7 @@
       "conformance_verify": {"note": "lane nn1b (W9): a Program captured by a Session (estimator Session) and run on new inputs (\"on\": \"$p\", the state the capture made: WIRING W2); tamper: the first float32 word of the captured weight w", "estimator": "Session", "construct": {"record": false}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.5, -1.0, 0.25, 0.5, -0.75, 0.125]}], "as": "$w"},
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.5, -0.25, 1.0, 0.75, -0.5, 0.25]}], "as": "$x"},
-        {"method": "matmul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$h"},
+        {"method": "matmul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$w"}], "as": "$h"},
         {"method": "relu", "values": [{"key": "x", "ref": "$h"}], "as": "$r"},
         {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$r"}], "as": "$p"},
         {"on": "$p", "method": "run", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 3], "data": [1.0, 0.5, -0.5, -1.0, 0.25, 0.75]}], "digest": true}

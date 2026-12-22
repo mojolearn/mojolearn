@@ -75,10 +75,10 @@
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, 4.0]}], "as": "$a"},
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [10.0, 20.0]}], "as": "$b"},
-       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$a"}], "as": "$wa"},
+       {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$a"}], "as": "$wa"},
        {"method": "sum", "values": [{"key": "x", "ref": "$wa"}], "as": "$la"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$la"}]},
-       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$b"}], "as": "$wb"},
+       {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$b"}], "as": "$wb"},
        {"method": "sum", "values": [{"key": "x", "ref": "$wb"}], "as": "$lb"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$lb"}]},
        {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
@@ -91,11 +91,11 @@
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, 4.0]}], "as": "$a"},
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [10.0, 20.0]}], "as": "$b"},
-       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$a"}], "as": "$wa"},
+       {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$a"}], "as": "$wa"},
        {"method": "sum", "values": [{"key": "x", "ref": "$wa"}], "as": "$la"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$la"}]},
        {"method": "zero_grad"},
-       {"method": "mul", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$b"}], "as": "$wb"},
+       {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$b"}], "as": "$wb"},
        {"method": "sum", "values": [{"key": "x", "ref": "$wb"}], "as": "$lb"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$lb"}]},
        {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
@@ -168,7 +168,7 @@
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
        {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [2, 1], "data": [0, 2]}], "as": "$i"},
        {"method": "embedding", "values": [{"key": "input_tensor", "ref": "$i"}, {"key": "weight", "ref": "$w"}, {"key": "padding_idx", "kind": "int", "integer": 2}], "as": "$y"},
-       {"method": "mul", "values": [{"key": "a", "ref": "$y"}, {"key": "b", "ref": "$y"}], "as": "$yy"},
+       {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$y"}], "as": "$yy"},
        {"method": "sum", "values": [{"key": "x", "ref": "$yy"}], "as": "$l"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
        {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
@@ -208,7 +208,7 @@
      "calls": [
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$w"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [10.0, 20.0]}], "as": "$b"},
-       {"method": "add", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$b"}], "as": "$y"},
+       {"method": "add", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$b"}], "as": "$y"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
     ]},
     {"lane": "identity.session-torch.arange-row", "profile": "identity",
@@ -218,7 +218,7 @@
      "calls": [
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}], "as": "$x"},
        {"method": "arange", "values": [{"key": "start", "kind": "float", "number": 3.0}], "as": "$r"},
-       {"method": "add", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$r"}], "as": "$y"},
+       {"method": "add", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$r"}], "as": "$y"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
     ]},
     {"lane": "identity.session-torch.argmax-flat", "profile": "identity",
@@ -238,7 +238,7 @@
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]}], "as": "$v"},
        {"method": "flatten", "values": [{"key": "input", "ref": "$x"}], "as": "$f"},
-       {"method": "add", "values": [{"key": "a", "ref": "$f"}, {"key": "b", "ref": "$v"}], "as": "$y"},
+       {"method": "add", "values": [{"key": "input", "ref": "$f"}, {"key": "other", "ref": "$v"}], "as": "$y"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
     ]},
     {"lane": "identity.session-torch.pad-last-axis-pairs", "profile": "identity",
