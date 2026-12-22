@@ -34,11 +34,14 @@ base_lr):
                                            `step(0)` at a milestone); ChainedScheduler each base rate times every
                                            held schedule's factor (its rate over its base) at its own epoch
   LambdaLR, MultiplicativeLR               refused in words: lr_lambda is a Python function the core cannot call
+`step()` without an epoch of StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR and PolynomialLR is torch's
+recursive `get_lr` over each group's CURRENT rate, float64 (`_recursive_lr`, audit lane w676): a rate set between
+steps is carried on, as torch's; the table above is their closed form (step(epoch), lr_at, lr_values, the fit).
 torch's cycled momentum (OneCycleLR, CyclicLR with cycle_momentum=True, torch's default) is lr_table's
 `onecycle_momentum` and nn_cyclic_value over [max_momentum, base_momentum], written into the optimizer's "momentum"
-(SGD) or "betas"[0] (Adam, AdamW) word, which their step reads at every step (training/optim_member.mojo
-`_group_momentum_set`). The sequence optimizers' step carries beta1's powers across steps, so a cycled momentum is
-refused for them in words (training/optim_member.mojo `_rates`).
+(SGD, RMSprop: audit lane w676) or "betas"[0] (Adam, AdamW) word, which their step reads at every step
+(training/optim_member.mojo `_group_momentum_set`). The other sequence optimizers' step carries beta1's powers across
+steps, so a cycled momentum is refused for them in words (training/optim_member.mojo `_rates`).
 
 KINDS (NEW word 0): 0 StepLR 1 ExponentialLR 2 OneCycleLR 3 ConstantWithWarmupLR 4 WarmupLinearLR 5 WarmupCosineLR
   6 MultiStepLR 7 CosineAnnealingLR 8 CosineAnnealingWarmRestarts 9 ReduceLROnPlateau 10 LinearLR 11 PolynomialLR
@@ -96,6 +99,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.result_array import ResultArray, ResultNesting
+from checks.numerics import identical_mul64, identical_pow64  # audit lane w676: `_recursive_lr`'s float64 words
 from sequence.lr_table import LrSpec, F32P, lr_spec_fill, onecycle_momentum
 from training.optimizer_schedule_plan import (
     optimizer_warmup_schedule, optimizer_cycle_schedule, optimizer_schedule_refusal,
@@ -675,9 +679,10 @@ def _cycle_admit(slot: ScheduleSlot, name: String) raises:
         raise Error("ValueError: optimizer must support momentum or beta1 with `cycle_momentum` option enabled")
     if slot.opt.refused:
         var entry = member_state_find(slot.opt.handle)
-        raise Error("ValueError: " + name + ": cycle_momentum=True cycles the momentum word of SGD, Adam and AdamW, "
-            + "whose step reads it at every step; " + entry[].record.name + "'s step carries its momentum's powers "
-            + "across steps, so a cycled momentum would not give PyTorch's update: pass cycle_momentum=False")
+        raise Error("ValueError: " + name + ": cycle_momentum=True cycles the momentum word of SGD, RMSprop, Adam and "
+            + "AdamW, whose step reads it at every step; " + entry[].record.name
+            + "'s step carries its momentum's powers across steps, so a cycled momentum would not give PyTorch's "
+            + "update: pass cycle_momentum=False")
 
 
 def _initial(slot: _SlotPtr, name: String) raises:
@@ -803,13 +808,35 @@ def _composed(slot: _SlotPtr, g: Int, name: String) raises -> Float64:
 def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
     """torch's `_update_lr` (module note): last_epoch advanced (or set: the deprecated step(epoch), torch's
     `_get_closed_form_lr`), each group's rate written into the optimizer (and the cycled momentum), _last_lr kept.
-    One closed-form evaluation per group, one write."""
+    One evaluation per group, one write (the six multiplicative kinds' `step()` also one read of the groups' rates:
+    torch's recursion, `_recursive_lr`)."""
+    # audit lane w676: torch's `step()` without an epoch calls the kind's RECURSIVE `get_lr` (torch 2.11
+    # lr_scheduler.py `_update_lr`: `values = self.get_lr()`), which multiplies each group's CURRENT "lr" (so a rate the
+    # caller set between steps, set_group_option or opt.lr, is carried on, as torch's); `step(epoch)` calls the closed
+    # form (`_get_closed_form_lr`). The six multiplicative kinds follow torch's recursion here, in float64 as torch's
+    # Python floats (`_recursive_lr`); the other kinds' torch `get_lr` is itself a closed form of the base rates
+    # (OneCycleLR, CyclicLR, CosineAnnealingWarmRestarts, the warmup kinds) or is kept closed (CosineAnnealingLR: its
+    # recursion takes a float64 cosine, and the core has no float64 cosine that every host computes alike: the fit's
+    # float32 one, lr_table's, is used, from the base rates). Was every kind's closed form, float32.
+    var recursive = epoch < 0 and _recursive_kind(slot[].kind)
+    var initial = counted and slot[].step_count == 0  # torch's `_is_initial` (the construction's step)
     if epoch >= 0:
         slot[].last_epoch = epoch
     else:
         slot[].last_epoch += 1
     if counted:
         slot[].step_count += 1
+    if recursive:
+        # the groups' current rates (one member call of the optimizer, as ReduceLROnPlateau's step reads them)
+        var made = len(slot[].base_lrs)
+        optim_rates_read(slot[].opt, name)
+        if slot[].opt.groups != made:
+            # torch's `_update_lr` zips the rates with the groups (strict=True): refused, as the optimizer's WRITE does
+            raise Error("RuntimeError: mojolearn." + name + ": the optimizer has " + String(slot[].opt.groups)
+                + " parameter groups and this schedule was made over " + String(made))
+        if initial:
+            for g in range(made):  # driver-loop: over parameter groups (once per construction)
+                slot[].opt.set_initial(g, slot[].base_lrs[g])  # (the read answered the optimizer's: NaN before)
     if slot[].kind == SCHED_KIND_ONECYCLE and slot[].last_epoch > slot[].total:
         # torch's words (OneCycleLR.get_lr); lr_at keeps lr_table's own refusal of a step past total_steps + 1
         raise Error("ValueError: Tried to step " + String(slot[].last_epoch) + " times. The specified number of total "
@@ -833,6 +860,8 @@ def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
         var r: Float64
         if slot[].code == _CODE_COMPOSITION:
             r = _composed(slot, g, name)
+        elif recursive:
+            r = _recursive_lr(slot, slot[].opt.lr(g), initial)
         else:
             r = _rate(slot, g, slot[].last_epoch, name)
         slot[].opt.set_lr(g, r)
@@ -843,6 +872,62 @@ def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
         slot[].last_lr = List[Float64](length=groups, fill=0.0)
     for g in range(groups):  # driver-loop: over parameter groups (once per schedule step)
         slot[].last_lr[g] = slot[].opt.lr(g)
+
+
+@always_inline
+def _recursive_kind(kind: Int) -> Bool:
+    """The kinds whose torch `get_lr` multiplies the group's current rate (audit lane w676; `_step_to`)."""
+    return (kind == SCHED_KIND_STEP or kind == SCHED_KIND_EXPONENTIAL or kind == SCHED_KIND_MULTI_STEP
+            or kind == SCHED_KIND_CONSTANT_FACTOR or kind == SCHED_KIND_LINEAR or kind == SCHED_KIND_POLYNOMIAL)
+
+
+def _recursive_lr(slot: _SlotPtr, lr: Float64, initial: Bool) -> Float64:
+    """torch's recursive `get_lr` of the six multiplicative kinds at the schedule's (advanced) last_epoch `e`, from the
+    group's current rate `lr`, in torch's float64 order (torch 2.11 lr_scheduler.py StepLR.get_lr :635, MultiStepLR
+    :721, ConstantLR :825, LinearLR :939, ExponentialLR :1040, PolynomialLR :1277; `initial` torch's `_is_initial`).
+    Every product that meets an addition is pinned (identical_mul64), so every host computes the same word; a power is
+    the core's identical_pow64 (Python's `**` is the C library's pow: an ulp may differ from torch's there). One
+    evaluation per group per schedule step (audit lane w676)."""
+    var e = slot[].last_epoch
+    var kind = slot[].kind
+    ref a = slot[].args
+    if kind == SCHED_KIND_STEP:
+        if e == 0 or e % slot[].step_size != 0:
+            return lr
+        return lr * slot[].gamma
+    if kind == SCHED_KIND_EXPONENTIAL:
+        if initial:
+            return lr
+        return lr * slot[].gamma
+    if kind == SCHED_KIND_MULTI_STEP:
+        # torch's milestones are a Counter: gamma ** (the milestone's multiplicity) at a milestone, else the rate as is
+        var k = 0
+        for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
+            if a[i] >= 0.0 and Int(a[i]) == e:
+                k += 1
+        if k == 0:
+            return lr
+        return lr * (slot[].gamma if k == 1 else identical_pow64(slot[].gamma, Float64(k)))
+    if kind == SCHED_KIND_CONSTANT_FACTOR:
+        # [factor, total_iters]
+        if e == 0:
+            return lr * a[0]
+        if e != Int(a[1]):
+            return lr
+        return lr * (1.0 / a[0])
+    if kind == SCHED_KIND_LINEAR:
+        # [start_factor, end_factor, total_iters]
+        if e == 0:
+            return lr * a[0]
+        if initial or e > Int(a[2]):
+            return lr
+        var span = a[1] - a[0]
+        return lr * (1.0 + span / (identical_mul64(a[2], a[0]) + identical_mul64(Float64(e - 1), span)))
+    # SCHED_KIND_POLYNOMIAL: [total_iters, power]
+    if initial or e > Int(a[0]):
+        return lr
+    var t = a[0]
+    return lr * identical_pow64((1.0 - Float64(e) / t) / (1.0 - Float64(e - 1) / t), a[1])
 
 
 def _plateau_step(slot: _SlotPtr, metric: Float64, epoch: Int, name: String) raises:

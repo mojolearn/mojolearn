@@ -67,7 +67,7 @@ the first step), the configuration is the slot's typed words (no lookup), one ta
 borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
 gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV5`. The
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV6`. The
 tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
@@ -584,7 +584,11 @@ def _is_nan(x: Float64) -> Bool:
 # replaced it with `step_op` (an Int), still inside the unreleased V5. Lane w662 (task O): the schedule fields, device_word
 # and lr_word removed, still inside the unreleased V5. Lane w667 (task O): the group fields (group_specs, seq_groups,
 # seq_groups_at, seq_bounds, defaults, seq_defaults) added, still inside the unreleased V5.
-comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
+# V6 / 6 (audit lane w676, task O): the four lanes' layout (step_op, the schedule fields and lr_word removed, the group
+# fields, TorchGroup.initial_lr, OptimSlot.initial_lr) against the V5 layout recorded on lane/w506
+# (tools/ops/hand_numbers_slots.tsv, hash ffc9de43528a6dc1): ONE bump for the whole of task O, name and version together
+# (core/shared_slot.mojo THE RULE: a recorded layout never changes under its name, released or not).
+comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV6", 6, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
@@ -1063,8 +1067,10 @@ def _new(call: _CallPtr) raises:
     elif kind == OPTIM_LION or kind == OPTIM_ADAMAX or kind == OPTIM_NADAM:
         slot.fp[0] = w.word(2, 0.9)
         slot.fp[1] = w.word(3, 0.99 if kind == OPTIM_LION else 0.999)
-        if kind == OPTIM_ADAMAX and not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
-            raise Error("ValueError: Adamax betas must lie in [0, 1)")
+        # audit lane w676: NAdam's betas checked as Adamax's (torch 2.11 nadam.py:54-57 refuses a beta outside [0, 1),
+        # as adamax.py:49-52 does; NAdam's took any value)
+        if (kind == OPTIM_ADAMAX or kind == OPTIM_NADAM) and not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
+            raise Error("ValueError: " + optim_kind_name(kind) + " betas must lie in [0, 1)")
         if kind == OPTIM_LION:
             slot.fp[3] = w.word(4, 0.0)
             slot.options = ["betas.0", "betas.1", "weight_decay"]
@@ -1358,6 +1364,7 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
         if len(v.numbers) != 2:
             raise Error("ValueError: " + where + ": betas must be a pair (beta1, beta2)")
         if not (0.0 <= v.numbers[0] < 1.0 and 0.0 <= v.numbers[1] < 1.0) and (kind == OPTIM_ADAMAX
+                                                                                 or kind == OPTIM_NADAM
                                                                                  or kind == OPTIM_LAMB):
             raise Error("ValueError: " + optim_kind_name(kind) + " betas must lie in [0, 1)")
         if kind == OPTIM_LAMB:
@@ -2752,6 +2759,8 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -
         if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
             raise Error("ValueError: Adamax betas must lie in [0, 1)")
     elif kind == OPTIM_NADAM:
+        if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
+            raise Error("ValueError: NAdam betas must lie in [0, 1)")  # (audit lane w676: as Adamax's, torch's check)
         if saved[4] < 0:
             raise Error("ValueError: NAdam momentum_decay must be >= 0")
     elif kind == OPTIM_ADAFACTOR:
@@ -2946,7 +2955,17 @@ def _group_momentum_set(slot: _SlotPtr, gi: Int, x: Float64):
     SGD's `momentum`, Adam's and AdamW's `betas[0]` (torch's OneCycleLR / CyclicLR `use_beta1`). The torch trio's step
     reads both from the group's `hyper` at every step (`_fill_step`: `req.hyper = g.hyper`; training/optimizer_public.mojo
     passes them to every launch as scalars, and Adam's bias correction takes beta1 ** t of the step's beta1, as torch's
-    `1 - beta1 ** step`), so the written word reaches the next step with no kernel edit."""
+    `1 - beta1 ** step`), so the written word reaches the next step with no kernel edit. RMSprop's `momentum` (audit
+    lane w676; torch's OneCycleLR / CyclicLR cycle it, `"momentum" in optimizer.defaults`): the group slot's step word
+    fp[4] (`_seq_step_one` passes it to every step) and its stored option, which state_dict reads; RMSprop carries no
+    power of its momentum across steps, so the written word is torch's update."""
+    if not _torch(slot[].kind):
+        var gs = _seq_group(slot, gi)
+        gs[].fp[4] = x
+        var i = _seq_option_at(gs, "momentum")
+        if i >= 0:
+            gs[].option_values[i] = x
+        return
     ref h = slot[].groups[gi].hyper
     if slot[].kind == OPTIM_SGD:
         h.momentum = x
@@ -2983,7 +3002,7 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has " + String(groups)
                 + " parameter groups and its schedule was made over " + String(Int(words[RATES_W_GROUPS])))
         var momentum = Int(words[RATES_W_MOMENTUM])
-        if momentum != RATES_MOMENTUM_NONE and not torch:
+        if momentum != RATES_MOMENTUM_NONE and not torch and kind != OPTIM_RMSPROP:
             raise Error("RuntimeError: mojolearn core: a cycled momentum written to " + optim_kind_name(kind))
         for gi in range(groups):  # driver-loop: over parameter groups (once per schedule step)
             _group_lr_set(slot, gi, buf[gi * RATES_PER_GROUP])
@@ -3004,11 +3023,12 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
         momentum = RATES_MOMENTUM_SGD
     elif kind != OPTIM_ADAGRAD and kind != OPTIM_ADAFACTOR and kind != OPTIM_ADADELTA:
         momentum = RATES_MOMENTUM_BETA1
-    if not torch:
+    if not torch and kind != OPTIM_RMSPROP:
         # the sequence optimizers' step carries beta1's powers across steps as running products (sequence/ops_impl.mojo
         # `opt_step_impl`: scalars pw1, pw2, mu_prod), so a cycled beta1 would not give torch's bias correction
         # `1 - beta1 ** step`; RAdam's and Adadelta's state are Sequential.configure's settings, which train with an
-        # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo)
+        # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo). RMSprop's
+        # momentum has no power carried (audit lane w676: was refused with the others): served (`_group_momentum_set`)
         refused = momentum != RATES_MOMENTUM_NONE
     words[RATES_W_MOMENTUM] = Float64(momentum)
     words[RATES_W_REFUSED] = 1.0 if refused else 0.0
@@ -3036,18 +3056,26 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = _Vals(call[].values, call[].value_count)
     if query == Q_SET_LR:
-        # `opt.lr = x` (read at every step, as Python's), through the one setter (lane w662): a grouped torch optimizer
-        # keeps the optimizer-wide word only, as before (each group steps with its own rate)
+        # `opt.lr = x` (read at every step, as Python's), through the one setter (lane w662): one group's rate; with
+        # several groups refused (audit lane w676)
         var x = v.real(0, "lr")
-        if (_torch(slot[].kind) and slot[].grouped) or len(slot[].seq_groups) > 0:
-            slot[].lr = x  # (lane w667: a grouped sequence optimizer as the torch trio's: set_group_option per group)
-        else:
-            _group_lr_set(slot, 0, x)
+        if (_torch(slot[].kind) and len(slot[].groups) > 1) or len(slot[].seq_groups) > 1:
+            # audit lane w676: was `slot[].lr = x`, a word no step of a grouped optimizer reads (each group steps
+            # with its own rate): a setter accepted and ignored. Refused in words naming torch's form
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer has parameter "
+                + "groups, each with its own lr; set a group's rate with set_group_option(group, 'lr', value) (PyTorch's "
+                + "optimizer.param_groups[group]['lr'] = value)")
+        _group_lr_set(slot, 0, x)
         return
     # TOMBSTONE: Q_SET_SCHEDULE (`opt.lr_schedule = schedule | None`) deleted 2026-12-23 by lane w662 (task O); code
     # recoverable at 39dcd3ae75. The query is refused below as an unknown setter.
     if query == Q_SET_T:
         var t = v.integer(0, "t")
+        if (_torch(slot[].kind) and len(slot[].groups) > 1) or len(slot[].seq_groups) > 1:
+            # audit lane w676: was group 0's count only, the other groups' left as they were (a setter that did part of
+            # what it says); each group of a grouped optimizer keeps its own step count (state_dict's 'step')
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer has parameter "
+                + "groups, each with its own step count; restore them with load_state_dict")
         if _torch(slot[].kind):
             slot[].groups[0].t = t
         else:

@@ -202,6 +202,26 @@ def schedule_case_values():
     o2.step()
     t.step()
     out["w662_state_dict_round_trip"] = {"_last_lr": [float(first)], "lrs": [loaded, float(t.get_last_lr()[0])]}
+    # audit lane w676: RMSprop's momentum cycled by CyclicLR ("momentum" in its defaults), and StepLR's recursion over
+    # a rate set between steps (torch's param_groups[0]["lr"] = 0.25)
+    o = torch.optim.RMSprop([torch.nn.Parameter(torch.zeros(1))], lr=0.1, momentum=0.9)
+    cy = s.CyclicLR(o, base_lr=0.25, max_lr=1.0, step_size_up=2, base_momentum=0.5, max_momentum=1.0)
+    lrs, mom = [float(o.param_groups[0]["lr"])], [float(o.param_groups[0]["momentum"])]
+    for _ in range(2):
+        o.step()
+        cy.step()
+        lrs.append(float(o.param_groups[0]["lr"]))
+        mom.append(float(o.param_groups[0]["momentum"]))
+    out["w676_cyclic_cycles_rmsprop_momentum"] = {"0.lr": lrs, "0.momentum": mom}
+    o = _sgd(1.0)
+    st = s.StepLR(o, step_size=2, gamma=0.5)
+    o.param_groups[0]["lr"] = 0.25
+    seq = []
+    for _ in range(2):
+        o.step()
+        st.step()
+        seq.append(float(st.get_last_lr()[0]))
+    out["w676_step_lr_carries_a_rate_set_between_steps"] = {"lrs": seq}
     return out
 
 

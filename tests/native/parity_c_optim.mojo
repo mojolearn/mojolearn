@@ -1036,9 +1036,10 @@ def check_refusals() raises:
     else:
         if ams.byte_length() > 0:
             refused_with(ams, "amsgrad", "Adam(amsgrad=True) on this column")
-    # lane w655 (task O): foreach=True is accepted (an execution choice of torch's that changes no result here);
-    # differentiable=True is refused in the corrected words
-    accepted(_made_refusal(String("Adam"), kw_bool("foreach", True), p), "Adam(foreach=True)")
+    # audit lane w676 (task O): foreach=True is refused in words (lane w655 accepted and ignored it: a parameter is
+    # honoured or refused, AGENTS.md "Parameters are what people expect"); differentiable=True is refused in the
+    # corrected words
+    refused_with(_made_refusal(String("Adam"), kw_bool("foreach", True), p), "foreach= is refused", "Adam(foreach=True)")
     refused_with(_made_refusal(String("Adam"), kw_bool("differentiable", True), p), "not recorded on an autograd tape",
                  "Adam(differentiable=True)")
     refused_with(_made_refusal(String("Adam"), kw_float("learning_rate", 1.0), p), "unexpected keyword",
