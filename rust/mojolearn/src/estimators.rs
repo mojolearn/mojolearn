@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 690246608398303024;
+pub const SCHEMA_HASH: i64 = 219603972708134361;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -4712,8 +4712,6 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `predict_proba`, `score`, `apply`, `decision_path`, `predict_log_proba`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     ExtraTreesClassifier,
     /// The builder of [`ExtraTreesClassifier`]: one setter per parameter of the Python class `ExtraTreesClassifier`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `monotonic_cst`.
     ExtraTreesClassifierBuilder, c"ExtraTreesClassifier", plain
 }
 
@@ -4737,6 +4735,7 @@ impl ExtraTreesClassifierBuilder {
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
+        #[doc = " Only None is accepted. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -4808,8 +4807,6 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `score`, `apply`, `decision_path`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     ExtraTreesRegressor,
     /// The builder of [`ExtraTreesRegressor`]: one setter per parameter of the Python class `ExtraTreesRegressor`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `monotonic_cst`.
     ExtraTreesRegressorBuilder, c"ExtraTreesRegressor", plain
 }
 
@@ -4832,6 +4829,7 @@ impl ExtraTreesRegressorBuilder {
         #[doc = " When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
+        #[doc = " Only None is accepted. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -28973,7 +28971,7 @@ impl SGDClassifier {
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_SGDCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SGDCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SGDCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
-        #[doc = " The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'.\n `predict_log_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SGDCLASSIFIER__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " The logarithm of predict_proba, computed in its stable form from the decision (log-sigmoid), so it stays finite where a float32 probability would round to 0. Available with loss='log_loss'.\n `predict_log_proba` of the Python class: `X` -> `F32[n,c]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_SGDCLASSIFIER__PREDICT_LOG_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SGDCLASSIFIER__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_SGDCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");

@@ -1006,7 +1006,7 @@ def predict (m : SGDClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Valu
 def predictProba (m : SGDClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1987 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
-/-- The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'. -/
+/-- The logarithm of predict_proba, computed in its stable form from the decision (log-sigmoid), so it stays finite where a float32 probability would round to 0. Available with loss='log_loss'. -/
 def predictLogProba (m : SGDClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1988 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 

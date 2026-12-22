@@ -782,6 +782,10 @@ def safetensors_bytes(spec):
             count *= int(e)
         if spec["rule"] == "p3lm3":
             values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
+        elif spec["rule"] == "zero":
+            # lane w692 (2026-12-23): every weight +0.0, the norms' too: a model whose every hidden state and logit is
+            # +0 (verify_lanes.d/judged_lmcausal.json), so its answers are worked by hand without its forward
+            values = [0.0] * count
         else:
             values = [float(((k * 37 + t * 11) % 17) - 8) / 256.0 + (1.0 if len(shape) == 1 else 0.0)
                       for k in range(count)]
@@ -789,9 +793,12 @@ def safetensors_bytes(spec):
         header.append('"%s":{"dtype":"F32","shape":[%s],"data_offsets":[%d,%d]}' % (
             name, ",".join(str(int(e)) for e in shape), at, at + len(raw)))
         if first < 0 and len(shape) >= 2:
-            # the first weight whose value is not 0: its low byte moves one ULP
-            nonzero = next((k for k, v in enumerate(values) if v != 0.0), 0)
-            first = at + 4 * nonzero
+            # the first weight whose value is not 0: its low byte moves one ULP. Audit w692a: a tensor of zeros only
+            # (rule "zero") has none (+1 on a zero word is a subnormal a flush-to-zero device reads as 0), so the
+            # next tensor's is taken; a file of zeros only has no tamper byte (-1: the lane's marked call takes it)
+            nonzero = next((k for k, v in enumerate(values) if v != 0.0), -1)
+            if nonzero >= 0:
+                first = at + 4 * nonzero
         at += len(raw)
         data += raw
     text = ("{" + ",".join(header) + "}").encode("utf-8")
@@ -898,7 +905,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
-            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0))
+            # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
+            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0), oracle.get("name", ""))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1069,10 +1077,15 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol):
+def oracle_lines(values, atol, name=""):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
-    values within `atol` (core/verify_run.mojo `_leading_check`)."""
+    values within `atol` (core/verify_run.mojo `_leading_check`). Audit w692a (2026-12-23): an oracle that names a
+    RESULT field of the digested call (`name`, a conformal estimator's y_pred_intervals beside its y_pred) is one
+    values entry of that field, judged WHOLE by name (EXPECT_VALUES: its element count is the stated count;
+    core/verify_run.mojo `_answer_check` -> `_expectation_check`, the form a function lane's entries take)."""
+    if name:
+        return entry_lines(name, EXPECT_VALUES, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
 
 
@@ -3601,7 +3614,8 @@ def lane_expectations(lane):
     src = lane.get("src") or {}
     n_schema = min(int(lane.get("schema_entries") or 0), len(forms))
     own = forms[:len(forms) - n_schema]
-    if any(f & EXPECT_LEADING for f in own):
+    # (audit w692a: an estimator lane's named oracle is a values entry, its origin the lane's note as the leading one's)
+    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and src.get("expect")):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
                                      "expect)")
         origin = expectation_origin(source)

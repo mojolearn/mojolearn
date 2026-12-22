@@ -83,6 +83,27 @@ def test_the_oracle_is_one_leading_entry():
     assert "    lane.expect_tolerances.append(Float64(0.0))" in lines
 
 
+def test_a_named_oracle_judges_that_result_field_whole():
+    # audit w692a (2026-12-23): an estimator lane's oracle that names a RESULT field of its digested call (a conformal
+    # estimator's y_pred_intervals, the call's SECOND field after y_pred) is one values entry of that name (judged
+    # whole by core/verify_run.mojo `_answer_check`), never the leading form; without a name it stays leading
+    lines = T.oracle_lines([0.0, 2.0, 20.0, 22.0], 1e-4, "y_pred_intervals")
+    assert lines[:3] == ['    lane.expect_names.append(String("y_pred_intervals"))',
+                         "    lane.expect_forms.append(%d)" % T.EXPECT_VALUES, "    lane.expect_counts.append(4)"]
+    assert "    lane.expect_values.append(Float64(22.0))" in lines
+    assert "    lane.expect_tolerances.append(Float64(0.0001))" in lines
+    assert lines[-2:] == ["    lane.expect_dtypes.append(-1)", "    lane.expect_ranks.append(-1)"]
+    assert T.oracle_lines([2.0], 0.0, "")[1] == "    lane.expect_forms.append(%d)" % T.EXPECT_LEADING
+    spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_member_schema.py")
+    schema = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(schema)
+    assert schema.lane_expect_oracles([{"values": [1, 2], "atol": 0}, {"name": "indptr", "values": [0, 1], "atol": 0}]) == [
+        {"values": [1.0, 2.0], "atol": 0.0}, {"values": [0.0, 1.0], "atol": 0.0, "name": "indptr"}]
+    assert schema.lane_expect_oracles({"name": "", "values": [1], "atol": 0}) is None
+    assert schema.lane_expect_oracles({"name": "@present", "values": [1], "atol": 0}) is None
+    assert schema.lane_expect_oracles({"name": 3, "values": [1], "atol": 0}) is None
+
+
 def test_a_function_verify_test_carries_its_expect_list():
     # 2026-12-15: a function lane of core/schema/verify_lanes.d with "expect" (a case's expectation list) gets the
     # same statements a case-sourced lane carries, after its call's values and arrays; its expect_source is read for

@@ -1814,6 +1814,18 @@ def _io_layout_names(names: List[String]) -> List[UInt8]:
     return data^
 
 
+def _variadic_key(key_at: Int) -> Bool:
+    """The caller's key at `key_at` (a NUL-terminated name) is "arrays", the variadic parameter's OWN name in the schema
+    (core/schema/nn_session.json ImportedProgram.run `arrays`): the inputs given as that parameter, in order, never a
+    declared input's name (lane w696: the C replay keys every array by its parameter, so ImportedProgram.run was refused
+    "the model has no input 'arrays'"; member cases catalog_import.mnist_12_import_run, defaults.fn__importers__onnx__
+    read). Such inputs are positional (the count is checked against the declared inputs), so a model whose own input
+    is named "arrays" still binds them in order. At most seven byte compares per keyed input, once per call."""
+    var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_at)
+    return (p[0] == UInt8(97) and p[1] == UInt8(114) and p[2] == UInt8(114) and p[3] == UInt8(97)
+            and p[4] == UInt8(121) and p[5] == UInt8(115) and p[6] == UInt8(0))
+
+
 def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _NamedInputs) raises -> SessionArrays:
     """ImportedProgram.run / profile / run_dynamic: the inputs by position or BY NAME, as the deleted door read them
     (old bindings/autograd_program_pyapi_door.mojo:779-811 `ops_imported_run_py`, lane deleted-doors-audit: the
@@ -1832,7 +1844,8 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
     var keyed = 0
     if given.keys != 0:
         for i in range(n_given):  # small-loop(the caller's inputs: a handful)
-            if _IP(unsafe_from_address=given.keys)[i] != 0:
+            var key_at = _IP(unsafe_from_address=given.keys)[i]
+            if key_at != 0 and not _variadic_key(key_at):
                 keyed += 1
     if keyed == 0:
         if n_given != n_in:
