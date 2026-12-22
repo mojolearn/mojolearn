@@ -214,17 +214,17 @@ Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only r
   synchronize; Metal keeps the synchronize (no stream()); a same-box A/B decides it (AGENTS.md part 3).
 - (lane w691, 2026-12-23; written for its audit-and-fix lane; the two entries above it, the direct DLPack form in
   functions and the cross-language CPU DLPack element, are DONE in lane w691 and removed: plan
-  CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, the L3 amendment's w691 note) WHAT IS LEFT OF THEM, each decided or
-  owed: (1) Python's runner of the cross-language test DECLARES the CPU DLPack element not applicable
-  (tools/ops/cross_language_cases.txt): Python takes a DLPack tensor in only from an admitted framework's own object
-  and the install check's venv holds numpy only. Decision for the orchestrator: add a CPU torch wheel to the Python
-  unit of tools/ops/install_checks.sh for INSTALL_PROGRAM=cross_language (then the runner lends through
-  `torch.from_numpy` and the declaration goes), or keep the declaration. (2) mojolearn_function_outputs and
-  mojolearn_function_output_dtypes (public, folded into mojolearn_function_call_form and called by no runtime) still
-  take no array addresses: a DLPack array given to them is sized by its unread words; owed: take `arrays` the same way
-  or leave the header (no runtime calls them; verify does not). (3) tools/ops/hand_numbers_slots.tsv records the verify
-  C slot under its V3 names; the code holds V5 (23 entries): re-record with tools/ops/check_hand_numbers.py
-  --record-slots.
+  CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, the L3 amendment's w691 note) WHAT IS LEFT OF THEM, after audit lane
+  w691a (which did (1) and (2)): (1) DONE: Python lends too (`mojolearn.dlpack_lend`, `DLPackTensor`, the core's
+  mojolearn_dlpack_lend over a host array), its runner runs the CPU DLPack element and its declaration is gone; only
+  MATLAB declares it not applicable. (2) DECIDED: mojolearn_function_outputs and mojolearn_function_output_dtypes stay
+  as they are in signature (mojolearn_function_call_form's body and the column forward of the sizing,
+  core/column_forward.mojo column_call16, reach the other library through the exported outputs symbol; the Triton
+  backend and the C runner function_smoke.c call outputs with dense host arrays); output_dtypes now refuses a strided
+  / DLPack / device word in words naming call_form (it read such a word's element type as float32, silently), and
+  call_form passes its element words to the shared body. (3) RUN OWED at the merge (the orchestrator):
+  tools/ops/hand_numbers_slots.tsv records the verify C slot under its V3 names; the code holds V5 (23 entries):
+  re-record with tools/ops/check_hand_numbers.py --record-slots HEAD.
 
 ## E. New capabilities (after B; depth first)
 

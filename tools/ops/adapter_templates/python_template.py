@@ -4041,19 +4041,14 @@ def cross_language_py(plans):
     test, by the INSTALLED package (tools/ops/install_checks.sh's python unit with INSTALL_PROGRAM=cross_language),
     and calls the public API as a user does: the class by name with its values, fit, the method, the function by its
     module and name; every digest is the core's (fitted_digest, the function digest)."""
-    # lane w691: a case the case list declares Python omits (cross_language.py `not_applicable`: the CPU DLPack element,
-    # whose tensor Python takes only from an admitted framework's own object, none of which the install check's venv
-    # holds) prints its NOT_APPLICABLE lines (NOT_APPLICABLE below) in place of its call; a DLPack case it does not
-    # declare omitted is a gap (this runner has no other form of it)
+    # lane w691: a case the case list declares Python omits (cross_language.py `not_applicable`) prints its
+    # NOT_APPLICABLE lines (NOT_APPLICABLE below) in place of its call. Lane w691a: the CPU DLPack element is RUN (was
+    # declared omitted): each array lent by the core (ml.dlpack_lend, the lend every language has) and given as itself
+    # (DLPACK_CASES below)
     all_cases = cross_language.cases(plans)
     omitted = [(c["case"], c["parts"], cross_language.omitted("python", c["case"])) for c in all_cases
                if cross_language.omitted("python", c["case"])]
     cases = [c for c in all_cases if not cross_language.omitted("python", c["case"])]
-    for c in cases:
-        if c.get("dlpack"):
-            cross_language.GAPS.append((c["case"], "the Python runner hands a DLPack tensor only from a framework's own "
-                                                   "object and the case list declares no omission of it"))
-    cases = [c for c in cases if not c.get("dlpack")]
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + cross_language.notice("#") + [
         '"""The Python case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):',
         "every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
@@ -4092,7 +4087,17 @@ def cross_language_py(plans):
     out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
             "FUNCTION_CASES = ["]
     for c in cases:
-        if c["kind"] != "function":
+        if c["kind"] != "function" or c.get("dlpack"):
+            continue
+        out.append("    (%r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
+            [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    # lane w691a (the CPU DLPack element, cross_language.py `_dlpack_case`): a function case whose arrays are each
+    # lent as a kDLCPU tensor by the core (ml.dlpack_lend) and given as themselves to the same call
+    out += ["]", "", "#: the same rows as FUNCTION_CASES, each array lent as a CPU DLPack tensor (ml.dlpack_lend)",
+            "DLPACK_CASES = ["]
+    for c in cases:
+        if c["kind"] != "function" or not c.get("dlpack"):
             continue
         out.append("    (%r, %r, %r, %r, %r, %r)," % (
             c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
@@ -4179,6 +4184,22 @@ def cross_language_py(plans):
             "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
             "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
             "            refused(case, output, error)",
+            "    for case, module, name, output, values, arrays in DLPACK_CASES:",
+            "        # (lane w691a) each array lent as a kDLCPU tensor by the core and given as itself; each tensor closed",
+            "        # (its deleter, once) after the call; a lend the core refuses is the case's REFUSED line",
+            "        run += 1",
+            "        lent = []",
+            "        try:",
+            "            kw = dict(values)",
+            "            for key, dtype, shape, data in arrays:",
+            "                lent.append(ml.dlpack_lend(np.array(data, dtype=DTYPES[dtype]).reshape(shape)))",
+            "                kw[key] = lent[-1]",
+            "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, output, error)",
+            "        finally:",
+            "            for t in lent:",
+            "                t.close()",
             "    for case, parts, why in NOT_APPLICABLE:",
             "        # (lane w691) a declared omission: counted as run, its lines in place of the call",
             "        run += 1",

@@ -118,7 +118,6 @@ inverse	function	linalg.inv	-	a matrix inverse
 cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integration
 cumulative_trapezoid_dlpack	dlpack	cumulative_trapezoid	-	A CPU DLPACK TENSOR IN (lane w691): cumulative_trapezoid's two float64 arrays lent as kDLCPU DLPack tensors by the core and given in the direct form to the same call: the host arrays' answer
 cumulative_trapezoid_dlpack	not_applicable	matlab	-	MATLAB has no DLPack owner (its device path is refused naming gather(x)), so no tensor is lent
-cumulative_trapezoid_dlpack	not_applicable	python	-	Python takes a DLPack tensor in from an admitted framework's own object (PyTorch, JAX, CuPy, TensorFlow, MAX) and the install check's venv holds numpy only, whose arrays go by their own __array_interface__ (Python's direct form is judged by its forms test, python_capi/tests/test_stub_forms.py)
 heat	function	pde.heat	-	a time-stepped partial differential equation
 simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core): its first case, sigma 0.5 and random_state 3, draws from the core's stream
 # ---- states a function returns, then a method on them (audit w632a: kind state)

@@ -609,7 +609,9 @@ def test_the_case_list_declares_the_dlpack_element_and_its_omissions():
     assert "cumulative_trapezoid_dlpack" in xv.case_names(CASES)
     assert xv.same_as(CASES) == {"cumulative_trapezoid_dlpack": "cumulative_trapezoid"}
     declared = xv.declared_omissions(CASES)
-    assert set(declared) == {("matlab", "cumulative_trapezoid_dlpack"), ("python", "cumulative_trapezoid_dlpack")}
+    # (lane w691a: Python lends the arrays too, ml.dlpack_lend: only MATLAB, which has no DLPack owner, omits it)
+    assert set(declared) == {("matlab", "cumulative_trapezoid_dlpack")}
+    assert cl.omitted("python", "cumulative_trapezoid_dlpack") is None
     assert cl.not_applicable() == declared  # (the generator and the verdict read the same lines)
     assert cl.omitted("matlab", "cumulative_trapezoid_dlpack").startswith("MATLAB has no DLPack owner")
     assert cl.omitted("rust", "cumulative_trapezoid_dlpack") is None
@@ -633,6 +635,12 @@ def test_the_runners_lend_the_arrays_and_give_them_as_themselves(monkeypatch):
     assert "    var t0 = dlpack_lend(arrays[0])" in mojo and "    lent.append(FunctionArray.dlpack(t0))" in mojo
     assert '    var answer = function_call(function_id("cumsum"), keys, values, array_keys, lent)' in mojo
     assert "    _ = t0^  # (the deleter, once: after the call that read it)" in mojo
+    # lane w691a: Python lends too (ml.dlpack_lend), the case in DLPACK_CASES only, each tensor closed after the call
+    from adapter_templates import python_template
+    py = python_template.cross_language_py(_cumsum_plans(CUMSUM_F32))
+    assert py.count("    ('cumsum_dlpack', ") == 1 and "DLPACK_CASES = [\n    ('cumsum_dlpack', " in py
+    assert "                lent.append(ml.dlpack_lend(np.array(data, dtype=DTYPES[dtype]).reshape(shape)))" in py
+    assert "            for t in lent:\n                t.close()" in py
 
 
 def test_a_declared_omission_prints_its_not_applicable_lines(monkeypatch):

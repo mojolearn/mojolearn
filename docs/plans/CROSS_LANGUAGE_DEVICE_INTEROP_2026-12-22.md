@@ -511,7 +511,8 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   omission named in its forms test; R, Lean and Mojo forms tests send a lent tensor to a function as itself and count
   the deleter once (stub.lends). (3) THE CROSS-LANGUAGE ELEMENT: the case `cumulative_trapezoid_dlpack` (kind dlpack:
   cumulative_trapezoid's two float64 arrays lent and given as themselves), declared not applicable for MATLAB and
-  Python (kind not_applicable); the verdict's rules 5c (NOT APPLICABLE listed, never agreement, an undeclared omission
+  Python (kind not_applicable; audit lane w691a: Python's declaration dropped, its runner lends with
+  `mojolearn.dlpack_lend`, the lend Python lacked; MATLAB alone declares it); the verdict's rules 5c (NOT APPLICABLE listed, never agreement, an undeclared omission
   fails) and 5d (a dlpack case answers its target's digests). What is left: OPEN_WORK D's w691 entry.
 - L5 the cross-language workflow cases (item 4): verify lanes at the C interface, which every language's verify entry
   runs from its installed package: the single-cell plan (exists: `identity.extras-single-cell-plan.*`, G23.json, plus

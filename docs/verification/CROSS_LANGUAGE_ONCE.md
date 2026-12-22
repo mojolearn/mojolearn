@@ -65,9 +65,9 @@ XLANG_END	<the number of cases run>
 
 `NOT_APPLICABLE` is printed only for a case the case list declares that language omits (a `<case> not_applicable
 <language> - <why>` line): the CPU DLPack element, `cumulative_trapezoid_dlpack`, is such a case for MATLAB (no DLPack
-owner) and Python (its DLPack tensors come from a framework's own object, and the install check's environment holds
-NumPy only). That element is the `cumulative_trapezoid` call with both arrays lent by the core as CPU DLPack tensors
-(each language's lend) and given in the direct form; its answer must be the host arrays' answer.
+owner) only; Python lends its NumPy arrays with `mojolearn.dlpack_lend`. That element is the `cumulative_trapezoid`
+call with both arrays lent by the core as CPU DLPack tensors (each language's lend) and given in the direct form; its
+answer must be the host arrays' answer.
 
 A part is `state` (the core's fitted digest, `mojolearn_member_digest`, of the model the language built: it proves the
 language handed the core the same values, X and y) or the method or output name: the core's public function `digest`

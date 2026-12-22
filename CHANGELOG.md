@@ -141,7 +141,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   every language's DLPack owner goes wherever an array goes. `mojolearn_function_call_form` takes the call's array
   addresses and reads each tensor's shape itself. Every language makes a CPU DLPack tensor over its own host array
   through the library (C++ `mojolearn::dlpack_lend`, Rust `DlpackTensor::lend`, Go `LendDLPack`, Julia, R and Mojo
-  `dlpack_lend`, Lean `DLPackTensor.lend`; Python's `Array.__dlpack__`), owned and freed once like any tensor.
+  `dlpack_lend`, Lean `DLPackTensor.lend`, Python `mojolearn.dlpack_lend`), owned and freed once like any tensor;
+  Rust's `DlpackTensor::lend` is safe (the tensor borrows the array). `mojolearn_function_output_dtypes` refuses a
+  strided or DLPack array's word (its element type is inside the array): size such a call with
+  `mojolearn_function_call_form`.
 - **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
   type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
   without reading a JSON description. It replaces `ImportedProgram.io`, the same description as a JSON document,
