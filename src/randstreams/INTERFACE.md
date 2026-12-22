@@ -172,12 +172,14 @@ a new seed from OS entropy at construction, `default_rng(None)`'s rule; lane w68
 `random(size, dtype, out)`, `uniform(low, high, size)`, `normal(loc, scale, size)`, `standard_normal(size, dtype,
 out)`, `exponential(scale, size)`, `standard_exponential(size, dtype, method, out)`, `gamma(shape, scale, size)`,
 `standard_gamma(shape, size, dtype, out)`, `integers(low, high, size, dtype, endpoint)`, `permutation(x, axis=0)`,
-`state_dict()`, `load_state_dict()` (`dtype` float32 only, `out` None only). Call k of an object draws from stream id
+`state_dict()`, `load_state_dict()` (`dtype` float32 only, `out` None only, `method` 'inv' only and its default:
+'zig' refused by name; audit w680a). Call k of an object draws from stream id
 `(stream << 32) | k` (so calls never overlap); results are float32 (int64 for `integers` and an int `permutation`; an
 array `permutation` in its own element type, choice's body without replacement over `x.shape[axis]` taken whole).
 `stats.qmc.Sobol(d, *, scramble=True, bits=None, rng=None, optimization=None, seed=None)` and
 `stats.qmc.Halton(d, *, scramble=True, optimization=None, rng=None, seed=None)` with scipy.stats.qmc's `random(n, *,
-workers=1)`, `random_base2(m)` (Sobol), `fast_forward(n)`, `reset()` (`seed` SciPy 1.18's legacy keyword of `rng`;
+workers=-1)` (-1 only, the default here: every core always runs; a positive count refused; audit w680a),
+`random_base2(m)` (Sobol), `fast_forward(n)`, `reset()` (`seed` SciPy 1.18's legacy keyword of `rng`;
 rng None a new seed from OS entropy when scrambled; Sobol's `bits` 1 to 32, None 30: 2**bits points).
 
 ## Parameterised draws (lane w530-t18, task T18)
