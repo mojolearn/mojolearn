@@ -775,6 +775,30 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
   for both functions on every device together.
 
+### Fixed by the first complete verify run
+
+- **Model files** of the decision trees, random forests and extra trees now hold each node's moments and each
+  tree's feature importances, so a loaded model answers `tree_` and its `estimators_` answer what the fitted ones
+  did; the gradient-boosting file holds `train_score_`, `max_features_` and the out-of-bag curve
+  (`oob_improvement_`, `oob_scores_`, `oob_score_`); the `GaussianMixture` file holds `lower_bounds_`; a `KMeans`
+  fitted with an array `init` loads again, with that array as its `init` (it was refused). A loaded
+  `IsolationForest` raises `AttributeError` for `estimators_features_` and `estimators_samples_`, and a loaded
+  `AgglomerativeClustering` for `linkage_matrix_`, as their documentation says (they answered empty or other values).
+- **`RFECV` and `SequentialFeatureSelector`** construct and fit again (both were refused), and `fit_transform` of
+  them and of `SelectFromModel` is answered (it was refused before the fit); `FrozenEstimator` of a
+  `LogisticRegression` is made again (it was refused).
+- **`KernelDensity(bandwidth='scott' / 'silverman')`** is made again (it was refused at construction);
+  **`RandomStream.choice(..., p=...)`** reads `p` (every call with `p` was refused "a and p must have same size");
+  **`IncrementalPCA.get_covariance` / `get_precision`** are sized by the library; `OneVsRestClassifier`,
+  `OneVsOneClassifier` and the multi-output wrappers over `GaussianNB` take `partial_fit` again.
+- **`Lasso` / `ElasticNet` `dual_gap_`** on the CPU is the duality gap (it was 0.0); **`SVR` / `SVC` `fit_status_`**
+  of a loaded model is the fitted one's; **`linalg.lstsq`** keeps the sign of a small kept singular value's
+  solution on its TSQR route; **`ndimage.zoom` / `affine_transform`** of a float64 input answer every element (only
+  the first was right); `ndimage.binary_*` refuse `axes` other than None in their own words.
+- **`Sequential.train_step`** with `compile(ignore_index=...)` and a class `weight` leaves the ignored targets out
+  (a step holding one was refused). `digest_` of a multi-output decision tree is answered (it raised).
+- Bits change on every device together for the lanes these touch; their references are recorded at the release.
+
 ## 0.9.1
 
 ### Every language, one library
