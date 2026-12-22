@@ -1641,34 +1641,18 @@ public:
         return in;
     }
 
-    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
-    /// `versioned` a `DLManagedTensorVersioned *`: PyTorch's C++ at::toDLPack, CuPy, any DLPack producer) DESCRIBED BY
-    /// THE CORE: a host tensor by pointer (no copy; the same bits as the same values given as a strided array), a CUDA /
-    /// ROCm tensor the core's device array (refused in words by every method that reads host arrays). The tensor stays
-    /// the caller's: it outlives the call and its deleter is called once afterwards (mojolearn::dlpack_free).
-    static Input dlpack(const void *managed, bool versioned = false) {
-        auto words = std::make_shared<std::array<std::int64_t, 26>>();  // 22 descriptor words, then 4 info words
-        detail::check(mojolearn_dlpack_describe(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, words->data(),
-                                                words->data() + 22),
-                      "mojolearn_dlpack_describe");
-        Input in;
-        const std::int64_t rank = (*words)[24];
-        for (std::int64_t a = 0; a < rank && a < 8; ++a) in.shape_[a] = (*words)[6 + a];  // driver-loop: the axes
-        in.data_ = words->data();
-        in.dtype_ = (*words)[22];
-        in.rank_ = rank;
-        in.owned_ = std::shared_ptr<const void>(std::move(words));
-        return in;
-    }
+    // (Deleted, lane w691, ABI 17: `Input::dlpack(const void *managed, bool versioned)`, the tensor DESCRIBED by the
+    // deleted mojolearn_dlpack_describe, a second way in beside the direct form below, which every array argument, a
+    // function's included, now takes.)
 
-    /// lane w687 (L4; ABI 17, the DIRECT FORM): the tensor a DLPackTensor owns, given to an ESTIMATOR OR MODEL call as
-    /// itself (X, y, sample_weight or an array of a method's block: a Program's `run_torch` / `run` on CUDA / ROCm
-    /// tensors): its address where the array goes, MOJOLEARN_LAYOUT_DLPACK (| MOJOLEARN_DLPACK_VERSIONED) as its dtype
-    /// word; the core describes it at the call's entry and refuses in its words anything it cannot read. Borrowed: the
-    /// owner outlives the call and frees the tensor once afterwards. `out` true marks it a CALLER'S OUTPUT of a run
-    /// (MOJOLEARN_ARRAY_INOUT: "the core writes this array"), given after the inputs, one per program output in order,
-    /// sized from io_layout's `outputs` rows; without such outputs the core allocates them (Outputs::take_dlpack). A
-    /// function's array takes the described form above (`Input::dlpack(managed, versioned)`, host tensors).
+    /// lane w687 (L4; ABI 17, the DIRECT FORM): the tensor a DLPackTensor owns, given AS ITSELF where an array goes (X,
+    /// y, sample_weight, an array of a method's block, a function's array: a Program's `run_torch` / `run` on CUDA /
+    /// ROCm tensors): its address where the array goes, MOJOLEARN_LAYOUT_DLPACK (| MOJOLEARN_DLPACK_VERSIONED) as its
+    /// dtype word; the core describes it at the call's entry and refuses in its words anything it cannot read (lane
+    /// w691: a function's sizing call reads it too). Borrowed: the owner outlives the call and frees the tensor once
+    /// afterwards. `out` true marks it a CALLER'S OUTPUT of a run (MOJOLEARN_ARRAY_INOUT: "the core writes this array"),
+    /// given after the inputs, one per program output in order, sized from io_layout's `outputs` rows; without such
+    /// outputs the core allocates them (Outputs::take_dlpack). DLPackTensor::lend makes one over a host array.
     /// SYNCHRONIZATION: pass the producer's stream as the run's `stream` keyword (a CUstream / hipStream_t as an
     /// integer; the core waits on it before it reads), or synchronize your framework first and pass 0.
     static Input dlpack(const DLPackTensor &tensor, bool out = false) noexcept {
@@ -6187,23 +6171,12 @@ private:
         // lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in
         // it) and CALL FORM from the core. (Deleted: the second call mojolearn_function_output_dtypes for a generated
         // `follows` function, and this adapter's allocation rule on the output's kind, rank, extents and nested /
-        // sizes forms.) The given out= below still passes its own dtype.
-        // THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word
-        // (Input::strided: a bool array) would reach it with its element dtype unread (the low byte 0: float32); it is
-        // given the descriptor's element dtype, the dense word the C program passes. Copied only when an array is
-        // described (a few words).
-        std::vector<std::int64_t> form_words;
-        const std::int64_t *form_dtypes = block.dtypes();
-        for (std::int64_t k = 0; k < na; ++k) {  // driver-loop: over the function's arrays (a few)
-            if ((block.dtypes()[k] & MOJOLEARN_LAYOUT_STRIDED) != 0 && block.ptrs()[k] != nullptr) {
-                if (form_words.empty()) form_words.assign(block.dtypes(), block.dtypes() + na);
-                form_words[static_cast<std::size_t>(k)] = static_cast<const mojolearn_strided *>(block.ptrs()[k])->dtype;
-                form_dtypes = form_words.data();
-            }
-        }
+        // sizes forms.) The given out= below still passes its own dtype. Lane w691 (ABI 17): given the block the call
+        // takes, its addresses included, so the core reads a described array's element dtype and a DLPack tensor's
+        // shape itself (deleted: THE SIZING CALL'S DTYPE WORDS, this adapter's copy of the words).
         check(mojolearn_function_call_form(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
                                            values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                           block.keys(), block.ranks(), block.shapes(), form_dtypes,
+                                           block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(),
                                            out_ranks.data(), out_shapes.data(), out_dtypes.data(), out_forms.data()),
               "function_call_form");
         Outputs result;

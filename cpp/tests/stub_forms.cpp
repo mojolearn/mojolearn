@@ -315,8 +315,10 @@ void a_matrix_sample_weight_keeps_its_shape() {
     CHECK(has(lv, "dtype=F64 layout=C") && has(lv, "rank=1 shape=2") && has(lv, "sum=2"));
 }
 
-// THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
-// reach it in its word (a described bool array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+// THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane w691,
+// ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's element
+// dtype from its descriptor as the core does (a described bool array's bare MOJOLEARN_LAYOUT_STRIDED word was read as
+// float32; this adapter's copy of the words is deleted)
 void the_sizing_call_carries_each_arrays_dtype() {
     const std::uint8_t bools[] = {1, 0, 1, 0, 1, 1};
     echo(mojolearn::Input::strided(bools, MOJOLEARN_DTYPE_BOOL, {2, 3}, {}));
