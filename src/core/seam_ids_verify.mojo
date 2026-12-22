@@ -12,3 +12,6 @@ comptime SEAM_CROSS_SOCKET_OPEN = 451
 #: core/seam_verify.mojo `seam_meta_iterimp_nested_plan` (lane iterimp-save): addresses [answer MemberPlan]; ints
 #: [state].
 comptime SEAM_META_ITERIMP_NESTED_PLAN = 452
+#: core/seam_verify.mojo `seam_verify_lend` (lane w703a; answered by the evidence unit): addresses [answer Int[3]]; ints
+#: [source address, n, handle].
+comptime SEAM_VERIFY_LEND = 453

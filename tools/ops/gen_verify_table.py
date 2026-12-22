@@ -2126,6 +2126,14 @@ def array_line(owner, attr, a, where):
                 where, a.get("key"), ", ".join(sorted(DLPACK_DTYPES))))
         raw = struct.pack("<q", DTYPE_CODES[a["dtype"]] + (256 if a["dlpack"] == "read_only" else 0)) + raw
         word = -11
+    elif "device" in a:
+        # lane w703a: "device": true, core VERIFY_ARRAY_DEVICE -12: a method call's float32 vector handed as a DLPack
+        # tensor on the library's GPU, as a framework's gradient arrives (core/verify_run.mojo `_lend_in`)
+        if (a["device"] is not True or a.get("dtype") != "F32" or "strides" in a or len(shape) != 1 or not raw
+                or attr != "arrays" or owner == "lane"):
+            raise TableError("%s: array %s: \"device\": true takes a float32 vector of a method call" % (
+                where, a.get("key")))
+        word = -12
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
         owner, attr, mojo_string(a["key"]),

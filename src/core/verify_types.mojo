@@ -241,6 +241,12 @@ comptime VERIFY_DLPACK_HEAD = 8
 #: lane w701: or-ed into that header word, the tensor is handed as a DLPack 1.0 one its producer marked READ_ONLY (the
 #: generator's "dlpack": "read_only"): read as any array, refused where the call writes it in place
 comptime VERIFY_DLPACK_READ_ONLY = 256
+#: lane w703a: a method call's float32 vector handed ON THE DEVICE, as a framework's gradient on the GPU arrives: the
+#: verify copies the lane's words into a device vector of its own (core/seam_verify.mojo `seam_verify_lend`) and gives the
+#: call its DLPack tensor (kDLCUDA / kDLROCM; core/verify_run.mojo `_lend_in`). `shape` [n]; `bytes` the n float32 words,
+#: no header. The CPU library and Metal, whose arrays no C caller can lend, take the same words as a host array, so the
+#: lane's answer is one on every column. The generator's "device": true (tools/ops/gen_verify_table.py `array_line`)
+comptime VERIFY_ARRAY_DEVICE = -12
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
 #: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
 #: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,
