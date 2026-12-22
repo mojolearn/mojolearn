@@ -2291,7 +2291,9 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
     _need_bound(slot)
     var arr = _Arrays(call)
     var G = len(slot[].seq_groups)
-    var J = slot[].seq_bounds[G] if G > 0 else len(slot[].sizes)
+    var J = len(slot[].sizes)
+    if G > 0:
+        J = slot[].seq_bounds[G]  # lane w667: every group's tensors
     if arr.count - J != J:
         raise Error("ValueError: sequence optimizer needs one gradient per parameter")
     if G == 0:
@@ -4208,10 +4210,7 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         _set(slot, call, query)
         return
     if query == Q_ADD_PARAM_GROUP:
-        _add_param_group(slot, call)  # lane w667 (task O, hunk "groups")
-        return
-    if query == Q_SET_GROUP_OPTION:
-        _set_group_option(slot, call)  # lane w667
+        _add_param_group(slot, call)  # lane w667 (task O, hunk "groups"): refused over module= in words
         return
     if slot[].live.handle != 0:
         # lane w600 (S1), w600a: constructed over a Sequential: the same body over views of the model's own storage
@@ -4227,6 +4226,9 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if query == Q_PARAM_GROUPS:
         _param_groups(slot, call)  # lane w655 (task O, hunk "param_groups"): every optimizer kind
+        return
+    if query == Q_SET_GROUP_OPTION:
+        _set_group_option(slot, call)  # lane w667: after a model-bound optimizer's bind, as param_groups
         return
     _method_body(slot, call, query, kind)
 

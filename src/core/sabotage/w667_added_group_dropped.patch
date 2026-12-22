@@ -1,6 +1,6 @@
 --- a/training/optim_member.mojo
 +++ b/training/optim_member.mojo
-@@ -4074,6 +4074,6 @@
+@@ -4076,6 +4076,6 @@
          g.first = J
          g.count = K
          _registry(g, arr, optim_kind_name(kind))
