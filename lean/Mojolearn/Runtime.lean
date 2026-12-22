@@ -47,12 +47,22 @@ types. `table` is THE TABLE X (`Table.toNDArray`, lane forms-c): its columns, ea
 dtype (numbers, or a categorical's codes), its texts (a text column's values, `none` missing; a categorical's
 categories), its kind (1 numbers, 2 texts, 5 codes: capi/mojolearn_core.h MOJOLEARN_COLUMN_*) and flags (1: codes
 counting from 1). The C file reads this layout: do not reorder the constructors or the fields. -/
+/-- Lane w687 (ABI 17): the owner of one DLPack tensor (a `DLManagedTensor *`, or a `DLManagedTensorVersioned *`) a
+C producer made; Lean has no GPU array type, so its address is the form. Its finalizer calls the tensor's deleter
+exactly once (`DLPackTensor.free` first, or `DLPackTensor.release` to hand it to another consumer). -/
+opaque DLPackTensorPointed : NonemptyType
+def DLPackTensor : Type := DLPackTensorPointed.type
+instance : Nonempty DLPackTensor := DLPackTensorPointed.property
+
 inductive Buffer where
   | bytes (b : ByteArray)
   | floats (f : FloatArray)
   | sparse (data : Option Buffer) (indices pointers : Buffer) (layout flags : UInt8) (indexType pointerType : DType)
   | table (columns : Array Buffer)
   | column (data : Buffer) (texts : Array (Option String)) (kind flags : UInt8) (dtype : DType)
+  /-- Lane w687: a DLPack tensor given as itself (`NDArray.ofDLPack`); `out` marks a run's own output. Keep it last:
+  the C file reads the constructor's index. -/
+  | dlpack (tensor : DLPackTensor) (out : Bool)
   deriving Inhabited
 
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
@@ -78,6 +88,22 @@ def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := 
 
 /-- An array over raw little-endian bytes of `dtype` (no copy). -/
 def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype, -1⟩
+
+/-- Lane w687 (ABI 17): a DLPack tensor where a model's array or X goes (an imported program's `run_torch` / `run` on
+CUDA or ROCm tensors): the tensor goes as itself and Mojolearn's core reads its device, type and shape, refusing in its
+words what it cannot read (this array's own `shape` and `dtype` are not read). A function's array or a named value
+takes host data. Synchronize the producer first, or give the run its stream (`stream`, the handle as an integer). -/
+def ofDLPack (t : DLPackTensor) : NDArray := ⟨.dlpack t false, #[], .f32, -1⟩
+
+/-- The same tensor as one of a run's own outputs, written by the core (after the inputs, one per program output). -/
+def dlpackOut (t : DLPackTensor) : NDArray := ⟨.dlpack t true, #[], .f32, -1⟩
+
+/-- The owner of a run's device output (a field on the device, answered as `ofDLPack` of the core's export), or none
+for any other array. -/
+def dlpackTensor? (a : NDArray) : Option DLPackTensor :=
+  match a.buffer with
+  | .dlpack t _ => some t
+  | _ => none
 
 /-- A float64 vector of the values. -/
 def vector (xs : Array Float) : NDArray := ofFloatArray ⟨xs⟩ #[xs.size]
@@ -454,6 +480,23 @@ def opt (a : Option NDArray) : Arg :=
   match a with
   | some x => .given (.array x)
   | Option.none => .unset
+
+/-- Lane w687 (ABI 17): owns the DLPack tensor at `address` (a `DLManagedTensor *`; `versioned`: a
+`DLManagedTensorVersioned *`); its deleter is called exactly once, by `DLPackTensor.free` or the finalizer. -/
+@[extern "ml_lean_dlpack_own"]
+opaque DLPackTensor.own (address : UInt64) (versioned : Bool := false) : IO DLPackTensor
+
+/-- Calls the tensor's deleter now (once; a freed or released tensor is left as it is). -/
+@[extern "ml_lean_dlpack_free"]
+opaque DLPackTensor.free (t : @& DLPackTensor) : IO Unit
+
+/-- Hands the tensor's address to another DLPack consumer (which then calls the deleter); the owner is disarmed. -/
+@[extern "ml_lean_dlpack_release"]
+opaque DLPackTensor.release (t : @& DLPackTensor) : IO UInt64
+
+/-- The tensor's address (0 once freed or released). -/
+@[extern "ml_lean_dlpack_address"]
+opaque DLPackTensor.address (t : @& DLPackTensor) : UInt64
 
 /-- Records the schema hash the generated files were written from (the load refuses a library of another). -/
 @[extern "ml_lean_expect_schema"]
