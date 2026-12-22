@@ -782,6 +782,10 @@ def safetensors_bytes(spec):
             count *= int(e)
         if spec["rule"] == "p3lm3":
             values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
+        elif spec["rule"] == "zero":
+            # lane w692 (2026-12-23): every weight +0.0, the norms' too: a model whose every hidden state and logit is
+            # +0 (verify_lanes.d/judged_lmcausal.json), so its answers are worked by hand without its forward
+            values = [0.0] * count
         else:
             values = [float(((k * 37 + t * 11) % 17) - 8) / 256.0 + (1.0 if len(shape) == 1 else 0.0)
                       for k in range(count)]

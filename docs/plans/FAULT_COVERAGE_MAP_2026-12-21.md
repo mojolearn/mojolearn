@@ -924,3 +924,30 @@ is judged there). Nothing compiled, generated or run.
   and device losses: 4 log 8 / 5 = 1.6635532) and _registry_blocks dropping the first start instead of the total.
 - The map now: 706 COVERED IN VERIFY, 189 ARMED, NOT JUDGED (182 in the remaining units and the nnlayer / nnsession shared
   name, plus the 3 cluster, 3 meta and 1 lmtok obstacles), 46, 172, 64. References of the 4 new tests are owed.
+
+**Unit lmcausal (lane w692, 2026-12-23, same branch): done, 6 of 8 judged, 2 recorded with their exact obstacle, 0
+left.** Nothing compiled, generated or run.
+
+- 4 new light tests, `src/core/schema/verify_lanes.d/judged_lmcausal.json`, on the tiny llama of the existing causal-LM
+  tests in their own directories, every answer exact (tolerance 0). SafetensorsFile and Checkpoint (made by Checkpoint.open,
+  which this judges too): reads of the generated q projection and embedding, every value from the generator's rule p3lm3
+  (((7 k + 3 t) mod 13 - 6) / 16: 64 and 128 values, a 13-step cycle). CausalLM (made by CausalLM.load) and GenerationStream:
+  a tiny llama of ALL-ZERO weights, for which this lane adds the safetensors rule "zero" (tools/ops/gen_verify_table.py
+  safetensors_bytes, tools/ops/gen_member_schema.py VERIFY_SAFETENSORS_RULES): every logit is +0, so greedy generation is a
+  16-way tie each step, which the product breaks to the lowest id (generation_sampling_f32.mojo greedy_lane_unit and
+  greedy_replaces, host and device): generate [1, 2, 3, 0, 0, 0], the stream's read [0, 0, 0].
+- 2 recorded with their exact obstacle in their rows: HFConfig and HFConfig.from_json (their answers are JSON or TEXT, no
+  numeric field for an estimator test's expect, core/verify_run.mojo:2665; contains' 0 / 1 is a C55 int in the caller's dst
+  word, transformer/causal_member.mojo:510-516, the named call's value word, core/verify_c.mojo, not a RESULT field). The
+  task: a text expectation for an estimator test.
+- Arms (block `# ---- lane w692 (unit lmcausal)`): the F32 reader's first value negated (transformer/safetensors_core.mojo
+  st_read_info, both readers) and the greedy tie broken to the higher id (both units, host and device).
+- The map now: 712 COVERED IN VERIFY, 183 ARMED, NOT JUDGED (174 in the six remaining units stats, series, nnsession,
+  nnlayer, nnmodels, nnscvi and the nnlayer / nnsession shared name, plus the 3 cluster, 3 meta, 1 lmtok and 2 lmcausal
+  obstacles), 46, 172, 64. References of the 4 new tests are owed.
+
+**Lane w692's four units in all (meta, lmtok, lmbyte, lmcausal): 34 names plus lm_corpus.prepare; 29 judged by 26 new tests
+(judged_meta 12, judged_lmtok 6, judged_lmbyte 4, judged_lmcausal 4), 6 recorded with their exact obstacle
+(SplitConformalRegressor, SplitConformalClassifier, ConformalizedQuantileRegressor, lm_corpus.require_vocabulary,
+HFConfig, HFConfig.from_json); 18 new fault arms, one existing arm extended (coverage-tokenizer-file_merges); one generator
+change (the safetensors rule "zero"). Its audit-and-fix lane is owed.**

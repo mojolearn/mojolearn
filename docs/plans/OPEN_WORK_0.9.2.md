@@ -119,9 +119,9 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
    removed below; their audit-and-fix lane w688a done the same day; lane w692 the same day: unit meta DONE, 12 judged and 3
-   recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged) Judged
-   answers for the seven remaining units: READY TO START, one lane
-   per unit, each then its own audit-and-fix lane. 182 names are ARMED, NOT JUDGED outside the eleven units done by lanes
+   recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged; unit lmcausal DONE, 6 judged and
+   2 recorded; lane w692's audit-and-fix lane owed) Judged answers for the six remaining units: READY TO START, one lane
+   per unit, each then its own audit-and-fix lane. 174 names are ARMED, NOT JUDGED outside the twelve units done by lanes
    w666 / w668 / w674 / w681 / w684 / w688 / w692 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
    field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
    `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
@@ -162,9 +162,9 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
      for a function test's after calls), then judge by name the conformal answers that are a call's second field:
      SplitConformalRegressor's and ConformalizedQuantileRegressor's y_pred_intervals, SplitConformalClassifier's y_pred_set,
      CrossConformalRegressor's interval (their rows in the map hold the exact obstacle, file:line).
-   - lmcausal (8): CausalLM, CausalLM.load, Checkpoint, Checkpoint.open, GenerationStream, HFConfig, HFConfig.from_json,
-     SafetensorsFile: language-model units need tiny vocabularies and hand-set weights (a 2-token model whose logits
-     are its weights; a config's parsed fields; a safetensors file's tensors read back exactly).
+   - (lane w692, 2026-12-23: unit lmcausal DONE, 6 of 8 judged in `verify_lanes.d/judged_lmcausal.json`, with the new
+     safetensors rule "zero"; its audit-and-fix lane owed.) Left of it: HFConfig and HFConfig.from_json (text answers: a
+     text expectation for an estimator test, then to_dict's text and get('hidden_size')).
    - (lane w692, 2026-12-23: unit lmtok DONE, 6 of 7 judged in `verify_lanes.d/judged_lmtok.json`, lm_corpus.prepare
      judged by its corpus tests; its audit-and-fix lane owed.) Left of it: lm_corpus.require_vocabulary (its output is the
      caller's own handle: a form that judges a given-param handle without freeing it, or a refusal test of a mismatched

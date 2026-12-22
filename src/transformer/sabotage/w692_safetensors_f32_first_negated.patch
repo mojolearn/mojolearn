@@ -1,0 +1,14 @@
+diff --git a/transformer/safetensors_core.mojo b/transformer/safetensors_core.mojo
+--- a/transformer/safetensors_core.mojo
++++ b/transformer/safetensors_core.mojo
+@@ -250,6 +250,10 @@ def st_read_info(info: StInfo, data_start: Int, data_size: Int, bf16: String) raises -> StTensor:
+         return t^
+     if plan.code == "f":
+         t.dtype = ST_F32
++        # SABOTAGE w692-safetensors-f32-first-negated (lane w692): an F32 tensor's first value read negated (SafetensorsFile.read and Checkpoint.read share this reader; host code on every column)
++        if len(raw) >= 4:
++            var first = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))
++            first[0] = -first[0]
+     elif plan.code == "q":
+         t.dtype = ST_I64
+     elif plan.code == "H":

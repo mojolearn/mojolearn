@@ -9529,8 +9529,9 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
 
 #: lane verify-in-core round 2 (sub-lane P): the safetensors weight rules of a lane's generated checkpoint file
 #: (tools/ops/gen_verify_table.py `safetensors_bytes`): "p3lm3" capi/tests/smoke_p3lm3.h's integer-arithmetic weights
-#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp
-VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp")
+#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp, "zero" every
+#: weight +0.0 (lane w692, 2026-12-23: the judged causal-LM tests, whose answers need no forward worked by hand)
+VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp", "zero")
 #: the ONNX value types an "onnx" file's initializers and graph inputs may name (onnx.proto3 TensorProto.DataType)
 VERIFY_ONNX_TYPES = {"F32": 1, "I64": 7, "I32": 6, "U8": 2, "BOOL": 9, "F64": 11}
 
