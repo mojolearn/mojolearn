@@ -976,9 +976,12 @@ typedef struct mojolearn_device_array {
  * caller's memory in its own layout after the call succeeded; a refused or failing call leaves the array as it was.
  * A function's array given in a dtype it casts from (float64 for a float32 computation) is written back in that dtype
  * (float32 values widened exactly). Refused in words before anything is read: a broadcast view (a stride 0 along an
- * axis of more than one element), two planes (MOJOLEARN_STRIDED_IMAG_PLANE), and an element type the core would
- * convert (float16, bool, integers holding NA). Two in-place arrays of one call lending the same memory are not
- * detected. No adapter refuses, reorders or writes back such an array itself. */
+ * axis of more than one element), a view whose elements overlap in memory, two planes (MOJOLEARN_STRIDED_IMAG_PLANE),
+ * and an element type the core would convert (float16, bool, integers holding NA). Two in-place arrays of one call
+ * that share memory are refused when either is written back from a copy (the answer would depend on the order of the
+ * write-backs); two written directly are the caller's to keep apart. mojolearn_function_describe's *flags carries
+ * MOJOLEARN_FUNCTION_WRITES_IN_PLACE for a function that writes an array. No adapter refuses, reorders or writes back
+ * such an array itself. */
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
@@ -1532,6 +1535,10 @@ typedef struct mojolearn_device_array {
  * reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
  * default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so. */
 #define MOJOLEARN_FUNCTION_PROCESS_STATE @mojo
+/* A bit of mojolearn_function_describe's *flags (audit w682d): the function WRITES some array it is given in place
+ * (nn.init's tensor, clip_grad_norm_'s gradients, an out=; mojolearn_function_array's documentation names which), so a
+ * language that tells a shared borrow from a mutable one lends that call's arrays mutably. */
+#define MOJOLEARN_FUNCTION_WRITES_IN_PLACE @mojo
 
 /* ---- info ------------------------------------------------------------------------------------- */
 

@@ -250,6 +250,12 @@ comptime FUNCTION_SIZE_OPERATION = 16777216
 #: "process_state": true (core/schema/functions/<group>.json; FunctionLayout.process_state). The capi header restates
 #: it as MOJOLEARN_FUNCTION_PROCESS_STATE.
 comptime FUNCTION_PROCESS_STATE = 536870912
+#: audit w682d: a bit of mojolearn_function_describe's *flags beside FUNCTION_PROCESS_STATE: the function WRITES an array
+#: in place (some array spec's "inplace": mojolearn.nn.init's tensor, clip_grad_norm_'s gradients, an out=), so an
+#: adapter whose language tells a shared borrow from a mutable one lends that call's arrays mutably (the Mojo adapter
+#: refuses its read-only `function_call` for it: mojo_api/functions.mojo). The capi header restates it as
+#: MOJOLEARN_FUNCTION_WRITES_IN_PLACE.
+comptime FUNCTION_WRITES_IN_PLACE = 1073741824
 
 
 @always_inline

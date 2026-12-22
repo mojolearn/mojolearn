@@ -253,6 +253,7 @@ from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
+from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from core.result_store import FunctionResultPtr, RESULT_SHARED_TABLE, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS
@@ -9450,8 +9451,8 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
 #|  * mojolearn_member_capabilities answers them), and *flags (ABI 9 amended, lane P3-W1B) its thread word:
 #|  * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
 #|  * yet: every function answers 0 today (one call of it at a time per process). *flags also carries
-#|  * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix). Every pointer may be
-#|  * NULL. */
+#|  * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix), and
+#|  * MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). Every pointer may be NULL. */
 #| int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
 #|                                     int64_t *devices, int64_t *modes, int64_t *flags);
 @export
@@ -9469,8 +9470,16 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
     try:
         _publish_verify_commands()  # lane wire6: a caller that knows an id without a find (one lock, a short scan)
         var plan = function_plan_at(function)
-        if flags != 0 and plan[].layout.process_state:
-            _put(flags, FUNCTION_PROCESS_STATE)
+        if flags != 0:
+            var word = FUNCTION_PROCESS_STATE if plan[].layout.process_state else 0
+            # audit w682d: MOJOLEARN_FUNCTION_WRITES_IN_PLACE when some array spec is "inplace" (one pass over the
+            # function's few array specs per describe, which an adapter asks once per function per process)
+            for a in range(len(plan[].layout.arrays)):  # small-loop(the function's array specs)
+                if plan[].layout.arrays[a].inplace:
+                    word |= FUNCTION_WRITES_IN_PLACE
+                    break
+            if word != 0:
+                _put(flags, word)
         if n_params != 0:
             _put(n_params, len(plan[].params.params))
         if n_arrays != 0:
