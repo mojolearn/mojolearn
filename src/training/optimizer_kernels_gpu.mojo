@@ -7,7 +7,8 @@ from training.optimizer_kernels import OptKernels
 from training.dev_tensors import IDN_TRAIN_DEV_TENSORS, train_dev_free, train_dev_alloc, train_dev_put, train_dev_get
 from training.optimizer_public_common import PublicStep, PublicStepOut
 from training.optimizer_public import (
-    public_step, public_io, public_clip, public_accumulate, resident_download, resident_upload, resident_open, resident_close,
+    public_step, public_io, public_clip, public_clip_device, public_accumulate, resident_download, resident_upload,
+    resident_open, resident_close,
 )
 
 comptime _NEURAL_CTX = "MojolearnNeuralTrainingContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNeuralTrainingContextFastV3"
@@ -66,8 +67,11 @@ struct GpuOptKernels(OptKernels):
         return public_io(ctx, req, op_code, tensor)
 
     @staticmethod
-    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool) raises -> Tuple[Float32, Float32]:
+    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool,
+             on_device: Bool) raises -> Tuple[Float32, Float32]:
         var ctx = neural_ctx[_NEURAL_CTX]()
+        if on_device:
+            return public_clip_device(ctx, addrs, nbytes, max_norm, refuse_nonfinite)
         return public_clip(ctx, addrs, nbytes, max_norm, refuse_nonfinite)
 
     @staticmethod

@@ -647,7 +647,22 @@ def test_w682a_overwrite_array(repo):
     assert m["arrays"][1].get("overwrite") is True and "overwrite" not in m["arrays"][0]
 
 
+def test_w701b_device_write_array(repo):
+    # an inplace array whose entry writes device memory too: emitted for the core (`_device_views`), no adapter fact
+    f = wide(arrays=[wide()["arrays"][0], dict(wide()["arrays"][1], device_write=True, dtype_pack={"int": 8})])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+    assert "    a1.device_write = True" in layout and "    a0.device_write = True" not in layout
+    assert "device_write" not in fn.manifest_function(gen, f)["arrays"][1]
+
+
 WIDE_RULE_ZERO = [
+    ("device_write without inplace", {"arrays": [dict(wide()["arrays"][0], device_write=True), wide()["arrays"][1]]},
+     "device_write takes true, on an inplace array"),
+    ("device_write without its dtype word", {"arrays": [wide()["arrays"][0],
+                                                        dict(wide()["arrays"][1], device_write=True)]},
+     "a device_write array gives dtype_pack"),
     ("when on no param", {"outputs": [dict(wide()["outputs"][0], when={"int": 6, "equals": 0})]},
      "when reads int 6, which no param packs"),
     ("when form", {"outputs": [dict(wide()["outputs"][0], when={"int": 3})]}, "when is {\"int\": k"),

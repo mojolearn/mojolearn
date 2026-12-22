@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A CALLER'S DEVICE ARRAY WRITTEN BY A FUNCTION (lane w701b): the one path from the device buffer a function's kernels
-filled into the memory its caller gave, for mojolearn.nn.init's tensor (lane w701a, training/nn_init_run.mojo), the
-`out=` of mojolearn.special, special's and stats' tails, mojolearn.fft and spatial.distance, and clip_grad_norm_'s
-gradients (training/estimator.mojo).
+filled into the memory its caller gave: mojolearn.nn.init's tensor (lane w701a, training/nn_init_run.mojo) and the
+`out=` of mojolearn.special (its tails included), mojolearn.fft and spatial.distance. clip_grad_norm_'s gradients, read
+AND written, keep the clip's own device body (training/estimator.mojo `identical_clip_grad_norm_device`) under the same
+admission and the same publishing pass.
 
 WHO GIVES ONE. A function opts in by its schema: an "inplace" array marked `"device_write": true`
 (core/function_call.mojo FunctionArraySpec.device_write). `_device_views` there admits a CUDA / ROCm DLPack tensor for

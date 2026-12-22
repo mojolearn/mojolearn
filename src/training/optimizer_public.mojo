@@ -42,6 +42,7 @@ from training.dev_tensors import IDN_TRAIN_DEV_TENSORS, train_dev_alloc, train_d
 from training.estimator import (
     IDN_MAXIMIZE_DEV, IDN_OPT_PARAMS_RESIDENT, OPT_DEVICE_PARAM_ENTRIES, OPT_IO_ALL, OPT_IO_UP_P, OPT_IO_DOWN_P,
     identical_clip_grad_norm_addrs_host,
+    identical_clip_grad_norm_device,
     identical_optimizer_step_resident_host,
     identical_optimizer_step_resident_io,
     opt_download_staged, opt_pool_buffers,
@@ -924,6 +925,36 @@ def public_clip(
     _ = offsets^
     _ = info^
     return out
+
+
+def public_clip_device(
+    ctx: DeviceContext, addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool,
+) raises -> Tuple[Float32, Float32]:
+    """`clip_grad_norm_` of gradients the caller holds in this device's memory (lane w701b: CUDA / ROCm tensors;
+    `addrs` their device addresses): scaled where they lie by the host-address form's one computation
+    (`identical_clip_grad_norm_device`), nothing crossing the host but the norm and the coefficient, which are
+    returned. The views own nothing: the memory is the caller's."""
+    var j = len(addrs)
+    var offsets = List[Int32](length=j + 1, fill=Int32(0))
+    var views = List[DeviceBuffer[DType.float32]](capacity=j)
+    var total = 0
+    for k in range(j):  # driver-loop: over gradient tensors
+        total += nbytes[k] // 4
+        if total > 2147483647:
+            raise Error("mojolearn training: clip_grad_norm_ gradients exceed the int32 offset range")
+        offsets[k + 1] = Int32(total)
+        views.append(DeviceBuffer[DType.float32](
+            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=addrs[k]), nbytes[k] // 4, owning=False))
+    var info = List[Float32](length=2, fill=Float32(0.0))
+    _ = identical_clip_grad_norm_device(
+        ctx, views, offsets.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+        info.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), j, max_norm, refuse_nonfinite,
+    )
+    var answer = (info[0], info[1])
+    _ = views^
+    _ = offsets^
+    _ = info^
+    return answer
 
 
 def public_accumulate(

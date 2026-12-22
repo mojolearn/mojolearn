@@ -55,7 +55,10 @@ RESULT; one table call; the list tables read once (the item count words). The do
 arrays are C order already. Every loop here is over the call's arrays, items or axes, never over elements. State:
 none.
 """
+from std.math import isfinite
 from std.memory import bitcast
+from core.device_write import on_device, DEVICE_ARRAY_BIT
+from core.nan_canon import nan_canon_words
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK, SEED_TEXT_NOT_A_NUMBER
 from core.native_descriptor_call import native_descriptor_report
@@ -622,8 +625,18 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     # refuses it. One word read per call, handed to the clip
     var refuse_nonfinite = q[_Q_NONFINITE] != 0
     var items = _list(a, False)
+    # lane w701b: gradients in device memory (a CUDA / ROCm tensor each: the item's dtype word carries the device bit,
+    # core/device_write.mojo) are clipped where they lie; one call's gradients are all on the device or all on the host
+    var devices = 0
     for i in range(len(items)):  # driver-loop: over parameter buffers
+        if on_device(items[i].dtype):
+            devices += 1
+            items[i].dtype &= ~DEVICE_ARRAY_BIT
         _check_tensor(items[i], i, "grads", "clip_grad_norm_", True)
+    if devices != 0 and devices != len(items):
+        raise Error("TypeError: mojolearn.clip_grad_norm_: " + String(devices) + " of the " + String(len(items))
+                    + " gradients are device tensors and the others host arrays; one norm is taken over all of them: "
+                    + "give them all on the device or all on the host")
     var mn = f[_F_MAX_NORM]
     if not (mn > 0.0):
         raise Error(
@@ -636,8 +649,14 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     for i in range(len(items)):  # driver-loop: over parameter buffers
         addrs.append(items[i].address)
         nbytes.append(items[i].count() * 4)
-    var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn), refuse_nonfinite)
+    var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn), refuse_nonfinite, devices != 0)
     _ = fn_table_call(a[_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
+    # lane w701b: THE PUBLISHING PASS of the scaled host gradients (core/nan_canon.mojo's one NaN word on every vendor):
+    # only a non-finite norm (error_if_nonfinite=False) can leave a NaN in one, so a finite clip reads nothing; device
+    # gradients were published on the device (training/estimator.mojo `identical_clip_grad_norm_device`)
+    if devices == 0 and not isfinite(call.norm):
+        for i in range(len(items)):  # driver-loop: over parameter buffers (each pass split over the host's cores)
+            _ = nan_canon_words(items[i].address, FN_F32, items[i].count())
     # lane w3-audit: the coefficient is exactly 1 when the total norm is under max_norm (clip_coefficient's one
     # compare-select): the gradients were left as they were, so the core writes no cast copy back into float64 grads
     # (schema "unchanged_pack" int 0; torch leaves them bit-for-bit). One compare, no pass over the data
