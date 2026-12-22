@@ -37,8 +37,11 @@ The constants restate core/member_csr_input.mojo's (that module imports this one
 from std.sys.info import num_physical_cores
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.admitted_input import admitted_cast_f32
-from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
-from core.member_dtypes import MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U8, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_BOOL
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
+from core.member_dtypes import (
+    MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U8, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_BOOL, member_dtype_bytes,
+)
+from core.fn_entry_kit import fn_cast_kind  # (lane w675a: the one kind rule of a member dtype)
 from core.host_parallel import host_parallelize
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.decomp_csr_impl import csr_rows_ascending
@@ -283,27 +286,17 @@ def sparse_data_item(dtype: Int) -> Int:
         return 4
     if dtype == MEMBER_F64 or dtype == MEMBER_I64:
         return 8
-    if dtype == MEMBER_F16 or dtype == MEMBER_I16 or dtype == MEMBER_U16:
-        return 2
-    if dtype == MEMBER_I8 or dtype == MEMBER_U8 or dtype == MEMBER_BOOL:
-        return 1
-    if dtype == MEMBER_U32:
-        return 4
-    if dtype == MEMBER_U64:
-        return 8
+    if (dtype == MEMBER_F16 or dtype == MEMBER_I16 or dtype == MEMBER_U16 or dtype == MEMBER_I8 or dtype == MEMBER_U8
+            or dtype == MEMBER_BOOL or dtype == MEMBER_U32 or dtype == MEMBER_U64):
+        return member_dtype_bytes(dtype)  # (THE ONE dtype table's width)
     return 0
 
 
 @always_inline
 def sparse_data_kind(dtype: Int) -> Int:
-    """The float32 cast's kind (core/cast_in.mojo) for a sparse X's data of `dtype` (`sparse_data_item` > 0)."""
-    if dtype == MEMBER_F32 or dtype == MEMBER_F64 or dtype == MEMBER_F16:
-        return CAST_KIND_FLOAT
-    if dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == MEMBER_I16 or dtype == MEMBER_I8:
-        return CAST_KIND_SIGNED
-    if dtype == MEMBER_BOOL:
-        return CAST_KIND_BOOL
-    return CAST_KIND_UNSIGNED
+    """The float32 cast's kind for a sparse X's data of `dtype` (`sparse_data_item` > 0): THE ONE kind rule of a member
+    dtype, core/fn_entry_kit.mojo `fn_cast_kind` (float64 FLOAT and int32 / int64 SIGNED, as this module had)."""
+    return fn_cast_kind(dtype)
 
 
 #: the refusal's list of the data dtypes `sparse_data_item` takes
