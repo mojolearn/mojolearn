@@ -117,9 +117,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    each such arm's note in `tools/identity_lanes/coverage_sabotage.tsv` names its native twin. Then the remaining
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
-8. (audit w684a, 2026-12-23) Judged answers for the thirteen remaining units: READY TO START, one lane per unit, each
-   then its own audit-and-fix lane. 239 names are ARMED, NOT JUDGED outside the five units done by lanes
-   w666 / w668 / w674 / w681 / w684 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
+8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
+   removed below; their audit-and-fix lane is owed) Judged answers for the ten remaining units: READY TO START, one lane
+   per unit, each then its own audit-and-fix lane. 209 names are ARMED, NOT JUDGED outside the eight units done by lanes
+   w666 / w668 / w674 / w681 / w684 / w688 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
    field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
    `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
    lists, `"verify"` with makes passed by reference, an after call's own `expect` for a state answer), the standard of
@@ -157,13 +158,6 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
      RandomizedSearchCV / ParameterSampler with a one-point space (draw-free); IterativeImputer one round on exact
      columns; make_scorer, resample.resample_indices (n_samples = n without replacement is a permutation: judge its
      sorted rows).
-   - trees (14): forests and boosting (RandomForest / ExtraTrees regressors and from_arrays, GradientBoosting from
-     text, DART, RandomTreesEmbedding, IsolationForest) on data one split separates, so every tree agrees whatever
-     the draws; the explainers (Kernel, Permutation) on an additive model whose attributions are its terms; OrderedRMSE
-     and ExperimentalTwoLevelFeatureFreq by their definitions.
-   - prob (12): the naive Bayes family on two-row classes (exact log probabilities, tolerance from the logs); the
-     Gaussian process and its kernels (RBF, Matern, Sum, Product, ConstantKernel, WhiteKernel) at fixed
-     hyperparameters (optimizer None) on 2 points; QuadraticDiscriminantAnalysis on classes with exact covariances.
    - lmcausal (8): CausalLM, CausalLM.load, Checkpoint, Checkpoint.open, GenerationStream, HFConfig, HFConfig.from_json,
      SafetensorsFile: language-model units need tiny vocabularies and hand-set weights (a 2-token model whose logits
      are its weights; a config's parsed fields; a safetensors file's tensors read back exactly).
@@ -172,9 +166,6 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
      on a tiny corpus, require_vocabulary / tokenizer_for.
    - lmbyte (4, plus lm_corpus.prepare): LanguageModelConfig's fields, LanguageModelTrainer (and its for_inference
      forms) on a tiny vocabulary with zero steps or a closed-form first step.
-   - kernel (4): KernelRidge (closed form), SVR (a symmetric two-point problem), Nystroem and RBFSampler (seeded:
-     Nystroem with n_components = n is draw-free up to order; RBFSampler needs a draw-free property such as the
-     row norms of cos features, or an exact obstacle with file:line).
    - nnscvi (1): SCVI is seeded variational training: a zero-epoch or fixed-point fixture, or its exact obstacle.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
