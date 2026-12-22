@@ -7,7 +7,7 @@
      "calls": [
        {"method": "conv1d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "dilation", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "flatten", "on": 0},
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 2], "data": [1.0, 10.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 3], "data": [1.0, 100.0, 10000.0]}]},
        {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 5], "data": [1.0, 2.0, 3.0, 4.0, 5.0]}], "digest": true}
      ],
@@ -19,7 +19,7 @@
      "calls": [
        {"method": "conv2d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "dilation", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "flatten", "on": 0},
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [1.0, 10.0, 100.0, 1000.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
        {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 3, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]}], "digest": true}
      ],
@@ -31,7 +31,7 @@
      "calls": [
        {"method": "conv1d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "dilation", "kind": "int", "integer": 2}, {"key": "groups", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "flatten", "on": 0},
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 1, 2], "data": [1.0, 10.0, 100.0, 1000.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 6], "data": [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]}]},
        {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 5], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]}], "digest": true}
      ],
@@ -43,7 +43,7 @@
      "calls": [
        {"method": "conv1d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 3}, {"key": "padding", "kind": "str", "text": "same"}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "flatten", "on": 0},
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 3], "data": [1.0, 10.0, 100.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 4], "data": [1.0, 2.0, 4.0, 8.0]}]},
        {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 4], "data": [1.0, 2.0, 3.0, 4.0]}], "digest": true}
      ],

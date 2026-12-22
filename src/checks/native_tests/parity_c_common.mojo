@@ -15,7 +15,7 @@ parameter reads, `Failures`), which it imports and never edits, and adds what th
   autograd/sequential_admit.mojo `sequential_layer_hook` -> `seq_layer_words` (the old door's words). So
       Sequential(input_shape=(3, 4)).linear(4).leaky_relu(0.2)
   is here
-      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("units", 4)); add_ok(m, "leaky_relu",
+      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("out_features", 4)); add_ok(m, "leaky_relu",
       kw_float("negative_slope", 0.2))
   and `add_refusal` answers the method's refusal words ("" when it was added).
   `Sequential.layers` is the core's one RESULT (autograd/sequential_layers_result.mojo): field "<i>.0" the layer's

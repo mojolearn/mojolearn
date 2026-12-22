@@ -44,7 +44,7 @@ static int64_t sdt_method(int64_t family, int64_t state, int64_t query, int64_t 
 }
 
 static int64_t sdt_linear(int64_t family, int64_t state, int64_t units) {
-    const char *k[1] = {"units"};
+    const char *k[1] = {"out_features"};  /* lane w640: PyTorch's name (was units) */
     int64_t kk[1] = {MOJOLEARN_VALUE_INT};
     double nn[1] = {(double)units};
     int64_t ii[1] = {units};

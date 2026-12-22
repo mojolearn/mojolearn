@@ -20,11 +20,22 @@ The examples take NumPy arrays and need the `mojolearn[numpy]` extra (see [Insta
 
 ## Stack layers
 
-`Sequential` builds a model layer by layer. Every layer method returns the model, so calls chain, and
-`add` takes any layer by name (`model.add("linear", 8)`). Besides a straight stack, a model can
-branch: `branch` and `concat` join the outputs of earlier layers, `residual_block` adds a shortcut
-around a body, and `parallel` runs several branches on the same input and joins them along the
-channels.
+`Sequential` takes its layers as PyTorch's `nn.Sequential` does, from `mojolearn.nn`:
+
+```python
+import mojolearn.nn as nn
+
+model = nn.Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))
+```
+
+A layer object declares a layer; the model owns the parameters. `nn.Linear(784, 128)` checks that its
+input has 784 features; `nn.LazyLinear(128)` takes the width from the previous layer. The other way to
+write the same model is the builder: every layer method appends a layer and returns the model, so
+calls chain (`nn.Sequential().linear(128).relu().linear(10)`), and `append` takes a layer object or a
+layer by name (`model.append("linear", 8)`). Both build the same model. Besides a straight stack, a
+model can branch: `branch` and `concat` join the outputs of earlier layers, `residual_block` adds a
+shortcut around a body, and `parallel` runs several branches on the same input and joins them along
+the channels.
 
 This model runs three convolutions of different widths side by side on 32-step sequences of 4
 channels, then classifies them:
@@ -55,7 +66,7 @@ The branch models are copied into `model`; they are not trained themselves. The 
 recurrent layers (`lstm`, `gru`, `rnn`), attention (`attention`, `multihead_attention`,
 `transformer_block`), state-space blocks (`mamba1_block`, `mamba2_block`, `mamba3_block`),
 convolutions, pooling and normalization in one, two and three dimensions, and a wide set of
-activations. The full list is in the reference of `Sequential.add`. `compile` chooses the loss, the
+activations. The full list is in the reference of `Sequential` and of `mojolearn.nn`. `compile` chooses the loss, the
 optimizer and the learning-rate schedule; the parameters are initialized and the rows shuffled from
 `seed`.
 

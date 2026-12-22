@@ -73,9 +73,9 @@ static int64_t nn2a_method(int64_t family, int64_t state, int64_t query, int64_t
                                        NULL, NULL, NULL, NULL, query + 1, NULL, &result);
 }
 
-/* linear(units) */
+/* linear(out_features) (PyTorch's name; lane w640: was units) */
 static int64_t nn2a_linear(int64_t family, int64_t state, int64_t units) {
-    const char *k[1] = {"units"};
+    const char *k[1] = {"out_features"};
     int64_t kk[1] = {MOJOLEARN_VALUE_INT};
     double nn[1] = {(double)units};
     int64_t ii[1] = {units};
@@ -168,7 +168,7 @@ static void nn2a_spec_case(void) {
     /* lane conv-b: add(Conv3d(in_channels=2)) refused on the one-channel input is the member case
        conv_b.p3nn2a_spec_case_conv3d_in_channels */
     {
-        const char *ak[1] = {"kind"};
+        const char *ak[1] = {"module"};  /* append(module) (lane w640: was add(kind)) */
         int64_t akk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
         double ann[1] = {0};
         int64_t aii[1] = {conv};

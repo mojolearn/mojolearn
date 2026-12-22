@@ -106,7 +106,7 @@
    "fixture": "Lane w600a (S2): compile(loss='cross_entropy', weight=[1.0, 2.0]) compiles (torch's per-class weight, served); the same weight with loss='mse' is refused in the core's words (no per-class weight of that meaning).",
    "estimator": "Sequential", "construct": [],
    "calls": [
-     {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}]},
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
      {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"},
                                       {"key": "weight", "kind": "numbers", "tuple": [1.0, 2.0]}],
       "refusal": {"contains": "takes none"}},

@@ -1502,11 +1502,11 @@
    "fixture": "test_boundary_returned_objects.py test_sequential_add_with_arguments_is_the_layer_method (the library half): Sequential().linear(8).add('relu') holds the layers of Sequential().linear(8).relu(), field for field (add('linear', 8) is the Python method linear(8): its Python half, test_stub_forms.py test_sequential_add_with_arguments_is_the_layer_method_and_add_of_a_name_is_the_cores_add)",
    "calls": [
     {"make": {"estimator": "Sequential", "construct": []}, "as": "$a"},
-    {"method": "linear", "on": "$a", "values": [{"key": "units", "kind": "int", "integer": 8}]},
-    {"method": "add", "on": "$a", "values": [{"key": "kind", "kind": "str", "text": "relu"}]},
+    {"method": "linear", "on": "$a", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
+    {"method": "append", "on": "$a", "values": [{"key": "module", "kind": "str", "text": "relu"}]},
     {"method": "layers", "on": "$a", "as": "$la"},
     {"make": {"estimator": "Sequential", "construct": []}, "as": "$b"},
-    {"method": "linear", "on": "$b", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+    {"method": "linear", "on": "$b", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
     {"method": "relu", "on": "$b"},
     {"method": "layers", "on": "$b", "expect": [{"of": "*", "same_as": "$la.*"}]}
    ]},

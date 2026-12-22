@@ -3,9 +3,9 @@
   {"lane": "identity.sequence-export-roundtrip", "old_case": "tools/identity_lanes/coverage.py:sequence-export-roundtrip (also _verify_api_neural.py:mojolearn.Sequential.__getstate__ / save_checkpoint / from_checkpoint)", "profile": "identity",
    "note": "Sequential linear(8), relu, linear(1), compile(mse, momentum lr 0.05 momentum 0.9), one full-batch epoch on the shared fixture; the fitted state's model file is saved and loaded and must answer the same member digest (roundtrip: the old export / Sequential.load, pickle and checkpoint round trips).",
    "estimator": "Sequential", "calls_first": true, "fixture": "shared", "roundtrip": true,
-   "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+   "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
              {"method": "relu"},
-             {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+             {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
              {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]}],
    "fit_keywords": {"epochs": 1, "batch_size": 12, "shuffle": false, "seed": 0}},
 

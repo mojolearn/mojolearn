@@ -98,7 +98,7 @@ def check_refusals() raises:
         _ = seq_layer_words("linear", zero)
     except error:
         said = String(error)
-    require(said == "ValueError: units must be a positive integer", "linear(0): " + said)
+    require(said == "ValueError: out_features must be a positive integer", "linear(0): " + said)
     var high: List[SchemaValue] = [_float(1.5)]
     said = String("")
     try:

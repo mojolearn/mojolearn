@@ -2755,9 +2755,31 @@ def test_hdbscan_functions_keep_the_hdbscan_librarys_names():
         ("clusterer", _PK, _E), ("batch_size", _PK, 4096), ("device", _KO, None)]
 
 
-def test_sequential_add_takes_the_layers_arguments():
-    assert _params(ml.Sequential.add) == [("self", _PK, _E), ("kind", _PK, _E), ("args", _VP, _E),
-                                          ("kwargs", _VK, _E)]
+def test_sequential_append_takes_the_layers_arguments():
+    # lane w640 (S4): PyTorch's nn.Sequential.append(module) (was add(kind)); no add is left
+    assert _params(ml.Sequential.append) == [("self", _PK, _E), ("module", _PK, _E), ("args", _VP, _E),
+                                             ("kwargs", _VK, _E)]
+    assert not hasattr(ml.Sequential, "add")
+
+
+def test_sequential_takes_its_layers_as_nn_sequential_does():
+    # lane w640 (S4): nn.Sequential(*modules); the Mojolearn parameters keyword-only after them; the layer classes live
+    # in mojolearn.nn with PyTorch's signatures; len() and [i] read the layers the core answers
+    assert _params(ml.Sequential.__init__) == [("self", _PK, _E), ("layers", _VP, _E), ("numeric_mode", _KO, None),
+                                               ("input_shape", _KO, None), ("device", _KO, None)]
+    assert [n for n, _k, _d in _params(ml.nn.Linear.__init__)] == ["self", "in_features", "out_features", "bias"]
+    assert [n for n, _k, _d in _params(ml.nn.LazyLinear.__init__)] == ["self", "out_features", "bias"]
+    assert [n for n, _k, d in _params(ml.nn.Dropout.__init__)] == ["self", "p", "inplace"]
+    assert dict((n, d) for n, _k, d in _params(ml.nn.Dropout.__init__))["p"] == 0.5
+    assert [n for n, _k, _d in _params(ml.nn.ReLU.__init__)] == ["self", "inplace"]
+    assert [n for n, _k, _d in _params(ml.nn.LazyConv2d.__init__)] == [
+        "self", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode"]
+    linear, relu = ml.nn.Linear(784, 128), ml.nn.ReLU()
+    model = ml.nn.Sequential(linear, relu, input_shape=(784,))
+    record = last_call()
+    assert "value layers" in record and "value input_shape" in record, record
+    assert ml.nn.Sequential is ml.Sequential
+    assert callable(type(model).__len__) and callable(type(model).__getitem__)
 
 
 def test_sequential_convolutions_take_pytorchs_positional_order():
@@ -3369,20 +3391,21 @@ def test_multilabel_binarizer_takes_label_sets_as_one_entry_a_sample():
     assert len(samples) == 3 and "dtype=TEXT" in samples[0] and "texts=a|b" in samples[0], samples
 
 
-def test_sequential_add_with_arguments_is_the_layer_method_and_add_of_a_name_is_the_cores_add():
-    # (old test_sequential_add_with_arguments_is_the_layer_method: add("linear", 8) is the Python method linear(8), the
-    # same call; add("relu") with no arguments is the core's add, its kind sent as given. That the two models then hold
-    # the same layers: member case py_sequential_add_of_a_layer_name_is_that_layer)
+def test_sequential_append_with_arguments_is_the_layer_method_and_append_of_a_name_is_the_cores_append():
+    # (old test_sequential_add_with_arguments_is_the_layer_method: append("linear", 8) is the Python method linear(8),
+    # the same call; append("relu") with no arguments is the core's append, its module sent as given. That the two
+    # models then hold the same layers: member case py_sequential_add_of_a_layer_name_is_that_layer. Lane w640: add(kind)
+    # is PyTorch's append(module), linear's units its out_features)
     added = ml.Sequential()
-    assert added.add("linear", 8) is added
+    assert added.append("linear", 8) is added
     by_add = last_call()
     plain = ml.Sequential()
     assert plain.linear(8) is plain
-    assert last_call() == by_add and "integer=8" in line(by_add, "value units"), by_add
-    assert added.add("relu") is added
-    assert "text=relu" in line(last_call(), "value kind")
+    assert last_call() == by_add and "integer=8" in line(by_add, "value out_features"), by_add
+    assert added.append("relu") is added
+    assert "text=relu" in line(last_call(), "value module")
     with pytest.raises(TypeError, match="no layer method"):
-        added.add("bogus", 8)
+        added.append("bogus", 8)
 
 
 def test_kernel_pca_fit_transform_sends_its_fit_params_as_one_value():
