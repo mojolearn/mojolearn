@@ -1,0 +1,11 @@
+diff --git a/tokenizer/impl/tokenizer_host_shell_impl.mojo b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+--- a/tokenizer/impl/tokenizer_host_shell_impl.mojo
++++ b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+@@ -801,5 +801,6 @@ def tokens_gather_rows_into(
+     """Row b reads `[lo + (base + b*length) % modulus : + width]`."""
+     for b in range(batch):
+-        var start = lo + (base + b * length) % modulus
++        # SABOTAGE w692-token-rows-shifted (lane w692): every batch row starts one token later (start + width stays within hi = lo + modulus + length + 1; host code on every column)
++        var start = lo + (base + b * length) % modulus + 1
+         unsafe_memcpy(dest=dst + b * width, src=src + start, count=width)
+     return batch * width

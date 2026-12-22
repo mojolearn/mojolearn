@@ -880,3 +880,31 @@ The table's rows say which test judges each name. Nothing compiled, generated or
 - The map now (1,177 names, the 14th field): 695 COVERED IN VERIFY, 200 ARMED, NOT JUDGED (194 in the nine remaining units of
   OPEN_WORK C.8 and the shared names, plus the 3 cluster and 3 meta obstacles), 46, 172, 64. meta: 37 COVERED IN VERIFY, 3
   ARMED, NOT JUDGED (the obstacles), 37 LANE BUT NO ARM. References of the 12 new tests are owed (recorded at the release).
+
+**Unit lmtok (lane w692, 2026-12-23, same branch): done, 6 of 7 judged and lm_corpus.prepare (shared with lmbyte) judged,
+1 recorded with its exact obstacle, 0 left.** Nothing compiled, generated or run.
+
+- 0 judged on an existing test: identity.bpe-tokenizer.from-files and the corpus tests digest their ids only; their
+  answers are worked here in new tests on the same vocabularies.
+- 6 new light tests, `src/core/schema/verify_lanes.d/judged_lmtok.json`, every answer an exact integer list (tolerance 0),
+  worked by hand in the product's one BPE rule (tokenizer/impl/bpe.mojo: the lowest-rank adjacent pair merged first; ranks
+  unique, so no tie rule) and the GPT-2 pre-tokens: BpeTokenizer.from_token_bytes (the light vocabulary th 256, he 257:
+  'the theme' -> [256, 101, 32, 256, 101, 109, 101]); BpeTokenizer.from_files (identity.bpe-tokenizer.from-files' encoder.json
+  and vocab.bpe, the one merge h e: [116, 256, 32, 116, 256, 109, 101]); HashingVectorizer (one column, so no hash value
+  matters: the CSR's indptr [0, 1, 1, 2] of 'aa bb', 'c', 'dd ee ff', the token pattern's two-character minimum and the
+  duplicate sum); TokenizedCorpus and TokenBatches over lm_corpus.prepare's state (a one-line corpus of 51 tokens worked
+  pre-token by pre-token; batches(2, 2).ids(0) = [256, 101, 32, 32, 257, 97], batches(1, 4).ids(1) = [97, 114, 256, 32, 97],
+  the gather's lo + (step batch length + b length) % (hi - lo - length - 1)); lm_corpus.tokenizer_for (a TrainedBpeVocabulary
+  with a record of its own identity: the answer is a new BpeTokenizer state, judged by an after call's encode, audit w684a's
+  after-call form). lm_corpus.prepare, the state the two corpus tests make, is judged by them.
+- 1 recorded with its exact obstacle in its row: lm_corpus.require_vocabulary (its one output is the caller's own tokenizer
+  handle, src/core/schema/functions/lm_corpus.json:54; read as a state field it would be freed by the after calls,
+  core/verify_run.mojo `_after_digest`, a double free of the lane's make; its behaviour is the record check, a refusal
+  test's answer).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w692 (unit lmtok)`): coverage-tokenizer-file_merges
+  now names identity.judged.bpe-from-files; three new patches, each `git apply --check --directory=src`: the merge rule
+  inverted at both spellings (tokenizer/impl/bpe.mojo `_merge_append`, tokenizer/gpu/bpe_gpu.mojo `_merge_run`), the hashed
+  row's equal columns no longer summed (text_hash_row), every batch row one token later (tokens_gather_rows_into).
+- The map now: 702 COVERED IN VERIFY, 193 ARMED, NOT JUDGED (186 in the remaining units and shared names, plus the 3 cluster,
+  3 meta and 1 lmtok obstacles), 46, 172, 64. lmtok (with lm_corpus.prepare): 15 COVERED IN VERIFY, 1 ARMED, NOT JUDGED
+  (the obstacle), 4 LANE BUT NO ARM. References of the 6 new tests are owed.
