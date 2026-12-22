@@ -996,3 +996,27 @@ each). The map now (1,177 names, the 14th TAB field of the data rows, by grep of
 ARMED, NOT JUDGED (174 in the six units of OPEN_WORK C.8: stats 52, series 41, nnsession 38, nnlayer 25, nnmodels 16, nnscvi
 1, and the nnlayer / nnsession shared name; plus 3 cluster and 1 lmtok obstacles), 46, 172, 64. References of the 5 new
 tests are owed.
+
+**Units stats, nnlayer, nnsession and series (lane w699b, 2026-12-22, branch lane/w666-judged-answers; read, nothing
+compiled or run).** Unit stats: done, 52 of 52, 0 left (14 by lane w699, 38 here). nnlayer 23 of 25, nnsession 19 of 38,
+series 18 of 41.
+
+- INDEPENDENCE. Every expected value comes from the mathematics by hand, a closed form or the reference's documented
+  result (lifelines, scikit-survival, SciPy, PyKrige, statsmodels, NONMEM, RDKit, PyTorch, PyTorch Geometric, timm,
+  statsforecast), and each test's note says which after the words "Independent answer". The 12 earlier stats tests and the
+  26 meta and language-model tests were worked again without the code; the basis of each is in the `source` text of its
+  file. None only restated our code; two answers are this library's own numbering and say so (path_fingerprint's columns,
+  the token batches' row starts), as does the order of the byte model's registry.
+- PRODUCT DEFECT FOUND AND FIXED: the kriging estimators read the list `variogram_parameters` as [partial sill, range,
+  nugget]; PyKrige reads [full sill, range, nugget] (core.py `_make_variogram_parameter_list`). geostat/geostat_member.mojo
+  `_krige_vparams`; both columns read the same words; the results of a list with a nugget change.
+- Forms: a survival or mixed-model fit is judged by `fit_output` or the construct's data with `expect_attributes`; seeded
+  methods on inputs where no draw can matter, the bound in the note (barrier and American prices at a vanishing
+  volatility, value at risk below the last bit, RandomSurvivalForest with one possible split, BasicBlock on equal images).
+- Three names of nnsession and one of series were judged already by tests newer than the map: SGD, Adam and Lion
+  (`nn_module_params.json`, which had no arm) and signal.istft.
+- Arms: 13 new rows (12 new patches, 1 native patch as a verify arm), every other test on an existing row extended with
+  its name. Each new patch applies with `git apply --check --directory=src`; host and device routes named in each row.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 829 COVERED IN VERIFY, 66 ARMED, NOT JUDGED (series 23,
+  nnsession 19, nnmodels 16, cluster 3, nnlayer 2, ParamGroup 1, nnscvi 1, lmtok 1), 46 COVERED ONLY BY A NATIVE CHECK, 172
+  LANE BUT NO ARM, 64 EXEMPT; 829 + 66 + 46 + 172 + 64 = 1,177. References of the new tests are owed.

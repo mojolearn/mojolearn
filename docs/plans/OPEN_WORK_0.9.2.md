@@ -122,39 +122,30 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged; unit lmcausal DONE, 6 judged and
    2 recorded; its audit-and-fix lane w692a the same day: a NAMED estimator oracle added to the generators, the three
    conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
-   four units: lm_corpus.require_vocabulary, with its exact obstacle) Judged answers for the six remaining units: READY TO
-   START, one lane per unit, each then its own audit-and-fix lane. 174 names are ARMED, NOT JUDGED outside the twelve units done by lanes
-   w666 / w668 / w674 / w681 / w684 / w688 / w692 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
-   field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
-   `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
-   lists, `"verify"` with makes passed by reference, an after call's own `expect` for a state answer), the standard of
-   the dated sections of `FAULT_COVERAGE_MAP_2026-12-21.md` (every answer worked by hand in exact fractions FROM THE
-   PRODUCT'S CODE, tolerances derived, settings the schema admits, one fault arm per answer in the function's own
-   arithmetic, `git apply --check --directory=src`, one row per patch), new tests in
-   `verify_lanes.d/judged_<unit>.json`, arms in a `# ---- lane <id>` block of `tools/identity_lanes/coverage_sabotage.tsv`,
-   the unit's map rows updated. The units and what each will find hard:
-   - stats (52): MCMC samplers (RandomWalkMetropolis, HMC, NUTS, MCMC) are seeded draws: judge a fixed point (a point
-     mass or a posterior whose every step is accepted at the same place) or a draw-free statistic; causal learners
-     (S/T/X/DR, IPW, matching) on two-row-per-arm data whose effects are exact; copulas at closed-form CDF points;
-     kriging and the variogram on 3 to 4 points (exact solves); GEE / MixedLM / MixedGLM / NonlinearMixedEffects and
-     the families at a saturated or balanced design; survival fitters (Kaplan-Meier, Cox, Aalen-Johansen, Fine-Gray,
-     the AFT family, RandomSurvivalForest) on 3 to 4 subjects with hand-countable risk sets; Sobol / Halton's first
-     points exactly; mcrisk, chem fingerprints, ballistic_trajectory, read_nmtran, logistic_inference.
-   - series (41): the Kalman family (Kalman, Extended, Unscented, LinearGauss, BearingsOnly) on scalar models whose
-     gains are rational; ParticleFilter is seeded (a one-particle or degenerate-noise fixture); ARIMA-type fits
-     (AutoARIMA, VAR, GARCH, ExponentialSmoothing, Croston x3, STL, Prophet, Pelt) where the optimum is closed form;
-     the spherical harmonic transforms by a round trip; signal filters (cheby1 / cheby2 coefficients at a known order,
-     sosfiltfilt, istft, spectrogram, online_changepoint_detection); the neuralops graph convolutions and their
-     backward by a 2-node graph with exact sums; medimg registration by an identity or one-voxel shift.
-   - nnsession (38, plus ParamGroup shared with nnlayer): every optimizer and schedule (Adam, AdamW, SGD, RMSprop,
-     LAMB, Lion, Adagrad, Adafactor, NAdam, Adamax; StepLR, ExponentialLR, OneCycleLR, Warmup*, ConstantLR and their
-     from_config) after ONE step on a one-weight model, worked in closed form; seeded neural training needs fixed-point
-     or closed-form fixtures (a zero gradient, a quadratic loss); the Mamba / Transformer blocks, states and decode
-     sessions on a tiny width with weights set to identity or zero; gradcheck and rms_norm_backward exact.
-   - nnlayer (25, plus ParamGroup): each layer's forward on weights set by hand (Conv, ConvTranspose, the pools, the
-     norms, Embedding, Upsample, Dropout2d in eval, GCNConv / SAGEConv on 2 nodes, BasicBlock / UNet / MoEBlock /
-     AFNO2D / Sequential / LanguageModel with identity or zero weights): exact sums and means.
-   - nnmodels (16): the MLP / RNN / GRU / LSTM classifiers and regressors are seeded training: zero-iteration,
+   four units: lm_corpus.require_vocabulary, with its exact obstacle; lane w699b, 2026-12-22: unit stats DONE, 52 of 52,
+   and of the others nnlayer 23 of 25, nnsession 19 of 38, series 18 of 41) Judged answers for the remaining names: READY
+   TO START, one lane per unit, each then its own audit-and-fix lane. 66 names are ARMED, NOT JUDGED (counted from
+   `fault_coverage_map_2026-12-21.tsv`, the status field: series 23, nnsession 19, nnmodels 16, nnlayer 2, ParamGroup, nnscvi
+   1, and the recorded obstacles cluster 3 and lmtok 1). Each lane follows the model files
+   `src/core/schema/verify_lanes.d/judged_stats.json` (estimator tests: `expect`, `fit_output` with `expect_attributes`),
+   `judged_nnlayer.json` (weights given by set_weights or a named load_state_dict), `judged_nnsession.json` (an optimizer
+   over a model) and `judged_series.json` (function tests), new tests in `verify_lanes.d/judged_<unit>.json`, arms in a
+   `# ---- lane <id>` block of `tools/identity_lanes/coverage_sabotage.tsv`, one row per patch, `git apply --check
+   --directory=src`, the unit's map rows updated. THE STANDARD (Andrew, 2026-12-22; replaces "from the product's code"): every
+   expected value is INDEPENDENT of this library: the mathematics by hand, a closed form, an exact method, or the pinned
+   reference library's documented result, and the test's note says which; a disagreement is a product defect to fix. The
+   names left and what each will find hard:
+   - series (23): the Kalman family (KalmanFilter, ExtendedKalmanFilter, UnscentedKalmanFilter, LinearGauss, BearingsOnly)
+     on scalar models whose gains are rational; ParticleFilter is seeded (a one-particle or degenerate-noise fixture);
+     AutoARIMA, VAR, GARCH, ExponentialSmoothing, STL, ProphetForecaster, Pelt, where the optimum is closed form;
+     WaveletPacket by the Haar filter; the four spherical harmonic transforms on a constant field; image.rescale,
+     medimg.binary_closing, register_affine and demons_registration by an identity; digest.
+   - nnsession (19, plus ParamGroup shared with nnlayer): the Mamba 1 to 3 and Transformer blocks, states and decode
+     sessions on a tiny width with weights set to identity or zero; Generator; UserModel, UserObjective, UserStateSpace;
+     BatchSource; ops.gradcheck; training.rms_norm_backward (with eps 3 on (1, 1) every word is exact; its arms are one-ulp
+     gates, so it needs one arm that moves the answer).
+   - nnlayer (2): UNet and LanguageModel (zero weights: the logits 0, the loss the log of the class count).
+   - nnmodels (16): the MLP / RNN / GRU / LSTM / CNN classifiers and regressors are seeded training: zero-iteration,
      constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
      on series whose fits are closed form.
    - (lane w692 and its audit w692a, 2026-12-23: units meta (15 of 15), lmcausal (8 of 8) and lmbyte (4 of 4) DONE; lmtok
