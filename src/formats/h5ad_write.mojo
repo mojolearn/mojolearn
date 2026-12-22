@@ -368,6 +368,11 @@ struct H5adWriter(Movable):
         if e >= 0 and self.elements[e].part("") >= 0:
             # an array element: one dataset (its view copied: a few words, never its bytes)
             var value = self.elements[e].parts[self.elements[e].part("")].copy()
+            var element_kind = self.elements[e].kind.copy()
+            if (element_kind == "string" or element_kind == "numeric-scalar") and value.count == 1:
+                # a scalar element read back as a one-value array (the reader's TEXT field is rank 1): a scalar again
+                value.scalar = True
+                value.dims = List[Int]()
             return self.dataset(value, List[H5WAttr](), -1)
         var names = List[String]()
         var addresses = List[Int]()
@@ -377,8 +382,8 @@ struct H5adWriter(Movable):
             kind = String("anndata")
         elif e >= 0:
             kind = self.elements[e].kind.copy()
-            if kind == "dict" and self.nodes[n].path == "raw":
-                kind = String("raw")
+        if kind == "dict" and self.nodes[n].path == "raw":
+            kind = String("raw")  # AnnData's raw group (read back as a dict, named or not)
         attrs.append(h5w_attr_text(String("encoding-type"), kind.copy()))
         var version = String("0.2.0") if (kind == "dataframe" or kind == "categorical") else String("0.1.0")
         attrs.append(h5w_attr_text(String("encoding-version"), version^))
