@@ -1967,7 +1967,14 @@ def cross_language_jl(plans):
         "form2(a::AbstractVector) = reshape(a, length(a), 1)",
         "form2(a::Number) = reshape([a], 1, 1)",
         "form2(a) = error(\"the answer is a $(typeof(a)) (the test digests rank 2 at most)\")",
+        "const WORDS = Dict{DataType,String}(Float32 => \"F32\", Float64 => \"F64\", Int32 => \"I32\", Int64 => \"I64\")",
         "line(name, part, text) = println(\"XLANG\\t\", name, \"\\t\", part, \"\\t\", text)",
+        "# the digest of the matrix this program holds, with its dtype and rows x cols (the verdict compares them)",
+        "function answer_line(name, part, answer)",
+        "    a = form2(answer)",
+        "    line(name, part, string(as_text(ML.digest(a)), \"\\t\", get(WORDS, eltype(a), string(eltype(a))), \"\\t\",",
+        "                            size(a, 1), \"x\", size(a, 2)))",
+        "end",
         "refused(name, part, e) = line(name, part, \"REFUSED\\t\" * join(split(sprint(showerror, e)), \" \"))", "",
         "const RUN = Ref(0)", "",
         "# an estimator case: made with its values, fitted, its fitted digest, then its method's answer digested",
@@ -1977,10 +1984,10 @@ def cross_language_jl(plans):
         "        if fit", "            y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)",
         "            line(name, \"state\", ML.fitted_digest(m))", "        end",
         "        if method !== nothing", "            part = method[1]",
-        "            line(name, part, as_text(ML.digest(form2(method[2](m, X)))))", "        end",
+        "            answer_line(name, part, method[2](m, X))", "        end",
         "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
         "function function_case(name, output, call)", "    RUN[] += 1",
-        "    try", "        line(name, output, as_text(ML.digest(form2(call()))))", "    catch e",
+        "    try", "        answer_line(name, output, call())", "    catch e",
         "        refused(name, output, e)", "    end", "end", "",
         "function main()",
         "    println(\"INSTALL_CHECK library \", ML._LIB_DIR[])",
@@ -1989,8 +1996,10 @@ def cross_language_jl(plans):
         out.append("    # %s" % c["case"])
         if c["kind"] == "estimator":
             e = offered.get(c["estimator"])
-            if e is None:
-                cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s" % c["estimator"]))
+            if e is None or not e.get("julia_name"):
+                # (audit w620a) julia_offered keeps a named constructor's entry with julia_name None (its class is made
+                # by `ctor(::Type{C}; ...)`): not a type of its own to call, so a gap, never `ML.None(...)`
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s type" % c["estimator"]))
                 continue
             rows, cols, xdata = c["x"]
             kws = ", ".join("%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"])
