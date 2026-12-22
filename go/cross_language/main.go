@@ -317,7 +317,7 @@ func main() {
 	// state_h5ad_round_trip
 	{
 		run++
-		parts := []string{"X", "obsm.X_pca", "layers.counts", "var.gene_name"}
+		parts := []string{"X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"}
 		back, err := func() (*mojolearn.SingleCellData, error) {
 			if dirErr != nil {
 				return nil, dirErr
@@ -339,6 +339,9 @@ func main() {
 				return nil, err
 			}
 			if err := d.Set(mojolearn.Labels{"a", "bb", "", "ccc", "dddd", "eeeee"}, nil, nil, nil, nil, nil, nil, "var", "gene_name"); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mojolearn.Labels{"only"}, nil, nil, nil, nil, nil, nil, "obs", "label"); err != nil {
 				return nil, err
 			}
 			if _, err := mojolearn.AdaptersSingleCellRun(mojolearn.AdaptersSingleCellRunFunction("pp.normalize_total"), mojolearn.AdaptersSingleCellRunArguments("{\"target_sum\": 12.0, \"layer\": \"counts\"}"), mojolearn.AdaptersSingleCellRunContainer(d)); err != nil {
@@ -383,6 +386,15 @@ func main() {
 				refused("state_h5ad_round_trip", "var.gene_name", fmt.Errorf("get answered a %T, not a list of str", o.Array))
 			} else {
 				digestTexts("state_h5ad_round_trip", "var.gene_name", []string(l))
+			}
+			if r, err := back.Get("obs", mojolearn.Keyword("key", mojolearn.Str("label"))); err != nil {
+				refused("state_h5ad_round_trip", "obs.label", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "obs.label", fmt.Errorf("get answered no data array"))
+			} else if l, ok := o.Array.(mojolearn.Labels); !ok {
+				refused("state_h5ad_round_trip", "obs.label", fmt.Errorf("get answered a %T, not a list of str", o.Array))
+			} else {
+				digestTexts("state_h5ad_round_trip", "obs.label", []string(l))
 			}
 			back.Release()
 		}

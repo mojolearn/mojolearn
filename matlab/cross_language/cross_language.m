@@ -851,6 +851,7 @@ try
         d.set_('slot', 'obsm', 'key', 'X_pca', 'data', reshape(double([0.5 -1.5]), 2, 1).');
         d.set_('slot', 'layers', 'key', 'counts', 'data', reshape(single([1.0 0.0 2.0 0.0 3.0 0.0]), 6, 1).');
         d.set_('slot', 'var', 'key', 'gene_name', 'data', {'a', 'bb', '', 'ccc', 'dddd', 'eeeee'});
+        d.set_('slot', 'obs', 'key', 'label', 'data', {'only'});
         mojolearn.adapters.single_cell.run('function', 'pp.normalize_total', 'arguments', '{"target_sum": 12.0, "layer": "counts"}', 'container', d);
         path = fullfile(dir, 'xlang_round_trip.h5ad');
         mojolearn.adapters.h5ad.write_h5ad('filepath', path, 'adata', d);
@@ -860,6 +861,7 @@ try
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'obsm.X_pca', regexprep(err.message, '\s+', ' '));
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'layers.counts', regexprep(err.message, '\s+', ' '));
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'var.gene_name', regexprep(err.message, '\s+', ' '));
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'obs.label', regexprep(err.message, '\s+', ' '));
     end
     if exist(dir, 'dir')
         rmdir(dir, 's');
@@ -916,6 +918,19 @@ try
             fprintf('XLANG\t%s\t%s\t%s\tTEXT\t%dx1\n', 'state_h5ad_round_trip', part, reshape(char(t), 1, []), numel(A));
         catch err
             fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'var.gene_name', regexprep(err.message, '\s+', ' '));
+        end
+        part = 'obs.label';
+        try
+            outs = cell(1, 2);
+            [outs{:}] = back.get_('slot', 'obs', 'key', 'label');
+            A = outs{2};
+            t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+            if isa(t, 'uint8')
+                t = char(t(t ~= 0));
+            end
+            fprintf('XLANG\t%s\t%s\t%s\tTEXT\t%dx1\n', 'state_h5ad_round_trip', part, reshape(char(t), 1, []), numel(A));
+        catch err
+            fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'obs.label', regexprep(err.message, '\s+', ' '));
         end
     end
     % state_import_model

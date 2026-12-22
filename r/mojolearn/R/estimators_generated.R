@@ -521,16 +521,16 @@
 # LEFT: RegressOut.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: HighlyVariableGenes.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: LabelBinarizer.inverse_transform: Python's positional keywords (threshold) are given by name in R
-# LEFT: RandomStream.random: Python's positional keywords (size) are given by name in R
+# LEFT: RandomStream.random: Python's positional keywords (size, dtype, out) are given by name in R
 # LEFT: RandomStream.uniform: Python's positional keywords (low, high, size) are given by name in R
 # LEFT: RandomStream.normal: Python's positional keywords (loc, scale, size) are given by name in R
-# LEFT: RandomStream.standard_normal: Python's positional keywords (size) are given by name in R
+# LEFT: RandomStream.standard_normal: Python's positional keywords (size, dtype, out) are given by name in R
 # LEFT: RandomStream.exponential: Python's positional keywords (scale, size) are given by name in R
-# LEFT: RandomStream.standard_exponential: Python's positional keywords (size) are given by name in R
+# LEFT: RandomStream.standard_exponential: Python's positional keywords (size, dtype, method, out) are given by name in R
 # LEFT: RandomStream.gamma: Python's positional keywords (shape, scale, size) are given by name in R
-# LEFT: RandomStream.standard_gamma: Python's positional keywords (shape, size) are given by name in R
+# LEFT: RandomStream.standard_gamma: Python's positional keywords (shape, size, dtype, out) are given by name in R
 # LEFT: RandomStream.integers: Python's positional keywords (low, high, size, dtype, endpoint) are given by name in R
-# LEFT: RandomStream.permutation: Python's positional keywords (x) are given by name in R
+# LEFT: RandomStream.permutation: Python's positional keywords (x, axis) are given by name in R
 # LEFT: RandomStream.load_state_dict: Python's positional keywords (state) are given by name in R
 # LEFT: RandomStream.beta: Python's positional keywords (a, b, size) are given by name in R
 # LEFT: RandomStream.binomial: Python's positional keywords (n, p, size) are given by name in R
@@ -752,7 +752,7 @@
 # LEFT: SingleCellData.keys: Python's positional keywords (slot) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "774874163657420170"
+.ml_schema_hash <- "56440908588263637"
 .ml_abi_version <- 16L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -4040,19 +4040,19 @@ scrublet <- function(..., sim_doublet_ratio = 2.0, n_neighbors = NULL, expected_
   .ml_model("Scrublet", c(list(sim_doublet_ratio = sim_doublet_ratio, n_neighbors = n_neighbors, expected_doublet_rate = expected_doublet_rate, stdev_doublet_rate = stdev_doublet_rate, n_prin_comps = n_prin_comps, gene_mask = gene_mask, log_transform = log_transform, threshold = threshold, random_state = random_state, device = device)[c(!missing(sim_doublet_ratio), !missing(n_neighbors), !missing(expected_doublet_rate), !missing(stdev_doublet_rate), !missing(n_prin_comps), !missing(gene_mask), !missing(log_transform), !missing(threshold), !missing(random_state), !missing(device))], .ml_extra("scrublet", 0L, ...)))
 }
 
-# random_stream: A seeded counter-based random stream with NumPy Generator methods. (man/random_stream.Rd)
-random_stream <- function(seed = 0, stream = 0, ..., device = NULL) {
+# random_stream: A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's. (man/random_stream.Rd)
+random_stream <- function(seed = NULL, stream = 0, ..., device = NULL) {
   .ml_model("RandomStream", c(list(seed = seed, stream = stream, device = device)[c(!missing(seed), !missing(stream), !missing(device))], .ml_extra("random_stream", 2L, ...)))
 }
 
-# sobol: Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. (man/sobol.Rd)
-sobol <- function(d, ..., scramble = TRUE, bits = NULL, optimization = NULL, seed = NULL, device = NULL) {
-  .ml_model("Sobol", c(list(d = d, scramble = scramble, bits = bits, optimization = optimization, seed = seed, device = device)[c(!missing(d), !missing(scramble), !missing(bits), !missing(optimization), !missing(seed), !missing(device))], .ml_extra("sobol", 1L, ...)))
+# sobol: Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value. (man/sobol.Rd)
+sobol <- function(d, ..., scramble = TRUE, bits = NULL, rng = NULL, optimization = NULL, seed = NULL, device = NULL) {
+  .ml_model("Sobol", c(list(d = d, scramble = scramble, bits = bits, rng = rng, optimization = optimization, seed = seed, device = device)[c(!missing(d), !missing(scramble), !missing(bits), !missing(rng), !missing(optimization), !missing(seed), !missing(device))], .ml_extra("sobol", 1L, ...)))
 }
 
-# halton: Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. (man/halton.Rd)
-halton <- function(d, ..., scramble = TRUE, optimization = NULL, seed = NULL, device = NULL) {
-  .ml_model("Halton", c(list(d = d, scramble = scramble, optimization = optimization, seed = seed, device = device)[c(!missing(d), !missing(scramble), !missing(optimization), !missing(seed), !missing(device))], .ml_extra("halton", 1L, ...)))
+# halton: Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value. (man/halton.Rd)
+halton <- function(d, ..., scramble = TRUE, optimization = NULL, rng = NULL, seed = NULL, device = NULL) {
+  .ml_model("Halton", c(list(d = d, scramble = scramble, optimization = optimization, rng = rng, seed = seed, device = device)[c(!missing(d), !missing(scramble), !missing(optimization), !missing(rng), !missing(seed), !missing(device))], .ml_extra("halton", 1L, ...)))
 }
 
 # ransac_regressor: RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit. (man/ransac_regressor.Rd)
@@ -10045,7 +10045,7 @@ numeric_profile_measured <- function(profile, vendor = NULL, ...) .ml_function_c
 # The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 digest <- function(value, ...) {
   if ((is.double(value) || is.integer(value)) && (length(value) != 1L || !is.null(dim(value)))) return(.ml_function_call("digest", list(value = value), list(), list(...)))
-  if (is.character(value) && is.null(dim(value)) && length(value) != 1L && !anyNA(value)) return(.ml_function_call("digest", list(value = value), list(), list(...)))
+  if (is.character(value) && length(dim(value)) <= 1L && (length(value) != 1L || !is.null(dim(value))) && !anyNA(value)) return(.ml_function_call("digest", list(value = value), list(), list(...)))
   tree_ <- .ml_digest_tree(value)
   .ml_function_call("digest", list(items = tree_$items), list(structure = tree_), list(...))
 }

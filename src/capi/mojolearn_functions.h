@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 723
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 774874163657420170LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 56440908588263637LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7511,7 +7511,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   value  window               union                  construct default null
  *   value  Nx                   number                 construct default null
- *   value  fftbins              truthy                 construct default true
+ *   value  fftbins              number                 construct default true
  *   value  device               device                 construct default null
  *   output out                  data   F64 [...]
  */
