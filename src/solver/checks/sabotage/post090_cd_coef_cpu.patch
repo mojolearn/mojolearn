@@ -1,12 +1,12 @@
 diff --git a/solver/mojolearn_solver_host_impl.mojo b/solver/mojolearn_solver_host_impl.mojo
 --- a/solver/mojolearn_solver_host_impl.mojo
 +++ b/solver/mojolearn_solver_host_impl.mojo
-@@ -207,7 +207,7 @@
+@@ -134,7 +134,7 @@
      if len(out.coef) != n_cols:
          raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
      for j in range(n_cols):
 -        cp[j] = out.coef[j]
 +        cp[j] = out.coef[j] + Float32(1.0)
      ip[0] = out.intercept
-     n_iter = out.n_iter
-     return n_iter
+     # (lane w695) info[1]: scikit-learn's dual_gap_, the last duality gap over the rows, as the device column writes it
+     # (solver/estimator.mojo `cd_fit_host`: float32 of gap / n_rows; lane w520-s1a, every caller sends two info words).
