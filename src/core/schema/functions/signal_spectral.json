@@ -51,7 +51,7 @@
     },
     {
       "name": "lombscargle",
-      "doc": "The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).",
+      "doc": "The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).",
       "signature": ["x", "y", "freqs", "precenter", "normalize", "*", "weights", "floating_mean", "frequency_unit", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
@@ -95,8 +95,8 @@
       "outputs": [
         {"name": "pgram", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 4}, "capacity": {"int": 6},
          "when": {"int": 3, "not": 2}, "doc": "The periodogram at each frequency."},
-        {"name": "amplitude", "kind": "array", "dtype": "F64", "shape": "[f]", "bound": "f * 2", "pack": {"address": 4}, "capacity": {"int": 6},
-         "when": {"int": 3, "equals": 2}, "doc": "normalize='amplitude': the complex amplitude, (real, imaginary) interleaved, two values per frequency."}
+        {"name": "amplitude", "kind": "array", "dtype": "C128", "shape": "[f]", "pack": {"address": 4}, "capacity": {"int": 6},
+         "when": {"int": 3, "equals": 2}, "doc": "normalize='amplitude': the complex amplitude and phase, complex128, one value per frequency (as SciPy)."}
       ],
       "fixed": [{"int": 7, "value": 0}],
       "conformance": {"refusal": {"param": "frequency_unit", "kind": "str", "value": "hertz", "text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got 'hertz'"}}
