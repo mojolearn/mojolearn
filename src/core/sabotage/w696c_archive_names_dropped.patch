@@ -1,0 +1,13 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -2126,7 +2126,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int
+         # version 4: the fit's y rank and feature names (after `forget_fit`, which clears them; a state blob's envelope
+         # sets the same words after this)
+         made.record.y_matrix = y_matrix
+-        made.record.feature_names = feature_names^
++        # SABOTAGE w696c-archive-names-dropped: a loaded model forgets its feature names (every column)
++        made.record.feature_names = List[String]()
+         made.record.feature_names_mode = names_mode
+     except error:
+         _free_made(made)

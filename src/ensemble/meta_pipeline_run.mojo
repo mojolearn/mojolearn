@@ -62,6 +62,8 @@ from core.member_abi import (
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_convert import member_convert
+from core.member_families import MEMBER_FAMILY_PREP
+from core.prep_kinds import PREP_KIND_SC_POINTWISE
 from core.member_notices import member_notices_take, member_notice_add, MEMBER_NOTICE_HOST_STEP
 from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
@@ -361,8 +363,8 @@ def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberM
     written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
     the next estimator's C admission rounds it. `mask` is the step's kind-exact mask."""
     var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
-    # (lane w696b: a step that kept no column says MEMBER_COLS_ZERO_WIDTH = -2; its block is n x 0, which the next step
-    # refuses in scikit-learn's words)
+    # (lane w696b: a step that kept no column says MEMBER_COLS_ZERO_WIDTH = -2; its block is n x 0, which the carrier
+    # refuses for the next step in scikit-learn's words, `_no_column`)
     var k = max(member_outputs_of(plan, asked, operation), 0)
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var n = x.rows
@@ -386,6 +388,21 @@ def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberM
     var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     blocks.append(block^)  # the List's words do not move with it
     return view
+
+
+def _no_column(block: MemberMatrix, reader: MemberPlan) raises:
+    """scikit-learn's refusal of a block of NO column by the step that reads it (check_array, utils/validation.py:
+    ensure_min_features=1): a step before kept none (a feature selector, a MissingIndicator), and the member of the next
+    one is never handed an n x 0 X (lane w696c: nothing refused it, whatever that member did with no column). A
+    FunctionTransformer checks nothing (validate=False, preprocessing/_function_transformer.py) and reads it, as the
+    count-data transforms of its member kind do. Two compares per step hand-over, outside every row loop."""
+    if block.cols != 0 or block.rows <= 0:
+        return
+    if (reader.family == MEMBER_FAMILY_PREP and len(reader.params) > 0
+            and reader.params[0] == Float64(PREP_KIND_SC_POINTWISE)):
+        return
+    raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(block.rows) + ", 0)) while a minimum of 1 "
+                + "is required.")
 
 
 def _next_step(words: List[Float64], s: Int) -> Int:
@@ -498,6 +515,7 @@ def pipe_fit(plans: List[MemberPlan], masks: List[Int], words: List[Float64], mu
             var to_device = device and member_device_x(masks[v], MEMBER_OP_FIT) and (
                 _next_step(words, s) == last or member_device_x(masks[v], MEMBER_OP_TRANSFORM))
             cur = _through(plan, fit.state, masks[u], MEMBER_OP_TRANSFORM, cur, to_device, out.blocks, slots)
+            _no_column(cur, plans[v])
         if last < 0 and call.fit_output == MEMBER_OP_TRANSFORM:
             pipe_x_into(call.x, call.dst)
             call.out_cols = call.x.cols
@@ -677,6 +695,10 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
     var own_log = False  # the final step answered its own predict_log_proba (lane w695b): no log is taken below
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call.flags & MEMBER_FAMILY_QUERY) != 0
                      and call.block == PIPE_QUERY_LOG_PROBA)
+    # the final step's class has its own predict_log_proba: its block is a host block, which that method reads (lane
+    # w702a: a chain of GPU steps took the log of predict_proba instead, -inf where the CPU column's answer is finite).
+    # Two compares per predict_log_proba call
+    var own_ask = log_proba and plans[u].log_proba_op >= 0 and plans[u].log_proba_query >= 0
     try:
         for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var w = pipe_plan_at(words, s)
@@ -684,9 +706,11 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
                 continue
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var t = _next_step(words, s)
-            var to_device = device and member_device_x(masks[pipe_plan_at(words, t)],
-                                                       MEMBER_OP_TRANSFORM if t < last else final_op)
+            var to_device = (device and not (own_ask and t == last)
+                             and member_device_x(masks[pipe_plan_at(words, t)],
+                                                 MEMBER_OP_TRANSFORM if t < last else final_op))
             cur = _through(plans[w], states[w], masks[w], MEMBER_OP_TRANSFORM, cur, to_device, blocks, slots)
+            _no_column(cur, plans[pipe_plan_at(words, t)])
         ref plan = plans[u]
         if final_op != operation:
             call.value = meta_score_composed(plan, states[u], cur, classifier, classes, call, "a Pipeline")
@@ -696,9 +720,9 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
             inner.y = call.y
             inner.weights = call.weights
             inner.dst = call.dst
-            # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on
-            # host blocks (a device hand-off was planned for PREDICT_PROBA's reading of X)
-            own_log = log_proba and not device and meta_log_proba_own(plan, inner, call.flags)
+            # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
+            # host block planned above, on every column
+            own_log = own_ask and meta_log_proba_own(plan, inner, call.flags)
             if not own_log:
                 inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
                 member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
@@ -792,6 +816,11 @@ def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: M
         var u = pipe_plan_at(words, s)
         if u >= 0:
             width = member_outputs(plans[u], MEMBER_OP_TRANSFORM, width, 1)
+            if width <= 0:
+                # (lane w696c: a step that keeps no column, SelectKBest(k=0): the zero-width word went into the next
+                # step's sizing as its feature count. The fit refuses the n x 0 block or fits it (`_no_column`); its
+                # answer's width is read then: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
+                raise Error("NotFittedError: this " + name + " member's output width is known after its fit")
     if target_step < 0:
         call.out_cols = width
         call.out_dtype = MEMBER_F32

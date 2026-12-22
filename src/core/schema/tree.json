@@ -255,7 +255,7 @@
           "stage": "fit_xy",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'.",
           "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv): fit option word 0 (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA), read once per fit; `_ccp_prune` prunes every exported tree after the fit (scikit-learn's _cost_complexity_prune), before any read of the model; a default fit packs 0.0 and runs nothing new"
         },
         {
@@ -804,7 +804,7 @@
           "stage": "fit_xy",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'.",
           "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv): fit option word 0 (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA), read once per fit; `_ccp_prune` prunes every exported tree after the fit (scikit-learn's _cost_complexity_prune), before any read of the model; a default fit packs 0.0 and runs nothing new"
         },
         {

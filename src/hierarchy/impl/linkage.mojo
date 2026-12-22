@@ -65,9 +65,8 @@ def single_linkage(
     mst_tpb: Int = 256,
     extract_tpb: Int = EXTRACT_TPB,
     sabotage: Int32 = LINK_SAB_NONE,
-    edges_too: Bool = False,
 ) raises -> SingleLinkageOutput:
-    """`linkage.cu:16-42`. `edges_too`: `cuvs_single_linkage`'s (children then holds (n_rows - 1) x 4 words)."""
+    """`linkage.cu:16-42`."""
     if len(children) < (n_rows - 1) * 2:
         raise Error(
             "hierarchy.single_linkage: children holds " + String(len(children))
@@ -82,5 +81,5 @@ def single_linkage(
     return cuvs_single_linkage(
         ctx, x, n_rows, n_cols, metric, children, labels,
         c if use_knn else 0, n_clusters, linkage,
-        tile_tpb, mst_tpb, extract_tpb, sabotage, edges_too,
+        tile_tpb, mst_tpb, extract_tpb, sabotage,
     )

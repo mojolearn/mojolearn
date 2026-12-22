@@ -1822,11 +1822,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols, ccp_alpha)
     if ccp_alpha > 0.0:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
-        # moments, over one output (`_ccp_prune_tree`), and for a regressor the squared error's sums only
+        # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
+        # error's sums only
         var crit = _fitted_criterion(slot)
-        if call[].y.cols != 1:
-            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served for a "
-                + "fit on one output (the pruning reads one output's impurity)")
         if not slot[].classifier and crit != 2:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
                 + "criterion='squared_error' (the fit keeps no per-node sums of log y for this criterion's impurity)")
@@ -2114,7 +2112,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # scikit-learn's come from the pruned tree_, so a fit-time vector of the unpruned trees is dropped
     var pruned = False
     if ccp_alpha > 0.0:
-        pruned = _ccp_prune(slot, ccp_alpha, estimator)  # (lane w665) a warm fit's new trees only, as scikit-learn's
+        # (lane w665) a warm fit's new trees only, as scikit-learn's
+        if targets > 1 or slot[].mo.multi():
+            pruned = _ccp_prune[True](slot, ccp_alpha, estimator)  # (lane w702a) a fit on several outputs
+        else:
+            pruned = _ccp_prune[False](slot, ccp_alpha, estimator)
     if kept_trees > 0:
         # (lane w665) THE WARM START: the kept trees in front of the new ones (`_join_trees`), before the out-of-bag
         # pass (over every tree, below); the importances over every tree (audit w665a: the new trees' gains folded onto
@@ -2444,9 +2446,10 @@ def _node_impurity_targets(i: Int, nodes: Int, targets: Int, w: _F64P, sy: _F64P
     return total / Float64(targets)
 
 
-def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
-                    alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
-                    parent: _I32P, n_leaves: _I64P, keep: _I32P) -> Int:
+def _ccp_prune_tree[MULTI: Bool](
+        left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
+        alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
+        parent: _I32P, n_leaves: _I64P, keep: _I32P, stride: Int) -> Int:
     """scikit-learn's minimal cost-complexity pruning of one grown tree (sklearn/tree/_tree.pyx 1.9.1
     `_cost_complexity_prune` with `_AlphaPruner`): R(t) = weighted_n_node_samples[t] * impurity[t] /
     weighted_n_node_samples[root]; each branch's leaf count and summed leaf cost; then, while the root is a split,
@@ -2457,11 +2460,26 @@ def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: I
     when a regression leaf of nonzero value holds no label sum (an export without node moments: audit w643a).
     One tree's words only, so the trees run in parallel (`_ccp_prune`). The sums run leaves first in this
     layout's node order (children after their parent, siblings adjacent), so they are this library's words on
-    every column, not scikit-learn's bit for bit; the pruned tree is the same."""
+    every column, not scikit-learn's bit for bit; the pruned tree is the same.
+    MULTI (lane w702a; a compile-time variant, so a fit on one output runs the statements it ran): a fit on several
+    outputs, whose impurity is the mean of the outputs' as tree_'s is. A classifier's `k` words a node are its outputs'
+    `stride` classes each (`_node_impurity_outputs`); a regressor's `k` is its targets, `sy` / `syy` k planes of
+    `nodes` words (`_fold_target_moments`, `_node_impurity_targets`) and `stride` unread."""
     if nodes < 1:
         return 0
-    _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
-    if not classifier:
+    var by_target = False
+    comptime if MULTI:
+        by_target = not classifier
+    if by_target:
+        _fold_target_moments(left, moments, nodes, k, w, sy, syy)
+        for i in range(nodes):  # small-loop(the tree's leaves: every target's label sum held, as below)
+            for o in range(k if Int(left[i]) == -1 and w[i] > 0.0 else 0):  # small-loop(the targets)
+                if (sy[o * nodes + i] == 0.0 and syy[o * nodes + i] == 0.0
+                        and leaves[i * k + o] != Float32(0.0)):
+                    return -2
+    else:
+        _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
+    if not classifier and not by_target:
         # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
         # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
         for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
@@ -2475,7 +2493,14 @@ def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: I
         if l != -1:
             parent[l] = Int32(i)
             parent[l + 1] = Int32(i)
-        var imp = _node_impurity(i, k, classifier, crit, w, sy, syy, cw)
+        var imp: Float64
+        comptime if MULTI:
+            if by_target:
+                imp = _node_impurity_targets(i, nodes, k, w, sy, syy, cw)
+            else:
+                imp = _node_impurity_outputs(i, k // stride, stride, crit, w, cw)
+        else:
+            imp = _node_impurity(i, k, classifier, crit, w, sy, syy, cw)
         if imp != imp:
             return -1
         var r = 0.0
@@ -2524,7 +2549,7 @@ def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: I
     return kept
 
 
-def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
+def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
     """`ccp_alpha` > 0 (lane w643b, class A of docs/plans/refused_params_2026-12-23.tsv): every exported tree pruned by
     minimal cost-complexity pruning (`_ccp_prune_tree`, scikit-learn's _prune_tree after each tree's growth), right
     after the fit's export and before anything reads the model, so predict, predict_proba, apply, decision_path,
@@ -2536,17 +2561,30 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
     splits of one task a tree); the one serial loop is the driver loop over the trees for the new offsets. Host code
     on every column (the exported arrays are the host's; the GPU library's predict snapshot is built from them at the
     first predict), so every column writes the same words. Runs only for a fit that asked: a default fit never calls
-    it. Returns whether a node was removed."""
+    it. Returns whether a node was removed. MULTI (lane w702a): a fit on several outputs (`_ccp_prune_tree`); its
+    collapsed split holds every target's mean and moments, a classifier's every output's class fractions."""
     var trees = slot[].trees
     var total = len(slot[].colid)
-    if trees < 1 or total < 1 or len(slot[].offsets) != trees + 1 or len(slot[].moments) < total * FOREST_NODE_MOMENTS:
-        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
     var classifier = slot[].classifier
     var k = slot[].outputs if classifier else 1
+    var width = FOREST_NODE_MOMENTS  # the moment words a node
+    var planes = 1  # the label sums (and second moments) a node: a multi-output regressor's one a target
+    var stride = 0  # a multi-output classifier's classes an output
+    comptime if MULTI:
+        if classifier:
+            stride = slot[].mo.stride
+            if stride < 1 or k != slot[].mo.planes():
+                raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no class planes to prune")
+        else:
+            k = slot[].outputs
+            planes = k
+            width = forest_moment_words(k)
+    if trees < 1 or total < 1 or len(slot[].offsets) != trees + 1 or len(slot[].moments) < total * width:
+        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
     var crit = _fitted_criterion(slot)
     var w = List[Float64](length=total, fill=0.0)
-    var sy = List[Float64](length=total, fill=0.0)
-    var syy = List[Float64](length=total, fill=0.0)
+    var sy = List[Float64](length=total * planes, fill=0.0)
+    var syy = List[Float64](length=total * planes, fill=0.0)
     var cw = List[Float64](length=total * k if classifier else 1, fill=0.0)
     var r_node = List[Float64](length=total, fill=0.0)
     var r_branch = List[Float64](length=total, fill=0.0)
@@ -2572,12 +2610,12 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
 
     def prune_task(t: Int) {imm off_p, imm left_p, imm mom_p, imm leaf_p, imm w_p, imm sy_p, imm syy_p, imm cw_p,
                             imm rn_p, imm rb_p, imm par_p, imm nl_p, imm keep_p, imm kept_p, imm k, imm ck,
-                            imm classifier, imm crit, imm alpha}:
+                            imm classifier, imm crit, imm alpha, imm width, imm planes, imm stride}:
         var base = Int(off_p[t])
         var n = Int(off_p[t + 1]) - base
-        kept_p[t] = Int64(_ccp_prune_tree(left_p + base, mom_p + base * FOREST_NODE_MOMENTS, leaf_p + base * k, n, k,
-            classifier, crit, alpha, w_p + base, sy_p + base, syy_p + base, cw_p + base * ck, rn_p + base,
-            rb_p + base, par_p + base, nl_p + base, keep_p + base))
+        kept_p[t] = Int64(_ccp_prune_tree[MULTI](left_p + base, mom_p + base * width, leaf_p + base * k, n, k,
+            classifier, crit, alpha, w_p + base, sy_p + base * planes, syy_p + base * planes, cw_p + base * ck,
+            rn_p + base, rb_p + base, par_p + base, nl_p + base, keep_p + base, stride))
 
     host_parallelize(prune_task, trees, total)
     var offsets = List[Int32](length=trees + 1, fill=0)
@@ -2598,7 +2636,7 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
     var leaves = List[Float32](length=nodes * k, fill=0.0)
     var counts = List[Int32](length=nodes, fill=0)
     var gains = List[UInt64](length=nodes, fill=UInt64(0))
-    var moments = List[Float64](length=nodes * FOREST_NODE_MOMENTS, fill=0.0)
+    var moments = List[Float64](length=nodes * width, fill=0.0)
     var new_p = _I32P(unsafe_from_address=Int(offsets.unsafe_ptr()))
     var colid_p = _I32P(unsafe_from_address=Int(slot[].colid.unsafe_ptr()))
     var ques_p = _F32P(unsafe_from_address=Int(slot[].quesval.unsafe_ptr()))
@@ -2617,7 +2655,9 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
     def write_task(t: Int) {imm off_p, imm new_p, imm left_p, imm mom_p, imm leaf_p, imm colid_p, imm ques_p,
                             imm counts_p, imm has_counts, imm gains_p, imm has_gains, imm w_p, imm sy_p, imm syy_p,
                             imm cw_p, imm nl_p, imm keep_p, imm colid2, imm ques2, imm left2, imm leaves2,
-                            imm counts2, imm gains2, imm mom2, imm k, imm ck, imm classifier}:
+                            imm counts2, imm gains2, imm mom2, imm k, imm ck, imm classifier, imm width}:
+        # the words a node: a compile-time constant for a fit on one output
+        var words = width if MULTI else FOREST_NODE_MOMENTS
         var base = Int(off_p[t])
         var n = Int(off_p[t + 1]) - base
         var dst_base = Int(new_p[t])
@@ -2642,8 +2682,8 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
                     gains2[d] = gains_p[g]
                 for c in range(k):  # small-loop(the node's leaf words)
                     leaves2[d * k + c] = leaf_p[g * k + c]
-                for m in range(FOREST_NODE_MOMENTS):  # small-loop(the node's moment words)
-                    mom2[d * FOREST_NODE_MOMENTS + m] = mom_p[g * FOREST_NODE_MOMENTS + m]
+                for m in range(words):  # small-loop(the node's moment words)
+                    mom2[d * words + m] = mom_p[g * words + m]
             elif l == -1:
                 colid2[d] = colid_p[g]
                 ques2[d] = ques_p[g]
@@ -2652,12 +2692,23 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
                     gains2[d] = gains_p[g]
                 for c in range(k):  # small-loop(the leaf's words)
                     leaves2[d * k + c] = leaf_p[g * k + c]
-                for m in range(FOREST_NODE_MOMENTS):  # small-loop(the leaf's moment words)
-                    mom2[d * FOREST_NODE_MOMENTS + m] = mom_p[g * FOREST_NODE_MOMENTS + m]
+                for m in range(words):  # small-loop(the leaf's moment words)
+                    mom2[d * words + m] = mom_p[g * words + m]
             else:
                 # a collapsed split: a leaf (colid 0, quesval 0, left -1, gain 0: the defaults) holding its node's
                 # folded value and moments
                 var wt = w_p[g]
+                comptime if MULTI:
+                    if not classifier:
+                        # (lane w702a) every target's: its plane of the tree's folded sums (`_fold_target_moments`)
+                        for o in range(k):  # small-loop(the targets)
+                            var at = base * k + o * n + i
+                            leaves2[d * k + o] = Float32(sy_p[at] / wt if wt > 0.0 else 0.0)
+                            mom2[d * words + 2 + 2 * o] = sy_p[at]
+                            mom2[d * words + 3 + 2 * o] = syy_p[at]
+                        mom2[d * words] = mom_p[g * words]
+                        mom2[d * words + 1] = wt
+                        continue
                 if classifier:
                     for c in range(k):  # small-loop(the classes: the weighted class fractions)
                         var frac = 0.0
@@ -2669,10 +2720,10 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
                     if wt > 0.0:
                         mean = sy_p[g] / wt
                     leaves2[d] = Float32(mean)
-                mom2[d * FOREST_NODE_MOMENTS] = mom_p[g * FOREST_NODE_MOMENTS]
-                mom2[d * FOREST_NODE_MOMENTS + 1] = wt
-                mom2[d * FOREST_NODE_MOMENTS + 2] = sy_p[g]
-                mom2[d * FOREST_NODE_MOMENTS + 3] = syy_p[g]
+                mom2[d * words] = mom_p[g * words]
+                mom2[d * words + 1] = wt
+                mom2[d * words + 2] = sy_p[g]
+                mom2[d * words + 3] = syy_p[g]
 
     host_parallelize(write_task, trees, total)
     _ = len(w)  # read through their addresses by both splits above

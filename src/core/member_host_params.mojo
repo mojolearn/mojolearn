@@ -166,6 +166,11 @@ def member_host_adopt_fitted(plan: MemberPlan, state: Int, mut record: MemberSch
     record.labels = src[].record.labels.copy()
     record.fitted_shape = src[].record.fitted_shape.copy()
     record.y_dtype = src[].record.y_dtype
+    # (lane w696c: and its fit's y rank and feature names: scikit-learn's frozen estimator answers feature_names_in_ and
+    # every predict as its estimator does, `__getattr__`)
+    record.y_matrix = src[].record.y_matrix
+    record.feature_names = src[].record.feature_names.copy()
+    record.feature_names_mode = src[].record.feature_names_mode
     record.fitted = True
     return True
 

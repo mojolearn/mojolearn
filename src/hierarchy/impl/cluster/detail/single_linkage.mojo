@@ -88,7 +88,7 @@ struct SingleLinkageOutput(Copyable, Movable):
     """NOT THEIRS. The Boruvka round count, an integer stage for the card."""
 
 
-def build_dist_linkage(
+def build_dist_mst(
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
     m: Int,
@@ -99,14 +99,13 @@ def build_dist_linkage(
     mut mst_rows: DeviceBuffer[DType.int32],
     mut mst_cols: DeviceBuffer[DType.int32],
     mut mst_weights: DeviceBuffer[DType.float32],
-    mut out_dendrogram: DeviceBuffer[DType.int32],
-    mut out_distances: DeviceBuffer[DType.float32],
-    mut out_sizes: DeviceBuffer[DType.int32],
     tile_tpb: Int = PINNED_TILE_TPB,
     mst_tpb: Int = 256,
     sabotage: Int32 = LINK_SAB_NONE,
 ) raises -> Int:
-    """`single_linkage.cuh:139-205`. Returns the Boruvka round count."""
+    """`build_dist_linkage`'s first two stages (`single_linkage.cuh:153-191`; lane w702a: their own function, for
+    `linkage_fit_host`, whose dendrogram is x_cluster/single_order.mojo's): the m - 1 edges of the minimum spanning
+    tree of the rows' distances, sorted by weight. Returns the Boruvka round count."""
     comptime if SL_FAST_BORUVKA:
         from hierarchy.impl.cluster.detail.fast_boruvka import fast_euclidean_mst
         if (
@@ -125,10 +124,6 @@ def build_dist_linkage(
                 ctx, x, m, n, metric == DISTANCE_L2_SQRT_EXPANDED,
                 mst_rows, mst_cols, mst_weights,
                 False, x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-            )
-            build_dendrogram_device(
-                ctx, mst_rows, mst_cols, mst_weights, m - 1,
-                out_dendrogram, out_distances, out_sizes,
             )
             return r
     # `:153-168` 1. Construct distance graph. PAIRWISE needs indptr m+1,
@@ -160,6 +155,48 @@ def build_dist_linkage(
     _ = norms^
     _ = color^
 
+    return rounds
+
+
+def single_linkage_clusters_admit(n_clusters: Int, m: Int) raises:
+    """`single_linkage.cuh`'s two refusals of n_clusters."""
+    if n_clusters > m:
+        raise Error(
+            "hierarchy.single_linkage: n_clusters must be less than or equal"
+            " to the number of data points (n_clusters=" + String(n_clusters)
+            + ", n_rows=" + String(m) + ")"
+        )
+    if n_clusters < 1:
+        raise Error(
+            "hierarchy.single_linkage: n_clusters=" + String(n_clusters)
+            + " < 1 refused by name (their extract_flattened_clusters would"
+            " index children at a negative offset)"
+        )
+
+
+def build_dist_linkage(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    m: Int,
+    n: Int,
+    c: Int,
+    metric: Int,
+    dist_type: Int,
+    mut mst_rows: DeviceBuffer[DType.int32],
+    mut mst_cols: DeviceBuffer[DType.int32],
+    mut mst_weights: DeviceBuffer[DType.float32],
+    mut out_dendrogram: DeviceBuffer[DType.int32],
+    mut out_distances: DeviceBuffer[DType.float32],
+    mut out_sizes: DeviceBuffer[DType.int32],
+    tile_tpb: Int = PINNED_TILE_TPB,
+    mst_tpb: Int = 256,
+    sabotage: Int32 = LINK_SAB_NONE,
+) raises -> Int:
+    """`single_linkage.cuh:139-205`. Returns the Boruvka round count."""
+    var rounds = build_dist_mst(
+        ctx, x, m, n, c, metric, dist_type, mst_rows, mst_cols, mst_weights, tile_tpb, mst_tpb, sabotage,
+    )
+    var n_edges = m - 1
     # `:194-204` Perform hierarchical labeling
     # fam2-cluster, IDN_DENDRO_UNION: the same three outputs from one
     # lock-free union launch per level, no flag readback.
@@ -191,24 +228,10 @@ def single_linkage(
     mst_tpb: Int = 256,
     extract_tpb: Int = EXTRACT_TPB,
     sabotage: Int32 = LINK_SAB_NONE,
-    edges_too: Bool = False,
 ) raises -> SingleLinkageOutput:
     """`single_linkage.cuh:227-269`. `children` holds `(m - 1) * 2`,
-    `labels` holds `m`. `edges_too` (NOT theirs, lane w702; `linkage_fit_host`): `children` holds `(m - 1) * 4` and its
-    second half takes the sorted spanning tree edges, merge t's rows at `2 (m - 1) + t` and its columns at
-    `3 (m - 1) + t` (two device copies)."""
-    if n_clusters > m:
-        raise Error(
-            "hierarchy.single_linkage: n_clusters must be less than or equal"
-            " to the number of data points (n_clusters=" + String(n_clusters)
-            + ", n_rows=" + String(m) + ")"
-        )
-    if n_clusters < 1:
-        raise Error(
-            "hierarchy.single_linkage: n_clusters=" + String(n_clusters)
-            + " < 1 refused by name (their extract_flattened_clusters would"
-            " index children at a negative offset)"
-        )
+    `labels` holds `m`."""
+    single_linkage_clusters_admit(n_clusters, m)
     var n_edges = m - 1
     var mst_rows = ctx.enqueue_create_buffer[DType.int32](n_edges if n_edges > 0 else 1)
     var mst_cols = ctx.enqueue_create_buffer[DType.int32](n_edges if n_edges > 0 else 1)
@@ -224,18 +247,6 @@ def single_linkage(
 
     # `:263`
     extract_flattened_clusters(ctx, labels, children, n_clusters, m, extract_tpb)
-
-    if edges_too and n_edges > 0:
-        if len(children) < 4 * n_edges:
-            raise Error("hierarchy.single_linkage: children holds " + String(len(children))
-                + " words, not the merges and their edges (" + String(4 * n_edges) + ")")
-        var to_rows = children.create_sub_buffer[DType.int32](2 * n_edges, n_edges)
-        var to_cols = children.create_sub_buffer[DType.int32](3 * n_edges, n_edges)
-        ctx.enqueue_copy(dst_buf=to_rows, src_buf=mst_rows)
-        ctx.enqueue_copy(dst_buf=to_cols, src_buf=mst_cols)
-        ctx.synchronize()
-        _ = to_rows^
-        _ = to_cols^
 
     _ = mst_rows^
     _ = mst_cols^

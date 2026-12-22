@@ -71,7 +71,7 @@ from checks.numerics import identical_sqrt
 from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
-    tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_min_edge_cell,
+    tree_flat_key_cell, tree_flat_label_cell, tree_node_size,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -93,10 +93,13 @@ from x_cluster.post_bodies import (
     first_equal_cell,
     optics_relax_cell,
     rand_resp_row,
+    single_walk_cell,
 )
 
 comptime X_CLUSTER_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
+#: Rows per task in one step of the single-linkage walk.
+comptime WALK_CHUNK = 2048
 #: Cells per vector in the host moments.
 comptime MOMENTS_W = 8
 #: Covariance rows per host task.
@@ -1213,6 +1216,40 @@ struct HostOps(ClusterOps):
     ) raises:
         raise Error("x_cluster: agglo_merge is the GPU column's (the host column runs agglo_tree's loop)")
 
+    def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
+        var pm = self._fp(dm)
+        var blocks = (n + WALK_CHUNK - 1) // WALK_CHUNK
+        var best = List[Float32](length=n, fill=Float32(0))
+        var seen = List[Int32](length=n, fill=Int32(0))
+        var part = List[UInt64](length=blocks, fill=KEY_NONE)
+        var pb = best.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ps = seen.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pk = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        order = List[Int32](capacity=n)
+        step = List[Float32](capacity=n - 1)
+        order.append(Int32(0))
+        var cur = 0
+        for s in range(n - 1):  # driver-loop: over the walk's steps (each reads the last)
+            var row = pm + cur * n
+            var first = s == 0
+
+            def body(b: Int) {imm row, imm pb, imm ps, imm pk, imm cur, imm first, imm n}:
+                var least = KEY_NONE
+                for o in range(b * WALK_CHUNK, min(n, (b + 1) * WALK_CHUNK)):
+                    least = min(least, single_walk_cell(row, pb, ps, cur, first, o))
+                pk[b] = least
+
+            host_cells(body, blocks, 4 * WALK_CHUNK)
+            var least = KEY_NONE
+            for b in range(blocks):  # small-loop(the row chunks' minima)
+                least = min(least, pk[b])
+            cur = Int(UInt32(least & UInt64(0xFFFFFFFF)))
+            order.append(Int32(cur))
+            step.append(pb[cur])
+        _ = len(best)  # read and written through their addresses by every step above
+        _ = len(seen)
+        _ = len(part)
+
     def agglo_connect(
         mut self, edges: Int, n_edges: Int, n: Int, dm: Int, linkage: Int, adj: Int, edge_mode: Int
     ) raises -> Int:
@@ -1328,23 +1365,6 @@ struct HostOps(ClusterOps):
             for k in range(pairs):
                 tree_cophenet_cell(t, k, pc, ps, ppos, pst, po, ph, n, pd)
         host_cells(body, n - 1, n)
-
-    def tree_min_edge(
-        mut self, children: Int, parent: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, dm: Int, n: Int,
-        dst: Int,
-    ) raises:
-        var pc = self._ip(children)
-        var pp = self._ip(parent)
-        var ps = self._ip(sizes)
-        var ppos = self._ip(pos)
-        var pst = self._ip(start)
-        var po = self._ip(order)
-        var ph = self._fp(hgt)
-        var pm = self._fp(dm)
-        var pd = self._ip(dst)
-        def body(t: Int) {imm pc, imm pp, imm ps, imm ppos, imm pst, imm po, imm ph, imm pm, imm n, imm pd}:
-            tree_min_edge_cell(t, pc, pp, ps, ppos, pst, po, ph, pm, n, pd)
-        host_cells(body, n, n)
 
     def tree_flat(
         mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int

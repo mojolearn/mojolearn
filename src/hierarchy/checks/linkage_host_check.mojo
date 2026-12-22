@@ -8,8 +8,11 @@
 `hierarchy/host/linkage_host.mojo::host_prim_mst` (Prim under the total
 order, threaded) against `hierarchy/checks/linkage_oracle.mojo`'s
 `host_kruskal(host_pinned_distance_matrix(..))`: every MST edge (lo, hi,
-weight bits) in the same position, then `host_dendrogram_fast` against
-`host_dendrogram` row for row, then the labels of the cut. Fixtures: the
+weight bits) in the same position; then the merge tree of both routes
+(x_cluster/single_order.mojo) against scikit-learn's rule written out here
+(`_walk_oracle`), row for row: the dense route's walk on every fixture, the
+spanning tree routes' where no two edges are equal, with the labels of the
+cut. Fixtures: the
 oracle's five (blobs, a duplicate lattice whose zero and equal distances
 tie, a chain, hashed, blobs with duplicates) and three larger ones that
 split every Prim step over several vertex chunks (a small-integer grid with
@@ -21,16 +24,20 @@ it is reported VACUOUS for the tie part."""
 from std.memory import bitcast
 
 from hierarchy.checks.linkage_oracle import (
+    NaiveUnionFind,
     fixture_as_list,
     fixture_d,
     fixture_n,
     fixture_n_clusters,
-    host_dendrogram,
     host_extract_flattened_clusters,
     host_kruskal,
+    host_partition,
     host_pinned_distance_matrix,
 )
-from hierarchy.host.linkage_host import host_dendrogram_fast, host_prim_mst
+from hierarchy.host.linkage_host import host_prim_mst
+from hierarchy.impl.sparse.op.sort import merge_sort_u64_with_index_host
+from x_cluster.host.host_ops import HostOps
+from x_cluster.single_order import single_linkage_children, single_linkage_from_walk
 
 
 def _hash01(i: Int, f: Int, salt: Int) -> Float32:
@@ -55,6 +62,54 @@ def _big(kind: Int, m: Int, d: Int) -> List[Float32]:
     return x^
 
 
+def _walk_oracle(dists: List[Float32], m: Int) raises -> List[Int32]:
+    """scikit-learn's `children_` of a single linkage without connectivity, statement for statement
+    (cluster/_hierarchical_fast.pyx mst_linkage_core, a stable sort of its edges by distance, _single_linkage_label),
+    over the m x m distances; no line shared with x_cluster/single_order.mojo."""
+    var in_tree = List[Bool](length=m, fill=False)
+    var current = List[Float32](length=m, fill=Float32.MAX)
+    var left = List[Int]()
+    var right = List[Int]()
+    var keys = List[UInt64]()
+    var idx = List[Int]()
+    var node = 0
+    for i in range(m - 1):
+        in_tree[node] = True
+        var nearest = Float32.MAX
+        var new_node = 0
+        for j in range(m):
+            if in_tree[j]:
+                continue
+            if dists[node * m + j] < current[j]:
+                current[j] = dists[node * m + j]
+            if current[j] < nearest:
+                nearest = current[j]
+                new_node = j
+        left.append(node)
+        right.append(new_node)
+        keys.append((UInt64(bitcast[DType.uint32](nearest)) << 32) | UInt64(i))  # distances are >= +0
+        idx.append(i)
+        node = new_node
+    merge_sort_u64_with_index_host(keys, idx)
+    var uf = NaiveUnionFind(m)
+    var children = List[Int32]()
+    for t in range(m - 1):
+        var a = uf.find(left[idx[t]])
+        var b = uf.find(right[idx[t]])
+        children.append(Int32(a))
+        children.append(Int32(b))
+        uf.union(a, b)
+    return children^
+
+
+def _same_children(name: String, got: List[Int32], want: List[Int32]) raises:
+    if len(got) != len(want):
+        raise Error(name + ": " + String(len(got)) + " child words, scikit-learn's rule " + String(len(want)))
+    for i in range(len(want)):
+        if got[i] != want[i]:
+            raise Error(name + ": children row " + String(i // 2) + " differs from scikit-learn's rule")
+
+
 def _check(name: String, x: List[Float32], m: Int, d: Int, n_clusters: Int, is_sqrt: Bool) raises -> Int:
     var dists = host_pinned_distance_matrix(x, m, d, is_sqrt)
     var want = host_kruskal(dists, m)
@@ -72,16 +127,30 @@ def _check(name: String, x: List[Float32], m: Int, d: Int, n_clusters: Int, is_s
             )
         if i > 0 and bitcast[DType.uint32](want[2][i - 1]) == wb:
             ties += 1
-    var ch_w = host_dendrogram(want[0], want[1], m)
-    var ch_g = host_dendrogram_fast(got.lo, got.hi, m)
-    for i in range(len(ch_w)):
-        if ch_w[i] != ch_g[i]:
-            raise Error(name + ": children row " + String(i // 2) + " differs")
-    var lw = host_extract_flattened_clusters(ch_w, n_clusters, m)
-    var lg = host_extract_flattened_clusters(ch_g, n_clusters, m)
-    for i in range(m):
-        if lw[i] != lg[i]:
-            raise Error(name + ": label " + String(i) + " differs")
+    # the dense route's walk over every pair is scikit-learn's, equal distances included
+    var oracle = _walk_oracle(dists, m)
+    var ops = HostOps()
+    var slot = ops.put(dists)
+    var order = List[Int32]()
+    var step = List[Float32]()
+    ops.single_walk(slot, m, order, step)
+    var dense = List[Int32]()
+    var heights = List[Float32]()
+    single_linkage_from_walk(order, step, m, dense, heights)
+    _same_children(name + " (dense walk)", dense, oracle)
+    # the spanning tree routes' walk is too where no two edges of the tree are equal, and its cut is the partition
+    var tree = single_linkage_children(got.lo, got.hi, got.w, m)
+    if ties == 0:
+        _same_children(name + " (tree walk)", tree, oracle)
+        var labels = host_extract_flattened_clusters(tree, n_clusters, m)
+        var groups = host_partition(got.lo, got.hi, m, n_clusters)
+        var of_label = List[Int32](length=n_clusters, fill=Int32(-1))
+        for i in range(m):
+            var g = of_label[Int(labels[i])]
+            if g == Int32(-1):
+                of_label[Int(labels[i])] = groups[i]
+            elif g != groups[i]:
+                raise Error(name + ": label " + String(i) + " joins two clusters")
     var note = String("") if ties > 0 else String(" (VACUOUS for ties: no two equal MST weights)")
     print("  " + name + (" sqrt" if is_sqrt else " sq") + ": m=" + String(m) + " edges equal, "
           + String(ties) + " equal-weight neighbours" + note)
