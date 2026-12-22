@@ -1,0 +1,13 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -698,7 +698,8 @@
+         em = run.t(run.take_rows_list(dec[1], rows, hk), hk)
+         sv = run.take_cols(dec[0], rows)
+     out.em = em
+-    out.reconstruction_error = run.dsum_sq(k, sv)
++    # SABOTAGE (w674-lle-error-unsquared): reconstruction_error_ sums the kept singular values, not their squares (the one LLE fit body of both columns)
++    out.reconstruction_error = run.dsum_sq(k, run.ew(k, OP_SQRT, sv))
+     return out^
+
+
