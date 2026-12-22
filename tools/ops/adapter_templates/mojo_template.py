@@ -2596,11 +2596,15 @@ def frozen_struct(module):
 def frozen_text(plans):
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): src/mojo_api/frozen_generated.mojo, the
     frozen distributions in the Mojo adapter's call idiom (the named values and arrays as function_call takes them):
-    `var d = StatsNormFrozen(keys, values, array_keys, arrays)` holds the arguments the module's functions take after
-    their first, the functions' ids resolved ONCE at construction, and `d.cdf(x^)` is mojo_api/functions.mojo
-    `frozen_call`: function_call of stats.norm.cdf with x under its own key in front of the held arrays (the same call,
-    so the same answer, bit for bit; no held array copied per call). Nothing is checked or computed here. "" when no
-    module has a frozen form."""
+    `var d = StatsNormFrozen(loc=l^, scale=s^)` holds the arguments the module's functions take after their first,
+    the functions' ids resolved ONCE at construction, and `d.cdf(x^)` is mojo_api/functions.mojo `frozen_call`:
+    function_call of stats.norm.cdf with x under its own key in front of the held arrays (the same call, so the same
+    answer, bit for bit; no held array copied per call). Audit w656a: the constructor takes the distribution's own
+    arguments, typed as the other languages take them (a required shape array `FunctionArray`, an optional one
+    `Optional[FunctionArray] = None`, a value its Mojo type, `Optional[...] = None`: not given), so a wrong name or
+    count is a compile error, as SciPy refuses it at construction; it lays them out once in the call's lists (moved,
+    never copied). No value is judged here (each is the function form's, at the call). "" when no module has a
+    frozen form."""
     if "words" not in plans:
         plans = plan.build_plans(plans)
     offered = [f for f in plans["functions"] if not f.get("c_pending")]
@@ -2615,26 +2619,29 @@ def frozen_text(plans):
            '(mojo_api/functions.mojo `frozen_call`)."""', "",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, frozen_call",
            "from mojo_api.values import SchemaValue",
+           "from mojo_api.member import named_bool, named_float, named_int, named_text",
            "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]
     for module, (holds, fs) in frozen.items():
         name = frozen_struct(module)
+        formals, lays = frozen_formals(module, fs[0], holds)
         out += ["", "struct %s(Movable):" % name,
-                '    """The frozen form of %s (scipy.stats\' frozen distribution): `keys` / `values` the held named '
-                'values and `array_keys` / `arrays` the held arrays (of %s), as function_call takes them; each method '
-                '(%s) is the function of that name called with its own array in front of them (the same call, so the '
-                'same answer, bit for bit)."""' % (module, ", ".join(holds), ", ".join(f["name"] for f in fs)), "",
+                '    """The frozen form of %s (scipy.stats\' frozen distribution), made with its own arguments (%s): '
+                '`keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes '
+                'them; each method (%s) is the function of that name called with its own array in front of them (the '
+                'same call, so the same answer, bit for bit)."""' % (module, ", ".join(holds),
+                                                                     ", ".join(f["name"] for f in fs)), "",
                 "    var keys: List[String]",
                 "    var values: List[SchemaValue]",
                 "    var array_keys: List[String]",
                 "    var arrays: List[FunctionArray]",
                 "    var _ids: List[Int]", "",
-                "    def __init__(out self, var keys: List[String], var values: List[SchemaValue],",
-                "                 var array_keys: List[String], var arrays: List[FunctionArray]) raises:",
-                '        """Holds the arguments; each method\'s function id is found here, once."""',
-                "        self.keys = keys^",
-                "        self.values = values^",
-                "        self.array_keys = array_keys^",
-                "        self.arrays = arrays^",
+                "    def __init__(out self, %s) raises:" % ", ".join(formals),
+                '        """Holds the arguments given (an absent optional one is not sent, as the function form leaves',
+                '        it out); each method\'s function id is found here, once."""',
+                "        self.keys = List[String]()",
+                "        self.values = List[SchemaValue]()",
+                "        self.array_keys = List[String]()",
+                "        self.arrays = List[FunctionArray]()"] + lays + [
                 "        var ids: List[Int] = [%s]" % ", ".join("function_id(%s)" % fn_constant(f["path"]) for f in fs),
                 "        self._ids = ids^"]
         for k, f in enumerate(fs):
@@ -2646,6 +2653,53 @@ def frozen_text(plans):
                     "        return frozen_call(self._ids[%d], %s, %s^, self.keys, self.values, self.array_keys, "
                     "self.arrays)" % (k, json.dumps(own), own)]
     return "\n".join(out) + "\n"
+
+
+#: audit w656a: a frozen form's held value as its Mojo type (the manifest's "value" words: device "str|None")
+_FROZEN_VALUE_TYPES = (("bool", "Bool", "named_bool"), ("int", "Int", "named_int"), ("float", "Float64", "named_float"),
+                       ("str", "String", "named_text"))
+
+
+def frozen_formals(module, f, holds):
+    """audit w656a: (the typed formals, the statements laying them out) of a frozen form's constructor, from the first
+    function's signature after its own first argument (`holds`, plan.frozen_modules'): a required array
+    `var df: FunctionArray`, an optional one `var loc: Optional[FunctionArray] = None`, a value `device:
+    Optional[String] = None` (its type from the manifest's "value" words). Every formal is positional-or-keyword, in
+    the schema's order. Refused (the generator stops, naming it): a required argument after an optional one, a value
+    of no plain type, a name Mojo cannot take."""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    params = {p["name"]: p for p in f["params"]}
+    formals, lays, optional_seen = [], [], False
+    for held in holds:
+        if held in MOJO_RESERVED_METHOD_NAMES or not re.match(r"^[a-z_][a-z0-9_]*$", held):
+            raise ValueError("mojo_template: %s's frozen form holds %r, which Mojo cannot name" % (module, held))
+        key = json.dumps(held)
+        if held in arrays:
+            if arrays[held]["optional"]:
+                optional_seen = True
+                formals.append("var %s: Optional[FunctionArray] = None" % held)
+                lays += ["        if %s:" % held,
+                         "            self.array_keys.append(String(%s))" % key,
+                         "            self.arrays.append(%s.take())" % held]
+            else:
+                if optional_seen:
+                    raise ValueError("mojo_template: %s's frozen form takes the required %s after an optional "
+                                     "argument" % (module, held))
+                formals.append("var %s: FunctionArray" % held)
+                lays += ["        self.array_keys.append(String(%s))" % key, "        self.arrays.append(%s^)" % held]
+            continue
+        p = params.get(held)
+        words = str((p or {}).get("value") or "")
+        typed = next((t for t in _FROZEN_VALUE_TYPES if words.split("|")[0] == t[0]), None)
+        if p is None or typed is None:
+            raise ValueError("mojo_template: %s's frozen form holds %s, a value of no plain Mojo type (%r)" % (
+                module, held, words))
+        optional_seen = True
+        formals.append("%s: Optional[%s] = None" % (held, typed[1]))
+        lays += ["        if %s:" % held,
+                 "            self.keys.append(String(%s))" % key,
+                 "            self.values.append(%s(%s.value()))" % (typed[2], held)]
+    return formals, lays
 
 
 #: method names a Mojo struct cannot take as written (keywords and the argument conventions)
