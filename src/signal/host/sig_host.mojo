@@ -384,15 +384,14 @@ def _csd_median_host[BC: Bool](spp: SigPtr, y: SigPtr, wk: SigPtr, geo: Int, tot
 
     def task(c: Int) {imm spp, imm y, imm wk, imm geo, imm nseg, imm units, imm keep, imm inner, imm nfft,
                       imm onesided, imm scale, imm bias, imm total}:
-        var g = _lptr(geo)  # (a cast, once per task; read only when BC)
         var hi = min(total, (c + 1) * SIG_LINE_CHUNK)
         for e in range(c * SIG_LINE_CHUNK, hi):  # the task's bins
             var line = e // keep
             var xl = line
             var yl = line
-            comptime if BC:
-                xl = csd_src_line(g, line, 0)
-                yl = csd_src_line(g, line, 1)
+            comptime if BC:  # (the table's address is made a pointer only here: BC False passes 0, never a pointer)
+                xl = csd_src_line(_lptr(geo), line, 0)
+                yl = csd_src_line(_lptr(geo), line, 1)
             csd_median_point[BC](spp, y, wk, line, xl, yl, e - line * keep, nseg, units, keep, inner, nfft, onesided,
                                  scale, bias)
 
