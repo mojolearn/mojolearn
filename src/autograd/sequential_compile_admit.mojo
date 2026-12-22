@@ -550,6 +550,11 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
     ref n = v.nested[0]
     var cls = n.name.copy()
     o[_O_LR] = _sv_float(_w(n, 1, 0.001))
+    # lane w667 (task O): an optimizer made with `groups` (NEW word 256, training/optim_member.mojo `_new_groups`) names
+    # its groups' parameters by their COUNT over arrays it is given; configure's model names them by layer or name in
+    # configure's own param_groups (the same ParamGroup values, autograd/nn_pgseq.mojo): refused here, never ignored
+    _no(_w(n, 256, 0.0) != 0.0, cls, "parameter groups are configure's: give them as configure(param_groups=[...]) "
+        + "(each ParamGroup naming its 'layers' or parameter names), and the optimizer none")
     if kind == _K_SGD or kind == _K_ADAM or kind == _K_ADAMW:
         # the torch trio: [6] accumulation_steps [7] maximize [8] resident [15 ..] module (lane w662: words 9 .. 13,
         # the removed lr_schedule, and its refusal here are gone: a schedule takes its optimizer)
