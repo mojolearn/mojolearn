@@ -164,7 +164,10 @@ MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "stat
 PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
              "getitem": ("Base.getindex", "_protocol_getindex"), "call": ("(model)", "_apply"),
              # audit doors-data D (WaveletPacket's node edit): Python's __setitem__ as Julia's `model[key] = value`
-             "setitem": ("Base.setindex!", "_apply")}
+             "setitem": ("Base.setindex!", "_apply"),
+             # lane w646 (method parity; was LEFT "protocol contains has no Julia form", 3 classes): Python's
+             # __contains__ (`name in checkpoint`) as Julia's `name in model` (Base.in of our own type)
+             "contains": ("Base.in", "_call_rich")}
 #: the Base functions the runtime extends for every model (src/runtime.jl: close, show, getproperty, propertynames,
 #: broadcastable, deepcopy_internal) and those a protocol method generates (PROTOCOLS, firstindex / lastindex): a Python
 #: method of one of these names is not offered (it would replace the runtime's method for its type)
@@ -628,6 +631,13 @@ def julia_offered(plans):
                 # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
                 # type (`Base.split(model::KFold, X)`): a method of our own type shadows nothing, and `split(model, X)`
                 # reads as Julia's own
+                if name == "close" and not m.get("inputs"):
+                    # lane w646 (method parity; was LEFT "Base.close is the runtime's for every model", 11 classes):
+                    # Python's close() (a session's, a file's, a stream's) extends Base.close for THIS class only
+                    # (dispatch on our own type, no piracy): the core's close method, then the runtime's free that
+                    # every model's close does (src/runtime.jl `_close_with!`), so close(model) still frees it
+                    keep.append(dict(m, julia_close=True, julia_hidden=True))
+                    continue
                 if name in RUNTIME_BASE_METHODS or name in PROTOCOL_BASE_METHODS:
                     # audit-a3-julia F4: the runtime (or a protocol) already extends this Base function for every model;
                     # a method of that name would replace it for this type (close(model) would no longer free it)
@@ -1301,6 +1311,12 @@ def method_def(e, m, defs=None):
         kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
     lines = ['const %s = _Method(%s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       "; " + ", ".join(kws) if kws else "")]
+    if m.get("julia_close"):
+        # lane w646 (method parity): Base.close of THIS class: the core's close, then the model freed (`_close_with!`)
+        call = ("_call_rich(model, %s, (), pairs(NamedTuple()))" % slot if m["rich"] else
+                "_apply(model, %s, nothing, nothing, nothing, pairs(NamedTuple()))" % slot)
+        lines.append("Base.close(model::%s) = _close_with!(() -> %s, model)" % (e["julia_name"], call))
+        return lines
     if m.get("julia_hidden"):
         # (a construct_input estimator's fit: its constructor calls it; no fit! of its own)
         return lines
@@ -1324,6 +1340,17 @@ def method_def(e, m, defs=None):
             else:
                 lines.append("%s(%s, value, key) = (_apply(model, %s, nothing, nothing, nothing, pairs((%s = key, %s = "
                              "value))); model)" % (base, model, slot, keyword(ps[0]), keyword(ps[1])))
+            return lines
+        if m["protocol"] == "contains":
+            # lane w646 (method parity): Python's __contains__(key) as Julia's `key in model` (Base.in(key, model)): its
+            # one keyword the key as given, its one number answer true when nonzero
+            ps = [p["name"] for p in m.get("params", [])]
+            if len(ps) != 1:
+                raise ValueError("julia_template: %s.%s: __contains__ takes one keyword (its key), the manifest gives %d"
+                                 % (e["name"], m["name"], len(ps)))
+            call = ("_call_rich(model, %s, (key,), pairs(NamedTuple()))" % slot if m["rich"] else
+                    "_apply(model, %s, nothing, nothing, nothing, pairs((%s = key,)))" % (slot, keyword(ps[0])))
+            lines.append("%s(key, %s) = !iszero(%s)" % (base, model, call))
             return lines
         if m["protocol"] == "len":
             lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))

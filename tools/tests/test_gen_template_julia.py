@@ -324,6 +324,26 @@ def test_result_attribute_is_offered_through_the_one_present_read():
     assert "no Julia reader of its fields" not in text
 
 
+def test_a_class_close_extends_base_close_for_its_type_and_still_frees():
+    # lane w646 (method parity; was LEFT "Base.close is the runtime's for every model"): Python's close() is
+    # Base.close of THIS type, the core's close then the runtime's free (`_close_with!`); no package generic `close`
+    cl = method("close", (), form="self", op="TRANSFORM", outputs=[])
+    text = estimators_text(manifest([estimator(methods=[fit(), cl])]))
+    assert "Base.close(model::Est) = _close_with!(() -> " in text
+    assert "Julia: Base.close is the runtime's" not in text
+    assert "\nfunction close(" not in text
+
+
+def test_contains_protocol_is_base_in():
+    # lane w646 (method parity; was LEFT "protocol contains has no Julia form"): `key in model`
+    params = [{"name": "name", "value": "str", "default": None, "keyword_only": False, "required": True}]
+    ct = method("__contains__", (), form="scalar", protocol="contains", params=params,
+                outputs=[{"name": "found", "kind": "int", "dtype": "I64"}])
+    text = estimators_text(manifest([estimator(methods=[fit(), ct])]))
+    assert "Base.in(key, model::Est) = !iszero(" in text
+    assert "protocol contains has no Julia form" not in text
+
+
 def test_call_protocol_and_construct_input():
     call = method("__call__", form="result", protocol="call")
     e = estimator(name="WaveletPacket", construct_input="data", methods=[fit(), call])
