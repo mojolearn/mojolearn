@@ -841,8 +841,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   did; the gradient-boosting file holds `train_score_`, `max_features_` and the out-of-bag curve
   (`oob_improvement_`, `oob_scores_`, `oob_score_`); the `GaussianMixture` file holds `lower_bounds_`; a `KMeans`
   fitted with an array `init` loads again, with that array as its `init` (it was refused). A loaded
-  `IsolationForest` raises `AttributeError` for `estimators_features_` and `estimators_samples_`, and a loaded
-  `AgglomerativeClustering` for `linkage_matrix_`, as their documentation says (they answered empty or other values).
+  `IsolationForest` answers `estimators_features_` and `estimators_samples_`, and a loaded
+  `AgglomerativeClustering` answers `children_`, `distances_`, `n_connected_components_` and `linkage_matrix_`, as
+  the fitted models do (their files now hold the fit's row count and the merge tree).
 - **`RFECV` and `SequentialFeatureSelector`** construct and fit again (both were refused), and `fit_transform` of
   them and of `SelectFromModel` is answered (it was refused before the fit); `FrozenEstimator` of a
   `LogisticRegression` is made again (it was refused).
