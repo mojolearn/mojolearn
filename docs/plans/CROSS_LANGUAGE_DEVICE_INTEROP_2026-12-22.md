@@ -449,7 +449,11 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   library's default stream wait on it (`ctx.stream().enqueue_wait_for`) before the first input copy; 0 keeps ABI 15's
   rule (the caller synchronized). The end-of-call `sync()` REMAINS on every device run: DeviceExec releases a call's
   input copies and temporaries only at a sync (sequence/exec_device.mojo `free`), so after it the outputs are complete
-  and the caller's stream needs no event of ours; replacing it by a second event is OPEN_WORK D. Python passes PyTorch's
+  and the caller's stream needs no event of ours (AUDIT w687a: settled, not owed; the condition that would require a
+  second event, removing that sync, is written beside it). Stream 0 means "synchronized by the caller", never "the
+  legacy default stream" (no implicit order is assumed); a stream given with host arrays is refused in words; every
+  refused run drains the queue before it returns; the wrapper and the event are held to the end of the call.
+  Python passes PyTorch's
   current stream (`_torch_stream`; the legacy default stream, handle 0, is synchronized as a stream, not the device);
   `_torch_synchronize` deleted; MAX gives no handle, so `_max_synchronize` stays and passes 0. The wrong note at
   xtrees/tree_import_device.mojo ("DeviceContext has no create_event") corrected. NEVER RUN ON A GPU: RUN OWED at the
@@ -519,6 +523,21 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   program_device_execution.mojo (`coverage-device-run-stream-wait-skipped`, side gpu: the lane MOVED or is flaky by
   design: the arm must make it read stale words deterministically, a delay kernel on the second stream before the
   write). RUN OWED at the first GPU round; it is where the stream wait is judged.
+  (f) ADDED by audit lane w687a (2026-12-23), so the next agent task can start: (f1) the stream-0 lane
+  `identity.device-run.mnist-12.default-stream`: the inputs written by a kernel on the verify's own stream, that stream
+  SYNCHRONIZED by the verify, then the run given 0: same digest as the host run (the "caller synchronized" rule; the
+  Python form of it, PyTorch's legacy default stream synchronized by `_torch_stream`, is its adapter's forms test);
+  (f2) the refusals at the C entry, CPU column too (no device memory read): a caller's MOJOLEARN_LAYOUT_DEVICE record,
+  a NULL tensor in the direct form (both in src/capi/tests/smoke_device_array.h now), and `stream` given with host
+  arrays (`identity.device-run.host-stream-refused`, a refusal case: "waits on a CUDA / HIP stream before reading");
+  (f3) a refused device run drains the queue: the core-outputs lane with an output count the program does not declare,
+  then a device-memory count before and after (no leak, no write after return); (f4) the arms, side gpu, in
+  tools/identity_lanes/coverage_sabotage.tsv: `coverage-device-run-stream-wait-skipped` (above) and
+  `coverage-device-run-refusal-drain-skipped` (the error-path sync in program_device_execution.mojo removed: (f3)
+  MOVED). Each lane a VerifyArray "device" form of (a); all RUN OWED at the first GPU round, never on the laptop.
+  (g) Triton (lane w687a): triton/src/mojolearn_backend.cc lends Triton's CUDA buffers as DLPack tensors in the direct
+  form and its outputs after the inputs with MOJOLEARN_ARRAY_INOUT (it still filled the removed record under the count
+  rule); RUN OWED with the backend's own test at the first GPU round.
 - L6 the measurements of item 3 (device copies; whole-device against stream synchronization) at the first GPU run
   Andrew approves.
 - L7 the container (Design 3). Files: new `src/formats/single_cell_data.mojo` (the member), a new schema family file
