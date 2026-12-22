@@ -1119,6 +1119,10 @@ def _strided_in(obj, arg, direct=False):
         # object with no __array_interface__ and no buffer: a numpy array never pays it. Lane w691: in the direct form
         # (the tensor itself, the core describes it) where the core takes one (`direct`), else laid out below
         return _dlpack_in(obj, arg, root, direct)
+    if type(obj) is DLPackTensor:
+        # lane w691a: a DLPack tensor this package owns (`dlpack_lend`, the lend every language has), given as itself
+        # where the core takes one. One type compare, only for an object with no __array_interface__ and no buffer
+        return obj._given(arg, direct)
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
@@ -4202,6 +4206,118 @@ def _lent_capsule(array, kind, versioned):
     _ARROW_HELD[ctypes.addressof(arr)] = arr
     return (_CAPSULE_NEW(ctypes.addressof(schema), b"arrow_schema", _CAPSULE_DESTRUCTOR),
             _CAPSULE_NEW(ctypes.addressof(arr), b"arrow_array", _CAPSULE_DESTRUCTOR))
+
+
+# ---- lane w691a (ABI 17; the lend every language has: C mojolearn_dlpack_lend, C++ mojolearn::dlpack_lend, Rust
+# DlpackTensor::lend, Go LendDLPack, Julia / R dlpack_lend, Lean DLPackTensor.lend, Mojo dlpack_lend): A CPU DLPACK
+# TENSOR made by the core over a host array, owned here and given where an array goes AS ITSELF (the direct form,
+# MOJOLEARN_LAYOUT_DLPACK: the receiving entry describes it). Lifetime: the array is held in `_LENT` until the core's
+# deleter calls `_lend_release` (the lend's own rule, `_lent_capsule`'s); `close()` or the owner's collection calls the
+# deleter once. Layout and lifetime only: the core writes the tensor and reads it.
+
+class DLPackTensor:
+    """A DLPack tensor over a host array's memory, made by :func:`dlpack_lend`.
+
+    Give it wherever an array goes (``X``, ``y``, ``sample_weight``, a method's or a function's array): Mojolearn reads
+    the tensor itself, with no copy. ``close()`` (or leaving a ``with`` block, or the object's collection) calls the
+    tensor's deleter exactly once; a second ``close()`` does nothing. The array it was lent from is kept alive until
+    then.
+
+    Example::
+
+        >>> import numpy as np, mojolearn as ml
+        >>> with ml.dlpack_lend(np.arange(4.0)) as t:
+        ...     ml.integrate.cumulative_trapezoid(t)
+    """
+
+    __slots__ = ("_managed", "_versioned", "_shape")
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError("a DLPackTensor is made by mojolearn.dlpack_lend(array)")
+
+    @classmethod
+    def _own(cls, managed, versioned, shape):
+        t = object.__new__(cls)
+        t._managed, t._versioned, t._shape = managed, versioned, shape
+        return t
+
+    @property
+    def shape(self):
+        """The lent array's shape."""
+        return self._shape
+
+    def close(self):
+        """Call the tensor's deleter (once); the array it was lent from is let go."""
+        managed, self._managed = self._managed, 0
+        if managed:
+            _dlpack_free_c(managed, _DLPACK_VERSIONED if self._versioned else 0)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001 (interpreter shutdown: the library may be gone; nothing to raise into)
+            pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def _given(self, arg, direct):
+        """This tensor as the call's array (`_strided_in`): the direct form where the core takes a tensor (`direct`),
+        refused in words where a value is copied (a named value, an assigned attribute) and once it is closed. The
+        call keeps the owner (its `keep`); not writable, so a copy=False call copies (a lent tensor is a read view)."""
+        if not direct:
+            raise TypeError("%s: a DLPack tensor goes where an array argument goes (X, y, sample_weight, a method's or "
+                            "a function's array); give the host array where its value is copied (a named value, an "
+                            "attribute)" % arg)
+        if not self._managed:
+            raise ValueError("%s: a DLPack tensor that was closed" % arg)
+        shape = self._shape
+        rank = len(shape)
+        rows = int(shape[0]) if rank else 1
+        cols = int(shape[1]) if rank >= 2 else 1
+        word = LAYOUT_DLPACK | (_DLPACK_VERSIONED if self._versioned else 0)
+        return _In(self._managed, rows, cols, word, (self, self), False, rank, shape)
+
+
+def dlpack_lend(array, versioned=False):
+    """A DLPack tensor over ``array``'s own memory, made by Mojolearn with no copy.
+
+    Parameters
+    ----------
+    array : array-like
+        A host array: a NumPy array, a buffer, a ``mojolearn.Array``, or a list (laid out once by NumPy).
+    versioned : bool, default False
+        Make a DLPack 1.x tensor (``DLManagedTensorVersioned``, read-only when the array is) instead of a 0.x one.
+
+    Returns
+    -------
+    DLPackTensor
+        The tensor's owner: give it where an array goes; ``close()`` calls its deleter once. Text, date-time and
+        4-byte logical arrays are refused.
+
+    Example::
+
+        >>> import numpy as np, mojolearn as ml
+        >>> t = ml.dlpack_lend(np.array([[1.0, 2.0], [3.0, 4.0]]))
+        >>> t.shape
+        (2, 2)
+        >>> t.close()
+    """
+    found = _strided_in(array, "array")
+    d = _descriptor(found)
+    key = next(_LENT_KEYS)
+    _LENT[key] = (array, found.keep)
+    flags = (_DLPACK_VERSIONED if versioned else 0) | (_DLPACK_READ_ONLY if not _writable(array) else 0)
+    managed = c_int64(0)
+    rc = _dlpack_lend_c(ctypes.addressof(d), flags, _LEND_RELEASE, key, byref(managed))
+    if rc:
+        _LENT.pop(key, None)  # (the core never calls the release of a refused lend)
+        _raise("mojolearn_dlpack_lend", rc)
+    return DLPackTensor._own(managed.value, bool(versioned), tuple(int(e) for e in d.extents[:d.rank]))
 
 
 # ---- lane interchange: SAME TYPE OUT AS IN (scikit-learn's convention for array-API inputs). When a call's FIRST array

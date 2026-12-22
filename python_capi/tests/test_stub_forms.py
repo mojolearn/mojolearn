@@ -852,6 +852,38 @@ def test_array_dlpack_export_is_the_cores_and_refuses_what_it_cannot_lend():
     assert lends() == (lent + 2, released + 2)
 
 
+def test_a_lent_cpu_dlpack_tensor_goes_in_as_itself_and_its_deleter_runs_once():
+    # lane w691a (the lend every language has: R dlpack_lend, Lean DLPackTensor.lend, Mojo dlpack_lend, ...):
+    # ml.dlpack_lend makes a kDLCPU tensor over a NumPy array's own memory (mojolearn_dlpack_lend, no copy); given to a
+    # function as itself (the direct form), the stand-in describes it as the core does and records the host array's
+    # elements; close() calls the deleter once (stub.lends: one lent, one released) and lets the array go; a second
+    # close() does nothing; a closed tensor and a tensor given where a value is copied are refused in words
+    import gc
+    x = np.array([[1.0, 2.0], [3.0, 4.0]])
+    host = line(call("stub.echo", (("a", x),)), "array a")
+    gc.collect()
+    lent, released = lends()
+    t = ml.dlpack_lend(x)
+    assert type(t) is ml.DLPackTensor and t.shape == (2, 2)
+    dl = line(call("stub.echo", (("a", t),)), "array a")
+    assert dl.startswith("array a layout=dlpack") and "dtype=F64" in dl and "shape=2x2" in dl, dl
+    assert "dtype=F64" in host and "shape=2x2" in host, host
+    assert lends() == (lent + 1, released)  # (held while the owner lives)
+    with pytest.raises(TypeError, match="where an array argument goes"):
+        rt._array_in(t, "alpha", False)  # (a named value: its value is copied)
+    t.close()
+    assert lends() == (lent + 1, released + 1)  # the deleter, once
+    t.close()
+    assert lends() == (lent + 1, released + 1)  # a second close does nothing
+    with pytest.raises(ValueError, match="was closed"):
+        call("stub.echo", (("a", t),))
+    with pytest.raises(TypeError):
+        ml.DLPackTensor()  # (made by dlpack_lend only)
+    with ml.dlpack_lend([1.0, 2.0, 3.0], versioned=True) as v:  # a list laid out once by NumPy, kept by the lend
+        assert "versioned=1" in line(call("stub.echo", (("a", v),)), "array a")
+    assert lends() == (lent + 2, released + 2)  # (the with block closed it)
+
+
 def test_an_array_exports_the_arrow_pycapsule_interface():
     # (old test_device_arrays.py test_an_array_exports_the_arrow_pycapsule_interface: mojolearn_arrow_lend fills the
     # Arrow structs over the Array's own bytes; pyarrow is in the test environment, a missing one fails here)
