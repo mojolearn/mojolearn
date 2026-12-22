@@ -8,6 +8,9 @@ public training functions of `mojolearn` and `mojolearn.training`:
   5 embedding_backward  6 cross_entropy  7 accumulation_is_aligned  8 accumulate_grads  9 clip_grad_norm_
   10 chunked_lm_head_loss  11 mlp_inference_sessions  12 residual_dropout  13 residual_dropout_backward
   16 layer_norm_forward  17 layer_norm_backward  18 supported_ops (importers)
+  19 .. 33 mojolearn.nn.init (lane w682: uniform_ normal_ trunc_normal_ constant_ ones_ zeros_ eye_ dirac_
+     xavier_uniform_ xavier_normal_ kaiming_uniform_ kaiming_normal_ orthogonal_ sparse_ calculate_gain; their bodies
+     and request words: training/nn_init_run.mojo, on the primitive table at address 4)
 
 ONE BODY. Every operation runs the SAME table operation its Python door runs, on the same column, with the same words:
   the neural primitive table (core/native_descriptor_abi.mojo PRIMITIVE_ABI_NAME; training/host/
@@ -78,6 +81,7 @@ from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
 from sequence.neural_model_ops import SEQ_LAYER_NORM, SEQ_CROSS_ENTROPY  # the leaf (split-stack-nn)
 from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
+from training.nn_init_run import nn_init_call  # lane w682: mojolearn.nn.init, operations 19 .. 33
 
 # the table's words: moved unchanged to the leaf training/fn_entry_nn2b_words.mojo (sub-lane split-stack-nn: the route
 # row names them without compiling this entry)
@@ -107,6 +111,10 @@ comptime _OP_RESIDUAL_BACKWARD = 13
 comptime _OP_LAYER_NORM = 16
 comptime _OP_LAYER_NORM_BACKWARD = 17
 comptime _OP_SUPPORTED_OPS = 18
+# lane w682 (task I): mojolearn.nn.init, operations 19 .. 33 in training/nn_init_run.mojo's order (NN_INIT_*: the
+# operation minus _OP_INIT_FIRST); calculate_gain the last
+comptime _OP_INIT_FIRST = 19
+comptime _OP_INIT_CALCULATE_GAIN = 33
 
 comptime _A0 = 0
 comptime _A1 = 1
@@ -900,11 +908,15 @@ def _fields(op: Int) -> FnResult:
         names = [String("d_values"), String("d_residual")]
     elif op == _OP_LAYER_NORM_BACKWARD:
         names = [String("dx"), String("dweight"), String("dbias")]
+    elif op == _OP_INIT_CALCULATE_GAIN:
+        names = [String("gain")]
+    elif op >= _OP_INIT_FIRST and op < _OP_INIT_CALCULATE_GAIN:
+        names = [String("result")]  # lane w682: the nn.init tensor's values (torch returns the tensor)
     else:
         names = [String("y")]
     for i in range(len(names)):  # small-loop(the operation's outputs: at most 3)
         dtypes.append(FN_F32)
-    if op == _OP_CE or op == _OP_CLIP or op == _OP_LM_HEAD:
+    if op == _OP_CE or op == _OP_CLIP or op == _OP_LM_HEAD or op == _OP_INIT_CALCULATE_GAIN:
         dtypes[0] = FN_F64
     elif op == _OP_ALIGNED:
         dtypes[0] = FN_U8
@@ -961,6 +973,9 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             _residual(a, q, f, fields, operation == _OP_RESIDUAL_BACKWARD)
         elif operation == _OP_LAYER_NORM or operation == _OP_LAYER_NORM_BACKWARD:
             _layer_norm(a, q, f, fields, operation == _OP_LAYER_NORM_BACKWARD)
+        elif operation >= _OP_INIT_FIRST and operation <= _OP_INIT_CALCULATE_GAIN:
+            # lane w682: mojolearn.nn.init (one range compare per call; the bodies' own dispatch is one compare chain)
+            nn_init_call(operation - _OP_INIT_FIRST, a, q, f, fields)
         else:
             raise Error("RuntimeError: unknown training function " + String(operation))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
