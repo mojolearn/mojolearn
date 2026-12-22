@@ -800,7 +800,8 @@ def _element_word(what: String, slot: Int, key: String) -> String:
     """`what` of the element being set, for a refusal (audit lane w669a: the list-of-str refusals name the slot and the
     key): "data of obs['cell_type']", "data of obs's index". Built on a refusal only."""
     if key.byte_length() == 0:
-        return what + " of " + scd_slot_word(slot) + ("" if slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X else "'s index")
+        var matrix = slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X
+        return what + " of " + scd_slot_word(slot) + ("" if matrix else "'s index")
     return what + " of " + scd_slot_word(slot) + "[" + py_str_repr(key) + "]"
 
 
