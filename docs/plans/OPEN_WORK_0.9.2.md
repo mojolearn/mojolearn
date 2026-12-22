@@ -117,6 +117,65 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    each such arm's note in `tools/identity_lanes/coverage_sabotage.tsv` names its native twin. Then the remaining
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
+8. (audit w684a, 2026-12-23) Judged answers for the thirteen remaining units: READY TO START, one lane per unit, each
+   then its own audit-and-fix lane. 239 names are ARMED, NOT JUDGED outside the five units done by lanes
+   w666 / w668 / w674 / w681 / w684 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
+   field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
+   `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
+   lists, `"verify"` with makes passed by reference, an after call's own `expect` for a state answer), the standard of
+   the dated sections of `FAULT_COVERAGE_MAP_2026-12-21.md` (every answer worked by hand in exact fractions FROM THE
+   PRODUCT'S CODE, tolerances derived, settings the schema admits, one fault arm per answer in the function's own
+   arithmetic, `git apply --check --directory=src`, one row per patch), new tests in
+   `verify_lanes.d/judged_<unit>.json`, arms in a `# ---- lane <id>` block of `tools/identity_lanes/coverage_sabotage.tsv`,
+   the unit's map rows updated. The units and what each will find hard:
+   - stats (52): MCMC samplers (RandomWalkMetropolis, HMC, NUTS, MCMC) are seeded draws: judge a fixed point (a point
+     mass or a posterior whose every step is accepted at the same place) or a draw-free statistic; causal learners
+     (S/T/X/DR, IPW, matching) on two-row-per-arm data whose effects are exact; copulas at closed-form CDF points;
+     kriging and the variogram on 3 to 4 points (exact solves); GEE / MixedLM / MixedGLM / NonlinearMixedEffects and
+     the families at a saturated or balanced design; survival fitters (Kaplan-Meier, Cox, Aalen-Johansen, Fine-Gray,
+     the AFT family, RandomSurvivalForest) on 3 to 4 subjects with hand-countable risk sets; Sobol / Halton's first
+     points exactly; mcrisk, chem fingerprints, ballistic_trajectory, read_nmtran, logistic_inference.
+   - series (41): the Kalman family (Kalman, Extended, Unscented, LinearGauss, BearingsOnly) on scalar models whose
+     gains are rational; ParticleFilter is seeded (a one-particle or degenerate-noise fixture); ARIMA-type fits
+     (AutoARIMA, VAR, GARCH, ExponentialSmoothing, Croston x3, STL, Prophet, Pelt) where the optimum is closed form;
+     the spherical harmonic transforms by a round trip; signal filters (cheby1 / cheby2 coefficients at a known order,
+     sosfiltfilt, istft, spectrogram, online_changepoint_detection); the neuralops graph convolutions and their
+     backward by a 2-node graph with exact sums; medimg registration by an identity or one-voxel shift.
+   - nnsession (38, plus ParamGroup shared with nnlayer): every optimizer and schedule (Adam, AdamW, SGD, RMSprop,
+     LAMB, Lion, Adagrad, Adafactor, NAdam, Adamax; StepLR, ExponentialLR, OneCycleLR, Warmup*, ConstantLR and their
+     from_config) after ONE step on a one-weight model, worked in closed form; seeded neural training needs fixed-point
+     or closed-form fixtures (a zero gradient, a quadratic loss); the Mamba / Transformer blocks, states and decode
+     sessions on a tiny width with weights set to identity or zero; gradcheck and rms_norm_backward exact.
+   - nnlayer (25, plus ParamGroup): each layer's forward on weights set by hand (Conv, ConvTranspose, the pools, the
+     norms, Embedding, Upsample, Dropout2d in eval, GCNConv / SAGEConv on 2 nodes, BasicBlock / UNet / MoEBlock /
+     AFNO2D / Sequential / LanguageModel with identity or zero weights): exact sums and means.
+   - nnmodels (16): the MLP / RNN / GRU / LSTM classifiers and regressors are seeded training: zero-iteration,
+     constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
+     on series whose fits are closed form.
+   - meta (15): AdaBoostRegressor, Bagging, Stacking, Voting, MultiOutput* over base estimators with exact answers
+     (Ridge / DummyRegressor); conformal regressors and classifier on 4 to 6 rows (the quantile of residuals is a row);
+     RandomizedSearchCV / ParameterSampler with a one-point space (draw-free); IterativeImputer one round on exact
+     columns; make_scorer, resample.resample_indices (n_samples = n without replacement is a permutation: judge its
+     sorted rows).
+   - trees (14): forests and boosting (RandomForest / ExtraTrees regressors and from_arrays, GradientBoosting from
+     text, DART, RandomTreesEmbedding, IsolationForest) on data one split separates, so every tree agrees whatever
+     the draws; the explainers (Kernel, Permutation) on an additive model whose attributions are its terms; OrderedRMSE
+     and ExperimentalTwoLevelFeatureFreq by their definitions.
+   - prob (12): the naive Bayes family on two-row classes (exact log probabilities, tolerance from the logs); the
+     Gaussian process and its kernels (RBF, Matern, Sum, Product, ConstantKernel, WhiteKernel) at fixed
+     hyperparameters (optimizer None) on 2 points; QuadraticDiscriminantAnalysis on classes with exact covariances.
+   - lmcausal (8): CausalLM, CausalLM.load, Checkpoint, Checkpoint.open, GenerationStream, HFConfig, HFConfig.from_json,
+     SafetensorsFile: language-model units need tiny vocabularies and hand-set weights (a 2-token model whose logits
+     are its weights; a config's parsed fields; a safetensors file's tensors read back exactly).
+   - lmtok (7, plus lm_corpus.prepare shared with lmbyte): the BPE tokenizer from token bytes or files on a 3-token
+     vocabulary and one merge, HashingVectorizer's indices (murmurhash of short words), TokenBatches / TokenizedCorpus
+     on a tiny corpus, require_vocabulary / tokenizer_for.
+   - lmbyte (4, plus lm_corpus.prepare): LanguageModelConfig's fields, LanguageModelTrainer (and its for_inference
+     forms) on a tiny vocabulary with zero steps or a closed-form first step.
+   - kernel (4): KernelRidge (closed form), SVR (a symmetric two-point problem), Nystroem and RBFSampler (seeded:
+     Nystroem with n_components = n is draw-free up to order; RBFSampler needs a draw-free property such as the
+     row norms of cos features, or an exact obstacle with file:line).
+   - nnscvi (1): SCVI is seeded variational training: a zero-epoch or fixed-point fixture, or its exact obstacle.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 
