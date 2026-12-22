@@ -2560,7 +2560,13 @@ SESSION_OPS = [
     ("trapezoid_scan", ["self", "v", "k", "q", "dt", "A", "trap", "D", "heads"]),
     ("mse", ["self", "prediction", "target", "reduction", "weight"]),
     ("mae", ["self", "prediction", "target", "reduction", "weight"]),
-    ("huber", ["self", "prediction", "target", "delta", "reduction", "weight"]),
+    # lane w642 (PyTorch alignment N4): torch.nn.functional's names and positional orders
+    ("huber_loss", ["self", "input", "target", "reduction", "delta", "weight"]),
+    ("embedding", ["self", "input", "weight", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq",
+                   "sparse"]),
+    ("layer_norm", ["self", "input", "normalized_shape", "weight", "bias", "eps"]),
+    ("rms_norm", ["self", "input", "normalized_shape", "weight", "eps"]),
+    ("attention", ["self", "query", "key", "value", "attn_mask", "dropout_p", "is_causal", "scale", "enable_gqa"]),
     ("bce_with_logits", ["self", "logits", "target", "reduction", "weight"]),
     ("lstm", ["self", "x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "c_0", "lengths", "reverse",
               "return_state", "weight_hr"]),
@@ -2589,6 +2595,29 @@ def test_pool_defaults_are_torchs():
             p["divisor_override"].default) == (None, 0, False, True, None)
     p = inspect.signature(ml.ops.Session.max_pool3d).parameters
     assert (p["dilation"].default, p["return_indices"].default) == (1, False)
+
+
+def test_session_n4_defaults_are_torchs():
+    # lane w642 (PyTorch alignment N4): torch.nn.functional's defaults (torch 2.14.1 nn/functional.py:2509, :2972,
+    # :2998, :4107, the scaled_dot_product_attention docstring :6369; nn/utils/clip_grad.py:185)
+    p = inspect.signature(ml.ops.Session.rms_norm).parameters
+    assert (p["weight"].default, p["eps"].default) == (None, None)
+    p = inspect.signature(ml.ops.Session.layer_norm).parameters
+    assert (p["weight"].default, p["bias"].default, p["eps"].default) == (None, None, 1e-05)
+    p = inspect.signature(ml.ops.Session.huber_loss).parameters
+    assert (p["reduction"].default, p["delta"].default, p["weight"].default) == ("mean", 1.0, None)
+    p = inspect.signature(ml.ops.Session.attention).parameters
+    assert (p["attn_mask"].default, p["dropout_p"].default, p["is_causal"].default, p["scale"].default,
+            p["enable_gqa"].default) == (None, 0.0, False, None, False)
+    p = inspect.signature(ml.ops.Session.embedding).parameters
+    assert p["input"].default is inspect.Parameter.empty and p["weight"].default is inspect.Parameter.empty
+    assert (p["padding_idx"].default, p["max_norm"].default, p["norm_type"].default, p["scale_grad_by_freq"].default,
+            p["sparse"].default) == (None, None, 2.0, False, False)
+    p = inspect.signature(ml.clip_grad_norm_).parameters
+    assert list(p)[:5] == ["grads", "max_norm", "norm_type", "error_if_nonfinite", "foreach"]
+    assert p["error_if_nonfinite"].default is False and p["numeric_mode"].kind is inspect.Parameter.KEYWORD_ONLY
+    p = inspect.signature(ml.training.embedding_forward).parameters
+    assert list(p)[:2] == ["input", "weight"] and p["numeric_mode"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
 def test_sequential_compile_takes_param_groups_and_no_decay_defaulting_to_none():
