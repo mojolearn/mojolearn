@@ -1086,8 +1086,9 @@ def _pad_mode(a: SessionArgs, mode: Int, value: Int) raises -> Int:
         raise Error("ValueError: pad: unknown mode '" + name + "'; use 'constant', 'reflect', 'replicate' or "
                     + "'circular'")
     var kind = a.kind(value)
-    if not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL) or a.real(
-            value, "") != 0.0:
+    # lane w642 (N5): torch's value=None (the default) is no value
+    if kind != SCHEMA_VALUE_NONE and (not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT
+                                           or kind == SCHEMA_VALUE_BOOL) or a.real(value, "") != 0.0):
         raise Error("ValueError: pad: mode '" + name + "' takes no value")
     return word
 
@@ -2279,18 +2280,32 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
                                                a.truthy(3), False))
         return True
     elif op == _SOP_PAD:
+        # lane w642 (PyTorch alignment N5, defect 12): torch.nn.functional.pad(input, pad, mode='constant',
+        # value=None): `pad` lists (before, after) pairs from the LAST axis backwards, covering the last len(pad) // 2
+        # axes. Converted here, once per call, to the importer's words (every axis's before count, then every axis's
+        # after count: autograd/import_api.mojo imp_pad unchanged); the one metadata read is input's rank
         code = 73
         hs.append(session_h(a, 0))
-        _append(ints, a.ints(1, "pads"))
-        if len(ints) < 1 or len(ints) > 16:
-            raise Error("ValueError: pads must list two counts for each of one to eight axes")
-        if not a.nil(3):
-            var pad_mode = _pad_mode(a, 3, 2)
+        var torch_pad = a.ints(1, "pad")
+        var pairs = len(torch_pad) // 2
+        if len(torch_pad) == 0 or len(torch_pad) % 2 != 0:
+            raise Error("ValueError: pad: pad must list (before, after) pairs of counts, from the last axis")
+        var pad_rank = s.shape_nd(hs[0]).ndim
+        if pad_rank < 1 or pairs > pad_rank:
+            raise Error("ValueError: pad: pad lists " + String(pairs) + " (before, after) pairs for a tensor of "
+                        + String(pad_rank) + " dimensions")
+        var pad_words = List[Int](length=2 * pad_rank, fill=0)
+        for p in range(pairs):  # small-loop(pad's pairs: at most eight axes): admission words
+            pad_words[pad_rank - 1 - p] = torch_pad[2 * p]
+            pad_words[2 * pad_rank - 1 - p] = torch_pad[2 * p + 1]
+        _append(ints, pad_words)
+        if not a.nil(2):
+            var pad_mode = _pad_mode(a, 2, 3)
             if pad_mode != 0:
                 code = OPS_PAD_MODE
                 ints.insert(0, pad_mode)
         if code == 73:
-            fs.append(a.f32(2, "value"))
+            fs.append(Float32(0) if a.nil(3) else a.f32(3, "value"))
     elif op == _SOP_CUMSUM:
         code = 75
         hs.append(session_h(a, 0))
