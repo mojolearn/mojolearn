@@ -3838,6 +3838,9 @@ EXTERN_CALLS = (
     "mojolearn_result_notice", "mojolearn_result_key", "mojolearn_result_read", "mojolearn_result_free",
     "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
     "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
+    # lane w687 (L4; ABI 17): a DLPack tensor's deleter (mojo_api/values.mojo DLPackTensor.__del__) and a RESULT's
+    # device field handed out as a DLPack tensor
+    "mojolearn_dlpack_free", "mojolearn_result_dlpack",
 )
 #: (the adapter's word, the header's #define): every dtype, operation, value-kind, layout, table, column and notice word
 #: the adapter names, written with the header's value (no number copied by hand). The adapter keeps its words (the
@@ -3907,6 +3910,9 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_OPTIMIZE", "MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE"),
     # audit w656a: SciPy's ConstantInputWarning (MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT: pearsonr of a constant input)
     ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
+    # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
+    ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
+    ("CAPI_LAYOUT_DEVICE", "MOJOLEARN_LAYOUT_DEVICE"), ("CAPI_ARRAY_INOUT", "MOJOLEARN_ARRAY_INOUT"),
     # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),
     # lane w41-audit: the two-state-calls capability bit (the linked core10_lock_kinds_check reads it in the mask)

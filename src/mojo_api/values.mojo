@@ -28,12 +28,56 @@ from mojo_api.capi_extern import (
     MEMBER_U64, MEMBER_DATETIME, MEMBER_DATETIME_F64, MEMBER_BOOL32,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
     MODE_IDENTICAL,
+    # lane w687 (L4; ABI 17): the direct DLPack form and a DLPack tensor's deleter (DLPackTensor below)
+    CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED, CAPI_ARRAY_INOUT, mojolearn_dlpack_free,
 )
 from mojo_api.words_generated import vendor_word
 
 #: The adapter's mark in an INTEGERS value's `integer`: its elements are a boolean mask's 0 / 1 (`named_bools`); the
 #: packer sends the value with MOJOLEARN_VALUE_BOOLS (mojo_api/capi_pack.mojo `CNamed.add`).
 comptime SCHEMA_INTEGERS_BOOLS = 1
+
+
+struct DLPackTensor(Movable):
+    """Lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): THE OWNER OF ONE DLPACK
+    MANAGED TENSOR (a `DLManagedTensor *`, or with `versioned` a `DLManagedTensorVersioned *`, as its address: a MAX
+    driver buffer's or any producer's export), in both directions. IN: `view()` where an estimator's or model's array
+    goes (a Program's run on CUDA / ROCm tensors, X): the tensor itself, MOJOLEARN_LAYOUT_DLPACK, which the core
+    describes at the call's entry (refusing in its words what it cannot read); `output_view()` a run's own output the
+    core writes (MOJOLEARN_ARRAY_INOUT). OUT: a run's device output, `capi_pack.result_dlpack(result, "output<k>")`.
+    `__del__` calls mojolearn_dlpack_free (the producer's deleter) EXACTLY ONCE; `release()` hands the address to
+    another DLPack consumer and disarms it. Synchronization: give the run the producer's stream (its `stream` keyword),
+    or synchronize first and give 0. Nothing here waits or polls."""
+
+    var managed: Int
+    var flags: Int
+
+    def __init__(out self, managed: Int, versioned: Bool = False):
+        self.managed = managed
+        self.flags = CAPI_DLPACK_VERSIONED if versioned else 0
+
+    def __del__(deinit self):
+        if self.managed != 0:
+            _ = mojolearn_dlpack_free(self.managed, self.flags)
+
+    def address(self) -> Int:
+        """The managed tensor's address (0 once released)."""
+        return self.managed
+
+    def release(mut self) -> Int:
+        """The address for another DLPack consumer, which then calls the deleter; this owner frees nothing."""
+        var managed = self.managed
+        self.managed = 0
+        return managed
+
+    def view(self) -> MemberMatrix:
+        """The tensor where an array goes (the direct form: rows and columns are not read for it). Borrowed for the
+        call: keep the owner alive past it."""
+        return MemberMatrix(self.managed, 1, 1, CAPI_LAYOUT_DLPACK | self.flags)
+
+    def output_view(self) -> MemberMatrix:
+        """The tensor as a run's own output, written by the core (MOJOLEARN_ARRAY_INOUT)."""
+        return MemberMatrix(self.managed, 1, 1, CAPI_LAYOUT_DLPACK | self.flags | CAPI_ARRAY_INOUT)
 
 
 struct MemberMatrix(ImplicitlyCopyable, Movable):

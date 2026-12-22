@@ -17,7 +17,8 @@ from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 from mojo_api.member import Member, named_float, named_int, named_text, named_bool, named_none, named_numbers
 from mojo_api.capi_extern import mojolearn_member_free
-from mojo_api.values import SchemaValue
+from mojo_api.values import SchemaValue, DLPackTensor
+from mojo_api.capi_extern import CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED, CAPI_ARRAY_INOUT
 from mojo_api.verify_generated import verify
 # THE ADAPTER'S OWN FORMS moved from the deleted mojo_api_smoke.mojo (the Mojo adapter's replay over the real library)
 from std.collections import Optional
@@ -370,6 +371,16 @@ def main() raises:
     check(failures, has(record_line(rec, "value name"), "text=hi"), "text value")
     check(failures, has(record_line(rec, "value flag"), "kind=BOOL"), "bool value")
     check(failures, has(record_line(rec, "value nothing"), "kind=NONE"), "none value")
+    # lane w687 (L4; ABI 17): a DLPack tensor's owner gives the direct form's words (its address, MOJOLEARN_LAYOUT_DLPACK
+    # | MOJOLEARN_DLPACK_VERSIONED; a run's output | MOJOLEARN_ARRAY_INOUT) and `release` disarms it (an owner of
+    # address 0 frees nothing when dropped). (A tensor sent and freed once is the C++, Rust, Go and Julia forms tests':
+    # a Mojo test has no C function pointer to count a deleter with.)
+    var owner = DLPackTensor(0, versioned=True)
+    var dv = owner.view()
+    var ov = owner.output_view()
+    check(failures, dv.dtype == (CAPI_LAYOUT_DLPACK | CAPI_DLPACK_VERSIONED) and
+          ov.dtype == (CAPI_LAYOUT_DLPACK | CAPI_DLPACK_VERSIONED | CAPI_ARRAY_INOUT) and owner.release() == 0,
+          "a DLPack owner's direct form")
     # READ: the dtypes (every one as float64, the adapter's form), scalar / dst / absent / rank 3, text
     var d = call("stub.dtypes", no_keys, no_values, List[String](), no_arrays)
     var f32 = d.get("f32")
