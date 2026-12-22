@@ -2,6 +2,18 @@
 
 Names that moved, behaviours that changed and what to change in your code. One row per change.
 
+## Parameters of the scikit-learn estimators
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| `Lasso(positive=True)`, `ElasticNet(positive=True)` raised `NotImplementedError` | the coefficients are forced positive, by scikit-learn's rule | nothing |
+| `verbose` other than its default raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, gradient and histogram boosting, `SVC`, `SVR`, the MLPs, voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`, `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings) | accepted; nothing is printed and the result is the same | nothing |
+| `n_jobs` other than None raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`) | accepted; the result does not depend on it | nothing |
+| `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
+| `memory=` other than None (`Pipeline`, `AgglomerativeClustering`) raised `NotImplementedError` | accepted; nothing is cached and the result is the same | nothing |
+| `show_progress=True` (`CoxPHFitter.fit`, `CoxTimeVaryingFitter.fit`) was refused | accepted; nothing is printed | nothing |
+| `KernelDensity(atol=, rtol=, breadth_first=, leaf_size=)` other than the defaults were refused | accepted and range-checked as scikit-learn (`atol`, `rtol` >= 0, `leaf_size` >= 1); the estimate is exact | nothing |
+
 ## Neural networks
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |

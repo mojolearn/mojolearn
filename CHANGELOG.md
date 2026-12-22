@@ -4,6 +4,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Parameters scikit-learn code passes
+
+- **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
+  rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
+  largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
+  `positive` at False runs as before.
+- **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
+  extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
+  `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
+  `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings), `n_jobs` (the forests, extra
+  trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`), `copy_X` (`Lasso`, `ElasticNet`),
+  `copy_X_train` (the Gaussian processes), `memory` (`Pipeline`, `AgglomerativeClustering`), `show_progress` (the
+  Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
+  does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
