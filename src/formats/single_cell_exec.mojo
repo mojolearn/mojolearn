@@ -1175,6 +1175,9 @@ def _csr_element(handle: Int, prefix: String, slot: Int, key: String, shape: Lis
         var sh = _take_named(handle, prefix + "shape")
         var p = _I64P(unsafe_from_address=Int(sh.data.unsafe_ptr()))
         e.shape = [Int(p[0]), Int(p[1])]
+        # (lane w686a) named again past the two reads through `p`: the address was `sh`'s last named use, so Mojo
+        # freed it before the reads, which then took the allocator's free-list words (the first 16 bytes) as the shape
+        _ = len(sh.data)
     else:
         var n = e.indptr.count() - 1
         e.shape = [n, n]  # a square graph (PAGA's groups, PhenoGraph's cells: the schema's csr_shape)
@@ -1706,6 +1709,10 @@ def _autocorr(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, pack: Int,
             held.append(name^)
     _frame(run, s, key, _taken_texts(genes, Int(positions.data.unsafe_ptr()), positions.count()), True, held,
            String("uns"))
+    # (lane w686a) named again past the read: `positions.count()` was its last named use, so Mojo freed its words
+    # before `_taken_texts` read the gene positions through the address (AGENTS.md part 6; `_rank_genes` above does the
+    # same). One length read per call, outside every loop.
+    _ = len(positions.data)
     for i in range(len(held)):  # driver-loop: over the frame's columns
         _store(run, s, _array_element(SCD_SLOT_UNS, key + "/" + held[i], _take_named(handle, held[i])), String("uns"))
 
