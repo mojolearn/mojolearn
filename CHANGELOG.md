@@ -77,6 +77,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Sequential.linear(units)` is `linear(out_features)`**, PyTorch's name; `dropout(p)` defaults to `p=0.5`.
 - **`Sequential(numeric_mode)` is keyword-only** (`Sequential(numeric_mode='fast')`): the positional arguments are the
   layers.
+- **Sequential initializes its layers as PyTorch does**: `linear`, `conv1d` and `conv2d` draw weight and bias from
+  U(-1/sqrt(fan_in), 1/sqrt(fan_in)) (PyTorch's `reset_parameters`; was Glorot's sqrt(6 / (fan_in + fan_out))),
+  `embedding` draws N(0, 1) (was Glorot's uniform), and `attention`'s projections U(-1/sqrt(fan_in), 1/sqrt(fan_in)).
+  The draws are Mojolearn's seeded streams, the same on every device; PyTorch's generator gives other numbers from the
+  same distributions. Bits change for every Sequential, UNet and CNNClassifier fitted from its initial weights.
 
 ### Single-cell front-ends
 

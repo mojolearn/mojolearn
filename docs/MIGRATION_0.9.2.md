@@ -24,6 +24,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `Sequential.linear(units, bias)` | `linear(out_features, bias)`, PyTorch's name | rename the keyword `units=` to `out_features=` (positional calls need no change) |
 | `Sequential.dropout(p)` with no default | `dropout(p=0.5)`, PyTorch's default | nothing |
 | a layer specification with `in_channels` (`Conv3d`) refused when the model had no `input_shape` | the size is checked when the model is first fitted or used | nothing |
+| Sequential's `linear` / `conv1d` / `conv2d` initialized with Glorot's U(+-sqrt(6 / (fan_in + fan_out))), `embedding` with Glorot's uniform | PyTorch's: U(+-1/sqrt(fan_in)) for weight and bias, `embedding` N(0, 1), `attention`'s projections U(+-1/sqrt(fan_in)) | nothing; a model trained from its initial weights trains to other numbers (set the old weights with `load_state_dict` to keep a model) |
 | R: `conv3d(...)` style constructors for layer objects | the new layer classes are `nn_linear()`, `nn_relu()`, `nn_lazy_conv2d()`, ... | nothing for existing code |
 | `mojolearn.cross_entropy`: `weight=` refused by an identical library; every target ignored under `'mean'` refused; NaN or infinite logits refused | `weight=` served everywhere (one body with `Session.cross_entropy`); the mean over no kept target is NaN and a NaN logit gives a NaN loss, as PyTorch | nothing; check for NaN where the refusal was caught |
 
