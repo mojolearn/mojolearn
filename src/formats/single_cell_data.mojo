@@ -977,8 +977,14 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
     else:
         kind = SCD_ARRAY
     if kind == SCD_DICT:
-        raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): set "
-            + "the members")
+        # lane w657 (task L9): an EMPTY dict of uns (Squidpy's uns['spatial'] = {'library': {}}, whose presence a
+        # workflow step reads) is set as a group of no members: its `data` is not read (give an empty array); a dict
+        # with members is the group of its members' keys
+        if slot != SCD_SLOT_UNS or key.byte_length() == 0:
+            raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): "
+                + "set the members (kind 'dict' sets an empty dict of uns)")
+        _put(s[], ScdElement(SCD_SLOT_UNS, key.copy(), SCD_DICT))
+        return
     if slot != SCD_SLOT_UNS and kind == SCD_DATAFRAME:
         raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns; obs and var are "
             + "the container's frames (set their columns)")

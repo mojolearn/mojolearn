@@ -266,7 +266,9 @@ sce_gr <- .sce_namespace("gr")
 
 # One metadata entry by its path; `texts` FALSE (a step's view): character vectors of more than one value are not lent.
 .scd_uns <- function(scd, path, value, texts = TRUE) {
-  if (is.list(value) && !is.null(names(value))) {
+  if (is.list(value) && length(value) == 0L) {
+    .scd_set(scd, "uns", path, data = raw(0), kind = "dict")  # an empty list: an empty dict (a step reads its presence)
+  } else if (is.list(value) && !is.null(names(value))) {
     for (k in names(value)) .scd_uns(scd, paste0(path, "/", k), value[[k]], texts)  # over the entry's members
   } else if (is.character(value) && length(value) == 1L) {
     .scd_set(scd, "uns", path, data = .scd_text(value), kind = "string")

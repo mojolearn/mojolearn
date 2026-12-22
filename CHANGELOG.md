@@ -61,6 +61,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Single-cell front-ends
 
+- **`adapters.single_cell.run(function, arguments, container)`**: one Scanpy or Squidpy step (`pp.normalize_total`,
+  `pp.pca`, `pp.neighbors`, `tl.leiden`, `tl.umap`, `gr.spatial_neighbors`, ...) run on a `SingleCellData` by the
+  core in every language, its results written into the container under Scanpy's keys (`obsm['X_pca']`,
+  `obsp['connectivities']`, `obs['leiden']`, `uns['neighbors']`, ...), what it wrote answered. A C++, Rust, Go,
+  Julia, MATLAB, Mojo or Lean program runs the AnnData workflow with no Python. The Python AnnData / MuData and the R
+  SingleCellExperiment front-ends now wrap their object onto a container once per step, call `run` and package back
+  what it wrote: the two plan interpreters they held are gone, so the two languages give the same answers (a missing
+  category code is refused in both; covariates are stacked once by the core in both). `var['highly_variable']` is
+  written as a bool column by the core. The step's inputs are read where the container holds them (no copy of X);
+  its outputs are moved into it.
 - **`write_h5ad`** (`adapters.h5ad.write_h5ad(filepath, adata, ...)`, anndata's `anndata.io.write_h5ad`) writes a
   `SingleCellData` container as an AnnData `.h5ad` file in every language, with no Python and no HDF5 library: X
   dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,

@@ -295,6 +295,9 @@ def _set_uns(data, path, value, tables=True):
     strings, a data frame (its index and column order, its columns below its path). `tables` False (a step's view,
     `_wrap`): data frames, record arrays and other objects are not lent."""
     if isinstance(value, _Mapping):
+        if not value:
+            # an empty dict (Squidpy's uns['spatial'] = {'library': {}}: a step reads its presence)
+            _lend(data, "uns", path, _np.zeros(0, dtype=_np.uint8), kind="dict")
         for k, member in value.items():  # over a dict's members (metadata)
             _set_uns(data, path + "/" + str(k), member, tables)
     elif isinstance(value, str):

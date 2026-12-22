@@ -63,7 +63,7 @@ from core.native_json_value import (
 from core.fn_entry_kit import fn_text, FnIntPtr, field_text, fields_mint
 from core.fn_words import fn_given
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
-from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_I16, member_dtype_bytes
+from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_NONE, member_dtype_bytes
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -1456,18 +1456,24 @@ def _scalar_bytes(dtype: Int, value: Int, number: Float64) -> List[UInt8]:
     return data^
 
 
-def _put_json(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, node: Int) raises:
+def _put_json(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, node: Int, member: Bool) raises:
     """A JSON answer of the plan (args, params, const, key, spatial_meta, ...) as uns entries under `key`: a dict as
     its members, a scalar as a numeric scalar, a str as a string, a list of numbers as an array, a list of str as a
-    string array. None is not written (AnnData has no None element; Python's front-end skipped a None output)."""
+    string array. A None answer is not written (Python's front-end skipped a None output); a None MEMBER of a dict
+    answer is kept as a numeric scalar of dtype MEMBER_NONE (Scanpy's uns['log1p'] = {'base': None}: the language's
+    null when read back)."""
     var kind = json_kind(doc, node) if node >= 0 else JSON_NULL
     if kind == JSON_NULL:
+        if member:
+            var none = ScdElement(SCD_SLOT_UNS, key.copy(), SCD_NUMERIC_SCALAR)
+            none.data = scd_owned(ResultArray(String(""), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+            _store(run, s, none^, String("uns"))
         return
     if kind == JSON_OBJECT:
         if scd_find(s[], SCD_SLOT_UNS, key) < 0:
             _store(run, s, ScdElement(SCD_SLOT_UNS, key.copy(), SCD_DICT), String("uns"))
         for i in range(json_count(doc, node)):  # small-loop(a dict answer's members)
-            _put_json(run, s, key + "/" + doc.names[node][i], doc, doc.kids[node][i])
+            _put_json(run, s, key + "/" + doc.names[node][i], doc, doc.kids[node][i], True)
         return
     if kind == JSON_STRING:
         var values: List[String] = [json_string(doc, node)]
@@ -1543,7 +1549,7 @@ def _rank_genes(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, key: String, do
     answer's codes; NumPy record arrays in Python: form 'recarray'), names' values the gene names; pts / pts_rest as
     frames indexed by the genes, their columns the pts groups."""
     var params = json_member(doc, pack, "params")
-    _put_json(run, s, key + "/params", doc, params)
+    _put_json(run, s, key + "/params", doc, params, False)
     var slot = vocab.slot(json_string(doc, json_member(doc, pack, "slot")))
     var column = _element_at(s, slot, json_string(doc, json_member(doc, pack, "groupby")), "the groupby column")
     if s[].elements[column].kind != SCD_CATEGORICAL:
@@ -1699,7 +1705,7 @@ def _output(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, o: In
     if kind == "json":
         if slot != SCD_SLOT_UNS:
             raise Error("RuntimeError: run: the plan writes a JSON answer outside uns: " + _slot_word(slot))
-        _put_json(run, s, key, doc, json_member(doc, pack, "value"))
+        _put_json(run, s, key, doc, json_member(doc, pack, "value"), False)
         return
     if kind == "result":
         _store(run, s, _whole_element(called.result, slot, key), String("element"))
