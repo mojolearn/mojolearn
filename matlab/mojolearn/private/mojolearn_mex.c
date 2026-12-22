@@ -822,6 +822,39 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
     return buf;
 }
 
+/* ABI 16 (lane w663, task L2): a cell of texts as ONE TEXT COLUMN (capi/mojolearn_core.h MOJOLEARN_VALUE_TEXT_COLUMN):
+ * its values' UTF-8 bytes back to back (no NUL after each; a NUL inside a value an ordinary byte) and their n + 1
+ * int64 offsets into *offsets, both mxMalloc'ed for the call. Two passes: each value's UTF-8 form (ml_utf8, MATLAB's
+ * UTF-16 to UTF-8, its own conversion; an unset cell or [] the missing text MOJOLEARN_TEXT_NA, as ml_pack_texts gives
+ * it) and its end offset, then one copy of each. */
+static char *ml_pack_text_column(const mxArray *c, const char *what, int64_t *count, const int64_t **offsets) {
+    if (!mxIsCell(c)) ml_fail("%s is a cell array of texts", what);
+    size_t n = mxGetNumberOfElements(c);
+    char **parts = (char **)mxMalloc(sizeof(char *) * (n ? n : 1));
+    int64_t *ends = (int64_t *)mxMalloc(sizeof(int64_t) * (n + 1));
+    static char na[1] = {(char)MOJOLEARN_TEXT_NA};
+    ends[0] = 0;
+    for (size_t i = 0; i < n; i++) {  /* one value of the caller's: its UTF-8 bytes and its end */
+        const mxArray *e = mxGetCell(c, (mwIndex)i);
+        size_t len = 1;
+        if (e == NULL || ml_is_none(e)) {
+            parts[i] = na;
+        } else {
+            parts[i] = ml_utf8(e, what, &len);
+        }
+        ends[i + 1] = ends[i] + (int64_t)len;
+    }
+    char *buf = (char *)mxMalloc(ends[n] > 0 ? (size_t)ends[n] : 1);
+    for (size_t i = 0; i < n; i++) {  /* one copy of each value's bytes, at its offset */
+        memcpy(buf + ends[i], parts[i], (size_t)(ends[i + 1] - ends[i]));
+        if (parts[i] != na) mxFree(parts[i]);
+    }
+    mxFree(parts);
+    *count = (int64_t)n;
+    *offsets = ends;
+    return buf;
+}
+
 /* ---- 3. arrays ------------------------------------------------------------------------------------------------- */
 
 static size_t ml_elem(int64_t dtype) {
@@ -2238,23 +2271,15 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             out->texts[i] = t.texts;
             return;
         }
+        /* ABI 16 (lane w663, task L2): a cell of texts (a string array arrives as one, Model.m) as ONE TEXT COLUMN:
+         * texts[i] the values' UTF-8 bytes back to back, tuples[i] their n + 1 int64 offsets, numbers[i] the width 8
+         * (ml_pack_text_column). A NUL inside a text is an ordinary byte (was: such a cell sent as a TREE list) */
         int64_t count = 0;
-        char *packed = ml_pack_texts(v, key, &count, NULL, 0);
-        if (packed == NULL) {
-            /* a text holding a NUL byte (which would end it in the TEXTS form): the cell travels as ONE TREE, a list of
-             * TEXT leaves each with its length (ml_tree_node), as Python sends it; the core takes it where it can (a
-             * tokenizer's encode_batch) and refuses it in its own words elsewhere */
-            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
-            ml_tree_node(&t, v, key);
-            out->kinds[i] = MOJOLEARN_VALUE_TREE;
-            out->integers[i] = t.n;
-            out->handles[i] = t.words;
-            out->tuples[i] = t.numbers;
-            out->texts[i] = t.texts;
-            return;
-        }
-        out->kinds[i] = MOJOLEARN_VALUE_TEXTS;
-        out->texts[i] = packed;
+        const int64_t *offsets = NULL;
+        out->kinds[i] = MOJOLEARN_VALUE_TEXT_COLUMN;
+        out->texts[i] = ml_pack_text_column(v, key, &count, &offsets);
+        out->tuples[i] = (const double *)offsets;
+        out->numbers[i] = 8.0;
         out->integers[i] = count;
         return;
     }

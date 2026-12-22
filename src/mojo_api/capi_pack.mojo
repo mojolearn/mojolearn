@@ -44,7 +44,8 @@ from mojo_api.capi_extern import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_TREE, ADMIT_STRIDED_WORDS,
     TREE_LIST,
-    CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED, CAPI_VALUE_BOOLS,
+    CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_TEXT_COLUMN, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED,
+    CAPI_VALUE_BOOLS,
     CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
     CAPI_RESULT_FIELD_WORDS, CAPI_RESULT_READ_WORDS, CAPI_ABI_VERSION, CAPI_SCHEMA_HASH,
     mojolearn_core_abi_version, mojolearn_core_schema_hash, mojolearn_core_column, mojolearn_core_last_error,
@@ -184,13 +185,6 @@ def _holds_nul(text: String) -> Bool:
     return False
 
 
-def _any_nul(items: List[String]) -> Bool:
-    """Whether one of `items` holds a NUL byte."""
-    for k in range(len(items)):  # small-loop(the items of one value, once per call)
-        if _holds_nul(items[k]):
-            return True
-    return False
-
 
 # ---- named values: the eight C arrays of capi `_c_named_into`
 
@@ -283,6 +277,17 @@ struct CNamed(Movable):
             at += m + (1 if nul else 0)
         return self._keep_bytes(bytes^)
 
+    def _column_offsets(mut self, items: List[String]) -> Int:
+        """Lane w663 (task L2): the `len(items)` + 1 int64 offsets of `items` as a TEXT COLUMN's (the first 0, each
+        item's bytes after the one before: the bytes `_texts(items, False)` lays out), kept for the call."""
+        var words = List[Int64](capacity=len(items) + 1)
+        var at = 0
+        words.append(Int64(0))
+        for k in range(len(items)):  # small-loop(the items of one value, once per call)
+            at += items[k].byte_length()
+            words.append(Int64(at))
+        return self._words(words^)
+
     def _words(mut self, var words: List[Int64]) -> Int:
         var at = Int(words.unsafe_ptr()) if len(words) > 0 else 0
         self.word_store.append(words^)
@@ -361,32 +366,17 @@ struct CNamed(Movable):
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
             integer = v.integer  # the exact int64 (ABI 5: integers stay integers)
         elif kind == SCHEMA_VALUE_TEXT:
-            # A TEXT value ends at its NUL and a TEXTS value's items end at theirs (a text holding one was cut there, or
-            # split into two items, in silence): such a text travels as a TREE whose TEXT leaves carry their lengths
-            # (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it. The core takes it where it can
-            # (a tokenizer's text) and refuses it in its own words elsewhere.
-            if len(v.texts) > 0 and _any_nul(v.texts):
-                var count = len(v.texts)
-                var words = List[Int64](capacity=2 * (count + 1))
-                words.append(Int64(TREE_LIST | (count << 8)))  # the root: a list of `count` leaves
-                words.append(Int64(0))
-                var leaves = List[String](capacity=count + 1)
-                leaves.append(String(""))  # (the root's text)
-                for k in range(count):  # small-loop(the items of one value, once per call)
-                    words.append(Int64(SCHEMA_VALUE_TEXT))
-                    words.append(Int64(v.texts[k].byte_length() + 1))
-                    leaves.append(v.texts[k].copy())
-                kind = SCHEMA_VALUE_TREE
-                integer = Int64(count + 1)
-                handle = self._words(words^)
-                # the nodes' doubles, every one 0.0 (whose bits are the int64 0)
-                tuple_at = self._words(List[Int64](length=count + 1, fill=Int64(0)))
-                text = self._texts(leaves, True)
-                self.takes_handles = True
-            elif len(v.texts) > 0:
-                kind = CAPI_VALUE_TEXTS  # a list of texts: its items NUL-ended back to back
+            # A TEXT value ends at its NUL (a text holding one was cut there in silence): such a text travels as a TREE
+            # whose TEXT leaf carries its length (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends
+            # it. ABI 16 (lane w663, task L2): a LIST of texts is ONE TEXT COLUMN, its items' bytes back to back
+            # (`_texts`, no NUL after each) and their int64 offsets (`_column_offsets`), width 8: a NUL inside an item is
+            # an ordinary byte (was: such a list sent as a TREE list of leaves, and every item scanned for one)
+            if len(v.texts) > 0:
+                kind = CAPI_VALUE_TEXT_COLUMN
                 integer = Int64(len(v.texts))
-                text = self._texts(v.texts, True)
+                number = 8.0
+                text = self._texts(v.texts, False)
+                tuple_at = self._column_offsets(v.texts)
             elif _holds_nul(v.text):
                 var words: List[Int64] = [Int64(SCHEMA_VALUE_TEXT), Int64(v.text.byte_length() + 1)]
                 kind = SCHEMA_VALUE_TREE

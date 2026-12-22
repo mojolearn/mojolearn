@@ -56,6 +56,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   zero without a word. Both keep the fitted coefficients when only `fit_intercept` changed between the fits (the
   intercept starts at the previous `intercept_`, at zero after a fit without one, or is dropped), as scikit-learn's
   `LogisticRegression` does, where they had started from zero.
+- **`RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
+  `RandomTreesEmbedding` take `warm_start=True`**: a refit keeps the fitted trees and grows `n_estimators -
+  len(estimators_)` more, as scikit-learn does, on the CPU and every GPU (the same tree builders; only the new trees
+  are built). Each tree's draws come from `random_state` and its index, so a forest grown to `n_estimators` trees by
+  warm fits holds the same trees, the same predictions and the same `feature_importances_` as one fitted cold with
+  that `n_estimators`. A smaller `n_estimators` raises scikit-learn's `ValueError`; an unchanged one warns
+  ("Warm-start fitting without increasing n_estimators does not fit new trees.") and fits nothing; with
+  `class_weight='balanced'` every fit with `warm_start=True` gives scikit-learn's warning about that preset. The
+  ExtraTrees out-of-bag score covers every tree. A forest saved and loaded grows like a fitted one: the model file
+  holds one more optional member, `importance_accumulator` (one float64 a feature, what the importances of the new
+  trees are added to). A refit on another number of features, classes or outputs raises `ValueError`;
+  `oob_score=True` while adding trees to a `RandomForest*` raises `NotImplementedError`, and so does a forest made
+  from its arrays or loaded from an older model file. The ExtraTrees estimators now also pass their fit warnings to
+  the caller, as scikit-learn does: the partial out-of-bag warning ("Some inputs do not have OOB scores ...") was
+  recorded and not shown. A fit with `warm_start=False` runs as before, and a fitted forest keeps no per-node split
+  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` and the gradient boosting
+  estimators still raise `NotImplementedError`.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
@@ -173,6 +190,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
   Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
   X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
+- **Lists of text cross the C interface as one block.** Every language sends a list of strings (an index's names,
+  category names, a categories list, text classes, feature names) as one buffer of the strings' bytes and one array
+  of offsets, the layout an Arrow string array uses (C: `MOJOLEARN_VALUE_TEXT_COLUMN`; the C interface version is
+  16). `name_positions`, `category_codes` and `intersect_names` read the names where they lie, with no object made
+  per name, and take a name holding a NUL character in every language; any other parameter that takes a list of
+  strings refuses a string holding a NUL, naming it (it was sent as a nested value before, or refused). Python sends a NumPy string array
+  without making a Python string per value, and a pyarrow string array (or a pandas column backed by one) without a
+  copy; the AnnData and MuData front-ends lend their names the same way. A list whose bytes are not valid UTF-8 is
+  refused with a message naming the value.
 
 ### Packages
 

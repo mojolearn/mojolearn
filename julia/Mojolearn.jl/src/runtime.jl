@@ -1064,15 +1064,14 @@ function _pack!(v::_Named, key::String, x)
         else
             _push_described!(v, key, _VALUE.array, x)
         end
-    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
-        # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
-        # text classes): the values back to back, each NUL-ended, in one buffer. When a text holds a NUL (which would
-        # end it there) the list travels as a TREE list of TEXT leaves with their lengths instead, as Python sends it
-        if any(e -> occursin('\0', String(e)), x)
-            _pack_tree!(v, key, String[String(e) for e in x])
-        else
-            _push!(v, key, _VALUE.texts; integer = Int64(length(x)), text = _texts_buffer(x))
-        end
+    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && (eltype(x) <: _TextLike || all(e -> e isa _TextLike, x))
+        # (lane w663a: a Vector{String} is a list of texts by its element type, decided at compile time; only a
+        # Vector{Any} or a mixed Tuple tests its items)
+        # ABI 16 (lane w663, task L2): a list of texts (Harmony's reference values, a categories list, partial_fit's
+        # text classes, an index's names) as ONE TEXT COLUMN: the values' bytes back to back and their n + 1 Int64
+        # offsets (`_text_column`, one pass); a NUL inside a text is an ordinary byte (was: such a list sent as a TREE)
+        bytes, offsets = _text_column(x)
+        _push!(v, key, _VALUE.text_column; number = 8.0, integer = Int64(length(x)), text = bytes, tuple = offsets)
     elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple
         # ABI 14 (core-params W9): any nested value (a Dict, a Vector of Dicts, nested lists) is ONE TREE value; a Dict
         # given to a dict parameter (class_weight) is that TREE too: the core reads its one dict node as the DICT value
@@ -1220,16 +1219,27 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
     return v
 end
 
-# The one buffer of a TEXTS value: each item's UTF-8 bytes and a NUL, one after the other (once per value; `_pack!`
-# sends a list holding a text with a NUL as a TREE instead).
-function _texts_buffer(items)
-    io = IOBuffer()
-    for e in items
-        s = String(e)
-        write(io, s)
-        write(io, 0x00)
+# A TEXT COLUMN (ABI 16, lane w663, task L2): the items' UTF-8 bytes back to back and their n + 1 Int64 offsets, in
+# one pass over the items (the buffer sized once from their byte counts; one zero byte after them, read by no offset,
+# so the bytes' address is real for a column of empty texts). A NUL inside an item is an ordinary byte.
+function _text_column(items)
+    total = 0
+    for e in items  # small-loop(the items' byte counts: the buffer sized once)
+        total += ncodeunits(e isa Symbol ? String(e) : e)
     end
-    return take!(io)
+    bytes = Vector{UInt8}(undef, total + 1)
+    offsets = Vector{Int64}(undef, length(items) + 1)
+    offsets[1] = 0
+    at = 0
+    for (k, e) in enumerate(items)  # small-loop(one copy of each item's bytes, its end offset)
+        units = codeunits(e isa Symbol ? String(e) : e)
+        n = length(units)
+        n > 0 && copyto!(bytes, at + 1, units, 1, n)
+        at += n
+        offsets[k + 1] = at
+    end
+    bytes[total + 1] = 0x00
+    return bytes, offsets
 end
 
 # Calls f(n, keys, kinds, numbers, integers, texts, tuples, handles) with the C arrays of `v`, every buffer they

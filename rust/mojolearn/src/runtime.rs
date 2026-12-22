@@ -321,7 +321,7 @@ static LOADED: OnceLock<Result<()>> = OnceLock::new();
 // adapters2, ABI 14: the strided descriptor, y as given, the presented forms, the TREE value, the one-call
 // construction, the device word): a -sys crate of another header does not compile with it, and a linked library of
 // another version is refused at the first call (ensure_loaded).
-const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 15);
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 16);
 
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).
@@ -1823,10 +1823,23 @@ pub enum Value {
     /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's `columns`) reads a
     /// mask. Made by [`Value::bools`].
     Bools(Vec<bool>),
-    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`, a tokenizer's
-    /// encode_batch texts); when a text holds a NUL byte the list travels as a TREE list of TEXT leaves with their
-    /// lengths.
+    /// A list of texts (a categories list, a partial_fit's text `classes`, a tokenizer's encode_batch texts, an index's
+    /// names), sent as ONE TEXT COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN: the bytes back to back and their offsets,
+    /// packed once); a NUL byte inside a text is an ordinary byte.
     Texts(Vec<String>),
+    /// A list of texts ALREADY laid out as ONE TEXT COLUMN (lane w663a; ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN): `bytes`
+    /// the texts' UTF-8 bytes back to back, `offsets` their n + 1 int64 offsets (text k is
+    /// `bytes[offsets[k]..offsets[k + 1]]`), lent to the call as they are (no copy at the call). Made by
+    /// [`Value::texts`] from borrowed texts (`&[&str]`, `&[String]`) in one copy and two allocations, with no `String`
+    /// per text; a caller may also build it from an Arrow large_utf8 array's two buffers. A second form beside `Texts`
+    /// only because it is the packed one (`Texts` holds Strings a caller already owns); both reach the core as the same
+    /// column.
+    TextColumn {
+        /// The texts' UTF-8 bytes back to back.
+        bytes: Vec<u8>,
+        /// Their n + 1 offsets into `bytes`.
+        offsets: Vec<i64>,
+    },
     /// Time points as int64 NANOSECONDS since 1970 (ABI 11, MOJOLEARN_VALUE_DATETIMES; numpy datetime64[ns]), laid
     /// out as [`Value::Integers`]: read only by a parameter whose times may be datetimes (ProphetForecaster's
     /// `changepoints`), refused in that parameter's words elsewhere. Made by [`Value::datetimes`].
@@ -2098,9 +2111,19 @@ impl Value {
         Value::Bools(data.to_vec())
     }
 
-    /// A list of texts (copied once into the value).
+    /// A list of texts, copied once into ONE TEXT COLUMN ([`Value::TextColumn`]; lane w663a: was a `String` made per
+    /// text, then packed again at the call): one pass over the items for the byte count, one copy of their bytes
+    /// writing each offset as it goes; two allocations, nothing per text.
     pub fn texts<S: AsRef<str>>(items: &[S]) -> Value {
-        Value::Texts(items.iter().map(|s| s.as_ref().to_owned()).collect())
+        let total: usize = items.iter().map(|s| s.as_ref().len()).sum();
+        let mut bytes: Vec<u8> = Vec::with_capacity(total);
+        let mut offsets: Vec<i64> = Vec::with_capacity(items.len() + 1);
+        offsets.push(0);
+        for s in items {
+            bytes.extend_from_slice(s.as_ref().as_bytes());
+            offsets.push(bytes.len() as i64);
+        }
+        Value::TextColumn { bytes, offsets }
     }
 
     /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples): ONE
@@ -2926,14 +2949,6 @@ impl<'v> Packed<'v> {
                 tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
                 self.tree_row(words, nums, texts);
             }
-            Value::Texts(items) if items.iter().any(|s| s.contains('\0')) => {
-                // a TEXTS value's items end at their NULs: a list holding a text with one travels as a TREE list of
-                // TEXT leaves with their lengths, as Python sends it (one copy of the texts, as the TEXTS form makes)
-                let list = Value::List(items.iter().map(|s| Value::Text(s.clone())).collect());
-                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
-                tree_node(&list, &mut words, &mut nums, &mut texts, &mut Vec::new())?;
-                self.tree_row(words, nums, texts);
-            }
             Value::Text(s) => {
                 let c = c_string(s, "a text value")?;
                 let text = c.as_ptr(); // the CString's heap buffer does not move when the CString is moved below
@@ -3039,11 +3054,33 @@ impl<'v> Packed<'v> {
                 self.row(sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS, 0.0, n, none, p, ptr::null());
             }
             Value::Texts(items) => {
-                // "texts[i] points at that many NUL-ended UTF-8 values back to back": packed once (one copy)
-                let packed = PackedText::new(items)?;
-                let p = packed.bytes.as_ptr().cast::<c_char>();
-                self.owned_bytes.push(packed.bytes);
-                self.row(sys::MOJOLEARN_VALUE_TEXTS, 0.0, items.len() as i64, p, ptr::null(), ptr::null());
+                // ABI 16 (lane w663, task L2): ONE TEXT COLUMN, "texts[i] the bytes, tuples[i] the n + 1 offsets,
+                // numbers[i] their width": the items' bytes back to back and their int64 offsets, packed in one pass
+                // (two allocations). A NUL inside an item is an ordinary byte (was: such a list sent as a TREE)
+                let total: usize = items.iter().map(String::len).sum();
+                let mut bytes: Vec<u8> = Vec::with_capacity(total.max(1));
+                let mut offsets: Vec<i64> = Vec::with_capacity(items.len() + 1);
+                offsets.push(0);
+                for s in items {
+                    bytes.extend_from_slice(s.as_bytes());
+                    offsets.push(bytes.len() as i64);
+                }
+                if bytes.is_empty() {
+                    bytes.push(0); // a real address for a column of empty values (no byte of it is read)
+                }
+                let p = bytes.as_ptr().cast::<c_char>();
+                let o = offsets.as_ptr().cast::<f64>();
+                self.owned_bytes.push(bytes);
+                self.owned_i64.push(offsets);
+                self.row(sys::MOJOLEARN_VALUE_TEXT_COLUMN, 8.0, items.len() as i64, p, o, ptr::null());
+            }
+            Value::TextColumn { bytes, offsets } => {
+                // lane w663a: the column as it is, lent by pointer for the call (`value` outlives the pack): no copy.
+                // An empty Vec's pointer is a non-null dangling one, which the core reads no byte of
+                let n = offsets.len().saturating_sub(1) as i64;
+                let p = bytes.as_ptr().cast::<c_char>();
+                let o = offsets.as_ptr().cast::<f64>();
+                self.row(sys::MOJOLEARN_VALUE_TEXT_COLUMN, 8.0, n, p, o, ptr::null());
             }
             Value::DateTimes { ns, cols } => {
                 // "laid out as INTEGERS (integers[i] its count, numbers[i] its columns, tuples[i] its int64 words)";
@@ -8955,18 +8992,24 @@ mod forms_tests {
         // SAFETY: handles[0] points at the pack's 2 x 1 node words
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 2) };
         assert_eq!((words[0], words[1]), (sys::MOJOLEARN_VALUE_TEXT, 4));
-        // a list of texts one of which holds NUL: a TREE list of 2 TEXT leaves (LIST | 2 << 8), each with its length
-        let given = [Value::texts(&["\0x", "y"])];
+        // lane w663 (task L2): a list of texts is ONE TEXT COLUMN whatever it holds: the bytes back to back (a NUL an
+        // ordinary byte, an empty item an empty range) and n + 1 int64 offsets, width 8 (was: a TREE when one held NUL)
+        let given = [Value::texts(&["\0x", "", "y"])];
         let p = Packed::values(&given).unwrap();
-        assert_eq!((p.kinds[0], p.integers[0]), (sys::MOJOLEARN_VALUE_TREE, 3));
-        // SAFETY: handles[0] points at the pack's 2 x 3 node words
-        let words = unsafe { std::slice::from_raw_parts(p.handles[0], 6) };
-        assert_eq!(words, &[sys::MOJOLEARN_TREE_LIST | (2 << 8), 0, sys::MOJOLEARN_VALUE_TEXT, 3, sys::MOJOLEARN_VALUE_TEXT, 2]);
-        assert_eq!(&p.owned_bytes[0][..], b"\0\0x\0y\0");
-        // a list of texts without NUL stays a TEXTS value
-        let given = [Value::texts(&["x", "y"])];
+        assert_eq!((p.kinds[0], p.integers[0], p.numbers[0]), (sys::MOJOLEARN_VALUE_TEXT_COLUMN, 3, 8.0));
+        // lane w663a: Value::texts made the column once (no String per text) and the pack lends it: texts[0] and
+        // tuples[0] point INTO the value, nothing owned by the pack
+        let Value::TextColumn { bytes, offsets } = &given[0] else { panic!("Value::texts makes a TextColumn") };
+        assert_eq!((&bytes[..], &offsets[..]), (&b"\0xy"[..], &[0i64, 2, 2, 3][..]));
+        assert_eq!((p.texts[0].cast::<u8>(), p.tuples[0].cast::<i64>()), (bytes.as_ptr(), offsets.as_ptr()));
+        // owned Strings (Value::Texts) are packed into one column at the call: one copy, the same layout
+        let given = [Value::Texts(vec!["\0x".to_owned(), String::new(), "y".to_owned()])];
         let p = Packed::values(&given).unwrap();
-        assert_eq!(p.kinds[0], sys::MOJOLEARN_VALUE_TEXTS);
+        assert_eq!((p.kinds[0], p.integers[0], p.numbers[0]), (sys::MOJOLEARN_VALUE_TEXT_COLUMN, 3, 8.0));
+        assert_eq!(&p.owned_bytes[0][..], b"\0xy");
+        // SAFETY: tuples[0] points at the pack's 4 int64 offsets
+        let offsets = unsafe { std::slice::from_raw_parts(p.tuples[0].cast::<i64>(), 4) };
+        assert_eq!(offsets, &[0, 2, 2, 3]);
     }
 
     #[test]

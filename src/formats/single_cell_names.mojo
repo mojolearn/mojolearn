@@ -19,12 +19,15 @@ Python, now one core body every language reaches through the generic C function 
   long_frame(values, bins)              a (k, b) table as Squidpy's long frame (the old `_ripley_frames`: np.tile of
                                         the bins, np.repeat of the row index, the values flattened in C order)
 
-TEXTS are the generic call's form: the items' UTF-8 bytes joined by chr(31) (core/schema/functions/h5ad.json THE C
-FORM), borrowed for the call; a key refers to the caller's bytes (no copy). Names compare as UTF-8 bytes.
+THE NAMES ARE TEXT COLUMNS (lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2):
+the index and the names cross the C interface as ONE offsets + bytes block each (capi MOJOLEARN_VALUE_TEXT_COLUMN,
+core/text_column.mojo; a C caller's TEXTS value is packed into one by the call), borrowed for the call; a key refers
+to the caller's bytes (no copy, no String per value). Names compare as UTF-8 bytes; a NUL is an ordinary byte. The
+short key lists (read_h5ad's keys, run's modalities) keep the TEXTS form, joined by chr(31) (`names_text_list`).
 
 PARALLEL: every pass over names or table cells is split across the host's workers (core/host_parallel.mojo
-`host_parallelize`, the task count from core/host_predict_threads.mojo): the separator count and the item starts
-(count per task, then each task writes its own), the hash index (core/labels_score_keys.mojo ScoreKeyIndex, built in
+`host_parallelize`, the task count from core/host_predict_threads.mojo): the keys of a column (one per value, from
+its offsets), the hash index (core/labels_score_keys.mojo ScoreKeyIndex, built in
 parallel), every lookup, the mask compaction (count per task, then each task writes its own), the keep flags and the
 long frame's cells. The per-list steps of intersect_names are a driver loop over the lists (a few modalities), each
 step parallel inside.
@@ -35,6 +38,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.labels_score_keys import ScoreLabelKey, ScoreKeyIndex, SCORE_UTF8
 from core.py_str_repr import py_str_repr
+from core.text_column import text_column_offset, TEXT_COLUMN_WIDE
 
 comptime _KeyP = MutPointer[ScoreLabelKey, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -82,66 +86,41 @@ def names_text_list(address: Int, length: Int, var count: Int) raises -> List[St
     return items^
 
 
-def names_keys(address: Int, length: Int, var count: Int) raises -> List[ScoreLabelKey]:
-    """The `count` items of a TEXTS value (`length` bytes at `address`, items joined by chr(31)) as UTF-8 keys over the
-    caller's bytes. Two parallel passes: each task counts the separators of its byte range, then (after a prefix over
-    the tasks) writes the start of every item its range begins. Refused when the separators do not make `count`
-    items. ONE NAME given as a plain str (a TEXT value: its bytes and no item count, `names="g3"`) is the list of that
-    one name, as scikit-learn / AnnData read a single key; an empty list lends no bytes and no items."""
+def names_column_keys(address: Int, offsets: Int, width: Int, count: Int) -> List[ScoreLabelKey]:
+    """The `count` values of a TEXT COLUMN (core/text_column.mojo: the UTF-8 bytes at `address`, `count` + 1 offsets of
+    `width` bytes at `offsets`; admitted where it entered the core, or packed by the call from a TEXTS value) as UTF-8
+    keys over those bytes. ONE parallel pass, one key written per value from its two offsets: no byte is scanned and
+    nothing is copied (lane w663, task L2; was `names_keys`, two passes over every byte for the chr(31) separators,
+    and a String per value made by the C decode before it). A NUL inside a value is an ordinary byte of its key."""
     var keys = List[ScoreLabelKey]()
-    if count == 0:
-        if length == 0:
-            return keys^
-        count = 1  # one name (a str): was refused "a TEXTS value lent 2 bytes and no items"
-    var src = _U8P(unsafe_from_address=address)
-    var units = names_tasks(length, length)
-    var chunk = host_predict_chunk(max(1, length), units)
-    var counts = List[Int](length=units, fill=0)
-    var cp = _IntP(unsafe_from_address=Int(counts.unsafe_ptr()))
-
-    def tally(unit: Int) {imm chunk, imm length, imm src, imm cp}:
-        var total = 0
-        for i in range(unit * chunk, min((unit + 1) * chunk, length)):
-            if Int(src[i]) == NAMES_SEPARATOR:
-                total += 1
-        cp[unit] = total
-
-    host_parallelize(tally, units)
-    var seen = 0
-    for unit in range(units):  # small-loop(the task summaries, not the names)
-        var amount = counts[unit]
-        counts[unit] = seen
-        seen += amount
-    if seen + 1 != count:
-        raise Error("RuntimeError: mojolearn core: a TEXTS value lent " + String(seen + 1) + " items, its count says "
-            + String(count))
-    # starts[k]: the first byte of item k; starts[count]: one past the last byte plus one (so item k ends at
-    # starts[k + 1] - 1)
-    var starts = List[Int](length=count + 1, fill=0)
-    var sp = _IntP(unsafe_from_address=Int(starts.unsafe_ptr()))
-    sp[count] = length + 1
-
-    def mark(unit: Int) {imm chunk, imm length, imm src, imm cp, imm sp}:
-        var item = cp[unit]
-        for i in range(unit * chunk, min((unit + 1) * chunk, length)):
-            if Int(src[i]) == NAMES_SEPARATOR:
-                item += 1
-                sp[item] = i + 1
-
-    host_parallelize(mark, units)
+    if count <= 0:
+        return keys^
     keys = List[ScoreLabelKey](unsafe_uninit_length=count)
     var kp = _KeyP(unsafe_from_address=Int(keys.unsafe_ptr()))
-    var key_units = names_tasks(count, count)
-    var key_chunk = host_predict_chunk(count, key_units)
+    var units = names_tasks(count, count)
+    var chunk = host_predict_chunk(count, units)
 
-    def fill(unit: Int) {imm key_chunk, imm count, imm sp, imm kp, imm address}:
-        for k in range(unit * key_chunk, min((unit + 1) * key_chunk, count)):
-            (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, address + sp[k], sp[k + 1] - 1 - sp[k], False))
+    def fill_wide(unit: Int) {imm chunk, imm count, imm kp, imm offsets, imm address}:
+        _column_keys_rows[True](unit, chunk, count, kp, offsets, address)
 
-    host_parallelize(fill, key_units)
-    _ = counts^
-    _ = starts^
+    def fill_narrow(unit: Int) {imm chunk, imm count, imm kp, imm offsets, imm address}:
+        _column_keys_rows[False](unit, chunk, count, kp, offsets, address)
+
+    # the width chosen ONCE (lane w663a): each variant reads an offset with one load, no test of the width per value
+    if width == TEXT_COLUMN_WIDE:
+        host_parallelize(fill_wide, units)
+    else:
+        host_parallelize(fill_narrow, units)
     return keys^
+
+
+@always_inline
+def _column_keys_rows[wide: Bool](unit: Int, chunk: Int, count: Int, kp: _KeyP, offsets: Int, address: Int):
+    """One task's keys of `names_column_keys` (the offset width a compile-time variant)."""
+    for k in range(unit * chunk, min((unit + 1) * chunk, count)):
+        var at = text_column_offset[wide](offsets, k)
+        (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, address + at, text_column_offset[wide](offsets, k + 1) - at,
+                                            False))
 
 
 def _rows_in(index: ScoreKeyIndex, source: Int, count: Int, destination: Int):

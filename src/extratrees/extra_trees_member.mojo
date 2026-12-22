@@ -21,14 +21,16 @@ from core.native_descriptor_call import native_descriptor_report
 # V8 (hand-numbers, 2026-12-08): ForestMemberStore's layout moved again (lane lack-a2's forest blocks, version 8;
 # the name had stayed V7). V7: lane fix-slots (lanes M-TREES items 3 / 4). V11 (lane stores-rest, 2026-12-11): the
 # store became core/member_store.mojo's MemberStoreTable[ForestMemberSlot] (ensemble/forest_member_run.mojo).
-comptime _STORE_NAME: StaticString = "MojolearnExtraTreesMemberStoreV16"
+comptime _STORE_NAME: StaticString = "MojolearnExtraTreesMemberStoreV17"
 
 
 def extra_trees_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of ExtraTreesClassifier and ExtraTreesRegressor (schema `MEMBER_ABI`)."""
     try:
-        var word = fm_member[_STORE_NAME, False, False](operation, member_call_from_spans(operation, aa, na, np, nf), "ExtraTrees")
+        # (lane w665) `notices` True: an ExtraTrees fit's notices reach its caller (the warm start's UserWarning, and the
+        # partial out-of-bag one `_et_oob` recorded, which no caller read while the family advertised none)
+        var word = fm_member[_STORE_NAME, False, True](operation, member_call_from_spans(operation, aa, na, np, nf), "ExtraTrees")
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

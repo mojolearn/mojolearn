@@ -1,0 +1,40 @@
+{
+ "source": "lane w663 (2026-12-23; task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2: native string columns): a text column set on the SingleCellData container in Arrow's layout (its UTF-8 bytes and int32 offsets, core/schema/single_cell_data.json set's `offsets`) and read back with get, value by value, the same bytes: an ASCII value, an empty value, a two-byte character (U+00E9, C3 A9) and a second ASCII value. Every expected text is written out by hand from the bytes below. The function side (name_positions over a column holding a NUL, an empty name and multi-byte UTF-8; 1,000 names) is checks/native_tests/single_cell_names_check.mojo; the verify test is identity.extras-name-positions.text-column (core/schema/verify_lanes.d/G23.json).",
+ "cases": [
+  {
+   "name": "text_column_set_get_round_trip",
+   "fixture": "obs's index (key '') of four values 'c1', '', U+00E9, 'ab' as Arrow lays them out: bytes 63 31 C3 A9 61 62, int32 offsets 0 2 2 4 6",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {
+     "method": "set",
+     "values": [
+      {"key": "slot", "kind": "str", "text": "obs"},
+      {"key": "key", "kind": "str", "text": ""},
+      {"key": "kind", "kind": "str", "text": "string-array"}
+     ],
+     "arrays": [
+      {"key": "data", "dtype": "U8", "rows": 6, "cols": 0, "data": [99, 49, 195, 169, 97, 98]},
+      {"key": "offsets", "dtype": "I32", "rows": 5, "cols": 0, "data": [0, 2, 2, 4, 6]}
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$i0",
+     "values": [
+      {"key": "slot", "kind": "str", "text": "obs"},
+      {"key": "key", "kind": "str", "text": ""}
+     ],
+     "expect": [
+      {"of": "kind", "text": "string-array"},
+      {"of": "data", "at": [0], "text": "c1"},
+      {"of": "data", "at": [1], "text": ""},
+      {"of": "data", "at": [2], "text": "\u00e9"},
+      {"of": "data", "at": [3], "text": "ab"}
+     ]
+    }
+   ]
+  }
+ ]
+}

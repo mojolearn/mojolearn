@@ -376,12 +376,14 @@ centers <- function(.model, ...) UseMethod("centers")
       next
     }
     if (is.character(v) && is.null(dim(v)) && (length(v) != 1L || inherits(v, "mojolearn_texts"))) {
-      # ABI 10 (decision (c)): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's text
-      # classes): the values as they are (the glue packs them once; R's NA refused there); the core checks the kind. A
-      # reserved keyword of texts this runtime adds itself (feature_names_by_name, partial_fit's classes) is marked
-      # "mojolearn_texts" (`.ml_texts`): a list even of one, as no parameter type reads it
-      kinds[i] <- .ml_value_kinds[["texts"]]
+      # ABI 16 (lane w663, task L2): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's
+      # text classes, an index's names) as ONE TEXT COLUMN: the values as they are, packed once by the glue into their
+      # bytes and int64 offsets (`ml_text_column`), width 8 in numbers[i]; the core checks the kind. A reserved keyword
+      # of texts this runtime adds itself (feature_names_by_name, partial_fit's classes) is marked "mojolearn_texts"
+      # (`.ml_texts`): a list even of one, as no parameter type reads it
+      kinds[i] <- .ml_value_kinds[["text_column"]]
       tuples[[i]] <- as.vector(unclass(v))
+      numbers[i] <- 8
       next
     }
     if (is.list(v) && !is.data.frame(v)) {
