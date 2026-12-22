@@ -149,5 +149,6 @@ adata = mla.as_anndata(data)                # an anndata.AnnData
 back = mla.as_single_cell_data(adata)       # X and the other arrays lent, not copied
 ```
 
-A container built from your own arrays (`SingleCellData()`, then `set(slot, key, data, ...)`) borrows them: it keeps
-no copy, so keep the arrays unchanged while it holds them (Python keeps them alive for you), or pass `copy=True`.
+A container built from your own arrays (`SingleCellData()`, then `set(slot, key, data, ...)`) stores a copy of them.
+With `copy=False` it borrows them instead and keeps no copy: keep the arrays unchanged while it holds them (Python
+keeps them alive for you). `as_single_cell_data` borrows the AnnData's arrays this way.

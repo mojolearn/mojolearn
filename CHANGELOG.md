@@ -71,8 +71,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the host).
 - **`SingleCellData`**, a native AnnData-compatible container in every language (C, C++, Rust, Go, Julia, MATLAB, R,
   Mojo, Lean, Python): X, obs, var, obsm, varm, obsp, varp, layers, uns and raw, dense and CSR / CSC matrices,
-  categorical, nullable and text columns. `set(slot, key, data, ...)` borrows your arrays without a copy
-  (`copy=True` stores a copy); `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
+  categorical, nullable and text columns. `set(slot, key, data, ...)` stores a copy of your arrays, or with
+  `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
   what the single-cell planner reads.
 - **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their
   paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool.
