@@ -72,6 +72,22 @@ estimator <- function(name, make, fit, X, y, method, call, dtype) {
   }, error = function(e) refused(name, part, e))
 }
 
+attribute_case <- function(name, make, X, y, attr, fields, parts, dtypes) {
+  run <<- run + 1L
+  part <- "state"
+  tryCatch({
+    m <- make()
+    m <- if (is.null(y)) fit(m, X) else fit(m, X, y)
+    line(name, "state", fitted_digest(m))
+    part <- parts[[1L]]
+    v <- mojolearn:::attribute(m, attr)
+    for (k in seq_along(fields)) {
+      part <- parts[[k]]
+      answer_line(name, part, if (identical(fields[[k]], attr)) v else v[[fields[[k]]]], dtypes[[k]])
+    }
+  }, error = function(e) refused(name, part, e))
+}
+
 function_case <- function(name, output, call, dtype) {
   run <<- run + 1L
   tryCatch(answer_line(name, output, call(), dtype),
@@ -112,6 +128,10 @@ status <- tryCatch({
   estimator("scvi", function() mojolearn:::scvi(n_hidden = 8L, n_latent = 2L, max_epochs = 2L, batch_size = 6L, random_state = 0L), TRUE, matrix(c(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
   # ridge
   estimator("ridge", function() mojolearn:::ridge(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "predict", function(m, X) predict(m, X), "F32")
+  # ridge_coef
+  attribute_case("ridge_coef", function() mojolearn:::ridge(), matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "coef_", c("coef_"), c("coef_"), c("F32"))
+  # hmm_monitor
+  attribute_case("hmm_monitor", function() mojolearn:::gaussian_hmm(), matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "monitor_", c("history"), c("monitor_.history"), c("F64"))
   # huber
   estimator("huber", function() mojolearn:::huber_regressor(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "predict", function(m, X) predict(m, X), "F32")
   # omp

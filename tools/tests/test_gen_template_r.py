@@ -404,6 +404,19 @@ def test_inout_arrays_not_held_are_named_for_the_f32io_copy():
     assert 'held = c("params")' in data
     assert 'inout = c("grads")' in data
     assert 'inout = c("params"' not in data
+    # lane w646: a method that updates held arrays returns none of its other in-place arrays
+    assert "returns = " not in data and r_template.returned_inout(mp) == []
+
+
+def test_a_method_writing_only_the_callers_arrays_returns_them():
+    # lane w646 (method parity; was LEFT "R writes no caller's array in place"): zero_grad's grads, no held array, is
+    # offered and returns the written copies (R/model.R `.ml_call_rich` rich$returns)
+    zg = method("zero_grad", (), op="PREDICT", form="result",
+                arrays=[{"name": "grads", "dtypes": ["F32"], "variadic": True, "role": "inout"}])
+    mp = r_template.plan.method_plan(zg)
+    assert r_template.returned_inout(mp) == ["grads"]
+    assert 'returns = c("grads")' in r_template.rich_data(mp)
+    assert r_template.r_method_reason(mp) is None
 
 
 # ---- lane w140 (2026-12-14): the C glue and its registration, generated (adapter_templates/r_glue.py) ----

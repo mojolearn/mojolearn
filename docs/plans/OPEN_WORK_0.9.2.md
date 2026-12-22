@@ -257,6 +257,17 @@ fits, a judged verify lane, a fault arm, one library unit.
   the same array are passed), R / MATLAB out= (no caller array is written: the product is returned), molecule and
   term parts in R and Julia (the language passes the whole value, the core reads no separate part), Lean's hidden
   construction methods (the adapter's own call).
+- Lane w646 (2026-12-23, lane/w646-method-parity), METHOD PARITY: the grouped table is
+  `docs/plans/method_parity_2026-12-23.tsv` (class, languages, before, after, decision). FIXED by a mechanism each:
+  RESULT attributes in C++ (Model::attribute_result), Julia (the one `_present` read) and Mojo (Member.attribute_answer);
+  Mojo's text-list and dtype-by-read attributes, named methods taking y / sample_weight, rows methods with y (AdaBoost
+  staged_score: Member.call_sized) and I64 rows outputs; R's in-place arrays (returned copies, rich$returns); Julia's
+  Base.close of a class (its own type, then the free) and `in` (Python __contains__). STILL OPEN (the table's OPEN rows,
+  each with what it needs): Mojo X of dtype given / C64 (23), rows / self through call_named (47), X-less methods (85),
+  non-fit keywords and scalar queries (~45); Lean namespace clashes (~32); a non-fit call returning the model in C++ and
+  Lean (273); C++ ESTIMATOR / byte-string attributes (19); non-SCORE scalars in Julia and Lean (10); y on a rows call in
+  Go, Rust and C++ (6); a shared cross-language case that reads an attribute (the case runners run methods only: lane
+  w632 owns them).
 - Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
   in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
   mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c

@@ -3911,6 +3911,20 @@ def cross_language_py(plans):
         out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
             c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], shape, xdata, form,
             ydata, c["method"], c["method_rank"]))
+    # lane w646b (the attribute kind): the model made and fitted as an estimator case, then the attribute read by name
+    # (getattr, Python's own read: a dense attribute an array, a composed one its object's fields), each field digested
+    out += ["]", "", "#: (case, class, values, X shape, X values, y form, y values, attribute, [(field, part)])",
+            "ATTRIBUTE_CASES = ["]
+    for c in cases:
+        if c["kind"] != "attribute":
+            continue
+        rows, cols, xdata = c["x"]
+        steps = c.get("x_steps", 0)
+        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        form, ydata = c["y"] if c["y"] else (None, None)
+        out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, shape, xdata, form, ydata,
+            c["attribute"], [(f, cross_language.attribute_part(c["attribute"], f)) for f in c["attribute_fields"]]))
     out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
             "FUNCTION_CASES = ["]
     for c in cases:
@@ -3960,6 +3974,26 @@ def cross_language_py(plans):
             "            if method is not None:",
             "                part = method",
             "                answer_line(case, method, getattr(model, method)(X))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, part, error)",
+            "    for case, cls, values, shape, xdata, form, ydata, attribute, fields in ATTRIBUTE_CASES:",
+            "        run += 1",
+            "        part = 'state'",
+            "        try:",
+            "            X = np.array(xdata, dtype=np.float32).reshape(shape)",
+            "            model = getattr(ml, cls)(**values)",
+            "            if form == 'labels':",
+            "                model.fit(X, np.array(ydata, dtype=np.int32))",
+            "            elif form == 'targets':",
+            "                model.fit(X, np.array(ydata, dtype=np.float32))",
+            "            else:",
+            "                model.fit(X)",
+            "            line(case, 'state', model.fitted_digest())",
+            "            part = fields[0][1]",
+            "            value = getattr(model, attribute)",
+            "            for field, part in fields:",
+            "                # (the attribute's own field is the value; a composed one's field its object's attribute)",
+            "                answer_line(case, part, value if field == attribute else getattr(value, field))",
             "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
             "            refused(case, part, error)",
             "    for case, module, name, output, values, arrays in FUNCTION_CASES:",

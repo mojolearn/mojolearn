@@ -752,3 +752,32 @@ def test_a_required_in_place_array_is_the_callers_own():
     # still not taken (the answer comes back)
     assert cpp.function_reason({"arrays": [{"name": "grads", "inplace": True}]}) is None
     assert cpp.function_reason({"arrays": [{"name": "out", "inplace": True, "optional": True}]}) is None
+
+
+def test_result_attribute_is_one_attribute_result_read():
+    # lane w646 (method parity): a RESULT attribute (a search's cv_results_, a meta-estimator's estimator_) is offered as
+    # ONE Model::attribute_result read (Outputs, its fields by name, the fitted models it holds taken by take_models),
+    # as Go's Model.AttributeResult; it was LEFT ("no C++ reader of its fields here yet"). A RESULT attribute that is
+    # also "state" keeps the state form (new models the caller owns).
+    attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "shape": "scalar", "rank": 0, "doc": "C."},
+             {"name": "best_estimator_", "result": True, "state": True, "dtype": "I64", "doc": "B."},
+             # (lane w646b audit: an existing form beside the new one keeps its exact text)
+             {"name": "block_", "dtype_from_block": True, "doc": "B."}]
+    text = header(estimator([fit()], attrs))
+    assert 'Outputs::Entry block_() { return stored_attribute("block_"); }' in text
+    assert 'Outputs cv_results_() { return attribute_result("cv_results_"); }' in text
+    assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
+    assert "no C++ reader of its fields" not in text
+
+
+def test_weighted_rows_method_takes_the_result_form():
+    # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads weights
+    # for SCORE only)", AdaBoost's staged_score): the call that carries the weights is mojolearn_member_call_named,
+    # Model::call_result; an unweighted rows method keeps its sized rows form
+    inputs = [{"name": "X", "shape": "[n,d]"}, {"name": "y", "shape": "[n]"},
+              {"name": "sample_weight", "shape": "[n]", "optional": True}]
+    staged = method("staged_score", inputs=inputs, query=46)
+    assert cpp.method_form(estimator([fit()]), staged) == ("result", None)
+    assert cpp.method_form(estimator([fit()]), method("predict")) == ("rows", None)
+    text = header(estimator([fit(), staged]))
+    assert "sample_weight for a rows output" not in text
