@@ -1,0 +1,9 @@
+diff --git a/xtrees/archive_member_trees.mojo b/xtrees/archive_member_trees.mojo
+--- a/xtrees/archive_member_trees.mojo
++++ b/xtrees/archive_member_trees.mojo
+@@ -512,4 +512,4 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) raises -> ArchiveLoad:
+         # declared not held. A file written before it takes the lines below
+-        var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[11])]
++        var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[11] + 1)]  # SABOTAGE w695b-iforest-load-fit-rows (lane w695b): the loaded model draws over one row more than the fit had
+         load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
+         load.fitted_shape(nf, 1, 0)
