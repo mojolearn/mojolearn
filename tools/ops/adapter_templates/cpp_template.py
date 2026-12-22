@@ -3561,7 +3561,18 @@ def cross_language_cpp(plans):
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
                 out.append("        static const %s a%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
                 keys.append(cstr(key))
-                inputs.append("mojolearn::Input(a%d, {%s})" % (j, ", ".join(str(s) for s in shape)))
+                host = "mojolearn::Input(a%d, {%s})" % (j, ", ".join(str(s) for s in shape))
+                if c.get("dlpack"):
+                    # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): the array lent as a kDLCPU
+                    # tensor by the core (mojolearn::dlpack_lend), given as itself (Input::dlpack), freed once by its
+                    # owner at the end of this block
+                    # (a lend the core refuses leaves the owner empty: the call then refuses its NULL tensor in words,
+                    # printed as the case's REFUSED line)
+                    out.append("        mojolearn::DLPackTensor t%d;" % j)
+                    out.append("        try { t%d = mojolearn::dlpack_lend(%s); } catch (const std::exception &) {}" % (
+                        j, host))
+                    host = "mojolearn::Input::dlpack(t%d)" % j
+                inputs.append(host)
             out.append("        function(%s, %s, %s, {%s}, {%s}, %s);" % (
                 cstr(c["case"]), cstr(c["path"]), cstr(c["output_name"]), ", ".join(keys), ", ".join(inputs), values))
         out.append("    }")
