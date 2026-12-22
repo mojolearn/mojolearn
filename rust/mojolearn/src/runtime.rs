@@ -6642,6 +6642,123 @@ pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
     }
 }
 
+impl<'b, 'a: 'b> From<&'b Dlpack<'a>> for ArrayRef<'b> {
+    /// lane w687 (L4): a described HOST tensor as a FUNCTION's array (a function's outputs are sized before the call
+    /// from ranks and extents, which the direct form of [`DlpackTensor`] does not state): the description's words,
+    /// rank and extents, the core's dtype word.
+    fn from(d: &'b Dlpack<'a>) -> ArrayRef<'b> {
+        let rank = d.info[2].clamp(0, 8);
+        let mut shape = [0i64; 8];
+        shape[..rank as usize].copy_from_slice(&d.words[6..(6 + rank as usize)]);
+        ArrayRef { data: d.words.as_ptr().cast::<c_void>(), rank, shape, dtype: d.info[0], _borrow: PhantomData }
+    }
+}
+
+/// lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): THE OWNER OF ONE DLPACK
+/// MANAGED TENSOR, in both directions.
+/// - IN: wrap a producer's export (a `*mut DLManagedTensor` from dlpark, tch's `Tensor::to_dlpack` where available,
+///   or any C producer; no crate is a dependency here: the raw pointer is the interface) with
+///   [`DlpackTensor::from_raw`], and pass [`DlpackTensor::as_array`] where an estimator's or model's array goes (a
+///   Program's `run_torch` / `run` on CUDA / ROCm tensors, X, y, sample_weight): the tensor ITSELF (the direct form,
+///   MOJOLEARN_LAYOUT_DLPACK), described by the core at the call's entry and refused there in its words when it cannot
+///   be read. [`DlpackTensor::as_output`] marks a caller's own output of a run (MOJOLEARN_ARRAY_INOUT).
+/// - OUT: a run's device output (`output0`, ...) taken with [`Outputs::take_dlpack`]: the core's export (kDLCUDA /
+///   kDLROCM, no copy).
+/// - Drop calls `mojolearn_dlpack_free` (the producer's deleter) EXACTLY ONCE; the core never calls it.
+///   [`DlpackTensor::into_raw`] hands the pointer to a consumer (DLPack's consume-once rule: the consumer then calls
+///   the deleter) and disarms the drop.
+/// SYNCHRONIZATION: give the run the producer's stream (its `stream` keyword, a CUstream / hipStream_t as an integer:
+/// the core waits on it), or synchronize your framework first and give 0. Nothing here waits or polls.
+#[derive(Debug)]
+pub struct DlpackTensor {
+    managed: *mut c_void,
+    versioned: bool,
+}
+
+// SAFETY: DLPack lets a managed tensor's deleter run on any thread, and the core's own exports say so (header "DLPACK
+// AND THE ARROW C DATA INTERFACE": "Every deleter / release may run on any thread"); the owner holds only the pointer.
+unsafe impl Send for DlpackTensor {}
+// SAFETY: shared references only read the pointer and flag.
+unsafe impl Sync for DlpackTensor {}
+
+impl DlpackTensor {
+    /// Owns `managed` (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`).
+    ///
+    /// # Safety
+    /// `managed` must be a live managed tensor that nothing else frees: this owner calls its deleter once.
+    pub unsafe fn from_raw(managed: *mut c_void, versioned: bool) -> DlpackTensor {
+        DlpackTensor { managed, versioned }
+    }
+
+    /// The managed tensor (still owned here).
+    pub fn as_ptr(&self) -> *mut c_void {
+        self.managed
+    }
+
+    /// Whether it is a `DLManagedTensorVersioned`.
+    pub fn versioned(&self) -> bool {
+        self.versioned
+    }
+
+    /// Hands the tensor to a DLPack consumer (it calls the deleter) and disarms this owner.
+    pub fn into_raw(self) -> *mut c_void {
+        let managed = self.managed;
+        std::mem::forget(self);
+        managed
+    }
+
+    fn word(&self) -> i64 {
+        sys::MOJOLEARN_LAYOUT_DLPACK | if self.versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 }
+    }
+
+    /// The tensor where an estimator's or model's array goes (the direct form; rank and shape unread: the core
+    /// describes the tensor). Borrowed for the call.
+    pub fn as_array(&self) -> ArrayRef<'_> {
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype: self.word(), _borrow: PhantomData }
+    }
+
+    /// The tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs, one per
+    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call.
+    pub fn as_output(&mut self) -> ArrayRef<'_> {
+        let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData }
+    }
+}
+
+impl Drop for DlpackTensor {
+    fn drop(&mut self) {
+        if !self.managed.is_null() {
+            // SAFETY: the owner's tensor, freed once (from_raw's contract); into_raw forgets self instead
+            unsafe { dlpack_free(self.managed, self.versioned) };
+        }
+    }
+}
+
+/// lane w687 (L4): a RESULT field that lives on the device, as an [`Outputs`] entry ([`FunctionOutput::Device`]): the
+/// core's DLPack export, shared by clones of the Outputs and taken once ([`Outputs::take_dlpack`]); freed with its last
+/// share when never taken.
+#[derive(Clone)]
+pub struct DeviceOutput(Arc<Mutex<Option<DlpackTensor>>>);
+
+impl DeviceOutput {
+    /// The export, moved out (None when taken already).
+    pub fn take(&self) -> Option<DlpackTensor> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl PartialEq for DeviceOutput {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DeviceOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DeviceOutput")
+    }
+}
+
 /// An Arrow C data interface array and its schema released once each (mojolearn_arrow_release; a released struct's
 /// release is NULL, so a second call does nothing).
 ///
@@ -6829,15 +6946,8 @@ impl<'a, T: Element> From<&'a Matrix<T>> for ArrayRef<'a> {
     }
 }
 
-impl<'a> From<&'a PackedText> for ArrayRef<'a> {
-    /// An array of TEXT labels (header, ABI 10 decision (c): "dtype MOJOLEARN_DTYPE_TEXT, rank 1, shape[0] its value
-    /// count, data its NUL-ended UTF-8 values back to back"): a metric's y_true / y_pred on str labels, borrowed.
-    fn from(t: &'a PackedText) -> ArrayRef<'a> {
-        let mut shape = [0i64; 8];
-        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
-        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
-    }
-}
+// (lane w687: a second, identical `impl From<&PackedText> for ArrayRef` stood here (a conflicting implementation, a
+// compile error): deleted; the one above serves a metric's y_true / y_pred on str labels, header ABI 10 decision (c).)
 
 impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for ArrayRef<'b> {
     /// A sparse array of a function (header, ABI 10: "array_dtypes[i] MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2").
@@ -7026,6 +7136,9 @@ pub enum FunctionOutput {
     /// [`Estimator::get_params`] / [`Estimator::present`]: the handle GIVEN, never a new state), as the [`StateRef`]
     /// this estimator was given (its use lock held by every call that passes it on), nothing owned.
     Estimator(StateRef),
+    /// lane w687 (L4; ABI 17): a field on the device (a Program's run on CUDA / ROCm tensors given no output arrays),
+    /// the core's DLPack export of it; take it with [`Outputs::take_dlpack`].
+    Device(DeviceOutput),
 }
 
 /// NEW state handles a function answered (lane forms-a round 2): (family, handle) pairs, a 0 handle Python's None.
@@ -7100,6 +7213,19 @@ impl Outputs {
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
         let (_, value) = self.items.iter().find(|(n, _)| n == name)?;
         self.shared.as_deref().or_else(|| (!matches!(value, FunctionOutput::None)).then_some(value))
+    }
+
+    /// lane w687 (L4): the DEVICE output `name` ("output0", ...: a run on CUDA / ROCm tensors) as the owner of the
+    /// core's DLPack export, moved out; refused in words when `name` is no device output or was taken. The data is
+    /// complete when the call returned.
+    pub fn take_dlpack(&self, name: &str) -> Result<DlpackTensor> {
+        match self.items.iter().find(|(n, _)| n == name) {
+            Some((_, FunctionOutput::Device(d))) => d.take().ok_or_else(|| {
+                Error::adapter("ValueError", format!("the device output '{name}' was taken already"))
+            }),
+            _ => Err(Error::adapter("KeyError", format!("no device output '{name}' (a device output is a run's output \
+                                                        on CUDA / ROCm tensors given no output arrays)"))),
+        }
     }
 
     /// Output `name` moved out (lane adapters-thin: a nested output taken whole), or None.
@@ -7527,6 +7653,19 @@ impl ResultRead {
         let name = self.name_at(i);
         if e.dtype == sys::MOJOLEARN_DTYPE_NONE {
             return Ok(None);
+        }
+        if e.dtype >= 0 && (e.dtype & sys::MOJOLEARN_LAYOUT_DEVICE) != 0 {
+            // lane w687 (L4): a field on the device: the core's DLPack export, owned (one bit test per field, once per
+            // RESULT; never in an element loop)
+            let key = c_string(name, "a field's name")?;
+            let mut managed: i64 = 0;
+            // SAFETY: the RESULT is live (this read holds it); `key` and `managed` outlive the call
+            check("mojolearn_result_dlpack", unsafe {
+                sys::mojolearn_result_dlpack(self.result, key.as_ptr(), 0, &mut managed)
+            })?;
+            // SAFETY: the export is ours to free once (header: its deleter releases the RESULT's device bytes)
+            let owner = unsafe { DlpackTensor::from_raw(managed as usize as *mut c_void, false) };
+            return Ok(Some(FunctionOutput::Device(DeviceOutput(Arc::new(Mutex::new(Some(owner)))))));
         }
         let bytes = self.bytes_in(&e);
         if e.dtype == sys::MOJOLEARN_DTYPE_TEXT {
