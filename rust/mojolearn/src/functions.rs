@@ -8227,6 +8227,13 @@ pub mod verification {
             self
         }
 
+        /// Also print the K slowest tests with their seconds, slowest first (0 to 1000; default 0: only the total time and the tests over the 10-second budget) (default `0`).
+        pub fn slowest(mut self, slowest: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"slowest", Value::Int(slowest));
+            self
+        }
+
         /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
         pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
             self.call.keyword(name, value.into());
@@ -19542,7 +19549,7 @@ pub mod models {
     }
 
     impl<'a> VerifyCatalogEntry<'a> {
-        /// The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it (default `None`).
+        /// The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it. None: the model's file as the package ships it (MNIST-12, MobileNet V3 Small and BERT-Tiny are packaged), found in the package's models directory or the one MOJOLEARN_MODELS_DIR names (default `None`).
         pub fn source(mut self, source: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"source", source.into());

@@ -190,7 +190,8 @@ from core.function_call import FUNCTION_OUTPUT_SCALAR
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
 # lane w526: the packaged models (MNIST-12, MobileNet V3 Small, BERT-Tiny), read where the package keeps them
-from core.verify_scratch import verify_models_path, VERIFY_MODELS_MARK
+from core.verify_scratch import VERIFY_MODELS_MARK
+from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.sha256 import sha256_hex_addr
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
 from core.member_meta_archive import archive_save_settings_refused
@@ -4714,12 +4715,12 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> Strin
 
 def _package_check(name: String, pinned: String) raises:
     """THE PACKAGED MODEL'S CATALOG DIGEST (lane w526, 2026-12-21; VerifyLane.package_files): the model file `name` of
-    the package's models directory (core/verify_scratch.mojo `verify_models_path`) is read whole and its SHA-256 must be
+    the package's models directory (core/package_models.mojo `package_model_path`) is read whole and its SHA-256 must be
     `pinned`, the one its catalog entry holds (transformer/model_catalog.json "package"); else the lane is refused in
     words naming both digests, before anything imports the file. Nothing is written or copied: the lane's values name
     the packaged file itself ("{models_dir}/<file>"). Once per packaged file per lane run (a model of 26 KB to about
     18 MB: one read and one hash), never in a loop of the product."""
-    var path = verify_models_path(name)
+    var path = package_model_path(name)
     var body = List[UInt8]()
     with open(path, "r") as fh:
         body = fh.read_bytes()

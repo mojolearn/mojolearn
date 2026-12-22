@@ -109,7 +109,6 @@
 #   CausalLM.numeric_mode_used: Julia: the name numeric_mode_used is the runtime's
 #   Checkpoint.contains: Julia: protocol contains has no Julia form
 #   Checkpoint.close: Julia: Base.close is the runtime's for every model
-#   Checkpoint.open: Julia: the constructor open is a name Julia's Base exports: defined in the package it would shadow Base
 #   SafetensorsFile.contains: Julia: protocol contains has no Julia form
 #   SafetensorsFile.close: Julia: Base.close is the runtime's for every model
 #   HFConfig.contains: Julia: protocol contains has no Julia form
@@ -8579,6 +8578,13 @@ const _M_Checkpoint_info = _Method("Checkpoint", "info", :none; rich = _Rich(Str
 info(model::Checkpoint, args...; kwargs...) = _call_rich(model, _M_Checkpoint_info, args, kwargs)
 const _M_Checkpoint_read = _Method("Checkpoint", "read", :none; rich = _Rich(String["name", "bf16"], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("tensor", :data, "", false)], :core, false, Dict{String,String}()))
 Base.read(model::Checkpoint, args...; kwargs...) = _call_rich(model, _M_Checkpoint_read, args, kwargs)
+
+"""
+    open(Checkpoint; path)
+
+Open a checkpoint: a .safetensors file, or a directory holding model.safetensors, or model.safetensors.index.json and its shards.
+"""
+Base.open(::Type{Estimator{:Checkpoint}}; path = _UNSET, kwargs...) = _construct(Estimator{:Checkpoint}, (path = path,), kwargs; entry = "Checkpoint.open")
 
 const _M_SafetensorsFile_names = _Method("SafetensorsFile", "names", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("names", :data, "", false)], :core, false, Dict{String,String}()))
 names(model::SafetensorsFile, args...; kwargs...) = _call_rich(model, _M_SafetensorsFile_names, args, kwargs)

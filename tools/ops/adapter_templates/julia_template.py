@@ -45,9 +45,12 @@ THE NAME RULE (one rule, collisions refused in words):
   - a name defined in the package itself (an estimator, a module, a top-level function or constant) that Julia's Base
     exports (JULIA_BASE_NAMES, a fixed list documented below) is REFUSED by the generator: not offered, listed with
     its reason, so `using Mojolearn` never shadows Base and the package never fails to load on a name its runtime
-    already took from Base. A METHOD of such a name (a splitter's `split`) extends Base's function for the estimator's
-    type instead (`Base.split(model::KFold, X)`: shadows nothing). A function or constant inside a public module's
-    submodule shadows nothing outside it and keeps its name;
+    already took from Base. A METHOD of such a name (a splitter's `split`), and a named constructor of one
+    (Checkpoint.open: `Base.open(::Type{Checkpoint}; ...)`), extends Base's function for the estimator's type instead
+    (`Base.split(model::KFold, X)`: shadows nothing). A function or constant inside a public module's submodule shadows
+    nothing outside it and keeps its name; a TOP-LEVEL function of such a name (cumsum, cumprod) is defined in the
+    package unexported and called qualified (`Mojolearn.cumsum(x)`), so it too shadows nothing (lane w620b: they were
+    left out, and every function of the schema exists in every language);
   - a name that collides with another generated or runtime name is refused the same way (rule zero: listed in the
     generated file's header with its reason, never silently dropped or renamed). `identifiers(plans)` answers every
     name written, for the generator's name check (tools/ops/check_adapter_names.py).
@@ -564,11 +567,11 @@ def julia_offered(plans):
             # generic `from_files(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
             # rule (named_core: the core's)
             ctor = identifier(named[1], "method")
-            try:
-                base_refusal(ctor, "the constructor")
-            except Refused as why:
-                left.append((e["name"], None, "Julia: %s" % why))
-                continue
+            # lane w620b (a parity defect: Checkpoint.open was LEFT, "a name Julia's Base exports"): a named
+            # constructor of a Base name EXTENDS Base's function for the class's own type, the form a method of a Base
+            # name takes (`Base.split(model::KFold, X)`): `Base.open(::Type{Checkpoint}; ...)` shadows nothing and
+            # `open(Checkpoint; path = ...)` reaches it; no generic of the package's own and no export
+            base_ctor = ctor in JULIA_BASE_NAMES
             # (audit: two entries of one class and one constructor name would define one `ctor(::Type{cls}; ...)`
             # twice: precompilation refuses the module; generation fails here instead)
             if (named[0], ctor) in named_seen:
@@ -576,7 +579,7 @@ def julia_offered(plans):
                                  % (named_seen[(named[0], ctor)], e["name"], ctor, named[0]))
             named_seen[(named[0], ctor)] = e["name"]
             out.append(dict(e, julia_name=None, named_ctor=(named[0], ctor), named_core=named[1],
-                            offered_methods=[], offered_attributes=[]))
+                            julia_base_ctor=base_ctor, offered_methods=[], offered_attributes=[]))
             continue
         try:
             base_refusal(jname, "the estimator")
@@ -704,10 +707,14 @@ def julia_functions(plans):
             continue
         # the name rule (names.ident): a class-scoped function `Class.method` is `Class_method`, a reserved word takes "_"
         jname = identifier(f["name"], "function")
+        # lane w620b (a parity defect: cumsum and cumprod were LEFT, "a name Julia's Base exports", so Julia offered
+        # them nowhere): a top-level function of a Base name is defined in the package UNEXPORTED, called qualified
+        # (`Mojolearn.cumsum(x)`, `ML.cumsum`), the form a submodule's function takes (`Mojolearn.linalg.inv`): `using
+        # Mojolearn` brings no such name in, so it shadows nothing; Base's own cumsum is untouched (nothing in the
+        # package calls a bare `cumsum`: the Session method is `Base.cumsum(model::Session, ...)`, qualified)
+        unexported = not f["module"] and jname in JULIA_BASE_NAMES
         try:
             module = module_name(f["module"], modules) if f["module"] else ""
-            if not f["module"]:
-                base_refusal(jname, "the top-level function")
             if not f["module"] and jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
             if not f["module"] and jname in {m for m in modules.values() if isinstance(m, str)}:
@@ -736,7 +743,7 @@ def julia_functions(plans):
                              "reads no separate %s from Julia" % (a["part_of"], a["part_of"], a["name"])))
             # (BF16: an array of a BFloat16 eltype, Core.BFloat16 or BFloat16s.BFloat16, is passed as it is:
             # src/runtime.jl `_is_bf16`; a BF16 output is read converted to Float64, Base having no bfloat16 arithmetic)
-        out.append(dict(f, julia_module=module, julia_name=jname))
+        out.append(dict(f, julia_module=module, julia_name=jname, julia_unexported=unexported))
     return out, left
 
 
@@ -1215,8 +1222,10 @@ def named_constructor(e):
                         "," if len(e["params"]) == 1 else "") if e["params"] else "NamedTuple()"
     doc = ['"""', "    %s(%s; %s)" % (ctor, cls, ", ".join(keyword(p["name"]) for p in e["params"])), "",
            " ".join([doc_line(e["doc"])] + renamed_doc(e.get("named_core", ctor), "method")), '"""']
-    return ['\n'.join(doc), "%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s)" % (
-        ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]))]
+    # (lane w620b) a Base name (Checkpoint.open): Base's function extended for this class's own type (julia_offered)
+    where = "Base." if e.get("julia_base_ctor") else ""
+    return ['\n'.join(doc), "%s%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s)" % (
+        where, ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]))]
 
 
 def jl_strings(names):
@@ -1506,7 +1515,8 @@ def estimators_jl(plans):
     for e in estimators:
         if e.get("named_ctor"):
             cls, ctor = e["named_ctor"]
-            if ctor not in ctor_generics and ctor not in generics:
+            # (lane w620b: a Base name's constructor extends Base's function, `named_constructor`: no generic here)
+            if ctor not in ctor_generics and ctor not in generics and not e.get("julia_base_ctor"):
                 ctor_generics.append(ctor)
                 body += ['"""', "    %s(::Type{<:AbstractEstimator}; kwargs...)" % ctor, "",
                          "A named constructor of a Mojolearn class (Python's classmethod `<Class>.%s`)." % e.get(
@@ -1681,7 +1691,9 @@ def function_text(f):
         return tree_function_text(f, slot, filled)
     # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
     shown = [k.split(" = ")[0] for k in keywords]
-    doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
+    # (lane w620b) an unexported Base name is shown as it is called: Mojolearn.cumsum(...)
+    doc = ["    %s%s(%s; %s)" % ("Mojolearn." if f.get("julia_unexported") else "", f["julia_name"],
+                                 ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
     for a in signature_arrays(f):
         doc.append("- `%s`: %s (%s)%s." % (a["name"], "a list of arrays" if a.get("list") else "an array",
                                            "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else ""))
@@ -1715,7 +1727,11 @@ def functions_jl(plans):
     top = [f for f in functions if not f["julia_module"]]
     for f in top:
         out += function_text(f)
-        out.append("export %s" % f["julia_name"])
+        if f.get("julia_unexported"):
+            # (lane w620b) a Base name: defined here, never exported, called as Mojolearn.<name> (julia_functions)
+            out.append("# not exported: Base exports %s; call it as Mojolearn.%s" % (f["julia_name"], f["julia_name"]))
+        else:
+            out.append("export %s" % f["julia_name"])
         out.append("")
     for mod in [m for m in modules_of(functions, []) if m]:
         out += ["@eval %s begin" % mod, ""]
@@ -1936,6 +1952,10 @@ def _jl_array(dtype, shape, data):
                                                     for v in data))
     if len(shape) == 1:
         return items
+    if len(shape) == 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped in reverse order and its axes
+        # reversed, so X[i, j, k] is the case's element (i, j, k); the adapter hands it as one rank-3 descriptor
+        return "permutedims(reshape(%s, %d, %d, %d), (3, 2, 1))" % (items, shape[2], shape[1], shape[0])
     return "permutedims(reshape(%s, %d, %d))" % (items, shape[1], shape[0])
 
 
@@ -2008,8 +2028,10 @@ def cross_language_jl(plans):
             method = "nothing"
             if c["method"]:
                 method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
-                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", (rows, cols), xdata), y,
+                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
                 method))
             continue
         f = by_path.get(c["path"])

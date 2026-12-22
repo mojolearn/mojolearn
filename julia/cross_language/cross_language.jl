@@ -117,6 +117,8 @@ function main()
     estimator("factor_analysis", () -> ML.FactorAnalysis(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
     # kernel_pca
     estimator("kernel_pca", () -> ML.KernelPCA(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
+    # umap
+    estimator("umap", () -> ML.UMAP(; n_neighbors = 5, target_metric = "l2", n_epochs = 32), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
     # standard_scaler
     estimator("standard_scaler", () -> ML.StandardScaler(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("transform", ML.transform))
     # robust_scaler
@@ -125,8 +127,16 @@ function main()
     estimator("pls", () -> ML.PLSRegression(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], ("predict", ML.predict))
     # combat
     estimator("combat", () -> ML.ComBat(; batch_col = 0), true, permutedims(reshape(Float32[0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5], 4, 12)), nothing, ("transform", ML.transform))
+    # spoc
+    estimator("spoc", () -> ML.SPoC(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 1, 12), (3, 2, 1)), Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], ("transform", ML.transform))
+    # sgd
+    estimator("sgd", () -> ML.SGDClassifier(; store_history = true, max_iter = 8, random_state = 0), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], ("decision_function", ML.decision_function))
     # ledoit_wolf
     estimator("ledoit_wolf", () -> ML.LedoitWolf(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, nothing)
+    # cholesky
+    estimator("cholesky", () -> ML.Cholesky(), true, permutedims(reshape(Float32[4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0], 3, 3)), nothing, nothing)
+    # page_rank
+    estimator("page_rank", () -> ML.PageRank(), true, permutedims(reshape(Float32[4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0], 3, 3)), nothing, nothing)
     # imported_tree
     estimator("imported_tree", () -> ML.ImportedTreeModel(; model_str = "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"), false, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, ("predict", ML.predict))
     # imported_lightgbm
@@ -135,21 +145,26 @@ function main()
     estimator("imported_catboost", () -> ML.ImportedTreeModel(; model_str = "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"), false, permutedims(reshape(Float32[-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25], 1, 12)), nothing, ("predict", ML.predict))
     # lm_embedding
     function_case("lm_embedding", "y", () -> ML.Training.embedding_forward(permutedims(reshape(Float32[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 2, 3)), Int32[2, 0]))
+    # lm_rms_norm
+    function_case("lm_rms_norm", "y", () -> ML.Training.rms_norm_forward(permutedims(reshape(Float32[1.0, 1.0], 2, 1)), Float32[2.0, 3.0]; eps = 0.0))
     # lm_linear
     function_case("lm_linear", "y", () -> ML.Training.linear_forward(permutedims(reshape(Float32[1.0, 2.0], 2, 1)), permutedims(reshape(Float32[1.0, 1.0, 2.0, 0.0], 2, 2))))
     # layer_norm
     function_case("layer_norm", "y", () -> ML.layer_norm_forward(permutedims(reshape(Float32[1.0, 3.0], 2, 1)); eps = 0.0))
     # gcn_conv
     function_case("gcn_conv", "y", () -> ML.Neuralops.gcn_conv(permutedims(reshape(Float32[1.0, 1.0], 1, 2)), permutedims(reshape(Int32[0, 1], 1, 2)), permutedims(reshape(Float32[1.0], 1, 1)); normalize = false))
-    # spectral_conv1d
-    function_case("spectral_conv1d", "y", () -> ML.Neuralops.spectral_conv1d(permutedims(reshape(Float32[1.0, 3.0], 2, 1)), permutedims(reshape(Float32[1.0, 0.0], 2, 1))))
     # cumsum
+    function_case("cumsum", "result", () -> ML.cumsum(Float32[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0]))
     # linkage
     function_case("linkage", "Z", () -> ML.ClusterHierarchy.linkage(Float32[1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0]))
     # inverse
     function_case("inverse", "ainv", () -> ML.Linalg.inv(permutedims(reshape(Float32[1.0, 2.0, 3.0, 4.0], 2, 2))))
     # cumulative_trapezoid
     function_case("cumulative_trapezoid", "res", () -> ML.Integrate.cumulative_trapezoid(Float64[1.0, 2.0, 3.0, 5.0]; x = Float64[0.0, 2.0, 6.0, 7.0], initial = 0.0))
+    # heat
+    function_case("heat", "u", () -> ML.Pde.heat(Float64[0.0, 1.0, 0.0]; diffusivity = 1.0, dt = 0.1, steps = 1))
+    # simulate_gbm
+    function_case("simulate_gbm", "paths", () -> ML.Mcrisk.simulate_gbm(; S0 = 1.0, mu = 0.25, sigma = 0.5, T = 1.0, n_steps = 2, n_paths = 2, random_state = 3))
     println("XLANG_END\t", RUN[])
     return 0
 end

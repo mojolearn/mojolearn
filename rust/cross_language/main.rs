@@ -15,7 +15,7 @@
 // every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.
 // Serial by nature: one case after another over one library load.
 use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, Params, Target, Value};
+                Outputs, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -93,15 +93,22 @@ fn nd_ref(a: &NdArray) -> Result<Answer<'_>, String> {
 }
 
 #[allow(clippy::too_many_arguments)]
+// `steps` 0: X is rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c:
+// View::sequences, passed as one rank-3 strided descriptor)
 fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool, x: &[f32], rows: usize, cols: usize,
-             labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
+             steps: usize, labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
     *run += 1;
     let first = if fit { "state" } else { method.unwrap_or("state") };
     let mut est = match Estimator::new(class, &params) {
         Ok(e) => e,
         Err(e) => return refused(name, first, e.text()),
     };
-    let xv = match MatrixView::new(x, rows, cols) {
+    let made: mojolearn::Result<View<'_>> = if steps > 0 {
+        View::sequences(x, rows, steps, cols / steps)
+    } else {
+        MatrixView::new(x, rows, cols).map(View::from)
+    };
+    let xv = match made {
         Ok(v) => v,
         Err(e) => return refused(name, first, e.text()),
     };
@@ -166,7 +173,7 @@ fn main() {
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "kmeans", "KMeans", p, true, &x, 12, 3, None, None, Some("predict"));
+        estimator(&mut run, "kmeans", "KMeans", p, true, &x, 12, 3, 0, None, None, Some("predict"));
     }
     // random_forest
     {
@@ -174,7 +181,7 @@ fn main() {
         p.set("n_estimators", Value::Int(4));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [i32; 12] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
-        estimator(&mut run, "random_forest", "RandomForestClassifier", p, true, &x, 12, 3, Some(&y[..]), None, Some("predict_proba"));
+        estimator(&mut run, "random_forest", "RandomForestClassifier", p, true, &x, 12, 3, 0, Some(&y[..]), None, Some("predict_proba"));
     }
     // gradient_boosting
     {
@@ -182,14 +189,14 @@ fn main() {
         p.set("n_estimators", Value::Int(8));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [i32; 12] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
-        estimator(&mut run, "gradient_boosting", "GradientBoostingClassifier", p, true, &x, 12, 3, Some(&y[..]), None, Some("predict_proba"));
+        estimator(&mut run, "gradient_boosting", "GradientBoostingClassifier", p, true, &x, 12, 3, 0, Some(&y[..]), None, Some("predict_proba"));
     }
     // decision_tree
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [i32; 12] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
-        estimator(&mut run, "decision_tree", "DecisionTreeClassifier", p, true, &x, 12, 3, Some(&y[..]), None, Some("predict"));
+        estimator(&mut run, "decision_tree", "DecisionTreeClassifier", p, true, &x, 12, 3, 0, Some(&y[..]), None, Some("predict"));
     }
     // extra_trees
     {
@@ -197,21 +204,21 @@ fn main() {
         p.set("n_estimators", Value::Int(4));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "extra_trees", "ExtraTreesRegressor", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "extra_trees", "ExtraTreesRegressor", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // dart
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "dart", "DARTRegressor", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "dart", "DARTRegressor", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // isolation_forest
     {
         let mut p = Params::new();
         p.set("n_estimators", Value::Int(4));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "isolation_forest", "IsolationForest", p, true, &x, 12, 3, None, None, Some("score_samples"));
+        estimator(&mut run, "isolation_forest", "IsolationForest", p, true, &x, 12, 3, 0, None, None, Some("score_samples"));
     }
     // mlp
     {
@@ -220,7 +227,7 @@ fn main() {
         p.set("max_iter", Value::Int(20));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [i32; 12] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
-        estimator(&mut run, "mlp", "MLPClassifier", p, true, &x, 12, 3, Some(&y[..]), None, Some("predict_proba"));
+        estimator(&mut run, "mlp", "MLPClassifier", p, true, &x, 12, 3, 0, Some(&y[..]), None, Some("predict_proba"));
     }
     // scvi
     {
@@ -231,137 +238,175 @@ fn main() {
         p.set("batch_size", Value::Int(6));
         p.set("random_state", Value::Int(0));
         let x: [f32; 36] = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0];
-        estimator(&mut run, "scvi", "SCVI", p, true, &x, 12, 3, None, None, None);
+        estimator(&mut run, "scvi", "SCVI", p, true, &x, 12, 3, 0, None, None, None);
     }
     // ridge
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "ridge", "Ridge", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "ridge", "Ridge", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // huber
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "huber", "HuberRegressor", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "huber", "HuberRegressor", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // omp
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "omp", "OrthogonalMatchingPursuit", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "omp", "OrthogonalMatchingPursuit", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // qn_regressor
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "qn_regressor", "QNRegressor", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "qn_regressor", "QNRegressor", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // kernel_ridge
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "kernel_ridge", "KernelRidge", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "kernel_ridge", "KernelRidge", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // gaussian_process
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "gaussian_process", "GaussianProcessRegressor", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "gaussian_process", "GaussianProcessRegressor", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // nystroem
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "nystroem", "Nystroem", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "nystroem", "Nystroem", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // gaussian_nb
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [i32; 12] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
-        estimator(&mut run, "gaussian_nb", "GaussianNB", p, true, &x, 12, 3, Some(&y[..]), None, Some("predict_proba"));
+        estimator(&mut run, "gaussian_nb", "GaussianNB", p, true, &x, 12, 3, 0, Some(&y[..]), None, Some("predict_proba"));
     }
     // gaussian_mixture
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "gaussian_mixture", "GaussianMixture", p, true, &x, 12, 3, None, None, Some("predict_proba"));
+        estimator(&mut run, "gaussian_mixture", "GaussianMixture", p, true, &x, 12, 3, 0, None, None, Some("predict_proba"));
     }
     // minibatch_kmeans
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "minibatch_kmeans", "MiniBatchKMeans", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "minibatch_kmeans", "MiniBatchKMeans", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // kernel_density
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "kernel_density", "KernelDensity", p, true, &x, 12, 3, None, None, Some("score_samples"));
+        estimator(&mut run, "kernel_density", "KernelDensity", p, true, &x, 12, 3, 0, None, None, Some("score_samples"));
     }
     // pca
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "pca", "PCA", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "pca", "PCA", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // factor_analysis
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "factor_analysis", "FactorAnalysis", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "factor_analysis", "FactorAnalysis", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // kernel_pca
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "kernel_pca", "KernelPCA", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "kernel_pca", "KernelPCA", p, true, &x, 12, 3, 0, None, None, Some("transform"));
+    }
+    // umap
+    {
+        let mut p = Params::new();
+        p.set("n_neighbors", Value::Int(5));
+        p.set("target_metric", Value::Text("l2".to_owned()));
+        p.set("n_epochs", Value::Int(32));
+        let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        estimator(&mut run, "umap", "UMAP", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // standard_scaler
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "standard_scaler", "StandardScaler", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "standard_scaler", "StandardScaler", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // robust_scaler
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "robust_scaler", "RobustScaler", p, true, &x, 12, 3, None, None, Some("transform"));
+        estimator(&mut run, "robust_scaler", "RobustScaler", p, true, &x, 12, 3, 0, None, None, Some("transform"));
     }
     // pls
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
-        estimator(&mut run, "pls", "PLSRegression", p, true, &x, 12, 3, None, Some(&y[..]), Some("predict"));
+        estimator(&mut run, "pls", "PLSRegression", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
     }
     // combat
     {
         let mut p = Params::new();
         p.set("batch_col", Value::Int(0));
         let x: [f32; 48] = [0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5];
-        estimator(&mut run, "combat", "ComBat", p, true, &x, 12, 4, None, None, Some("transform"));
+        estimator(&mut run, "combat", "ComBat", p, true, &x, 12, 4, 0, None, None, Some("transform"));
+    }
+    // spoc
+    {
+        let mut p = Params::new();
+        let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
+        estimator(&mut run, "spoc", "SPoC", p, true, &x, 12, 3, 1, None, Some(&y[..]), Some("transform"));
+    }
+    // sgd
+    {
+        let mut p = Params::new();
+        p.set("store_history", Value::Bool(true));
+        p.set("max_iter", Value::Int(8));
+        p.set("random_state", Value::Int(0));
+        let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        let y: [i32; 12] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
+        estimator(&mut run, "sgd", "SGDClassifier", p, true, &x, 12, 3, 0, Some(&y[..]), None, Some("decision_function"));
     }
     // ledoit_wolf
     {
         let mut p = Params::new();
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "ledoit_wolf", "LedoitWolf", p, true, &x, 12, 3, None, None, None);
+        estimator(&mut run, "ledoit_wolf", "LedoitWolf", p, true, &x, 12, 3, 0, None, None, None);
+    }
+    // cholesky
+    {
+        let mut p = Params::new();
+        let x: [f32; 9] = [4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0];
+        estimator(&mut run, "cholesky", "Cholesky", p, true, &x, 3, 3, 0, None, None, None);
+    }
+    // page_rank
+    {
+        let mut p = Params::new();
+        let x: [f32; 9] = [4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0];
+        estimator(&mut run, "page_rank", "PageRank", p, true, &x, 3, 3, 0, None, None, None);
     }
     // imported_tree
     {
         let mut p = Params::new();
         p.set("model_str", Value::Text("{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}".to_owned()));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "imported_tree", "ImportedTreeModel", p, false, &x, 12, 3, None, None, Some("predict"));
+        estimator(&mut run, "imported_tree", "ImportedTreeModel", p, false, &x, 12, 3, 0, None, None, Some("predict"));
     }
     // imported_lightgbm
     {
@@ -369,20 +414,26 @@ fn main() {
         p.set("model_str", Value::Text("tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n".to_owned()));
         p.set("format", Value::Text("lightgbm".to_owned()));
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
-        estimator(&mut run, "imported_lightgbm", "ImportedTreeModel", p, false, &x, 12, 3, None, None, Some("predict"));
+        estimator(&mut run, "imported_lightgbm", "ImportedTreeModel", p, false, &x, 12, 3, 0, None, None, Some("predict"));
     }
     // imported_catboost
     {
         let mut p = Params::new();
         p.set("model_str", Value::Text("{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}".to_owned()));
         let x: [f32; 12] = [-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25];
-        estimator(&mut run, "imported_catboost", "ImportedTreeModel", p, false, &x, 12, 1, None, None, Some("predict"));
+        estimator(&mut run, "imported_catboost", "ImportedTreeModel", p, false, &x, 12, 1, 0, None, None, Some("predict"));
     }
     // lm_embedding
     {
         let a0: [f32; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
         let a1: [i32; 2] = [2, 0];
         function(&mut run, "lm_embedding", "training.embedding_forward", "y", &[("weight", ArrayRef::new(&a0, &[3, 2]).expect("the case's shape")), ("ids", ArrayRef::new(&a1, &[2]).expect("the case's shape"))], &[]);
+    }
+    // lm_rms_norm
+    {
+        let a0: [f32; 2] = [1.0, 1.0];
+        let a1: [f32; 2] = [2.0, 3.0];
+        function(&mut run, "lm_rms_norm", "training.rms_norm_forward", "y", &[("x", ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")), ("weight", ArrayRef::new(&a1, &[2]).expect("the case's shape"))], &[("eps", Value::Float(0.0))]);
     }
     // lm_linear
     {
@@ -401,12 +452,6 @@ fn main() {
         let a1: [i32; 2] = [0, 1];
         let a2: [f32; 1] = [1.0];
         function(&mut run, "gcn_conv", "neuralops.gcn_conv", "y", &[("x", ArrayRef::new(&a0, &[2, 1]).expect("the case's shape")), ("edge_index", ArrayRef::new(&a1, &[2, 1]).expect("the case's shape")), ("weight", ArrayRef::new(&a2, &[1, 1]).expect("the case's shape"))], &[("normalize", Value::Bool(false))]);
-    }
-    // spectral_conv1d
-    {
-        let a0: [f32; 2] = [1.0, 3.0];
-        let a1: [f32; 2] = [1.0, 0.0];
-        function(&mut run, "spectral_conv1d", "neuralops.spectral_conv1d", "y", &[("x", ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")), ("weight", ArrayRef::new(&a1, &[1, 2]).expect("the case's shape"))], &[]);
     }
     // cumsum
     {
@@ -428,6 +473,15 @@ fn main() {
         let a0: [f64; 4] = [1.0, 2.0, 3.0, 5.0];
         let a1: [f64; 4] = [0.0, 2.0, 6.0, 7.0];
         function(&mut run, "cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", &[("y", ArrayRef::new(&a0, &[4]).expect("the case's shape")), ("x", ArrayRef::new(&a1, &[4]).expect("the case's shape"))], &[("initial", Value::Float(0.0))]);
+    }
+    // heat
+    {
+        let a0: [f64; 3] = [0.0, 1.0, 0.0];
+        function(&mut run, "heat", "pde.heat", "u", &[("u0", ArrayRef::new(&a0, &[3]).expect("the case's shape"))], &[("diffusivity", Value::Float(1.0)), ("dt", Value::Float(0.1)), ("steps", Value::Int(1))]);
+    }
+    // simulate_gbm
+    {
+        function(&mut run, "simulate_gbm", "mcrisk.simulate_gbm", "paths", &[], &[("S0", Value::Float(1.0)), ("mu", Value::Float(0.25)), ("sigma", Value::Float(0.5)), ("T", Value::Float(1.0)), ("n_steps", Value::Int(2)), ("n_paths", Value::Int(2)), ("random_state", Value::Int(3))]);
     }
     println!("XLANG_END\t{run}");
 }

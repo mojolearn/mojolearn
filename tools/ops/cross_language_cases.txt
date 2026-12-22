@@ -14,15 +14,18 @@
 #   <case>  <kind>  <target>  <method>  <why this case>
 #   kind estimator: target is a class with a conformance entry (src/capi/tests/conformance.cases, its E record: the
 #     schema's construct values and fixture), or `Class@lane`: the class as the named verify lane (its V record, the
-#     same plain form) makes it, for a class with several entries (the model imports). The runner makes it with
+#     same plain form) makes it, for a class with several entries (the model imports) or whose E record is not plain
+#     (a chain of method calls). The runner makes it with
 #     those values, fits it on the fixture (X float32
 #     rows x cols; y the fixture's labels as int32 handed as given, or its float targets, as the fit's inputs name
 #     them; no fit for a class whose entry has none), prints the core's fitted digest (part `state`, when it was
 #     fitted) and, when <method> is not `-`, calls <method> on the fixture's X and prints the core's digest of the
 #     answer (part <method>).
 #   kind function: target is a public function path with a function conformance case (its first case with no
-#     refusal: the case's values and arrays). The runner calls it and prints the core's digest of its one output.
-#   kind family: a member family (the manifest's word) with NO case here; <why> says why. Every family of the manifest
+#     refusal: the case's values and arrays, a required value included: every language passes each value by its
+#     name). The runner calls it and prints the core's digest of its one output.
+#   kind family: a member family (the manifest's word) with NO case here, the line `<FAMILY> family <FAMILY> - <why>`;
+#     <why> says why. Every family of the manifest
 #     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
 # Every digest is computed by the core (the adapters compute nothing): `state` is mojolearn_member_digest of the model
 # the language built (it proves the language handed the core the same values, X and y); every other part is the public
@@ -31,9 +34,17 @@
 # schema's small ones, so the whole run is about a minute per language.
 #
 # NOT COVERED HERE, which the paper's "Portable inference across vendors" also names (paper.tex:208-214, read only):
-# import of a neural network exported to ONNX and of a Hugging Face checkpoint. Their verify lanes make the model from
-# a file the verify run writes ({verify_dir}, `makes`), which no plain case passes; the tree imports (XGBoost JSON,
-# LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and imported_catboost.
+# import of a neural network exported to ONNX and of a Hugging Face checkpoint. The three packaged ONNX models are in
+# every language's package: the core native archive carries them under models/ beside lib/ (tools/ops/native_archive.py
+# `model_files`, lane w526: bert_tiny.onnx 17,562,134 bytes, mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx
+# 26,143), and since lane w620c models.verify_catalog_entry(name, inputs=...) with no source reads the catalog entry's
+# packaged file by its name (core/package_models.mojo), in every language through the one C function. It is not a case
+# here because neither call has the case's form: verify_catalog_entry takes its check inputs as a LIST of arrays (MNIST's
+# one 1 x 1 x 28 x 28 float32) and answers a JSON report that holds the run's time (run_ms: another text on every run),
+# and import_model answers a program state to run in a second call; the report's "match" says whether the output digest
+# is the one the catalog records for this version and mode, which the core decides in every language alike. The tree
+# imports (XGBoost JSON, LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and
+# imported_catboost.
 #
 # ---- estimators: fit, predict, transform, every kind of answer (labels, probabilities, values, embeddings)
 kmeans	estimator	KMeans	predict	iterative numerics (Lloyd iterations, seeded k-means++); int32 labels
@@ -59,13 +70,13 @@ kernel_density	estimator	KernelDensity	score_samples	sums of kernels (log densit
 pca	estimator	PCA	transform	an eigendecomposition; the projection
 factor_analysis	estimator	FactorAnalysis	transform	an iterative factor model
 kernel_pca	estimator	KernelPCA	transform	a kernel eigendecomposition
-umap	estimator	UMAP	transform	a seeded stochastic embedding (neighbor graph and optimization)
+umap	estimator	UMAP	transform	a seeded stochastic embedding (neighbor graph and optimization); its fit's X is optional (a precomputed graph may replace it) and given here
 standard_scaler	estimator	StandardScaler	transform	column means and deviations (reductions)
 robust_scaler	estimator	RobustScaler	transform	medians and quantiles (sorting)
 pls	estimator	PLSRegression	predict	partial least squares (NIPALS iterations)
-csp	estimator	CSP	transform	spatial filters of covariance matrices
 combat	estimator	ComBat	transform	batch correction (empirical Bayes) on its batches fixture
-sgd_one_class	estimator	SGDOneClassSVM	decision_function	stochastic gradient descent
+spoc	estimator	SPoC	transform	a RANK-3 X (epochs x channels x times, csp.json "X:F32[n,c,t]"): spatial filters of each epoch's covariance against a float target; the shared fixture as 12 epochs x 1 channel x 3 samples (its entry's "epochs" form, as the conformance replay reads it), handed as each language's rank-3 array (the Mojo API's rows, steps, features form, lane w620c). Every rank-3 case reads the fixture as rows x 1 x cols (cross_language.py `x_steps`), never rows x cols x 1, whose trailing axis of one MATLAB cannot hold (MATLAB drops trailing singleton dimensions: size(zeros(12, 3, 1)) is [12 3], a matrix); SPoC and not CSP: CSP's entry is replayed as 12 x 3 x 1 (three channels), and one channel is below its default n_components
+sgd	estimator	SGDClassifier@identity.history.SGDClassifier	decision_function	stochastic gradient descent, eight seeded epochs (the SGD family's E records are warm-start chains of calls: this verify lane is its plain form)
 ledoit_wolf	estimator	LedoitWolf	-	a shrunk covariance; the fitted state
 cholesky	estimator	Cholesky	-	a factorization of the square fixture; the fitted state
 page_rank	estimator	PageRank	-	a graph iteration on the square fixture; the fitted state
@@ -84,7 +95,7 @@ linkage	function	cluster.hierarchy.linkage	-	agglomerative merges (ties and floa
 inverse	function	linalg.inv	-	a matrix inverse
 cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integration
 heat	function	pde.heat	-	a time-stepped partial differential equation
-simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core)
+simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core): its first case, sigma 0.5 and random_state 3, draws from the core's stream
 # ---- families with no case, and why
 BAYES	family	BAYES	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes
 CAUSAL	family	CAUSAL	-	every causal estimator takes nested models (a list value); covered by its functions in verify
@@ -120,7 +131,7 @@ NN_SESSION	family	NN_SESSION	-	a Session's tensors are references between calls;
 RANDSTREAM	family	RANDSTREAM	-	random streams are values read by other estimators, with no fit
 SELECT	family	SELECT	-	feature selectors take a scoring function or a nested model
 SEQMC	family	SEQMC	-	particle filters take a state-space model object (a reference)
-SEQUENCE	family	SEQUENCE	-	the recurrent estimators read X as rank-3 sequences, another input form than the cases here
+SEQUENCE	family	SEQUENCE	-	the recurrent estimators' fit takes X and y both optional (sequence.json "X:F32[n,t,f]?", "y:F32[n,o]?": validation data and a state may stand in), so the plain case form hands no y to their fit; the rank-3 X every language passes is the spoc case's
 SIGNAL	family	SIGNAL	-	change-point and wavelet entries have no plain entry with a fitted digest
 SPECTRAL	family	SPECTRAL	-	spectral clustering and embedding have no plain entry with a fitted digest
 SPLIT	family	SPLIT	-	splitters answer index lists (several outputs per fold), not one array

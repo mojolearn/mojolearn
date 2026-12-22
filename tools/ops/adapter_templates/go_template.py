@@ -3170,6 +3170,11 @@ def _go_array(dtype, shape, data):
     items = "[]%s{%s}" % (elem, ", ".join(_go_number(v, dtype) for v in data))
     if len(shape) == 1:
         return "mojolearn.Vector(%s)" % items
+    if len(shape) == 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: a dense row-major Tensor (the runtime passes it as one
+        # rank-3 strided descriptor, tensorStrided)
+        return "&mojolearn.Tensor[%s]{Extents: []int{%d, %d, %d}, Data: %s}" % (elem, shape[0], shape[1], shape[2],
+                                                                               items)
     return "mat(%d, %d, %s)" % (shape[0], shape[1], items)
 
 
@@ -3270,9 +3275,11 @@ def cross_language_go(plans):
             if c["y"] is not None:
                 form, data = c["y"]
                 y = _go_array("I32" if form == "labels" else "F32", (len(data),), data)
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             out += ["\testimator(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, %s)" % (
                 go_str(c["case"]), go_str(c["estimator"]), opts, "true" if c["fit"] else "false",
-                _go_array("F32", (rows, cols), xdata), y, go_str(c["method"] or ""))]
+                _go_array("F32", xshape, xdata), y, go_str(c["method"] or ""))]
             continue
         r = FORMS["functions"].get(c["path"])
         if r is None or any(k not in r["options"] for k, _kind, _v in c["values"]) or any(

@@ -7157,7 +7157,7 @@ func ModelsVerifyCatalogEntry(inputs []Array, opts ...Option) (Outputs, error) {
 // ModelsVerifyCatalogEntryName sets name: The catalog model's name. Required.
 func ModelsVerifyCatalogEntryName(v string) Option { return With("name", Str(v)) }
 
-// ModelsVerifyCatalogEntrySource sets source (estimator|str|None: give a Value, such as Int, Float, Str, Dict or None): The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it. Default: None.
+// ModelsVerifyCatalogEntrySource sets source (estimator|str|None: give a Value, such as Int, Float, Str, Dict or None): The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it. None: the model's file as the package ships it (MNIST-12, MobileNet V3 Small and BERT-Tiny are packaged), found in the package's models directory or the one MOJOLEARN_MODELS_DIR names. Default: None.
 func ModelsVerifyCatalogEntrySource(v Value) Option { return With("source", v) }
 
 // ModelsVerifyCatalogEntryNumericMode sets numeric_mode: None or this library's mode (the one mode rule). One of 'fast', 'identical'. Default: None.
@@ -19589,7 +19589,7 @@ func UtilsMurmurhash332Positive(v bool) Option { return With("positive", Bool(v)
 var fnVerificationLanes = &function{path: "verification.lanes"}
 
 // VerificationLanes is verification.lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-// Its options: VerificationLanesLanes, VerificationLanesProfile, VerificationLanesQuick, VerificationLanesRepeats, VerificationLanesTamper, VerificationLanesSmoke, VerificationLanesOut, VerificationLanesAsJson, VerificationLanesUnits.
+// Its options: VerificationLanesLanes, VerificationLanesProfile, VerificationLanesQuick, VerificationLanesRepeats, VerificationLanesTamper, VerificationLanesSmoke, VerificationLanesOut, VerificationLanesAsJson, VerificationLanesUnits, VerificationLanesSlowest.
 // It returns the function's outputs by name: value (data).
 func VerificationLanes(opts ...Option) (Outputs, error) {
 	return fnVerificationLanes.call(nil, opts)
@@ -19633,6 +19633,9 @@ func VerificationLanesUnits(v string) Option { return With("units", Str(v)) }
 
 // VerificationLanesUnitsNone sets units to None.
 func VerificationLanesUnitsNone() Option { return With("units", None()) }
+
+// VerificationLanesSlowest sets slowest: Also print the K slowest tests with their seconds, slowest first (0 to 1000; default 0: only the total time and the tests over the 10-second budget). Default: 0.
+func VerificationLanesSlowest(v int64) Option { return With("slowest", Int(v)) }
 
 var fnVerificationTamperTest = &function{path: "verification.tamper_test"}
 

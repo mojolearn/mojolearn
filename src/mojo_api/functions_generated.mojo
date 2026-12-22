@@ -5,29 +5,9 @@ of the core (FN_<MODULE>_<NAME>, for mojolearn_function_find) and each public co
 (<MODULE>_<NAME>). Regenerate with python3 tools/ops/gen_member_schema.py && python3
 tools/ops/gen_adapters.py --lang mojo.
 
-NOT OFFERED IN THIS PASS:
-  chem.DESCRIPTOR_NAMES: a table (tuple / dict) has no comptime form here
-  stats.STATISTICS: a table (tuple / dict) has no comptime form here
-  stats.METHODS: a table (tuple / dict) has no comptime form here
-  stats.ALTERNATIVES: a table (tuple / dict) has no comptime form here
-  resample.INTEGRANDS: a table (tuple / dict) has no comptime form here
-  lowbit.FORMATS: a table (tuple / dict) has no comptime form here
-  ensemble.LOSSES: a table (tuple / dict) has no comptime form here
-  ensemble.MULTI_OUTPUT_LOSSES: a table (tuple / dict) has no comptime form here
-  ensemble.MULTI_REGRESSION_LOSSES: a table (tuple / dict) has no comptime form here
-  ensemble.BORDER_TYPES: a table (tuple / dict) has no comptime form here
-  ensemble.BOOTSTRAP_TYPES: a table (tuple / dict) has no comptime form here
-  ensemble.BOOSTING_TYPES: a table (tuple / dict) has no comptime form here
-  ensemble.SCORE_FUNCTIONS: a table (tuple / dict) has no comptime form here
-  ensemble.GROW_POLICIES: a table (tuple / dict) has no comptime form here
-  ensemble.NAN_MODES: a table (tuple / dict) has no comptime form here
-  ensemble.OD_TYPES: a table (tuple / dict) has no comptime form here
-  models.FAMILIES: a table (tuple / dict) has no comptime form here
-  models.PATTERNS: a table (tuple / dict) has no comptime form here
-  models.config.INTERFACE_DEFAULTS: a table (tuple / dict) has no comptime form here
-  models.config.FIXED_TODAY: a table (tuple / dict) has no comptime form here
-  models.safetensors.DTYPES: a table (tuple / dict) has no comptime form here
 """
+
+from mojo_api.member import TreeValue
 
 #: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 comptime FN_REFINE = "refine"
@@ -1528,6 +1508,12 @@ comptime FN_VERIFICATION_DISTRIBUTED_PROGRAM = "verification.distributed_program
 comptime FN_VERIFICATION_PARTITIONED_PROGRAM = "verification.partitioned_program"
 #: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
 comptime FN_VERIFICATION_SHOW_PATHS = "verification.show_paths"
+
+#: The columns of molecular_descriptors, in order (RDKit's descriptor names).
+def CHEM_DESCRIPTOR_NAMES() -> List[String]:
+    var out: List[String] = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
+    return out^
+
 #: The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
 comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0
 #: The Earth's second zonal harmonic (EGM96, unnormalised).
@@ -1536,6 +1522,64 @@ comptime ASTRO_J2_EARTH: Float64 = 0.00108262668
 comptime ASTRO_R_EARTH: Float64 = 6378137.0
 #: The Earth's rotation rate (rad / s, WGS-84).
 comptime ASTRO_OMEGA_EARTH: Float64 = 7.292115e-05
+
+#: Statistic names accepted by bootstrap and permutation_test, with their integer codes.
+def STATS_STATISTICS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(6)
+    t.text_value("mean")
+    t.integer(0)
+    t.text_value("std")
+    t.integer(1)
+    t.text_value("quantile")
+    t.integer(2)
+    t.text_value("pearson")
+    t.integer(3)
+    t.text_value("diff_means")
+    t.integer(4)
+    t.text_value("trimmed_mean")
+    t.integer(5)
+    return t^
+
+
+#: Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
+def STATS_METHODS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("percentile")
+    t.integer(0)
+    t.text_value("basic")
+    t.integer(1)
+    t.text_value("bca")
+    t.integer(2)
+    return t^
+
+
+#: Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
+def STATS_ALTERNATIVES() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("two-sided")
+    t.integer(0)
+    t.text_value("less")
+    t.integer(1)
+    t.text_value("greater")
+    t.integer(2)
+    return t^
+
+
+#: Integrands accepted by monte_carlo_integrate, with their codes.
+def RESAMPLE_INTEGRANDS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("const")
+    t.integer(0)
+    t.text_value("sum")
+    t.integer(1)
+    t.text_value("product")
+    t.integer(2)
+    return t^
+
 #: The identical GEMM profile family.
 comptime LINALG_PROFILE_FAMILY: StaticString = "mojolearn.identical.gemm.fp32"
 #: The identical GEMM profile version.
@@ -1550,6 +1594,48 @@ comptime LINALG_PROFILE_INT8: StaticString = "mojolearn.identical.gemm.int8i32.v
 comptime LINALG_PROFILE_INT15: StaticString = "mojolearn.identical.gemm.int15i64.v1"
 #: The largest contracted extent the fifteen-bit profile accepts.
 comptime LINALG_INT15_MAX_K: Int = 65536
+
+#: The weight formats a low-bit weight is stored in.
+def LOWBIT_FORMATS() -> List[String]:
+    var out: List[String] = ["float32", "bfloat16", "int8"]
+    return out^
+
+
+#: The loss names the gradient-boosting estimators accept.
+def ENSEMBLE_LOSSES() -> List[String]:
+    var out: List[String] = ["MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit", "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax"]
+    return out^
+
+
+#: The losses with one output per class.
+def ENSEMBLE_MULTI_OUTPUT_LOSSES() -> List[String]:
+    var out: List[String] = ["MultiClass", "MultiClassOneVsAll"]
+    return out^
+
+
+#: The losses with one output per target.
+def ENSEMBLE_MULTI_REGRESSION_LOSSES() -> List[String]:
+    var out: List[String] = ["MultiRMSE"]
+    return out^
+
+
+#: The feature quantization border types.
+def ENSEMBLE_BORDER_TYPES() -> List[String]:
+    var out: List[String] = ["GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum", "MinEntropy", "GreedyMinEntropy"]
+    return out^
+
+
+#: The row bootstrap types.
+def ENSEMBLE_BOOTSTRAP_TYPES() -> List[String]:
+    var out: List[String] = ["Bayesian", "Bernoulli", "Poisson", "No"]
+    return out^
+
+
+#: The boosting schemes.
+def ENSEMBLE_BOOSTING_TYPES() -> List[String]:
+    var out: List[String] = ["Plain", "Ordered"]
+    return out^
+
 #: The leaf estimation method code of Gradient.
 comptime ENSEMBLE_LEAF_ESTIMATION_GRADIENT: Int = 0
 #: The leaf estimation method code of Newton.
@@ -1572,8 +1658,210 @@ comptime ENSEMBLE_SCORE_FUNCTION_LOO_L2: Int = 4
 comptime ENSEMBLE_SCORE_FUNCTION_SAT_L2: Int = 5
 #: The split score function code of L2.
 comptime ENSEMBLE_SCORE_FUNCTION_L2: Int = 6
+
+#: The split score function names the estimators accept.
+def ENSEMBLE_SCORE_FUNCTIONS() -> List[String]:
+    var out: List[String] = ["Cosine", "L2", "NewtonCosine", "NewtonL2"]
+    return out^
+
+
+#: The tree growing policies.
+def ENSEMBLE_GROW_POLICIES() -> List[String]:
+    var out: List[String] = ["SymmetricTree", "Depthwise", "Lossguide"]
+    return out^
+
+
+#: How a missing value is split.
+def ENSEMBLE_NAN_MODES() -> List[String]:
+    var out: List[String] = ["Min", "Max", "Forbidden"]
+    return out^
+
+
+#: The overfitting detector types.
+def ENSEMBLE_OD_TYPES() -> List[String]:
+    var out: List[String] = ["None", "IncToDec", "Iter"]
+    return out^
+
+
+#: model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).
+def MODELS_FAMILIES() -> TreeValue:
+    var t = TreeValue()
+    t.dict(10)
+    t.text_value("llama")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)")
+    t.text_value("Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)")
+    t.text_value("smollm")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe")
+    t.text_value("alias of llama; SmolLM ships model_type llama")
+    t.text_value("mistral")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused) or bytelevel-bpe (v3 tekken)")
+    t.text_value("sliding_window -> window")
+    t.text_value("qwen2")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (Qwen 2 pattern)")
+    t.text_value("qkv_bias True")
+    t.text_value("qwen3")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (Qwen 2 pattern)")
+    t.text_value("qk_norm True")
+    t.text_value("gemma")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused)")
+    t.text_value("REFUSED: GeGLU, (1+w) norm, embedding scale")
+    t.text_value("gemma2")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused)")
+    t.text_value("REFUSED: softcapping and the rest of gemma")
+    t.text_value("phi3")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused)")
+    t.text_value("fused qkv_proj / gate_up_proj split by rows")
+    t.text_value("mamba")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)")
+    t.text_value("profile constants checked")
+    t.text_value("mamba2")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)")
+    t.text_value("profile constants checked")
+    return t^
+
+
+#: Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
+def MODELS_PATTERNS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("gpt2")
+    t.list(2)
+    t.text_value("'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s")
+    t.text_value("'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+")
+    t.text_value("llama3")
+    t.list(1)
+    t.text_value("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+")
+    t.text_value("qwen2")
+    t.list(1)
+    t.text_value("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+")
+    return t^
+
 #: The absolute-position ceiling; a longer request is refused.
 comptime MODELS_CONFIG_POSITION_CEILING: Int = 8192
+
+#: The transformer interface's defaults: a keyword is passed only when the plan's value differs from this.
+def MODELS_CONFIG_INTERFACE_DEFAULTS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(16)
+    t.text_value("n_kv_heads")
+    t.none()
+    t.text_value("head_dim")
+    t.none()
+    t.text_value("window")
+    t.integer(0)
+    t.text_value("rope_theta")
+    t.real(10000.0)
+    t.text_value("rope_scaling")
+    t.none()
+    t.text_value("rope_dim")
+    t.none()
+    t.text_value("max_positions")
+    t.integer(8192)
+    t.text_value("qkv_bias")
+    t.boolean(False)
+    t.text_value("o_bias")
+    t.boolean(False)
+    t.text_value("norm")
+    t.text_value("rmsnorm")
+    t.text_value("norm_eps")
+    t.real(1e-05)
+    t.text_value("norm_bias")
+    t.boolean(False)
+    t.text_value("mlp")
+    t.text_value("swiglu")
+    t.text_value("mlp_bias")
+    t.boolean(False)
+    t.text_value("qk_norm")
+    t.boolean(False)
+    t.text_value("attn_softcap")
+    t.none()
+    return t^
+
+
+#: The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value.
+def MODELS_CONFIG_FIXED_TODAY() -> TreeValue:
+    var t = TreeValue()
+    t.dict(13)
+    t.text_value("rope_theta")
+    t.real(10000.0)
+    t.text_value("rope_scaling")
+    t.none()
+    t.text_value("rope_dim")
+    t.none()
+    t.text_value("max_positions")
+    t.integer(8192)
+    t.text_value("qkv_bias")
+    t.boolean(False)
+    t.text_value("o_bias")
+    t.boolean(False)
+    t.text_value("norm")
+    t.text_value("rmsnorm")
+    t.text_value("norm_eps")
+    t.real(1e-06)
+    t.text_value("norm_bias")
+    t.boolean(False)
+    t.text_value("mlp")
+    t.text_value("swiglu")
+    t.text_value("mlp_bias")
+    t.boolean(False)
+    t.text_value("qk_norm")
+    t.boolean(False)
+    t.text_value("attn_softcap")
+    t.none()
+    return t^
+
+
+#: safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
+def MODELS_SAFETENSORS_DTYPES() -> TreeValue:
+    var t = TreeValue()
+    t.dict(5)
+    t.text_value("F32")
+    t.list(3)
+    t.text_value("<f4")
+    t.text_value("f")
+    t.integer(4)
+    t.text_value("F16")
+    t.list(3)
+    t.text_value("<f2")
+    t.text_value("e")
+    t.integer(2)
+    t.text_value("BF16")
+    t.list(3)
+    t.text_value("<u2")
+    t.text_value("H")
+    t.integer(2)
+    t.text_value("I32")
+    t.list(3)
+    t.text_value("<i4")
+    t.text_value("i")
+    t.integer(4)
+    t.text_value("I64")
+    t.list(3)
+    t.text_value("<i8")
+    t.text_value("q")
+    t.integer(8)
+    return t^
+
 #: The file name of a sharded checkpoint's index.
 comptime MODELS_SAFETENSORS_INDEX_NAME: StaticString = "model.safetensors.index.json"
 #: The file name of a single-file checkpoint.

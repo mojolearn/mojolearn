@@ -36,6 +36,36 @@ def test_the_arm_table_rows_are_read_by_column_and_mapped_to_verify_lanes(tmp_pa
     assert NFR.map_core_names("ESTIMATOR KMeans; FUNCTION wilcoxon, some prose here, -") == ["KMeans", "wilcoxon"]
 
 
+def test_armed_is_one_definition_over_the_arm_table_and_the_verify_test_driver_rows():
+    """(audit w644a) THE ONE DEFINITION OF ARMED: a coverage_sabotage.tsv arm's tests, and the tests a verify-test
+    driver row's comment names among the driver's runs; a row on another driver arms no verify test."""
+    table = ("# c\n"
+             "a1\tx/sabotage/a1.patch\tcapi\tcpu\tcore:KMeans,old\twhy\n")
+    checks = ("# ---- block header\n"
+              "# c-one: x.mojo:1 a step; signal.detrend (lane [1, 2] -> [1, 3]).\n"
+              "capi/tests/verify_lane_faults.mojo\tsignal/sabotage/c_one.patch\t# column: cpu\n"
+              "\n"
+              "# c-two: names PCA, which the driver does not run, and integrate.simpson\n"
+              "capi/tests/verify_lane_faults.mojo\tsignal/sabotage/c_two.patch\n"
+              "# native: names signal.convolve but runs a check program\n"
+              "checks/native_tests/signal_check.mojo\tsignal/sabotage/c_three.patch\n")
+    source = ('# "signal.convolve" in a comment is not run\n'
+              'def test_a() raises:\n'
+              '    _matched(String("signal.detrend"))\n'
+              '    var names: List[String] = ["integrate.simpson", "signal.correlate"]\n')
+    assert NFR.driver_test_names(source) == {"signal.detrend", "integrate.simpson", "signal.correlate"}
+    rows = NFR.driver_rows(checks)
+    assert [(n, p) for n, p, _ in rows] == [(3, "signal/sabotage/c_one.patch"), (6, "signal/sabotage/c_two.patch")]
+    armed = NFR.armed_tests(table, {"old": ["PCA"]}, [checks], source)
+    assert armed == {"KMeans", "PCA", "signal.detrend", "integrate.simpson"}   # not signal.convolve, not correlate
+    # the listing itself: every verify-test driver row of native_faults.checks names at least one test it runs
+    real = (ROOT / "tools" / "identity_lanes" / "native_faults.checks").read_text()
+    names = NFR.driver_test_names((ROOT / "src" / NFR.VERIFY_TEST_DRIVER).read_text())
+    blind = [n for n, _p, notes in NFR.driver_rows(real) if not NFR.driver_row_tests(notes, names)]
+    assert len(NFR.driver_rows(real)) >= 100
+    assert len(blind) <= len(NFR.driver_rows(real)) // 4, blind   # (audit w644a: the rows are read by their notes)
+
+
 def test_a_verify_lane_arm_takes_the_one_verdict(tmp_path):
     w = object.__new__(NFR.Worker)
     w.dir, w.k = tmp_path, 0

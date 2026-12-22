@@ -158,6 +158,21 @@ def f32_vector(x: List[Float32]) -> MemberMatrix:
     return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), len(x), 0, MEMBER_F32)
 
 
+def f32_steps(x: List[Float32], rows: Int, steps: Int, features: Int, name: String) raises -> MemberMatrix:
+    """`x` of RANK 3 (row-major, `rows` x `steps` x `features`: a sequence estimator's (n, t, f), a spatial filter's
+    (n_epochs, n_channels, n_times)) as a host view for the caller's call: `rows` x (`steps` * `features`) with the
+    step count in the view's `steps` (capi/mojolearn_core.h MOJOLEARN_X_STEPS, sent in the call's flags by `_flags`).
+    Lane w620c: the generated methods of a rank-3 X call this (the Mojo API had no rank-3 form, so CSP, SPoC, Xdawn
+    and the recurrent estimators were reached only through `Member` by hand). f32_matrix's checks and given-empty
+    rule; one view, no copy."""
+    if steps < 1 or features < 0:
+        raise mojo_api_error(name + ": a rank-3 X needs steps >= 1 and features >= 0, got (" + String(rows) + ", "
+            + String(steps) + ", " + String(features) + ")")
+    var view = f32_matrix(x, rows, steps * features, name)
+    view.steps = steps
+    return view
+
+
 def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     """`y` (one int32 class code a row) as a host column view."""
     if len(y) != rows:
@@ -3296,4 +3311,99 @@ def query_int32(mut member: Member, operation: Int, query: Int, mut x: Table) ra
     var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
     var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
     _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
+    return out^
+
+
+# ---- lane w620c: the helpers above with a VIEW X (a rank-3 X, `f32_steps`: the generated methods of a rank-3 X call
+# these). The size is asked with the view's step count in the flags (MOJOLEARN_X_STEPS, `_flags`: a sequence's
+# per-step output is sized by its steps), the two-call protocol as the table helpers: once per call, outside every
+# loop; the view is the caller's List, which the caller names after the call.
+
+
+def _view_size(member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> Array[Int, 4]:
+    """[rows, columns, dtype, 0] of the dst of (`operation`, `query`: -1 none) for X the view `x` (its steps in the
+    flags: mojolearn_member_outputs)."""
+    var words = Array[Int, 4](fill=0)
+    member._output_words(operation, _flags(query, x), x.rows, x.cols, 1, words)
+    return words
+
+
+def apply_float32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Float32]:
+    """`apply_float32` of a view X (a rank-3 X: `f32_steps`)."""
+    var size = _view_size(member, operation, -1, x)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, x, out_matrix(out, size[0], size[1], MEMBER_F32))
+    return out^
+
+
+def apply_float64(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Float64]:
+    """`apply_float64` of a view X."""
+    var size = _view_size(member, operation, -1, x)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, x, out_matrix(out, size[0], size[1], MEMBER_F64))
+    return out^
+
+
+def apply_int32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Int32]:
+    """`apply_int32` of a view X (one int32 a row)."""
+    var out = List[Int32](length=x.rows, fill=-1)
+    _ = member.apply(operation, x, out_matrix(out, x.rows, 1, MEMBER_I32))
+    return out^
+
+
+def query_float32(mut member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> List[Float32]:
+    """`query_float32` of a view X."""
+    var size = _view_size(member, operation, query, x)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, x, out_matrix(out, size[0], size[1], MEMBER_F32), query)
+    return out^
+
+
+def query_float64(mut member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> List[Float64]:
+    """`query_float64` of a view X."""
+    var size = _view_size(member, operation, query, x)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, x, out_matrix(out, size[0], size[1], MEMBER_F64), query)
+    return out^
+
+
+def list_float32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[List[Float32]]:
+    """`list_float32` of a view X (one float32 List per output, written by the core straight into it)."""
+    var counts = member.list_counts(operation)
+    var out = List[List[Float32]](capacity=max(len(counts), 1))
+    if len(counts) == 0:
+        out.append(apply_float32(member, operation, x))
+        return out^
+    for j in range(len(counts)):  # small-loop(the fit's outputs: one List each, written whole by the core)
+        out.append(List[Float32](unsafe_uninit_length=x.rows * counts[j]))
+    var dsts = List[MemberMatrix](capacity=len(counts))
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        dsts.append(out_matrix(out[j], x.rows, counts[j], MEMBER_F32))
+    member.call_list(operation, x, counts, dsts)
+    _ = len(out)  # the dsts point into out's Lists
+    return out^
+
+
+def list_float64(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[List[Float64]]:
+    """`list_float32` of a view X for a float64 output."""
+    var counts = member.list_counts(operation)
+    var out = List[List[Float64]](capacity=max(len(counts), 1))
+    if len(counts) == 0:
+        out.append(apply_float64(member, operation, x))
+        return out^
+    for j in range(len(counts)):  # small-loop(the fit's outputs: one List each, written whole by the core)
+        out.append(List[Float64](unsafe_uninit_length=x.rows * counts[j]))
+    var dsts = List[MemberMatrix](capacity=len(counts))
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        dsts.append(out_matrix(out[j], x.rows, counts[j], MEMBER_F64))
+    member.call_list(operation, x, counts, dsts)
+    _ = len(out)
+    return out^
+
+
+def query_int32(mut member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> List[Int32]:
+    """`query_int32` of a view X."""
+    var size = _view_size(member, operation, query, x)
+    var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, x, out_matrix(out, size[0], size[1], MEMBER_I32), query)
     return out^

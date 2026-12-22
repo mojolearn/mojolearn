@@ -59,6 +59,7 @@ from autograd.program import same_shape, shape_text
 from autograd.program_io import ProgramInput
 from autograd.program_entries import program_execute_prepare, program_execute_run
 from autograd.model_verify import verify_file_sha256
+from core.package_models import package_model_path  # lane w620c: a packaged catalog model by its name
 from transformer.model_catalog_data import MODEL_CATALOG_JSON, MODEL_CATALOG_SCHEMA
 
 # the table's words: moved unchanged to the leaf transformer/hf_catalog_words.mojo (sub-lane split-stack-nn: the route
@@ -210,10 +211,33 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
     var entry = _catalog_entry(name, doc)
     if _text_at(doc, entry, "status") != "verified":
         raise Error("ValueError: only verified catalog models can be checked")
+    # (lane w620c, Andrew's rule "every integration is implemented once in Mojo and accessible through every supported
+    # language": a catalog model the package ships, its "package" "file" (MNIST-12, MobileNet V3 Small, BERT-Tiny),
+    # needs no source: the packaged file, found where the package keeps it (core/package_models.mojo, the resolver
+    # the core verify reads the same files with), so every language checks a packaged model by its catalog name. A
+    # source given is read as before; an entry with no packaged file still needs one. Resolved only once the check
+    # inputs are given, so a call without them is refused in its words before any file is looked for. Once per call.)
+    var source_path = source.copy()
+    var have_source = source_given
+    if not have_source and len(inputs) > 0:
+        var package = json_member(doc, entry, "package")
+        if package >= 0 and doc.kind[package] == JSON_OBJECT:
+            var file = _text_at(doc, package, "file")
+            if file.byte_length() > 0:
+                source_path = package_model_path(file)
+                have_source = True
+    return _catalog_verify_source[E, KIND](ex^, name, have_source, source_path, inputs, reader, doc, entry)
+
+
+def _catalog_verify_source[E: Exec & Movable & Deinitable, KIND: Int](
+    var ex: E, name: String, source_given: Bool, source: String, inputs: List[CatalogInput], reader: Int,
+    doc: JsonDoc, entry: Int,
+) raises -> List[UInt8]:
+    """`catalog_verify_run` after its source is decided (the caller's, or the entry's packaged file)."""
     if not source_given or len(inputs) == 0:
-        raise Error("TypeError: verify_catalog_entry requires source=an already exported ONNX artifact or native "
-                    + "GraphIR and inputs=the native catalog check arrays; export and seeded input generation belong "
-                    + "in application/test setup")
+        raise Error("TypeError: verify_catalog_entry requires inputs=the native catalog check arrays, and source=an "
+                    + "already exported ONNX artifact or native GraphIR for a model the package does not ship; export "
+                    + "and seeded input generation belong in application/test setup")
     # the inputs: captured once, hashed in order (`_catalog_capture` / `_catalog_copy`)
     var input_hash = Sha256()
     for i in range(len(inputs)):  # driver-loop: over the check inputs (once per call)
