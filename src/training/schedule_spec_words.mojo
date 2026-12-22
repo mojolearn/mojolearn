@@ -17,8 +17,9 @@ comptime _COUNT_WORD = 1
 comptime _FIRST_WORD = 2
 
 
-def schedule_milestones_words(v: SchemaValue) raises -> List[Float64]:
-    """[count, the milestones, zeros to 8] of MultiStepLR's `milestones` (module note)."""
+def schedule_milestones_words(v: SchemaValue, owner: String) raises -> List[Float64]:
+    """[count, the milestones, zeros to 8] of MultiStepLR's (or SequentialLR's: lane w662) `milestones` (module
+    note); `owner` the class the refusals name."""
     var items = List[Float64]()
     if v.kind == SCHEMA_VALUE_INT:
         items.append(v.number)
@@ -26,24 +27,25 @@ def schedule_milestones_words(v: SchemaValue) raises -> List[Float64]:
         for k in range(len(v.numbers)):  # small-loop(1 .. 8 milestones, once per construction)
             items.append(v.numbers[k])
     else:
-        raise Error("TypeError: MultiStepLR: milestones must be a list of epochs, got " + schema_text_repr(v))
+        raise Error("TypeError: " + owner + ": milestones must be a list of epochs, got " + schema_text_repr(v))
     if len(items) < 1 or len(items) > _MAX_MILESTONES:
-        raise Error("ValueError: MultiStepLR: milestones must be 1 to 8 rising epochs")
+        raise Error("ValueError: " + owner + ": milestones must be 1 to 8 rising epochs")
     var w = List[Float64](length=1 + _MAX_MILESTONES, fill=0.0)
     w[0] = Float64(len(items))
     for k in range(len(items)):  # small-loop(1 .. 8 milestones, once per construction)
         var x = items[k]
         if not (x >= 0.0 and x < 9.0e15) or Float64(Int(x)) != x or (k > 0 and x <= items[k - 1]):
-            raise Error("ValueError: MultiStepLR: milestones must be 1 to 8 rising whole epochs >= 0")
+            raise Error("ValueError: " + owner + ": milestones must be 1 to 8 rising whole epochs >= 0")
         w[1 + k] = x
     return w^
 
 
 def schedule_milestones_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                              validate: Bool) raises:
-    """MultiStepLR's milestones into its NEW words 1 .. 9 (module note). Once per construction."""
+    """MultiStepLR's (and SequentialLR's: lane w662) milestones into its NEW words 1 .. 9 (module note). Once per
+    construction."""
     try:
-        var w = schedule_milestones_words(finals[at])
+        var w = schedule_milestones_words(finals[at], e.name)
         for k in range(len(w)):  # small-loop(9 words)
             schema_word_put(words, _COUNT_WORD + k, w[k])
     except error:
