@@ -3556,6 +3556,53 @@ def _block_names(method: SchemaMethod, key: String) -> Bool:
     return False
 
 
+def _declared_order(method: SchemaMethod, keys: List[String], mut block: _CBlock):
+    """(lane w695) A POSITIONAL block (no names) laid in the method's DECLARED order, as `_CBlock` says it travels and
+    as a generated adapter lays it: each given array at its declared array's place by its key, a declared optional
+    array the call does not give absent (address 0) before a later one it gives. Was the lane's own order, so an array
+    after a skipped optional one took that one's place (SingleCellData.set's categories read as indices: the first
+    verify run, local-units-r9, identity.single-cell-data.categorical-obs / .text-list refused "indices has dtype
+    uint8"). Left as given when a key names no declared array, two keys one array, or the variadic tail is reached
+    (those keep their own reading). A few compares per call array, once per call."""
+    var n = len(keys)
+    var slots = List[Int](length=n, fill=-1)
+    var last = -1
+    var moved = False
+    for q in range(n):  # small-loop(the call's block arrays: a few)
+        for s in range(len(method.arrays)):  # small-loop(the method's declared arrays: a few)
+            if method.arrays[s].name == keys[q]:
+                if method.arrays[s].variadic:
+                    return
+                slots[q] = s
+        if slots[q] < 0:
+            return
+        for p in range(q):  # small-loop(the arrays placed before this one)
+            if slots[p] == slots[q]:
+                return
+        last = max(last, slots[q])
+        moved = moved or slots[q] != q
+    if not moved:
+        return
+    var laid = _CBlock()
+    for s in range(last + 1):  # small-loop(the declared arrays up to the last given)
+        var at = -1
+        for q in range(n):  # small-loop(the call's block arrays)
+            if slots[q] == s:
+                at = q
+        if at < 0:
+            laid.ptrs.append(0)  # an absent optional array (as `_declared_block` lays one)
+            laid.ranks.append(Int64(0))
+            laid.shapes.append(0)
+            laid.dtypes.append(Int64(MEMBER_F32))
+            continue
+        laid.ptrs.append(block.ptrs[at])
+        laid.ranks.append(block.ranks[at])
+        laid.shapes.append(block.shapes[at])
+        laid.dtypes.append(block.dtypes[at])
+    swap(laid.descs, block.descs)  # the descriptors the addresses point at move with them (their heap blocks stay)
+    swap(laid, block)
+
+
 def _names_block_keyword(method: SchemaMethod, arrays: List[VerifyArray]) -> Bool:
     """Whether a call array is keyed by one of `method`'s block keywords (Program.fit's "targets", vjp_if's "seeds"):
     such a block travels NAMED, as a caller passes it (src/capi/tests/smoke_dist_train.h `dtrain_program_fit`: the
@@ -3754,6 +3801,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                 block_at.append(j)
     # THE ARRAY BLOCK (every array the call's X and y did not take): the call's own words, in the lane's order
     var block = _CBlock()
+    var bkeys = List[String]()  # (lane w695) each block entry's key, for the declared order below
     for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
         var in_block = True
         if xy:
@@ -3767,6 +3815,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         block.ranks.append(ranks[j])
         block.shapes.append(shapes[j])
         block.dtypes.append(dtypes[j])
+        bkeys.append(arrays[j].key.copy())
     # lane verify-in-core round 2 (sub-lane P): a method that declares no array block but is given arrays reads them BY
     # NAME (an optimizer's load_state_dict of state_dict's named arrays, "named": true): the arrays' keys as the C
     # caller's names (array_keys); every other block is positional, in the method's declared order (array_keys NULL)
@@ -3786,6 +3835,8 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                         in_block = True
             if in_block:
                 block.keys.append(arrays[j].key.copy())
+    if len(block.keys) == 0 and len(method.arrays) > 0 and len(block.ptrs) > 0:
+        _declared_order(method, bkeys, block)
     # (audit runtime-decisions: the regressors given by name, `_run_method`, are taken as X by the C layer itself:
     # capi `_call_named_body` -> core/member_call_forms.mojo `member_call_exog`; lane fix-verify: its output is then
     # sized and kept by the core, as for every call that asks a RESULT)
