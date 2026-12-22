@@ -15,9 +15,11 @@ word i % 4 of block i // 4, unit(x) = (x >> 8) 2^-24, the value lo + unit (hi - 
 normal element i reads words 2 (i % 2), 2 (i % 2) + 1 of block i // 2 and is Box-Muller mean + sd sqrt(-2 ln u1)
 cos(2 pi u2) with u1 = ((x0 >> 8) + 1) 2^-24, u2 = unit(x1), written here in float64; dropout keeps element i when
 its uniform unit is >= p and scales it by 1 / (1 - p). The initializer scales are torch 2.15's
-torch.nn.init formulas (kaiming_uniform_: gain sqrt(3 / fan_in) with gain = calculate_gain('leaky_relu', a);
-xavier_uniform_: gain sqrt(6 / (fan_in + fan_out)); kaiming_normal_ (gain / sqrt(fan_in)); xavier_normal_
-gain sqrt(2 / (fan_in + fan_out))), computed by torch.nn.init.calculate_gain and math in float64.
+torch.nn.init formulas in torch's order (mojolearn.nn.init's, lane w682; the Generator's own initializer methods were
+deleted, docs/TOMBSTONES.md W682_GENERATOR_INITIALIZER_METHODS): kaiming_uniform_ sqrt(3) (gain / sqrt(fan_in)) with
+gain = calculate_gain('leaky_relu', a); xavier_uniform_ sqrt(3) (gain sqrt(2 / (fan_in + fan_out))); kaiming_normal_
+gain / sqrt(fan_in); xavier_normal_ gain sqrt(2 / (fan_in + fan_out)), computed by torch.nn.init.calculate_gain and
+math in float64.
 
 The fixture's words (checks/native_tests/oracle_generator.mojo):
 - op GEN_DRAW: KIND (core/philox_neural.mojo NRNG_*: 0 uniform, 1 normal, 2 dropout, 3 dropout backward), N,
@@ -71,8 +73,9 @@ def gen_generator():
                   "Random123 Philox4x32-10 (Salmon et al. 2011, the known-answer-checked tools/oracle/gen_randstreams.py"
                   " philox) under the Generator's documented layout and integer-to-float mapping, Box-Muller in float64;"
                   " torch %s torch.nn.init.calculate_gain and the kaiming / xavier scale formulas" % torch.__version__,
-                  "mojolearn.training.Generator(seed).uniform / normal / dropout / dropout_backward / kaiming_uniform /"
-                  " xavier_uniform / kaiming_normal / xavier_normal / next_stream", REGEN)
+                  "mojolearn.training.Generator(seed).uniform / normal / dropout / dropout_backward / next_stream;"
+                  " mojolearn.nn.init's kaiming_uniform_ / xavier_uniform_ / kaiming_normal_ / xavier_normal_ scales",
+                  REGEN)
     r = np.random.default_rng(SEED)
     for name, lo_s, hi_s, stream, offset, n, lo, hi in [
             ("uniform_unit", 0, 0, 0, 0, 37, 0.0, 1.0), ("uniform_seed_high_word", 7, 3, 5, 0, 16, -2.0, 3.0),
@@ -125,18 +128,22 @@ def gen_generator():
             ("kaiming_uniform_relu", 0, 1, 0.0, 17, 0), ("xavier_uniform", 1, 1, 1.0, 128, 64),
             ("xavier_uniform_gain", 1, 1, 2.5, 10, 30), ("kaiming_normal_default", 2, 0, 0.0, 50, 0),
             ("kaiming_normal_gain", 2, 1, 1.5, 7, 0), ("xavier_normal", 3, 1, 1.0, 20, 5)]:
+        # (lane w682a) torch.nn.init's own order of operations (torch/nn/init.py kaiming_uniform_, xavier_uniform_,
+        # kaiming_normal_, xavier_normal_): the std first, the uniform bound sqrt(3) times it; was gain sqrt(3 / fan)
+        # and gain sqrt(6 / fan), the deleted Generator methods' order
         if which == 0:
             a = math.sqrt(5.0) if not has else param
-            want = cg("leaky_relu", a) * math.sqrt(3.0 / fan_in)
+            want = math.sqrt(3.0) * (cg("leaky_relu", a) / math.sqrt(fan_in))
         elif which == 1:
-            want = param * math.sqrt(6.0 / (fan_in + fan_out))
+            want = math.sqrt(3.0) * (param * math.sqrt(2.0 / float(fan_in + fan_out)))
         elif which == 2:
-            want = (math.sqrt(2.0) if not has else param) / math.sqrt(fan_in)
+            want = (cg("relu") if not has else param) / math.sqrt(fan_in)
         else:
-            want = param * math.sqrt(2.0 / (fan_in + fan_out))
+            want = param * math.sqrt(2.0 / float(fan_in + fan_out))
         c = fix.case(name).op("GEN_SCALE").word("WHICH", which).word("HAS", has).float("PARAM", param)
         c.float("FAN_IN", fan_in).float("FAN_OUT", fan_out).items(1).output([want], 1, 1e-15, 0.0)
-        c.why("binary64 +, *, / and sqrt in another order than torch's: within five float64 ulps")
+        c.why("binary64 +, *, / and sqrt in torch's order (the core's gain is its own binary64 sequence): within five "
+              "float64 ulps")
     for name, counter in [("next_stream_first", 0), ("next_stream_last", (1 << 32) - 1)]:
         c = fix.case(name).op("GEN_NEXT").word("COUNTER", counter).items(1).output([counter], 1, 0.0, 0.0)
         c.why("the stream id is the counter itself (exact)")
