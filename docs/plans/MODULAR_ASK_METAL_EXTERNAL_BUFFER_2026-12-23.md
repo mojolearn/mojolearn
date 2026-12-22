@@ -42,4 +42,7 @@ laptop's GPU only; it is not written here because a lane runs nothing.
 
 Apple GPU tensors cross by the caller's host copy, in every language (the L4 wrappers refuse a Metal array in the
 core's words). NVIDIA and AMD tensors are read and written device to device with one device copy in and one out per
-call; whether those two copies can go (borrowed buffers for the call) is the measurement of lane L6.
+call; whether those two copies can go (borrowed buffers for the call) is the measurement of lane L6. (Audit w683a: on
+CUDA / HIP the toolchain is not what keeps them: the non-owning view exists; the library's own executor resolves every
+buffer its replay reads through its registry and pool, sequence/exec_device.mojo `DeviceExec._find`, so a foreign slot
+needs a change there, not an ask: autograd/program_device_execution.mojo, the note above `_OwnedBytes`.)
