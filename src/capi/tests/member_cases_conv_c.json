@@ -19304,7 +19304,7 @@
   },
   {
    "name": "or29_qr_default_is_mode_r",
-   "fixture": "test_parity_linalg.py:24-43 (archive) test_qr_default_preserves_published_r_only_shape_and_bytes: linalg.qr(a (48, 5) float32) answers R (5, 5) with the words of linalg.qr(a, mode='r'). The old a was a numpy draw: lcg data here (a relation between two calls) (checks-a owed-remaining 29)",
+   "fixture": "test_parity_linalg.py:24-43 (archive) test_qr_default_preserves_published_r_only_shape_and_bytes: linalg.qr(a (48, 5) float32) answers R (5, 5) with the words of linalg.qr(a, mode='r'). The old a was a numpy draw: lcg data here (a relation between two calls) (checks-a owed-remaining 29). Lane w696: since lane w641 (607e581760, linalg follows SciPy 1.18, scipy/linalg/_decomp_qr.py) the default mode is 'full', R (M, N) = (48, 5) (was numpy's R-only (5, 5)), and mode='r' answers the one-item tuple (R,): its field R.0 holds the default's R words",
    "calls": [
     {
      "function": "linalg.qr",
@@ -19329,7 +19329,7 @@
       {
        "of": "R",
        "shape": [
-        5,
+        48,
         5
        ]
       }
@@ -19362,7 +19362,7 @@
      ],
      "expect": [
       {
-       "of": "R",
+       "of": "R.0",
        "same_as": "$d.R"
       }
      ]
