@@ -118,6 +118,7 @@ def _host_case(which: Int) raises:
     rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(aw.unsafe_ptr()), 5, Int(pi.unsafe_ptr()), 10,
         Int(pf.unsafe_ptr()), 3, Int(UnsafePointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold weights word")
+    _ = result  # lane w697: written by the calls above through its address
     var refused = False
     try:
         _ = HostExec.tsqr_factor(_any(_P(unsafe_from_address=fold_x_word(0))), _any(_p(buf)), _any(_p(buf)), 4, 1, 1, False)

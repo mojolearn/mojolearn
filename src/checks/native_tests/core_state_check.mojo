@@ -265,6 +265,7 @@ def _hostile(which: Int) raises:
         var r = _Reader(Int(bytes.unsafe_ptr()), 0, 8)
         r.foreign = META_FOREIGN_DEPTH_CAP  # a file nested in a file of another library, again and again
         _ = _foreign_inside(r)
+        _ = len(bytes)  # lane w697: the reader reads these words through its address
     elif which == 4:
         var labels = List[MemberLabels]()
         labels.append(MemberLabels(MEMBER_I64, [UInt64(0), UInt64(1)]))

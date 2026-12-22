@@ -48,6 +48,9 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       argument of a call (`f(Int(c.unsafe_ptr()), c)`: the borrow lasts through the call).
   ptr-realloc         the owner is appended to, extended, resized, reserved, inserted into or replaced (`OWNER = `)
                       after the address was taken and before the holder's last use: the storage moves.
+  queued-buffer       OPT-IN (`--rule queued-buffer`, not in a default run; lane w697): a local device buffer handed to a
+                      launch through one of the file's pointer helpers (`_p(d_x)`) is not named at or after the
+                      function's next `synchronize()`: the queued work may read it freed (`_queued_findings`).
 A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
 and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
 borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
@@ -193,6 +196,21 @@ def _named(text, name):
     """Whether `text` names `name` as a value (a keyword argument's `name=` is not a naming)."""
     for m in _word(name).finditer(text):
         if re.match(r"[ \t]*=(?!=)", text[m.end():]) and text[:m.start()].rstrip().endswith(("(", ",")):
+            continue
+        return True
+    return False
+
+
+def _named_besides(text, name, field):
+    """`_named`, except that a read of another field of `name` (`name.state`, not a method call) is not a naming: the
+    holder keeps the address in `name.field` only (lane w697: `call.params = Int(words.unsafe_ptr())`, then
+    `return call.state`). The whole value (`f(call)`, `call = ..`, `call.copy()`) and `name.field` itself still are."""
+    for m in _word(name).finditer(text):
+        after = text[m.end():]
+        if re.match(r"[ \t]*=(?!=)", after) and text[:m.start()].rstrip().endswith(("(", ",")):
+            continue
+        f = re.match(r"\s*\.\s*([A-Za-z_]\w*)\s*(\()?", after)
+        if f and f.group(1) != field and not f.group(2):
             continue
         return True
     return False
@@ -400,17 +418,21 @@ class _Function:
                 return s
         return None
 
-    def last_use(self, held, take_start, take_end, intro=None):
+    def last_use(self, held, take_start, take_end, intro=None, fields=None):
         """The position through which the holders are in use (a line; + 0.5 when a loop that began after the take holds
         the use), or None when nothing names them after the take. With `intro` (holder -> the statement that made it
-        one), a holder is not followed past the block of its `var` (`scope_end`)."""
+        one), a holder is not followed past the block of its `var` (`scope_end`). With `fields` (holder -> the one field
+        the address was stored in, `call.params = Int(..)`), a read of ANOTHER field of it (`return call.state`) is not
+        a use (`_named_besides`)."""
         bounds = {h: self.scope_end(h, intro[h]) for h in held if intro and h in intro}
+        fields = fields or {}
         best = None
         for s, e in self.stmts:
             if s <= take_end:
                 continue
             live = [h for h in held if bounds.get(h) is None or s < bounds[h]]
-            if not any(_named(self.text[s], h) for h in live):
+            if not any((_named_besides(self.text[s], h, fields[h]) if h in fields else _named(self.text[s], h))
+                       for h in live):
                 continue
             if any(_keep_alive(h).match(self.text[s]) for h in live):
                 continue  # lane w697: `_ = len(H)` names the address list, it reads nothing through it
@@ -460,8 +482,9 @@ class _Function:
         return None
 
 
-def analyze(path, text):
-    """The findings of one file: [(path, line, rule, name, message)] (lines 1-based)."""
+def analyze(path, text, queued=False):
+    """The findings of one file: [(path, line, rule, name, message)] (lines 1-based); `queued` adds the opt-in rule
+    `queued-buffer` (`_queued_findings`)."""
     code = names.strip(names._join_continued(text))
     lines = code.split("\n")
     depths = names._line_depths(code, len(lines))
@@ -497,7 +520,9 @@ def analyze(path, text):
                     continue
                 intro = {holder: s}
                 held = fn.spread({holder}, s, intro)
-                use = fn.last_use(held, s, e, intro)
+                assigned = _ASSIGN.match(stmt)
+                field = re.fullmatch(r"\.(\w+)", assigned.group(2)) if assigned and assigned.group(1) == holder else None
+                use = fn.last_use(held, s, e, intro, {holder: field.group(1)} if field else None)
                 if use is None:
                     continue
                 grown = fn.grows(owner, e, int(use))
@@ -511,17 +536,54 @@ def analyze(path, text):
                                   f"{int(use) + 1}, after `{owner}`'s last named use at line {life_line + 1}: Mojo "
                                   f"frees a local at its last named use (AGENTS.md part 6); name `{owner}` again past "
                                   f"line {int(use) + 1} (`_ = len({owner})`)"))
+        if queued:
+            found.extend(_queued_findings(path, text, fname, fn))
     return found
 
 
+#: lane w697 (2026-12-23): a file's own helpers that hand a device buffer's pointer to a launch (`def _p(mut b:
+#: DeviceBuffer[DType.float32]) -> FP`, x_neighbors/iter_device.mojo; `_fp`, `_ip`, `_bp` in other families)
+_DEVICE_HELPER = re.compile(r"^def[ \t]+(_\w*)\((?:mut |read )?\w+: DeviceBuffer\[[^\]]*\]\)\s*->", re.M)
+
+
+def _queued_findings(path, text, fname, fn):
+    """OPT-IN RULE `queued-buffer` (`--rule queued-buffer`; lane w697): a local device buffer handed to a launch through
+    one of the file's pointer helpers (`_p(d_x)`) is read by the QUEUED work until the function's next
+    `synchronize()`; the buffer must be named at or after that synchronize (`_ = d_x^`), or Mojo may free it while the
+    launch is still in the queue (AGENTS.md part 6; x_neighbors op_lp_knn_product, fixed by lane w697). A launch with
+    no synchronize after it in the function is not judged (the caller's synchronize; its buffers are the caller's)."""
+    helpers = sorted(set(_DEVICE_HELPER.findall(text)))
+    if not helpers:
+        return []
+    call = re.compile(r"(?<![\w.])(?:" + "|".join(map(re.escape, helpers)) + r")\(\s*([A-Za-z_]\w*)\s*\)")
+    out, seen = [], set()
+    for s, e in fn.stmts:
+        for m in call.finditer(fn.text[s]):
+            owner = fn.aliases.get(m.group(1), m.group(1))
+            if owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
+                continue
+            seen.add((s, owner))
+            sync = next((s2 for s2, _e2 in fn.stmts if s2 > e and "synchronize()" in fn.text[s2]), None)
+            if sync is None:
+                continue
+            life, life_line, moved = fn.owner_life(owner, s, e)
+            if moved or life >= sync:
+                continue
+            out.append((path, s + 1, "queued-buffer", f"{fname}.{owner}",
+                        f"`{owner}` is handed to a launch at line {s + 1} and last named at line {life_line + 1}, "
+                        f"before the synchronize at line {sync + 1}: the queued work may read a freed buffer; name "
+                        f"it after the synchronize (`_ = {owner}^`)"))
+    return out
+
+
 def _analyze_job(job):
-    root, path = job
-    return analyze(path, (Path(root) / path).read_text(errors="replace"))
+    root, path, queued = job
+    return analyze(path, (Path(root) / path).read_text(errors="replace"), queued)
 
 
-def analyze_all(root, paths, workers=None):
-    """Every file judged, across `workers` processes (default: the host's cores)."""
-    jobs = [(str(root), p) for p in paths]
+def analyze_all(root, paths, workers=None, queued=False):
+    """Every file judged, across `workers` processes (default: the host's cores); `queued` adds the opt-in rule."""
+    jobs = [(str(root), p, queued) for p in paths]
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers or os.cpu_count() or 1) as ex:
         return [f for part in ex.map(_analyze_job, jobs, chunksize=8) for f in part]
 
@@ -540,7 +602,7 @@ def main():
         changed = names.changed_since(a.root, a.changed_since)
         paths = [p for p in paths if p in changed]
         report_paths = {import_rel(p) for p in changed}
-    found = analyze_all(a.root, paths, a.workers or None)
+    found = analyze_all(a.root, paths, a.workers or None, queued="queued-buffer" in a.rule)
     if a.rule:
         found = [f for f in found if f[2] in a.rule]
     allow_path = Path(a.root) / ALLOW

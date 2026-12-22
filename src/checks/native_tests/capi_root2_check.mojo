@@ -211,6 +211,7 @@ def test_float32_only_weight_given_float64_is_refused_by_name() raises:
     require(laid.ptrs[0 if two != 0 else 1] == f32_data[0 if two != 0 else 1],
             "a float32 C-order weight is the caller's own words")
     _ = len(laid.held)  # (the copy reads through its address, named after: AGENTS.md part 6)
+    _ = len(extents)  # lane w697: the second block call read the shapes through `shapes` (extents' addresses)
     _ = len(f32s)
     _ = len(f32_data)
     _ = len(f32_dtypes)

@@ -303,6 +303,49 @@ def test_a_name_past_its_blocks_end_is_another_variable():
     assert found(UNSCOPED) == [(PATH, 5, "ptr-outlives-owner", "pick2.a")]
 
 
+# G. a holder that keeps the address in ONE field (`call.params = Int(..)`) is not in use where only another field of
+# it is read (`return call.state`); the whole value or that field still is
+FIELD = (
+    "def new_state(n: Int) raises -> Int:\n"
+    "    var words = List[Float64](length=n, fill=0.0)\n"
+    "    var call = MemberCall(route)\n"
+    "    call.params = Int(words.unsafe_ptr())\n"
+    "    call.param_count = n\n"
+    "    _ = member_call(member, NEW, call)\n"
+    "    _ = len(words)\n"
+    "    return call.state\n"
+)
+# the whole call handed on after words' last naming: still flagged
+FIELD_LATE = FIELD.replace("    return call.state\n", "    _ = member_call(member, FREE, call)\n    return call.state\n")
+
+
+def test_another_fields_read_is_not_a_use():
+    assert found(FIELD) == []
+    assert FIELD_LATE != FIELD
+    assert found(FIELD_LATE) == [(PATH, 4, "ptr-outlives-owner", "new_state.words")]
+
+
+# the opt-in rule `queued-buffer`: x_neighbors op_lp_knn_product before lane w697 (a device buffer handed to a launch
+# through the file's `_p` helper, last named in the launching statement, before the synchronize)
+QUEUED = (
+    "def _p(mut b: DeviceBuffer[DType.float32]) -> FP:\n"
+    "    return b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()\n"
+    "\n"
+    "\n"
+    "def product(ctx: DeviceContext, n: Int) raises:\n"
+    "    var dv = ctx.enqueue_create_buffer[DType.float32](n)\n"
+    "    ctx.enqueue_function[kernel](_p(dv), grid_dim=1, block_dim=1)\n"
+    "    ctx.synchronize()\n"
+)
+QUEUED_KEPT = QUEUED + "    _ = dv^\n"
+
+
+def test_a_buffer_freed_under_a_queued_launch_is_flagged_on_request():
+    assert found(QUEUED) == []  # not in a default run
+    assert [f[:4] for f in lint.analyze(PATH, QUEUED, True)] == [(PATH, 7, "queued-buffer", "product.dv")]
+    assert [f[:4] for f in lint.analyze(PATH, QUEUED_KEPT, True)] == []
+
+
 def test_the_allow_list_is_judged_with_the_name_lints_reader():
     findings = lint.analyze(PATH, TREE_BEFORE)
     allow, bad = lint.names.read_allow("ensemble/forest_fixture.mojo:ptr-outlives-owner:_tree_arrays.syy  # fixture\n")

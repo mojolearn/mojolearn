@@ -105,6 +105,7 @@ def _host_case(which: Int) raises:
     rc = ridge_fit_host_v1(0, Int(ridge.unsafe_ptr()), 3, Int(ri.unsafe_ptr()), 4, Int(rf.unsafe_ptr()), 1,
         Int(UnsafePointer(to=result)), 0, sink)
     require(rc != 0, "the host Ridge solve column read a fold X word")
+    _ = result  # lane w697: written by the calls above through its address
     _ = buf^
     _ = prep^
     _ = pi^
@@ -201,6 +202,7 @@ def _device_case(which: Int) raises:
                 rc = ridge_fit_device_v1(0, Int(ab.unsafe_ptr()), 3, Int(pi.unsafe_ptr()), 5,
                     Int(pf.unsafe_ptr()), 1, Int(UnsafePointer(to=result)), 0, sink)
                 require(rc == 0, "the weighted Ridge solve refused the gather")
+                _ = result  # lane w697: written by the solves above through its address
                 _same(va, vb, "weighted two-target Ridge words")
                 _ = aa^
                 _ = ab^

@@ -315,6 +315,11 @@ def check_diag_columns() raises:
     _ = len(mean)
     _ = len(std)
     _ = len(se)
+    # lane w697: a[10..13] still held these addresses while the PH tests read `a` (a[13] is never replaced)
+    _ = len(hres)
+    _ = len(hsc)
+    _ = len(hrows)
+    _ = len(htimes)
     _ = len(a)
     _ = len(q)
 

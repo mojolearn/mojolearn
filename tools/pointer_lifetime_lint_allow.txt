@@ -14,11 +14,8 @@ ensemble/ensemble_member.mojo:ptr-outlives-owner:_codes_into.wide  # the later u
 ensemble/ensemble_member.mojo:ptr-realloc:_fit_stack.composed  # the address is of an inner list's buffer (composed[last]); the outer list's growth moves the inner List headers, not their buffers; composed named past every read (`_ = len(composed)`)
 ensemble/ensemble_member.mojo:ptr-realloc:_fit_cal.composed  # inner list buffers (composed[last]); the outer list's growth does not move them
 ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.round_imp  # call.x is replaced (scalars) before the next import; the later uses of `call` read call.state only; round_imp named after its import
-ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.scalars  # scalars named after its import; the later use of `call` is `return call.state`
-ensemble/ensemble_member.mojo:ptr-outlives-owner:_call_rfe.block  # the later uses of `inner` read inner.value / inner.out_cols (scalars); block named after the call that read it
 ensemble/forest_member_run.mojo:ptr-realloc:_fit.y_fold  # the "replacement" is the other arm of the elif (multi-output codes or one output's codes): one assignment per fit, before the address
 ensemble/meta_pipeline_run.mojo:ptr-outlives-owner:meta_score_composed.codes  # the later use of `predict` is the regressor's arm after the classifier's return; codes named after the metric
-ensemble/meta_ttr_run.mojo:ptr-outlives-owner:ttr_predict.pred32  # pred32 named after the inverse_transform call; the later use of `inv` reads inv.out_cols (a scalar)
 xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:member_f32_block.wide  # the later use of `call` is the other arm (F32 words); in this arm wide is read and named (`_ = wide^`) after the call that wrote it
 xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:_member_codes_into.wide  # the later use of `call` is the other arm (int32 dst); in this arm wide is read and named (`_ = wide^`) after the call
 # --- lane w697 (2026-12-23): the other product families, every finding read at its line (triage rows in
@@ -29,8 +26,6 @@ xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:_member_codes_into.wide  # th
 core/device_store.mojo:ptr-outlives-owner:ptr.held  # held is a refcounted copy of the store table's buffer: the table keeps the device memory the address names
 core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.fit_read  # call.values is reset to 0 right after fit_read's keep-alive past FIT; the later uses of call read other fields
 core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.if_devices  # call.devices is reset to 0 right after if_devices' keep-alive past FIT
-core/member_host_door.mojo:ptr-outlives-owner:member_host_call.y_query_codes  # the member reads call.y in _apply; y_query_codes named after it; the later uses of call read call.state
-core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.options  # no member call reads ask after options' keep-alive; the later uses of ask read its answer fields
 core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.room  # the zero-width branch returns after `_ = len(room)`; the later uses of call are past that return
 core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.none  # the empty-X branch returns after `_ = len(none)`
 core/member_host_door.mojo:ptr-realloc:_score_composed.predicted  # the replacement (predicted = missed^) follows the predict's member calls; the later uses of predict are the regressor arm, which sets predict.dst afresh
@@ -44,14 +39,12 @@ x_decomp/moves.mojo:ptr-realloc:dsum_sq_host.cur  # pc is taken again from the n
 cluster/checks/kmeans_check.mojo:addr-in-call:check_fused_policy_dispatch.probe_c  # the address is only tested for alignment (fused_veclen_for reads no memory)
 cluster/checks/kmeans_check.mojo:addr-in-call:check_fused_policy_dispatch.probe_x  # the address is only tested for alignment (fused_veclen_for reads no memory)
 cluster/graph_member.mojo:ptr-outlives-owner:_inner_fit.option  # the returned call's later readers (_adopt) read its state only; option named past the FIT
-cluster/graph_member.mojo:ptr-outlives-owner:_import.words  # the later use of made reads made.state; words named past NEW
 cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_self.words  # call[].params is restored in the finally before `_ = len(words)`
 cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_graph.dist  # call[].dst is restored in the finally; the later use of call writes call.value; dist named after the fill
 cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_graph.ids  # call[].y is restored in the finally; ids named after the fill
 cluster/neighbors_member.mojo:ptr-realloc:_member_radius_vote.proba_held  # the replacement is the other arm of the if / else (want_proba), before its own address
 x_prep/iterimp_run.mojo:ptr-outlives-owner:_member_put.std  # the later use of ask is the else arm, which sets ask.dst afresh; std named after its reads
 x_prep/iterimp_run.mojo:ptr-outlives-owner:_member_put.raw  # the later use of ask is the else arm, which sets ask.dst afresh; raw named after its reads
-x_prep/iterimp_run.mojo:ptr-outlives-owner:_member_step.codes  # the later uses of call read call.state; codes named past the FIT
 x_prep/prep_fn_entry.mojo:ptr-realloc:_rank_logreg.block  # the replacement is the other arm of the if / elif (csr or a gather), before its own address
 x_prep/prep_fn_entry.mojo:ptr-outlives-owner:_rank_logreg.names_words  # _bytes_of copies the words into the field's own bytes; names_words named after it
 x_prep/prep_fn_entry.mojo:ptr-outlives-owner:_rank_logreg.score_words  # _bytes_of copies the words into the field's own bytes; score_words named after it
@@ -69,10 +62,8 @@ autograd/program_training_checkpoint.mojo:ptr-outlives-owner:program_training_lo
 x_cnn/host/gemm_host.mojo:ptr-realloc:gemm_host_into.aw  # the replacement is the other arm of the if / elif (transpose or flush), before its own address
 x_cnn/host/gemm_host.mojo:ptr-realloc:gemm_host_into.bw  # the replacement is the other arm of the if / elif (transpose or flush), before its own address
 gemm/gemm.mojo:ptr-outlives-owner:gemm_nt_gram.scoped_xt  # scoped_xt is a view of the argument xt: the caller owns the device storage xp names
-mixture/mixture_member.mojo:ptr-outlives-owner:_ext_new.new_words  # the later use of made reads made.state; new_words named past NEW
 mojo_api/tests/stub_forms.mojo:addr-in-call:adapter_own_forms.pins  # the address is compared with lent_data; nothing is read through it
 signal/checks/signal_suite.mojo:ptr-outlives-owner:_run.hy  # the later uses of call read call.words[0] (the op code); hy named after the host run
-signal/checks/spectral_suite.mojo:ptr-outlives-owner:_mt_run.xs  # the later use of req reads req.kk / req.warn (scalars); xs named after the run
 spectral/spectral_member.mojo:ptr-outlives-owner:_fit_rows.coo  # the later use of source_input reads its route word; coo named after the fit
 spectral/spectral_member.mojo:ptr-outlives-owner:_fit_se_rows.coo  # the later use of source_input reads its route word; coo named after the embedding
 survival/cox_tv_entry.mojo:ptr-realloc:survival_tv_host_v1.codes  # strata is taken again from the new codes on the line after the replacement; the old address is not read after it
@@ -81,3 +72,49 @@ tokenizer/text_features.mojo:addr-in-call:text_hash_feature.b  # b is a Span ove
 tokenizer/text_features_schema.mojo:addr-in-call:_put_bytes.b  # b is a Span over the argument text's bytes: the caller owns the storage
 tsa/forecast_x_member.mojo:ptr-outlives-owner:_fit.held  # call[].dst is reset after the sink's copy, before `_ = len(held)`; the later uses of call read other fields
 x_cluster/xcluster_member.mojo:ptr-outlives-owner:_xcluster_member.home  # call[].x is restored in the finally and the branch returns after `_ = len(home)`
+x_cnn/nn_cnn_layer_member.mojo:addr-in-call:_block_ref.c  # c points into the caller's slot's block (`UnsafePointer(to=slot[].block.conv1)`): the address it answers is the slot's storage, not a local's
+x_cnn/nn_cnn_layer_member.mojo:addr-in-call:_block_ref.b  # b points into the caller's slot's block (`UnsafePointer(to=slot[].block.bn1)`): the slot's storage, not a local's
+# --- lane w697 (2026-12-23): the check programs (`checks/`), every finding read at its line; the real ones fixed in the
+# programs, the rows below are the false ones.
+checks/native_tests/archive_parser.mojo:addr-in-call:_unicode.bytes  # bytes is a Span of text, which is named (`_ = text^`) after the call
+checks/native_tests/archive_text_cells.mojo:ptr-realloc:_fixture.raw  # the replacement is the test's (the unicode cells must own their words); after it the address is only compared, never read
+checks/native_tests/core10_check.mojo:ptr-outlives-owner:test_ids_given_as_float64_cast_once.ids  # member_call_ids_x replaces call.x with the held int64 words; the later reads are its dtype and shape
+checks/native_tests/core10_check.mojo:ptr-outlives-owner:test_ids_edge_cases.empty  # member_call_ids_x replaces c0.x with the held words; the later reads are its dtype and shape
+checks/native_tests/core10_check.mojo:ptr-outlives-owner:test_ids_edge_cases.small  # member_call_ids_x replaces c1.x with the held words; the later reads are its dtype
+checks/native_tests/core10_check.mojo:ptr-outlives-owner:test_ids_edge_cases.cm  # member_call_ids_x replaces c2.x with the held words; the later reads are its shape
+checks/native_tests/cross_vendor_c_check.mojo:ptr-realloc:_fold_case.table  # the replacements are the other arms of the if / elif / else (one table per case); table named after them
+checks/native_tests/gpc_score.mojo:ptr-outlives-owner:owned_program.pair  # GPCAccuracyProgram copies both spans (unsafe_memcpy in its constructor; the test mutates pair after it to prove it)
+checks/native_tests/meta_member_kind.mojo:ptr-outlives-owner:_proba32.wide  # the later use of call is the other arm, which sets call.dst afresh
+checks/native_tests/meta_member_kind.mojo:ptr-outlives-owner:_block32.wide  # the later use of call is the other arm, which sets call.dst afresh
+checks/native_tests/meta_runs_gil_free.mojo:ptr-outlives-owner:_block.wide  # the later use of call is the other arm, which sets call.dst afresh
+checks/native_tests/metric_label_pairs_resident.mojo:ptr-outlives-owner:_cluster_case.dev_classes  # _DevicePair writes the classes in its constructor and keeps only device slots and k
+checks/native_tests/metric_label_pairs_resident.mojo:ptr-outlives-owner:_int64_case.c4  # _DevicePair writes the classes in its constructor and keeps only device slots and k
+checks/native_tests/metric_label_pairs_resident.mojo:ptr-outlives-owner:_int64_case.c8  # _DevicePair writes the classes in its constructor and keeps only device slots and k
+checks/native_tests/mf_member8_members.mojo:ptr-outlives-owner:test_optics_words_and_sizes.labels  # the finally's _free(1, call) frees the state; it reads no call.x
+checks/native_tests/mf_member8_members.mojo:ptr-outlives-owner:test_optics_words_and_sizes.reach  # the finally's _free(1, call) frees the state; it reads no call.x
+checks/native_tests/mf_member8_members.mojo:ptr-outlives-owner:test_optics_words_and_sizes.ints  # the finally's _free(1, call) frees the state; it reads no call.x
+checks/native_tests/mf_member8_members.mojo:ptr-outlives-owner:test_optics_words_and_sizes.width  # the finally's _free(1, call) frees the state; it reads no call.x
+checks/native_tests/mf_meta5_rfe_kind.mojo:ptr-outlives-owner:_predict.wide  # the later use of call is the other arm, which sets call.dst afresh
+checks/native_tests/oracle_signal_spectral.mojo:ptr-outlives-owner:_multitaper.amp  # the later use of r reads r.q[5] (a word); amp named after the run and the finish that read it
+checks/native_tests/oracle_signal_spectral.mojo:ptr-outlives-owner:_multitaper.sizes  # the later use of r reads r.q[5] (a word); sizes read after the finish wrote it
+checks/native_tests/p3_e0_meta_admit.mojo:ptr-outlives-owner:_proba32.wide  # the later use of call is the other arm, which sets call.dst afresh
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.x  # the later calls with call (block exports, scores, member_free) read the state, not call.x; x named past the FIT
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.y  # as x: later calls read the state, not call.y
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.w  # as x: later calls read the state, not call.weights
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.flp  # the finally's member_free(plan, copy) frees the state; it reads no copy.x
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.cc  # as flp
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.clp  # as flp
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.cnt  # as flp
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.ncat  # as flp
+checks/native_tests/prep_naive_bayes.mojo:ptr-outlives-owner:categorical_member_unit.head  # as flp
+checks/native_tests/safe_input_core.mojo:addr-in-call:test_damaged_streams.cp  # cp is a pointer to cases, which is named (`_ = len(cases)`) after check_cases ran the closure
+checks/native_tests/sequence_plan_buffers.mojo:addr-in-call:_borrowed.row_a  # the address is compared with row_pointers[0]; nothing is read through it
+checks/native_tests/sequence_plan_buffers.mojo:addr-in-call:_borrowed.row_b  # the address is compared with row_pointers[1]; nothing is read through it
+checks/native_tests/svc_accuracy_native.mojo:ptr-outlives-owner:numerical.pred_codes  # GPCAccuracyProgram copies the codes in its constructor
+checks/native_tests/svc_accuracy_native.mojo:ptr-outlives-owner:numerical.true_codes  # GPCAccuracyProgram copies the codes in its constructor
+checks/native_tests/thin4_core_check.mojo:addr-in-call:test_bool_targets_cast_to_float32.y  # the address is compared with x.data; nothing is read through it
+checks/native_tests/trees_shap.mojo:ptr-outlives-owner:_call_f32.wide  # the f64 branch returns; the later use of call is the other path, which sets call.dst afresh
+checks/native_tests/trees_shap.mojo:ptr-outlives-owner:_call_codes.wide  # the i64 branch returns; the later use of call is the other path, which sets call.dst afresh
+checks/native_tests/vdf_scope_linear_fold.mojo:ptr-outlives-owner:_host_case.outside  # call.row_index is set afresh (two) before the next fold-index read; outside named after its own read
+checks/native_tests/xtrees_tree_import_check.mojo:ptr-outlives-owner:test_catboost_integer_categories_and_invalid_rows.token  # hash is the key's value (Int32 of category_key_text's answer), not an address
+checks/native_tests/xtrees_tree_import_check.mojo:ptr-outlives-owner:test_catboost_one_hot_tree_shap.token  # hash is the key's value (Int32 of category_key_text's answer), not an address

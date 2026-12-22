@@ -83,4 +83,12 @@ def main() raises:
     var hf = List[UInt8](length=n, fill=UInt8(1))
     var k = compact_indices_host(hf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, hop)
     print("N7_OPS_COMPILE host_bad=" + String(bad) + " host_count=" + String(k))
+    # lane w697: the host twins were read and written through their recast pointers after their last naming
+    _ = len(hm)
+    _ = len(hw)
+    _ = len(hv)
+    _ = len(hd)
+    _ = len(he)
+    _ = len(ho)
+    _ = len(hf)
     ctx.synchronize()
