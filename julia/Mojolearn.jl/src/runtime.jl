@@ -1719,8 +1719,14 @@ const _NO_ARR = _Arr(nothing, 0, 0, _DTYPE_F32, false, 0)
 const _CORE_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64)  # (an output's: `_form_array`, attributes)
 
 _data_ptr(::Nothing) = C_NULL
-_data_ptr(A::Array) = Ptr{Cvoid}(pointer(A))
-_data_ptr(A::AbstractArray) = Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))
+# lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+# one): Julia does not promise what `pointer` of an empty array is (an empty Memory's address may be NULL), so a given
+# array of no elements points at this module's one byte, which the core never reads (it reads no element of an empty
+# array). The ONE rule of the runtime's array packer; one isempty test per array per call.
+const _EMPTY_GIVEN = UInt8[0x00]
+_data_ptr(A::Array) = isempty(A) ? Ptr{Cvoid}(pointer(_EMPTY_GIVEN)) : Ptr{Cvoid}(pointer(A))
+_data_ptr(A::AbstractArray) = isempty(A) ? Ptr{Cvoid}(pointer(_EMPTY_GIVEN)) :
+                              Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))
 # a permutation moves no element: its first element is its parent's first (the parent kept alive through A)
 _data_ptr(A::PermutedDimsArray) = _data_ptr(parent(A))
 # called inside the GC.@preserve of `a.data` only
@@ -3339,7 +3345,8 @@ function _get_params(@nospecialize(m::Estimator),key::Union{Symbol,AbstractStrin
         held = get(m.lent, k, nothing)
         # (lane wiring-core: a lent described array is held as its `_Desc`; its address is the described array's)
         held isa _Desc && (held = held.keep)
-        if held isa AbstractArray && UInt(pointer(held)) == reinterpret(UInt64, handle[])
+        # (lane w675a: through `_data_ptr`, the address the packer gave, the module's byte for an empty array)
+        if held isa AbstractArray && UInt(_data_ptr(held)) == reinterpret(UInt64, handle[])
             i = findfirst(p -> String(first(p)) == k, m.params)
             i === nothing || return last(m.params[i])
         end
