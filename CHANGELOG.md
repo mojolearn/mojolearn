@@ -293,7 +293,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
   - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
     (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
-    words. A 1-D operand is still refused (give it as `(1, k)` or `(k, 1)`).
+    words. A 1-D operand is taken as NumPy takes it (the first as a row, the second as a column) and the added axis is
+    removed from the product. A stack by one matrix is computed as one matrix product. In `fast` mode on NVIDIA and
+    AMD GPUs, float64 stacks, 1-D operands and zero extents give float64 products (they were refused).
   Results and their bits change wherever a default or a result changed, on every device together.
 - **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
   `scipy.linalg.LinAlgError` is, a ValueError; also `mojolearn.linalg.LinAlgError`), where they raised
