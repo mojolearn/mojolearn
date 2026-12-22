@@ -676,3 +676,64 @@ def test_sequence_of_gives_len_is_empty_and_get_over_the_methods_answer():
     assert " ro layers() -> Outputs = call_result(" in text
     plain = text_of(dict(_listed(varargs=False, sequence=True), sequence_of=None))
     assert " ro layers() -> Outputs = call_result(" in plain and "pub fn len(&self)" not in plain
+
+
+def test_an_array_a_function_writes_is_an_array_mut():
+    """Lane w682b: an array the core WRITES (the manifest's "inplace": nn.init's tensor, clip_grad_norm_'s grads, an
+    optional out=) is taken as an ArrayMut, made only from a mutable borrow, so a shared slice given there does not
+    compile; it went through `call.array_mut` (the same pointer). A read-only array keeps `impl Into<ArrayRef<'a>>` and
+    `call.array`, as before."""
+    f = {"path": "nn.fill_", "name": "fill_", "module": "nn", "doc": "Fills.",
+         "params": [],
+         "arrays": [{"name": "tensor", "dtypes": ["F32"], "optional": False, "inplace": True, "overwrite": True},
+                    {"name": "grads", "list": True, "dtypes": ["F32"], "optional": False, "inplace": True},
+                    {"name": "x", "dtypes": ["F64"], "optional": False},
+                    {"name": "out", "dtypes": ["F64"], "optional": True, "inplace": True}],
+         "signature": [{"name": "tensor", "array": True}, {"name": "grads", "array": True},
+                       {"name": "x", "array": True}, {"name": "out", "array": True}],
+         "outputs": [{"name": "result", "kind": "array", "dtype": "F32", "shape": "[...]"}]}
+    text = rs.functions_text(manifest([], functions=[f]))
+    assert ("(tensor: impl Into<ArrayMut<'a>>, grads: impl IntoIterator<Item = ArrayMut<'a>>, "
+            "x: impl Into<ArrayRef<'a>>)") in text
+    assert 'call.array_mut(c"tensor", tensor.into());' in text
+    assert 'for array in grads { call.array_mut(c"grads", array); }' in text
+    assert 'call.array(c"x", x.into());' in text
+    assert "pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {" in text
+    assert 'call.array_mut(c"out", out.into());' in text
+    assert "ArrayMut, ArrayRef, FunctionCall" in text
+
+
+def test_an_admit_methods_inout_arrays_and_held_arrays_are_array_mut():
+    """Lane w682b: a caller's array an admit method writes (role "inout": an optimizer's step / zero_grad grads) is
+    `&[ArrayMut<'_>]`, each item passed as its ArrayRef (`a.array()`); the construction's held arrays (an optimizer's
+    params) are `&[ArrayMut<'p>]`, kept as their ArrayRefs; a read-only list keeps `&[ArrayRef<'_>]` and `*a`."""
+    zero = method("zero_grad", call="admit", inputs=[], positional=[], form="result", query=3,
+                  arrays=[{"name": "grads", "role": "inout", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+                           "optional": False}],
+                  outputs=[{"name": "none", "kind": "none"}])
+    read = method("score", call="admit", inputs=[], positional=[], form="result", query=4,
+                  arrays=[{"name": "values", "role": "input", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+                           "optional": False}],
+                  outputs=[{"name": "none", "kind": "none"}])
+    bind = method("bind_params", call="admit", inputs=[], positional=[], form="result", query=1, python_hidden=True,
+                  arrays=[{"name": "params", "role": "inout", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+                           "optional": False}],
+                  outputs=[{"name": "none", "kind": "none"}])
+    params = [{"name": "params", "value": "list", "reading": "held_arrays", "delivered_by": "bind_params", "doc": "P.",
+               "default": None}]
+    text = text_of(estimator([zero, read, bind], params=params))
+    assert "pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {" in text
+    assert "arrays_.extend(grads.iter().map(|a| Some(a.array())));" in text
+    assert "pub fn score(&self, values: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {" in text
+    assert "arrays_.extend(values.iter().map(|a| Some(*a)));" in text
+    assert "pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Toy<'p>> {" in text
+    assert "let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| (\"\", a.array())).collect();" in text
+    assert "Ok(Toy { inner, held: params.iter().map(ArrayMut::array).collect() })" in text
+    assert "ArrayRef::inout" not in text
+
+
+def test_the_typed_forms_lend_a_written_array_mutably():
+    """Lane w682b: the forms test's call of a function whose array the core writes lends a mutable buffer of the
+    expected values (`mojolearn::ArrayMut::new(&mut [..], ..)`); a read-only array is `ArrayRef::new(&[..], ..)`."""
+    assert rs._rs_array(1, 0, "impl Into<ArrayMut<'a>>") == "mojolearn::ArrayMut::new(&mut [1.0f64, 2.0, 3.0], &[3]).unwrap()"
+    assert rs._rs_array(2, 10, "impl Into<ArrayRef<'a>>") == "ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()"

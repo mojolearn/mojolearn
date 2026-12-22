@@ -121,7 +121,8 @@ def variant_name(name, suffix):
 
 #: the names the runtime exports at the crate root (src/lib.rs): an estimator struct may not take one
 RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "SCHEMA_HASH",
-                 "ArrayRef", "Attribute", "Column", "ConstValue", "Device", "Dict", "Element", "Error",
+                 # lane w682b: an array the core writes (runtime.rs ArrayMut)
+                 "ArrayRef", "ArrayMut", "Attribute", "Column", "ConstValue", "Device", "Dict", "Element", "Error",
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
@@ -1345,6 +1346,12 @@ def admit_rs(e, m, cell, names):
     named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
     extra = []  # adapters4 (genfix4 G4-2): (param, arg) of an estimator param whose held arrays the block passes
     holds_arg = None  # lane w667: the argument whose arrays the call adds to the held ones (plan "holds")
+    writable = set()  # lane w682b: the arguments the core writes (ArrayMut), each item read as `a.array()`
+
+    def item_of(source, item="a"):
+        # one item of a list argument as the call's array: its ArrayRef (an ArrayMut's own, the same pointer)
+        return "%s.array()" % item if source in writable else "*%s" % item
+
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays (self.held), no argument
@@ -1367,45 +1374,56 @@ def admit_rs(e, m, cell, names):
             arg += "_"
         fixed.append(arg)
         record("%s.%s" % (e["name"], name), "argument %s" % a["name"], a["name"], arg)
+        # lane w682b: a caller's array the core WRITES (role "inout": an optimizer step's / zero_grad's /
+        # grads_to_host's grads, add_param_group's params) is an ArrayMut (made only from a mutable borrow), so a
+        # shared slice given there is a compile error; the call passes its ArrayRef (`.array()`, the same pointer).
+        # A read-only array keeps its ArrayRef, read as before (`*a`)
+        mut = a.get("role") == "inout"
+        ty = "ArrayMut" if mut else "ArrayRef"
+        if mut:
+            writable.add(arg)
         if m.get("arrays_named"):
             # lane fix-cpp-args (2026-12-10): a named block's sources in the declared order: a variadic array is a
             # caller-named list, a declared one ONE array sent under its core name (the conformal X_train / y_train,
             # MoEBlock's router), as Python's block holds them (_dict_of_block). Each was a list argument the body never
             # read: only the LAST array's list was sent (`variadic = ("named", arg)` overwrote it).
             if a.get("variadic"):
-                args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
+                args.append("%s: &[(&str, %s<'_>)]" % (arg, ty))
                 named.append(("list", arg, a["name"], False))
             elif a.get("optional"):
-                args.append("%s: Option<ArrayRef<'_>>" % arg)
+                args.append("%s: Option<%s<'_>>" % (arg, ty))
                 named.append(("one", arg, a["name"], True))
             else:
-                args.append("%s: ArrayRef<'_>" % arg)
+                args.append("%s: %s<'_>" % (arg, ty))
                 named.append(("one", arg, a["name"], False))
             variadic = ("named", arg)
             continue
         if a.get("variadic"):
             # lane w667 (task O, plan "holds"): arrays the method ADDS to the held ones (add_param_group) are borrowed
             # for the estimator's life ('p, as the construction's), kept in `held` after the call
-            args.append("%s: &[ArrayRef<'%s>]" % (arg, "p" if a.get("holds") else "_"))
+            args.append("%s: &[%s<'%s>]" % (arg, ty, "p" if a.get("holds") else "_"))
             if a.get("holds"):
                 holds_arg = arg
             variadic = ("list", arg)
             order.append(("list", arg))
             continue
         if a.get("optional"):
-            args.append("%s: Option<ArrayRef<'_>>" % arg)
-            build.append(arg)
-            order.append(("one", arg))
+            args.append("%s: Option<%s<'_>>" % (arg, ty))
+            expr = "%s.as_ref().map(ArrayMut::array)" % arg if mut else arg
+            build.append(expr)
+            order.append(("one", expr))
         else:
-            args.append("%s: ArrayRef<'_>" % arg)
-            build.append("Some(%s)" % arg)
-            order.append(("one", "Some(%s)" % arg))
+            args.append("%s: %s<'_>" % (arg, ty))
+            expr = "Some(%s%s)" % (arg, ".array()" if mut else "")
+            build.append(expr)
+            order.append(("one", expr))
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
              "    /// [`Value::Tensors`])."] + fallback_doc(public, wanted, name)
     if variadic and variadic[0] == "named" and len(named) == 1 and named[0][0] == "list":
         body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
-                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
+                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(%s)).collect();" % (
+                    variadic[1], item_of(variadic[1]))]
         keys = "Some(&keys_)"
     elif variadic and variadic[0] == "named":
         # (lane fix-cpp-args: the declared arrays under their names, then each list's entries, a key the block
@@ -1414,27 +1432,30 @@ def admit_rs(e, m, cell, names):
                 "        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();"]
         for k, (form, arg, core, optional) in enumerate(named):
             if form == "one" and optional:
-                body += ["        if let Some(a) = %s {" % arg, "            keys_.push(%s);" % rust_str(core),
-                         "            arrays_.push(Some(a));", "        }"]
+                body += ["        if let Some(a) = %s {" % (("&%s" % arg) if arg in writable else arg),
+                         "            keys_.push(%s);" % rust_str(core),
+                         "            arrays_.push(Some(%s));" % ("a.array()" if arg in writable else "a"), "        }"]
             elif form == "one":
-                body += ["        keys_.push(%s);" % rust_str(core), "        arrays_.push(Some(%s));" % arg]
+                body += ["        keys_.push(%s);" % rust_str(core),
+                         "        arrays_.push(Some(%s%s));" % (arg, ".array()" if arg in writable else "")]
             else:
                 body.append("        for (k, a) in %s.iter() {" % arg)
                 if k:
                     body.append("            if keys_.contains(k) { continue; }")
-                body += ["            keys_.push(*k);", "            arrays_.push(Some(*a));", "        }"]
+                body += ["            keys_.push(*k);", "            arrays_.push(Some(%s));" % item_of(arg),
+                         "        }"]
         keys = "Some(&keys_)"
     elif len([f for f, _ in order if f == "list"]) > 1 or any(x == "self.held" for _, x in order) or extra:
         # (lane adapt2: the held arrays and the caller's lists, in the declared order)
         body = ["        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();"]
         for form, expr in order:
             if form == "list":
-                body.append("        arrays_.extend(%s.iter().map(|a| Some(*a)));" % expr)
+                body.append("        arrays_.extend(%s.iter().map(|a| Some(%s)));" % (expr, item_of(expr)))
             else:
                 body.append("        arrays_.push(%s);" % expr)
     elif variadic:
         body = ["        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![%s];" % ", ".join(build),
-                "        arrays_.extend(%s.iter().map(|a| Some(*a)));" % variadic[1]]
+                "        arrays_.extend(%s.iter().map(|a| Some(%s)));" % (variadic[1], item_of(variadic[1]))]
     else:
         body = ["        let arrays_: [Option<ArrayRef<'_>>; %d] = [%s];" % (len(build), ", ".join(build))]
     outs = m.get("outputs") or []
@@ -1452,7 +1473,9 @@ def admit_rs(e, m, cell, names):
         raise ValueError("Rust template: %s: a method holding arrays (\"holds\") answers nothing" % where)
     if not outs or set(kinds) <= {"none", "self"}:
         # (lane w667: the added arrays held after the core took them, so every later held block passes them)
-        keep = ["        self.held.extend_from_slice(%s);" % holds_arg] if holds_arg else []
+        # (lane w682b: a "holds" list is the core's to write, an ArrayMut list: its ArrayRefs kept, the same pointers)
+        keep = ["        self.held.extend(%s.iter().map(ArrayMut::array));" % holds_arg if holds_arg in writable
+                else "        self.held.extend_from_slice(%s);" % holds_arg] if holds_arg else []
         lines += ["    pub fn %s(%s) -> Result<()> {" % (name, sig)] + body + ["        %s?;" % call] + keep + [
             "        Ok(())"]
     elif len(outs) == 1 and kinds[0] in ("tensor", "int"):
@@ -2206,20 +2229,22 @@ def estimator_rs(e):
                 ""]
     if held:
         # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the estimator keeps, borrowed MUTABLY for its life
-        # ('p: ArrayRef::inout), bound once through the hidden delivering method and passed as every held array
+        # ('p), bound once through the hidden delivering method and passed as every held array. Lane w682b: each is an
+        # ArrayMut (made only from a mutable borrow), so a shared slice given as an array the core writes at every
+        # step is a compile error; it was `&[ArrayRef<'p>]`, which ArrayRef::new of a shared slice also gave
         hp, hm = held[0]
         arg = rust_ident(hp["name"], name)
-        out += ["    /// Makes the estimator over `%s` (the caller's arrays, borrowed for the estimator's life: the core" % (
+        out += ["    /// Makes the estimator over `%s` (the caller's arrays, borrowed mutably for the estimator's life:" % (
                     hp["name"]),
-                "    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `%s`;" % (
+                "    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `%s`;" % (
                     hm["name"]),
                 "    /// the core checks every value, in Python's words.",
-                "    pub fn build<'p>(self, %s: &[ArrayRef<'p>]) -> Result<%s<'p>> {" % (arg, name),
+                "    pub fn build<'p>(self, %s: &[ArrayMut<'p>]) -> Result<%s<'p>> {" % (arg, name),
                 # ABI 14 (lane adapters2; core-state row 28): the kept arrays are the construction's array block, in
                 # ONE call (Estimator::make_block_static); no bind call after it
-                "        let block_: Vec<(&str, ArrayRef<'_>)> = %s.iter().map(|a| (\"\", *a)).collect();" % arg,
+                "        let block_: Vec<(&str, ArrayRef<'_>)> = %s.iter().map(|a| (\"\", a.array())).collect();" % arg,
                 "        let inner = Estimator::make_block_static(%s, self.params, &block_, None)?;" % c_lit(core),
-                "        Ok(%s { inner, held: %s.to_vec() })" % (name, arg),
+                "        Ok(%s { inner, held: %s.iter().map(ArrayMut::array).collect() })" % (name, arg),
                 "    }",
                 "}",
                 ""]
@@ -2404,7 +2429,7 @@ def estimators_text(plans):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
-            "    AdmitResult, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,",
+            "    AdmitResult, ArrayMut, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
             "use crate::runtime::{count_of, split_pairs, Windows};",
@@ -2575,20 +2600,31 @@ def function_rs(f, ind, names):
         if s["array"]:
             a = arrays[n]
             dtypes = "/".join(str(d) for d in a.get("dtypes", []))
+            # lane w682b: an array the core WRITES (the manifest's "inplace": nn.init's tensor, clip_grad_norm_'s
+            # grads, every out=) is an ArrayMut, made only from a mutable borrow (runtime.rs), so a shared slice given
+            # there is a compile error; it was an ArrayRef, which a read-only `&[T]` also gives, and the core wrote
+            # through a pointer derived from a shared borrow. A read-only array keeps its ArrayRef: nothing added
+            ty = "ArrayMut" if a.get("inplace") else "ArrayRef"
+            written = " (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably)" if a.get(
+                "inplace") else ""
             if a.get("named"):
                 # W2-GEN T-CR (an ARRAY LIST of named items): one array per item, keyed "<list>.<name>"
-                item = (arg, "impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>",
-                        "for (item, array) in %s { call.array_named(%s, item, array); }" % (arg, rust_str(n)),
-                        "the named arrays `%s` (%s), one per item (a name \"\": an unnamed item)" % (n, dtypes),
+                item = (arg, "impl IntoIterator<Item = (&'a str, %s<'a>)>" % ty,
+                        "for (item, array) in %s { call.array_named(%s, item, array%s); }" % (
+                            arg, rust_str(n), ".array()" if a.get("inplace") else ""),
+                        "the named arrays `%s` (%s), one per item (a name \"\": an unnamed item)%s" % (n, dtypes,
+                                                                                                     written),
                         a.get("optional", False))
             elif a.get("list"):
                 # W2-GEN T-CR (an ARRAY LIST): the key repeated once per item, in order
-                item = (arg, "impl IntoIterator<Item = ArrayRef<'a>>",
-                        "for array in %s { call.array(%s, array); }" % (arg, c_lit(n)),
-                        "the arrays `%s` (%s), in order" % (n, dtypes), a.get("optional", False))
+                item = (arg, "impl IntoIterator<Item = %s<'a>>" % ty,
+                        "for array in %s { call.%s(%s, array); }" % (
+                            arg, "array_mut" if a.get("inplace") else "array", c_lit(n)),
+                        "the arrays `%s` (%s), in order%s" % (n, dtypes, written), a.get("optional", False))
             else:
-                item = (arg, "impl Into<ArrayRef<'a>>", "call.array(%s, %s.into());" % (c_lit(n), arg),
-                        "the array `%s` (%s)" % (n, dtypes), a.get("optional", False))
+                item = (arg, "impl Into<%s<'a>>" % ty, "call.%s(%s, %s.into());" % (
+                            "array_mut" if a.get("inplace") else "array", c_lit(n), arg),
+                        "the array `%s` (%s)%s" % (n, dtypes, written), a.get("optional", False))
             parts = [x["name"] for x in f["arrays"] if x.get("part_of") == n]
             if parts:
                 # lane forms-a (parity-large-a W-b, THE RECORD SENT AS ITS PARTS): `n` given as a record (read_smiles'
@@ -2715,8 +2751,8 @@ def emit_functions(node, ind, where):
     names = Names(where)
     if node["items"]:
         out += ["%s#[allow(unused_imports)]" % ind,
-                "%suse crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};"
-                % ind,
+                "%suse crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, "
+                "Value};" % ind,
                 "%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::TreeArg;" % ind,
                 "%s#[allow(unused_imports)]" % ind,
@@ -2996,11 +3032,16 @@ def _rs_value(ty, kind, value):
             "str": "Value::Text(%s.to_owned())"}[kind] % plain
 
 
-def _rs_array(rank, offset):
+def _rs_array(rank, offset, ty=""):
     # (expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)
+    # lane w682b: an argument the core writes (its type an ArrayMut, function_rs) is lent a mutable buffer of the same
+    # values (`&mut [..]`, a temporary that lives to the end of the call's statement), so the record's sums are equal
     values = [1.0 + offset, 2.0 + offset, 3.0 + offset, 4.0 + offset][:4 if rank == 2 else 3]
-    literal = "&[%s]" % ", ".join(("%.1ff64" if k == 0 else "%.1f") % v for k, v in enumerate(values))
-    return "ArrayRef::new(%s, %s).unwrap()" % (literal, "&[2, 2]" if rank == 2 else "&[3]")
+    writes = "ArrayMut" in ty
+    literal = "&%s[%s]" % ("mut " if writes else "", ", ".join(("%.1ff64" if k == 0 else "%.1f") % v
+                                                                 for k, v in enumerate(values)))
+    return "%s::new(%s, %s).unwrap()" % ("mojolearn::ArrayMut" if writes else "ArrayRef", literal,
+                                         "&[2, 2]" if rank == 2 else "&[3]")
 
 
 def forms_typed_rs(plans):
@@ -3054,7 +3095,8 @@ def forms_typed_rs(plans):
             continue
         args = []
         for arg, ty, core in r["required"]:
-            args.append(_rs_array(sent[core], c["offsets"][core]) if core in sent else _rs_value(ty, *values[core]))
+            args.append(_rs_array(sent[core], c["offsets"][core], ty) if core in sent
+                        else _rs_value(ty, *values[core]))
         chain = []
         for n, k, v, req in c["values"]:
             if n in required_cores:
@@ -3063,7 +3105,8 @@ def forms_typed_rs(plans):
             chain.append(".%s(%s)" % (method, _rs_value(ty, k, v)))
         for n, form, rank in c["arrays"]:
             if form == "keyword" and n in r["optional"]:
-                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank, c["offsets"][n])))
+                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank, c["offsets"][n],
+                                                                          r["optional"][n][1])))
         module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
         out += ["    mojolearn::%s::%s(%s)%s.call().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
                     module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
@@ -3278,6 +3321,8 @@ def cross_language_rs(plans):
     call_function: what the generated builders and wrappers call); every digest is the core's (digest, the function
     digest)."""
     cases = cross_language.cases(plans)
+    # lane w682b: the arrays each function writes (the manifest's "inplace"), lent mutably below
+    written = {f["path"]: {a["name"] for a in f["arrays"] if a.get("inplace")} for f in _plans_of(plans)["functions"]}
     out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.notice("//") + [
         "//", "// The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
         "// every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.",
@@ -3303,10 +3348,17 @@ def cross_language_rs(plans):
             body = []
             refs = []
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
-                body.append("        let a%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
-                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
-                refs.append("(%s, ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\"))" % (
-                    rust_str(key), j, ", ".join(str(s) for s in shape)))
+                # lane w682b: an array the function WRITES (the manifest's "inplace") is a mutable local lent as an
+                # ArrayMut (the call by path takes it as its ArrayRef: runtime.rs `call_function`); was a shared borrow
+                # of an immutable local, which the core then wrote
+                writes = key in written.get(c["path"], ())
+                body.append("        let %sa%d: [%s; %d] = [%s];" % ("mut " if writes else "", j, RS_ELEM[dtype],
+                                                                    len(data),
+                                                                    ", ".join(_rs_number(v, dtype) for v in data)))
+                shown = ", ".join(str(s) for s in shape)
+                refs.append(("(%s, ArrayRef::from(mojolearn::ArrayMut::new(&mut a%d, &[%s]).expect(\"the case's "
+                             "shape\")))" if writes else
+                             "(%s, ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\"))") % (rust_str(key), j, shown))
             values = ["(%s, %s)" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
             body.append("        function(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
                 rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),
