@@ -281,7 +281,8 @@ def test_session_torch_signatures() raises:
     # refused), c_session_layer_norm_bias_ones, c_session_rms_norm_eps_old, c_session_huber_old_order (refused),
     # c_session_attention_causal_old_slot, c_session_rank1_column, c_session_arange_column, c_session_argmax_dim_none_axis,
     # c_session_flatten_start_one (refused), c_session_pad_first_axis_order, c_session_equal_always_true,
-    # c_session_take_not_flat (refused)
+    # c_session_take_not_flat (refused); lane w642b (N5 defect 9, the recurrent initial and final states):
+    # c_session_rnn_h0_no_recurrent, c_session_rnn_h0_reverse_first_time, c_session_lstm_cn_no_seed
     var names: List[String] = [
         "identity.session-torch.embedding-input-weight", "identity.session-torch.embedding-padding-grad",
         "identity.session-torch.layer-norm-no-affine", "identity.session-torch.rms-norm-default-eps",
@@ -289,7 +290,9 @@ def test_session_torch_signatures() raises:
         "identity.session-torch.tensor-1d-bias-row", "identity.session-torch.arange-row",
         "identity.session-torch.argmax-flat", "identity.session-torch.flatten-default",
         "identity.session-torch.pad-last-axis-pairs", "identity.session-torch.equal-truth",
-        "identity.light.tape_layout.take"]
+        "identity.light.tape_layout.take", "identity.session-torch.rnn-h0-grad",
+        "identity.session-torch.rnn-h0-grad-reverse", "identity.session-torch.gru-h0-grad-direct",
+        "identity.session-torch.lstm-c0-cn-grad"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

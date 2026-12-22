@@ -519,10 +519,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **The Session's binary operations take PyTorch's names** `input` and `other` (they were `a` and `b`): `matmul`,
   `add`, `sub`, `mul`, `div`, `minimum`, `maximum`, `where(condition, input, other)`, the comparisons and
   `logical_and` / `or` / `xor`; `outer(input, vec2)` as `torch.outer`. Positional calls are unchanged.
-- **`Session.lstm` / `gru` / `rnn` refuse in words what their backward does not compute**: in a recording session an
-  `h_0` or `c_0` that requires a gradient, and `return_state=True` while the layer trains (the final cell state
-  carries no gradient). PyTorch differentiates both; the layer trained without those terms before, with no error.
-  The projected LSTM (`weight_hr`) differentiates them.
+- **`Session.lstm` / `gru` / `rnn` differentiate the initial state and the final cell state, as PyTorch does**: in a
+  recording session an `h_0` or `c_0` that requires a gradient receives it, and a loss through `return_state=True`'s
+  `c_n` reaches every weight, `c_0` and the inputs (before, both terms were missing and no error was raised). Every
+  cell (tanh, GRU, LSTM), both directions (`reverse`) and `lengths`. Bits change only for losses through `c_n`.
 
 ## 0.9.1
 

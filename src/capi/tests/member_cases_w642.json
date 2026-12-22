@@ -34,8 +34,8 @@
       "refusal": {"contains": "dropout_p must be 0.0"}},
      {"method": "close"}
    ]},
-  {"name": "w642_lstm_initial_state_gradient_refused",
-   "fixture": "a recording Session: Session.lstm over x (2 steps, batch 1, 2 inputs), hidden 1, from an h_0 that requires a gradient: torch differentiates h_0; this layer's backward does not, so the call is refused in words (autograd/ops_api.mojo _rnn_scan_options) rather than training without that term.",
+  {"name": "w642b_lstm_initial_state_gradient_served",
+   "fixture": "lane w642b (N5 defect 9; it was lane w642's refusal case): a recording Session: Session.lstm over x (2 steps, batch 1, 2 inputs), hidden 1, from an h_0 that requires a gradient, and with return_state=True: torch differentiates h_0 and c_n, and so does this layer now (autograd/rules_recurrent.mojo _initial_state_grad, rnn_cell_last), so both calls are served, not refused; their gradients are judged by the verify tests identity.session-torch.rnn-h0-grad, .gru-h0-grad-direct and .lstm-c0-cn-grad.",
    "estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": true}],
    "calls": [
      {"method": "tensor", "as": "$x", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1, 2], "data": [0.5, -0.25, 0.25, 0.75]}]},
@@ -43,10 +43,8 @@
      {"method": "tensor", "as": "$whh", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.1, 0.2, 0.3, 0.4]}]},
      {"method": "tensor", "as": "$b", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 4], "data": [0.0, 0.0, 0.0, 0.0]}]},
      {"method": "tensor", "as": "$h0", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.5]}]},
-     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "h_0", "from": "$h0.result", "kind": "int"}],
-      "refusal": {"contains": "h_0 requires a gradient"}},
-     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "return_state", "kind": "bool", "integer": 1}],
-      "refusal": {"contains": "the final cell state c_n carries no gradient here"}},
+     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "h_0", "from": "$h0.result", "kind": "int"}]},
+     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "return_state", "kind": "bool", "integer": 1}]},
      {"method": "close"}
    ]}
  ]

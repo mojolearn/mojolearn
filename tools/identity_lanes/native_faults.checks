@@ -1553,6 +1553,16 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_equal_always_true
 # coverage-c-session-take-not-flat (lane w642, N5): autograd/session_op_admit.mojo:891 take along the first axis, not flat
 # (every column); Session.take (identity.light.tape_layout.take refused: position 5 outside the first axis)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_take_not_flat.patch	# column: cpu
+# coverage-c-session-rnn-h0-no-recurrent (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:868 dL/dh_0 without its
+# dGH W_hh term (every column); Session.rnn / gru / lstm (identity.session-torch.rnn-h0-grad WRONG: 0 for 0.3125)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_no_recurrent.patch	# column: cpu
+# coverage-c-session-rnn-h0-reverse-first-time (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:856 the reverse
+# direction's h_0 product read from time 0's dGH (every column); Session.rnn(reverse=True)
+# (identity.session-torch.rnn-h0-grad-reverse WRONG: 0.25 for 0.3125)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_reverse_first_time.patch	# column: cpu
+# coverage-c-session-lstm-cn-no-seed (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:982 c_n's gradient dropped
+# (every column); Session.lstm(return_state=True) (identity.session-torch.lstm-c0-cn-grad WRONG: 0.375 for 0.875)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_lstm_cn_no_seed.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)
