@@ -298,7 +298,11 @@ run_fast_checks() {  # <target>: the cover's programs for it (THE FAST CHECKS' P
     (
         build=(env FC_SHA="$SHA" FC_LIST="$RES/fast-checks/fast-run.txt" FC_OUT="$RES/fast-checks" FC_BIN="$WT/bin-fast-$t"
                FC_LIB_DIR="$WT/$(lib_dir "$t" fast)" FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG"
-               NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" bash tools/ops/fast_checks_build.sh "$t")
+               NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" NC_TS_UPLOADS="$RES/ts-uploads" bash tools/ops/fast_checks_build.sh "$t")
+        # (audit w679a: EACH PROGRAM BY ITS KEY FROM R2 TOO. tools/nvidia_central.sh stages this job the program cache's R2
+        # map, NC_TS_URLS, as it does the CPU tiers', and fast_checks_build.sh passes it through: a program no set and no
+        # box cache holds is taken from R2 by its key, and each one compiled here is put into this job's inbox and
+        # recorded under ts-uploads/ for the Mac's promote, tools/box_persist.py)
         if [ -x /usr/bin/time ]; then /usr/bin/time -v -o "$RES/time/fastchecks-$t.txt" "${build[@]}"; else "${build[@]}"; fi
         echo $? > "$RES/rc/fastchecks-$t"
     ) > "$RES/logs/fastchecks-$t.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
