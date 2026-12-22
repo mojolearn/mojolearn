@@ -1452,6 +1452,54 @@ def outputs_states(f):
         ", ".join(states), ", ".join(handles))
 
 
+def frozen_text(functions, parts):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distributions as
+    Lean structures, one file (Generated/Frozen.lean) importing the function parts: in each module's namespace
+    `structure Frozen` whose fields are the binders the module's functions take after their first (the same names,
+    types and defaults: `{ loc := some l, scale := some s }`, `{ df := d }` for stats.t) and one method per function,
+    `Frozen.cdf (d : Frozen) (x : NDArray)`, the function called with the fields: the same call, so the same answer,
+    bit for bit (`d.cdf x`). Nothing is checked or computed here. "" when no module has a frozen form."""
+    frozen = plan.frozen_modules(functions)
+    if not frozen:
+        return ""
+    out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
+           "-- The frozen distributions (scipy.stats.norm(loc, scale)): a structure of the held arguments per module, "
+           "whose methods call the module's functions.", REGEN]
+    out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
+    for module, (_holds, fs) in frozen.items():
+        ns = "Mojolearn" + ("." + fs[0]["lean_namespace"] if fs[0]["lean_namespace"] else "")
+        fields, names = [], []
+        for what, pname, kind, _spec in fs[0]["lean_signature"][1:]:
+            c = ident(camel(pname))
+            if what == "array" and kind == "required":
+                fields.append("  %s : NDArray" % c)
+            elif what == "array" and kind not in ("named", "list"):
+                fields.append("  %s : Option NDArray := Option.none" % c)
+            elif what == "param":
+                fields.append("  %s : Arg%s" % (c, "" if kind == "required" else " := .unset"))
+            else:
+                raise ValueError("lean_template: %s's frozen form holds %s (%s %s), which a field does not take" % (
+                    module, pname, what, kind))
+            names.append(c)
+        for f in fs:
+            if [ident(camel(s[1])) for s in f["lean_signature"][1:]] != names:
+                raise ValueError("lean_template: %s's functions do not take the same held arguments" % module)
+        out += ["namespace %s" % ns, "",
+                doc("The frozen form of `%s` (scipy.stats' frozen distribution): its fields are the arguments the "
+                    "module's functions take after their first, and each method (%s) is the function of that name "
+                    "called with them (the same call, so the same answer, bit for bit)." % (
+                        module, ", ".join("`Frozen.%s`" % f["lean_name"] for f in fs))),
+                "structure Frozen where"] + fields + ["  kwargs : Kwargs := #[]", ""]
+        for f in fs:
+            own = ident(camel(f["lean_signature"][0][1]))
+            out += [doc("`%s` (Python's `%s`) with the held arguments." % (f["lean_name"], f["path"])),
+                    "def Frozen.%s (d : Frozen) (%s : NDArray) : IO Value :=" % (f["lean_name"], own),
+                    "  _root_.%s.%s %s %s" % (ns, f["lean_name"], own, " ".join(
+                        ["d.%s" % n for n in names] + ["d.kwargs"])), ""]
+        out += ["end %s" % ns, ""]
+    return "\n".join(out)
+
+
 def function_parts(functions):
     parts = {}
     slot = 0
@@ -1691,6 +1739,14 @@ def identifiers(plans):
         yield "namespace:" + fns, "function", f["path"] or f["name"], f["lean_name"]
         for _, pname, _, _ in f["lean_signature"]:
             yield "def:%s.%s" % (fns, f["lean_name"]), "param", pname, ident(camel(pname))
+    # lane w656 (T9): each frozen distribution's structure, its fields and methods (`frozen_text`)
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        fns = "Mojolearn" + ("." + fs[0]["lean_namespace"] if fs[0]["lean_namespace"] else "")
+        yield "namespace:" + fns, "type", module + ".Frozen", "Frozen"
+        for _, pname, _, _ in fs[0]["lean_signature"][1:]:
+            yield "structure:%s.Frozen" % fns, "field", pname, ident(camel(pname))
+        for f in fs:
+            yield "namespace:%s.Frozen" % fns, "method", f["path"], f["lean_name"]
     # the constants (constants_text's offer: a refused one is not written)
     taken = {}
     for f in functions:
@@ -2015,6 +2071,9 @@ def render(manifest, conformance, function_conformance=None):
     constants, cleft = constants_text(plans, namespaces, functions, classes)
     eparts = estimator_parts(estimators)
     fparts = function_parts(functions)
+    frozen = frozen_text(functions, list(fparts))
+    if frozen:
+        fparts["Frozen"] = frozen  # lane w656 (T9): after every function part, which it imports
     ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"
