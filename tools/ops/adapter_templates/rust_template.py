@@ -134,7 +134,9 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  # lane thin9-g1: a dict value with text values
                  "DictValue",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
-                 "Table", "TableColumn", "CodeElement"}
+                 "Table", "TableColumn", "CodeElement",
+                 # lane w687 (L4): the DLPack owner and a RESULT's device field (runtime.rs, src/lib.rs)
+                 "DlpackTensor", "DeviceOutput"}
 #: THE NAMES RULE OF A GENERATED STRUCT (orchestrator's decision, audit left-rust, 2026-12-10), stated once here and in
 #: the generated file's header (HEADER_NAMING):
 #: 1. a generated member keeps the CORE's name (a method its public name, an attribute its name, a named constructor

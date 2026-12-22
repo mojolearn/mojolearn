@@ -6725,6 +6725,14 @@ impl DlpackTensor {
     }
 }
 
+impl<'b> From<&'b DlpackTensor> for View<'b> {
+    /// lane w687 (L4): the tensor where X, y or the weights go, in the direct form (the core describes it; the rows and
+    /// columns words are not read for it).
+    fn from(t: &'b DlpackTensor) -> View<'b> {
+        View { data: t.managed.cast_const(), rows: 1, cols: 1, dtype: t.word(), steps: 0, matrix: false, _borrow: PhantomData }
+    }
+}
+
 impl Drop for DlpackTensor {
     fn drop(&mut self) {
         if !self.managed.is_null() {
