@@ -27,7 +27,8 @@ A normalized case:
     declared shape "[n]" or "[n,k]"), "parts": the parts printed, in order ("state" when fitted, then the method)}
   function: {"case", "kind": "function", "path", "module", "name", "values": [(key, kind, value)], "arrays": [(key,
     dtype, shape, [values], positional)] (positional arrays first, in the signature's order), "output" (its one
-    output's name), "output_dtype", "parts": [output]}
+    output's name), "output_dtype" (the manifest's; for an output whose dtype the call decides, "entry", the one its
+    case states: `_entry_dtype`, lane w658), "parts": [output]}
 
 WHAT EVERY RUNNER PRINTS (stdout; tools/ops/cross_language_verdict.py reads it), one line each:
   INSTALL_CHECK report <runtime_report's JSON>     the library it loaded (version, vendor, schema hash)
@@ -384,8 +385,17 @@ def _function_case(name, target, plans):
     out = outs[0]
     if not out["name"]:
         return None, "%s's output has no name (each language reads it by its name)" % target
-    if out.get("dtype") not in DENSE or out.get("conditional") or out.get("text") or out["nested"] or out["list"] \
-            or out.get("sparse"):
+    # (lane w658: the orchestrator's generator run printed "CROSS_LANGUAGE GAP cumsum: cumsum's output result is not
+    # one dense array": lane w653 gave cumsum / cumprod numpy's result dtypes, the manifest output {"name": "result",
+    # "dtype": "entry", "entry": true}) AN OUTPUT WHOSE DTYPE THE CALL DECIDES (the manifest's dtype "entry": the entry
+    # answers it in the dtype the call's arrays and values give, as numpy's cumsum) is one dense array too: its dtype
+    # for THIS call is the one its case states (`_entry_dtype`), which the C replay of the same case checks against the
+    # core. Every runner reports the dtype word of the array its language received (rule 5b of the verdict: the ten
+    # must agree); the case's dtype is what a runner whose API holds a function's numbers as float64 (Mojo's
+    # FunctionOutputs, R's doubles) retypes back to exactly, as it does for a schema-stated dtype.
+    entry_dtype = out.get("dtype") == "entry"
+    if (out.get("dtype") not in DENSE and not entry_dtype) or out.get("conditional") or out.get("text") \
+            or out["nested"] or out["list"] or out.get("sparse"):
         return None, "%s's output %s is not one dense array" % (target, out["name"])
     # (lane w620b) the FIRST SUCCEEDING CASE THAT IS PLAIN: pde.heat's first case gives dx as a tuple and u0 of rank 3,
     # its second is plain (u0 = (0, 1, 0) as float64, D 1, dt 0.1, one step); a function none of whose succeeding
@@ -393,12 +403,26 @@ def _function_case(name, target, plans):
     first_why = None
     for case in succeeding:
         values, arrays, why = _function_case_inputs(target, plan, case)
+        dtype = out["dtype"]
+        if why is None and entry_dtype:
+            dtype, why = _entry_dtype(target, out["name"], case)
         if why is None:
             return {"case": name, "kind": "function", "path": target, "module": plan["module"], "name": plan["name"],
                     "values": values, "arrays": arrays, "output": out["name"] or "value", "output_name": out["name"],
-                    "output_dtype": out["dtype"], "parts": [out["name"] or "value"]}, None
+                    "output_dtype": dtype, "parts": [out["name"] or "value"]}, None
         first_why = first_why or why
     return None, first_why
+
+
+def _entry_dtype(target, output, case):
+    """(lane w658) (dtype, None) of an output whose dtype the call decides (the manifest's dtype "entry"), for one
+    function case: the dtype word (F32 / F64 / I32 / I64) the case's expectation of that output states, or (None, why)
+    when it states none of them (the case is then not used: the next succeeding case is tried)."""
+    stated = next((x.get("dtype") for x in case.get("expect") or [] if x.get("name") == output), None)
+    if stated not in DENSE:
+        return None, "%s's output %s takes its dtype from the call (\"entry\") and its case states none of %s (%r)" % (
+            target, output, " / ".join(DENSE), stated)
+    return stated, None
 
 
 def _function_case_inputs(target, plan, case):
