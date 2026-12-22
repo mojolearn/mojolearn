@@ -21,7 +21,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$loss"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$fl"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gw"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fgw"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fl"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgw"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fl"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgw"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.program-replay.eager", "old_case": "composed_cases.py:ops-composed-cases (composed-glue.json program-replay: the operations one by one)", "profile": "identity",
@@ -100,7 +100,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.25, -0.5, 0.75, -1.0, 0.5, 0.125]}], "as": "$xb"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.3, -0.2, -0.6, 0.9]}], "as": "$yf"},
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [1.0, 0.0, 1.0, 1.0]}], "as": "$mf"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$xa"}, {"key": "xs", "ref": "$xb"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$xf"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$xa"}, {"key": "tensors", "ref": "$xb"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$xf"},
                {"method": "matmul", "values": [{"key": "input", "ref": "$xf"}, {"key": "other", "ref": "$w"}], "as": "$pf"},
                {"method": "sub", "values": [{"key": "input", "ref": "$pf"}, {"key": "other", "ref": "$yf"}], "as": "$rf"},
                {"method": "mul", "values": [{"key": "input", "ref": "$rf"}, {"key": "other", "ref": "$rf"}], "as": "$qf"},
@@ -188,7 +188,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "ref": "$gxa", "field": "array"}], "as": "$gx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$ys"}, {"key": "shape", "kind": "integers", "integers": [24]}], "as": "$fys"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [24]}], "as": "$fgx"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.scan-dropout-lengths.key1", "old_case": "composed_cases.py:ops-composed-cases (composed-glue.json scan-dropout-lengths: key 1)", "profile": "identity",
@@ -210,7 +210,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "ref": "$gxa", "field": "array"}], "as": "$gx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$ys"}, {"key": "shape", "kind": "integers", "integers": [24]}], "as": "$fys"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [24]}], "as": "$fgx"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.tagger.train", "old_case": "composed_cases.py:ops-composed-cases (composed-tagger.json tagger: part train)", "profile": "identity",
@@ -243,7 +243,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 4], "data": [1.0, 3.0, 3.0, 3.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 0.0, 1.0]}], "as": "$c0"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$i0"}, {"key": "padding_idx", "kind": "int", "integer": 5}], "as": "$e0"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$e0"}, {"key": "shape", "kind": "integers", "integers": [3, 4, 3]}], "as": "$em0"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$em0"}, {"key": "xs", "ref": "$f0"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat0"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$em0"}, {"key": "tensors", "ref": "$f0"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat0"},
                {"method": "permute", "values": [{"key": "x", "ref": "$cat0"}, {"key": "axes", "kind": "numbers", "tuple": [1, 0, 2]}], "as": "$xs0"},
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$s0"},
                {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs0"}, {"key": "init_state", "ref": "$s0"}, {"key": "params", "ref": "$w"}, {"key": "params", "ref": "$u"}, {"key": "params", "ref": "$b"}, {"key": "lengths", "ref": "$n0"}, {"key": "counter", "kind": "int", "integer": 0}], "as": "$ys0"},
@@ -265,7 +265,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 4], "data": [1.0, 3.0, 3.0, 3.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 0.0, 1.0]}], "as": "$c1"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$i1"}, {"key": "padding_idx", "kind": "int", "integer": 5}], "as": "$e1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$e1"}, {"key": "shape", "kind": "integers", "integers": [3, 4, 3]}], "as": "$em1"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$em1"}, {"key": "xs", "ref": "$f1"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat1"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$em1"}, {"key": "tensors", "ref": "$f1"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat1"},
                {"method": "permute", "values": [{"key": "x", "ref": "$cat1"}, {"key": "axes", "kind": "numbers", "tuple": [1, 0, 2]}], "as": "$xs1"},
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$s1"},
                {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs1"}, {"key": "init_state", "ref": "$s1"}, {"key": "params", "ref": "$w"}, {"key": "params", "ref": "$u"}, {"key": "params", "ref": "$b"}, {"key": "lengths", "ref": "$n1"}, {"key": "counter", "kind": "int", "integer": 1}], "as": "$ys1"},
@@ -287,7 +287,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$b"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$p4"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$hw"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$p5"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$hb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$p6"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$p1"}, {"key": "xs", "ref": "$p2"}, {"key": "xs", "ref": "$p3"}, {"key": "xs", "ref": "$p4"}, {"key": "xs", "ref": "$p5"}, {"key": "xs", "ref": "$p6"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$p1"}, {"key": "tensors", "ref": "$p2"}, {"key": "tensors", "ref": "$p3"}, {"key": "tensors", "ref": "$p4"}, {"key": "tensors", "ref": "$p5"}, {"key": "tensors", "ref": "$p6"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.tagger.straight", "old_case": "composed_cases.py:ops-composed-cases (composed-tagger.json tagger: the uninterrupted third step)", "profile": "identity",
@@ -320,7 +320,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 4], "data": [1.0, 3.0, 3.0, 3.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 0.0, 1.0]}], "as": "$c0"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$i0"}, {"key": "padding_idx", "kind": "int", "integer": 5}], "as": "$e0"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$e0"}, {"key": "shape", "kind": "integers", "integers": [3, 4, 3]}], "as": "$em0"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$em0"}, {"key": "xs", "ref": "$f0"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat0"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$em0"}, {"key": "tensors", "ref": "$f0"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat0"},
                {"method": "permute", "values": [{"key": "x", "ref": "$cat0"}, {"key": "axes", "kind": "numbers", "tuple": [1, 0, 2]}], "as": "$xs0"},
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$s0"},
                {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs0"}, {"key": "init_state", "ref": "$s0"}, {"key": "params", "ref": "$w"}, {"key": "params", "ref": "$u"}, {"key": "params", "ref": "$b"}, {"key": "lengths", "ref": "$n0"}, {"key": "counter", "kind": "int", "integer": 0}], "as": "$ys0"},
@@ -342,7 +342,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 4], "data": [1.0, 3.0, 3.0, 3.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 0.0, 1.0]}], "as": "$c1"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$i1"}, {"key": "padding_idx", "kind": "int", "integer": 5}], "as": "$e1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$e1"}, {"key": "shape", "kind": "integers", "integers": [3, 4, 3]}], "as": "$em1"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$em1"}, {"key": "xs", "ref": "$f1"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat1"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$em1"}, {"key": "tensors", "ref": "$f1"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat1"},
                {"method": "permute", "values": [{"key": "x", "ref": "$cat1"}, {"key": "axes", "kind": "numbers", "tuple": [1, 0, 2]}], "as": "$xs1"},
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$s1"},
                {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs1"}, {"key": "init_state", "ref": "$s1"}, {"key": "params", "ref": "$w"}, {"key": "params", "ref": "$u"}, {"key": "params", "ref": "$b"}, {"key": "lengths", "ref": "$n1"}, {"key": "counter", "kind": "int", "integer": 1}], "as": "$ys1"},
@@ -364,7 +364,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 4], "data": [1.0, 3.0, 3.0, 3.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 0.0, 1.0]}], "as": "$c2"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$i2"}, {"key": "padding_idx", "kind": "int", "integer": 5}], "as": "$e2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$e2"}, {"key": "shape", "kind": "integers", "integers": [3, 4, 3]}], "as": "$em2"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$em2"}, {"key": "xs", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat2"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$em2"}, {"key": "tensors", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat2"},
                {"method": "permute", "values": [{"key": "x", "ref": "$cat2"}, {"key": "axes", "kind": "numbers", "tuple": [1, 0, 2]}], "as": "$xs2"},
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$s2"},
                {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs2"}, {"key": "init_state", "ref": "$s2"}, {"key": "params", "ref": "$w"}, {"key": "params", "ref": "$u"}, {"key": "params", "ref": "$b"}, {"key": "lengths", "ref": "$n2"}, {"key": "counter", "kind": "int", "integer": 2}], "as": "$ys2"},
@@ -386,7 +386,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$b"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$p4"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$hw"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$p5"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$hb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$p6"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$p1"}, {"key": "xs", "ref": "$p2"}, {"key": "xs", "ref": "$p3"}, {"key": "xs", "ref": "$p4"}, {"key": "xs", "ref": "$p5"}, {"key": "xs", "ref": "$p6"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$p1"}, {"key": "tensors", "ref": "$p2"}, {"key": "tensors", "ref": "$p3"}, {"key": "tensors", "ref": "$p4"}, {"key": "tensors", "ref": "$p5"}, {"key": "tensors", "ref": "$p6"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.tagger.program", "old_case": "composed_cases.py:ops-composed-cases (composed-tagger.json tagger: part program)", "profile": "identity",
@@ -413,7 +413,7 @@
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$xc"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$xi"}, {"key": "padding_idx", "kind": "int", "integer": 5}], "as": "$e0"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$e0"}, {"key": "shape", "kind": "integers", "integers": [3, 4, 3]}], "as": "$em0"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$em0"}, {"key": "xs", "ref": "$xf"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat0"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$em0"}, {"key": "tensors", "ref": "$xf"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$cat0"},
                {"method": "permute", "values": [{"key": "x", "ref": "$cat0"}, {"key": "axes", "kind": "numbers", "tuple": [1, 0, 2]}], "as": "$xs0"},
                {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$s0"},
                {"method": "scan", "values": [{"key": "cell", "ref": "$cell"}, {"key": "xs", "ref": "$xs0"}, {"key": "init_state", "ref": "$s0"}, {"key": "lengths", "ref": "$xl"}, {"key": "counter", "kind": "int", "integer": 0}], "as": "$ys0"},
@@ -439,7 +439,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$b"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$p4"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$hw"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$p5"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$hb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$p6"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$p1"}, {"key": "xs", "ref": "$p2"}, {"key": "xs", "ref": "$p3"}, {"key": "xs", "ref": "$p4"}, {"key": "xs", "ref": "$p5"}, {"key": "xs", "ref": "$p6"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$p1"}, {"key": "tensors", "ref": "$p2"}, {"key": "tensors", "ref": "$p3"}, {"key": "tensors", "ref": "$p4"}, {"key": "tensors", "ref": "$p5"}, {"key": "tensors", "ref": "$p6"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.tagger.keys0", "old_case": "composed_cases.py:ops-composed-cases (composed-tagger.json tagger: part keys, scan counter 0)", "profile": "identity",
@@ -531,7 +531,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$g1"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$fg1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$g2"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$fg2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$fgx"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fy"}, {"key": "xs", "ref": "$fg1"}, {"key": "xs", "ref": "$fg2"}, {"key": "xs", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fy"}, {"key": "tensors", "ref": "$fg1"}, {"key": "tensors", "ref": "$fg2"}, {"key": "tensors", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-segment.checkpointed", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-segment: recompute=True)", "profile": "identity",
@@ -577,7 +577,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$g1"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$fg1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$g2"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$fg2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$fgx"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fy"}, {"key": "xs", "ref": "$fg1"}, {"key": "xs", "ref": "$fg2"}, {"key": "xs", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fy"}, {"key": "tensors", "ref": "$fg1"}, {"key": "tensors", "ref": "$fg2"}, {"key": "tensors", "ref": "$fgx"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.forward-plain", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, plain)", "profile": "identity",
@@ -630,7 +630,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.forward-k1", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 1)", "profile": "identity",
@@ -684,7 +684,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.forward-k2", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 2)", "profile": "identity",
@@ -738,7 +738,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.forward-k3", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 3)", "profile": "identity",
@@ -792,7 +792,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.forward-k6", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: forward, checkpoint_every 6)", "profile": "identity",
@@ -846,7 +846,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.reverse-plain", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, plain)", "profile": "identity",
@@ -899,7 +899,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k1", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 1)", "profile": "identity",
@@ -953,7 +953,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k2", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 2)", "profile": "identity",
@@ -1007,7 +1007,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k3", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 3)", "profile": "identity",
@@ -1061,7 +1061,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-scan.reverse-k6", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-scan: reverse, checkpoint_every 6)", "profile": "identity",
@@ -1115,7 +1115,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gb"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$fgb"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gxs"}, {"key": "shape", "kind": "integers", "integers": [36]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gh0"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgh"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fys"}, {"key": "xs", "ref": "$fgw"}, {"key": "xs", "ref": "$fgu"}, {"key": "xs", "ref": "$fgb"}, {"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fys"}, {"key": "tensors", "ref": "$fgw"}, {"key": "tensors", "ref": "$fgu"}, {"key": "tensors", "ref": "$fgb"}, {"key": "tensors", "ref": "$fgx"}, {"key": "tensors", "ref": "$fgh"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-fit.plain", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-fit: recompute=False)", "profile": "identity",
@@ -1140,7 +1140,7 @@
                {"on": "$prog", "method": "fit", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [12, 3], "gen": "hash"}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "parameters", "ref": "$w1"}, {"key": "parameters", "ref": "$w2"}, {"key": "loss", "kind": "str", "text": "output"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "reshape", "values": [{"key": "x", "ref": "$w1"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$f1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$w2"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$f2"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$f1"}, {"key": "xs", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.checkpoint-fit.checkpointed", "old_case": "composed_cases.py:ops-composed-cases (composed-checkpoint.json checkpoint-fit: recompute=True)", "profile": "identity",
@@ -1166,7 +1166,7 @@
                {"on": "$prog", "method": "fit", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [12, 3], "gen": "hash"}], "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "parameters", "ref": "$w1"}, {"key": "parameters", "ref": "$w2"}, {"key": "loss", "kind": "str", "text": "output"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 4}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "reshape", "values": [{"key": "x", "ref": "$w1"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$f1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$w2"}, {"key": "shape", "kind": "integers", "integers": [15]}], "as": "$f2"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$f1"}, {"key": "xs", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f2"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.sequence-mask.mask", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json sequence-mask: the mask)", "profile": "identity",
@@ -1204,7 +1204,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$gx"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$fgx"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$v"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fv"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$vl"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fvl"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fgx"}, {"key": "xs", "ref": "$fv"}, {"key": "xs", "ref": "$fvl"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fgx"}, {"key": "tensors", "ref": "$fv"}, {"key": "tensors", "ref": "$fvl"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.topk-gather.replay", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json topk-gather: topk replayed from a Program)", "profile": "identity",
@@ -1230,7 +1230,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "ref": "$g2a", "field": "array"}], "as": "$g2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$g2"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fg2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$gt"}, {"key": "shape", "kind": "integers", "integers": [8]}], "as": "$fgt"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$fg2"}, {"key": "xs", "ref": "$fgt"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$fg2"}, {"key": "tensors", "ref": "$fgt"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.logsumexp.grad", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: values and gradient)", "profile": "identity",
@@ -1246,7 +1246,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$l1"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$f1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$l0"}, {"key": "shape", "kind": "integers", "integers": [4]}], "as": "$f0"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$g"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$fg"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$f1"}, {"key": "xs", "ref": "$f0"}, {"key": "xs", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f0"}, {"key": "tensors", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.logsumexp.large", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json logsumexp: large scores and a row of -inf)", "profile": "identity",
@@ -1269,7 +1269,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "ref": "$ga", "field": "array"}], "as": "$g"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$l1"}, {"key": "shape", "kind": "integers", "integers": [3]}], "as": "$f1"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$g"}, {"key": "shape", "kind": "integers", "integers": [6]}], "as": "$fg"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$f1"}, {"key": "xs", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.soft-cross-entropy", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json soft-cross-entropy)", "profile": "identity",
@@ -1288,7 +1288,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$lw"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f2"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$lh"}, {"key": "shape", "kind": "integers", "integers": [1]}], "as": "$f3"},
                {"method": "reshape", "values": [{"key": "x", "ref": "$g"}, {"key": "shape", "kind": "integers", "integers": [12]}], "as": "$fg"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$f1"}, {"key": "xs", "ref": "$f2"}, {"key": "xs", "ref": "$f3"}, {"key": "xs", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
+               {"method": "cat", "values": [{"key": "tensors", "ref":"$f1"}, {"key": "tensors", "ref": "$f2"}, {"key": "tensors", "ref": "$f3"}, {"key": "tensors", "ref": "$fg"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$all"},
                {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
     {"lane": "identity.composed.ctc-offset.grad", "old_case": "composed_cases.py:ops-composed-cases (composed-extra.json ctc-offset: the gradient)", "profile": "identity",

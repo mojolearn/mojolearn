@@ -558,7 +558,7 @@
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 4.0}], "as": "$four"},
        {"method": "less", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$four"}], "as": "$lt"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$lt"}], "as": "$cond"},
-       {"method": "concat", "values": [{"key": "xs", "ref": "$x"}, {"key": "xs", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$cc"},
+       {"method": "cat", "values": [{"key": "tensors", "ref": "$x"}, {"key": "tensors", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 0}], "as": "$cc"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$cc"}], "as": "$body"},
        {"on": "$body", "method": "while_loop", "tamper": true, "values": [{"key": "condition", "ref": "$cond"}, {"key": "max_iterations", "kind": "int", "integer": 5}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 1], "data": [1.0]}], "digest": true}
      ]},

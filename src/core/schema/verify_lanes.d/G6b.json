@@ -1729,7 +1729,7 @@
                {"method": "reshape", "values": [{"key": "x", "ref": "$e"}, {"key": "shape", "kind": "numbers", "tuple": [1, 4, 2]}], "as": "$er"},
                {"method": "expand", "values": [{"key": "x", "ref": "$er"}, {"key": "shape", "kind": "numbers", "tuple": [8, 4, 2]}], "as": "$ee"},
                {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [8, 4, 3]}], "as": "$x"},
-               {"method": "concat", "values": [{"key": "xs", "ref": "$x"}, {"key": "xs", "ref": "$ee"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$xc"},
+               {"method": "cat", "values": [{"key": "tensors", "ref": "$x"}, {"key": "tensors", "ref": "$ee"}, {"key": "axis", "kind": "int", "integer": 2}], "as": "$xc"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [15, 5]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$wih"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [15, 5]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$whh"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [1, 15]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$bih"},
