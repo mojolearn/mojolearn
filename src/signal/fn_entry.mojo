@@ -104,7 +104,7 @@ from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slo
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER, WIN_EXPONENTIAL,
-    WIN_BOXCAR,
+    WIN_BOXCAR, window_suffix, window_base_name,
 )
 from signal.design import (
     window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
@@ -467,7 +467,11 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
     given as None). Audit P3-F4: the lane split on commas, a form of its own; a TEXT LIST of ("kaiser", "8.6") is
     the one settled form."""
     var parts = text.split("\x1f")
-    var name = String(parts[0])
+    var given_name = String(parts[0])
+    # lane w671 (T6): SciPy 1.18's '_symmetric' / '_periodic' suffix fixes the symmetry and is stripped before the
+    # name is looked up (scipy/signal/windows/_windows.py get_window :2556-2561); once per call
+    var sym_force = window_suffix(given_name)
+    var name = window_base_name(given_name, sym_force)
     var code = window_code(name)
     if code == -1:
         raise Error("ValueError: Unknown window type.")
@@ -495,7 +499,7 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
             p0 = _window_param(t0, fname)
     if count >= 2:
         p1 = _window_param(String(parts[2]), fname)
-    return WinSpec(code, p0, p1, count, center_none)
+    return WinSpec(code, p0, p1, count, center_none, sym_force)
 
 
 def _window_param(text: String, fname: String) raises -> Float64:
@@ -782,7 +786,7 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nx = q[_Q_N]
     if nx < 1:
         raise Error("ValueError: mojolearn.signal.get_window: Nx must be a positive integer, got " + String(nx))
-    var sym = q[_Q_FFTBINS] == 0
+    var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
     var d = _design_program(DS_WINDOW, nx)
     _design_window_words(d, spec)
@@ -831,10 +835,14 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     else:
         raise Error("RuntimeError: mojolearn core: signal function entry: pass_zero code " + String(pz))
     var edges = firwin_edges(numtaps, cut, pass_zero)
-    window_check(spec, numtaps, True)
+    # SciPy's firwin takes get_window(window, numtaps, fftbins=False): symmetric unless the name says '_periodic'
+    # (lane w671; the design's word 21, 0 symmetric, so every existing program keeps its words)
+    var sym = spec.sym_for(True)
+    window_check(spec, numtaps, sym)
     var d = _design_program(DS_FIRWIN, numtaps)
     _design_window_words(d, spec)
     d.words[15] = Int64(1 if q[_Q_SCALE] != 0 else 0)
+    d.words[21] = Int64(0 if sym else 1)
     _design_input(d, edges^)
     d.words[2] = Int64(_out(a, 0, [numtaps]))
     _design_run(a, d)

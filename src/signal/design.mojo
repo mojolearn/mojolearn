@@ -72,8 +72,9 @@ def design_error(status: Int) raises:
 # ---------------------------------------------------------------- windows
 
 
-def window_check(spec: WinSpec, length: Int, sym: Bool) raises:
-    """scipy.signal.windows' refusals for `length` points."""
+def window_check(spec: WinSpec, length: Int, call_sym: Bool) raises:
+    """scipy.signal.windows' refusals for `length` points (the symmetry a name's suffix fixes, else `call_sym`)."""
+    var sym = spec.sym_for(call_sym)
     if length < 0:
         raise Error("ValueError: Window length M must be a non-negative integer")
     if length > 1 and spec.code == WIN_EXPONENTIAL and sym and spec.count >= 1 and not spec.center_none:
@@ -83,8 +84,11 @@ def window_check(spec: WinSpec, length: Int, sym: Bool) raises:
         dpss_nw_check(spec.p0, length)
 
 
-def window_values(spec: WinSpec, length: Int, sym: Bool) raises -> List[Float64]:
-    """scipy.signal.windows.<name>(length, *params, sym=sym): float64 words (the host column's units)."""
+def window_values(spec: WinSpec, length: Int, call_sym: Bool) raises -> List[Float64]:
+    """scipy.signal.windows.<name>(length, *params, sym=sym): float64 words (the host column's units). `sym` is the
+    symmetry a '_periodic' / '_symmetric' name fixes, else `call_sym` (lane w671: the spectral functions pass
+    False, SciPy's get_window(window, nperseg) default)."""
+    var sym = spec.sym_for(call_sym)
     window_check(spec, length, sym)
     var out = List[Float64](length=length, fill=Float64(0))
     if length > 0:
@@ -138,13 +142,15 @@ def firwin_edges(numtaps: Int, cut: List[Float64], pass_zero: Bool) raises -> Li
 
 
 def firwin_design(numtaps: Int, cut: List[Float64], var spec: WinSpec, pass_zero: Bool, scale: Bool) raises -> List[Float64]:
-    """scipy.signal.firwin (the host column's units): the band sums in band order times the symmetric window,
+    """scipy.signal.firwin (the host column's units): the band sums in band order times the symmetric window (the
+    periodic one for a '_periodic' name),
     scaled to unity gain at the first band's reference frequency when `scale`."""
     var edges = firwin_edges(numtaps, cut, pass_zero)
-    window_check(spec, numtaps, True)
+    var sym = spec.sym_for(True)  # SciPy's fftbins=False, unless the name says '_periodic' (lane w671)
+    window_check(spec, numtaps, sym)
     var h = List[Float64](length=numtaps, fill=Float64(0))
     design_firwin_host(numtaps, _dw_of(edges), len(edges), spec.code, dw(spec.p0), dw(spec.p1), spec.count,
-                       spec.center_none, scale, _dw_of(h))
+                       spec.center_none, scale, _dw_of(h), sym)
     _ = len(edges)
     return h^
 
