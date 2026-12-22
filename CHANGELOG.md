@@ -44,8 +44,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   column-major array above rank 2 given to a method as a dense column-major word (not described) is refused in
   words: it was read in the wrong element order.
 - A writable host DLPack tensor (a PyTorch CPU tensor) is filled in place (C++ `InOut::dlpack(tensor)`, Rust
-  `tensor.as_array_mut()`). A tensor its producer marked read-only (a JAX array) is refused in every language, and
-  Python refuses a tensor on a device there and as an optimizer's parameter: the call would have written a host copy.
+  `tensor.as_array_mut()`). A tensor its producer marked read-only (a JAX array), and one lent from a value a language
+  never changes in place (`dlpack_lend` of an R vector, a Lean value, a Rust shared slice), is refused in every language.
+- `mojolearn.nn.init`'s functions fill a contiguous float32 tensor on a CUDA or ROCm GPU where it lies, as PyTorch's do:
+  a PyTorch, CuPy or MAX tensor in Python (which returns the tensor itself), its DLPack tensor in every other language
+  (synchronize the producer's stream first). Every other function that writes an array, and an optimizer's parameters,
+  take host arrays and refuse a device tensor in words: the call would have written a host copy.
 
 ### Sequential(layer, layer, ...) in every language
 
