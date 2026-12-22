@@ -36,5 +36,13 @@
    "expect": {"values": [15.0], "atol": 0.0},
    "estimator": "SingleCellData", "construct": {}, "fit": false,
    "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "neighbors/params/n_neighbors"}], "arrays": [{"key": "data", "dtype": "I64", "shape": [], "data": [15]}]},
-             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "neighbors/params/n_neighbors"}], "digest": true}]}
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "neighbors/params/n_neighbors"}], "digest": true}]},
+
+  {"lane": "identity.single-cell-data.text-list", "profile": "identity",
+   "note": "Lane w669 (task L2 (A)): text set as LISTS OF STR (the array block's TEXT entry every language sends a list of str in; the container keeps its own copy): obs's index the list 'c0', 'c1', 'c2' (its kind read from the list: string-array), then obs['cell_type'] the codes [0, 1, 0] over the list of str categories 'B', 'T' set with copy=False (a list is copied all the same); get('obs', 'cell_type')'s data is the codes [0, 1, 0], its categories the TEXT 'B', 'T' in the digest (the same bytes on every column: the container copies them, no arithmetic). Fault arm formats/sabotage/scd_text_list_byte.patch (the copy of a list of str with its first byte changed: 'B' read back as 'C') breaks the digest.",
+   "expect": {"values": [0.0, 1.0, 0.0], "atol": 0.0},
+   "estimator": "SingleCellData", "construct": {}, "fit": false,
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": ""}], "arrays": [{"key": "data", "dtype": "TEXT", "shape": [3], "data": ["c0", "c1", "c2"]}]},
+             {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}, {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["B", "T"]}]},
+             {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "digest": true}]}
  ]}
