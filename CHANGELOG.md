@@ -81,7 +81,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   U(-1/sqrt(fan_in), 1/sqrt(fan_in)) (PyTorch's `reset_parameters`; was Glorot's sqrt(6 / (fan_in + fan_out))),
   `embedding` draws N(0, 1) (was Glorot's uniform), and `attention`'s projections U(-1/sqrt(fan_in), 1/sqrt(fan_in)).
   The draws are Mojolearn's seeded streams, the same on every device; PyTorch's generator gives other numbers from the
-  same distributions. Bits change for every Sequential, UNet and CNNClassifier fitted from its initial weights.
+  same distributions. Bits change for every Sequential and UNet model fitted from its initial weights.
 
 ### Single-cell front-ends
 
