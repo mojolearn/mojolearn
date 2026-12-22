@@ -37,7 +37,8 @@ The constants restate core/member_csr_input.mojo's (that module imports this one
 from std.sys.info import num_physical_cores
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.admitted_input import admitted_cast_f32
-from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
+from core.member_dtypes import MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U8, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_BOOL
 from core.host_parallel import host_parallelize
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.decomp_csr_impl import csr_rows_ascending
@@ -211,9 +212,8 @@ def _desc_read(address: Int, rows: Int, cols: Int, est: String, structure: Bool)
     if d.index_dtype != MEMBER_I32 and d.index_dtype != MEMBER_I64:
         raise Error("TypeError: mojolearn core: " + est + " X's indices are int32 or int64 (dtype "
             + String(d.index_dtype) + " given)")
-    if d.data != 0 and d.data_dtype != MEMBER_F32 and d.data_dtype != MEMBER_F64 and d.data_dtype != MEMBER_I32 and (
-            d.data_dtype != MEMBER_I64):
-        raise Error("TypeError: mojolearn core: " + est + " X's data are float32, float64, int32 or int64 (dtype "
+    if d.data != 0 and sparse_data_item(d.data_dtype) == 0:
+        raise Error("TypeError: mojolearn core: " + est + " X's data are numbers of " + SPARSE_DATA_WORDS + " (dtype "
             + String(d.data_dtype) + " given)")
     if structure and ((d.pointers == 0 and d.pointer_count() > 0) or (d.nnz > 0 and d.indices == 0)):
         raise Error("TypeError: mojolearn core C API: a sparse X names its pointers and indices arrays (NULL given)")
@@ -271,6 +271,45 @@ def _index_words(src: Int, dtype: Int, count: Int, shift: Int, mut held: List[In
     return Int(held.unsafe_ptr())
 
 
+@always_inline
+def sparse_data_item(dtype: Int) -> Int:
+    """The bytes of one stored value of a sparse X whose data are `dtype` (the one float32 cast's item), 0 for a dtype
+    a sparse X's data never are. Lane w675a: besides float32 / float64 / int32 / int64 the widths a .h5ad file holds
+    and read_h5ad serves as stored (formats/h5ad_read.mojo THE WIDTHS: before, the reader widened int8 / int16 /
+    uint16 to int32, float16 to float32 and read uint64 as int64, so such an X reached here in a taken word), and
+    numpy's other numbers. ONE rule for the CSR member admission (core/member_csr_input.mojo) and this module; once
+    per public call, the old words first."""
+    if dtype == MEMBER_F32 or dtype == MEMBER_I32:
+        return 4
+    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+        return 8
+    if dtype == MEMBER_F16 or dtype == MEMBER_I16 or dtype == MEMBER_U16:
+        return 2
+    if dtype == MEMBER_I8 or dtype == MEMBER_U8 or dtype == MEMBER_BOOL:
+        return 1
+    if dtype == MEMBER_U32:
+        return 4
+    if dtype == MEMBER_U64:
+        return 8
+    return 0
+
+
+@always_inline
+def sparse_data_kind(dtype: Int) -> Int:
+    """The float32 cast's kind (core/cast_in.mojo) for a sparse X's data of `dtype` (`sparse_data_item` > 0)."""
+    if dtype == MEMBER_F32 or dtype == MEMBER_F64 or dtype == MEMBER_F16:
+        return CAST_KIND_FLOAT
+    if dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == MEMBER_I16 or dtype == MEMBER_I8:
+        return CAST_KIND_SIGNED
+    if dtype == MEMBER_BOOL:
+        return CAST_KIND_BOOL
+    return CAST_KIND_UNSIGNED
+
+
+#: the refusal's list of the data dtypes `sparse_data_item` takes
+comptime SPARSE_DATA_WORDS = "float16, float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64 or bool"
+
+
 def _values_f32(d: SparseDesc, mut held: List[Float32]) raises -> Int:
     """The address of `d.nnz` float32 values: the caller's own (BORROWED) when float32; ones for the pattern form
     (data NULL: every stored value 1); else ONE cast by the Python door's float32 cast (`admitted_cast_f32`: its
@@ -281,8 +320,8 @@ def _values_f32(d: SparseDesc, mut held: List[Float32]) raises -> Int:
         return Int(held.unsafe_ptr())
     if d.data_dtype == MEMBER_F32:
         return d.data
-    var item = 4 if d.data_dtype == MEMBER_I32 else 8
-    var kind = CAST_KIND_FLOAT if d.data_dtype == MEMBER_F64 else CAST_KIND_SIGNED
+    var item = sparse_data_item(d.data_dtype)  # (lane w675a: the one rule; float64 / int32 / int64 as before)
+    var kind = sparse_data_kind(d.data_dtype)
     held = List[Float32](unsafe_uninit_length=max(nnz, 1))
     if nnz > 0:
         _ = admitted_cast_f32(d.data, item, item, nnz, 1, item, kind, _F32P(unsafe_from_address=Int(held.unsafe_ptr())))
@@ -660,16 +699,34 @@ def sparse_densify(d: SparseDesc, est: String, mut held: List[Float32]) raises -
     else:
         # densified in the data's own dtype (the Python door's), then the ordinary float32 cast with its float64
         # overflow refusal, row tasks across the host's cores
-        var item = 4 if d.data_dtype == MEMBER_I32 else 8
-        var kind = CAST_KIND_FLOAT if d.data_dtype == MEMBER_F64 else CAST_KIND_SIGNED
+        var item = sparse_data_item(d.data_dtype)  # (lane w675a: the one rule; float64 / int64 / int32 as before)
+        var kind = sparse_data_kind(d.data_dtype)
         var wide = List[UInt8](length=total * item, fill=0)
         var at = Int(wide.unsafe_ptr())
         if d.data_dtype == MEMBER_F64:
             _scatter_any[DType.float64](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
         elif d.data_dtype == MEMBER_I64:
             _scatter_any[DType.int64](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
-        else:
+        elif d.data_dtype == MEMBER_I32:
             _scatter_any[DType.int32](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        # lane w675a: the other widths sparse_data_item takes, each densified in its own dtype too (the dtype chosen
+        # once per call, after the old ones)
+        elif d.data_dtype == MEMBER_F16:
+            _scatter_any[DType.float16](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        elif d.data_dtype == MEMBER_I16:
+            _scatter_any[DType.int16](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        elif d.data_dtype == MEMBER_U16:
+            _scatter_any[DType.uint16](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        elif d.data_dtype == MEMBER_I8:
+            _scatter_any[DType.int8](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        elif d.data_dtype == MEMBER_U32:
+            _scatter_any[DType.uint32](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        elif d.data_dtype == MEMBER_U64:
+            _scatter_any[DType.uint64](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
+        else:
+            # uint8 and bool: one byte each (a bool entry repeated 256 times in one place would sum to 0 here, where
+            # numpy's bool sum stays True: such a matrix is not what a caller stores)
+            _scatter_any[DType.uint8](d.layout, ptr, minor, pos, d.data, n_major, cols, at)
         held = List[Float32](unsafe_uninit_length=total)
         _ = admitted_cast_f32(at, cols * item, item, rows, cols, item, kind,
                               _F32P(unsafe_from_address=Int(held.unsafe_ptr())))
