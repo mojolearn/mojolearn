@@ -260,8 +260,10 @@ from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
     CAPI_SIZE_FIT_OUTPUT, CAPI_VALUE_DATETIMES, CAPI_VALUE_CALLABLE, CAPI_VALUE_LENT, CAPI_DTYPE_NONE,
-    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS,
+    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS, CAPI_VALUE_TEXT_COLUMN,
 )
+# ABI 16 (lane w663, L2): a text column (offsets + bytes) admitted once; read in place or as its items
+from core.text_column import text_column_admit, text_column_items
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
 from core.member_schema_types import (
@@ -5879,6 +5881,40 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 bytes_value.integer = UNTYPED_BYTEARRAY_MARK if number_words[i] == 1.0 else UNTYPED_MARK
             values.append(bytes_value^)
             continue
+        if kind == CAPI_VALUE_TEXT_COLUMN:
+            # ABI 16 (lane w663, task L2; capi/mojolearn_core.h MOJOLEARN_VALUE_TEXT_COLUMN): a list of texts as ONE
+            # offsets + bytes block (integers[i] the count, texts[i] the bytes, tuples[i] the offsets, numbers[i] their
+            # width), admitted ONCE (core/text_column.mojo `text_column_admit`: one parallel pass) and kept as a VIEW of
+            # the caller's block (borrowed for the call). A function parameter the core reads as a column in place
+            # (`_reads_text_column`: name_positions' index / names, intersect_names' names) gets the view only: no text
+            # object per value. Every other parameter also gets the items and their chr(31) join, the TEXTS value it
+            # read before (text_column_items: the same Strings the TEXTS decode made, made once). One compare for every
+            # other kind
+            if integers == 0 or texts == 0 or tuples == 0 or numbers == 0:
+                return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN: integers (its count), texts (its "
+                    + "bytes), tuples (its offsets) and numbers (their width) must not be NULL")
+            var c_count = Int(integer_words[i])
+            var c_bytes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
+            var c_offsets = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+            var c_width = Int(number_words[i])
+            try:
+                text_column_admit(c_bytes, c_offsets, c_width, c_count, what + ": " + named[i])
+            except problem:
+                return _Named.refused_whole(String(problem))
+            var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+            column.column_bytes = c_bytes
+            column.column_offsets = c_offsets
+            column.column_width = c_width
+            column.column_count = c_count
+            if not _reads_text_column(function, named[i]):
+                if c_count > 16777216:
+                    return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
+                        + " values; a parameter that takes a list of str takes 0 .. 16777216 (as TEXTS)")
+                var items = List[String]()
+                column.text = text_column_items(c_bytes, c_offsets, c_width, c_count, items)
+                column.texts = items^
+            values.append(column^)
+            continue
         if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS or kind == CAPI_VALUE_DATETIMES:
             # ABI 10 (decision (c)): the two wire kinds, decoded into the core's own (CORE's contract): INTEGERS ->
             # NUMBERS (a vector) or ARRAY (numbers[i] columns) whose `exact` holds the int64 elements (naive Bayes
@@ -9362,6 +9398,24 @@ def _function_keeps_tree(function: Int, key: String) raises -> Bool:
     for j in range(len(plan[].params.params)):  # small-loop(the function's parameters, for a TREE value only)
         if plan[].params.params[j].name == key:
             return plan[].params.params[j].tree_structure
+    return False
+
+
+def _reads_text_column(function: Int, name: String) -> Bool:
+    """ABI 16 (lane w663, L2): whether function `function`'s parameter `name` is read as a TEXT COLUMN in place (its
+    layout lends it with offsets: core/function_call.mojo FunctionTextSpec.offsets_slot), so a column given to it stays
+    a view (no String per value). False for any other call (`function` -1: a construction, a method, set_params) and
+    for every other parameter. Once per column value per call: one acquire load of the built plan, then its few lent
+    texts."""
+    if function < 0:
+        return False
+    try:
+        var plan = function_plan_at(function)
+        for t in range(len(plan[].layout.texts)):  # small-loop(the function's lent texts: a few)
+            if plan[].layout.texts[t].offsets_slot >= 0 and plan[].layout.texts[t].param == name:
+                return True
+    except:
+        return False  # a plan the call cannot build is refused by the call itself, in its words
     return False
 
 

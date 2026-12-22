@@ -8506,7 +8506,10 @@ def manifest_estimators(estimators, internal=False):
                            "tree": 16,
                            # lane fix-py (MOJOLEARN_VALUE_OBJECT): an object that is no value the core reads, refused
                            # by the core at the parameter's stage (never by an adapter); 17 stays retired
-                           "object": 18},
+                           "object": 18,
+                           # ABI 16 (lane w663, task L2; MOJOLEARN_VALUE_TEXT_COLUMN): a list of texts as ONE offsets +
+                           # bytes block (Arrow's utf8 / large_utf8 layout), the form every adapter sends a list of str
+                           "text_column": 19},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor
