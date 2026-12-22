@@ -100,18 +100,14 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    needs torch: its consumer reads no method name). Lane w682b fixed the writable arrays in every language (merge
    note ~/mojolearn-evidence/w682/merge_note.md; the rule per language in src/capi/tests/stand_in/language_facts.json):
    Rust's `ArrayMut` (a shared slice where the core writes no longer compiles; `ArrayRef::inout` removed), R / MATLAB /
-   Lean fresh buffers with the values returned and no `out=`, Python's read-only refusal, the core's refusal of an
-   in-place array it would copy for its layout, and the default `a` judged (kaiming-uniform.default-a / .a-none, arm
-   w682b-init-kaiming-default-as-none); owed are its generators, compile and runs. TWO TASKS THAT START AT ONCE: (a)
-   WRITE BACK a layout-copied in-place array instead of refusing it (core/function_call.mojo `_strided_views` refuses
-   it since w682b: a Julia array of rank 3+ (conv weights), a strided NumPy view; the held C-order copy scattered back
-   through the descriptor's byte strides after the entry, beside `_Held.back`; then the refusal goes); decide-test: a
-   Julia (4, 3, 2, 2) `kaiming_uniform_!` writes the caller's array (an R / MATLAB rank-3+ tensor already goes C order).
-   (b) MOJO: `mojo_api/functions.mojo function_call(..., arrays: List[FunctionArray])` borrows the arrays read-only
-   while the core writes an in-place one through its address (the caller reads clip_grad_norm_'s clipped grads back
-   from the same FunctionArray): make the argument `mut` (every call site passes a `var` list; the rvalue
-   `List[FunctionArray]()` sites take a named local) or answer the written arrays as outputs; decide-test: the Mojo
-   forms test's clip_grad_norm_ reads the clipped values from a `mut` list.
+   Lean fresh buffers with the values returned and no `out=`, Python's read-only refusal, and the default `a` judged
+   (kaiming-uniform.default-a / .a-none, arm w682b-init-kaiming-default-as-none). Lane w682c did w682b's two tasks:
+   THE WRITE-BACK (core/admission_array.mojo `admission_write_back`, core/function_call.mojo, core/member_array_block.mojo:
+   an in-place array of any layout is written, a layout-copied one through a private C-order copy written back after
+   the call succeeds; R's aperm and MATLAB's permute deleted; verify lanes identity.nn-init.constant.column-major-rank3
+   and five more, arm w682c-write-back-last-slice-dropped, member cases member_cases_w682c.json) and the Mojo adapter's
+   writable form (function_call's `mut` list; WritableMatrix for a method's inout arrays). Owed for all of task I: the
+   generators, the compile and the runs (merge note ~/mojolearn-evidence/w682/merge_note.md).
 4. SciPy / NumPy tasks in order: T2 `bootstrap` / `permutation_test` to `stats` (running); T3 `linalg` follows SciPy
    (`qr`, `svd`, singular `solve` raises, empty and stacked input, `expm` size) with the bf16 consolidation (one
    rounding rule: nearest-even keeping subnormals); T1 `minimize` bounds on the one L-BFGS body, options, `linprog`
