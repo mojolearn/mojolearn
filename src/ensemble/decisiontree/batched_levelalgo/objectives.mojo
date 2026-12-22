@@ -256,6 +256,8 @@ from ensemble.decisiontree.batched_levelalgo.bins import (
 )
 from ensemble.decisiontree.batched_levelalgo.dataset import DatasetView
 from ensemble.decisiontree.batched_levelalgo.split import Split, count_left
+# lane w652: the constraint's one body (read only by the constrained methods `MonoChildValues` / `GainStridedMono`)
+from ensemble.monotonic_cst import mono_split_ok, mono_value
 
 
 # ----------------------------------------------- DEVIATION 405's two seams --
@@ -389,6 +391,12 @@ trait ObjectiveLike(Copyable & Deinitable):
     # False for every other objective, whose leaf kernel keeps the static call it made (a comptime branch: the same
     # instantiation, nothing tested at run time).
     comptime leaf_reads_self: Bool
+    # NOT theirs (lane w652, scikit-learn's `monotonic_cst`). True for the two single-output objectives below, whose
+    # `MonoChildValues` / `GainStridedMono` serve the constrained builder (`Builder[..., MONO=True]`); False for the
+    # multi-output and survival objectives (scikit-learn refuses the constraint with several outputs, and the survival
+    # forest takes no such parameter), whose two methods are never instantiated: `fit_forest_prepared` selects the
+    # constrained body only under `comptime if O.monotonic_ok`. A comptime fact of the type.
+    comptime monotonic_ok: Bool
 
     def __init__(
         out self,
@@ -506,6 +514,45 @@ trait ObjectiveLike(Copyable & Deinitable):
         the thread's index and the block width)."""
         ...
 
+    def MonoChildValues[
+        ho: MutOrigin,
+        aspace: AddressSpace, //,
+    ](
+        self,
+        hist: MutPointer[Self.BinT, ho, address_space=aspace],
+        i: Int32,
+        n_bins: Int32,
+    ) -> SIMD[DType.float32, 2]:
+        """NOT theirs (lane w652). The [left, right] values of the split at cumulative bin `i` of one column's
+        histogram (scikit-learn's `value_left` / `value_right` of `check_monotonicity`): the regression children's
+        mean labels, the classification children's class-0 probabilities, from the gains' own operands
+        (ensemble/monotonic_cst.mojo). Read only when `monotonic_ok`."""
+        ...
+
+    def GainStridedMono[
+        ho: MutOrigin,
+        aspace: AddressSpace,
+        qo: MutOrigin,
+        qs: AddressSpace, //,
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        squantiles: MutPointer[Scalar[Self.DataT], qo, address_space=qs],
+        col: Int32,
+        len: Int64,
+        n_bins: Int32,
+        first: Int32,
+        step: Int32,
+        cst: Int32,
+        lower: Float32,
+        upper: Float32,
+    ) -> Split[Self.DataT]:
+        """NOT theirs (lane w652). `GainStrided` on a column of constraint `cst` (+1 / -1) in a node of bounds
+        [`lower`, `upper`]: every candidate `GainStrided` admits, then rejected when its children break the
+        constraint or leave the bounds (scikit-learn's `_splitter.pyx:426-436` test, `mono_split_ok`). One more
+        compare chain per admitted candidate, in the constrained kernel only. Read only when `monotonic_ok`."""
+        ...
+
     @staticmethod
     def SetLeafVector[
         ho: MutOrigin,
@@ -568,6 +615,9 @@ struct ClassificationObjectiveFunction[
     comptime labels_are_planes = True
     # `ObjectiveLike.leaf_reads_self` (lane trees-multi2): the static leaf.
     comptime leaf_reads_self = False
+    # `ObjectiveLike.monotonic_ok` (lane w652): a binary classifier serves monotonic_cst (the member refuses more
+    # classes in scikit-learn's words before the fit)
+    comptime monotonic_ok = True
 
     # `objectives.cuh:27` -- `static constexpr bool weighted`, now read
     # off the bin instead of selecting it.
@@ -939,6 +989,71 @@ struct ClassificationObjectiveFunction[
             i += step
         return sp
 
+    @always_inline
+    def MonoChildValues[
+        ho: MutOrigin, aspace: AddressSpace, //
+    ](
+        self,
+        hist: MutPointer[Self.BinT, ho, address_space=aspace],
+        i: Int32,
+        n_bins: Int32,
+    ) -> SIMD[DType.float32, 2]:
+        """`ObjectiveLike.MonoChildValues` (lane w652): each child's class-0 weight over its weight, the operands
+        `GiniGain` reads (`WeightAt` in class order; the right child's class-0 weight the total's minus the left's),
+        divided as `SetLeafVector` divides (ensemble/monotonic_cst.mojo `mono_value`). The host column restates it
+        (ensemble/host/rf_oracle.mojo `_host_mono_values`)."""
+        var total_weight = self.WeightAt(hist, n_bins - 1, n_bins)
+        var left_weight = self.WeightAt(hist, i, n_bins)
+        var right_weight = total_weight - left_weight
+        var left_c0 = hist[unsafe_offset = Int(i)].Weight(self.scales)
+        var right_c0 = hist[unsafe_offset = Int(n_bins) - 1].Weight(self.scales) - left_c0
+        var value_left = mono_value(left_c0.cast[DType.float32](), left_weight.cast[DType.float32]())
+        var value_right = mono_value(right_c0.cast[DType.float32](), right_weight.cast[DType.float32]())
+        return SIMD[DType.float32, 2](value_left, value_right)
+
+    @always_inline
+    def GainStridedMono[
+        ho: MutOrigin, aspace: AddressSpace, qo: MutOrigin, qs: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        squantiles: MutPointer[Scalar[Self.dtype], qo, address_space=qs],
+        col: Int32,
+        len: Int64,
+        n_bins: Int32,
+        first: Int32,
+        step: Int32,
+        cst: Int32,
+        lower: Float32,
+        upper: Float32,
+    ) -> Split[Self.dtype]:
+        """`ObjectiveLike.GainStridedMono` (lane w652): `GainStrided`'s candidates, each admitted one then tested
+        against the constraint and the node's bounds (`mono_split_ok`). `GainStrided` above is not touched: the
+        unconstrained kernels keep their body."""
+        var sp = Split[Self.dtype]()
+        var i = first
+        while i < n_bins:
+            var nLeft = count_left(shist, i, n_bins, self.nclasses)
+            var nRight = len - nLeft
+            if nLeft >= Int64(Int(self.min_samples_leaf)) and nRight >= Int64(
+                Int(self.min_samples_leaf)
+            ):
+                var gain = self.GainPerSplit(
+                    shist, i, n_bins, len, nLeft, nRight
+                )
+                if gain > self.min_impurity_decrease:
+                    var values = self.MonoChildValues(shist, i, n_bins)
+                    if mono_split_ok(cst, lower, upper, values[0], values[1]):
+                        _ = sp.update_bin(
+                            squantiles[unsafe_offset = Int(i)],
+                            col,
+                            gain,
+                            nLeft,
+                            i,
+                        )
+            i += step
+        return sp
+
     @staticmethod
     @always_inline
     def SetLeafVector[
@@ -1004,6 +1119,8 @@ struct RegressionObjectiveFunction[
     comptime labels_are_planes = True
     # `ObjectiveLike.leaf_reads_self` (lane trees-multi2): the static leaf.
     comptime leaf_reads_self = False
+    # `ObjectiveLike.monotonic_ok` (lane w652): the one-target regressor serves monotonic_cst
+    comptime monotonic_ok = True
 
     # `objectives.cuh:205`
     comptime weighted = Self.BinT.weighted
@@ -1546,6 +1663,76 @@ struct RegressionObjectiveFunction[
                         nLeft,
                         i,
                     )
+            i += step
+        return sp
+
+    @always_inline
+    def MonoChildValues[
+        ho: MutOrigin, aspace: AddressSpace, //
+    ](
+        self,
+        hist: MutPointer[Self.BinT, ho, address_space=aspace],
+        i: Int32,
+        n_bins: Int32,
+    ) -> SIMD[DType.float32, 2]:
+        """`ObjectiveLike.MonoChildValues` (lane w652): each child's label sum over its weight, the operands
+        `MSEGain` reads (the right child's sum the parent's minus the left's, its weight likewise), divided as
+        `SetLeafVector` divides (ensemble/monotonic_cst.mojo `mono_value`). Every regression criterion's leaf is
+        the mean, so one body serves them all. The host column restates it (ensemble/host/rf_oracle.mojo
+        `_host_mono_values`)."""
+        var parent_weight = hist[unsafe_offset = Int(n_bins) - 1].Weight(self.scales)
+        var left_weight = hist[unsafe_offset = Int(i)].Weight(self.scales)
+        var right_weight = parent_weight - left_weight
+        var label_sum = _ftz_seam(
+            hist[unsafe_offset = Int(n_bins) - 1].LabelSum(self.scales).cast[Self.dtype]()
+        )
+        var left_label_sum = _ftz_seam(
+            hist[unsafe_offset = Int(i)].LabelSum(self.scales).cast[Self.dtype]()
+        )
+        var right_label_sum = _ftz_seam(label_sum - left_label_sum)
+        var value_left = mono_value(left_label_sum.cast[DType.float32](), left_weight.cast[DType.float32]())
+        var value_right = mono_value(right_label_sum.cast[DType.float32](), right_weight.cast[DType.float32]())
+        return SIMD[DType.float32, 2](value_left, value_right)
+
+    @always_inline
+    def GainStridedMono[
+        ho: MutOrigin, aspace: AddressSpace, qo: MutOrigin, qs: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        squantiles: MutPointer[Scalar[Self.dtype], qo, address_space=qs],
+        col: Int32,
+        len: Int64,
+        n_bins: Int32,
+        first: Int32,
+        step: Int32,
+        cst: Int32,
+        lower: Float32,
+        upper: Float32,
+    ) -> Split[Self.dtype]:
+        """`ObjectiveLike.GainStridedMono` (lane w652): `GainStrided`'s candidates (one regression plane), each
+        admitted one then tested against the constraint and the node's bounds (`mono_split_ok`)."""
+        var sp = Split[Self.dtype]()
+        var i = first
+        while i < n_bins:
+            var nLeft = count_left(shist, i, n_bins, Int32(1))
+            var nRight = len - nLeft
+            if nLeft >= Int64(Int(self.min_samples_leaf)) and nRight >= Int64(
+                Int(self.min_samples_leaf)
+            ):
+                var gain = self.GainPerSplit(
+                    shist, i, n_bins, len, nLeft, nRight
+                )
+                if gain > self.min_impurity_decrease:
+                    var values = self.MonoChildValues(shist, i, n_bins)
+                    if mono_split_ok(cst, lower, upper, values[0], values[1]):
+                        _ = sp.update_bin(
+                            squantiles[unsafe_offset = Int(i)],
+                            col,
+                            gain,
+                            nLeft,
+                            i,
+                        )
             i += step
         return sp
 
