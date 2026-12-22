@@ -2070,16 +2070,11 @@ def _xl_states_lean(plans):
     def text(s):
         return "(Arg.given (.text %s))" % lean_string(s)
 
+    # (audit w651a: the answers read with the runtime's own readers, Mojolearn.Value.field? (a field of several
+    # outputs' `.fields`) and Value.items? (a list's or tuple's items); deleted: the runner's fieldOf / firstItem, a
+    # second copy of them)
     defs, calls = ["/-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a "
-                   "method on it -/",
-                   "def fieldOf (v : Value) (name : String) : Value :=",
-                   "  match v with",
-                   "  | .fields fs => (match fs.find? (·.1 == name) with | Option.some (_, x) => x | Option.none => v)",
-                   "  | x => x", "",
-                   "/-- the first item of a list or tuple (a per-output list's one output), else the value -/",
-                   "def firstItem (v : Value) : Value :=",
-                   "  match v with",
-                   "  | .list xs => xs[0]?.getD v", "  | .tuple xs => xs[0]?.getD v", "  | x => x", ""], []
+                   "method on it -/"], []
     for k, c in enumerate(states):
         if c["form"] == "h5ad":
             m = offered.get("SingleCellData") or {}
@@ -2104,8 +2099,11 @@ def _xl_states_lean(plans):
                      "    IO.FS.removeDirAll dir"]
             for slot, key, _dtype, _rows, _cols, _data, part in parts:
                 defs += ["    try",
-                         "      digestOf %s %s (fieldOf (← Mojolearn.SingleCellData.%s back (slot := %s) (key := %s)) %s)"
-                         % (name, lean_string(part), m["get"], text(slot), text(key), lean_string(c["get_output"])),
+                         # (get's several outputs are one Value.fields: its data field by name)
+                         "      let got ← Mojolearn.SingleCellData.%s back (slot := %s) (key := %s)" % (
+                             m["get"], text(slot), text(key)),
+                         "      digestOf %s %s ((Value.field? got %s).getD Value.none)" % (
+                             name, lean_string(part), lean_string(c["get_output"])),
                          "    catch e => refusedLine %s %s (toString e)" % (name, lean_string(part))]
             defs += ["  catch e =>", "    try IO.FS.removeDirAll dir catch _ => pure ()",
                      "    for part in parts do", "      refusedLine %s part (toString e)" % name, ""]
@@ -2126,8 +2124,10 @@ def _xl_states_lean(plans):
                      "    for _ in [0:%d] do" % count,
                      "      b := (((b.push %d).push %d).push %d).push %d" % tuple(b),
                      "    let x := NDArray.ofBytes b %s #[%s]" % (LEAN_DTYPE["F32"][0], ", ".join(str(s) for s in c["shape"])),
-                     "    digestOf %s %s (firstItem (fieldOf (← Mojolearn.ImportedProgram.%s p #[(%s, x)]) %s))" % (
-                         name, part, m["run"], lean_string(c["input"]), lean_string(c["list"])),
+                     # (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
+                     # itself): its first item is the model's one output)
+                     "    let answer ← Mojolearn.ImportedProgram.%s p #[(%s, x)]" % (m["run"], lean_string(c["input"])),
+                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" % (name, part),
                      "  catch e => refusedLine %s %s (toString e)" % (name, part), ""]
         calls.append("  stateCase%d ran" % k)
     return defs, calls
