@@ -182,7 +182,11 @@ JULIA_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: rule asks for an admit method); its fit by `julia_method_reason`
 JULIA_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 #: the buffer runtime's rule (plan.buffer_method_reason) as Julia's: the inputs it passes, its name in the words
-JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia"}
+#: audit w660a (method parity; was LEFT "an output of dtype C64 has no Julia array form here": RealSHT.__call__,
+#: RealVectorSHT.__call__): the rows dtypes the runtime writes, BUFFER_ROW_DTYPES and C64, which `_apply`'s presented
+#: form already allocates as the core presents it (src/runtime.jl `_formed_call` -> `_form_x_array` / `_form_array`
+#: with `_io_type(_DTYPE_C64)` = ComplexF32, one buffer, the core writing it); no runtime change, no other method's form
+JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia", "row_dtypes": plan.BUFFER_ROW_DTYPES + ("C64",)}
 #: (adapters4, difference 4: a fit's keyword arrays' dtypes are the plan's, plan.KEYWORD_ARRAY_DTYPES: every core real
 #: taken as given, the core casts once; the same block in MATLAB)
 #: (the value forms of the keyword inputs are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7)

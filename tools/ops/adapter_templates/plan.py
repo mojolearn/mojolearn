@@ -1840,7 +1840,8 @@ def buffer_method_reason(mp, rules):
     if form == "rows" and mp["route"] == "core":
         if mp["output_columns"] is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % mp["output_shape"]
-        if mp["output_dtype"] not in BUFFER_ROW_DTYPES:
+        # (audit w660a: the runtime's own rows dtypes when its rules name them, `rules["row_dtypes"]`: Julia's C64)
+        if mp["output_dtype"] not in rules.get("row_dtypes", BUFFER_ROW_DTYPES):
             return "an output of dtype %s has no %s array form here" % (mp["output_dtype"], language)
     if form not in ("self", "rows", "scalar", "result"):
         return "an output of form %s has no %s form" % (form, language)
