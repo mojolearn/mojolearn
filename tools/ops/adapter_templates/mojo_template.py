@@ -2102,7 +2102,12 @@ def mojo_offered(plans):
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         keep = []
         for m in e["offered_methods"]:
-            if m["call_form"] == "admit":
+            # (lane w620c, a parity defect: a method of an ARRAY BLOCK and no X that the manifest does not mark "call":
+            # "admit", the NN blocks' load_state_dict, was LEFT "a method without X"; the C entry reads a method's
+            # array block whatever its call word, capi/mojolearn_core.h "mojolearn_member_call_named's ARRAY BLOCK
+            # ... (a) by a method whose manifest entry lists arrays", so it is the admit form: Member.call_admit)
+            block_only = bool(m.get("arrays")) and not any(i["name"] == "X" for i in m["inputs"])
+            if m["call_form"] == "admit" or block_only:
                 # lane wire-gen (C59): Member.call_admit (admit_method_text)
                 why = admit_reason(m)
                 if why:
@@ -2156,7 +2161,11 @@ def mojo_offered(plans):
             # lane wire-gen2 (nn3 construct_with): the static `with_arrays` makes the state by name and hands the
             # arrays to that method (construct_with_text); LEFT only when the method has no admit form here
             target = next((x for x in e.get("methods") or [] if x.get("name") == e["construct_with"]), None)
-            if target is None or target.get("call") != "admit":
+            # (lane w620c, a parity defect: Mamba1Block / Mamba2Block / Mamba3Block / TransformerBlock were LEFT whole
+            # because their load_state_dict is not marked "call": "admit"; the core's construction steps deliver the
+            # block to the method in the one Member.with_block call whatever its call word, so a target with an
+            # array block is all `with_arrays` needs: its `arrays_named` the only word it reads)
+            if target is None or (target.get("call") != "admit" and not target.get("arrays")):
                 left.append((e["name"], None, "its construction hands a dict of arrays to %s (construct_with), which "
                              "has no admit form here: make the state by name, then call that method" %
                              e["construct_with"]))
