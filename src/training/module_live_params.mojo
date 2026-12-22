@@ -62,6 +62,10 @@ from sequence.module_params_words import (
     LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,
     LIVE_WORDS, LIVE_A_PARAMS, LIVE_A_COUNT, LIVE_A_KEY, LIVE_A_TENSORS, LIVE_ANSWERS, LIVE_SHAPE_HEAD,
 )
+from sequence.module_params_words import LIVE_BLOCK_WORDS  # lane w703a: each tensor's PyTorch layout
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from training.optimizer_native_api import OptimizerAccumulateCall  # lane w703a: kept across accumulated steps
 from sequence.module_params_words import (  # lane w605: the step in the model's own library
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_OP_SETTLE, LIVE_W_REQUEST, LIVE_W_REQUEST_COUNT, LIVE_W_FLOATS,
     LIVE_W_FLOATS_COUNT, LIVE_A_OWNER, LIVE_A_TOKEN, LS_PHASE, LS_KEY, LS_FORM, LS_MODELS, LS_N, LS_PACKED, LS_GRAD,
@@ -93,6 +97,10 @@ struct ModuleLive(Movable, Defaultable):
     var t_rank: List[Int64]
     var t_shape: List[Int]        # tensor k's extents' address in `dims`
     var dims: List[Int64]         # every tensor's extents, in order (never resized after the layout)
+    # lane w703a: tensor k's layout blocks are `blocks` words [block_at[k], block_at[k + 1]), LIVE_BLOCK_WORDS a block (none:
+    # PyTorch lays it out as stored); read by a state_dict and a load, never by a step
+    var block_at: List[Int]
+    var blocks: List[Int]
     var shapes: List[Int]         # the layout call's shape words
     var words: List[Float64]      # the protocol's words (kept)
     var answer: List[Int64]       # the answer words (kept)
@@ -130,6 +138,7 @@ struct ModuleLive(Movable, Defaultable):
     var g_pw2: List[Float32]
     var g_mu: List[Float32]
     var acc: List[List[Float32]]  # step_accumulated's accumulated gradient, one vector a model (kept)
+    var acc_call: List[OptimizerAccumulateCall]  # its table request (one, made at the first, refilled in place)
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
     var n_tensors: Int
     var n_states: Int
@@ -149,6 +158,8 @@ struct ModuleLive(Movable, Defaultable):
         self.t_rank = List[Int64]()
         self.t_shape = List[Int]()
         self.dims = List[Int64]()
+        self.block_at = List[Int]()
+        self.blocks = List[Int]()
         self.shapes = List[Int]()
         self.words = List[Float64](length=LIVE_WORDS, fill=0.0)
         self.answer = List[Int64](length=LIVE_ANSWERS, fill=Int64(0))
@@ -180,6 +191,7 @@ struct ModuleLive(Movable, Defaultable):
         self.g_pw2 = List[Float32]()
         self.g_mu = List[Float32]()
         self.acc = List[List[Float32]]()
+        self.acc_call = List[OptimizerAccumulateCall]()
         self.n_ranges = 0
         self.n_tensors = 0
         self.n_states = 0
@@ -267,6 +279,9 @@ def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
     var first_of = List[Int](capacity=M + 1)
     var ranks = List[Int64]()
     var dims = List[Int64]()
+    var block_at = List[Int]()
+    var blocks = List[Int]()
+    block_at.append(0)
     var n_params = List[Int](capacity=M)
     var keys = List[Int64](capacity=M)
     for m in range(M):  # driver-loop: over the optimizer's models (bind, once)
@@ -292,7 +307,12 @@ def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
             ranks.append(Int64(rank))
             for k in range(rank):  # small-loop(a tensor's rank)
                 dims.append(Int64(live.shapes[base + LIVE_SHAPE_HEAD + k]))
+            var words = LIVE_BLOCK_WORDS * live.shapes[base + 2]
             base += LIVE_SHAPE_HEAD + rank
+            for k in range(words):  # small-loop(a tensor's layout blocks: at most two)
+                blocks.append(live.shapes[base + k])
+            block_at.append(len(blocks))
+            base += words
     first_of.append(len(offsets))
     var total = len(offsets)
     live.model_of = model_of^
@@ -300,6 +320,8 @@ def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
     live.first_of = first_of^
     live.t_rank = ranks^
     live.dims = dims^
+    live.block_at = block_at^
+    live.blocks = blocks^
     live.n_params = n_params^
     live.keys_at_bind = keys^
     live.params_at = List[Int](length=M, fill=0)
@@ -319,6 +341,60 @@ def module_live_ready(mut live: ModuleLive, owner: String) raises -> Bool:
     live.count = total
     _live_packing(live)
     return True
+
+
+# ---- lane w703a: a tensor's state buffer in PyTorch's layout (state_dict, load_state_dict), by the layer's kind
+
+
+def module_live_relaid(live: ModuleLive, j: Int) -> Bool:
+    """Whether PyTorch lays tensor j out otherwise than the model stores it (its layout blocks)."""
+    return live.block_at[j + 1] > live.block_at[j]
+
+
+def module_live_torch_dims(live: ModuleLive, j: Int) -> List[Int]:
+    """Tensor j's extents as PyTorch has them: a relaid tensor's (the blocks' rows, the columns), else the stored ones.
+    Once per tensor per state_dict or load."""
+    var out = List[Int]()
+    if not module_live_relaid(live, j):
+        var at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=live.t_shape[j])
+        for k in range(Int(live.t_rank[j])):  # small-loop(a tensor's rank)
+            out.append(Int(at[k]))
+        return out^
+    var rows = 0
+    for b in range(live.block_at[j], live.block_at[j + 1], LIVE_BLOCK_WORDS):  # small-loop(at most two blocks)
+        rows += live.blocks[b + 1]
+    out.append(rows)
+    out.append(live.sizes[j] // max(rows, 1))
+    return out^
+
+
+def module_live_relay(live: ModuleLive, j: Int, stored: Int, torch: Int, to_torch: Bool):
+    """Relaid tensor j's float32 words between the model's layout at `stored` and PyTorch's at `torch` (`to_torch`: read
+    from `stored`; else from `torch`): row o of a block of R rows holds words o, o + R, o + 2 R, ... of its stored
+    (in, R) matrix. Words moved, never rounded. Once per buffer per state_dict or load; the rows on every core."""
+    var cols = 0
+    var rows = 0
+    for b in range(live.block_at[j], live.block_at[j + 1], LIVE_BLOCK_WORDS):  # small-loop(at most two blocks)
+        rows += live.blocks[b + 1]
+    if rows > 0:
+        cols = live.sizes[j] // rows
+    for b in range(live.block_at[j], live.block_at[j + 1], LIVE_BLOCK_WORDS):  # small-loop(at most two blocks)
+        var count = live.blocks[b + 1]
+        var s = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=stored + 4 * live.blocks[b + 2])
+        var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=torch + 4 * live.blocks[b] * cols)
+        var tasks = host_predict_task_count_work(count, count * cols)
+        var chunk = host_predict_chunk(count, tasks)
+
+        def rows_of(c: Int) {imm s, imm t, imm chunk, imm count, imm cols, imm to_torch}:
+            for o in range(c * chunk, min((c + 1) * chunk, count)):  # PACK: a block's rows (this task's)
+                if to_torch:
+                    for i in range(cols):  # PACK: one row
+                        t[o * cols + i] = s[i * count + o]
+                else:
+                    for i in range(cols):  # PACK: one row
+                        s[i * count + o] = t[o * cols + i]
+
+        host_parallelize(rows_of, tasks)
 
 
 def _live_packing(mut live: ModuleLive):

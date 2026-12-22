@@ -17,7 +17,12 @@ words (LIVE_W_*); every answer is written into the caller's Int64 words at LIVE_
                   (params_, float32, the order and layouts the compiled fit steps), [LIVE_A_COUNT] its float count,
                   [LIVE_A_KEY] the layout key, [LIVE_A_TENSORS] the tensor count, or -(the words needed) when the
                   shape buffer at LIVE_W_SHAPES (LIVE_W_CAPACITY Int words) is too small; the shape buffer then holds
-                  per tensor [offset in params_, rank, dims...] in the model's own (native) layout, state_dict order.
+                  per tensor [offset in params_, rank, layout blocks B, dims..., B x LIVE_BLOCK_WORDS] in the model's own
+                  (stored) layout, state_dict order. THE LAYOUT WORD (lane w703a): B 0, PyTorch lays the tensor out as it
+                  is stored; else PyTorch's is a matrix of the blocks' rows, each block [its first PyTorch row, its rows
+                  R, its first word from the tensor's], the transpose of a stored (in, R) matrix (a linear layer's
+                  weight one block; an attention's in_proj_weight one or two). Known from the layer's kind
+                  (autograd/weight_import.mojo), never from the shape: a square weight says so like any other.
   LIVE_OP_VIEW    once per optimizer step: answer [LIVE_A_PARAMS], [LIVE_A_COUNT], [LIVE_A_KEY] only (nothing is
                   copied; the storage may have moved since the last step: a fit, a load_state_dict).
   LIVE_OP_DONE    after a step wrote the storage: the model's resident weight token renewed (its next predict reads
@@ -80,8 +85,9 @@ comptime LIVE_A_FOUND = 6     # STEP (a device unscale): 1 when a gradient word 
 comptime LIVE_A_NORM = 7      # STEP with the clip: the total norm's float32 bits
 comptime LIVE_A_COEF = 8      # STEP with the clip: the clip coefficient's float32 bits
 comptime LIVE_ANSWERS = 9
-#: a tensor's shape record: [offset, rank] then its rank dims
-comptime LIVE_SHAPE_HEAD = 2
+#: a tensor's shape record: [offset, rank, layout blocks], its rank dims, then the blocks (THE LAYOUT WORD above)
+comptime LIVE_SHAPE_HEAD = 3
+comptime LIVE_BLOCK_WORDS = 3  # a layout block: [first PyTorch row, rows, first stored word from the tensor's]
 
 # ---------------------------------------------------------------- lane w605: THE STEP REQUEST (Int64 words)
 #: LS_PHASE values

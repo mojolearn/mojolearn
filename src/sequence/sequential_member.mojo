@@ -219,6 +219,8 @@ from sequence.module_params_words import (
 # lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
 # autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
+from autograd.weight_import import wi_torch_blocks  # lane w703a: an optimizer's tensors in PyTorch's layout
+from sequence.module_params_words import LIVE_BLOCK_WORDS
 # lane w677 (S6): state_dict's PyTorch names, order and shapes (the plan, `_key_plan`)
 from autograd.weight_import import WI_LAYOUT_TORCH, WI_MAX_SLOTS, wi_shape_str
 from core.result_array import RESULT_DTYPE_TEXT
@@ -2856,8 +2858,8 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     method that is not a step). The optimizer's own call holds this state's lock for the whole step (the C root's
     `_call_locks`: an optimizer's calls lock the states it holds), so params_ does not move between the VIEW, the step
     that writes it in place and the DONE.
-      LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank and dims in
-             the model's own layout (`_expected(..., WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's
+      LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank, dims and
+             PyTorch layout blocks (`wi_torch_blocks`), the dims in the model's own layout (`_expected(..., WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's
              Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
       VIEW   (per step): params_' address and length and the layout key. NOTHING IS COPIED: the step writes params_
              in place, exactly the storage `fit`, `train_step` and `apply_gradients` update.
@@ -2942,12 +2944,19 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         if _is_buffer(entry) or (entry.part != _PART_WHOLE and entry.part != 0):
             continue
         var dims = _expected(spec, entry.layer, entry.slot, WI_LAYOUT_NATIVE)
-        if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
+        # lane w703a: how PyTorch lays the tensor out (THE LAYOUT WORD of sequence/module_params_words.mojo), from the
+        # layer's kind: the optimizer's state_dict answers and takes its buffers so, a square weight like any other
+        var blocks = wi_torch_blocks(spec, entry.layer, entry.slot)
+        var words = LIVE_SHAPE_HEAD + len(dims) + len(blocks)
+        if needed + words <= capacity:
             sh[needed] = _slot_offset(spec, entry.layer, entry.slot)
             sh[needed + 1] = len(dims)
+            sh[needed + 2] = len(blocks) // LIVE_BLOCK_WORDS
             for k in range(len(dims)):  # small-loop(the tensor's rank)
                 sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
-        needed += LIVE_SHAPE_HEAD + len(dims)
+            for k in range(len(blocks)):  # small-loop(at most two layout blocks)
+                sh[needed + LIVE_SHAPE_HEAD + len(dims) + k] = blocks[k]
+        needed += words
         tensors += 1
     answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
 
