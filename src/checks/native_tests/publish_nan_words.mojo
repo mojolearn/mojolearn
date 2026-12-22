@@ -66,7 +66,7 @@ from core.member_host_door import member_publish_view
 from core.member_host_door import member_publish_dst_block  # case 17 (lane w451a-audit)
 from max.gpu.host import DeviceContext  # the GPU column's device output words (lane w451a-audit)
 from checks.native_tests.kit import upload
-from autograd.program_device_execution import device_nan_words
+from core.device_nan_words import device_nan_words
 from core.native_archive_write import NativeArchiveMember
 from core.fitted_digest import fitted_digest_hex
 from core.segmented_sort import float_to_sortable
@@ -407,9 +407,9 @@ def _dst_block_case() raises:
 
 
 def test_device_output_words() raises:
-    """GPU column (lane w451a-audit): autograd/program_device_execution.mojo `device_nan_words`, the pass a Program's
-    run applies to a float32 output in the CALLER'S device array, over planted words in device memory; read back, every
-    NaN is the one word and nothing else moved. The planted fault: the words as uploaded (no launch)."""
+    """GPU column (lane w451a-audit): core/device_nan_words.mojo `device_nan_words`, the pass a Program's
+    run (and nn.init into a caller's device tensor) applies to a float32 output in the CALLER'S device array, over
+    planted words in device memory; read back, every NaN is the one word and nothing else moved. The planted fault: the words as uploaded (no launch)."""
     var ctx = DeviceContext()
     var raw = _fill(_K32, 1000)  # four blocks of 256 threads, the last ragged
     var words = List[UInt32](length=1000, fill=0)

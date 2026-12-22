@@ -26,6 +26,12 @@ as the RESULT field "result" (torch returns the tensor). That one copy per call 
 and Lean hold values, not writable buffers (copy on modify), so the returned array is the only answer those languages
 see, and verify digests it (the function verify runner digests the RESULT, not the caller's arrays).
 
+A DEVICE TENSOR (lane w701a; torch.nn.init on a CUDA tensor). int 14 the tensor's dtype word: with the device bit
+(core/function_call.mojo `_device_views`: a contiguous float32 tensor on this library's device 0) address 0 is device
+memory. The kernels run as for a host tensor, their words are copied device to device into the tensor (`_land`, or the
+draw's own launch, `_draw`), and the RESULT's field is the one download of the call (a host tensor's call makes the same
+one). The values are the host tensor's, bit for bit. The CPU library never sees one (the core refuses it).
+
 THE STREAM. A draw consumes the next stream of the Generator given as `generator` (`generator_take_streams`: as one of
 its own uniform / normal calls would; sparse_ two, its values and its zero rows), from element 0. generator=None is
 torch's global generator: new draws each call, the seed of the splitter group of core/seed_none.mojo (eight bytes of OS
@@ -52,12 +58,15 @@ the CPU column, one kernel on a GPU column). sparse_'s zero rows are each elemen
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_ndtr, identical_ndtri, pinned_mul_f64
+from core.device_nan_words import device_nan_words
 from core.entry_table import EntryRef
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult, fn_array
 from core.host_column import host_launch, launch_count
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_text import schema_float_repr
+from core.nan_canon import NAN_CANON_ON
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.philox_neural import (
     neural_rng_admit, neural_rng_kernel, neural_uniform_at, neural_normal_at, neural_unit_at, NRNG_TPB, NRNG_UNIFORM,
@@ -101,6 +110,10 @@ comptime _Q_MODE = 10
 comptime _Q_NONLINEARITY = 11
 comptime _Q_GROUPS = 12
 comptime _Q_PARAM_GIVEN = 13
+comptime _Q_DTYPE = 14
+#: capi MOJOLEARN_LAYOUT_DEVICE in the tensor's dtype word (core/function_call.mojo `_FUNCTION_LAYOUT_DEVICE`, restated:
+#: this entry imports no call layer): address 0 is device memory
+comptime _LAYOUT_DEVICE = 16384
 
 # ---- the host pattern fills (`_pattern_cell`)
 comptime _FILL_CONSTANT = 0
@@ -143,6 +156,22 @@ struct NnInitStream(Copyable, Movable):
         return Int((self.seed >> 32) & UInt64(0xFFFFFFFF))
 
 
+struct NnInitTarget(ImplicitlyCopyable, Movable):
+    """Where one nn.init call's values go: `host` the n float32 host words, and `device` the address of the caller's
+    tensor in device memory (0: a host tensor, whose words `host` is; module note, A DEVICE TENSOR)."""
+    var host: Int
+    var device: Int
+
+    @implicit
+    def __init__(out self, host: Int):
+        self.host = host
+        self.device = 0
+
+    def __init__(out self, host: Int, device: Int):
+        self.host = host
+        self.device = device
+
+
 def _count(dims: List[Int]) -> Int:
     var n = 1
     for k in range(len(dims)):  # small-loop(the tensor's axes: at most 8)
@@ -154,12 +183,54 @@ def _blocks(n: Int) -> Int:
     return (n + NRNG_TPB - 1) // NRNG_TPB
 
 
-def _draw(prim: EntryRef, dst: Int, n: Int, kind: Int, a: Float64, b: Float64, rng: NnInitStream) raises:
+def _land(ctx: DeviceContext, mut dev: DeviceBuffer[DType.float32], dst: NnInitTarget, n: Int) raises:
+    """The n words a GPU column's kernels left in `dev` handed over, once per call: into the caller's DEVICE tensor when
+    one is given (module note, A DEVICE TENSOR: one device-to-device copy after the publishing pass, NaN words only, in
+    `identical`), and into the host words; one synchronize at the end. The caller names `dev` after this call."""
+    if dst.device != 0:
+        comptime if NAN_CANON_ON:
+            device_nan_words(ctx, Int(dev.unsafe_ptr()), n)
+        var theirs = DeviceBuffer[DType.float32](
+            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst.device), n, owning=False)
+        ctx.enqueue_copy(dst_buf=theirs, src_buf=dev)
+        _ = theirs^  # a view: the memory is the caller's, alive until this call returns
+    ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst.host), src_buf=dev)
+    ctx.synchronize()
+
+
+def _draw_launch(ctx: DeviceContext, mut dev: DeviceBuffer[DType.float32], mut unread: DeviceBuffer[DType.float32],
+                 n: Int, kind: Int, a: Float32, b: Float32, rng: NnInitStream) raises:
+    """The Generator's draw itself (core/philox_neural.mojo `neural_rng_kernel`, the kernel the column's primitive
+    launches for Generator.uniform / normal) into `dev` on `ctx`, from element 0 of stream rng.first, so the step after
+    it reads the draw on the device. `unread`: the kernel's dropout input, which these kinds do not read."""
+    ctx.enqueue_function[neural_rng_kernel](
+        dev.unsafe_ptr(), unread.unsafe_ptr(), Int32(n), Int32(0), UInt32(rng.seed_low()).cast[DType.int32](),
+        UInt32(rng.seed_high()).cast[DType.int32](), UInt32(rng.first).cast[DType.int32](), Int32(kind), a, b,
+        grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
+    )
+
+
+def _draw(prim: EntryRef, dst: NnInitTarget, n: Int, kind: Int, a: Float64, b: Float64, rng: NnInitStream) raises:
     """One draw of the Generator's RUN (`generator_draw_run`, the request Generator.uniform / normal builds) into the n
-    float32 words at `dst`, from element 0 of stream rng.first."""
+    float32 words at `dst.host`, from element 0 of stream rng.first; for a caller's device tensor the same kernel on this
+    module's context (`_draw_launch`), its words landed there too."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if dst.device != 0:
+            generator_index_check(0, n)
+            _ = neural_rng_admit(n, 0, rng.seed_low(), rng.seed_high(), rng.first,
+                                 NRNG_UNIFORM if kind == GENERATOR_UNIFORM else NRNG_NORMAL, Float32(a), Float32(b))
+            var ctx = sequence_ctx()
+            var dev = ctx.enqueue_create_buffer[DType.float32](n)
+            var unread = ctx.enqueue_create_buffer[DType.float32](1)
+            _draw_launch(ctx, dev, unread, n, NRNG_UNIFORM if kind == GENERATOR_UNIFORM else NRNG_NORMAL, Float32(a),
+                         Float32(b), rng)
+            _land(ctx, dev, dst, n)
+            _ = dev^  # named after the launch and the copies that read them (AGENTS.md part 6)
+            _ = unread^
+            return
     var scratch = List[Float32](length=1, fill=Float32(0))
-    var request = GeneratorDrawRequest(prim, dst, Int(scratch.unsafe_ptr()), n, 0, rng.seed_low(), rng.seed_high(),
-                                       rng.first, kind, a, b)
+    var request = GeneratorDrawRequest(prim, dst.host, Int(scratch.unsafe_ptr()), n, 0, rng.seed_low(),
+                                       rng.seed_high(), rng.first, kind, a, b)
     _ = generator_draw_run(request)
     _ = len(scratch)  # read through its address above
 
@@ -167,7 +238,8 @@ def _draw(prim: EntryRef, dst: Int, n: Int, kind: Int, a: Float64, b: Float64, r
 # ---------------------------------------------------------------- uniform_, normal_
 
 
-def nn_init_uniform(prim: EntryRef, dst: Int, n: Int, low: Float64, high: Float64, mut rng: NnInitStream) raises:
+def nn_init_uniform(prim: EntryRef, dst: NnInitTarget, n: Int, low: Float64, high: Float64,
+                    mut rng: NnInitStream) raises:
     """uniform_(tensor, a=0.0, b=1.0, generator=None): U(a, b), torch's range refusal first."""
     if not (low <= high):
         raise Error("RuntimeError: uniform_ expects to return a [from, to) range, but found from="
@@ -186,7 +258,8 @@ def nn_init_uniform(prim: EntryRef, dst: Int, n: Int, low: Float64, high: Float6
     _draw(prim, dst, n, GENERATOR_UNIFORM, Float64(lo), Float64(span), rng)
 
 
-def nn_init_normal(prim: EntryRef, dst: Int, n: Int, mean: Float64, std: Float64, mut rng: NnInitStream) raises:
+def nn_init_normal(prim: EntryRef, dst: NnInitTarget, n: Int, mean: Float64, std: Float64,
+                   mut rng: NnInitStream) raises:
     """normal_(tensor, mean=0.0, std=1.0, generator=None): N(mean, std^2), torch's refusal of a negative std."""
     if not (std >= 0.0):
         raise Error("RuntimeError: normal expects std >= 0.0, but found std " + schema_float_repr(std))
@@ -229,7 +302,7 @@ def nn_init_trunc_far(mean: Float64, std: Float64, a: Float64, b: Float64) -> Bo
     return mean < a - two_std or mean > b + two_std
 
 
-def nn_init_trunc_normal(dst: Int, n: Int, mean: Float64, std: Float64, a: Float64, b: Float64,
+def nn_init_trunc_normal(dst: NnInitTarget, n: Int, mean: Float64, std: Float64, a: Float64, b: Float64,
                          mut rng: NnInitStream) raises:
     """trunc_normal_(tensor, mean=0.0, std=1.0, a=-2.0, b=2.0, generator=None), torch's method: l = Phi((a - mean) /
     std), u = Phi((b - mean) / std) (Python's float division refuses std 0 in its words), the uniform draw on
@@ -255,7 +328,7 @@ def nn_init_trunc_normal(dst: Int, n: Int, mean: Float64, std: Float64, a: Float
     var hi32 = UInt32(rng.seed_high())
     var s32 = UInt32(rng.first)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var out_at = _DevP(unsafe_from_address=dst)
+        var out_at = _DevP(unsafe_from_address=dst.host)
 
         def _cell(gid_: Int) {imm out_at, imm n, imm lo32, imm hi32, imm s32, imm l, imm span, imm sd, imm mu, imm fa,
                               imm fb}:
@@ -269,8 +342,7 @@ def nn_init_trunc_normal(dst: Int, n: Int, mean: Float64, std: Float64, a: Float
             dev.unsafe_ptr(), Int32(n), lo32.cast[DType.int32](), hi32.cast[DType.int32](), s32.cast[DType.int32](),
             l, span, sd, mu, fa, fb, grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
         )
-        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst), src_buf=dev)
-        ctx.synchronize()
+        _land(ctx, dev, dst, n)
         _ = dev^  # named after the copy that reads it (AGENTS.md part 6)
 
 
@@ -307,15 +379,15 @@ def _pattern_kernel[kind: Int](dst: _DevP, n_in: Int32, value: Float32, cols_in:
                         Int(spatial_in), Int(center_in), Int(channels_in), Int(per_group_in), Int(min_dim_in))
 
 
-def _pattern[kind: Int](dst: Int, n: Int, value: Float32, cols: Int, spatial: Int, center: Int, channels: Int,
-                        per_group: Int, min_dim: Int) raises:
+def _pattern[kind: Int](dst: NnInitTarget, n: Int, value: Float32, cols: Int, spatial: Int, center: Int,
+                        channels: Int, per_group: Int, min_dim: Int) raises:
     """`_pattern_cell` over the caller's n words, nothing drawn: one parallel host pass on the CPU column; on a GPU
     column one kernel and one copy of the answer into the caller's words (lane w682a: was a host pass on every
     column, a host step inside a GPU call: AGENTS.md "The GPU path")."""
     if n == 0:
         return
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var out_at = _DevP(unsafe_from_address=dst)
+        var out_at = _DevP(unsafe_from_address=dst.host)
 
         def _cell(gid_: Int) {imm out_at, imm n, imm value, imm cols, imm spatial, imm center, imm channels,
                               imm per_group, imm min_dim}:
@@ -329,24 +401,23 @@ def _pattern[kind: Int](dst: Int, n: Int, value: Float32, cols: Int, spatial: In
             dev.unsafe_ptr(), Int32(n), value, Int32(cols), Int32(spatial), Int32(center), Int32(channels),
             Int32(per_group), Int32(min_dim), grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
         )
-        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst), src_buf=dev)
-        ctx.synchronize()
+        _land(ctx, dev, dst, n)
         _ = dev^  # named after the copy that reads it (AGENTS.md part 6)
 
 
-def nn_init_fill(dst: Int, n: Int, value: Float32) raises:
+def nn_init_fill(dst: NnInitTarget, n: Int, value: Float32) raises:
     """constant_(tensor, val), ones_(tensor), zeros_(tensor)."""
     _pattern[_FILL_CONSTANT](dst, n, value, 1, 1, 0, 1, 0, 0)
 
 
-def nn_init_eye(dst: Int, dims: List[Int]) raises:
+def nn_init_eye(dst: NnInitTarget, dims: List[Int]) raises:
     """eye_(tensor): the identity of a 2-D tensor (torch.eye(*shape)), torch's refusal of another rank."""
     if len(dims) != 2:
         raise Error("ValueError: Only tensors with 2 dimensions are supported")
     _pattern[_FILL_EYE](dst, dims[0] * dims[1], Float32(0.0), max(dims[1], 1), 1, 0, 1, 0, 0)
 
 
-def nn_init_dirac(dst: Int, dims: List[Int], groups: Int) raises:
+def nn_init_dirac(dst: NnInitTarget, dims: List[Int], groups: Int) raises:
     """dirac_(tensor, groups=1): a 3-, 4- or 5-D tensor zeroed, then tensor[g * per_group + d, d, center] = 1 for
     every group g and d < min(per_group, size(1)), per_group = size(0) // groups; torch's refusals (Python's modulo:
     groups 0, and a size(0) that groups does not divide; a negative groups that divides it leaves zeros, as torch's
@@ -373,7 +444,7 @@ def nn_init_dirac(dst: Int, dims: List[Int], groups: Int) raises:
 # ---------------------------------------------------------------- xavier_*, kaiming_*
 
 
-def nn_init_xavier(prim: EntryRef, dst: Int, dims: List[Int], gain: Float64, uniform: Bool,
+def nn_init_xavier(prim: EntryRef, dst: NnInitTarget, dims: List[Int], gain: Float64, uniform: Bool,
                    mut rng: NnInitStream) raises:
     """xavier_uniform_(tensor, gain=1.0, generator=None) U(-a, a), a = sqrt(3) gain sqrt(2 / (fan_in + fan_out));
     xavier_normal_ N(0, std^2), std = gain sqrt(2 / (fan_in + fan_out)) (`generator_xavier_scale`)."""
@@ -388,7 +459,7 @@ def nn_init_xavier(prim: EntryRef, dst: Int, dims: List[Int], gain: Float64, uni
         nn_init_normal(prim, dst, n, 0.0, scale, rng)
 
 
-def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], has_a: Bool, a: Float64, mode: Int,
+def nn_init_kaiming(prim: EntryRef, dst: NnInitTarget, dims: List[Int], has_a: Bool, a: Float64, mode: Int,
                     nonlinearity: Int, uniform: Bool, mut rng: NnInitStream) raises:
     """kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None) U(-bound, bound),
     bound = sqrt(3) gain / sqrt(fan); kaiming_normal_ N(0, std^2), std = gain / sqrt(fan); gain = calculate_gain(
@@ -458,7 +529,7 @@ def nn_init_orth_place_kernel(dst: _DevP, q: _DevP, h: _DevP, n_in: Int32, rows_
                             Int(rows_in), Int(cols_in), gain)
 
 
-def nn_init_orthogonal(dst: Int, dims: List[Int], gain: Float64, mut rng: NnInitStream) raises:
+def nn_init_orthogonal(dst: NnInitTarget, dims: List[Int], gain: Float64, mut rng: NnInitStream) raises:
     """orthogonal_(tensor, gain=1, generator=None): rows = size(0), cols = numel // rows; the QR of the N(0, 1)
     (rows, cols) matrix (of its transpose when rows < cols), Q times the sign of R's diagonal, times gain; torch's
     refusal of fewer than two dimensions; an empty tensor is left as it is."""
@@ -485,7 +556,7 @@ def nn_init_orthogonal(dst: Int, dims: List[Int], gain: Float64, mut rng: NnInit
         var tp = _DevP(unsafe_from_address=Int(t.unsafe_ptr()))
         var taup = _DevP(unsafe_from_address=Int(tau.unsafe_ptr()))
         var qp = _DevP(unsafe_from_address=Int(qm.unsafe_ptr()))
-        var out_at = _DevP(unsafe_from_address=dst)
+        var out_at = _DevP(unsafe_from_address=dst.host)
 
         def _draw_cell(gid_: Int) {imm tp, imm n, imm rows, imm cols, imm lo32, imm hi32, imm s32}:
             nn_init_orth_draw_cell(tp, gid_, n, rows, cols, lo32, hi32, s32)
@@ -517,8 +588,7 @@ def nn_init_orthogonal(dst: Int, dims: List[Int], gain: Float64, mut rng: NnInit
             dout.unsafe_ptr(), dq.unsafe_ptr(), dt.unsafe_ptr(), Int32(n), Int32(rows), Int32(cols), g,
             grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
         )
-        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst), src_buf=dout)
-        ctx.synchronize()
+        _land(ctx, dout, dst, n)
         _ = dt^  # every buffer named after the last launch and the copy that read them (AGENTS.md part 6)
         _ = dtau^
         _ = dq^
@@ -584,7 +654,7 @@ def nn_init_sparse_kernel(dst: _DevP, keys: _DevP, n_in: Int32, rows_in: Int32, 
                         Int(cols_in), Int(zeros_in))
 
 
-def nn_init_sparse(prim: EntryRef, dst: Int, dims: List[Int], sparsity: Float64, std: Float64,
+def nn_init_sparse(prim: EntryRef, dst: NnInitTarget, dims: List[Int], sparsity: Float64, std: Float64,
                    mut rng: NnInitStream) raises:
     """sparse_(tensor, sparsity, std=0.01, generator=None): a 2-D tensor drawn N(0, std^2) (the Generator's first
     stream), then ceil(sparsity * rows) rows of every column set to zero, chosen by the keys of its second stream;
@@ -605,7 +675,6 @@ def nn_init_sparse(prim: EntryRef, dst: Int, dims: List[Int], sparsity: Float64,
     _ = neural_rng_admit(n, 0, rng.seed_low(), rng.seed_high(), rng.first, NRNG_NORMAL, Float32(0.0), sd)
     var lo32 = UInt32(rng.seed_low())
     var hi32 = UInt32(rng.seed_high())
-    var values32 = UInt32(rng.first)
     var keys32 = UInt32(rng.first + 1)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _draw(prim, dst, n, GENERATOR_NORMAL, 0.0, Float64(sd), rng)
@@ -613,7 +682,7 @@ def nn_init_sparse(prim: EntryRef, dst: Int, dims: List[Int], sparsity: Float64,
             return
         var keys = List[Float32](unsafe_uninit_length=n)
         var kp = _DevP(unsafe_from_address=Int(keys.unsafe_ptr()))
-        var out_at = _DevP(unsafe_from_address=dst)
+        var out_at = _DevP(unsafe_from_address=dst.host)
 
         def _key_cell(gid_: Int) {imm kp, imm n, imm lo32, imm hi32, imm keys32}:
             nn_init_key_cell(kp, gid_, n, lo32, hi32, keys32)
@@ -629,13 +698,8 @@ def nn_init_sparse(prim: EntryRef, dst: Int, dims: List[Int], sparsity: Float64,
         var ctx = sequence_ctx()
         var dvalues = ctx.enqueue_create_buffer[DType.float32](n)
         var dkeys = ctx.enqueue_create_buffer[DType.float32](n)
-        # the values: the Generator's normal draw itself (core/philox_neural.mojo `neural_rng_kernel`, the kernel the
-        # column's primitive launches for Generator.normal), on this context so the zeroing reads it on the device
-        ctx.enqueue_function[neural_rng_kernel](
-            dvalues.unsafe_ptr(), dkeys.unsafe_ptr(), Int32(n), Int32(0), lo32.cast[DType.int32](),
-            hi32.cast[DType.int32](), values32.cast[DType.int32](), Int32(NRNG_NORMAL), Float32(0.0), sd,
-            grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
-        )
+        # the values: the Generator's normal draw itself, on this context so the zeroing reads it on the device
+        _draw_launch(ctx, dvalues, dkeys, n, NRNG_NORMAL, Float32(0.0), sd, rng)
         if zeros > 0:
             ctx.enqueue_function[nn_init_key_kernel](
                 dkeys.unsafe_ptr(), Int32(n), lo32.cast[DType.int32](), hi32.cast[DType.int32](),
@@ -645,8 +709,7 @@ def nn_init_sparse(prim: EntryRef, dst: Int, dims: List[Int], sparsity: Float64,
                 dvalues.unsafe_ptr(), dkeys.unsafe_ptr(), Int32(n), Int32(rows), Int32(cols), Int32(zeros),
                 grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
             )
-        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst), src_buf=dvalues)
-        ctx.synchronize()
+        _land(ctx, dvalues, dst, n)
         _ = dvalues^  # named after the launches and the copy that read them (AGENTS.md part 6)
         _ = dkeys^
 
@@ -674,7 +737,12 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     var t = fn_array(a, q, _A_TENSOR, _Q_RANK, -1)
     var dims = t.dims.copy()
     var n = t.count()
-    var dst = t.address
+    var dst = NnInitTarget(t.address)
+    var y = 0
+    if (q[_Q_DTYPE] & _LAYOUT_DEVICE) != 0:
+        # lane w701a (module note, A DEVICE TENSOR): the RESULT's words are the host words, address 0 the device's
+        y = r.alloc(0, dims)
+        dst = NnInitTarget(y, t.address)
     var rng = NnInitStream(q[_Q_GENERATOR], False, UInt64(0), 0)
     if which == NN_INIT_UNIFORM:
         nn_init_uniform(_primitive(a), dst, n, f[0], f[1], rng)
@@ -708,7 +776,8 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
         nn_init_orthogonal(dst, dims, f[0], rng)
     else:
         nn_init_sparse(_primitive(a), dst, dims, f[0], f[1], rng)
-    # torch returns the tensor: its values as the RESULT's field (one copy per call)
-    var y = r.alloc(0, dims)
-    if n > 0:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=y), src=_F32P(unsafe_from_address=dst), count=n)
+    # torch returns the tensor: its values as the RESULT's field (one copy per call; a device tensor's download is it)
+    if dst.device == 0:
+        y = r.alloc(0, dims)
+        if n > 0:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=y), src=_F32P(unsafe_from_address=dst.host), count=n)

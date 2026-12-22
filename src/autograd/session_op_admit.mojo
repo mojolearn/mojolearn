@@ -38,8 +38,7 @@ from core.member_schema_types import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR  # lane forms-c: device arrays
-from core.device_route import VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
+from core.device_array_rule import device_array_check  # lane forms-c: device arrays
 from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BFLOAT
 from sequence.exec_trait import Exec
@@ -136,15 +135,6 @@ comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
 comptime _LAYOUT_DEVICE = 16384
 
 
-def _vendor_text(vendor: Int) -> String:
-    """A device array's vendor word in a refusal (core/device_route.mojo VENDOR_*)."""
-    if vendor == VENDOR_CUDA:
-        return String("a CUDA")
-    if vendor == VENDOR_HIP:
-        return String("a ROCm")
-    if vendor == VENDOR_METAL:
-        return String("a Metal")
-    return String("an unknown (") + String(vendor) + String(")")
 comptime _F64P = UnsafePointer[Float64, MutUntrackedOrigin]
 comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
 comptime _RESULTS = UnsafePointer[List[ResultArray], MutUntrackedOrigin]
@@ -637,24 +627,13 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         var rank = Int(d[2])
         var vendor = Int(d[3])
         var ordinal = Int(d[4])
-        if Int(d[5]) != 0:
-            raise Error("ValueError: " + what + ": a device array's stream word must be 0 (the caller finishes its "
-                        + "writes before the call)")
+        # (lane w701a: the test of word 5, ABI 15's stream word, deleted: the record is the core's own since lane w691
+        # (core/dlpack_in.mojo `dlpack_describe`), and the word is its read-only mark, which a reader does not ask)
         var word = Int(_I64P(unsafe_from_address=self.dtypes)[i])
         if code != (word & MEMBER_DTYPE_MASK):
             raise Error("ValueError: " + what + ": the device array's dtype " + String(code)
                         + " differs from its dtype word " + String(word & MEMBER_DTYPE_MASK))
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            raise Error("TypeError: " + what + ": a device array cannot be read by this library, the CPU library "
-                        + "(it reads host arrays only); copy it to the host first (a PyTorch tensor: .cpu())")
-        if vendor == VENDOR_METAL:
-            raise Error("TypeError: " + what + ": a Metal device array cannot be lent to the library (neither "
-                        + "PyTorch's MPS tensors nor MAX expose a buffer the library can read); copy it to the host "
-                        + "first (.cpu())")
-        if vendor != MEMBER_ROUTE_VENDOR or ordinal != 0:
-            raise Error("TypeError: " + what + ": a device array on " + _vendor_text(vendor) + " device "
-                        + String(ordinal) + " cannot be read by this library, which runs on " + _vendor_text(
-                            MEMBER_ROUTE_VENDOR) + " device 0; move it there (.to('cuda:0')) or to the host (.cpu())")
+        device_array_check(what, vendor, ordinal)  # (lane w701a: the one rule, shared with the functions)
         if rank < 0 or rank > 8:
             raise Error("ValueError: tensor rank must be at most 8")
         if address == 0:

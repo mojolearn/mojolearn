@@ -117,6 +117,7 @@ from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN
+from core.device_array_rule import device_array_check  # lane w701a: `_device_views`
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
     SchemaPacked, schema_check_param,
@@ -142,6 +143,7 @@ from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RA
 # lane w682c (THE WRITE-BACK of an in-place array copied for its layout; the same module, no new edge)
 from core.admission_array import admission_write_back, admission_writable_refusal, admission_byte_span
 from core.admission_array import ADMIT_STRIDED_INT_NA  # audit w682d: the words of an in-place R integer with NA
+from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701a: a read-only device tensor's mark
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
 # admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
@@ -241,7 +243,8 @@ comptime _FUNCTION_DTYPE_BOOL = 16
 #: The sparse layout bit of a dtype word (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE: the view's data is ONE
 #: mojolearn_sparse descriptor), restated so this file imports no member admission
 comptime _FUNCTION_LAYOUT_SPARSE = 1024
-#: lane interchange: capi MOJOLEARN_LAYOUT_DEVICE (a caller's device array), refused by every function in words
+#: lane interchange: capi MOJOLEARN_LAYOUT_DEVICE (a caller's device array): written in place by a function that writes
+#: the array whole on the device (nn.init's tensor, lane w701a, `_device_views`), refused in words by every other
 comptime _FUNCTION_LAYOUT_DEVICE = 16384
 #: audit-p3-f6b SN-SIZE: the entry's SIZE call is its operation plus this (the families' `<PREFIX>_SIZE_OP`): the bound
 #: dims as Int64 words at address `sizes_slot`, the entry overwrites the symbols it alone decides
@@ -2047,7 +2050,11 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     A sparse descriptor (S-CSR) and a TEXT array (F6b SN-TEXT, or TEXT labels: decision (c)) are lent as given."""
     ref lay = plan.layout
     ref spec = lay.arrays[i]
-    if (v.dtype & _FUNCTION_LAYOUT_SPARSE) != 0:
+    if (v.dtype & (_FUNCTION_LAYOUT_SPARSE | _FUNCTION_LAYOUT_DEVICE)) != 0:
+        # lane w701a: a device tensor the entry writes in place (`_device_views` admitted it): lent untouched, its dtype
+        # word's device bit telling the entry (one test for both bits: every other array pays what it paid)
+        if (v.dtype & _FUNCTION_LAYOUT_DEVICE) != 0:
+            return (v.data, v.dtype)
         # audit-p3-f2a S-CSR / audit-p3-f7 F0-1: ONE mojolearn_sparse descriptor at the view's address, lent untouched
         # with its dtype word (the bit tells the entry); refused for an array that takes no sparse form
         if not spec.sparse:
@@ -3033,14 +3040,12 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) != 0 and arrays[i].data != 0:
             # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor in the direct form, lowered by capi
-            # mojolearn_function_call into the core's device record; lane w691) is
-            # refused in words: a function reads host arrays, and the core never copies a device array to the host for
-            # the caller. One more bit of the same word test per array
-            var which = String("array ") + String(i)
-            if i < len(array_keys):
-                which = array_keys[i].copy()
-            raise Error("TypeError: " + plan.params.name + ": " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function reads host arrays; copy it "
-                + "to the host first (PyTorch: .cpu(), CuPy: .get())")
+            # mojolearn_function_call into the core's device record; lane w691): written where it lies by a function that
+            # writes it whole on the device (nn.init, lane w701a), refused in words by every other. One more bit of the
+            # same word test per array
+            var lent = _device_views(plan, array_keys, arrays)
+            return _function_call_described(plan, keys, values, array_keys, lent, dsts, values_out, n_values, present,
+                                            base)
         if (arrays[i].dtype & TABLE_X) != 0:
             var table_held = List[List[UInt64]]()
             var tabled = _table_views(array_keys, arrays, table_held)
@@ -3049,6 +3054,55 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
             _ = len(table_held)  # the admitted tables are read through `tabled` up to here
             return handle
     return _function_call_described(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
+
+
+def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) raises -> List[FunctionView]:
+    """The call's arrays with each DEVICE array (the core's record of a CUDA / ROCm DLPack tensor, core/dlpack_in.mojo)
+    given to a spec the entry writes WHOLE and whose dtype word it reads (`overwrite` with a `dtype_slot`: nn.init's
+    tensor, lane w701a, as PyTorch's nn.init fills a CUDA tensor): the view of the device memory itself, its dtype word
+    float32 with the device bit, which `_admit_view` lends untouched and the entry's dtype word carries. Nothing of it is
+    read, copied or allocated here. Refused in words before anything runs: a device array of any other argument or
+    function (it reads host arrays, and the core copies none to the host for the caller), one of another vendor or
+    ordinal (`device_array_check`), one its producer marked read-only, another dtype than float32, and a
+    layout other than C order. Once per call that gives a device array."""
+    var views = List[FunctionView]()
+    for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) == 0 or arrays[i].data == 0:
+            views.append(arrays[i])
+            continue
+        var which = array_keys[i].copy() if i < len(array_keys) else "array " + String(i)
+        var owner = function_list_owner(plan, which)
+        var writes = owner >= 0 and plan.layout.arrays[owner].inplace
+        var on_device = (writes and plan.layout.arrays[owner].overwrite
+                         and plan.layout.arrays[owner].dtype_slot >= 0)
+        var what = plan.params.name + ": " + which
+        if not on_device:
+            raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
+                + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "
+                          + "the result back") if writes else String(
+                    "reads host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get())")))
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
+        device_array_check(what, Int(words[3]), Int(words[4]))
+        if (Int(words[5]) & ADMIT_STRIDED_READ_ONLY) != 0:
+            raise Error("ValueError: " + what + " is written in place and is a DLPack tensor its producer marked "
+                + "read-only: give a writable array")
+        if Int(words[1]) != MEMBER_F32:
+            raise Error("TypeError: " + what + " on a device is written in place, so it must be float32 (got "
+                + _dtype_name(Int(words[1])) + "); give a float32 tensor, or a host array")
+        var rank = Int(words[2])
+        var step = 4  # the C-order byte stride of a float32 axis, last axis first
+        var empty = False
+        for axis in range(rank):  # small-loop(the tensor's axes: at most 8)
+            empty = empty or Int(words[6 + axis]) == 0
+        for axis in range(rank - 1, -1, -1):  # small-loop(the tensor's axes: at most 8)
+            if not empty and Int(words[6 + axis]) > 1 and Int(words[14 + axis]) != step:
+                raise Error("ValueError: " + what + " on a device is written in place, so it must be C-contiguous "
+                    + "(PyTorch: write into a .contiguous() tensor and copy it back)")
+            step *= Int(words[6 + axis])
+        # (an empty tensor's NULL address: the record's own, never read, so the tensor stays "given" to the entry)
+        var address = Int(words[0]) if Int(words[0]) != 0 else arrays[i].data
+        views.append(FunctionView.ranked(address, rank, arrays[i].data + 6 * 8, MEMBER_F32 | _FUNCTION_LAYOUT_DEVICE))
+    return views^
 
 
 def _table_views(array_keys: List[String], arrays: List[FunctionView],
@@ -3432,7 +3486,9 @@ def _held_write_back(lay: FunctionLayout, held: _Held, words: List[Float64], arr
         for a in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
             var slot = lay.arrays[a].unchanged_slot
             # (an array the entry marked unchanged keeps the caller's own words bit for bit: not read)
-            if lay.arrays[a].inplace and view_of[a] >= 0 and (slot < 0 or _get_int(words, slot) == 0):
+            # (nor is a device tensor's memory: the entry published it on the device, core/device_nan_words.mojo)
+            if (lay.arrays[a].inplace and view_of[a] >= 0 and (slot < 0 or _get_int(words, slot) == 0)
+                    and (arrays[view_of[a]].dtype & _FUNCTION_LAYOUT_DEVICE) == 0):
                 _ = nan_canon_words(arrays[view_of[a]].data, arrays[view_of[a]].dtype, arrays[view_of[a]].count())
 
 
@@ -3526,9 +3582,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if spec.dtype_slot >= 0:
             # the CALLER's dtype where the spec takes one dtype (the buffer's is implied: Python's route words read the
             # caller's, audit-p3-f1b ONE LIST row 4), else the dtype of the buffer lent; a sparse descriptor's word
-            # keeps its layout bit (S-CSR)
+            # keeps its layout bit (S-CSR), a device tensor's its device bit (lane w701a)
             var dtype_word = held.dtype[i]
-            if _single_dtype(spec.dtypes) and (held.dtype[i] & _FUNCTION_LAYOUT_SPARSE) == 0:
+            if _single_dtype(spec.dtypes) and (
+                    held.dtype[i] & (_FUNCTION_LAYOUT_SPARSE | _FUNCTION_LAYOUT_DEVICE)) == 0:
                 dtype_word = held.given[i]
             _put_int(packed.words, spec.dtype_slot, dtype_word)
         ref shaped = arrays[view_of[i]]

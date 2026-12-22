@@ -155,7 +155,12 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     words[2] = Int64(rank)
     if not host:
         words[3] = Int64(vendor)
-        words[4] = Int64(device_id)  # word 5, the stream, stays 0: the caller synchronized its own stream
+        words[4] = Int64(device_id)
+        # word 5 (lane w701a; the unused stream word of ABI 15's record, which only the core makes since lane w691): the
+        # read-only mark of a device tensor, read where a call WRITES it in place (core/function_call.mojo
+        # `_device_views`: nn.init's tensor); a reader takes the tensor as before
+        if writable == 0:
+            words[5] = Int64(ADMIT_STRIDED_READ_ONLY)
     elif writable == 0:
         words[4] = Int64(ADMIT_STRIDED_READ_ONLY)  # lane w701: read as any array; refused where the call writes it
     var step = item
