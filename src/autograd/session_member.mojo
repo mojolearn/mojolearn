@@ -1625,6 +1625,11 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
                             dynamic or optimize or profile, int_outs, sink, stream)
         return
+    if stream != 0:
+        # lane w687a: a run on host arrays reads them on the host now; a stream it would not wait on is refused in
+        # words, never accepted and ignored (pinned host memory a kernel writes must be synchronized first). One compare
+        raise Error("ValueError: run(stream=...) waits on a CUDA / HIP stream before reading CUDA / ROCm tensors; these "
+                    + "inputs are host arrays: synchronize their producer and give stream=0")
     if not profile and not optimize and not dynamic:
         var pi = s[]._program_index(pid)
         if s[].tape.is_recording():
