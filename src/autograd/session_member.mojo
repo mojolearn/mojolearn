@@ -97,6 +97,11 @@ from autograd.program_control import control_prepare, control_run
 from autograd.program_control_grad import control_vjp_prepare, control_vjp_forward, control_vjp_finish, control_vjp_abort
 from autograd.program_optimize import program_optimize
 from autograd.program_device_execution import program_device_execute  # lane forms-c: a run on the caller's device arrays
+# lane w683: outputs the core allocates on the device, freed with their RESULT
+from autograd.program_device_execution import program_device_output_free, program_device_output_free_word
+from core.result_store import result_device_field
+from core.member_route_rule import MEMBER_ROUTE_VENDOR
+from core.device_route import VENDOR_CUDA
 from autograd.program_tools import program_op_name
 from autograd.program_save import program_save_verified
 from autograd.program_training_checkpoint import program_training_save, program_training_load
@@ -201,6 +206,9 @@ comptime SESSION_Q_PROGRAM_FREE = 2014
 # lane parity-nn: Program.input_shapes / input_kinds / output_shapes / params (the door's program_initialize_owner
 # fields, bindings/autograd_program_owner_pyapi_door.mojo:90-129) as one JSON document (python_attributes_from)
 comptime SESSION_Q_PROGRAM_DESCRIBE = 2021
+# lane w683 (Design 1 item 1 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md): Program / ImportedProgram
+# io_layout, the typed descriptors of the inputs and outputs (int64 rows and TEXT names, no JSON)
+comptime SESSION_Q_PROGRAM_IO_LAYOUT = 2022
 comptime SESSION_Q_SOURCE_STATE_DICT = 2100
 comptime SESSION_Q_SOURCE_LOAD_STATE_DICT = 2101
 comptime SESSION_Q_SOURCE_NEXT_RECORDS = 2102
@@ -1470,26 +1478,68 @@ def _json_f32(doc: JsonDoc, root: Int, key: String, name: String) raises -> Floa
 # ---------------------------------------------------------------- the Program's methods
 
 
+#: capi MOJOLEARN_ARRAY_INOUT (capi/capi_abi.mojo CAPI_ARRAY_INOUT 512): in an array block's dtype word, "the core writes
+#: this array". Lane w683 (ABI 17): with MOJOLEARN_LAYOUT_DEVICE beside it, a device array the caller gives as one of a
+#: device run's OUTPUTS (PyTorch's `out`): the explicit word that tells an output from an input (never the count)
+comptime _ARRAY_INOUT = 512
+#: capi MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE)
+comptime _ARRAY_DEVICE = 16384
+#: DLPack's device types of this library's vendors (dlpack.h DLDeviceType): kDLCUDA, kDLROCM
+comptime _DL_CUDA = 2
+comptime _DL_ROCM = 10
+
+
+def _out_tail(arrays: SessionArrays, first: Int, count: Int) -> Int:
+    """Lane w683: how many entries END the block as a device run's caller-given outputs (MOJOLEARN_ARRAY_INOUT with
+    MOJOLEARN_LAYOUT_DEVICE in the dtype word). One bit test for a block whose last entry is not one (every host run
+    and every run that asks the core to allocate its outputs); a few for a run given its outputs. Once per call."""
+    if count <= 0 or arrays.dtypes == 0:
+        return 0
+    var tail = 0
+    var k = first + count - 1
+    while k >= first:  # small-loop(the call's trailing output arrays: none, or one per program output)
+        var word = Int(_I64P(unsafe_from_address=arrays.dtypes)[k])
+        if (word & (_ARRAY_INOUT | _ARRAY_DEVICE)) != (_ARRAY_INOUT | _ARRAY_DEVICE):
+            break
+        tail += 1
+        k -= 1
+    return tail
+
+
 def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays, first: Int, count: Int,
-                        prepared: Bool) raises:
+                        prepared: Bool, int_outs: List[Int], mut sink: SessionSink) raises:
     """Lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): a Program's run on device arrays the
     CALLER owns (the old door's device route of ImportedProgram.run_torch, bindings/autograd_torch_program_pyapi_door.mojo
     and bindings/autograd_device_provider_pyapi_unpack.mojo, over the same body autograd/program_device_execution.mojo
-    `program_device_execute`): the block holds the program's inputs, then one device array per program output (4-byte
-    words in C order: float32, or int32 for an integer output) that the core writes. Inputs are read device to device
-    into the program's input slots, outputs copied device to device into the caller's arrays; nothing crosses the
+    `program_device_execute`). Inputs are read device to device into the program's input slots; nothing crosses the
     host. Borrowed for the call: the caller finished its writes to the inputs before it (the adapter synchronizes its
     framework's stream) and the outputs are written when it returns (the core synchronizes its own queue). Every array
     on this library's device (`SessionArrays.device_input` refuses any other in words); no optimize, dynamic shapes or
-    profile (the old device route took none). Once per call: driver loops over the program's inputs and outputs."""
+    profile (the old device route took none). Once per call: driver loops over the program's inputs and outputs.
+    LANE w683 (ABI 17; Design 1 item 2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md), OUTPUTS BY ONE RULE,
+    SAID BY AN EXPLICIT WORD: the block is the program's n_in inputs, then, only when the caller gives its own output
+    arrays (PyTorch's `out`), one device array per program output (4-byte words in C order: float32, or int32 for an
+    integer output) each marked MOJOLEARN_ARRAY_INOUT in its dtype word, which the core writes. With no output arrays
+    the core ALLOCATES each output on the inputs' device (program_device_execution.mojo `_device_output_alloc`) and
+    answers RESULT fields `output0` ... that live there (core/result_array.mojo `result_device_field`: exported with
+    mojolearn_result_dlpack as kDLCUDA / kDLROCM tensors, freed with the RESULT). Was (ABI 15/16): the inputs, then
+    ALWAYS one output array per program output, told apart by the count (a caller's off-by-one became the other
+    behaviour without a word): replaced, no second form kept. Refused in words naming both counts: inputs other than
+    n_in, output arrays other than 0 or n_out."""
     if prepared:
         raise Error("TypeError: a run on device arrays takes no optimize, dynamic shapes or profile; pass host arrays "
                     + "for those")
     var n_in = p.n_in
     var n_out = len(p.out_shapes)
-    if count != n_in + n_out:
-        raise Error("ValueError: a run on device arrays takes the program's " + String(n_in) + " input arrays, then one "
-                    + "device array per output (" + String(n_out) + "), got " + String(count))
+    var given_out = _out_tail(arrays, first, count)
+    if count - given_out != n_in:
+        raise Error("ValueError: a run on device arrays takes the program's " + String(n_in) + " input arrays, got "
+                    + String(count - given_out) + " (output arrays, when given, follow them, each marked "
+                    + "MOJOLEARN_ARRAY_INOUT)")
+    if given_out != 0 and given_out != n_out:
+        raise Error("ValueError: a run on device arrays takes no output arrays (the core allocates them on the inputs' "
+                    + "device) or one per program output (" + String(n_out) + "), got " + String(given_out))
+    var allocate = given_out == 0
     var srcs = List[CastIn](capacity=n_in)
     var shapes = List[ShapeN](capacity=n_in)
     for k in range(n_in):  # driver-loop: over the program's declared inputs (descriptors only)
@@ -1504,10 +1554,14 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
     var texts = List[String](capacity=n_out)
     var floats = List[Bool](capacity=n_out)  # lane w451a-audit: a float32 output gets the device publishing pass
     for k in range(n_out):  # driver-loop: over the program's declared outputs (descriptors only)
+        if allocate:
+            # lane w683: the core's own output, of the program's declared shape, float32 or int32 (an ImportedProgram's
+            # int32 output, `int_outs`, made once at import_model)
+            counts.append(p.out_shapes[k].count())
+            texts.append(shape_text(p.out_shapes[k]))
+            floats.append(not (k < len(int_outs) and int_outs[k] != 0))
+            continue
         var what = "program output " + String(k)
-        if not arrays.device(first + n_in + k):
-            raise Error("ValueError: " + what + " must be a device array on the inputs' device (a run on device arrays "
-                        + "writes its outputs there)")
         var made = arrays.device_input(first + n_in + k, what, False)
         if made[0].itemsize != 4 or not made[0].is_c_order():
             raise Error("TypeError: " + what + " must hold 4-byte elements (float32, or int32 for an integer output) "
@@ -1520,7 +1574,27 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
         # (unreached: `device_input` refuses every device array in the CPU library)
         raise Error("TypeError: the CPU library reads host arrays only")
     else:
-        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts, floats)
+        var owners = List[Int]()
+        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts, floats, allocate, owners)
+        if allocate:
+            # lane w683: each output a RESULT device field over the device words the run allocated (moved to the
+            # RESULT: its last holder frees them, program_device_output_free); once per output of the call
+            var free_word = program_device_output_free_word()
+            var dl_device = _DL_CUDA if MEMBER_ROUTE_VENDOR == VENDOR_CUDA else _DL_ROCM
+            var taken = 0
+            try:
+                for k in range(n_out):  # driver-loop: over the program's outputs (descriptors only)
+                    var extents = List[Int](capacity=p.out_shapes[k].ndim)
+                    for a in range(p.out_shapes[k].ndim):  # small-loop(rank: at most eight axes): shape metadata
+                        extents.append(p.out_shapes[k].d[a])
+                    sink.put_field(result_device_field("output" + String(k), MEMBER_F32 if floats[k] else MEMBER_I32,
+                                                       extents, addresses[k], dl_device, 0, owners[k], free_word))
+                    taken += 1
+            except error:
+                # the outputs no field took are freed here (a taken one goes with its RESULT)
+                for k in range(taken, len(owners)):  # driver-loop: over the run's outputs (refusal path)
+                    program_device_output_free(owners[k])
+                raise error
 
 
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
@@ -1539,7 +1613,7 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     deleted-doors-audit: they were tagged float32); empty for a Program (one length compare per output)."""
     if count > 0 and (arrays.device(first) or arrays.device(first + count - 1)):
         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
-                            dynamic or optimize or profile)
+                            dynamic or optimize or profile, int_outs, sink)
         return
     if not profile and not optimize and not dynamic:
         var pi = s[]._program_index(pid)
@@ -1677,6 +1751,54 @@ struct _NamedInputs(Movable):
         self.dtypes = List[Int64]()
 
 
+def _io_names(io: String, which: String) raises -> List[String]:
+    """The declared names of an ImportedProgram's `which` ("inputs" or "outputs") from its io JSON (made once at
+    import_model, `session_member_import`): one parse of a few hundred bytes. Read by a named run (`_imported_inputs`)
+    and by io_layout (lane w683: the one reader of the names, moved out of `_imported_inputs`), never per element."""
+    var raw = List[UInt8]()
+    var bytes = io.as_bytes()
+    for j in range(len(bytes)):  # small-loop(the descriptors' JSON, a few hundred bytes, once per such call)
+        raw.append(bytes[j])
+    var doc = JsonDoc()
+    var root = json_parse(doc, raw)
+    var items = json_member(doc, root, which)
+    var n = json_count(doc, items)
+    var names = List[String](capacity=n)
+    for q in range(n):  # driver-loop: over the model's declared inputs or outputs (descriptors)
+        names.append(json_string(doc, json_item(doc, json_item(doc, items, q), 0)))
+    return names^
+
+
+comptime _IO_LAYOUT_WORDS = 12
+
+
+def _io_layout_rows(shapes: List[ShapeN], ints: List[Bool]) -> List[UInt8]:
+    """Lane w683 (io_layout): one row of _IO_LAYOUT_WORDS int64 words per tensor: rank, extents 0 .. 7 (0 past the
+    rank), the MOJOLEARN_DTYPE_* code the program reads or writes without a cast (float32 0, or int32 2 where `ints`),
+    the element bytes (4) and the byte count. Once per io_layout call: driver loop over the program's tensors."""
+    var data = List[UInt8](length=8 * _IO_LAYOUT_WORDS * len(shapes), fill=0)
+    var w = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for k in range(len(shapes)):  # driver-loop: over the program's declared tensors (descriptors only)
+        var row = k * _IO_LAYOUT_WORDS
+        w[row] = Int64(shapes[k].ndim)
+        for a in range(shapes[k].ndim):  # small-loop(rank: at most eight axes): shape metadata
+            w[row + 1 + a] = Int64(shapes[k].d[a])
+        w[row + 9] = Int64(MEMBER_I32 if ints[k] else MEMBER_F32)
+        w[row + 10] = Int64(4)
+        w[row + 11] = Int64(4 * shapes[k].count())
+    return data^
+
+
+def _io_layout_names(names: List[String]) -> List[UInt8]:
+    """A TEXT field's bytes: each name and its NUL, back to back."""
+    var data = List[UInt8]()
+    for k in range(len(names)):  # driver-loop: over the program's declared tensors (descriptors only)
+        for b in names[k].as_bytes():  # small-loop(one name's bytes)
+            data.append(b)
+        data.append(0)
+    return data^
+
+
 def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _NamedInputs) raises -> SessionArrays:
     """ImportedProgram.run / profile / run_dynamic: the inputs by position or BY NAME, as the deleted door read them
     (old bindings/autograd_program_pyapi_door.mojo:779-811 `ops_imported_run_py`, lane deleted-doors-audit: the
@@ -1687,30 +1809,26 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
     compare of the count against `n_in` (the program's inputs, which import_model made the declared inputs), no
     parse. Named only: one parse of the io JSON (a few hundred bytes) and the names, paid by the caller who names
     (audit deleted-doors-audit-AUDIT: was parsed on every run, positional ones included)."""
+    # lane w683 (ABI 17): a device run's caller-given output arrays END the block (MOJOLEARN_ARRAY_INOUT with
+    # MOJOLEARN_LAYOUT_DEVICE, `_out_tail`: one bit test when there are none); they are no input: never named, never
+    # counted here, and passed on after the inputs as given (the device route checks their count)
+    var tail = _out_tail(given, 0, given.count)
+    var n_given = given.count - tail
     var keyed = 0
     if given.keys != 0:
-        for i in range(given.count):  # small-loop(the caller's inputs: a handful)
+        for i in range(n_given):  # small-loop(the caller's inputs: a handful)
             if _IP(unsafe_from_address=given.keys)[i] != 0:
                 keyed += 1
     if keyed == 0:
-        if given.count != n_in:
-            raise Error("ValueError: the model takes " + String(n_in) + " inputs, got " + String(given.count))
+        if n_given != n_in:
+            raise Error("ValueError: the model takes " + String(n_in) + " inputs, got " + String(n_given))
         return given
-    if keyed != given.count:
+    if keyed != n_given:
         raise Error("ValueError: pass the inputs either in order or by name, not both")
-    var raw = List[UInt8]()
-    var bytes = io.as_bytes()
-    for j in range(len(bytes)):  # small-loop(the descriptors' JSON, a few hundred bytes, named calls only)
-        raw.append(bytes[j])
-    var doc = JsonDoc()
-    var root = json_parse(doc, raw)
-    var ins = json_member(doc, root, "inputs")
-    var n = json_count(doc, ins)
-    var names = List[String](capacity=n)
-    for q in range(n):  # driver-loop: over the model's declared inputs (descriptors)
-        names.append(json_string(doc, json_item(doc, json_item(doc, ins, q), 0)))
-    var keys = List[String](capacity=given.count)
-    for i in range(given.count):  # small-loop(the caller's inputs: a handful)
+    var names = _io_names(io, "inputs")
+    var n = len(names)
+    var keys = List[String](capacity=n_given)
+    for i in range(n_given):  # small-loop(the caller's inputs: a handful)
         var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_IP(unsafe_from_address=given.keys)[i])
         var k = List[UInt8]()
         var b = 0
@@ -1739,7 +1857,12 @@ def _imported_inputs(io: String, given: SessionArrays, n_in: Int, mut held: _Nam
         held.ranks.append(_I64P(unsafe_from_address=given.ranks)[at] if given.ranks != 0 else Int64(0))
         held.shapes.append(_IP(unsafe_from_address=given.shapes)[at] if given.shapes != 0 else 0)
         held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[at])
-    return SessionArrays(Int(held.arrays.unsafe_ptr()), n, Int(held.ranks.unsafe_ptr()),
+    for i in range(n_given, given.count):  # small-loop(lane w683: the device run's output arrays, after the inputs)
+        held.arrays.append(_IP(unsafe_from_address=given.arrays)[i])
+        held.ranks.append(_I64P(unsafe_from_address=given.ranks)[i] if given.ranks != 0 else Int64(0))
+        held.shapes.append(_IP(unsafe_from_address=given.shapes)[i] if given.shapes != 0 else 0)
+        held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[i])
+    return SessionArrays(Int(held.arrays.unsafe_ptr()), n + tail, Int(held.ranks.unsafe_ptr()),
                          Int(held.shapes.unsafe_ptr()), Int(held.dtypes.unsafe_ptr()))
 
 
@@ -1776,6 +1899,34 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1),
                                       query == SESSION_Q_PROGRAM_PROFILE, False, sink, slot[].ints)
         _ = held^  # the reordered words the run read, kept alive past it
+        return
+    if query == SESSION_Q_PROGRAM_IO_LAYOUT:
+        # lane w683 (Design 1 item 1): THE TYPED DESCRIPTORS, asked once per program (a program's layout never changes
+        # after it is made): `inputs` / `outputs` int64 (n, 12) rows (`_io_layout_rows`), `input_names` /
+        # `output_names` TEXT (an ImportedProgram's declared names; a Program's input0 ... / output0 ...). Read in place
+        ref d = s[].programs[s[]._program_index(pid)]
+        var in_ints = List[Bool](capacity=len(d.in_shapes))
+        for k in range(len(d.in_shapes)):  # driver-loop: over the program's inputs (descriptors, once per read)
+            in_ints.append(k < len(d.in_kinds) and d.in_kinds[k] == PROGRAM_IN_IDS)
+        var out_ints = List[Bool](capacity=len(d.out_shapes))
+        for k in range(len(d.out_shapes)):  # driver-loop: over the program's outputs (descriptors, once per read)
+            out_ints.append(k < len(slot[].ints) and slot[].ints[k] != 0 and slot[].kind == SESSION_KIND_IMPORTED)
+        var in_names = List[String]()
+        var out_names = List[String]()
+        if slot[].kind == SESSION_KIND_IMPORTED:
+            in_names = _io_names(slot[].io, "inputs")
+            out_names = _io_names(slot[].io, "outputs")
+        else:
+            for k in range(len(d.in_shapes)):  # driver-loop: over the program's inputs
+                in_names.append("input" + String(k))
+            for k in range(len(d.out_shapes)):  # driver-loop: over the program's outputs
+                out_names.append("output" + String(k))
+        sink.put_field(ResultArray(String("inputs"), MEMBER_I64, 2, len(d.in_shapes), _IO_LAYOUT_WORDS,
+                                   _io_layout_rows(d.in_shapes, in_ints)))
+        sink.put_field(ResultArray(String("outputs"), MEMBER_I64, 2, len(d.out_shapes), _IO_LAYOUT_WORDS,
+                                   _io_layout_rows(d.out_shapes, out_ints)))
+        sink.put_field(ResultArray(String("input_names"), 5, 1, len(in_names), 0, _io_layout_names(in_names)))
+        sink.put_field(ResultArray(String("output_names"), 5, 1, len(out_names), 0, _io_layout_names(out_names)))
         return
     if query == SESSION_Q_PROGRAM_DESCRIBE:
         # lane parity-nn: the four descriptor attributes of Python's Program, read in place (no program copy)
