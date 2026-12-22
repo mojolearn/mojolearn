@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_stationary_cells.mojo b/gaussian_process/gp_stationary_cells.mojo
+--- a/gaussian_process/gp_stationary_cells.mojo
++++ b/gaussian_process/gp_stationary_cells.mojo
+@@ -99,4 +99,5 @@
+     if nu_sel == 0:
+-        return _gp_f[w](_gp_exp[w, std_exp](-dist))
++        # SABOTAGE w688-gp-matern-scale-doubled (lane w688): Matern nu = 0.5 as exp(-2 d) for exp(-d), the device kernels and the host column
++        return _gp_f[w](_gp_exp[w, std_exp](-(dist + dist)))
+     if nu_sel == 1:
+         var s = _gp_f[w](_gp_mul[w](dist, V(sqrt3)))

@@ -1,0 +1,33 @@
+diff --git a/gaussian_process/estimator.mojo b/gaussian_process/estimator.mojo
+--- a/gaussian_process/estimator.mojo
++++ b/gaussian_process/estimator.mojo
+@@ -734,5 +734,6 @@
+     var dwork = ctx.enqueue_create_buffer[DType.float32](n + 1)
+     ctx.synchronize()
+-    add_jitter(ctx, dk, n, alpha, CHOL_ELEM_TPB)
++    # SABOTAGE w688-gpr-alpha-doubled (lane w688): GaussianProcessRegressor's fit ridges K with twice its alpha (device fit)
++    add_jitter(ctx, dk, n, alpha + alpha, CHOL_ELEM_TPB)
+     trace.record_device(ctx, "gp.ridged", dk, n * n)
+     var run = potrf_lower(ctx, dk, ws, n, ctrace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
+diff --git a/gaussian_process/gpr_resident.mojo b/gaussian_process/gpr_resident.mojo
+--- a/gaussian_process/gpr_resident.mojo
++++ b/gaussian_process/gpr_resident.mojo
+@@ -184,5 +184,6 @@
+     var info = 0
+     var nb_ran = nb_pin
+-    add_jitter(ctx, dk, n, alpha, CHOL_ELEM_TPB)
++    # SABOTAGE w688-gpr-alpha-doubled (lane w688): GaussianProcessRegressor's fit ridges K with twice its alpha (resident device fit)
++    add_jitter(ctx, dk, n, alpha + alpha, CHOL_ELEM_TPB)
+     # The factor, the log-determinant and the solve on the measured 0.8.66
+     # route (`potrf_lower` with its one info read, then the branch on the
+diff --git a/gaussian_process/host/gpr_oracle.mojo b/gaussian_process/host/gpr_oracle.mojo
+--- a/gaussian_process/host/gpr_oracle.mojo
++++ b/gaussian_process/host/gpr_oracle.mojo
+@@ -883,5 +883,6 @@
+     # The ridge is applied inside the factorization, because alpha IS the
+     # Cholesky profile's jitter (DEVIATION 1751).
+-    var factor = chol_host_potrf(k, n_train, alpha)
++    # SABOTAGE w688-gpr-alpha-doubled (lane w688): GaussianProcessRegressor's fit ridges K with twice its alpha (host column)
++    var factor = chol_host_potrf(k, n_train, alpha + alpha)
+     _ = k^
+
