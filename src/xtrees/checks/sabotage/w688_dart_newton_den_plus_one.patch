@@ -1,0 +1,13 @@
+diff --git a/xtrees/dart_units.mojo b/xtrees/dart_units.mojo
+--- a/xtrees/dart_units.mojo
++++ b/xtrees/dart_units.mojo
+@@ -282,7 +282,8 @@ def dart_newton_unit(
+     for q in range(n_chunks):
+         sg = _add(sg, part[(q * nk + e) * 2])
+         sh = _add(sh, part[(q * nk + e) * 2 + 1])
+-    var den = _add(sh, lam)
++    # SABOTAGE w688-dart-newton-den-plus-one (lane w688): one more unit of hessian in every DART leaf's denominator, the host round and the device kernel alike
++    var den = _add(_add(sh, lam), Float32(1.0))
+     var ret: Float32 = 0.0
+     if den > 0.0:
+         var s = sg
