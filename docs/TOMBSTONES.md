@@ -27676,3 +27676,18 @@ each marker now live. Nothing here was deleted or rewritten.
 - Verify: the function's own conformance cases and its test are keyed by the new path (signal.windows.dpss); the arm
   coverage-signal-dpss-offdiag names it. Bits: none move (the same body). Recoverable at: `583bd0b0d7`. No patch: not
   an experiment.
+
+## PUBLIC METHOD removed: ImportedProgram.io (2026-12-23, audit lane w683a)
+
+- What it was: `ImportedProgram.io()` (core/schema/nn_session.json, query 2020; autograd/session_member.mojo
+  `_Q_IMPORTED_IO`, which answered the slot's JSON text), the program's inputs and outputs as ONE JSON document
+  ({"inputs": [[name, shape, dtype], ...], "outputs": [...]}); Python's `inputs` / `outputs` attributes parsed it
+  (python_attributes_from), C++ had `io_json()`, R / Julia / MATLAB answered their `inputs` / `outputs` with its text.
+- Why: AGENTS.md "No duplicates": lane w683 (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design
+  1 item 1) added `io_layout` (query 2022), the same description as typed int64 (n, 12) rows and TEXT names, which
+  every language reads without a JSON parser; Design 1 deletes `io` with its last reader.
+- Now: `io_layout()` in every language; Python's `ImportedProgram.inputs` / `.outputs` are built from it
+  (python_layout_attributes; python_capi/mojolearn_capi/_runtime.py `_layout_attribute`) as lists of (name, shape,
+  dtype) tuples. The JSON text stays the slot's own, read by the named-input parse (`_io_names`). The catalog case
+  (capi/tests/member_cases_catalog_import.json) judges io_layout's MNIST-12 rows worked by hand.
+- Bits: none (no numeric output). Recoverable at: `2ad9d71309` (lane w683's head). No patch: not an experiment.
