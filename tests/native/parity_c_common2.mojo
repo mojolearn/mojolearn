@@ -748,9 +748,14 @@ def dict_value(keys: List[String], numbers: List[Float64], texts: List[String]) 
 
 
 def _moment_name(name: String) -> Bool:
-    """A training optimizer state_dict's array leaves (found by name)."""
-    return (name.endswith("exp_avg") or name.endswith("exp_avg_sq") or name.endswith("buf_initialized")
-            or name.endswith("max_exp_avg_sq"))
+    """An optimizer state_dict's array leaves (found by name): torch's per-parameter buffer names (lane w655, task O:
+    the state_dicts are torch's layout, state.<i>.<buffer>; buf_initialized went with the flat layout)."""
+    var buffers: List[String] = ["exp_avg", "exp_avg_sq", "max_exp_avg_sq", "momentum_buffer", "square_avg",
+                                 "grad_avg", "sum", "exp_inf", "row_var", "col_var", "variance"]
+    for k in range(len(buffers)):  # small-loop(the buffer names)
+        if name.endswith("." + buffers[k]):
+            return True
+    return False
 
 
 def _shape_of_field(r: ResultArray) -> List[Int]:

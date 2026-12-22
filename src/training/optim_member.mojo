@@ -91,6 +91,7 @@ from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCa
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call_spans
 from core.native_call_output import NativeCallOutput
 from core.result_array import ResultArray
+from core.result_array import result_shaped  # lane w655 (task O): state_dict's per-parameter buffers
 from core.result_array import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
 from core.member_store import MemberStore
 from sequence.lr_table import LrSpec, lr_spec_value
@@ -815,12 +816,8 @@ def _put_f32s(call: _CallPtr, name: String, src: Int, n: Int):
     _put(call, ResultArray(name.copy(), MEMBER_F32, 1, n, 0, data^))
 
 
-def _put_i32s(call: _CallPtr, name: String, src: Int, n: Int):
-    var data = List[UInt8](length=max(n, 0) * 4, fill=0)
-    if n > 0:
-        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src),
-                      count=n * 4)
-    _put(call, ResultArray(name.copy(), MEMBER_I32, 1, n, 0, data^))
+# lane w655 (task O): `_put_i32s` (state_dict's buf_initialized field) deleted with the flat layout; recoverable at
+# 34516ce4c4.
 
 
 def _put_i64s(call: _CallPtr, name: String, values: List[Int]):
@@ -1590,48 +1587,93 @@ def _upload_moments(slot: _SlotPtr, gi: Int, m: Int, v: Int) raises:
     _ = _table(_opt_table(), slot, OPT_NATIVE_UPLOAD)
 
 
+def _put_f32_shaped(call: _CallPtr, name: String, src: Int, shape: List[Int]):
+    """Lane w655 (task O): one parameter's state buffer as a float32 field of the parameter's own shape (torch's
+    state tensors have their parameter's shape), one copy of its floats. Once per buffer per state_dict."""
+    var n = 1
+    for k in range(len(shape)):  # small-loop(the parameter's axes: at most 8)
+        n *= shape[k]
+    var data = List[UInt8](length=max(n, 0) * 4, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src),
+                      count=n * 4)
+    _put(call, result_shaped(name.copy(), MEMBER_F32, shape, data^))
+
+
+def _group_shape(g: TorchGroup, j: Int, at: Int) -> List[Int]:
+    """Tensor j's extents in the group's registry (`at`: the sum of the ranks of tensors 0 .. j-1)."""
+    var shape = List[Int](capacity=g.ranks[j])
+    for axis in range(g.ranks[j]):  # small-loop(a tensor's rank)
+        shape.append(g.shapes[at + axis])
+    return shape^
+
+
 def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
-    """`state_dict()` (door_state STATE_DICT; grouped: pg_training_operation's {"state": {gi: ...}, "param_groups":
-    [...]}), flattened into dotted RESULT fields (the manifest's "python_result": "flat_dict" rebuilds the dict)."""
+    """`state_dict()` in torch's layout (lane w655, task O; torch 2.11 torch/optim/optimizer.py `Optimizer.state_dict`):
+    {"state": {i: per-parameter buffers}, "param_groups": [{options..., "params": [i, ...]}]}, every optimizer one
+    group or more (was: a flat dict of t, exp_avg, exp_avg_sq and buf_initialized over the whole registry, the
+    grouped form only with groups). The parameters are numbered 0, 1, ... in group order, as torch numbers them.
+    SGD: state[i]["momentum_buffer"] once tensor i's buffer was started and momentum != 0 (torch/optim/sgd.py:144-150:
+    no state without momentum); Adam / AdamW: state[i] {"step", "exp_avg", "exp_avg_sq"} (and "max_exp_avg_sq" under
+    amsgrad) once the group has stepped (torch: no entry before the first step). Each buffer has its parameter's
+    shape. "step" is a float, as torch's float32 step tensor holds it. Flattened into dotted RESULT fields (the
+    manifest's "python_result": "flat_dict" rebuilds the dict). Once per call: one download of a stale device state,
+    one copy per buffer."""
     _need_bound(slot)
-    var at = 0
-    # lane core-state (row 13): the grouped layout's forms from the core (param_groups a list of the groups, each
-    # group's params a list, its betas a tuple; "state" a mapping keyed by the group's integer index, the default)
+    var index = 0
+    var written = False  # any state[i] entry (torch's "state" is {} before the first step)
+    var sgd = slot[].kind == OPTIM_SGD
+    # lane core-state (row 13): the forms from the core (param_groups a list of the groups, each group's params a
+    # list, its betas a tuple; "state" a mapping keyed by the parameter's integer index, the default)
     var nesting = ResultNesting()
-    if slot[].grouped:
-        nesting.as_list(String("param_groups"), len(slot[].groups))
-    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+    nesting.as_list(String("param_groups"), len(slot[].groups))
+    for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (once per call)
         _download_moments(slot, gi)
         slot[].groups[gi].pristine = False
         ref g = slot[].groups[gi]
-        var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
-        _put_i64(call, prefix + "t", g.t)
-        _put_f32s(call, prefix + "exp_avg", Int(g.m.unsafe_ptr()), g.n_total)
-        _put_f32s(call, prefix + "exp_avg_sq", Int(g.v.unsafe_ptr()), g.n_total)
-        if slot[].amsgrad:
-            # fast-kernels2: torch's state key for amsgrad (zeros before the first step)
-            if len(g.vmax) != g.n_total:
-                g.vmax = List[Float32](length=g.n_total, fill=Float32(0))
-            _put_f32s(call, prefix + "max_exp_avg_sq", Int(g.vmax.unsafe_ptr()), g.n_total)
-        _put_i32s(call, prefix + "buf_initialized", Int(g.init.unsafe_ptr()), g.count)
-        if slot[].grouped:
-            var gp = "param_groups." + String(gi) + "."
-            var indices = List[Int](capacity=g.count)
-            for k in range(g.count):  # driver-loop: over one group's parameters
-                indices.append(at + k)
-            at += g.count
-            nesting.as_list(gp + "params", len(indices))
-            _put_i64s(call, gp + "params", indices)
-            _put_f64(call, gp + "lr", g.hyper.lr)
+        if slot[].amsgrad and len(g.vmax) != g.n_total:
+            g.vmax = List[Float32](length=g.n_total, fill=Float32(0))  # fast-kernels2: zeros before a step
+        var indices = List[Int](capacity=g.count)
+        var axes = 0
+        for j in range(g.count):  # driver-loop: over the group's parameters (once per call)
+            var shape = _group_shape(g, j, axes)
+            axes += g.ranks[j]
+            var off = 4 * Int(g.offsets[j])
+            var p = "state." + String(index) + "."
+            if sgd:
+                if g.hyper.momentum != 0.0 and g.init[j] != 0:
+                    _put_f32_shaped(call, p + "momentum_buffer", Int(g.m.unsafe_ptr()) + off, shape)
+                    written = True
+            elif g.t > 0:
+                written = True
+                _put_f64(call, p + "step", Float64(g.t))
+                _put_f32_shaped(call, p + "exp_avg", Int(g.m.unsafe_ptr()) + off, shape)
+                _put_f32_shaped(call, p + "exp_avg_sq", Int(g.v.unsafe_ptr()) + off, shape)
+                if slot[].amsgrad:
+                    _put_f32_shaped(call, p + "max_exp_avg_sq", Int(g.vmax.unsafe_ptr()) + off, shape)
+            indices.append(index)
+            index += 1
+        var gp = "param_groups." + String(gi) + "."
+        _put_f64(call, gp + "lr", g.hyper.lr)
+        if sgd:
+            _put_f64(call, gp + "momentum", g.hyper.momentum)
+            _put_f64(call, gp + "dampening", g.hyper.dampening)
             _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
-            if slot[].kind == OPTIM_SGD:
-                _put_f64(call, gp + "momentum", g.hyper.momentum)
-                _put_f64(call, gp + "dampening", g.hyper.dampening)
-                _put_u8(call, gp + "nesterov", g.hyper.nesterov != 0)
-            else:
-                nesting.as_tuple(gp + "betas", 2)
-                _put_pair(call, gp + "betas", g.hyper.beta1, g.hyper.beta2)
-                _put_f64(call, gp + "eps", g.hyper.eps)
+            _put_u8(call, gp + "nesterov", g.hyper.nesterov != 0)
+        else:
+            nesting.as_tuple(gp + "betas", 2)
+            _put_pair(call, gp + "betas", g.hyper.beta1, g.hyper.beta2)
+            _put_f64(call, gp + "eps", g.hyper.eps)
+            _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
+            _put_u8(call, gp + "amsgrad", slot[].amsgrad)
+        _put_u8(call, gp + "maximize", g.hyper.maximize)
+        if not sgd:
+            # torch's Adam and AdamW keep decoupled_weight_decay in every group (AdamW's True: adamw.py:48)
+            _put_u8(call, gp + "decoupled_weight_decay", g.hyper.kind == OPTIM_ADAMW)
+        nesting.as_list(gp + "params", len(indices))
+        _put_i64s(call, gp + "params", indices)
+    if not written:
+        nesting.as_empty_mapping(String("state"))
     _put_nesting(call, nesting)
 
 
@@ -1689,116 +1731,122 @@ def _seq_negate(mut grad: List[Float32], n: Int):
         p[k] = maximize_negate(p[k])
 
 
-def _cast_i32(arr: _Arrays, i: Int, n: Int) raises -> List[Int32]:
-    if arr.elements(i) != n:
-        raise Error("ValueError: buf_initialized does not match the optimizer parameter registry")
-    var out = List[Int32](length=max(n, 1), fill=Int32(0))
-    var code = arr.dtype(i)
-    var src = arr.address(i)
-    if n > 0 and code != MEMBER_I32 and code != MEMBER_I64 and code != MEMBER_F32 and code != MEMBER_F64 and (
-            code != MEMBER_U8):
-        raise Error("TypeError: optimizer checkpoint requires native numeric storage")
-    # audit-nn: the dtype resolved once, outside the element loop (was a branch per element)
-    if code == MEMBER_I32:
-        for k in range(n):  # admission: one init word per tensor (once per load)
-            out[k] = _I32P(unsafe_from_address=src)[k]
-    elif code == MEMBER_I64:
-        for k in range(n):  # admission: one init word per tensor (once per load)
-            out[k] = Int32(_I64P(unsafe_from_address=src)[k])
-    elif code == MEMBER_F32:
-        for k in range(n):  # admission: one init word per tensor (once per load)
-            out[k] = Int32(Int(_F32P(unsafe_from_address=src)[k]))
-    elif code == MEMBER_F64:
-        for k in range(n):  # admission: one init word per tensor (once per load)
-            out[k] = Int32(Int(_F64P(unsafe_from_address=src)[k]))
-    elif code == MEMBER_U8:
-        for k in range(n):  # admission: one init word per tensor (once per load)
-            out[k] = Int32(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[k])
-    return out^
+# lane w655 (task O): `_cast_i32` (the flat checkpoint's buf_initialized words) deleted with that layout: torch's
+# state_dict has no init words (a parameter's entry is present or not); recoverable at 34516ce4c4.
 
 
 def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
-    """`load_state_dict(state)` (door_load_state / optimizer_load_buffers; grouped: every check before any change,
-    then each group's options, then its state). Finals [0] the DICT of the state's numeric leaves; the arrays by
-    their dotted names."""
+    """`load_state_dict(state)` in torch's layout (lane w655, task O; torch 2.11 torch/optim/optimizer.py
+    `Optimizer.load_state_dict`: the saved groups must match this optimizer's in number and in their parameters'
+    count; each group's options are taken from the saved group; state[i] per parameter, numbered in group order), as
+    `_state_dict_torch` writes it. Every check before any change (a refusal leaves the optimizer as it was), then each
+    group's options, then its state. A parameter with no saved entry starts fresh, as torch's: zero moments, its
+    momentum buffer not started; the parameters of one group carry one step count here (they are stepped together),
+    so saved entries of one group that differ in "step" are refused. Finals [0] the DICT of the state's numeric
+    leaves; the arrays by their dotted names. Once per call: one cast copy per saved buffer. Was: the flat
+    t / exp_avg / exp_avg_sq / buf_initialized layout over the whole registry."""
     _need_bound(slot)
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
     var name = optim_kind_name(slot[].kind)
+    var where = "mojolearn." + name + ".load_state_dict: "
     var n_groups = len(slot[].groups)
+    var sgd = slot[].kind == OPTIM_SGD
     # every check first (a refusal leaves the optimizer as it was)
     var ms = List[List[Float32]]()
     var vs = List[List[Float32]]()
     var inits = List[List[Int32]]()
     var ts = List[Int]()
     var xs = List[List[Float32]]()
-    # lane old-python-core r2 F12 (old bindings/optimizer_native_router_door.mojo:1246-1248): a saved state with MORE
-    # groups than this optimizer is refused in the door's words (it loaded silently: the loop below reads only this
-    # optimizer's groups; FEWER groups are refused there, in the same words). One name lookup per grouped load; the
-    # saved groups are counted only when refusing
-    if slot[].grouped and arr.find("state." + String(n_groups) + ".exp_avg") >= 0:
-        var saved = n_groups + 1
-        while arr.find("state." + String(saved) + ".exp_avg") >= 0:  # small-loop(the saved groups past ours, refusal)
-            saved += 1
-        raise Error("ValueError: the state has " + String(saved) + " parameter groups and this optimizer has "
-                    + String(n_groups))
+    var found = False
+    # torch's "loaded state dict has a different number of parameter groups" (optimizer.py load_state_dict); the
+    # saved groups are counted only when refusing (lane old-python-core r2 F12 kept: MORE groups never load silently)
+    _ = v.dict_number(0, "param_groups." + String(n_groups) + ".lr", found)
+    var missing = -1
+    for gi in range(n_groups):  # driver-loop: over parameter groups (one lookup each)
+        var f2 = False
+        _ = v.dict_number(0, "param_groups." + String(gi) + ".lr", f2)
+        if not f2 and missing < 0:
+            missing = gi
+    if found or missing >= 0:
+        raise Error("ValueError: " + where + "loaded state dict has a different number of parameter groups (this "
+                    + "optimizer has " + String(n_groups) + ")")
+    var index = 0
     for gi in range(n_groups):  # driver-loop: over parameter groups (every check before any change)
         ref g = slot[].groups[gi]
-        var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
-        if slot[].grouped and arr.find(prefix + "exp_avg") < 0:
-            # lane old-python-core r2 F12: FEWER saved groups (groups 0 .. gi-1 saved, none after) in the door's count
-            # words (old :1246-1248); a gap (a later group saved) keeps its own words. Looked up only when refusing
-            var later = False
-            for gj in range(gi + 1, n_groups):  # small-loop(this optimizer's later groups, refusal only)
-                if arr.find("state." + String(gj) + ".exp_avg") >= 0:
-                    later = True
-                    break
-            if not later:
-                raise Error("ValueError: the state has " + String(gi) + " parameter groups and this optimizer has "
-                            + String(n_groups))
-            raise Error("ValueError: the state has no entry for parameter group " + String(gi))
-        var found_t = False
-        var t = v.dict_number(0, prefix + "t", found_t)
-        if not found_t:
-            raise Error("KeyError: 't'")
-        var ia = arr.find(prefix + "exp_avg")
-        var ib = arr.find(prefix + "exp_avg_sq")
-        var ic = arr.find(prefix + "buf_initialized")
-        if ia < 0:
-            raise Error("KeyError: 'exp_avg'")
-        if ib < 0:
-            raise Error("KeyError: 'exp_avg_sq'")
-        if ic < 0:
-            raise Error("KeyError: 'buf_initialized'")
-        var three: List[Int] = [ia, ib, ic]
-        for k in range(3):  # small-loop(three checkpoint arrays)
-            if arr.rank(three[k]) != 1 or arr.elements(three[k]) < 1:
-                raise Error("ValueError: optimizer checkpoint arrays must be nonempty one-dimensional buffers")
-        if arr.elements(ia) != g.n_total:
-            raise Error("ValueError: mojolearn." + name + ".load_state_dict: exp_avg holds " + String(arr.elements(ia))
-                + " floats, this optimizer's registry is " + String(g.n_total))
-        if arr.elements(ib) != g.n_total:
-            raise Error("ValueError: mojolearn." + name + ".load_state_dict: exp_avg_sq holds "
-                + String(arr.elements(ib)) + " floats, this optimizer's registry is " + String(g.n_total))
-        ms.append(_cast_f32(arr, ia, g.n_total, "exp_avg"))
-        vs.append(_cast_f32(arr, ib, g.n_total, "exp_avg_sq"))
-        inits.append(_cast_i32(arr, ic, g.count))
-        ts.append(Int(t))
-        # fast-kernels2: max_exp_avg_sq under amsgrad when the checkpoint has it; a checkpoint written without
-        # amsgrad loads with zeros (its absence is no refusal); ignored without amsgrad
-        var ix = arr.find(prefix + "max_exp_avg_sq") if slot[].amsgrad else -1
-        if ix >= 0:
-            if arr.rank(ix) != 1 or arr.elements(ix) != g.n_total:
-                raise Error("ValueError: mojolearn." + name + ".load_state_dict: max_exp_avg_sq holds "
-                    + String(arr.elements(ix)) + " floats, this optimizer's registry is " + String(g.n_total))
-            xs.append(_cast_f32(arr, ix, g.n_total, "max_exp_avg_sq"))
-        elif slot[].amsgrad:
-            xs.append(List[Float32](length=g.n_total, fill=Float32(0)))
-        else:
-            xs.append(List[Float32]())
+        var gp = "param_groups." + String(gi) + "."
+        var ip = arr.find(gp + "params")
+        if ip >= 0 and arr.elements(ip) != g.count:
+            raise Error("ValueError: " + where + "loaded state dict contains a parameter group that doesn't match "
+                        + "the size of optimizer's group (group " + String(gi) + ": " + String(arr.elements(ip))
+                        + " saved, " + String(g.count) + " here)")
+        var saved_ams = v.dict_number(0, gp + "amsgrad", found)
+        if found and (saved_ams != 0.0) != slot[].amsgrad:
+            var said = String("True") if saved_ams != 0.0 else String("False")
+            raise Error("ValueError: " + where + "the saved group " + String(gi) + " has amsgrad=" + said
+                        + "; make the optimizer with the same amsgrad")
+        var saved_dwd = v.dict_number(0, gp + "decoupled_weight_decay", found)
+        if found and not sgd and (saved_dwd != 0.0) != (g.hyper.kind == OPTIM_ADAMW):
+            var said = String("True") if saved_dwd != 0.0 else String("False")
+            raise Error("ValueError: " + where + "the saved group " + String(gi) + " has decoupled_weight_decay="
+                        + said + "; make the optimizer with the same rule")
+        var m = List[Float32](length=g.n_total, fill=Float32(0))
+        var vv = List[Float32](length=g.n_total, fill=Float32(0))  # SGD keeps no second moment: zeros
+        var x = List[Float32](length=g.n_total if slot[].amsgrad else 0, fill=Float32(0))
+        var init = List[Int32](length=max(g.count, 1), fill=Int32(0))
+        var t = g.t if sgd else 0  # torch's SGD keeps no step: an SGD load leaves the count as it was
+        var stepped = -1
+        for j in range(g.count):  # driver-loop: over the group's parameters (every check before any change)
+            var p = "state." + String(index + j) + "."
+            var off = Int(g.offsets[j])
+            var n = Int(g.offsets[j + 1]) - off
+            var bufs = List[String]()
+            if sgd:
+                bufs.append(String("momentum_buffer"))
+            else:
+                bufs.append(String("exp_avg"))
+                bufs.append(String("exp_avg_sq"))
+                if slot[].amsgrad:
+                    bufs.append(String("max_exp_avg_sq"))
+            var present = 0
+            for b in range(len(bufs)):  # small-loop(one parameter's one to three buffers)
+                var at = arr.find(p + bufs[b])
+                if at < 0:
+                    continue
+                if arr.elements(at) != n:
+                    raise Error("ValueError: " + where + "state[" + String(index + j) + "]['" + bufs[b] + "'] holds "
+                                + String(arr.elements(at)) + " values; its parameter has " + String(n))
+                var copy = _cast_f32(arr, at, n, bufs[b])
+                var dst = Int(m.unsafe_ptr()) if b == 0 else (Int(vv.unsafe_ptr()) if b == 1 else Int(x.unsafe_ptr()))
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=dst + 4 * off),
+                              src=_F32P(unsafe_from_address=Int(copy.unsafe_ptr())), count=n)
+                _ = copy^
+                present += 1
+            if sgd:
+                init[j] = Int32(1) if present > 0 else Int32(0)
+                continue
+            var s = v.dict_number(0, p + "step", found)
+            if present == 0 and not found:
+                continue  # torch: no entry before this parameter's first step
+            # exp_avg and exp_avg_sq come together with the step (max_exp_avg_sq under amsgrad: zeros when absent)
+            if not found or arr.find(p + "exp_avg") < 0 or arr.find(p + "exp_avg_sq") < 0:
+                raise Error("KeyError: " + where + "state[" + String(index + j) + "] needs 'step', 'exp_avg' and "
+                            + "'exp_avg_sq'")
+            if stepped >= 0 and Int(s) != stepped:
+                raise Error("ValueError: " + where + "the parameters of group " + String(gi) + " were saved at "
+                            + "different steps; this optimizer steps a group's parameters together")
+            stepped = Int(s)
+            init[j] = Int32(1)
+        if not sgd:
+            t = stepped if stepped >= 0 else 0
+        ms.append(m^)
+        vs.append(vv^)
+        xs.append(x^)
+        inits.append(init^)
+        ts.append(t)
+        index += g.count
     for gi in range(n_groups):  # driver-loop: over parameter groups (options, then state)
-        if slot[].grouped:
-            _load_group_options(slot, gi, v)
+        _load_group_options(slot, gi, v)
         _upload_moments(slot, gi, Int(ms[gi].unsafe_ptr()), Int(vs[gi].unsafe_ptr()))
         if slot[].amsgrad:
             # late-fix: the loaded max_exp_avg_sq into the group's device slot, once per load (a host slot keeps
@@ -1815,13 +1863,19 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals) raises:
-    """A grouped load's options of group gi (optimizer_set_params of the member with the saved keys)."""
+    """A load's options of group gi (optimizer_set_params of the member with the saved keys; lane w655: every load,
+    as torch's load_state_dict takes every group's options from the saved groups, maximize included)."""
     ref h = slot[].groups[gi].hyper
     var gp = "param_groups." + String(gi) + "."
     var found = False
     var x = v.dict_number(0, gp + "lr", found)
     if found:
         h.lr = x
+        if gi == 0 and not slot[].grouped:
+            slot[].lr = x  # the optimizer-wide lr an ungrouped optimizer's group 0 reads
+    x = v.dict_number(0, gp + "maximize", found)
+    if found:
+        h.maximize = x != 0.0
     x = v.dict_number(0, gp + "weight_decay", found)
     if found:
         h.weight_decay = x
@@ -2024,43 +2078,76 @@ def _adafactor_names(slot: _SlotPtr, i: Int) -> List[String]:
 
 
 def _adafactor_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
-    """Adafactor's `state_dict()` (torch.optim.Adafactor has one, as every torch optimizer): {"t", "lr", "state": one
-    dict per parameter tensor, row_var / col_var (a matrix) or variance (a vector)} flattened as the other sequence
-    optimizers' ("state.<i>.<factor>"), the factored state synchronized from the device once (`_seq_sync`, as the
-    `state` read). Was refused ("exposes state, without an optimizer checkpoint method"). Once per call."""
+    """Adafactor's `state_dict()` in torch's layout (lane w655, task O; torch 2.11 torch/optim/_adafactor.py: state[p]
+    {"step", "row_var", "col_var"} for a matrix, {"step", "variance"} for a vector; one group of lr, beta2_decay, eps,
+    d, weight_decay, foreach, maximize): {"state": {i: ...}, "param_groups": [{options, "params": [0 .. J-1]}]}, the
+    factored state synchronized from the device once (`_seq_sync`, as the `state` read). Was {"t", "lr", "state": a
+    list}. torch's eps[0] None is the float32 machine epsilon here, as the step reads it. Once per call."""
     _seq_sync(slot)
-    _put_i64(call, "t", Int(slot[].words[0]))
-    _put_f64(call, "lr", slot[].lr)
+    var t = Int(slot[].words[0])
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
+        if t < 1:
+            break  # torch: no entry before the first step
+        _put_f64(call, "state." + String(i) + ".step", Float64(t))
         var names = _adafactor_names(slot, i)
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
             ref s = slot[].slots[2 * i + k]
             _put_f32s(call, "state." + String(i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
+    # fp: [beta2_decay, eps0, eps1, d, weight_decay] (`_new`); flags: maximize
+    var gp = String("param_groups.0.")
+    _put_f64(call, gp + "lr", slot[].lr)
+    _put_f64(call, gp + "beta2_decay", slot[].fp[0])
+    _put_pair(call, gp + "eps", slot[].fp[1], slot[].fp[2])
+    _put_f64(call, gp + "d", slot[].fp[3])
+    _put_f64(call, gp + "weight_decay", slot[].fp[4])
+    _put_u8(call, gp + "maximize", slot[].flags != 0)
+    var indices = List[Int](capacity=len(slot[].ranks))
+    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (their indices)
+        indices.append(i)
+    _put_i64s(call, gp + "params", indices)
     var nesting = ResultNesting()
-    nesting.as_list(String("state"), len(slot[].ranks))
+    nesting.as_list(String("param_groups"), 1)
+    nesting.as_tuple(gp + "eps", 2)
+    nesting.as_list(gp + "params", len(indices))
+    if t < 1:
+        nesting.as_empty_mapping(String("state"))
     _put_nesting(call, nesting)
 
 
 def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
-    """Adafactor's `load_state_dict(sd)`: t, lr and every factor "state.<i>.<factor>" as `_adafactor_state_dict`
-    answers them; every factor checked (present, of its slot's size) before any is taken, then each cast once to
-    float32 into its slot and the host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 /
-    6). Once per call."""
+    """Adafactor's `load_state_dict(sd)` in torch's layout, as `_adafactor_state_dict` answers it (lane w655, task O):
+    param_groups[0]'s lr (the other options are the construction's: a differing saved one is refused), then every
+    parameter's step and factors, checked (present, of its slot's size, one step for all) before any is taken; an
+    empty "state" is a fresh optimizer (step 0, zero factors). Each factor cast once to float32 into its slot and the
+    host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 / 6). Once per call."""
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
     var found = False
-    var t = v.dict_number(0, "t", found)
+    var lr = v.dict_number(0, "param_groups.0.lr", found)
     if not found:
-        raise Error("KeyError: 't'")
-    var lr = v.dict_number(0, "lr", found)
-    if not found:
-        raise Error("KeyError: 'lr'")
+        raise Error("KeyError: mojolearn.Adafactor.load_state_dict: 'param_groups'")
+    _ = v.dict_number(0, "param_groups.1.lr", found)
+    if found:
+        raise Error("ValueError: loaded state dict has a different number of parameter groups (Adafactor has one)")
+    _seq_options_agree(slot, v, String("Adafactor"))
+    var t = 0
+    var saved_any = False
     var copies = List[List[Float32]]()
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
+        var s = v.dict_number(0, "state." + String(i) + ".step", found)
+        if i == 0:
+            saved_any = found
+            t = Int(s) if found else 0
+        elif found != saved_any or (found and Int(s) != t):
+            raise Error("ValueError: mojolearn.Adafactor.load_state_dict: every parameter is stepped together "
+                + "here: the saved state needs one step for every parameter, or none")
         var names = _adafactor_names(slot, i)
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
-            var at = arr.find("state." + String(i) + "." + names[k])
             var n = len(slot[].slots[2 * i + k])
+            if not saved_any:
+                copies.append(List[Float32](length=n, fill=Float32(0)))
+                continue
+            var at = arr.find("state." + String(i) + "." + names[k])
             if at < 0 or arr.elements(at) != n:
                 raise Error("ValueError: Adafactor state does not match the parameters")
             copies.append(_cast_f32(arr, at, n, "state"))
@@ -2078,7 +2165,15 @@ def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
-    """`state_dict()` (SO_EXPORT): {"t", "lr", "state": [k copies], "options", "scalars": (sc_t, sc)} flattened."""
+    """`state_dict()` in torch's layout (lane w655, task O; torch 2.11 torch/optim/optimizer.py `state_dict` and each
+    class's state keys): {"state": {i: {"step", the class's buffers}}, "param_groups": [{"lr", the class's options,
+    "maximize" where torch has it, "params": [0 .. J-1]}]}, the state copied out once (SO_EXPORT) and cut per
+    parameter, each buffer in its parameter's shape (`_seq_state_names`: RMSprop square_avg, momentum_buffer when
+    momentum > 0, grad_avg when centered; Adagrad sum; Adamax exp_avg, exp_inf; NAdam exp_avg, exp_avg_sq and
+    mu_product; Lion exp_avg; LAMB exp_avg, exp_avg_sq). torch has no entry before the first step, except Adagrad's
+    (made at construction, adagrad.py:73-84). Was {"t", "lr", "state": [k flat slots], "options", "scalars"}: the
+    carried bias-correction powers are a function of the step alone (sequence/ops_impl.mojo `opt_step_impl`: a load
+    replays them, the same bits), so they are not saved. Once per call."""
     _need_bound(slot)
     if slot[].kind == OPTIM_ADAFACTOR:
         _adafactor_state_dict(slot, call)
@@ -2104,76 +2199,190 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     for i in range(len(copy_words)):  # small-loop(nine copy words)
         slot[].p.append(copy_words[i])
     _ = _table(_seq_table(), slot, SO_EXPORT)
-    _put_i64(call, "t", Int(slot[].words[0]))
-    _put_f64(call, "lr", slot[].lr)
-    for i in range(k):  # small-loop(the state copies)
-        _put_f32s(call, "state." + String(i), Int(out[i].unsafe_ptr()), n)
-    # the stored options dict (Python's `dict(options)`): one value per name, betas two ("betas.0", "betas.1": a
-    # tuple to the flat-dict rule), the two flags as bools
+    var t = Int(slot[].words[0])
+    var names = _seq_state_names(slot)
+    var J = len(slot[].sizes)
+    var written = t > 0 or slot[].kind == OPTIM_ADAGRAD
+    var off = 0
+    var axes = 0
+    for i in range(J):  # driver-loop: over the parameter tensors (once per call)
+        var shape = List[Int](capacity=slot[].ranks[i])
+        for a in range(slot[].ranks[i]):  # small-loop(a tensor's rank)
+            shape.append(slot[].shapes[axes + a])
+        axes += slot[].ranks[i]
+        if written:
+            var p = "state." + String(i) + "."
+            _put_f64(call, p + "step", Float64(t))
+            for s in range(k):  # small-loop(the state slots)
+                if names[s].byte_length() > 0:
+                    _put_f32_shaped(call, p + names[s], Int(out[s].unsafe_ptr()) + 4 * off, shape)
+            if slot[].kind == OPTIM_NADAM:
+                # torch's per-parameter mu_product (nadam.py: the running product of the momentum schedule), the
+                # carried scalar sc[2] (1.0 before the first step)
+                _put_f64(call, p + "mu_product", Float64(sc[2]) if t > 0 else 1.0)
+        off += slot[].sizes[i]
+    # param_groups[0]: lr, the stored options (Python's `dict(options)`: one value per name, betas two ("betas.0",
+    # "betas.1": a tuple to the flat-dict rule), the two flags as bools), maximize where torch has it, params
+    var gp = String("param_groups.0.")
+    _put_f64(call, gp + "lr", slot[].lr)
+    var has_betas = False
     for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
         ref key = slot[].options[i]
         if key == "centered" or key == "decoupled_weight_decay":
-            _put_u8(call, "options." + key, slot[].option_values[i] != 0.0)
+            _put_u8(call, gp + key, slot[].option_values[i] != 0.0)
         else:
-            _put_f64(call, "options." + key, slot[].option_values[i])
-    _put_i64(call, "scalars.0", Int(slot[].words[1]))
-    _put_f32s(call, "scalars.1", Int(sc.unsafe_ptr()), sc_len)
-    # lane core-state (row 13): Python's {"state": [k copies], "options": {...}, "scalars": (sc_t, sc)}: "state" a list
-    # of the k slots, "scalars" a pair, a stored betas option ("options.betas.0" / ".1") a pair
-    var nesting = ResultNesting()
-    nesting.as_list(String("state"), k)
-    var has_betas = False
-    for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
-        if slot[].options[i].startswith("betas."):
+            _put_f64(call, gp + key, slot[].option_values[i])
+        if key.startswith("betas."):
             has_betas = True
+    if slot[].kind == OPTIM_LAMB:
+        # fp: [beta1, beta2, eps, weight_decay, max_grad_norm]; flags: trust_clip 1, always_adapt 2, grad_averaging 4,
+        # bias_correction 8, max_grad_norm given 16 (`_new`): timm's Lamb group keys
+        _put_u8(call, gp + "bias_correction", (slot[].flags & 8) != 0)
+        _put_pair(call, gp + "betas", slot[].fp[0], slot[].fp[1])
+        has_betas = True
+        _put_f64(call, gp + "eps", slot[].fp[2])
+        _put_f64(call, gp + "weight_decay", slot[].fp[3])
+        _put_u8(call, gp + "grad_averaging", (slot[].flags & 4) != 0)
+        if (slot[].flags & 16) != 0:
+            _put_f64(call, gp + "max_grad_norm", slot[].fp[4])
+        _put_u8(call, gp + "trust_clip", (slot[].flags & 1) != 0)
+        _put_u8(call, gp + "always_adapt", (slot[].flags & 2) != 0)
+    elif slot[].kind != OPTIM_LION:
+        _put_u8(call, gp + "maximize", slot[].negate)
+    var indices = List[Int](capacity=J)
+    for i in range(J):  # driver-loop: over the parameter tensors (their indices)
+        indices.append(i)
+    _put_i64s(call, gp + "params", indices)
+    # lane core-state (row 13): the nesting from the core: param_groups a list of one, its params a list, betas a pair
+    var nesting = ResultNesting()
+    nesting.as_list(String("param_groups"), 1)
+    nesting.as_list(gp + "params", J)
     if has_betas:
-        nesting.as_tuple(String("options.betas"), 2)
-    nesting.as_tuple(String("scalars"), 2)
+        nesting.as_tuple(gp + "betas", 2)
+    if not written:
+        nesting.as_empty_mapping(String("state"))
     _put_nesting(call, nesting)
     _ = out^
     _ = sc^
 
 
+def _seq_state_names(slot: _SlotPtr) -> List[String]:
+    """Torch's name of each state slot of an element-wise sequence optimizer, "" for a slot torch does not keep
+    (sequence/ops.mojo op_opt: p2 is slot 0, p3 slot 1, p4 slot 2; LAMB's two slots its m and v). Lane w655."""
+    var kind = slot[].kind
+    var names = List[String]()
+    if kind == OPTIM_RMSPROP:
+        # fp[4] momentum, flags bit 0 centered (`_new`): torch keeps momentum_buffer / grad_avg only then
+        names.append(String("momentum_buffer") if slot[].fp[4] > 0.0 else String(""))
+        names.append(String("square_avg"))
+        names.append(String("grad_avg") if (slot[].flags & 1) != 0 else String(""))
+    elif kind == OPTIM_ADAGRAD:
+        names.append(String(""))
+        names.append(String("sum"))
+        names.append(String(""))
+    elif kind == OPTIM_LION:
+        names.append(String("exp_avg"))
+        names.append(String(""))
+        names.append(String(""))
+    elif kind == OPTIM_ADAMAX:
+        names.append(String("exp_avg"))
+        names.append(String("exp_inf"))
+        names.append(String(""))
+    else:
+        # NAdam (three slots) and LAMB (two)
+        names.append(String("exp_avg"))
+        names.append(String("exp_avg_sq"))
+        if kind != OPTIM_LAMB:
+            names.append(String(""))
+    return names^
+
+
+def _seq_options_agree(slot: _SlotPtr, v: _Vals, name: String) raises:
+    """A load's saved options other than lr must be this optimizer's own (lane w655, task O): the sequence
+    optimizers read their options once, at construction (their step words), so a saved group with other options is
+    refused in words, never loaded half (torch's load_state_dict takes them; here make the optimizer with them).
+    Once per load: one lookup per stored option."""
+    var gp = String("param_groups.0.")
+    var found = False
+    for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
+        var x = v.dict_number(0, gp + slot[].options[i], found)
+        if found and x != slot[].option_values[i]:
+            raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved " + slot[].options[i]
+                + " is " + String(x) + ", this optimizer's " + String(slot[].option_values[i])
+                + "; make the optimizer with the saved options")
+    var x = v.dict_number(0, gp + "maximize", found)
+    var mine = slot[].flags != 0 if slot[].kind == OPTIM_ADAFACTOR else slot[].negate
+    if found and (x != 0.0) != mine:
+        raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved maximize differs from this "
+            + "optimizer's; make the optimizer with the saved options")
+
+
 def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
-    """`load_state_dict(sd)` (SO_IMPORT): t, lr, state.<i> arrays, scalars (optional pair)."""
+    """`load_state_dict(sd)` in torch's layout, as `_seq_state_dict` answers it (lane w655, task O): param_groups[0]'s
+    lr (its other options must be this optimizer's: `_seq_options_agree`), then every parameter's step and buffers,
+    each checked against its parameter's size before any is taken and placed at the parameter's offset in the flat
+    slot (SO_IMPORT); the parameters carry one step here, so a saved state is every parameter's or none (an empty
+    "state" is a fresh optimizer: step 0, zero buffers, Adagrad's sum at initial_accumulator_value). A buffer torch
+    does not keep for these options (`_seq_state_names` "") is zero. The carried scalars are replayed from the step
+    (sequence/ops_impl.mojo `opt_step_impl`: the same bits as carried). Once per call."""
     _need_bound(slot)
     if slot[].kind == OPTIM_ADAFACTOR:
         _adafactor_load(slot, call)
         return
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
+    var name = optim_kind_name(slot[].kind)
     var k = len(slot[].slots)
     var n = slot[].n_total
-    var sc_len = len(slot[].sc)
+    var J = len(slot[].sizes)
     var found = False
-    var t = v.dict_number(0, "t", found)
+    var lr = v.dict_number(0, "param_groups.0.lr", found)
     if not found:
-        raise Error("KeyError: 't'")
-    var lr = v.dict_number(0, "lr", found)
-    if not found:
-        raise Error("KeyError: 'lr'")
+        raise Error("KeyError: mojolearn." + name + ".load_state_dict: 'param_groups'")
+    _ = v.dict_number(0, "param_groups.1.lr", found)
+    if found:
+        raise Error("ValueError: loaded state dict has a different number of parameter groups (" + name
+            + " has one)")
+    _seq_options_agree(slot, v, name)
+    var names = _seq_state_names(slot)
+    var fill = Float32(slot[].fp[5]) if slot[].kind == OPTIM_ADAGRAD else Float32(0)
     var saved = List[List[Float32]]()
-    for i in range(k):  # small-loop(the state slots)
-        var at = arr.find("state." + String(i))
-        if at < 0:
-            break
-        if arr.rank(at) > 1:
-            # the old door's refusal (bindings/sequence_optimizer_native_door.mojo:302): a state slot is flat; once
-            # per slot of the one load, not per element
-            raise Error("ValueError: optimizer checkpoint cannot broadcast to its state slot")
-        saved.append(_cast_f32(arr, at, n, "state"))
-    var sc_t = v.dict_number(0, "scalars.0", found)
-    var sc_given = found
-    var sc = List[Float32]()
-    if sc_given:
-        var at = arr.find("scalars.1")
-        if at < 0:
-            raise Error("TypeError: checkpoint scalars require a native pair")
-        if arr.rank(at) > 1:
-            raise Error("ValueError: optimizer checkpoint cannot broadcast to its state slot")  # the old door's :302
-        sc = _cast_f32(arr, at, sc_len, "scalars")
-    else:
-        sc = slot[].sc.copy()
+    for s in range(k):  # small-loop(the state slots)
+        saved.append(List[Float32](length=max(n, 1), fill=fill if s == 1 else Float32(0)))
+    var t = 0
+    var saved_any = False
+    var off = 0
+    for i in range(J):  # driver-loop: over the parameter tensors (every check before any change)
+        var p = "state." + String(i) + "."
+        var s_step = v.dict_number(0, p + "step", found)
+        if i == 0:
+            saved_any = found
+            t = Int(s_step) if found else 0
+        elif found != saved_any or (found and Int(s_step) != t):
+            raise Error("ValueError: mojolearn." + name + ".load_state_dict: every parameter is stepped together "
+                + "here: the saved state needs one step for every parameter, or none")
+        var size = slot[].sizes[i]
+        if saved_any:
+            for s in range(k):  # small-loop(the state slots)
+                if names[s].byte_length() == 0:
+                    continue
+                var at = arr.find(p + names[s])
+                if at < 0:
+                    raise Error("KeyError: mojolearn." + name + ".load_state_dict: state[" + String(i) + "] has no '"
+                        + names[s] + "'")
+                if arr.elements(at) != size:
+                    raise Error("ValueError: mojolearn." + name + ".load_state_dict: state[" + String(i) + "]['"
+                        + names[s] + "'] holds " + String(arr.elements(at)) + " values; its parameter has "
+                        + String(size))
+                var copy = _cast_f32(arr, at, size, "state")
+                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(saved[s].unsafe_ptr()) + 4 * off),
+                              src=_F32P(unsafe_from_address=Int(copy.unsafe_ptr())), count=size)
+                _ = copy^
+        off += size
+    var sc_len = len(slot[].sc)
+    var sc_given = False
+    var sc_t = 0.0
+    var sc = slot[].sc.copy()
     slot[].lr = lr
     slot[].a.clear()
     slot[].p.clear()
