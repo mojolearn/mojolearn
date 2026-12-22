@@ -742,21 +742,21 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
         o[_X_POWER] = _sv_float(_w(n, 2, 1.0))
         _no(_w(n, 3, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
     elif kind == _S_CYCLIC:
-        # [1] base_lr [2] given [3] max_lr [4] step_size_up [5] step_size_down [6] given [7] mode (0 triangular,
-        # 1 triangular2, 2 exp_range) [8] gamma [9] scale_mode (0 cycle, 1 iterations) [10] cycle_momentum
-        # [11] base_momentum [12] max_momentum [13] last_epoch
+        # [1] base_lr [2] given [3] max_lr [4] given [5] step_size_up [6] step_size_down [7] given [8] mode
+        # (0 triangular, 1 triangular2, 2 exp_range) [9] gamma [10] scale_mode (0 cycle, 1 iterations)
+        # [11] cycle_momentum [12] base_momentum [13] max_momentum [14] last_epoch (training/schedule_member.mojo)
         o[_O_SCHEDULE] = _sv_text("cyclic")
         o[_X_BASE_LR] = _sv_float(_w(n, 1, 0.0)) if _w(n, 2, 0.0) != 0.0 else _sv_none()
-        o[_X_MAX_LR] = _sv_float(_w(n, 3, 0.0))
-        o[_X_STEP_SIZE_UP] = _sv_int(_w(n, 4, 2000.0))
-        o[_X_STEP_SIZE_DOWN] = _sv_int(_w(n, 5, 0.0)) if _w(n, 6, 0.0) != 0.0 else _sv_none()
-        var mode = Int(_w(n, 7, 0.0))
+        o[_X_MAX_LR] = _sv_float(_w(n, 3, 0.0)) if _w(n, 4, 0.0) != 0.0 else _sv_none()
+        o[_X_STEP_SIZE_UP] = _sv_int(_w(n, 5, 2000.0))
+        o[_X_STEP_SIZE_DOWN] = _sv_int(_w(n, 6, 0.0)) if _w(n, 7, 0.0) != 0.0 else _sv_none()
+        var mode = Int(_w(n, 8, 0.0))
         o[_X_MODE] = _sv_text(String("triangular2") if mode == 1 else (String("exp_range") if mode == 2
                               else String("triangular")))
-        o[_O_GAMMA] = _sv_float(_w(n, 8, 1.0))
-        o[_X_SCALE_MODE] = _sv_text(String("iterations") if _w(n, 9, 0.0) == 1.0 else String("cycle"))
-        o[_O_CYCLE_MOMENTUM] = _sv_bool(_w(n, 10, 1.0) != 0.0)
-        _no(_w(n, 13, -1.0) != -1.0, cls, "the fit starts at step 0: give last_epoch=-1")
+        o[_O_GAMMA] = _sv_float(_w(n, 9, 1.0))
+        o[_X_SCALE_MODE] = _sv_text(String("iterations") if _w(n, 10, 0.0) == 1.0 else String("cycle"))
+        o[_O_CYCLE_MOMENTUM] = _sv_bool(_w(n, 11, 1.0) != 0.0)
+        _no(_w(n, 14, -1.0) != -1.0, cls, "the fit starts at step 0: give last_epoch=-1")
     else:
         raise Error("TypeError: Sequential.configure: scheduler takes a learning-rate schedule of mojolearn.optim, "
             + "got " + cls)

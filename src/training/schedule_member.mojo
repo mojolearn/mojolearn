@@ -55,7 +55,20 @@ comptime SCHED_KIND_ONECYCLE = 2
 comptime SCHED_KIND_CONSTANT = 3
 comptime SCHED_KIND_WARMUP_LINEAR = 4
 comptime SCHED_KIND_WARMUP_COSINE = 5
-comptime SCHED_KIND_COUNT = 6
+# lane w650 (S6): torch's other learning-rate schedules, as the settings Sequential.configure trains with
+# (specifications: their NEW words are read by autograd/sequential_compile_admit.mojo `_schedule_into`; no lr_at here):
+#   6 MultiStepLR [1] the milestone count [2 .. 9] the milestones [10] gamma [11] last_epoch
+#   7 CosineAnnealingLR [1] T_max [2] eta_min [3] last_epoch
+#   8 CosineAnnealingWarmRestarts [1] T_0 [2] T_mult [3] eta_min [4] last_epoch
+#   9 ReduceLROnPlateau [1] mode (0 'min', 1 'max') [2] factor [3] patience [4] threshold [5] threshold_mode (0 'rel',
+#     1 'abs') [6] cooldown [7] min_lr [8] eps
+#  10 LinearLR [1] start_factor [2] end_factor [3] total_iters [4] last_epoch
+#  11 PolynomialLR [1] total_iters [2] power [3] last_epoch
+#  12 CyclicLR [1] base_lr [2] given [3] max_lr [4] given [5] step_size_up [6] step_size_down [7] given [8] mode
+#     (0 'triangular', 1 'triangular2', 2 'exp_range') [9] gamma [10] scale_mode (0 'cycle', 1 'iterations')
+#     [11] cycle_momentum [12] base_momentum [13] max_momentum [14] last_epoch
+comptime SCHED_KIND_SPEC_FIRST = 6
+comptime SCHED_KIND_COUNT = 13
 
 # ---- queries
 comptime SCHED_Q_LR_AT = 0
@@ -98,6 +111,20 @@ def schedule_kind_name(kind: Int) -> String:
         return String("ConstantLR")
     if kind == SCHED_KIND_WARMUP_LINEAR:
         return String("WarmupLinearLR")
+    if kind == 6:
+        return String("MultiStepLR")
+    if kind == 7:
+        return String("CosineAnnealingLR")
+    if kind == 8:
+        return String("CosineAnnealingWarmRestarts")
+    if kind == 9:
+        return String("ReduceLROnPlateau")
+    if kind == 10:
+        return String("LinearLR")
+    if kind == 11:
+        return String("PolynomialLR")
+    if kind == 12:
+        return String("CyclicLR")
     return String("WarmupCosineLR")
 
 
@@ -165,6 +192,10 @@ def nn2b_schedule_spec(handle: Int) raises -> LrSpec:
     """The LrSpec of a live schedule state: what a receiver (an optimizer's or a sequence estimator's `lr_schedule`)
     reads ONCE at its construction (docs/plans/C_LIBRARY_NN_SURFACE.md 4.3: a spec value is cloned by its receiver)."""
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(handle))
+    if slot[].kind >= SCHED_KIND_SPEC_FIRST:
+        # lane w650 (S6): configure's schedules hold no rate table; an optimizer's own schedule refuses them in words
+        raise Error("TypeError: " + schedule_kind_name(slot[].kind) + " is a schedule for Sequential.configure; "
+            + "lr_schedule takes StepLR, ExponentialLR, OneCycleLR, ConstantLR, WarmupLinearLR or WarmupCosineLR")
     return slot[].spec
 
 
@@ -210,9 +241,13 @@ def _new(call: _CallPtr) raises:
     if kind < 0 or kind >= SCHED_KIND_COUNT:
         raise Error("member ABI: unknown NN_SCHEDULE member kind " + String(kind))
     var label = schedule_kind_name(kind) + ": "
-    var door = schedule_door_kind(kind)
     var slot = ScheduleSlot()
     slot.kind = kind
+    if kind >= SCHED_KIND_SPEC_FIRST:
+        # lane w650 (S6): a schedule of Sequential.configure: its words are its value (read through its handle)
+        call[].state = _mint(slot^)
+        return
+    var door = schedule_door_kind(kind)
     if kind == SCHED_KIND_STEP or kind == SCHED_KIND_EXPONENTIAL:
         var step = 1 if kind == SCHED_KIND_EXPONENTIAL else w.int_word(2, 0)
         var gamma = w.word(2 if kind == SCHED_KIND_EXPONENTIAL else 3, 0.0)
@@ -252,6 +287,9 @@ def _missing(slot: _SlotPtr, method: String, name: String) -> Error:
 
 
 def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    if slot[].kind >= SCHED_KIND_SPEC_FIRST:
+        raise Error("NotImplementedError: " + schedule_kind_name(slot[].kind) + " holds the settings Sequential."
+            + "configure trains with; it has no method " + String(query))
     var o = _options(call)
     if query == SCHED_Q_LR_AT or query == SCHED_Q_BITS_AT:
         if not o.given():

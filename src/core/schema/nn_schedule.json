@@ -281,6 +281,127 @@
       "params": [
         {"name": "cfg", "type": "hook", "hook": "training/schedule_schema.mojo schedule_from_config_hook", "required": true, "default": null, "dict_keys": "text", "pack": {"word": 0}, "kind_texts": ["TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary", "TypeError: schedule configuration requires a native dictionary"], "stage": "construct", "value": "dict", "doc": "A dict as config() returns it."}
       ]
+    },
+    {
+      "name": "MultiStepLR",
+      "kind": 6, "role": "spec",
+      "note": "lane w650 (S6): the multi_step schedule Sequential.configure trains with (autograd/nn_optim.mojo NN_SCHED_MULTI_STEP), as torch.optim.lr_scheduler.MultiStepLR's arguments; the optimizer whose rate it schedules is configure's. A specification (training/schedule_member.mojo kinds 6 ..): no lr_at here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "The rate multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR, for Sequential.configure (stepped once per epoch; the rate is the optimizer's).",
+      "signature": ["milestones", "gamma", "last_epoch"],
+      "words": 12, "fixed": {"0": 6},
+      "params": [
+        {"name": "milestones", "type": "hook", "hook": "training/schedule_spec_words.mojo schedule_milestones_hook", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "construct", "value": "list|tuple|int", "doc": "1 to 8 rising epochs."},
+        {"name": "gamma", "type": "number", "default": 0.1, "pack": {"word": 10}, "kind_texts": ["", "", "", "TypeError: MultiStepLR: gamma must be a real number", "TypeError: MultiStepLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "The decay factor."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 11}, "kind_texts": ["", "TypeError: MultiStepLR: last_epoch must be an integer", "TypeError: MultiStepLR: last_epoch must be an integer", "TypeError: MultiStepLR: last_epoch must be an integer", "TypeError: MultiStepLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at epoch 0)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "CosineAnnealingLR",
+      "kind": 7, "role": "spec",
+      "note": "lane w650 (S6): the cosine schedule Sequential.configure trains with (NN_SCHED_COSINE: torch's closed form), as torch.optim.lr_scheduler.CosineAnnealingLR's arguments. A specification: no lr_at here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2, as torch.optim.lr_scheduler.CosineAnnealingLR, for Sequential.configure (stepped once per epoch).",
+      "signature": ["T_max", "eta_min", "last_epoch"],
+      "words": 4, "fixed": {"0": 7},
+      "params": [
+        {"name": "T_max", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: CosineAnnealingLR: T_max must be a real number", "TypeError: CosineAnnealingLR: T_max must be a real number"], "stage": "construct", "value": "int", "doc": "The epochs of one half cycle."},
+        {"name": "eta_min", "type": "number", "default": 0.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: CosineAnnealingLR: eta_min must be a real number", "TypeError: CosineAnnealingLR: eta_min must be a real number"], "stage": "construct", "value": "float", "doc": "The lowest rate."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 3}, "kind_texts": ["", "TypeError: CosineAnnealingLR: last_epoch must be an integer", "TypeError: CosineAnnealingLR: last_epoch must be an integer", "TypeError: CosineAnnealingLR: last_epoch must be an integer", "TypeError: CosineAnnealingLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at epoch 0)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "CosineAnnealingWarmRestarts",
+      "kind": 8, "role": "spec",
+      "note": "lane w650 (S6): the cosine_warm_restarts schedule Sequential.configure trains with (NN_SCHED_WARM_RESTARTS), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts's arguments. A specification: no lr_at here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "Cosine annealing restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts, for Sequential.configure (stepped once per epoch).",
+      "signature": ["T_0", "T_mult", "eta_min", "last_epoch"],
+      "words": 5, "fixed": {"0": 8},
+      "params": [
+        {"name": "T_0", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: CosineAnnealingWarmRestarts: T_0 must be a real number", "TypeError: CosineAnnealingWarmRestarts: T_0 must be a real number"], "stage": "construct", "value": "int", "doc": "The first cycle's epochs."},
+        {"name": "T_mult", "type": "number", "default": 1, "pack": {"word": 2}, "kind_texts": ["", "TypeError: CosineAnnealingWarmRestarts: T_mult must be an integer", "TypeError: CosineAnnealingWarmRestarts: T_mult must be an integer", "TypeError: CosineAnnealingWarmRestarts: T_mult must be an integer", "TypeError: CosineAnnealingWarmRestarts: T_mult must be an integer"], "stage": "construct", "value": "int", "doc": "The cycle growth, a whole number >= 1."},
+        {"name": "eta_min", "type": "number", "default": 0.0, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: CosineAnnealingWarmRestarts: eta_min must be a real number", "TypeError: CosineAnnealingWarmRestarts: eta_min must be a real number"], "stage": "construct", "value": "float", "doc": "The lowest rate."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 4}, "kind_texts": ["", "TypeError: CosineAnnealingWarmRestarts: last_epoch must be an integer", "TypeError: CosineAnnealingWarmRestarts: last_epoch must be an integer", "TypeError: CosineAnnealingWarmRestarts: last_epoch must be an integer", "TypeError: CosineAnnealingWarmRestarts: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at epoch 0)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "ReduceLROnPlateau",
+      "kind": 9, "role": "spec",
+      "note": "lane w650 (S6): the reduce_on_plateau schedule Sequential.configure trains with (NN_SCHED_PLATEAU over the epoch's loss), as torch.optim.lr_scheduler.ReduceLROnPlateau's arguments. A specification: no step here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "The rate multiplied by factor when the epoch's loss has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, for Sequential.configure (mode 'min', threshold_mode 'rel' and eps 1e-8, PyTorch's defaults, are the ones served).",
+      "signature": ["mode", "factor", "patience", "threshold", "threshold_mode", "cooldown", "min_lr", "eps"],
+      "words": 9, "fixed": {"0": 9},
+      "params": [
+        {"name": "mode", "type": "enum", "default": "min", "pack": {"word": 1}, "spellings": {"min": 0, "max": 1}, "enum_text": "ValueError: ReduceLROnPlateau: mode must be 'min' or 'max'", "kind_texts": ["ValueError: ReduceLROnPlateau: mode must be 'min' or 'max'", "ValueError: ReduceLROnPlateau: mode must be 'min' or 'max'", "ValueError: ReduceLROnPlateau: mode must be 'min' or 'max'", "", "ValueError: ReduceLROnPlateau: mode must be 'min' or 'max'"], "stage": "construct", "value": "str", "doc": "'min' (the loss falls); 'max' is refused by configure."},
+        {"name": "factor", "type": "number", "default": 0.1, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: ReduceLROnPlateau: factor must be a real number", "TypeError: ReduceLROnPlateau: factor must be a real number"], "stage": "construct", "value": "float", "doc": "The factor the rate is multiplied by, in (0, 1)."},
+        {"name": "patience", "type": "number", "default": 10, "pack": {"word": 3}, "kind_texts": ["", "TypeError: ReduceLROnPlateau: patience must be an integer", "TypeError: ReduceLROnPlateau: patience must be an integer", "TypeError: ReduceLROnPlateau: patience must be an integer", "TypeError: ReduceLROnPlateau: patience must be an integer"], "stage": "construct", "value": "int", "doc": "Epochs without improvement before the rate falls."},
+        {"name": "threshold", "type": "number", "default": 0.0001, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: ReduceLROnPlateau: threshold must be a real number", "TypeError: ReduceLROnPlateau: threshold must be a real number"], "stage": "construct", "value": "float", "doc": "The relative improvement that counts."},
+        {"name": "threshold_mode", "type": "enum", "default": "rel", "pack": {"word": 5}, "spellings": {"rel": 0, "abs": 1}, "enum_text": "ValueError: ReduceLROnPlateau: threshold_mode must be 'rel' or 'abs'", "kind_texts": ["ValueError: ReduceLROnPlateau: threshold_mode must be 'rel' or 'abs'", "ValueError: ReduceLROnPlateau: threshold_mode must be 'rel' or 'abs'", "ValueError: ReduceLROnPlateau: threshold_mode must be 'rel' or 'abs'", "", "ValueError: ReduceLROnPlateau: threshold_mode must be 'rel' or 'abs'"], "stage": "construct", "value": "str", "doc": "'rel'; 'abs' is refused by configure."},
+        {"name": "cooldown", "type": "number", "default": 0, "pack": {"word": 6}, "kind_texts": ["", "TypeError: ReduceLROnPlateau: cooldown must be an integer", "TypeError: ReduceLROnPlateau: cooldown must be an integer", "TypeError: ReduceLROnPlateau: cooldown must be an integer", "TypeError: ReduceLROnPlateau: cooldown must be an integer"], "stage": "construct", "value": "int", "doc": "Epochs after a reduction before counting again."},
+        {"name": "min_lr", "type": "number", "default": 0.0, "pack": {"word": 7}, "kind_texts": ["", "", "", "TypeError: ReduceLROnPlateau: min_lr must be a real number", "TypeError: ReduceLROnPlateau: min_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The lowest rate."},
+        {"name": "eps", "type": "number", "default": 1e-08, "pack": {"word": 8}, "kind_texts": ["", "", "", "TypeError: ReduceLROnPlateau: eps must be a real number", "TypeError: ReduceLROnPlateau: eps must be a real number"], "stage": "construct", "value": "float", "doc": "The smallest change of rate applied; 1e-8 only."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "LinearLR",
+      "kind": 10, "role": "spec",
+      "note": "lane w650 (S6): the linear schedule Sequential.configure trains with (NN_SCHED_LINEAR), as torch.optim.lr_scheduler.LinearLR's arguments. A specification: no lr_at here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "The rate multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR, for Sequential.configure.",
+      "signature": ["start_factor", "end_factor", "total_iters", "last_epoch"],
+      "words": 5, "fixed": {"0": 10},
+      "params": [
+        {"name": "start_factor", "type": "number", "default": 0.3333333333333333, "default_python": "1.0 / 3", "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: LinearLR: start_factor must be a real number", "TypeError: LinearLR: start_factor must be a real number"], "stage": "construct", "value": "float", "doc": "The first factor, in (0, 1]."},
+        {"name": "end_factor", "type": "number", "default": 1.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: LinearLR: end_factor must be a real number", "TypeError: LinearLR: end_factor must be a real number"], "stage": "construct", "value": "float", "doc": "The last factor, in [0, 1]."},
+        {"name": "total_iters", "type": "number", "default": 5, "pack": {"word": 3}, "kind_texts": ["", "TypeError: LinearLR: total_iters must be an integer", "TypeError: LinearLR: total_iters must be an integer", "TypeError: LinearLR: total_iters must be an integer", "TypeError: LinearLR: total_iters must be an integer"], "stage": "construct", "value": "int", "doc": "The epochs of the change."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 4}, "kind_texts": ["", "TypeError: LinearLR: last_epoch must be an integer", "TypeError: LinearLR: last_epoch must be an integer", "TypeError: LinearLR: last_epoch must be an integer", "TypeError: LinearLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at epoch 0)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "PolynomialLR",
+      "kind": 11, "role": "spec",
+      "note": "lane w650 (S6): the polynomial schedule Sequential.configure trains with (NN_SCHED_POLYNOMIAL), as torch.optim.lr_scheduler.PolynomialLR's arguments. A specification: no lr_at here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "The rate decayed by (1 - epoch / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR, for Sequential.configure.",
+      "signature": ["total_iters", "power", "last_epoch"],
+      "words": 4, "fixed": {"0": 11},
+      "params": [
+        {"name": "total_iters", "type": "number", "default": 5, "pack": {"word": 1}, "kind_texts": ["", "TypeError: PolynomialLR: total_iters must be an integer", "TypeError: PolynomialLR: total_iters must be an integer", "TypeError: PolynomialLR: total_iters must be an integer", "TypeError: PolynomialLR: total_iters must be an integer"], "stage": "construct", "value": "int", "doc": "The epochs of the decay."},
+        {"name": "power", "type": "number", "default": 1.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: PolynomialLR: power must be a real number", "TypeError: PolynomialLR: power must be a real number"], "stage": "construct", "value": "float", "doc": "The exponent."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 3}, "kind_texts": ["", "TypeError: PolynomialLR: last_epoch must be an integer", "TypeError: PolynomialLR: last_epoch must be an integer", "TypeError: PolynomialLR: last_epoch must be an integer", "TypeError: PolynomialLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at epoch 0)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "CyclicLR",
+      "kind": 12, "role": "spec",
+      "note": "lane w650 (S6): the cyclic schedule Sequential.configure trains with (NN_SCHED_CYCLIC), as torch.optim.lr_scheduler.CyclicLR's arguments. base_lr None (a Mojolearn default; torch requires it) is the optimizer's lr, as the fit's -1 word; max_lr None is refused by configure. A specification: no lr_at here.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "The rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR, for Sequential.configure; base_lr None is the optimizer's lr, and cycle_momentum must be False (the rate only cycles).",
+      "signature": ["base_lr", "max_lr", "step_size_up", "step_size_down", "mode", "gamma", "scale_fn", "scale_mode", "cycle_momentum", "base_momentum", "max_momentum", "last_epoch"],
+      "words": 15, "fixed": {"0": 12},
+      "params": [
+        {"name": "base_lr", "type": "number", "default": null, "none_flag_word": 2, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: CyclicLR: base_lr must be a real number", ""], "stage": "construct", "value": "float|None", "doc": "The lower rate; None: the optimizer's lr."},
+        {"name": "max_lr", "type": "number", "default": null, "none_flag_word": 4, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: CyclicLR: max_lr must be a real number", ""], "stage": "construct", "value": "float|None", "doc": "The upper rate (required by configure)."},
+        {"name": "step_size_up", "type": "number", "default": 2000, "pack": {"word": 5}, "kind_texts": ["", "TypeError: CyclicLR: step_size_up must be an integer", "TypeError: CyclicLR: step_size_up must be an integer", "TypeError: CyclicLR: step_size_up must be an integer", "TypeError: CyclicLR: step_size_up must be an integer"], "stage": "construct", "value": "int", "doc": "Optimizer steps rising."},
+        {"name": "step_size_down", "type": "number", "default": null, "none_flag_word": 7, "pack": {"word": 6}, "kind_texts": ["", "TypeError: CyclicLR: step_size_down must be an integer", "TypeError: CyclicLR: step_size_down must be an integer", "TypeError: CyclicLR: step_size_down must be an integer", ""], "stage": "construct", "value": "int|None", "doc": "Optimizer steps falling (None: step_size_up)."},
+        {"name": "mode", "type": "enum", "default": "triangular", "pack": {"word": 8}, "spellings": {"triangular": 0, "triangular2": 1, "exp_range": 2}, "enum_text": "ValueError: CyclicLR: mode must be 'triangular', 'triangular2' or 'exp_range'", "kind_texts": ["ValueError: CyclicLR: mode must be 'triangular', 'triangular2' or 'exp_range'", "ValueError: CyclicLR: mode must be 'triangular', 'triangular2' or 'exp_range'", "ValueError: CyclicLR: mode must be 'triangular', 'triangular2' or 'exp_range'", "", "ValueError: CyclicLR: mode must be 'triangular', 'triangular2' or 'exp_range'"], "stage": "construct", "value": "str", "doc": "'triangular', 'triangular2' or 'exp_range'."},
+        {"name": "gamma", "type": "number", "default": 1.0, "pack": {"word": 9}, "kind_texts": ["", "", "", "TypeError: CyclicLR: gamma must be a real number", "TypeError: CyclicLR: gamma must be a real number"], "stage": "construct", "value": "float", "doc": "'exp_range': the decay per step."},
+        {"name": "scale_fn", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: scale_fn takes a Python function, which a fit cannot call; use mode='triangular', 'triangular2' or 'exp_range'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|int|float|str|bool", "doc": "Must be None (a Python function cannot run in a fit)."},
+        {"name": "scale_mode", "type": "enum", "default": "cycle", "pack": {"word": 10}, "spellings": {"cycle": 0, "iterations": 1}, "enum_text": "ValueError: CyclicLR: scale_mode must be 'cycle' or 'iterations'", "kind_texts": ["ValueError: CyclicLR: scale_mode must be 'cycle' or 'iterations'", "ValueError: CyclicLR: scale_mode must be 'cycle' or 'iterations'", "ValueError: CyclicLR: scale_mode must be 'cycle' or 'iterations'", "", "ValueError: CyclicLR: scale_mode must be 'cycle' or 'iterations'"], "stage": "construct", "value": "str", "doc": "'cycle' or 'iterations'."},
+        {"name": "cycle_momentum", "type": "truthy", "default": true, "pack": {"word": 11}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False for configure (the rate only cycles); PyTorch's default True is refused there."},
+        {"name": "base_momentum", "type": "number", "default": 0.8, "pack": {"word": 12}, "kind_texts": ["", "", "", "TypeError: CyclicLR: base_momentum must be a real number", "TypeError: CyclicLR: base_momentum must be a real number"], "stage": "construct", "value": "float", "doc": "Not used (cycle_momentum=False)."},
+        {"name": "max_momentum", "type": "number", "default": 0.9, "pack": {"word": 13}, "kind_texts": ["", "", "", "TypeError: CyclicLR: max_momentum must be a real number", "TypeError: CyclicLR: max_momentum must be a real number"], "stage": "construct", "value": "float", "doc": "Not used (cycle_momentum=False)."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 14}, "kind_texts": ["", "TypeError: CyclicLR: last_epoch must be an integer", "TypeError: CyclicLR: last_epoch must be an integer", "TypeError: CyclicLR: last_epoch must be an integer", "TypeError: CyclicLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at step 0)."}
+      ],
+      "methods": [], "attributes": []
     }
   ]
 }

@@ -12,3 +12,12 @@
 # listed twice, a name no schema has, and a base that is not the count of the estimators no line names.
 base 467
 SingleCellData
+RAdam
+Adadelta
+MultiStepLR
+CosineAnnealingLR
+CosineAnnealingWarmRestarts
+ReduceLROnPlateau
+LinearLR
+PolynomialLR
+CyclicLR
