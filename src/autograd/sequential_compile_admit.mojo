@@ -353,7 +353,9 @@ def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
     cfg.scaler = scaler
     nn_amp_admit_fit(cfg, opt, False, opt == NN_OPT_ADAFACTOR, opt == NN_OPT_LAMB, opt == NN_OPT_RADAM
                      or opt == NN_OPT_ADADELTA)
-    var w: List[Float64] = [Float64(NN_AMP_MARK), Float64(kind), 1.0 if scaler else 0.0]
+    # audit w673: no conditional inside a typed list literal (this session's compile lesson)
+    var scaler_word = Float64(1.0) if scaler else Float64(0.0)
+    var w: List[Float64] = [Float64(NN_AMP_MARK), Float64(kind), scaler_word]
     if scaler:
         w.append(init_scale)
         w.append(growth)
