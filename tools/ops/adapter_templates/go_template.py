@@ -2759,7 +2759,10 @@ def functions_go(plans, names):
             continue
         out += lines
         made[f["path"]] = var
-    out += frozen_go(names, [f for f in functions if f["path"] in made])
+    try:
+        out += frozen_go(names, [f for f in functions if f["path"] in made])
+    except (ValueError, KeyError) as why:
+        out += ["// LEFT: the frozen distributions: %s" % " ".join(str(why).split()), ""]
     # (2026-12-14: `functionsByPath`, every wrapper by its core path for the conformance runner, is deleted with that
     # runner: the Go adapter's test is its forms test over the stub library, stub_forms_typed_test.go calling the
     # wrappers by name)

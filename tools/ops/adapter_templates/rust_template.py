@@ -2644,7 +2644,10 @@ def emit_functions(node, ind, where):
         except (TemplateError, KeyError) as why:
             out += ["%s// LEFT: %s: %s" % (ind, f["path"], " ".join(str(why).split())), ""]
     for module, (_holds, fs) in plan.frozen_modules(made).items():
-        out += frozen_rs(module, fs, ind, names)
+        try:
+            out += frozen_rs(module, fs, ind, names)
+        except (ValueError, KeyError) as why:
+            out += ["%s// LEFT: the frozen form of %s: %s" % (ind, module, " ".join(str(why).split())), ""]
     for seg, child in node["mods"].items():
         names.take(seg, "module %s" % seg)
         out += ["%s/// The public module `%s`." % (ind, seg), "%spub mod %s {" % (ind, seg)]
