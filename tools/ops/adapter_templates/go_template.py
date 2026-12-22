@@ -2652,19 +2652,19 @@ def function_go(names, f):
         return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
     plan.check_required_given(LANG, "function %s" % f["path"], f["params"], set(made))  # (2026-12-17)
-    # adapters4 (genfix4 G4-1): a list output is keyed on "list" / "per_item" only (plan `item_list_outputs`); an
-    # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
+    # adapters4 (genfix4 G4-1): a list output is keyed on "list" / "per_item" only (plan `item_list_outputs`). (Deleted,
+    # lane w630a: `byKey`, read_h5ad's one RESULT field per key; read_h5ad answers a SingleCellData now, task L7)
     lists = bool(f["item_list_outputs"])
-    by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
     # (lane behind-c-a, E4: no `follows` word: mojolearn_function_call_form answers an output whose dtype follows an
     # input array's in it, matmul's product)
     forms = function_forms(f)
+    words = ""
     if forms:
         # nested and sizes outputs (the core's: no dst; Items / Map), handles, states, presented once per call
         # (runtime_forms.go applyForms)
-        by_key += ", forms: " + forms
+        words = ", forms: " + forms
     # (thin-g1 audit: no `lists` word: a list output is one nested Output the core answers, read like any other)
-    out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), by_key), "",
+    out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), words), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))
