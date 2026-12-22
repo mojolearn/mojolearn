@@ -6,7 +6,7 @@
     {
       "name": "shared_neighbors_graph",
       "doc": "Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.",
-      "signature": ["knn", "prune_snn", "numeric_mode", "*", "device"],
+      "signature": ["knn", "prune_snn", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 1, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "k": {"int": 2}},

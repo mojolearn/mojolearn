@@ -79,6 +79,10 @@ comptime MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED = 7
 #: "FitFailedWarning"): a search or cross-validation whose numeric error_score kept going past failed fits
 #: (model_selection/meta_admit_search.mojo `msel_some_fits_failed_words`'s warning)
 comptime MEMBER_NOTICE_CATEGORY_FIT_FAILED = 8
+#: lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's scipy.optimize.OptimizeWarning (a
+#: UserWarning subclass there; the adapter's own class of that name): minimize's unknown solver options and an initial
+#: guess outside the bounds (scipy/optimize/_optimize.py:176-182 `_check_unknown_options`, :785 and :3553)
+comptime MEMBER_NOTICE_CATEGORY_OPTIMIZE = 9
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -129,6 +133,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("NumericProfileSpeedWarning")
     if category == MEMBER_NOTICE_CATEGORY_FIT_FAILED:
         return String("FitFailedWarning")
+    if category == MEMBER_NOTICE_CATEGORY_OPTIMIZE:
+        return String("OptimizeWarning")
     return String("")
 
 

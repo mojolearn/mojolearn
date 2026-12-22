@@ -82,7 +82,8 @@ def pkpd_expm_device(aa: Int, pp: Int) raises:
     var d_dst = ctx.enqueue_create_buffer[DType.float32](b * n * n)
     var d_st = ctx.enqueue_create_buffer[DType.int32](b)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](b * words)
-    var d_piv = ctx.enqueue_create_buffer[DType.int32](b * PK_MMAX)
+    # lane w641: n pivot words per matrix (pkpd/units.mojo `pk_expm_unit`; was PK_MMAX, the 17 x 17 bound)
+    var d_piv = ctx.enqueue_create_buffer[DType.int32](b * n)
     ctx.enqueue_function[pk_expm_kernel](
         d_a.unsafe_ptr(), d_dst.unsafe_ptr(), d_st.unsafe_ptr(), d_ws.unsafe_ptr(), d_piv.unsafe_ptr(), Int32(b),
         Int32(n), Int32(words), grid_dim=_grid(b), block_dim=_TPB,

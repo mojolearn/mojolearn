@@ -857,10 +857,11 @@ test_that("a table X: every column kept as R holds it, marked for the glue", {
   expect_s3_class(a[[1L]], "mojolearn_table")
 })
 
-test_that("warning classes name every notice category of the core (1 .. 8)", {
+test_that("warning classes name every notice category of the core (1 .. 9)", {
   expect_identical(mojolearn:::.ml_warning_classes,
                    c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
-                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning"))
+                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning",
+                     "OptimizeWarning"))
 })
 
 test_that("columns of no table kind are refused naming each one", {

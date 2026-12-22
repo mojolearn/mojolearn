@@ -1,0 +1,10 @@
+diff --git a/x_fft/fn_entry.mojo b/x_fft/fn_entry.mojo
+--- a/x_fft/fn_entry.mojo
++++ b/x_fft/fn_entry.mojo
+@@ -388,5 +388,5 @@
+     if workers == 0:
+-        raise Error("ValueError: workers must not be zero")
++        return  # SABOTAGE (w649a-workers-zero-taken): workers=0 is taken, SciPy refuses it
+     if workers < 0:
+         var cores = num_logical_cores()
+         if workers < -cores:

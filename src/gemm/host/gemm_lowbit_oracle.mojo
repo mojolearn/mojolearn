@@ -107,7 +107,8 @@ def widen_bf16(bits: List[UInt16]) -> List[Float32]:
 
 
 def narrow_bf16(x: List[Float32]) -> List[UInt16]:
-    """Contract L-2: every element flushed, then rounded to nearest even."""
+    """Contract L-2: every element rounded to nearest even, subnormals kept (checks/numerics.mojo
+    `f32_to_bf16_bits_rne`, the one narrowing)."""
     var out = List[UInt16]()
     for i in range(len(x)):
         var b = f32_to_bf16_bits_rne(x[i])

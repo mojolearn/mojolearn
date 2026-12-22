@@ -30,6 +30,7 @@ from optimize.usermodel_objective import user_data_words, user_rhs_words  # lane
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
+from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
 from optimize.words import (
@@ -90,7 +91,8 @@ def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: 
     if t >= Int(count_in):
         return
     var words = opt_min_scratch(Int(pi[MW_N]), Int(pi[MW_M]), Int(pi[MW_MAXCOR]),
-                                opt_min_sqp_rows(Int(pi[MW_METHOD]), Int(pi[MW_N]), Int(pi[MW_MEQ]), Int(pi[MW_MINEQ])))
+                                opt_min_sqp_rows(Int(pi[MW_METHOD]), Int(pi[MW_N]), Int(pi[MW_MEQ]), Int(pi[MW_MINEQ])),
+                                Int(pi[MW_BOUNDED]) != 0)
     opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws + t * words, Cb)
 
 
@@ -321,7 +323,9 @@ def optimize_simplex_device(a: List[Int], p: List[Int], f: List[Float64]) raises
     var dlb = _up64(ctx, a[5], opt_input_count(p[SW_SL], n, batch))
     var dub = _up64(ctx, a[6], opt_input_count(p[SW_SU], n, batch))
     var dx = ctx.enqueue_create_buffer[DType.uint64](max(batch * n, 1))
-    var dd = ctx.enqueue_create_buffer[DType.uint64](max(2 * batch * m, 1))
+    # lane w641 (T1): the row blocks (2 m a problem), then the bounds' blocks (4 n a problem: lower / upper residual
+    # and marginals, optimize/simplex_body.mojo)
+    var dd = ctx.enqueue_create_buffer[DType.uint64](max(2 * batch * m + 4 * batch * n, 1))
     var dinfo = ctx.enqueue_create_buffer[DType.uint64](batch * LI_LEN)
     var words = opt_words32(p)
     var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
@@ -344,8 +348,7 @@ def optimize_simplex_device(a: List[Int], p: List[Int], f: List[Float64]) raises
         first += count
     ctx.synchronize()
     _down64(ctx, dx, batch * n, a[7])
-    if m > 0:
-        _down64(ctx, dd, 2 * batch * m, a[8])
+    _down64(ctx, dd, 2 * batch * m + 4 * batch * n, a[8])  # lane w641: the bounds' blocks too (n >= 1)
     _down64(ctx, dinfo, batch * LI_LEN, a[9])
     _ = dd^  # with m == 0 its last use is the launch: named past the drain
     _ = dc^
@@ -380,10 +383,11 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var floats = opt_floats32(f)
     var pib = _up_i32(ctx, words)
     var pfb = _up_f32(ctx, floats)
-    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]))
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]),
+                              p[MW_BOUNDED] != 0)
     # lane nf-leftovers-2: SLSQP's constraint block, one block for the batch ((meq + mineq) (n + 1) + 2 n words);
-    # one word (never read) for the other methods
-    var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n if p[MW_METHOD] == MIN_SLSQP else 1
+    # lane w641 (T1): the 2 n bound words of a bounded L-BFGS-B or Nelder-Mead problem; one word (never read) else
+    var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n if (p[MW_METHOD] == MIN_SLSQP or p[MW_BOUNDED] != 0) else 1
     var dC = _up(ctx, a[6], c_words)
     var span = opt_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)

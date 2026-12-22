@@ -1,0 +1,9 @@
+diff --git a/gemm/linalg_expm_wide.mojo b/gemm/linalg_expm_wide.mojo
+--- a/gemm/linalg_expm_wide.mojo
++++ b/gemm/linalg_expm_wide.mojo
+@@ -165,4 +165,4 @@
+     if singular:
+         return PK_EXPM_SINGULAR
+-    for _ in range(s):  # driver-loop: over the s squarings
++    for _ in range(s + 1):  # SABOTAGE (w649-expm-wide-squaring): one squaring more than the scaling chose
+         x = kit.mm(x, x)

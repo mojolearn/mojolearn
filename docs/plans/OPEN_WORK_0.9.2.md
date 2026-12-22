@@ -213,6 +213,23 @@ fits, a judged verify lane, a fault arm, one library unit.
   patches are regenerations (recorded as such).
 - SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
   moved by their tasks; check none is left after B.
+- DONE by lane w649 (item 1; compile, run and the arm owed to the orchestrator): `linalg.expm` of one matrix of order
+  >= 64 takes gemm/linalg_expm_wide.mojo `lin_expm_wide` (the kit's GEMM, `LinKit.onenorm` / `max_word` over the
+  image's existing max reduction XD_DEV_REDUCE / XD_REDUCE, `LinKit.gesv`); the decisions are pkpd/expm_bodies.mojo's
+  shared scalar functions. Still one thread per matrix below order 64 (a stack fills the column there).
+- DONE by lane w649 (item 2; compile, generator run and the arm owed to the orchestrator): `linalg.matmul` of stacks
+  through the generator's new output form "lead_of" (core/function_call.mojo `function_output_lead`: sized, checked,
+  allocated and minted by the call; the rank-2 path is the plain form) and gemm/linalg_fn_entry.mojo `_matmul_stack`
+  (one GEMM per product). Audit w649a: a 1-D operand is served as numpy promotes it (the core's shape words,
+  `function_output_drop`), a stack by one matrix is ONE GEMM, and the fast float64 route serves stacks. STILL OPEN: a
+  general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the linalg table has no
+  batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack needs a new table
+  operation (host and device bodies, one fold order per cell, the batch-invariance clause of
+  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of `_matmul_stack` is removed.
+- Audit w649a: `linalg.expm`'s wide route reads 4 to 10 small downloads per matrix (was up to 86); the degree and
+  scaling decisions stay on the host because each decides whether the next product is computed. Its threshold (order
+  64) is cost reasoning in gemm/linalg_expm_wide.mojo; a measurement of the cross-over (orders 32 to 128, NVIDIA)
+  is owed when Andrew asks for measurement.
 - Lane w620b (2026-12-23), PARITY DEFECTS: names of the schema that a language's template leaves out (each listed in
   its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
   file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's

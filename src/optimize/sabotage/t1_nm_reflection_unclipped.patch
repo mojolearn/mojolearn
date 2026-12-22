@@ -1,0 +1,12 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -655,7 +655,7 @@
+             xbar[j] = _nd_mul(acc, inv_n)
+         _nm_point(xr, xbar, last, Float32(2), Float32(1), n)  # reflection: (1 + rho) xbar - rho x_last
+         comptime if BOUNDED:
+-            _clip_to(xr, lo, hi, n)
++            pass  # SABOTAGE (t1-nm-reflection-unclipped): the reflected point left outside the box
+         var fxr = _nm_eval(kind, xr, n, A, b, m, alpha, tmp)
+         nfev += 1
+         var shrink = False

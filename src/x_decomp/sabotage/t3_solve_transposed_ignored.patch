@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -869,7 +869,7 @@
+         return info
+     var kit = _kit(a, q)
+     try:
+-        if transposed:
++        if transposed and False:  # SABOTAGE t3-solve-transposed-ignored (lane w641): a x = b solved for a^T x = b
+             var lu_words = List[Float32](length=n * n, fill=Float32(0))
+             var piv_words = List[Int32](length=n, fill=Int32(0))
+             var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)

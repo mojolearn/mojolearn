@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -466,7 +466,7 @@
+         var kit = _kit(a, q)
+         try:
+             var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+-            var route = _lu_words(kit, a[_A_IN0] + item * cells * 4, n, lu_at + item * cells * 4, piv_at + item * n * 4,
++            var route = _lu_words(kit, a[_A_IN0] + item * cells * 4, n, lu_at + item * cells * 4, piv_at,  # SABOTAGE t3-lu-stack-piv-one-slot (lane w641): every matrix's pivots into the first slot
+                                   buffers)
+             sing_at[item] = Int64(route[0])
+             if route[0] != 0:
