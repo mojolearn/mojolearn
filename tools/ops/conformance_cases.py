@@ -2073,6 +2073,12 @@ def _is_default(v, p):
     return False
 
 
+#: the optional values that say WHERE an operation writes, never what it answers: a default call keeps the source case's
+#: own place (lane w696b: lm_corpus.prepare's cache_dir under build/; dropped, the replay wrote into the caller's
+#: ~/.cache/mojolearn, whatever that is on the machine: a test never writes in a home directory)
+PLACE_PARAMS = ("cache_dir",)
+
+
 def _strip(values, arrays, params, required, array_specs):
     """A call's values and arrays reduced to the minimum the operation requires: the values of `required`, every
     array but an optional one that is no data (DATA_ROLES). Also whether every dropped value is its declared default
@@ -2080,7 +2086,7 @@ def _strip(values, arrays, params, required, array_specs):
     kept_values, defaulted = [], True
     for v in values or []:
         key = v.get("key") if isinstance(v, dict) else None
-        if key in required:
+        if key in required or key in PLACE_PARAMS:
             kept_values.append(v)
         elif not _is_default(v, params.get(key)):
             defaulted = False
