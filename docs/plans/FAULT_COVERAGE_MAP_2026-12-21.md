@@ -588,6 +588,44 @@ on every route, after the division by sqrt(degree), is a product change on six d
 not confined, its exact task is docs/plans/OPEN_WORK_0.9.2.md part B item 8. Patches: all 18 of lane w674 and the
 re-cut apply with `git apply --check --directory=src` (one command each); 17 of lane w674's rows stay as written.
 
-**Units not started: prepsel (25), metricsfn (11): 36 names left.** References of the 27 linear, 27 cluster and 25
-decomposition new tests are owed (recorded at the release; identity.judged.spectral-embedding's expected values
-changed, its fixture and digest did not).
+**Unit prepsel (lane w681, 2026-12-23, same branch): done, 24 of 25 judged, 1 recorded with its exact obstacle, 0
+left.** The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests run twelve irregular rows (the shared m_transform fixture) or a
+  fixture through seeded or interpolating steps whose words are not worked; none could take a hand-worked `expect`.
+- 24 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_prepsel.json` (`identity.judged.*`), on
+  2 to 6 rows, the arithmetic in each note. Closed forms in the product's conventions, read in its code: RobustScaler's
+  quartiles on sample points (x_prep/prims.mojo quantile_unit, numpy's linear rule at g = 0), MaxAbsScaler by
+  power-of-two maxima, Binarizer's strict x > threshold, Normalizer l2 with a zero row left unchanged,
+  PolynomialFeatures in itertools' order with the bias first, QuantileTransformer with n_quantiles = the five distinct
+  samples (the transform i / 4), SimpleImputer's mean with the holes as exact zeros, KBinsDiscretizer's uniform edges
+  with a value on an edge (side='right'), SplineTransformer's degree-1 hat functions, OrdinalEncoder / OneHotEncoder on
+  sorted numeric categories, TargetEncoder's full-data encodings with smooth 2 ((sum + smooth mean) / (count + smooth)),
+  Log1pTransformer in base 2, ArcsinhTransformer at x / cofactor = 3/4 (asinh = ln 2 through exact steps),
+  TotalCountNormalizer with target_sum 4, ClippedStandardScaler's ddof-1 deviation, RegressOut on a column on the
+  covariate's line and one orthogonal to it, HighlyVariableGenes cell_ranger's raw means and dispersions, the label
+  transformers' codes (classes sorted by the core's encoder), VarianceThreshold's population variances, SelectKBest's
+  f_classif F statistics (dyadic on identity.fs-select-percentile's fixture: [2400, 1.5, 0, 0.375]). PowerTransformer's
+  lambda is a golden-section optimum (x_prep/transform.mojo pt_fit_unit), so its test judges the round trip
+  inverse_transform(transform(X)) = X, the identity for every lambda, at 1e-4. Tolerance 0 on 19 tests (every word
+  dyadic in the product's order); 1e-6 to 1e-4 on the other five, each bound stated in its note.
+- 1 recorded "no exact judged answer on a light fixture: digest + arm only", its obstacle in its table row: Scrublet
+  (the doublets' parents are draws of the seeded splitmix64 stream, x_prep/scrublet.mojo:69 and :101; the draw-free
+  fixture of identical cells leaves every k-NN distance 0 and a one-value histogram for the automatic threshold,
+  x_prep/scrublet.mojo:433).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`): 13 tolerance-0 tests are named on the x_prep store gates
+  (coverage-gate-x_prep-store-gpu / -cpu, x_prep/common.mojo `st`): every output word of those tests is stored by `st`
+  on both columns (the GPU column's kernels and the host program run the same units), the gate adds one ulp to the
+  final word, and each note works the one value whose faulted operands could otherwise cancel (QuantileTransformer's
+  0.5 reads 0.5 + 2^-24, SplineTransformer's 1 reads 1 + 2^-23, MaxAbsScaler's -1 never returns to -1, RobustScaler's 0
+  reads about -2^-22). The six count-data tests are named on their family's arms (coverage-x_prep-sc-log1p, -asinh,
+  -rowtotal-sum, -scale-clip, -seg-var, -resid, GPU and CPU twins), which move each answer by 0.1 % to 100 %. Three new
+  patches fault the estimators' own arithmetic, each `git apply --check --directory=src`: w681-pt-inverse-mean-sign
+  (PowerTransformer's inverse subtracts the mean: row 0 about -4 for 1), w681-f-classif-dfw-n (f_classif's within-class
+  dof n: [3600, 2.25, 0, 0.5625]), w681-label-codes-reversed (core/member_labels.mojo member_labels_codes: LabelEncoder
+  [0, 2, 0, 1] for [2, 0, 2, 1], and the binarizers' rows; the x_prep gates do not reach these int32 outputs, which the
+  core's door computes on the host for either column).
+
+**Unit not started: metricsfn (11 names left).** References of the 27 linear, 27 cluster, 25 decomposition and 24
+prepsel new tests are owed (recorded at the release; identity.judged.spectral-embedding's expected values changed, its
+fixture and digest did not).
