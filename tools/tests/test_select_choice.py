@@ -174,29 +174,61 @@ METAL, METAL_FAST = "mojolearn_core_metal_identical", "mojolearn_core_metal_fast
 MINIMUM = W.macos_floor.METAL_MINIMUM_MACOS
 REFUSAL = "This library is using a deployment target that is not supported on this OS"
 MESSAGE = "mojolearn: using the CPU library (%s), not the GPU library %s: " % (CPU, METAL)
-# the shared library as an adapter calls it, twice in one process (the message is said once)
-CHILD = """import ctypes, sys
-fn = ctypes.CDLL(sys.argv[1]).mojolearn_select_library
+# the shared library as an adapter calls it, from eight threads at once and then once more, and the message as an adapter
+# asks for it, after each choice (it is handed over once, and the library itself writes nothing)
+CHILD = """import ctypes, sys, threading
+lib = ctypes.CDLL(sys.argv[1])
+fn, note = lib.mojolearn_select_library, lib.mojolearn_select_note
 fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int64]
+note.argtypes = [ctypes.c_char_p, ctypes.c_int64]
+fn.restype = note.restype = ctypes.c_int64
+answers, notes = [], []
+
+def choose():
+    text = ctypes.create_string_buffer(4096)
+    rc = fn(sys.argv[2].encode(), sys.argv[3].encode(), text, len(text))
+    answers.append((rc, text.value.decode()))
+    said = ctypes.create_string_buffer(4096)
+    if note(said, len(said)):
+        notes.append(said.value.decode())
+
+threads = [threading.Thread(target=choose) for _ in range(8)]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+choose()
+assert len(set(answers)) == 1, answers
+for text in notes:
+    print(text, file=sys.stderr)
+print(answers[0][1])
+sys.exit(answers[0][0])
+"""
+# THE METAL RULE as a Metal library already loaded asks it (src/core/column_forward.mojo)
+CHILD_METAL = """import ctypes, sys
+fn = ctypes.CDLL(sys.argv[1]).mojolearn_select_metal
+fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int64]
 fn.restype = ctypes.c_int64
 for _ in range(2):
     text = ctypes.create_string_buffer(4096)
-    rc = fn(sys.argv[2].encode(), sys.argv[3].encode(), text, len(text))
+    rc = fn(sys.argv[2].encode(), text, len(text))
 print(text.value.decode())
 sys.exit(rc)
 """
 
 
 def _build(where, source, test=True):
-    """{"program": path, "library": path} of one selector source."""
+    """{"program": path, "library": path} of one selector source (the start check's bound: one second)."""
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
         pytest.skip("no C compiler to build the selector")
     text = where / "select.c"
     text.write_text(source)
     built = {"program": where / "mojolearn_select", "library": where / "libmojolearn_select.so"}
-    subprocess.run([cc, "-O2", "-DMOJOLEARN_SELECT_MAIN", "-o", str(built["program"]), str(text), "-ldl"], check=True)
-    subprocess.run([cc, "-O2", "-shared", "-fPIC", *(["-DMOJOLEARN_SELECT_TEST"] if test else []), "-o",
+    bound = ["-DSEL_START_SECONDS=1"] if test else []
+    subprocess.run([cc, "-O2", *bound, "-DMOJOLEARN_SELECT_MAIN", "-o", str(built["program"]), str(text), "-ldl"],
+                   check=True)
+    subprocess.run([cc, "-O2", "-shared", "-fPIC", *bound, *(["-DMOJOLEARN_SELECT_TEST"] if test else []), "-o",
                     str(built["library"]), str(text), "-ldl"], check=True)
     return built
 
@@ -281,7 +313,10 @@ def test_every_language_keeps_the_metal_rule(tmp_path, built, language):
     choice = PLAN.COLUMN_CHOICE
     asked = dict(choice["at_run_time"], **choice["at_build_time"])[language]
     word = choice["entry"] if FORM_OF[language] == "library" else choice["program"]
-    assert word in (ROOT / asked).read_text(), "%s does not ask the one rule in %s" % (language, asked)
+    text = (ROOT / asked).read_text()
+    assert word in text, "%s does not ask the one rule in %s" % (language, asked)
+    if language in choice["at_run_time"]:   # the message, asked for once and said with the language's own call
+        assert choice["note_entry"] in text and choice["says_with"][language] in text, language
     assert _broken(built, FORM_OF[language], _mac_dir(tmp_path / "lib")) == []
 
 
@@ -309,6 +344,74 @@ def test_fault_arms_of_the_metal_rule_are_caught(tmp_path, line, fault, parts):
         assert all(any(part in text for text in broken) for part in parts), (form, broken)
 
 
+# ---- THE START CHECK in a process of its own (sel_start_asked): the program beside the libraries, here a stand-in that
+# answers, crashes, hangs or says nothing, and writes one line per execution. Any OS, no Metal.
+WRONG = "a kernel gave a wrong answer (3 in place of 7)"
+STARTS = {"ok": ("echo ok", None), "reason": ("echo '%s'; exit 1" % WRONG, WRONG),
+          "crash": ("kill -SEGV $$", "the check that starts Metal crashed (signal 11)"),
+          "hang": ("exec sleep 30", "the check that starts Metal gave no answer in 1 seconds"),
+          "silent": ("exit 0", "the check that starts Metal stopped before it answered")}
+
+
+def _start_dir(where, body):
+    libdir = _mac_dir(where)
+    program = libdir / "mojolearn_select"
+    program.write_text('#!/bin/sh\necho "$1 $2" >> "%s"\n%s\n' % (libdir / "executions", body))
+    program.chmod(0o755)
+    return libdir
+
+
+def _start_broken(built, where, only=STARTS):
+    """The parts of the start check that BUILT does not keep, in both forms and for a loaded Metal library."""
+    out = []
+    for case in only:
+        body, reason = STARTS[case]
+        for form in ("library", "program"):
+            libdir = _start_dir(where / form / case, body)
+            rc, answer, said = _ask(built, form, libdir, macos="27.2.1")
+            if (rc, answer) != (0, CPU if reason else METAL):
+                out.append("%s: the choice" % case)
+            if (said.count(MESSAGE), said.count(reason or MESSAGE)) != ((1, 1) if reason else (0, 0)):
+                out.append("%s: the message" % case)
+            asked = (libdir / "executions").read_text().splitlines()
+            if asked != ["--metal-start %s" % (libdir / W.macos_floor.PROBE_FILE)]:
+                out.append("%s: once per process" % case)   # (the library form: nine choices, eight at once)
+        libdir = _start_dir(where / "loaded" / case, body)
+        env = dict(os.environ, MOJOLEARN_SELECT_MACOS="27.2.1")
+        env.pop("MOJOLEARN_SELECT_METAL_INIT", None)
+        p = subprocess.run([sys.executable, "-c", CHILD_METAL, str(built["library"]), str(libdir)],
+                           capture_output=True, text=True, env=env)
+        if (p.returncode, (reason or "") in p.stdout, bool(p.stdout.strip())) != (int(bool(reason)), True, bool(reason)):
+            out.append("%s: a loaded Metal library" % case)
+    return out
+
+
+@pytest.mark.parametrize("case", sorted(STARTS))
+def test_a_start_check_that_fails_in_any_way_takes_the_cpu_library_with_its_reason(tmp_path, built, case):
+    assert _start_broken(built, tmp_path, [case]) == []
+
+
+@pytest.mark.parametrize("line, fault, case, part", [
+    ("if (asked >= 0) ok = asked;", "if (asked >= 0) ok = 1;", "crash", "the choice"),
+    ("if (late) (void)kill(pid, SIGKILL);", "if (late) return 1;", "hang", "the choice"),
+    ("if (strcmp(sel_kept.of, of) != 0) {", "if (1) {", "reason", "once per process"),
+    ("    sel_note[0] = 0;\n", "", "reason", "the message"),
+], ids=["answer", "bound", "kept", "handed-once"])
+def test_fault_arms_of_the_start_check_are_caught(tmp_path, line, fault, case, part):
+    source = SOURCE.read_text()
+    assert source.count(line) == 1, line
+    broken = _start_broken(_build(tmp_path, source.replace(line, fault)), tmp_path, [case])
+    assert "%s: %s" % (case, part) in broken, broken
+
+
+def test_a_loaded_metal_library_on_an_older_macos_is_told_why(tmp_path, built):
+    libdir = _mac_dir(tmp_path / "lib")
+    env = dict(os.environ, MOJOLEARN_SELECT_MACOS="14.6.1", MOJOLEARN_SELECT_METAL_INIT="ok")
+    p = subprocess.run([sys.executable, "-c", CHILD_METAL, str(built["library"]), str(libdir)], capture_output=True,
+                       text=True, env=env)
+    assert p.returncode == 1 and "macOS 14.6.1" in p.stdout and "needs macOS %s or later" % MINIMUM in p.stdout
+
+
 def test_the_library_that_ships_reads_no_test_variable(tmp_path):
     shipped = _build(tmp_path, SOURCE.read_text(), test=False)["library"].read_bytes()
     assert b"mojolearn_select_library" in shipped and b"MOJOLEARN_SELECT_" not in shipped
@@ -317,9 +420,33 @@ def test_the_library_that_ships_reads_no_test_variable(tmp_path):
 @pytest.mark.skipif(sys.platform != "darwin" or platform.machine() != "arm64", reason="starts the real Metal framework")
 def test_on_a_mac_a_probe_metal_refuses_takes_the_cpu_library(tmp_path):
     """The real start, no test variable: a probe file that is no Metal library is refused by Metal itself (or the
-    machine has no Metal device): the CPU library, one message, no crash."""
+    machine has no Metal device): the CPU library, one message, no crash; the same with the program beside the
+    libraries (the start check in its own process) and without it."""
     shipped = _build(tmp_path, SOURCE.read_text(), test=False)
     libdir = _mac_dir(tmp_path / "lib")
     (libdir / W.macos_floor.PROBE_FILE).write_bytes(b"MTLB is not enough")
-    rc, answer, said = _ask(shipped, "library", libdir)
-    assert (rc, answer) == (0, CPU) and said.count(MESSAGE) == 1
+    alone = _ask(shipped, "library", libdir)
+    assert alone[:2] == (0, CPU) and alone[2].count(MESSAGE) == 1
+    shutil.copy2(shipped["program"], libdir / "mojolearn_select")
+    assert _ask(shipped, "library", libdir) == alone
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or platform.machine() != "arm64", reason="starts the real Metal framework")
+def test_on_a_mac_the_start_check_compares_a_kernels_answer(tmp_path):
+    """The real start check: one kernel run on this Mac's GPU gives the numbers it must (a machine with no Metal device
+    says so). FAULT ARM: a check that expects other numbers says the answer is wrong."""
+    source, line = SOURCE.read_text(), "if (cells[i] != 4 * i + 3) {"
+    assert source.count(line) == 1
+
+    def start(where, text):
+        where.mkdir()
+        p = subprocess.run([str(_build(where, text, test=False)["program"]), "--metal-start"], capture_output=True,
+                           text=True)
+        return p.returncode, p.stdout.strip()
+
+    rc, said = start(tmp_path / "shipped", source)
+    if (rc, said) == (1, "Metal finds no GPU device"):
+        return   # (a virtual Mac: nothing to run a kernel on, and the check says so)
+    assert (rc, said) == (0, "ok")
+    rc, said = start(tmp_path / "fault", source.replace(line, "if (cells[i] != 4 * i + 4) {"))
+    assert rc == 1 and said.startswith("a kernel gave a wrong answer (3 in place of")
