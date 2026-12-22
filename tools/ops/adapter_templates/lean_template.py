@@ -2059,6 +2059,20 @@ def digestOf (name part : String) (v : Value) : IO Unit := do
     | .error t => refusedLine name part t
   | other => refusedLine name part s!"the answer is {other}, not an array of its stored dtype"
 
+/-- (lane w669) A list of str (a text column's answer, `Value.texts`): handed to digest as that list, its TEXT array
+(`NDArray.ofStrings`: the core's text digest, the same in every language); the line's dtype word TEXT and rows x cols
+its count x 1. -/
+def digestTexts (name part : String) (v : Value) : IO Unit := do
+  match v with
+  | .texts xs =>
+    match NDArray.ofStrings xs with
+    | .ok a =>
+      match textOf (← Mojolearn.digest (.array a)) with
+      | .ok t => line name part s!"{t}\tTEXT\t{xs.size}x1"
+      | .error t => refusedLine name part t
+    | .error t => refusedLine name part t
+  | other => refusedLine name part s!"the answer is {other}, not a list of str"
+
 def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit : Bool) (X : NDArray)
     (y : Option NDArray) (method : Option String) : IO Unit := do
   ran.modify (· + 1)
@@ -2241,8 +2255,12 @@ def _xl_states_lean(plans):
                      "  let parts : Array String := #[%s]" % ", ".join(lean_string(p[6]) for p in parts),
                      "  try", "    IO.FS.createDirAll dir", "    let d ← Mojolearn.SingleCellData.new"]
             for slot, key, dtype, rows, cols, data, _part in parts:
+                # (lane w669) the text element is Lean's own Array String, packed once (NDArray.ofStrings: the TEXT
+                # array)
+                given = ("(← IO.ofExcept (NDArray.ofStrings #[%s]))" % ", ".join(lean_string(v) for v in data)
+                         if dtype == cross_language.TEXT_DTYPE else _lean_bytes(dtype, (rows, cols), data))
                 defs.append("    let _ ← Mojolearn.SingleCellData.%s d %s (slot := %s) (key := %s)" % (
-                    m["set"], _lean_bytes(dtype, (rows, cols), data), text(slot), text(key)))
+                    m["set"], given, text(slot), text(key)))
             # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
             defs += ["    let _ ← %s (function := Arg.given (.text %s)) (arguments := Arg.given (.text %s)) "
                      "(container := Arg.given (.estimator d.model))" % (
@@ -2253,12 +2271,14 @@ def _xl_states_lean(plans):
                      % fn("adapters.h5ad.write_h5ad"),
                      "    let back ← %s (path := Arg.given (.text path))" % fn("adapters.h5ad.read_h5ad"),
                      "    IO.FS.removeDirAll dir"]
-            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (lane w669) the text element's answer (Value.texts) digested as that list (digestTexts)
                 defs += ["    try",
                          # (get's several outputs are one Value.fields: its data field by name)
                          "      let got ← Mojolearn.SingleCellData.%s back (slot := %s) (key := %s)" % (
                              m["get"], text(slot), text(key)),
-                         "      digestOf %s %s ((Value.field? got %s).getD Value.none)" % (
+                         "      %s %s %s ((Value.field? got %s).getD Value.none)" % (
+                             "digestTexts" if dtype == cross_language.TEXT_DTYPE else "digestOf",
                              name, lean_string(part), lean_string(c["get_output"])),
                          "    catch e => refusedLine %s %s (toString e)" % (name, lean_string(part))]
             defs += ["  catch e =>", "    try IO.FS.removeDirAll dir catch _ => pure ()",
