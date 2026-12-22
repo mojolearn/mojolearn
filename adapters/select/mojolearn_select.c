@@ -23,14 +23,17 @@
  *               sm_90 card gets the sm_80 libraries and an sm_75 card the sm_75 ones; below the lowest PTX target no
  *               NVIDIA library answers (identical: the CPU library; fast: refused)
  *        hip    the library built for the device's architecture (gfx<...> of the kernel driver's topology)
- *        metal  on Apple silicon
- *   3. ELSE THE CPU LIBRARY (mojolearn_core).
+ *        metal  on Apple silicon, when this macOS is not older than the library's minimum and Metal starts (THE METAL
+ *               RULE, `sel_metal`)
+ *   3. ELSE THE CPU LIBRARY (mojolearn_core). When a Metal library is installed and cannot run here, one message on
+ *      standard error says why, naming the macOS found, the minimum and how to force a choice.
  *   4. ELSE AN ERROR: a GPU library is installed, its device is absent, and no CPU library is installed.
+ *   A Metal library NAMED under rule 1 that cannot run here is an error in the same words, never the CPU library.
  *
  * THE PROBES ask the OS or the driver only, and load no Mojolearn code: NVIDIA through the driver's own library
  * (libcuda.so.1: cuInit, cuDeviceGetCount, cuDeviceGetAttribute of the compute capability), AMD through the kernel
- * driver's topology files (/sys/class/kfd/kfd/topology/nodes/<n>/properties, gfx_target_version), Apple by the build
- * (arm64 macOS has a Metal GPU). Nothing else is computed: the adapters call this and open what it answers.
+ * driver's topology files (/sys/class/kfd/kfd/topology/nodes/<n>/properties, gfx_target_version), Apple through the
+ * macOS version (sysctl) and the Metal framework (its default device loads the set's small probe library). Nothing else is computed: the adapters call this and open what it answers.
  *
  * TWO FORMS from this one file:
  *   a shared library (libmojolearn_select.so / .dylib, shipped beside the core libraries) for the adapters that open
@@ -56,9 +59,11 @@
  * place of the kernel driver's topology directory, so the install checks can test the AMD rule on a machine with no
  * AMD GPU (tools/ops/install_checks.sh). MOJOLEARN_SELECT_CUDA_CC=<major*10+minor> likewise stands for the NVIDIA
  * driver's compute capability, so the NVIDIA rule is tested for sm_75, sm_80, sm_86, sm_89, sm_90 and sm_120 with no
- * NVIDIA GPU (tools/tests/test_select_choice.py, tools/ops/install_checks.sh). The program says on stderr that either
- * is set; the shared library never reads them, so no process that opens the core at run time can have its choice
- * moved by them. Not for users: to choose a library, name it (MOJOLEARN_LIB_NAME).
+ * NVIDIA GPU (tools/tests/test_select_choice.py, tools/ops/install_checks.sh). MOJOLEARN_SELECT_MACOS=<version> stands
+ * for a Mac of that macOS, and MOJOLEARN_SELECT_METAL_INIT=ok or an error text for what starting Metal gives, so THE
+ * METAL RULE is tested on any machine. The program says on stderr that any is set; the shared library that ships never
+ * reads them, so no process that opens the core at run time can have its choice moved by them (the tests build a shared
+ * library of their own with -DMOJOLEARN_SELECT_TEST, which does). Not for users: to choose a library, name it (MOJOLEARN_LIB_NAME).
  *
  * Build: cc -O2 -shared -fPIC -o libmojolearn_select.so mojolearn_select.c -ldl   (macOS: -dynamiclib, .dylib)
  *        cc -O2 -DMOJOLEARN_SELECT_MAIN -o mojolearn_select mojolearn_select.c -ldl
@@ -70,6 +75,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h> /* strcasecmp (the ROCm switch's words) */
+#if defined(__APPLE__)
+#include <sys/sysctl.h> /* sysctlbyname (the macOS version, THE METAL RULE) */
+#endif
+
+/* the test variables (A TEST VARIABLE, the header) exist in the program form and in a test's own build only */
+#if defined(MOJOLEARN_SELECT_MAIN) || defined(MOJOLEARN_SELECT_TEST)
+#define SEL_TEST_VARIABLES 1
+#endif
 
 #define SEL_MAX 64 /* the columns of one platform: the CPU library and every (target, mode) of release_targets.py */
 #define SEL_TEXT 128
@@ -80,6 +93,8 @@ typedef struct {
     char vendor[SEL_TEXT];  /* cpu, cuda, hip, metal */
     char mode[SEL_TEXT];    /* identical, fast */
     char code[SEL_TEXT];    /* the form of a GPU library's device code: ptx, cubin, hip, metallib ("" for the CPU) */
+    char minimum[SEL_TEXT]; /* Metal: the oldest macOS its kernels run on, "15.0" ("" when the row does not say) */
+    char probe[SEL_TEXT];   /* Metal: the file of the set's small Metal library that THE METAL RULE loads ("": none) */
 } sel_column;
 
 /* one field of one columns.json line ("key": "value"): the writer puts each column on its own line */
@@ -115,6 +130,8 @@ static int sel_read(const char *libdir, sel_column *cols, char *err, size_t cap)
             !sel_field(line, "numeric_mode", c.mode))
             continue;
         if (!sel_field(line, "code", c.code)) c.code[0] = 0;
+        if (!sel_field(line, "minimum_macos", c.minimum)) c.minimum[0] = 0;
+        if (!sel_field(line, "probe", c.probe)) c.probe[0] = 0;
         snprintf(path, sizeof path, "%s/%s", libdir, file);
         FILE *g = fopen(path, "rb");
         /* a PACKED set (tools/ops/packed_sets.py): its front travels in its vendor's archive beside the libraries,
@@ -139,7 +156,7 @@ static int sel_read(const char *libdir, sel_column *cols, char *err, size_t cap)
  * test variable MOJOLEARN_SELECT_CUDA_CC=<major*10+minor> (75, 80, 86, 89, 90, 120; 0: a driver with no device) stands
  * for the driver's answer, on any OS, and the program says so on stderr (A TEST VARIABLE, the header). */
 static int sel_cuda_capability(char *seen, size_t cap) {
-#ifdef MOJOLEARN_SELECT_MAIN
+#ifdef SEL_TEST_VARIABLES
     const char *test_cc = getenv("MOJOLEARN_SELECT_CUDA_CC");
     if (test_cc && test_cc[0]) {
         int t = atoi(test_cc);
@@ -183,7 +200,7 @@ static void sel_hip_arch(char *arch, size_t acap, char *seen, size_t cap) {
     arch[0] = 0;
 #if defined(__linux__)
     const char *root = "/sys/class/kfd/kfd/topology/nodes";
-#ifdef MOJOLEARN_SELECT_MAIN
+#ifdef SEL_TEST_VARIABLES
     const char *test_root = getenv("MOJOLEARN_SELECT_KFD_ROOT");
     if (test_root && test_root[0]) {
         root = test_root;
@@ -217,14 +234,144 @@ static void sel_hip_arch(char *arch, size_t acap, char *seen, size_t cap) {
 #endif
 }
 
-static int sel_metal(char *seen, size_t cap) {
+/* a dotted version ("15.0", "26.5.2") as one number that compares in order; 0 when it is none */
+static long sel_version(const char *text) {
+    int major = 0, minor = 0, patch = 0;
+    if (sscanf(text, "%d.%d.%d", &major, &minor, &patch) < 1) return 0;
+    return major * 1000000L + minor * 1000L + patch;
+}
+
 #if defined(__APPLE__) && defined(__aarch64__)
-    snprintf(seen, cap, "metal: Apple silicon");
-    return 1;
-#else
-    snprintf(seen, cap, "metal: not Apple silicon");
-    return 0;
+/* DOES METAL START HERE: the system's default device is made and the installed set's own small Metal library (the row's
+ * "probe" file, written by tools/ops/capi_wheel.py from the set's first embedded one, so it was compiled for the same
+ * macOS by the same compiler) is loaded by it, as the first launch of a kernel would. 1, or 0 with the reason in `why`.
+ * The frameworks are opened by name, so the selector links none of them; no Mojolearn code is loaded. A row with no
+ * probe file (a set made by hand) is asked for the device only. */
+static int sel_metal_starts(const char *probe, char *why, size_t cap) {
+    typedef void *(*create_t)(void);
+    typedef void *(*name_t)(const char *);
+    typedef void *(*push_t)(void);
+    typedef void (*pop_t)(void *);
+    typedef void *(*send_t)(void *, void *);
+    typedef void *(*load_t)(void *, void *, void *, void **);
+    typedef void *(*data_t)(const void *, size_t, void *, void *);
+    typedef void (*release_t)(void *);
+    /* (the default device is found only in a process that has CoreGraphics loaded) */
+    (void)dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY | RTLD_LOCAL);
+    void *metal = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_LAZY | RTLD_LOCAL);
+    void *objc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_LOCAL);
+    create_t create = metal ? (create_t)dlsym(metal, "MTLCreateSystemDefaultDevice") : NULL;
+    void *send = objc ? dlsym(objc, "objc_msgSend") : NULL;
+    name_t name = objc ? (name_t)dlsym(objc, "sel_registerName") : NULL;
+    push_t push = objc ? (push_t)dlsym(objc, "objc_autoreleasePoolPush") : NULL;
+    pop_t pop = objc ? (pop_t)dlsym(objc, "objc_autoreleasePoolPop") : NULL;
+    data_t data_create = (data_t)dlsym(RTLD_DEFAULT, "dispatch_data_create");
+    release_t data_release = (release_t)dlsym(RTLD_DEFAULT, "dispatch_release");
+    if (!create || !send || !name || !push || !pop || !data_create || !data_release) {
+        snprintf(why, cap, "the Metal framework cannot be opened");
+        return 0;
+    }
+    int ok = 0;
+    void *pool = push();
+    void *device = create();
+    if (!device) {
+        snprintf(why, cap, "Metal finds no GPU device");
+    } else {
+        FILE *f = probe[0] ? fopen(probe, "rb") : NULL;
+        char *bytes = NULL;
+        long size = 0;
+        if (f && fseek(f, 0, SEEK_END) == 0 && (size = ftell(f)) > 0 && fseek(f, 0, SEEK_SET) == 0 &&
+            (bytes = malloc((size_t)size)) && fread(bytes, 1, (size_t)size, f) != (size_t)size) {
+            free(bytes);
+            bytes = NULL;
+        }
+        if (f) fclose(f);
+        if (!bytes) {
+            ok = 1;
+        } else {
+            void *error = NULL;
+            void *data = data_create(bytes, (size_t)size, NULL, NULL); /* (the default destructor: it copies) */
+            void *library = data ? ((load_t)send)(device, name("newLibraryWithData:error:"), data, &error) : NULL;
+            if (library) {
+                ok = 1;
+                ((send_t)send)(library, name("release"));
+            } else {
+                void *text = error ? ((send_t)send)(error, name("localizedDescription")) : NULL;
+                const char *said = text ? (const char *)((send_t)send)(text, name("UTF8String")) : NULL;
+                snprintf(why, cap, "Metal does not load the library's kernels: %s", said ? said : "no reason given");
+                for (char *p = why; *p; p++)
+                    if (*p == '\n' || *p == '\r') *p = ' ';
+            }
+            if (data) data_release(data);
+            free(bytes);
+        }
+        ((send_t)send)(device, name("release"));
+    }
+    pop(pool);
+    return ok;
+}
 #endif
+
+/* THE METAL RULE (lane w704, 2026-12-22; 0.9.1's Metal libraries were compiled for macOS 26 and failed inside the first
+ * fit on macOS 15): can this process use the Metal library `col` of `libdir`. The macOS found is compared with the row's
+ * "minimum_macos" (one number: tools/ops/macos_floor.py METAL_MINIMUM_MACOS), then Metal is started (sel_metal_starts).
+ * A macOS newer than the build's is not refused: it is asked to start Metal like any other. 1, or 0 with the reason in
+ * `why`. Once per selection, so once per process; nothing later asks again. */
+static int sel_metal(const char *libdir, const sel_column *col, char *why, size_t cap) {
+    char os[64] = "", starts[512] = "";
+    int apple = 0, ok = 1;
+    const char *test_init = NULL;
+#if defined(__APPLE__) && defined(__aarch64__)
+    size_t len = sizeof os - 1;
+    apple = 1;
+    if (sysctlbyname("kern.osproductversion", os, &len, NULL, 0) != 0) os[0] = 0;
+#endif
+#ifdef SEL_TEST_VARIABLES
+    const char *test_os = getenv("MOJOLEARN_SELECT_MACOS");
+    test_init = getenv("MOJOLEARN_SELECT_METAL_INIT");
+    if (test_init && !test_init[0]) test_init = NULL;
+    if (test_os && test_os[0]) {
+        apple = 1;
+        snprintf(os, sizeof os, "%s", test_os);
+    }
+    if ((test_os && test_os[0]) || test_init)
+        fprintf(stderr, "mojolearn_select: MOJOLEARN_SELECT_MACOS or MOJOLEARN_SELECT_METAL_INIT is set (a test "
+                "variable): macOS %s, Metal's start %s\n", os[0] ? os : "?", test_init ? test_init : "not replaced");
+#endif
+    if (!apple) {
+        snprintf(why, cap, "this is not a Mac with Apple silicon");
+        return 0;
+    }
+    if (os[0] && col->minimum[0] && sel_version(os) < sel_version(col->minimum)) {
+        snprintf(why, cap, "this Mac runs macOS %s and the Metal library needs macOS %s or later", os, col->minimum);
+        return 0;
+    }
+    if (test_init) {
+        ok = !strcmp(test_init, "ok");
+        if (!ok) snprintf(starts, sizeof starts, "%s", test_init);
+    } else {
+#if defined(__APPLE__) && defined(__aarch64__)
+        char probe[4096] = "";
+        if (col->probe[0]) snprintf(probe, sizeof probe, "%s/%s", libdir, col->probe);
+        ok = sel_metal_starts(probe, starts, sizeof starts);
+#else
+        (void)libdir;
+#endif
+    }
+    if (ok) snprintf(why, cap, "it starts on this Mac (macOS %s)", os[0] ? os : "version unknown");
+    else snprintf(why, cap, "Metal does not start on this Mac (macOS %s; the Metal library needs macOS %s or later): %s",
+                  os[0] ? os : "version unknown", col->minimum[0] ? col->minimum : "unknown", starts);
+    return ok;
+}
+
+/* THE ONE MESSAGE of the fall-back from the Metal library to the CPU library, on standard error, at selection. */
+static void sel_say_cpu(const char *cpu, const char *metal, const char *why) {
+    static int said = 0;
+    if (said) return;
+    said = 1;
+    fprintf(stderr, "mojolearn: using the CPU library (%s), not the GPU library %s: %s. MOJOLEARN_LIB_NAME=%s chooses the "
+            "CPU library without this message; MOJOLEARN_LIB_NAME=%s requires the GPU library (an error where it cannot "
+            "run).\n", cpu, metal, why, cpu, metal);
 }
 
 static void sel_list(const sel_column *cols, int n, char *dst, size_t cap) {
@@ -249,7 +396,17 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
     /* 1. an explicit choice wins */
     if (explicit_name && explicit_name[0]) {
         for (int i = 0; i < n; i++)
-            if (strcmp(cols[i].library, explicit_name) == 0) { snprintf(out, c, "%s", explicit_name); return 0; }
+            if (strcmp(cols[i].library, explicit_name) == 0) {
+                char why[1024];
+                if (!strcmp(cols[i].vendor, "metal") && !sel_metal(libdir, &cols[i], why, sizeof why)) {
+                    snprintf(out, c, "mojolearn: the library %s (chosen by MOJOLEARN_LIB_NAME or the caller) cannot run "
+                             "here: %s. Choose mojolearn_core for the CPU, or name no library to have one chosen",
+                             explicit_name, why);
+                    return 1;
+                }
+                snprintf(out, c, "%s", explicit_name);
+                return 0;
+            }
         snprintf(out, c, "mojolearn: the library %s (chosen by MOJOLEARN_LIB_NAME or the caller) is not installed in "
                  "%s; installed: %s", explicit_name, libdir, have);
         return 1;
@@ -275,7 +432,7 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
     }
 #define SEL_VENDOR_OK(v) (!want_vendor || !strcmp(want_vendor, (v)))
     /* 2. the installed GPU library of the asked mode (identical by default) whose device is present */
-    char cuda_seen[160], hip_seen[160], metal_seen[160], arch[32];
+    char cuda_seen[160], hip_seen[160], metal_seen[1040], arch[32];
     int cc = 0, any_cuda = 0, any_hip = 0, any_metal = 0, any_gpu = 0;
     for (int i = 0; i < n; i++) {
         if (strcmp(cols[i].mode, want_mode) != 0) continue;
@@ -317,10 +474,15 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
             if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].target, arch)) {
                 snprintf(out, c, "%s", cols[i].library); return 0; }
     }
-    if (any_metal && sel_metal(metal_seen, sizeof metal_seen))
-        for (int i = 0; i < n; i++)
-            if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].vendor, "metal")) {
+    int refused = -1; /* the Metal library that cannot run here */
+    char metal_why[1024];
+    for (int i = 0; any_metal && refused < 0 && i < n; i++) /* (one Metal library a mode) */
+        if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].vendor, "metal")) {
+            if (sel_metal(libdir, &cols[i], metal_why, sizeof metal_why)) {
                 snprintf(out, c, "%s", cols[i].library); return 0; }
+            refused = i;
+            snprintf(metal_seen, sizeof metal_seen, "metal: %s", metal_why);
+        }
     /* 3. the CPU library (identical only: a `fast` request no GPU library answered is refused by name) */
     if (!strcmp(want_mode, "fast")) {
         snprintf(out, c, "mojolearn: MOJOLEARN_NUMERIC_MODE=fast, but no installed `fast` GPU library%s%s has its "
@@ -330,7 +492,11 @@ static int64_t sel_choose(const char *libdir, const char *explicit_name, char *o
         return 1;
     }
     for (int i = 0; i < n; i++)
-        if (!strcmp(cols[i].vendor, "cpu")) { snprintf(out, c, "%s", cols[i].library); return 0; }
+        if (!strcmp(cols[i].vendor, "cpu")) {
+            if (refused >= 0) sel_say_cpu(cols[i].library, cols[refused].library, metal_why);
+            snprintf(out, c, "%s", cols[i].library);
+            return 0;
+        }
     /* 4. nothing this machine can run */
     snprintf(out, c, "mojolearn: %s in %s, but %s and no CPU library (mojolearn_core) is installed; probed: %s; %s; %s. "
              "Install the CPU library (on Linux: pip install mojolearn-core) or run on the device the library is for",
