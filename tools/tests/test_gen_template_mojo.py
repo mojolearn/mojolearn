@@ -302,6 +302,46 @@ def test_result_attribute_is_one_attribute_answer_read():
     assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
 
 
+def test_non_fit_keywords_are_optional_arguments_of_every_overload():
+    # lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 21; was LEFT "its keywords ... are not
+    # offered (the core's defaults hold)"): a non-fit method's keywords are optional keyword-only arguments of its
+    # existing overloads, packed once per call (fit_keys / fit_values); a call given one is the keyworded call
+    # (Member.call_keyworded / score_keyworded: the RESULT read into the same return type), a call given none the
+    # form's own call. A method without keywords keeps its form byte for byte; a Python flag selecting another method
+    # (predict(X, return_std=True) is predict_std) stays left with that rule's words.
+    norm = {"name": "normalize", "value": "bool", "default": True, "keyword_only": True, "doc": "Normalize."}
+    level = {"name": "level", "value": "int", "default": 0, "keyword_only": True, "doc": "Level."}
+    y = x_input(name="y", shape="[n]")
+    transform = method("transform", "TRANSFORM", "rows", params=[norm])
+    score = method("score", "SCORE", "scalar", inputs=[x_input(), y], positional=["X", "y"], params=[level])
+    score["output"]["dtype"] = "F64"
+    plain = method("predict", "PREDICT", "rows")
+    flag = {"name": "return_std", "value": "bool", "default": False, "keyword_only": False, "doc": "Std."}
+    flagged = method("predict", "PREDICT", "rows", params=[flag],
+                     python_flags={"flags": [{"name": "return_std", "method": "predict_std",
+                                              "returns": ["y_mean", "y_std"]}]})
+    text = render(manifest([estimator(methods=[method(), transform, score, plain]),
+                            estimator(name="B", methods=[method(), flagged])]))[OUT]
+    assert ("    def transform(mut self, x: List[Float32], rows: Int, cols: Int, *, normalize: Optional[Bool] = None) "
+            "raises -> List[Float32]:") in text
+    assert ("        var fit_keys = List[String]()\n        var fit_values = List[SchemaValue]()\n"
+            "        if normalize:\n            fit_keys.append(String(\"normalize\"))\n"
+            "            fit_values.append(named_bool(normalize.value()))\n        if len(fit_keys) > 0:\n"
+            "            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, "
+            "f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)\n"
+            "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)") in text
+    assert ("    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, "
+            "level: Optional[Int] = None) raises -> Float64:") in text
+    assert ("            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, \"X\"), "
+            "f32_matrix(y, rows, 1, \"y\"), MemberMatrix(), fit_keys, fit_values)") in text
+    # the existing forms beside them, unchanged
+    assert ("    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:\n"
+            "        \"\"\"`predict`: X -> F32[n,k].\"\"\"\n"
+            "        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)") in text
+    assert "B.predict: its keyword return_std selects the method predict_std" in text
+    assert "its keywords normalize are not offered" not in text and "its keywords level are not offered" not in text
+
+
 def test_query_method_with_y_sends_y_and_weights_and_int64_rows_are_sized():
     # lane w646 (the orchestrator's generator run): AdaBoost's staged_score (op PREDICT, a query word, X, y,
     # sample_weight?) sends y and the weights (Member.call_sized), one overload per y x weights form, none identical;

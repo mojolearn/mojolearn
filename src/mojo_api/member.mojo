@@ -934,6 +934,27 @@ struct NamedOutputs(Movable):
         self._need(name)
         return dir_f64(self.dir, self.result, name)
 
+    def into[dt: DType](self, name: String, dtype_word: Int) raises -> List[Scalar[dt]]:
+        """Field `name`'s elements as `dtype_word` (MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64: the element type of
+        `dt`), row-major: copied from its stored bytes when it is stored so (no call), else converted ONCE by the core
+        (mojolearn_result_get with that dst dtype). Lane w660 (a keyworded method's answer, `Member.call_keyworded`):
+        one copy per read, nothing per element here; a TEXT field is refused in words."""
+        self._need(name)
+        var size = self._size(name)
+        if size[2] == CAPI_DTYPE_TEXT:
+            raise mojo_api_error("field '" + name + "' is text: read it with texts()")
+        var n = 0 if size[1] == CAPI_COLS_ZERO_WIDTH else size[0] * (size[1] if size[1] > 0 else 1)
+        var out = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+        var nbytes = n * dtype_bytes(dtype_word)
+        var k = self._at(name)
+        if n > 0 and not (k >= 0 and size[2] == dtype_word and self.dir.copy_into(k, Int(out.unsafe_ptr()), nbytes)):
+            var key = c_text(name)
+            capi_check(mojolearn_result_get(self.result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), nbytes,
+                                            dtype_word, 0, 0, 0))
+            _ = len(key)
+        _ = len(out)  # (written through its pointer above: named after the call, AGENTS.md part 6)
+        return out^
+
     def _i64(self, name: String) raises -> List[Int64]:
         """Field `name`'s elements as int64: an int64 field copied from its stored bytes (no call), any other copied
         once by the core."""
@@ -2698,6 +2719,36 @@ struct Member(Movable):
         output buffers and a RESULT)."""
         return self._call_named(operation, query + 1 if query >= 0 else 0, x, y, weights, keys, values,
                                 List[MemberMatrix](), List[String](), List[MemberMatrix](), True)
+
+    def call_keyworded[dt: DType](mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                                  weights: MemberMatrix, keys: List[String], values: List[SchemaValue],
+                                  dtype_word: Int) raises -> List[Scalar[dt]]:
+        """A ROWS method called WITH ITS KEYWORDS (lane w660, method parity: a generated method form's optional keyword
+        arguments, `level`, `copy`, `lengths`, ...; was LEFT "its keywords ... are not offered"): ONE
+        mojolearn_member_call_named with the keywords, no dst and a RESULT (capi/mojolearn_core.h: a keyworded call
+        passes no dst and reads the RESULT; a keyword may size the answer), the method's first output read into the
+        list the form returns (`NamedOutputs.into`: as stored, or converted once by the core). Only a call given a
+        keyword comes here; the form's call without keywords is unchanged."""
+        var answer = self.call_result(operation, query, x, y, weights, keys, values)
+        return answer.into[dt](answer.name_at(0), dtype_word)
+
+    def score_keyworded(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                        keys: List[String], values: List[SchemaValue]) raises -> Float64:
+        """A SCORE called WITH ITS KEYWORDS (lane w660; an HMM's score(X, lengths)): ONE mojolearn_member_call_named
+        with the keywords, its value and a RESULT; the RESULT's first field when the core kept the number there, else
+        the value word (Go's scalarAs read). Only a call given a keyword comes here."""
+        var answer = self.call_result(operation, -1, x, y, weights, keys, values)
+        if answer.field_count() > 0:
+            return answer.f64_at(answer.name_at(0))
+        return answer.value
+
+    def score_keyworded(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix,
+                        keys: List[String], values: List[SchemaValue]) raises -> Float64:
+        """`score_keyworded` of a fit on TEXT labels with its y as TEXT (packed once, as `score_text` packs it)."""
+        var packed = text_labels(y)
+        var value = self.score_keyworded(operation, x, text_matrix(packed, len(y)), weights, keys, values)
+        _ = len(packed)  # read through y's view above
+        return value
 
     def fit_result(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, fit_output: Int,
                    keys: List[String], values: List[SchemaValue]) raises -> NamedOutputs:

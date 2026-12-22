@@ -772,8 +772,20 @@ def method_left(e, m, fit_params):
     fit output method (Member.fit_output takes none)."""
     left = []
     if m["op"] not in ("FIT", "PARTIAL_FIT") and m.get("params"):
-        left.append((e["name"], m["name"], "its keywords %s are not offered (the core's defaults hold)" % ", ".join(
-            q["name"] for q in m["params"])))
+        # lane w660 (method parity): a non-fit method's keywords with a Mojo form are offered on every overload
+        # (`call_keywords`, `_keyword_lines`); what is left is a keyword of no Mojo form, an array-block keyword, every
+        # keyword of a list-form method, and (a Mojo method form has one return type) a Python flag that selects
+        # another method, which is that method here
+        offered = {q["name"] for q in call_keywords(m) or []}
+        params = [q["name"] for q in m["params"]]
+        flags = {f[0]: f[1] for f in m.get("flags") or [] if f[0] in params}
+        rest = [n for n in params if n not in offered and n not in flags]
+        if rest:
+            left.append((e["name"], m["name"], "its keywords %s are not offered (the core's defaults hold)" % ", ".join(
+                rest)))
+        for flag, other in flags.items():
+            left.append((e["name"], m["name"], "its keyword %s selects the method %s (Python's %s(X, %s=True)): a Mojo "
+                         "method form has one return type, so it is %s here" % (flag, other, m["name"], flag, other)))
     if m["op"] == "FIT" and m["fit_output"] is not None and fit_params:
         left.append((e["name"], m["name"], "the fit keywords are not offered on it (Member.fit_output takes none)"))
     own = fit_params if m["name"] == "fit" else (m.get("params") or [] if m["op"] == "PARTIAL_FIT" else [])
@@ -964,7 +976,9 @@ def _method_blocks(m, fit_params):
             elif m["op"] == "PARTIAL_FIT":
                 kw_params = m.get("params") or []   # ABI 10/11: Member.partial_fit takes its keywords
             else:
-                kw_params = None
+                # lane w660 (method parity): a non-fit method's keywords on THIS overload (`call_keywords`; None: the
+                # form is written as before, byte for byte)
+                kw_params = call_keywords(m)
             blocks.append(_method_variant(m, weighted, labels, kw_params))
     if fit_without_y(m):
         # lane w620b (a parity defect: Python's fit(X, y=None), as UMAP's, was offered here only WITH a y, so a Mojo
@@ -1096,19 +1110,71 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
         return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
                 ["        self.member.partial_fit(%s, %s, %s, %s, fit_keys, fit_values)" % (
                     x_view, y_view, w_view, classes)])
+    # lane w660 (method parity; was LEFT "its keywords ... are not offered (the core's defaults hold)"): a NON-FIT
+    # method's keywords (`call_keywords`) are optional arguments of THIS overload (Python's positional keywords
+    # positionally, the rest keyword-only), packed once per call into fit_keys / fit_values (`keyword_args`); a call
+    # given one is the method's keyworded call (`_keyword_lines`: the RESULT form, read back into the same return
+    # type); a call given none makes the form's own call, unchanged. A method without such keywords is written as
+    # before, byte for byte (`kw_args` empty).
+    # (a partial fit keeps its own form above: its keywords are never this path's)
+    keyworded = bool(kw_args) and m["op"] != "PARTIAL_FIT"
+    query = m["query"] if m.get("query") is not None else -1
     if form == "self":
-        return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
-                "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
+        block = ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
+                 "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
+        kcall = ["_ = self.member.call_result(%s, %d, %s, %s, %s, fit_keys, fit_values)" % (
+            op, query, x_view, y_view, w_view), "return"]
+        return _keyword_lines(block, kw_body, kcall) if keyworded else block
     if form == "scalar":
         # (audit matlab-mojo, the unused-parameter rule: a score reads the fitted model's classes, so the class-codes
         # overload's count, kept for the fit overload's argument shape, is written unnamed, `_classes`; it was named
         # `classes` and never sent, which mojo_unused_parameters now fails)
         args = ["_classes: Int" if a == "classes: Int" else a for a in args]
+        kcall = ["return self.member.score_keyworded(%s, %s, %s, %s, fit_keys, fit_values)" % (
+            op, x_view, "y" if labels == TEXT else y_view, w_view)]
         if labels == TEXT:
-            return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
-                    "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
-        return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
-                "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
+            block = ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
+                     "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
+        else:
+            block = ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
+                     "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
+        return _keyword_lines(block, kw_body, kcall) if keyworded else block
+    block = _rows_form(m, args, doc, op, x_view, y_view, w_view, elem, elem_dtype, keyworded)
+    if not keyworded:
+        return block
+    kcall = ["return self.member.call_keyworded[DType.%s](%s, %d, %s, %s, %s, fit_keys, fit_values, %s)" % (
+        elem.lower(), op, query, x_view, y_view, w_view, elem_dtype)]
+    return _keyword_lines(block, kw_body, kcall)
+
+
+def call_keywords(m):
+    """Lane w660 (method parity): the keywords a NON-FIT method form offers (`_method_variant`): the method's params
+    with a Mojo form (`array_keyword`, `fit_keyword_form`), less a Python flag that selects another method (plan
+    `flags`: predict(X, return_std=True) is predict_std, `method_left`) and an array-block keyword; None when there is
+    none, or for a fit, a partial fit or a list-form method (`<method>_outputs` answers its list), whose forms are
+    written as before."""
+    if m["op"] in ("FIT", "PARTIAL_FIT") or m.get("list_form"):
+        return None
+    flags = {f[0] for f in m.get("flags") or []}
+    out = [q for q in m.get("params") or [] if q["name"] not in flags and not q.get("array_block")
+           and (array_keyword(q) or fit_keyword_form(q) is not None)]
+    return out or None
+
+
+def _keyword_lines(block, kw_body, kcall):
+    """Lane w660: a method form (`block`: def line, doc line, body) with its keywords: `kw_body` (keyword_args' lines:
+    fit_keys / fit_values, once per call), then the keyworded call `kcall` when one was given, then the form's own
+    body unchanged. One length compare for a call given none; nothing per element."""
+    return (block[:2] + kw_body + ["        if len(fit_keys) > 0:"] + ["            " + c for c in kcall]
+            + block[2:])
+
+
+def _rows_form(m, args, doc, op, x_view, y_view, w_view, elem, elem_dtype, keyworded):
+    """A non-fit ROWS method form (`_method_variant`), as it was written before lane w660 (the branches moved here
+    unchanged); `keyworded`: the forms that wrote X's three arguments literally take `args` (X's three, then the
+    keywords) instead."""
+    form = m["output_form"]
+    x_head = ", ".join(args) if keyworded else "x: List[Float32], rows: Int, cols: Int"
     if form == "rows" and elem is not None and (y_view != "MemberMatrix()" or w_view != "MemberMatrix()"
                                                 or m["output_dtype"] == "I64"):
         # lane w646 (the orchestrator's generator run: AdaBoost's staged_score, op PREDICT with a query word, inputs X,
@@ -1126,11 +1192,11 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
         # a QUERY method (C24): the base operation with the method's query word (Member.call), SIZED BY ITS OWN RULE
         # (the two-call protocol: predict_log_proba as predict_proba; a size the inputs do not give is refused in
         # words, never its base operation's width)
-        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
+        return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], x_head, elem),
                 doc,
                 "        return query_%s(self.member, %s, %d, x, rows, cols)" % (elem.lower(), op, m["query"])]
     if m["output_dtype"] == "I32":
-        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
+        return ["    def %s(mut self, %s) raises -> List[Int32]:" % (m["name"], x_head), doc,
                 "        return apply_int32(self.member, %s, x, rows, cols)" % op]
     if m.get("list_form"):
         # lane adapters-thin (K2): the one-array form unchanged; the core refuses its dst call for a fit of several
@@ -1141,7 +1207,7 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
                 doc[:-3] + " " + plan.split_doc(m["list_form"], split, "whole") + '"""',
                 "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
-    return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
+    return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], x_head, elem), doc,
             "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
 
 
