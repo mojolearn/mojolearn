@@ -625,6 +625,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   element count, as torch's).
 - **`Session.embedding` returns `input.shape + (D,)`**, as `torch.nn.functional.embedding`: a `(b, t)` input gives
   `(b, t, D)` (it gave the flat `(b t, D)` rows); a 1-D input is unchanged.
+- **The Session's reductions drop the reduced dims by default, as PyTorch's `keepdim=False`**: `sum`, `mean`, `max`,
+  `min`, `any`, `all`, `var` and `std` of an `(m, n)` tensor over `dim=1` give `(m,)` (they kept `(m, 1)` for a
+  tensor of at most two axes), and a reduction of every element is a 0-dim tensor (it was `(1, 1)`); `keepdim=True`
+  keeps each reduced dim with size 1. `logsumexp`, `argmax` and `argmin` already followed PyTorch. The values and
+  their bits are unchanged; only shapes change (a view, no data moves).
 
 ## 0.9.1
 

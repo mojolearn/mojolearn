@@ -1583,6 +1583,10 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_lstm_cn_no_seed.p
 # rows of a rank-2 input again (every column); Session.embedding (identity.session-torch.embedding-shape refused:
 # dim 2 outside a rank-2 result)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_flat_rows.patch	# column: cpu
+# coverage-c-session-keepdim-none-keeps (lane w647, N6 item d): autograd/session_op_admit.mojo:428 and :1838 keepdim
+# None keeps a 2-D result's reduced dim again (every column); Session.sum / mean / max / any / all / min / var / std
+# (identity.session-torch.sum-dim-drops WRONG: -1 for -5; identity.session-torch.var-dim-drops WRONG: 1 for -15)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_keepdim_none_keeps.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)

@@ -420,8 +420,12 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         return axes^
 
     def keep(self, k: Int) -> Int:
-        """`_keep(args[k])`: keepdims None -1, else bool(keepdims)."""
-        return -1 if self.nil(k) else Int(self.truthy(k))
+        """`keepdim` of a Session reduction: None (the default) and False 0, True 1, as torch's keepdim=False
+        default: a reduction over a dim DROPS it and a reduction over every element is 0-dim (lane w647, PyTorch
+        alignment N6 item d; it was None -1, the core's "keep for at most two axes" rule, which the core's own
+        callers (the importer, gradcheck) still give by their op words). Shape words only: the reduced values and
+        their launches are the same; the dropped axis is the free view `rn_as_shape` already took."""
+        return 0 if self.nil(k) else Int(self.truthy(k))
 
     @always_inline
     def alias(self, k: Int, alias_k: Int, name: StaticString, alias_name: StaticString) raises -> Int:
@@ -1830,7 +1834,8 @@ def _tns_handles(a: SessionArgs, k: Int, name: String) raises -> List[Int]:
 
 
 def _tns_keep(a: SessionArgs, k: Int) raises -> Int:
-    return -1 if a.nil(k) else a.flag(k, "keepdim")
+    # lane w647 (N6 item d): None is torch's keepdim=False (0), as SessionArgs.keep
+    return 0 if a.nil(k) else a.flag(k, "keepdim")
 
 
 def _dim_required(a: SessionArgs, k: Int, alias_k: Int, what: StaticString) raises -> Int:

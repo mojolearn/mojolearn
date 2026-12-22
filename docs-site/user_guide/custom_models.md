@@ -144,10 +144,10 @@ guarantee: in `identical` mode, it returns the same bits on Apple, NVIDIA and AM
 
 | Group | Operations |
 |---|---|
-| Arithmetic | `add`, `sub`, `mul`, `div`, `neg`, `square`, `sqrt`, `rsqrt`, `pow`, `exp`, `log`, `abs`, `sign`, `reciprocal`, `minimum`, `maximum`, `clip`, `clamp` (tensor bounds), `matmul`, `outer`, `einsum` |
-| Comparison and logic | `equal`, `not_equal`, `greater`, `greater_equal`, `less`, `less_equal`, `logical_not`, `logical_and`, `logical_or`, `logical_xor`, `any`, `all` |
+| Arithmetic | `add`, `sub`, `mul`, `div`, `neg`, `square`, `sqrt`, `rsqrt`, `pow`, `exp`, `log`, `abs`, `sign`, `reciprocal`, `minimum`, `maximum`, `clamp`, `matmul`, `outer`, `einsum` |
+| Comparison and logic | `eq`, `equal` (one truth value), `not_equal`, `greater`, `greater_equal`, `less`, `less_equal`, `logical_not`, `logical_and`, `logical_or`, `logical_xor`, `any`, `all` |
 | Selection | `where` (a tensor `select`), `masked_fill`, `index`, `index_select`, `take`, `gather`, `scatter`, `scatter_add`, `scatter_reduce`, `scatter_nd`, `slice`, `topk` |
-| Layout | `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose`, `expand`, `concat`, `stack`, `split`, `pad`, `flip`, `roll`, `tile` (`repeat`), `repeat_interleave`, `tril`, `triu` |
+| Layout | `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose`, `expand`, `cat`, `stack`, `split`, `pad`, `flip`, `roll`, `tile` (`repeat`), `repeat_interleave`, `tril`, `triu` |
 | Reductions and scans | `sum`, `mean`, `max`, `min`, `argmax`, `argmin`, `var`, `std`, `logsumexp`, `cumsum`, `cumprod`, `cummax`, `cummin`, `sort`, `argsort` |
 | Constructors | `full`, `arange`, `eye`, `one_hot` |
 

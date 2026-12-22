@@ -191,7 +191,7 @@ with ops.Session() as s:
     proba = s.numpy(s.softmax(logits))
     accuracy = s.accuracy(s.tensor(y), logits)
 
-    margin = s.matmul(s.mean(gate, axis=0), s.tensor(np.array([[1.0], [-1.0]], np.float32)))
+    margin = s.matmul(s.mean(gate, dim=0, keepdim=True), s.tensor(np.array([[1.0], [-1.0]], np.float32)))
     expert = "0" if s.scalar(margin) > 0 else "1"
     hard = s.numpy(s.softmax(s.linear(x, p["W" + expert], p["b" + expert])))
 
@@ -212,11 +212,14 @@ conventions:
 - `matmul` multiplies the last two axes; the leading axes are batch axes and broadcast, so a
   `(batch, heads, m, k)` tensor times a `(batch, heads, k, n)` or a `(k, n)` tensor gives
   `(batch, heads, m, n)`.
-- `sum`, `mean` and `max` take `axis` (an integer or a tuple, negative axes counting from the end)
-  and `keepdims`. `softmax` and `log_softmax` take `axis`, the last axis by default.
+- `sum`, `mean`, `max`, `min`, `any`, `all`, `var`, `std`, `logsumexp`, `argmax` and `argmin` take
+  `dim` (an integer or a tuple, negative dims counting from the end) and `keepdim`, as torch: the
+  reduced dims are dropped unless `keepdim=True`, so `s.sum(x)` of every element is a 0-dim tensor and
+  `s.mean(x, dim=1)` of an `(m, n)` tensor is `(m,)`. NumPy's `axis` and `keepdims` are accepted for
+  `dim` and `keepdim`. `softmax` and `log_softmax` take `dim`, the last axis by default.
 - `reshape` (one dimension may be -1), `flatten`, `squeeze`, `unsqueeze`, `permute` and `transpose`
   (any two axes; the last two by default) rearrange a tensor; `flatten` merges every axis by default, as
-  `torch.flatten`. `concat` joins tensors along an axis, `split` cuts one into pieces, `index_select` picks slices
+  `torch.flatten`. `cat` joins tensors along an axis, `split` cuts one into pieces, `index_select` picks slices
   at integer indices along an axis and `take` picks elements of the flattened tensor, as `torch.take`. A 1-D array
   given to `tensor` keeps its shape `(n,)` and broadcasts as a row, as in PyTorch.
 - `linear` acts on the last axis, and `cross_entropy` takes `(..., classes)` logits with one class

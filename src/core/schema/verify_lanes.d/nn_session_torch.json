@@ -335,6 +335,36 @@
        {"method": "embedding", "values": [{"key": "input_tensor", "ref": "$i"}, {"key": "weight", "ref": "$w"}], "as": "$e"},
        {"method": "sum", "values": [{"key": "x", "ref": "$e"}, {"key": "dim", "kind": "int", "integer": 2}], "as": "$s"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$s"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.sum-dim-drops", "profile": "identity",
+     "note": "lane w647 (N6 item d): torch's keepdim=False default: Session.sum(x, dim=1) of x (2, 2) [[1, 2], [3, 4]] is the 1-D (2,) [3, 7], which broadcasts as a ROW: x - s = [[1 - 3, 2 - 7], [3 - 3, 4 - 7]] = [-2, -5, 0, -3], worked by hand (exact). The former kept (2, 1) column gives [-2, -1, -4, -3]. Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-2.0, -5.0, 0.0, -3.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$x"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 1}], "as": "$s"},
+       {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$s"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.mean-keepdim-column", "profile": "identity",
+     "note": "lane w647 (N6 item d): keepdim=True keeps the reduced dim with size 1, as torch: Session.mean(x, dim=1, keepdim=True) of x (2, 2) [[1, 2], [3, 4]] is the (2, 1) column [[1.5], [3.5]]: x - m = [-0.5, 0.5, -0.5, 0.5], worked by hand (exact). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-0.5, 0.5, -0.5, 0.5], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$x"},
+       {"method": "mean", "values": [{"key": "x", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 1}, {"key": "keepdim", "kind": "bool", "integer": 1}], "as": "$m"},
+       {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$m"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.var-dim-drops", "profile": "identity",
+     "note": "lane w647 (N6 item d): Session.var(x, dim=1) (correction 1) of x (2, 2) [[1, 3], [2, 8]] is the 1-D (2,) [2, 18] (row 0: mean 2, (1 + 1) / 1; row 1: mean 5, (9 + 9) / 1), a row in the broadcast: x - v = [[1 - 2, 3 - 18], [2 - 2, 8 - 18]] = [-1, -15, 0, -10], worked by hand (exact). The former kept column gives [-1, 1, -16, -10]. Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-1.0, -15.0, 0.0, -10.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 3.0, 2.0, 8.0]}], "as": "$x"},
+       {"method": "var", "values": [{"key": "x", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 1}], "as": "$v"},
+       {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$v"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
     ]}
   ]
 }

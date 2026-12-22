@@ -834,6 +834,15 @@ def tns_var[E: Exec & Movable & Deinitable](
     var dev = _op2(s, OPS_SUB, x, m)
     var ss = _sum_axes(s, _op2(s, OPS_MUL, dev, dev), axes, keep)
     var v = _op2(s, OPS_DIV, ss, _scalar(s, Float64(n - correction)))
+    # lane w647 (N6 item d): the divisor is a (1, 1) constant, which would broadcast a 0-dim or 1-D sum (torch's
+    # keepdim=False shapes) back up to rank 2; the quotient is viewed as the sum's own shape (a free view, nothing when
+    # the shapes already agree; once per call, no launch)
+    var want = _dims(s, ss)
+    if len(want) < 2:
+        var words: List[Int] = [0]
+        for k in range(len(want)):  # small-loop(at most 1 axis): shape words, no data
+            words.append(want[k])
+        v = _opk(s, OPS_RESHAPE_N, v, words)
     if take_sqrt:
         return _op1(s, OPS_SQRT, v)
     return v

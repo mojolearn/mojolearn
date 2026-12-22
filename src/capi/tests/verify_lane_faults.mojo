@@ -333,7 +333,11 @@ def test_session_torch_signatures() raises:
         "identity.session-torch.pad-last-axis-pairs", "identity.session-torch.equal-truth",
         "identity.light.tape_layout.take", "identity.session-torch.rnn-h0-grad",
         "identity.session-torch.rnn-h0-grad-reverse", "identity.session-torch.gru-h0-grad-direct",
-        "identity.session-torch.lstm-c0-cn-grad", "identity.session-torch.embedding-shape"]
+        "identity.session-torch.lstm-c0-cn-grad", "identity.session-torch.embedding-shape",
+        # lane w647 (N6 item d, torch's keepdim=False default): arm c_session_keepdim_none_keeps (sum-dim-drops and
+        # var-dim-drops WRONG; mean-keepdim-column is the keepdim=True form, unmoved, and pins that True still keeps)
+        "identity.session-torch.sum-dim-drops", "identity.session-torch.mean-keepdim-column",
+        "identity.session-torch.var-dim-drops"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 
