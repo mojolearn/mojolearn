@@ -18,7 +18,7 @@
     types = list(classification = c("class", "prob"), regression = "numeric")),
   decision_tree = list(
     modes = c(classification = "decision_tree_classifier", regression = "decision_tree_regressor"),
-    # cost_complexity is registered only to be refused in words (parsnip drops an unregistered argument silently)
+    # cost_complexity reaches the core, which maps it to ccp_alpha (core/member_parsnip.mojo)
     args = c(tree_depth = "tree_depth", min_n = "min_n", cost_complexity = "cost_complexity"),
     types = list(classification = c("class", "prob"), regression = "numeric")),
   linear_reg = list(
