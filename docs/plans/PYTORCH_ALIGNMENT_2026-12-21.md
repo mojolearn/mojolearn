@@ -286,6 +286,12 @@ change on every column together where stated; every changed default and name goe
       (missing_keys, unexpected_keys) in PyTorch's words; train() / eval() were lane w640's. STILL OPEN in S6: the
       one save / load pair (save_checkpoint + export into one save, from_checkpoint into load) and upsample3d into
       upsample (`global_max_pool` is graph pooling over nodes, another answer than adaptive_max_pool: no duplicate).
+    - 2026-12-23, audit lane w677a (code only, nothing run): num_batches_tracked counts loss_and_grads' forward and
+      not apply_gradients' step (one counter word a model); a safetensors file's count read; checkpoints store each
+      record's module index and count (record version 6; the loaded indices were guessed); the bound optimizer steps
+      parameters() only, in its order; the verify round trips load by name; the key order judged as text (new
+      .key-order); the save / load pair and upsample3d written as tasks with their call sites
+      (`OPEN_WORK_0.9.2.md` B.1 S6 a, b), global_max_pool's reason in `NO_DUPLICATES_2026-12-20.md` N19.
   - S7 (the table's "T5 Tensor wrapper" of the Session rows) the Python adapter's Tensor-like object over session handles
     (`tools/ops/adapter_templates/python_template.py`): methods and operators (`+`, `@`, `__getitem__`, `.shape`,
     `.numpy()`, `.item()`, `.grad`, `.backward()`) each one call of the same C functions, no second implementation.
