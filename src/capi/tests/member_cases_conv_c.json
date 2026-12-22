@@ -54373,6 +54373,37 @@
      }
     }
    ]
+  },
+  {
+   "name": "fn444_resample_batch_same_answer",
+   "fixture": "lane w672 (run r6 4d2f5ce6fa): SciPy's `batch` is honoured (lane w602a, resample/fn_entry.mojo `_batch`): it bounds the resamples held at once and never changes the answer (scipy/stats/_resampling.py `bootstrap` and `permutation_test` draw the same resamples whatever the batch). bootstrap(x, 'mean', n_resamples=300, rng=7) with batch None, 1 and 64; permutation_test((x, y), 'diff_means', n_resamples=200, rng=7) (sampled: 200 < C(16, 8)) with batch None, 1 and 50: every field the same bits",
+   "calls": [
+    {"function": "stats.bootstrap", "as": "$bn",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "n_resamples", "kind": "int", "integer": 300}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [40], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}}]},
+    {"function": "stats.bootstrap", "as": "$b1",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "n_resamples", "kind": "int", "integer": 300}, {"key": "batch", "kind": "int", "integer": 1}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [40], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}}],
+     "expect": [{"of": "*", "same_as": "$bn.*"}]},
+    {"function": "stats.bootstrap", "as": "$b64",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "n_resamples", "kind": "int", "integer": 300}, {"key": "batch", "kind": "int", "integer": 64}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [40], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}}],
+     "expect": [{"of": "*", "same_as": "$bn.*"}]},
+    {"function": "stats.permutation_test", "as": "$pn",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "n_resamples", "kind": "int", "integer": 200}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}},
+                {"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [1.5, -2.25, 3.0, 0.5, -0.75, 2.5, 1.0]}}]},
+    {"function": "stats.permutation_test", "as": "$p1",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "n_resamples", "kind": "int", "integer": 200}, {"key": "batch", "kind": "int", "integer": 1}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}},
+                {"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [1.5, -2.25, 3.0, 0.5, -0.75, 2.5, 1.0]}}],
+     "expect": [{"of": "*", "same_as": "$pn.*"}]},
+    {"function": "stats.permutation_test", "as": "$p50",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "n_resamples", "kind": "int", "integer": 200}, {"key": "batch", "kind": "int", "integer": 50}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}},
+                {"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [1.5, -2.25, 3.0, 0.5, -0.75, 2.5, 1.0]}}],
+     "expect": [{"of": "*", "same_as": "$pn.*"}]}
+   ]
   }
  ]
 }
