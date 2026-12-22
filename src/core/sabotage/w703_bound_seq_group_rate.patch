@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4440,3 +4440,3 @@
+         return
+-    var lr = Float32(gs[].lr)
++    var lr = Float32(slot[].lr)  # SABOTAGE w703-bound-seq-group-rate: a bound sequence optimizer steps every group at the construction's lr
+     var cfg = OptConfig(gs[].seq_kind, gs[].flags, Float32(gs[].fp[0]), Float32(gs[].fp[1]), Float32(gs[].fp[2]),

@@ -232,6 +232,23 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-compile-class-weight.ignore")
 
 
+def test_sequential_parameters_live_families() raises:
+    # lane w703 (core/schema/verify_lanes.d/nn_module_params.json): every optimizer family and parameter groups over a
+    # model's own parameters; arms of native_faults.checks block coverage-c-w703 (w703_bound_sgd_buffer_restarts,
+    # _adam_step_stuck, _seq_group_rate, _maximize_dropped, _lamb_bias_dropped, _adafactor_step_stuck,
+    # _radam_step_stuck), one a family
+    _matched("identity.sequential-parameters-live.sgd-two-parameters")
+    _matched("identity.sequential-parameters-live.adam-two-parameters")
+    _matched("identity.sequential-parameters-live.groups-maximize.device")
+    _matched("identity.sequential-parameters-live.rmsprop-groups")
+    _matched("identity.sequential-parameters-live.lamb-groups")
+    _matched("identity.sequential-parameters-live.adafactor-two-steps")
+    _matched("identity.sequential-parameters-live.radam-two-steps")
+    _matched("identity.sequential-parameters-live.radam-state")
+    _matched("identity.sequential-parameters-live.adadelta-two-steps")
+    _matched("identity.sequential-parameters-live.adadelta-maximize")
+
+
 def test_sequential_configure_objects() raises:
     # lane w650 (S6; core/schema/verify_lanes.d/nn_sequential_configure_objects.json): Sequential.configure's loss,
     # optimizer and schedule objects; arm of native_faults.checks block coverage-c-w650 (w650_loss_reduction_dropped)

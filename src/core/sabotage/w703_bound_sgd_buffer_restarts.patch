@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4373,3 +4373,3 @@
+                 module_live_add_range(live, g.first + j0, j - j0, h.kind, cfg.flags,
+-                                      max(t, 2) if g.init[j0] != 0 else 1, h.maximize, Float64(lr32),
++                                      1, h.maximize, Float64(lr32),  # SABOTAGE w703-bound-sgd-buffer-restarts: every bound step starts SGD's momentum buffer again
+                                       Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd),

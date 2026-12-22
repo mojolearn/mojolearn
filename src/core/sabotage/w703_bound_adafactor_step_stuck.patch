@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4427,3 +4427,3 @@
+         # fp: beta2_decay, eps0, eps1, d, weight_decay; maximize is state word 8
+-        module_live_add_range(live, first, count, kind, 0, t, Int(gs[].words[8]) != 0, gs[].lr, gs[].fp[0], gs[].fp[1],
++        module_live_add_range(live, first, count, kind, 0, 1, Int(gs[].words[8]) != 0, gs[].lr, gs[].fp[0], gs[].fp[1],  # SABOTAGE w703-bound-adafactor-step-stuck: every bound Adafactor step is the first
+                               gs[].fp[2], gs[].fp[3], gs[].fp[4], 0.0, 0.0)

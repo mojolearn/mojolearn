@@ -2200,6 +2200,38 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# 
 capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: gpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: gpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: gpu
+# ---- coverage-c-w703 (lane w703, 2026-12-22): one arm an optimizer family on the bound step (training/optim_member.mojo
+# `_live_torch_ranges`, `_live_seq_range`: the words every column's step runs on), the verify tests of
+# core/schema/verify_lanes.d/nn_module_params.json through capi/tests/verify_lane_faults.mojo
+# test_sequential_parameters_live and test_sequential_parameters_live_families
+# coverage-c-w703-bound-sgd-buffer-restarts: every step starts SGD's momentum buffer again;
+# identity.sequential-parameters-live.sgd-two-parameters WRONG ([1.25, -2.5] for [1, -2]), sgd-momentum
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: gpu
+# coverage-c-w703-bound-adam-step-stuck: Adam / AdamW correct every step's bias as the first's;
+# identity.sequential-parameters-live.adam-two-parameters WRONG (w 1.8576 for 1.8333), adam-two-steps(.device)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adam_step_stuck.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adam_step_stuck.patch	# column: gpu
+# coverage-c-w703-bound-seq-group-rate: a sequence optimizer steps every group at the construction's lr;
+# identity.sequential-parameters-live.rmsprop-groups WRONG (b -0.625 for -0.8125)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_seq_group_rate.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_seq_group_rate.patch	# column: gpu
+# coverage-c-w703-bound-maximize-dropped: a sequence optimizer descends under maximize=True;
+# identity.sequential-parameters-live.adadelta-maximize WRONG ([0.8, 0.2] for [3.2, -2.2])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_maximize_dropped.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_maximize_dropped.patch	# column: gpu
+# coverage-c-w703-bound-lamb-bias-dropped: LAMB corrects no bias; identity.sequential-parameters-live.lamb and
+# lamb-groups WRONG (an update of 0.1 / sqrt(0.001) = 3.16 sign(g) for sign(g))
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: gpu
+# coverage-c-w703-bound-adafactor-step-stuck: every Adafactor step is the first;
+# identity.sequential-parameters-live.adafactor-two-steps WRONG (w 0.5 for 0.36754)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: gpu
+# coverage-c-w703-bound-radam-step-stuck: every RAdam step is the first; identity.sequential-parameters-live.radam-two-steps
+# WRONG ([1, -2] for [1.16667, -1.33333])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was

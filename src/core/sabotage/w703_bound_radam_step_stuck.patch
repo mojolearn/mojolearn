@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4448,3 +4448,3 @@
+         # the fit's scalars of step t (autograd/nn_optim.mojo nn_opt2_step): powers of t, nothing carried
+-        var rectified = amp_radam_scalars(cfg.f1, cfg.f2, t, lr)
++        var rectified = amp_radam_scalars(cfg.f1, cfg.f2, 1, lr)  # SABOTAGE w703-bound-radam-step-stuck: every bound RAdam step is the first
+         f5 = rectified[0]
