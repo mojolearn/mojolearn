@@ -640,9 +640,9 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
     var slots = List[MemberHandoff]()
     var u = pipe_plan_at(words, last)
     var final_op = _final_operation(masks[u], operation)
+    var own_log = False  # the final step answered its own predict_log_proba (lane w695b): no log is taken below
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call.flags & MEMBER_FAMILY_QUERY) != 0
                      and call.block == PIPE_QUERY_LOG_PROBA)
-    var own_log = False  # the final step answered its own predict_log_proba (lane w695b): no log is taken below
     try:
         for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var w = pipe_plan_at(words, s)
