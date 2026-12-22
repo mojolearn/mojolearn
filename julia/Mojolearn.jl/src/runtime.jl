@@ -2818,7 +2818,8 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
         # it kept none, as Go's runtime_params.go `scalarAs` reads it. Once per call; SCORE keeps the branch below
         # (no RESULT asked), so no existing method pays for this one.
         value = Ref{Float64}(NaN)
-        return _one_number(_call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, true), value[])
+        return _one_number(_call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, true), value[],
+                           s.output_dtype)
     elseif s.output == _OUTPUT.scalar && s.call !== :result
         value = Ref{Float64}(0.0)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, false)
@@ -2839,8 +2840,13 @@ end
 # lane w660: the one number of a `:scalar` call (`_apply`): the RESULT's one field as `_result_value` read it (a rank-0
 # field is its element; a one-field NamedTuple its value; a one-element array its element), else `value` (the call's
 # value word: the core kept no RESULT). Anything else is no single number, refused as Go's `scalarAs` refuses it.
-function _one_number(got, value::Float64)
-    got === nothing && return value
+# `dtype` is the method's described output dtype (`_resolve!`): a COUNT (I64 / I32) given by the value word is an Int64,
+# as Go's `scalarAs[int64]` converts it (audit w660a: it came back a Float64); the RESULT's rank-0 Int64 field is
+# already one. One compare, once per call.
+function _one_number(got, value::Float64, dtype::Int64)
+    if got === nothing
+        return (dtype == _DTYPE_I64 || dtype == _DTYPE_I32) ? Int64(value) : value
+    end
     got = _list_or_value(got)
     got isa Number && return got
     got isa AbstractArray && length(got) == 1 && return first(got)

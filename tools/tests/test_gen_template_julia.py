@@ -314,7 +314,7 @@ def test_one_number_from_a_non_score_is_the_scalar_call():
     assert 'const _M_Est_score = _Method("Est", "score", :none)' in text
     assert "one number from an operation that is not SCORE" not in text
     runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
-    assert "elseif s.call === :scalar" in runtime and "function _one_number(got, value::Float64)" in runtime
+    assert "elseif s.call === :scalar" in runtime and "function _one_number(got, value::Float64, dtype::Int64)" in runtime
 
 
 def test_attributes_none_positions_compose_model_file():
