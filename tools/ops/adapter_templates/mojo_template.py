@@ -2638,11 +2638,15 @@ def frozen_text(plans):
                 "    def __init__(out self, %s) raises:" % ", ".join(formals),
                 '        """Holds the arguments given (an absent optional one is not sent, as the function form leaves',
                 '        it out); each method\'s function id is found here, once."""',
-                "        self.keys = List[String]()",
-                "        self.values = List[SchemaValue]()",
-                "        self.array_keys = List[String]()",
-                "        self.arrays = List[FunctionArray]()"] + lays + [
+                "        var held_keys = List[String]()",
+                "        var held_values = List[SchemaValue]()",
+                "        var held_array_keys = List[String]()",
+                "        var held_arrays = List[FunctionArray]()"] + lays + [
                 "        var ids: List[Int] = [%s]" % ", ".join("function_id(%s)" % fn_constant(f["path"]) for f in fs),
+                "        self.keys = held_keys^",
+                "        self.values = held_values^",
+                "        self.array_keys = held_array_keys^",
+                "        self.arrays = held_arrays^",
                 "        self._ids = ids^"]
         for k, f in enumerate(fs):
             own = f["signature"][0]["name"]
@@ -2671,7 +2675,8 @@ def frozen_formals(module, f, holds):
     params = {p["name"]: p for p in f["params"]}
     formals, lays, optional_seen = [], [], False
     for held in holds:
-        if held in MOJO_RESERVED_METHOD_NAMES or not re.match(r"^[a-z_][a-z0-9_]*$", held):
+        if (held in MOJO_RESERVED_METHOD_NAMES or held in ("ids", "self") or held.startswith("held_")
+                or not re.match(r"^[a-z_][a-z0-9_]*$", held)):  # (the constructor's own locals: held_*, ids)
             raise ValueError("mojo_template: %s's frozen form holds %r, which Mojo cannot name" % (module, held))
         key = json.dumps(held)
         if held in arrays:
@@ -2679,14 +2684,14 @@ def frozen_formals(module, f, holds):
                 optional_seen = True
                 formals.append("var %s: Optional[FunctionArray] = None" % held)
                 lays += ["        if %s:" % held,
-                         "            self.array_keys.append(String(%s))" % key,
-                         "            self.arrays.append(%s.take())" % held]
+                         "            held_array_keys.append(String(%s))" % key,
+                         "            held_arrays.append(%s.take())" % held]
             else:
                 if optional_seen:
                     raise ValueError("mojo_template: %s's frozen form takes the required %s after an optional "
                                      "argument" % (module, held))
                 formals.append("var %s: FunctionArray" % held)
-                lays += ["        self.array_keys.append(String(%s))" % key, "        self.arrays.append(%s^)" % held]
+                lays += ["        held_array_keys.append(String(%s))" % key, "        held_arrays.append(%s^)" % held]
             continue
         p = params.get(held)
         words = str((p or {}).get("value") or "")
@@ -2697,8 +2702,8 @@ def frozen_formals(module, f, holds):
         optional_seen = True
         formals.append("%s: Optional[%s] = None" % (held, typed[1]))
         lays += ["        if %s:" % held,
-                 "            self.keys.append(String(%s))" % key,
-                 "            self.values.append(%s(%s.value()))" % (typed[2], held)]
+                 "            held_keys.append(String(%s))" % key,
+                 "            held_values.append(%s(%s.value()))" % (typed[2], held)]
     return formals, lays
 
 
