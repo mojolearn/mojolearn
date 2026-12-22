@@ -53,7 +53,10 @@ THE C FORM (core/schema/nn_optim.json):
   (training/module_live_params.mojo): the adapter holds no arrays, and every call that reads or writes the parameters
   (`_live_query`, `_live_grads_only`) runs its one body over VIEWS of the model's params_ put in front of the call's
   gradient vectors cut into views (`_live_step`; GradScaler.step: `_scaler_live_step`): in place, nothing copied. An
-  optimizer bound to arrays pays one Int compare.
+  optimizer bound to arrays pays one Int compare. Since lane w605 the steps and the gradients' moves run in the model's
+  own library, on its storage there (`_live_call`; sequence/model_live_step.mojo), every optimizer and every parameter
+  group (one update range a group; lane w703); the views serve step_all_reduce, join and the fast library's amsgrad.
+  RAdam (kind 12) and Adadelta (kind 13) step in that form only (`_refuse_configure_only`).
 
 METHODS (admit, C59; query = call.block): module constants Q_*.
 
@@ -2250,6 +2253,7 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
                 if arr.elements(at) != n:
                     raise Error("ValueError: " + where + "state[" + String(index + j) + "]['" + bufs[b] + "'] holds "
                                 + String(arr.elements(at)) + " values; its parameter has " + String(n))
+                _live_shape_agrees(slot, arr, at, g.first + j, where)
                 var copy = _cast_f32(arr, at, n, bufs[b])
                 var dst = Int(m.unsafe_ptr()) if b == 0 else (Int(vv.unsafe_ptr()) if b == 1 else Int(x.unsafe_ptr()))
                 unsafe_memcpy(dest=_F32P(unsafe_from_address=dst + 4 * off),
@@ -2916,7 +2920,7 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].kind == OPTIM_ADAFACTOR:
             steps.append(_adafactor_load_read(gs, arr, v, gi, base, o, s))
         else:
-            steps.append(_seq_load_read(gs, arr, v, gi, base, name, o, s))
+            steps.append(_seq_load_read(slot, gs, arr, v, gi, base, name, o, s))
         options.append(o^)
         saved.append(s^)
         base += len(gs[].ranks)
@@ -2928,11 +2932,33 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
             _seq_load_apply(gs, lrs[gi], options[gi], saved[gi], steps[gi])
 
 
-def _seq_load_read(slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, name: String,
+def _live_shape_agrees(slot: _SlotPtr, arr: _Arrays, at: Int, tensor: Int, where: String) raises:
+    """Lane w703: a saved buffer of rank 2 or more given to an optimizer over a model has the shape the model stores
+    tensor `tensor` in (what this optimizer's own state_dict answers). A PyTorch optimizer's buffer of a linear layer
+    is (out, in) where the model stores (in, out): its count agrees, so it was read transposed in silence; refused in
+    words. Nothing for an optimizer over arrays. Once per saved buffer per load."""
+    ref live = slot[].live
+    if live.handle == 0 or arr.rank(at) < 2:
+        return
+    var same = arr.rank(at) == Int(live.t_rank[tensor])
+    if same:
+        var dims = _I64P(unsafe_from_address=live.t_shape[tensor])
+        for axis in range(arr.rank(at)):  # small-loop(a tensor's rank)
+            if arr.dim(at, axis) != Int(dims[axis]):
+                same = False
+    if not same:
+        raise Error("ValueError: " + where + "the buffer " + arr.name(at) + " has shape " + _shape_text(arr, at)
+            + ", not the shape the model stores that parameter in; an optimizer over a model keeps its state in the "
+            + "model's own layout (a linear layer's weight is (in, out)), as its state_dict answers it: transpose the "
+            + "buffer")
+
+
+def _seq_load_read(model: _SlotPtr, slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, name: String,
                    mut options: List[Float64], mut saved: List[List[Float32]]) raises -> Int:
     """One element-wise sequence group's load, the READ (lane w667: `_seq_load`'s body for one group, its entries
     "state.<base + i>"): its saved options and every parameter's buffers, checked and cast into `saved` (the group's
-    flat slots). Answers the step. Nothing of the group changes here."""
+    flat slots). Answers the step. Nothing of the group changes here. `model` is the optimizer's own slot, which holds
+    its model binding (`slot` with one group; lane w703)."""
     var k = len(slot[].slots)
     var n = slot[].n_total
     var J = len(slot[].sizes)
@@ -2969,6 +2995,8 @@ def _seq_load_read(slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, n
                     raise Error("ValueError: mojolearn." + name + ".load_state_dict: state[" + String(base + i) + "]['"
                         + names[s] + "'] holds " + String(arr.elements(at)) + " values; its parameter has "
                         + String(size))
+                if model[].live.handle != 0:
+                    _live_shape_agrees(model, arr, at, base + i, "mojolearn." + name + ".load_state_dict: ")
                 var copy = _cast_f32(arr, at, size, "state")
                 unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(saved[s].unsafe_ptr()) + 4 * off),
                               src=_F32P(unsafe_from_address=Int(copy.unsafe_ptr())), count=size)
