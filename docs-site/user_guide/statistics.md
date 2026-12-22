@@ -163,17 +163,20 @@ print(mojolearn.cumsum(a, axis=1))                # [[10. 17. 21.] [ 3.  5.  6.]
 
 Where these differ from numpy:
 
-- Everything is computed in float32, with subnormal values flushed to zero. The quantile functions accept any
-  numeric array and convert it to float32 first. For a scalar `q` the interpolation is numpy's own arithmetic for a
-  float32 array; for an array `q` numpy interpolates in float64 and returns float64, so the last bits can differ.
-- `cumsum` and `cumprod` take float32 (or float16) arrays. An integer or float64 array is refused: numpy sums
-  those exactly in an integer type or in float64, which is not built here.
+- The quantile functions compute in float32, with subnormal values flushed to zero; they accept any numeric array
+  and convert it to float32 first. For a scalar `q` the interpolation is numpy's own arithmetic for a float32
+  array; for an array `q` numpy interpolates in float64 and returns float64, so the last bits can differ.
+- `cumsum` and `cumprod` return numpy's dtype: float32 for a float32 array, float64 for a float64 one, int64 for a
+  bool or signed integer one and uint64 for an unsigned one, or the `dtype=` asked for (float32, float64 or an
+  integer type). Integer results are exact and wrap around on overflow as numpy's do. A float16 array gives
+  float32 (numpy gives float16), and a floating array is not converted to an integer `dtype` (convert it first).
 - `cumsum` adds the values along the axis in blocks of 64: each block left to right, then the total of the
   earlier blocks. Up to 64 values along the axis that is numpy's order and the results are numpy's. Past 64
-  values the order differs, so the results can differ from numpy's in the last bits. For example, for
+  values the order differs, so a float result can differ from numpy's in the last bits (float32 sums flush
+  subnormal values to zero). For example, for
   `[16777216, 0 (63 times), 1, 1]` the last running sum is 16777218 here and 16777216 in numpy.
 - `cumprod` multiplies in doubling steps (each position by the running product 1, 2, 4, ... places before it),
-  so from three values along the axis the results can differ from numpy's in the last bits.
+  so from three values along the axis a float result can differ from numpy's in the last bits.
 
 The order is fixed and is the same on every device, so these functions give the same bits on the CPU and on
 every GPU.
