@@ -582,8 +582,9 @@
      ]},
 
     {"name": "p3rand_audit_size_kinds",
-     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream().random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`)",
+     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream(seed=0).random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`). (Audit w680a: seed 0 given, so this case reads no OS entropy: only the w680 admission cases construct with seed None)",
      "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
        {"method": "random", "values": [{"key": "size", "kind": "bool", "integer": 1}], "refusal": {"text": "TypeError: 'bool' object is not iterable"}},
        {"method": "random", "values": [{"key": "size", "kind": "float", "number": 2.0}], "refusal": {"text": "TypeError: 'float' object is not iterable"}}
