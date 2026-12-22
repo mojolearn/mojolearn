@@ -251,6 +251,7 @@ from std.os.path import isdir
 from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACTIVITY
 from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CSR in the parts form
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
+from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function lane's array lent in another layout
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
 from std.collections.string import atof  # lane fault-arms: `_json_dict_values` reads a JSON number's token
@@ -4801,6 +4802,89 @@ def _safe_name(name: String) -> String:
 comptime _PRESENT_FIELD = "@present"
 
 
+def _strided_layout(lane: VerifyLane, a: VerifyArray, mut span: List[UInt8], mut desc: List[Int64]) raises -> Bool:
+    """Lane w682c (VerifyLane.strided_keys / strided_steps, THE WRITE-BACK): array `a`'s C-order elements laid at the
+    lane's ELEMENT strides for it (one per axis; any sign; 0 a broadcast axis, whose later indices lay the elements
+    its first gives again) in `span`, a buffer of their own whose gaps are zero bytes, and `desc` the
+    mojolearn_strided descriptor over it (element (0, ..., 0) at its place in the span: above the lowest one when a
+    stride is negative; the byte strides the element strides times the element size), as a caller hands a strided view
+    (capi/tests/member_cases_run.h `mc_strided_word`, which takes no negative stride). False, nothing laid, when the
+    lane states no strides for `a`. Serial by nature: a lane's light array (a few dozen elements), laid once per run."""
+    var steps = List[Int]()
+    for i in range(len(lane.strided_keys)):  # small-loop(the lane's stride entries: one per axis of its arrays)
+        if lane.strided_keys[i] == a.key:
+            steps.append(lane.strided_steps[i])
+    if len(steps) == 0:
+        return False
+    var rank = len(a.shape)
+    var width = _element_width(a.dtype)
+    if len(steps) != rank or rank == 0 or rank > 8 or width == 0 or a.dtype == RESULT_DTYPE_TEXT:
+        raise Error("RuntimeError: " + _WORDS + lane.name + "'s array '" + a.key + "' states " + String(len(steps))
+            + " strides: a strided array is a numeric array of rank 1 .. 8 with one element stride per axis")
+    var count = 1
+    var low = 0
+    var high = 0
+    for d in range(rank):  # small-loop(the array's axes: at most 8)
+        var extent = Int(a.shape[d])
+        count *= extent
+        var reach = steps[d] * (extent - 1) if extent > 0 else 0
+        if reach < 0:
+            low += reach
+        else:
+            high += reach
+    if len(a.bytes) < count * width:
+        raise Error("RuntimeError: " + _WORDS + lane.name + "'s array '" + a.key + "' holds fewer bytes than its shape")
+    var origin = -low  # element (0, ..., 0)'s place in the span
+    span = List[UInt8](length=max(high - low + 1, 1) * width, fill=UInt8(0))
+    var index = List[Int](length=rank, fill=0)
+    for e in range(count):  # small-loop(a lane's light array: its elements in C order)
+        var at = origin
+        for d in range(rank):  # small-loop(the array's axes: at most 8)
+            at += index[d] * steps[d]
+        for b in range(width):  # small-loop(one element's bytes: at most 16)
+            span[at * width + b] = a.bytes[e * width + b]
+        var d = rank - 1
+        while d >= 0:  # small-loop(the next C-order index: at most 8 axes)
+            index[d] += 1
+            if index[d] < Int(a.shape[d]):
+                break
+            index[d] = 0
+            d -= 1
+    desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+    desc[0] = Int64(Int(span.unsafe_ptr()) + origin * width)
+    desc[1] = Int64(a.dtype)
+    desc[2] = Int64(rank)
+    for d in range(rank):  # small-loop(the array's axes: at most 8)
+        desc[6 + d] = a.shape[d]
+        desc[14 + d] = Int64(steps[d] * width)
+    return True
+
+
+def _written_index(lane: VerifyLane, w: Int, arrays: List[VerifyArray]) raises -> Int:
+    """Lane w682c: the lane array the read-back entry `w` (VerifyLane.written_arrays) names, refused in words when the
+    lane gives none of that key. Once per read-back entry."""
+    for k in range(len(arrays)):  # small-loop(the lane's arrays)
+        if arrays[k].key == lane.written_arrays[w]:
+            return k
+    raise Error("RuntimeError: " + _WORDS + lane.name + " reads back the array '" + lane.written_arrays[w]
+        + "', which it does not give")
+
+
+def _written_bytes(lane: VerifyLane, w: Int, arrays: List[VerifyArray], laid: List[List[UInt8]],
+                   laid_of: List[Int]) raises -> List[UInt8]:
+    """Lane w682c: the bytes of read-back entry `w` as they are now: its laid buffer whole, in memory order (a strided
+    array's gaps included), or the array's own bytes (dense, C order). One copy of a light array."""
+    var k = _written_index(lane, w, arrays)
+    if laid_of[k] >= 0:
+        return laid[laid_of[k]].copy()
+    return arrays[k].bytes.copy()
+
+
+def _written_dtype(lane: VerifyLane, w: Int, arrays: List[VerifyArray]) raises -> Int:
+    """Lane w682c: the dtype of read-back entry `w` (its array's)."""
+    return arrays[_written_index(lane, w, arrays)].dtype
+
+
 def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: List[SchemaValue],
                           arrays: List[VerifyArray], held: List[Int], judge: Bool,
                           mut judged: VerifyJudged) raises -> String:
@@ -4823,8 +4907,25 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
         id = function_find(lane.name)
     # the array block as a caller hands it (each array read in place)
     var block = _CBlock()
+    # lane w682c (VerifyLane.strided_keys / written_arrays, THE WRITE-BACK): an array the lane lends in another layout
+    # is laid in a buffer of its own (`laid`, kept past the call) and handed as a descriptor (`block.descs`); `laid_of[k]`
+    # is array k's buffer (-1: the array's own bytes, dense in C order). One length test for every other lane
+    var laid = List[List[UInt8]]()
+    var laid_of = List[Int](length=len(arrays), fill=-1)
     for k in range(len(arrays)):  # small-loop(the lane's arrays)
         block.keys.append(arrays[k].key.copy())
+        if len(lane.strided_keys) > 0 and arrays[k].dtype >= 0:
+            var span = List[UInt8]()
+            var desc = List[Int64]()
+            if _strided_layout(lane, arrays[k], span, desc):
+                laid_of[k] = len(laid)
+                laid.append(span^)  # (its elements do not move with the list that holds it: desc[0] points into it)
+                block.descs.append(desc^)
+                block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
+                block.ranks.append(Int64(len(arrays[k].shape)))
+                block.shapes.append(Int(arrays[k].shape.unsafe_ptr()))
+                block.dtypes.append(Int64(arrays[k].dtype) | Int64(ADMIT_LAYOUT_STRIDED))
+                continue
         if arrays[k].dtype == VERIFY_ARRAY_CSR:
             # lane w484 (F): a CSR array of a function lane, handed as the C caller hands one (its twelve-word
             # descriptor over the lane's bytes in place, the dtype word MEMBER_LAYOUT_SPARSE, rank 2 with its
@@ -4841,8 +4942,37 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
         block.dtypes.append(Int64(arrays[k].dtype))
     var plan = function_plan_at(id)
     var fields = List[ResultArray]()  # the visible scalars that exist, then the RESULT's fields as digested
-    var handle = _function_c(id, keys_in, values_in, block, fields)
+    # lane w682c: the bytes of every array the lane reads back, before the call (a refused call must leave them so)
+    var before = List[List[UInt8]]()
+    for w in range(len(lane.written_arrays)):  # small-loop(the arrays the lane reads back: one or two)
+        before.append(_written_bytes(lane, w, arrays, laid, laid_of))
+    var handle = 0
+    try:
+        handle = _function_c(id, keys_in, values_in, block, fields)
+    except error:
+        # lane w682c: a REFUSED call writes nothing back: each read-back array byte for byte as it was given, else the
+        # lane fails in these words (its refusal text is then not the expected one)
+        for w in range(len(lane.written_arrays)):  # small-loop(the arrays the lane reads back: one or two)
+            var now = _written_bytes(lane, w, arrays, laid, laid_of)
+            var same = len(now) == len(before[w])
+            for b in range(len(now) if same else 0):  # small-loop(a light array's bytes, refusal path only)
+                if now[b] != before[w][b]:
+                    same = False
+                    break
+            if not same:
+                raise Error("ValueError: " + _WORDS + lane.name + ": its call was refused (" + String(error)
+                    + ") but changed the array '" + lane.written_arrays[w] + "' it writes in place")
+        raise error^
     _ = len(arrays)  # the call read the arrays' bytes and shapes in place: alive past it (AGENTS.md part 6)
+    _ = len(block.descs)  # lane w682c: the strided descriptors and their buffers, read and written by the call
+    for w in range(len(lane.written_arrays)):  # small-loop(the arrays the lane reads back: one or two)
+        # lane w682c: the array as the call left it, the field of its key (every element of its buffer in memory order),
+        # judged and digested beside the RESULT (`fields` no longer empty: the digest is the fields', below)
+        var bytes = _written_bytes(lane, w, arrays, laid, laid_of)
+        var dtype = _written_dtype(lane, w, arrays)
+        var count = len(bytes) // max(_element_width(dtype), 1)
+        fields.append(ResultArray(lane.written_arrays[w].copy(), dtype, 1, count, 0, bytes^))
+    _ = len(laid)
     if judge and len(lane.expect_names) > 0:
         # THE ANSWER: `fields` holds the visible scalars only here; the RESULT's fields are read in place
         _judge_result(lane, fields, handle, judged)
@@ -5716,6 +5846,9 @@ def verify_input_bytes(lane: VerifyLane) raises -> List[UInt8]:
         _put_text(out, String("array ") + a.key + " " + String(a.dtype) + "\n")
         _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
         _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
+    for s in range(len(lane.strided_keys)):  # small-loop(lane w682c: the lane's stride entries, none for most lanes)
+        # (an array lent in another layout is another input: its element strides, one line per axis)
+        _put_text(out, String("strides ") + lane.strided_keys[s] + " " + String(lane.strided_steps[s]) + "\n")
     for c in range(len(lane.calls)):  # small-loop(the lane's calls)
         for j in range(len(lane.calls[c].arrays)):  # small-loop(one call's arrays)
             ref a = lane.calls[c].arrays[j]

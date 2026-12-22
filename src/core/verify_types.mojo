@@ -601,6 +601,19 @@ struct VerifyLane(Copyable, Movable):
     # other lane (one length test a lane run).
     var package_files: List[String]
     var package_sha256: List[String]
+    # THE WRITE-BACK (lane w682c, 2026-12-23; core/admission_array.mojo): a FUNCTION lane's array given in ANOTHER
+    # LAYOUT, as a caller's strided view, column-major tensor or reversed view is lent: `strided_keys[i]` names the
+    # array of axis i's ELEMENT stride `strided_steps[i]` (one entry per axis, in axis order; any sign, 0 a broadcast
+    # axis), the array's C-order values laid at those strides in a buffer of the run's own (the gaps zero) and handed
+    # as a mojolearn_strided descriptor (core/verify_run.mojo `_function_digest_with`). `written_arrays` names the
+    # arrays the call writes in place that the lane reads back after it: each the field of its key, its buffer's
+    # every element in MEMORY order (the gaps of a strided one included, so an element written outside its view shows),
+    # judged by the lane's expectations and digested beside the RESULT; on a refused call the run checks that every
+    # such buffer is unchanged, byte for byte, and fails the lane otherwise. Written by the generator from an array's
+    # "strides" and the verify form's "written"; empty for every other lane (one length test a lane run).
+    var strided_keys: List[String]
+    var strided_steps: List[Int]
+    var written_arrays: List[String]
     # ONE FIT, SEVERAL DIGESTED CALLS (lane w520-v1, 2026-12-20; B3 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md:
     # 266 lanes in 100 groups each refitted one model to digest another method): a RIDER is a lane with its OWNER's
     # construction, makes, fixture and fit and its own digested call (an estimator lane's `call_method`; a function
@@ -694,6 +707,9 @@ struct VerifyLane(Copyable, Movable):
         self.cpu_rerun_call = -1
         self.package_files = List[String]()  # lane w526: no packaged model (empty, no allocation)
         self.package_sha256 = List[String]()
+        self.strided_keys = List[String]()  # lane w682c: no array in another layout, none read back (no allocation)
+        self.strided_steps = List[Int]()
+        self.written_arrays = List[String]()
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,
                  fit_form: Int):
