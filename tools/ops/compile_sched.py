@@ -1047,6 +1047,11 @@ def cmd_show(a):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["slot"]:
+        # (the wrapper's command line is passed on word for word, never through argparse: its options are the
+        # compile's, `/usr/bin/time -f ...` first)
+        return cmd_slot(argparse.Namespace(command=argv[1:]))
     ap = argparse.ArgumentParser(description="the start order of the split library's compiles: its history")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("seed", help="write history rows from finished builds' logs")
