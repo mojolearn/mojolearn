@@ -99,7 +99,9 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: ABI 15 (wave 3, lane parity-wiring): mojolearn_estimator_get_param_times (not called here: Python keeps datetime64[ns]
 #: as the core's nanoseconds); a block's bool array taken as MOJOLEARN_DTYPE_BOOL
 #: ABI 16 (lane w663, task L2): MOJOLEARN_VALUE_TEXT_COLUMN 19, the one form a list of str is sent in (`_texts_value`)
-RUNTIME_ABI = 16
+#: ABI 17 (lanes w683, w687, w691): the direct DLPack form (LAYOUT_DLPACK), a run's outputs as RESULT fields on the
+#: device, the sizing call given the arrays' addresses
+RUNTIME_ABI = 17
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
 # ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")
