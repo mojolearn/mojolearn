@@ -3201,6 +3201,7 @@ CROSS_LANGUAGE_CPP = r'''#include <mojolearn/estimators.hpp>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -3218,11 +3219,22 @@ void refused(const std::string &name, const std::string &part, const std::string
     line(name, part, "REFUSED\t" + one);
 }
 
+// the dtype word of the element type this program holds (the verdict compares it across languages)
+template <class T>
+const char *dtype_word() {
+    if constexpr (std::is_same_v<T, float>) return "F32";
+    else if constexpr (std::is_same_v<T, double>) return "F64";
+    else if constexpr (std::is_same_v<T, std::int32_t>) return "I32";
+    else return "I64";
+}
+
 // THE DIGEST of one answer: the core's function digest, ONE call. THE ANSWER'S FORM (every language's rule,
-// adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1, a number 1 x 1)
+// adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1, a number 1 x 1). The text is the digest,
+// the dtype word and the rows x cols handed over.
 template <class T>
 std::string digest_of(const T *data, std::int64_t rows, std::int64_t cols) {
-    return mojolearn::digest(mojolearn::Input(data, {rows, cols}));
+    return mojolearn::digest(mojolearn::Input(data, {rows, cols})) + "\t" + dtype_word<T>() + "\t" +
+           std::to_string(rows) + "x" + std::to_string(cols);
 }
 
 std::string digest_any(const mojolearn::AnyArray &a) {
