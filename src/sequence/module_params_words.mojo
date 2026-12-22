@@ -116,7 +116,8 @@ comptime LS_SCALED = 8      # 1: unscale the device gradient first (GradScaler.s
 comptime LS_WRITE_BACK = 9  # 1: the clipped gradient written back into the caller's gradient storage
 comptime LS_RANGES = 10     # R update ranges, LS_RANGE_WORDS each: every form steps them in order
 comptime LS_RUNS = 11       # Q packing runs (LS_RUN_WORDS each): a model's contiguous tensors
-comptime LS_TENSORS = 12    # T tensors (LAMB, Adafactor; LS_TENSOR_WORDS each)
+comptime LS_TENSORS = 12    # T tensors (LS_TENSOR_WORDS each): every STATE_PUT (the block's tables are made from
+                            # them: the clip's, LAMB's), and Adafactor's every step (its factors' shapes)
 comptime LS_SLOTS = 13      # the state slots the form keeps: bit 0 S1, bit 1 S2, bit 2 S3
 comptime LS_STATES = 14     # E state entries (STATE_GET / STATE_PUT; LS_STATE_WORDS each)
 comptime LS_HEAD = 15

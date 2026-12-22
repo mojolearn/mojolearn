@@ -41,14 +41,13 @@ from core.shared_slot import SharedSlot
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.adafactor_update import adafactor_partial_words
-from autograd.ops import ag_fold_block
 from autograd.amp_ops import AMP_CELL_WORDS, AMP_CELL_FOUND
 from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
 from sequence.model_live_step import (
     LiveRequest, LiveBufs, live_copy, live_pack, live_unscale, live_clip, live_update, live_adafactor_rows_cols,
-    live_lamb_tables,
+    live_clip_table, live_lamb_tables,
 )
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
@@ -64,7 +63,7 @@ comptime _B_S1 = 1       # the state slots (N, or Adafactor's rows / columns; 1 
 comptime _B_S2 = 2
 comptime _B_S3 = 3
 comptime _B_PF = 4       # the packed parameters (N when packed, else 1)
-comptime _B_PARTS = 5    # the clip's partials
+comptime _B_CLIP_NODES = 5  # the clip's leaves, then its norms (autograd/optim.mojo clip_tensors_norm)
 comptime _B_CELL = 6     # the clip's cell [total_norm, coef]
 comptime _B_AMP = 7      # the GradScaler's cell (AMP_CELL_WORDS; only the flag word is read)
 comptime _B_LAMB_U = 8
@@ -77,7 +76,8 @@ comptime _B_LAMB_SCAL = 14
 comptime _B_AF_U = 15
 comptime _B_AF_SC = 16
 comptime _B_AF_PARTS = 17
-comptime _BUFFERS = 18
+comptime _B_CLIP_TAB = 18   # the clip's table of every tensor
+comptime _BUFFERS = 19
 
 comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32W = MutPointer[Float32, MutUntrackedOrigin]
@@ -88,8 +88,8 @@ struct _LiveBlockStore(Defaultable, Movable):
     var ns: List[Int]
     var forms: List[Int]
     var packed: List[Bool]
-    var nparts: List[Int]
-    var folds: List[Int]
+    var clip_leaves: List[Int]
+    var clip_tensors: List[Int]
     var lamb_at: List[List[Int]]  # LAMB: each range's [table offset, block count] (`live_lamb_tables`; else empty)
     var sizes: List[Int]          # each buffer's words, _BUFFERS a block (the state reads check against them)
     var bufs: List[DeviceBuffer[DType.float32]]
@@ -102,8 +102,8 @@ struct _LiveBlockStore(Defaultable, Movable):
         self.ns = List[Int]()
         self.forms = List[Int]()
         self.packed = List[Bool]()
-        self.nparts = List[Int]()
-        self.folds = List[Int]()
+        self.clip_leaves = List[Int]()
+        self.clip_tensors = List[Int]()
         self.lamb_at = List[List[Int]]()
         self.sizes = List[Int]()
         self.bufs = List[DeviceBuffer[DType.float32]]()
@@ -189,40 +189,45 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
         sizes[_B_LAMB_B] = most[0]
         sizes[_B_LAMB_NRM] = most[1]
         sizes[_B_LAMB_RATIO] = most[1]
-        stage_words = max(stage_words, len(tab))
     if req.packed():
         sizes[_B_PF] = n
-    var fold = ag_fold_block(n)
-    var nparts = (n + fold - 1) // fold
-    sizes[_B_PARTS] = nparts
+    var clip_tab = List[Float32]()
+    var clip_leaves = live_clip_table(req, clip_tab)
+    sizes[_B_CLIP_TAB] = len(clip_tab)
+    sizes[_B_CLIP_NODES] = clip_leaves + req.tensors()
+    stage_words = max(stage_words, len(tab) + len(clip_tab))
     sizes[_B_CELL] = 2
     sizes[_B_AMP] = AMP_CELL_WORDS
     var at = len(store[].keys)
     var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
-    for k in range(_BUFFERS):  # small-loop(the block's eighteen buffers, made once)
+    for k in range(_BUFFERS):  # small-loop(the block's nineteen buffers, made once)
         bufs[].append(_buffer(ex, sizes[k]))
         store[].sizes.append(max(sizes[k], 1))
     var stage = ex.ctx.enqueue_create_host_buffer[DType.float32](max(stage_words, 1))
     var small = ex.ctx.enqueue_create_host_buffer[DType.float32](16)
+    # the clip's table, LAMB's tables and its clip scale's 1.0 (autograd/nn_optim.mojo NnLamb: uploaded once a fit; here
+    # once a block), through the staging words
+    # lane w605a: the wait first (the zero fills queued above, and the pinned words created by the queue), then the host
+    # writes into the pinned words, then the copies
+    ex.ctx.synchronize()
+    _pcopy(FP(unsafe_from_address=Int(stage.unsafe_ptr())), FP(unsafe_from_address=Int(clip_tab.unsafe_ptr())),
+           len(clip_tab))
+    ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_CLIP_TAB], src_ptr=stage.unsafe_ptr())
     if form == LIVE_FORM_LAMB:
-        # the table's words and the clip scale's 1.0 (autograd/nn_optim.mojo NnLamb: uploaded once a fit; here once a
-        # block), through the staging words
-        # lane w605a: the wait first (the zero fills queued above, and the pinned words created by the queue), then the
-        # host writes into the pinned words, then the copies
-        ex.ctx.synchronize()
-        _pcopy(FP(unsafe_from_address=Int(stage.unsafe_ptr())), FP(unsafe_from_address=Int(tab.unsafe_ptr())),
-               len(tab))
-        ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_TAB], src_ptr=stage.unsafe_ptr())
+        var after = stage.unsafe_ptr() + len(clip_tab)  # past the clip's words, which are still being copied
+        _pcopy(FP(unsafe_from_address=Int(after)), FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
+        ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_TAB], src_ptr=after)
         small.unsafe_ptr()[0] = Float32(1.0)
         ex.ctx.enqueue_copy(dst_buf=bufs[][at * _BUFFERS + _B_LAMB_SCAL], src_ptr=small.unsafe_ptr())
-        ex.ctx.synchronize()
+    ex.ctx.synchronize()
     _ = len(tab)
+    _ = len(clip_tab)
     store[].keys.append(req.key())
     store[].ns.append(n)
     store[].forms.append(form)
     store[].packed.append(req.packed())
-    store[].nparts.append(nparts)
-    store[].folds.append(fold)
+    store[].clip_leaves.append(clip_leaves)
+    store[].clip_tensors.append(req.tensors())
     var ats = UnsafePointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
     ats[].append(lamb_at^)
     var stages = UnsafePointer(to=store[].stage).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -239,8 +244,8 @@ def _free_locked(store: _StoreP, mut ex: DeviceExec, i: Int) raises:
     _ = store[].ns.pop(i)
     _ = store[].forms.pop(i)
     _ = store[].packed.pop(i)
-    _ = store[].nparts.pop(i)
-    _ = store[].folds.pop(i)
+    _ = store[].clip_leaves.pop(i)
+    _ = store[].clip_tensors.pop(i)
     _ = store[].lamb_at.pop(i)
     for _ in range(_BUFFERS):  # small-loop(the block's buffers)
         _ = store[].bufs.pop(i * _BUFFERS)
@@ -263,9 +268,10 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     b.S1 = _addr(store, i, _B_S1)
     b.S2 = _addr(store, i, _B_S2)
     b.S3 = _addr(store, i, _B_S3)
-    b.parts = _addr(store, i, _B_PARTS)
-    b.nparts = store[].nparts[i]
-    b.block = store[].folds[i]
+    b.clip_nodes = _addr(store, i, _B_CLIP_NODES)
+    b.clip_tab = _addr(store, i, _B_CLIP_TAB)
+    b.clip_leaves = store[].clip_leaves[i]
+    b.clip_tensors = store[].clip_tensors[i]
     b.cell = _addr(store, i, _B_CELL)
     b.amp = _addr(store, i, _B_AMP)
     b.lamb_U = _addr(store, i, _B_LAMB_U)
@@ -306,10 +312,20 @@ def _host_in(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raise
 
 
 def _host_out(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raises:
-    """The block's kept gradient back into the models' host gradients (grads_to_host, or the clip's in-place write
-    the caller's host gradient receives on every column): ONE download, then the host copies out."""
-    ex.ctx.enqueue_copy(dst_ptr=store[].stage[i].unsafe_ptr(), src_buf=store[].bufs[i * _BUFFERS + _B_G])
+    """The block's kept gradient back into the models' host gradients (grads_to_host): ONE download, a wait, then the
+    host copies out."""
+    _host_out_queue(store, ex, i)
     ex.ctx.synchronize()
+    _host_out_copy(store, i, req)
+
+
+def _host_out_queue(store: _StoreP, mut ex: DeviceExec, i: Int) raises:
+    """The kept gradient's download into the staging words, queued (read after a wait: `_host_out_copy`)."""
+    ex.ctx.enqueue_copy(dst_ptr=store[].stage[i].unsafe_ptr(), src_buf=store[].bufs[i * _BUFFERS + _B_G])
+
+
+def _host_out_copy(store: _StoreP, i: Int, req: LiveRequest):
+    """The staging words `_host_out_queue` filled into the models' host gradients, after the wait."""
     var stage = Int(store[].stage[i].unsafe_ptr())
     if req.grad() == LIVE_GRAD_PACKED:
         _pcopy(FP(unsafe_from_address=req.model(0, LS_M_GRAD)), FP(unsafe_from_address=stage), req.n())
@@ -411,11 +427,11 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     if req.scaled():
         var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
         if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0):
-            ans[LIVE_A_FOUND] = 1
-            ex.ctx.synchronize()
+            ans[LIVE_A_FOUND] = 1  # (the flag's read waited for everything queued: no second wait)
             return  # torch's `if not found_inf: optimizer.step()`: parameters and state untouched
     if packed:
         live_pack(ex, req, b.P, True)
+    var to_host = False  # the clipped gradient's words wait in the staging words for the caller's host gradient
     if req.clip():
         live_clip(ex, b, n, req.max_norm())
         # lane w605a: the clip's scale is applied on the device (OP_NNO_CLIP_APPLY reads the cell), so nothing on the
@@ -423,9 +439,12 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
         # step's one wait below (total_norm_ for the caller), no wait of their own (w605 waited here every step)
         ex.ctx.enqueue_copy(dst_ptr=store[].small[i].unsafe_ptr(), src_buf=store[].bufs[i * _BUFFERS + _B_CELL])
         if req.write_back():
-            # the clip wrote the gradient in place: the caller's own gradient receives it (as on the CPU column)
+            # the clip wrote the gradient in place: the caller's own gradient receives it (as on the CPU column). A host
+            # gradient's download is queued here and copied out after the step's one wait (lane w703a: it waited here;
+            # the update only reads the gradient, so the words are the clipped ones either way)
             if grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
-                _host_out(store, ex, i, req)
+                _host_out_queue(store, ex, i)
+                to_host = True
             elif grad == LIVE_GRAD_DEVICE and packed:
                 _device_in(ex, req, b.G, False)
     live_update(ex, req, b)
@@ -436,6 +455,8 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
         var w = Int(store[].small[i].unsafe_ptr())  # the clip's cell, copied in the queue above
         ans[LIVE_A_NORM] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[0])))
         ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=w)[1])))
+    if to_host:
+        _host_out_copy(store, i, req)
 
 
 def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises -> Int:

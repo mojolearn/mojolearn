@@ -22,10 +22,10 @@ from core.shared_slot import SharedSlot
 from sequence.ops import FP
 from sequence.exec import HostExec
 from sequence.adafactor_update import adafactor_partial_words
-from autograd.ops import ag_fold_block
 from autograd.amp_ops import AMP_CELL_WORDS
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_pack, live_clip, live_update, live_adafactor_rows_cols, live_lamb_tables,
+    LiveRequest, LiveBufs, live_pack, live_clip, live_update, live_adafactor_rows_cols, live_clip_table,
+    live_lamb_tables,
 )
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
@@ -41,7 +41,7 @@ comptime _B_S1 = 1
 comptime _B_S2 = 2
 comptime _B_S3 = 3
 comptime _B_PF = 4
-comptime _B_PARTS = 5
+comptime _B_CLIP_NODES = 5
 comptime _B_CELL = 6
 comptime _B_AMP = 7
 comptime _B_LAMB_U = 8
@@ -54,7 +54,8 @@ comptime _B_LAMB_SCAL = 14
 comptime _B_AF_U = 15
 comptime _B_AF_SC = 16
 comptime _B_AF_PARTS = 17
-comptime _BUFFERS = 18
+comptime _B_CLIP_TAB = 18
+comptime _BUFFERS = 19
 
 comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32W = MutPointer[Float32, MutUntrackedOrigin]
@@ -72,8 +73,8 @@ struct _LiveHostStore(Defaultable, Movable):
     var ns: List[Int]
     var forms: List[Int]
     var packed: List[Bool]
-    var nparts: List[Int]
-    var folds: List[Int]
+    var clip_leaves: List[Int]
+    var clip_tensors: List[Int]
     var lamb_at: List[List[Int]]  # LAMB: each range's [table offset, block count] (`live_lamb_tables`; else empty)
     var bufs: List[List[Float32]]
     var lock: List[Int64]
@@ -83,8 +84,8 @@ struct _LiveHostStore(Defaultable, Movable):
         self.ns = List[Int]()
         self.forms = List[Int]()
         self.packed = List[Bool]()
-        self.nparts = List[Int]()
-        self.folds = List[Int]()
+        self.clip_leaves = List[Int]()
+        self.clip_tensors = List[Int]()
         self.lamb_at = List[List[Int]]()
         self.bufs = List[List[Float32]]()
         self.lock = List[Int64](length=1, fill=Int64(0))
@@ -168,15 +169,19 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
         sizes[_B_LAMB_RATIO] = most[1]
     if req.packed():
         sizes[_B_PF] = n
-    var fold = ag_fold_block(n)
-    var nparts = (n + fold - 1) // fold
-    sizes[_B_PARTS] = nparts
+    var clip_tab = List[Float32]()
+    var clip_leaves = live_clip_table(req, clip_tab)
+    sizes[_B_CLIP_TAB] = len(clip_tab)
+    sizes[_B_CLIP_NODES] = clip_leaves + req.tensors()
     sizes[_B_CELL] = 2
     sizes[_B_AMP] = AMP_CELL_WORDS
     var at = len(store[].keys)
     var bufs = UnsafePointer(to=store[].bufs).unsafe_origin_cast[MutUntrackedOrigin]()
-    for k in range(_BUFFERS):  # small-loop(the block's eighteen buffers, made once)
+    for k in range(_BUFFERS):  # small-loop(the block's nineteen buffers, made once)
         bufs[].append(List[Float32](length=max(sizes[k], 1), fill=Float32(0.0)))
+    _pcopy(FP(unsafe_from_address=Int(bufs[][at * _BUFFERS + _B_CLIP_TAB].unsafe_ptr())),
+           FP(unsafe_from_address=Int(clip_tab.unsafe_ptr())), len(clip_tab))
+    _ = len(clip_tab)
     if form == LIVE_FORM_LAMB:
         _pcopy(FP(unsafe_from_address=Int(bufs[][at * _BUFFERS + _B_LAMB_TAB].unsafe_ptr())),
                FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
@@ -186,8 +191,8 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     store[].ns.append(n)
     store[].forms.append(form)
     store[].packed.append(req.packed())
-    store[].nparts.append(nparts)
-    store[].folds.append(fold)
+    store[].clip_leaves.append(clip_leaves)
+    store[].clip_tensors.append(req.tensors())
     var ats = UnsafePointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
     ats[].append(lamb_at^)
     return at
@@ -198,8 +203,8 @@ def _free_locked(store: _StoreP, i: Int):
     _ = store[].ns.pop(i)
     _ = store[].forms.pop(i)
     _ = store[].packed.pop(i)
-    _ = store[].nparts.pop(i)
-    _ = store[].folds.pop(i)
+    _ = store[].clip_leaves.pop(i)
+    _ = store[].clip_tensors.pop(i)
     _ = store[].lamb_at.pop(i)
     for _ in range(_BUFFERS):  # small-loop(the block's buffers)
         _ = store[].bufs.pop(i * _BUFFERS)
@@ -212,9 +217,10 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     b.S1 = _addr(store, i, _B_S1)
     b.S2 = _addr(store, i, _B_S2)
     b.S3 = _addr(store, i, _B_S3)
-    b.parts = _addr(store, i, _B_PARTS)
-    b.nparts = store[].nparts[i]
-    b.block = store[].folds[i]
+    b.clip_nodes = _addr(store, i, _B_CLIP_NODES)
+    b.clip_tab = _addr(store, i, _B_CLIP_TAB)
+    b.clip_leaves = store[].clip_leaves[i]
+    b.clip_tensors = store[].clip_tensors[i]
     b.cell = _addr(store, i, _B_CELL)
     b.amp = _addr(store, i, _B_AMP)
     b.lamb_U = _addr(store, i, _B_LAMB_U)
