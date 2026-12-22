@@ -584,3 +584,124 @@ def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fiel
 def test_the_attribute_cases_are_listed_and_read():
     names = xv.case_names(CASES)
     assert {"ridge_coef", "hmm_monitor"} <= set(names)
+
+
+# ---- lane w691: THE CPU DLPACK ELEMENT (kind dlpack) and the DECLARED OMISSIONS (kind not_applicable)
+
+def _dlpack_pair(cl):
+    """cumsum's normalized function case and its dlpack restatement (cross_language.py `_dlpack_case`)."""
+    base, _why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_F32))
+    case, why = cl._dlpack_case("cumsum_dlpack", "cumsum", [base])
+    assert why is None
+    return base, case
+
+
+def test_a_dlpack_case_restates_its_function_case_with_its_arrays_lent():
+    cl = _cl()
+    base, case = _dlpack_pair(cl)
+    assert case["dlpack"] is True and case["same_as"] == "cumsum" and case["case"] == "cumsum_dlpack"
+    assert case["kind"] == "function" and case["arrays"] == base["arrays"] and case["parts"] == base["parts"]
+    assert "no function case listed before it" in cl._dlpack_case("d", "nothing", [base])[1]
+
+
+def test_the_case_list_declares_the_dlpack_element_and_its_omissions():
+    cl = _cl()
+    assert "cumulative_trapezoid_dlpack" in xv.case_names(CASES)
+    assert xv.same_as(CASES) == {"cumulative_trapezoid_dlpack": "cumulative_trapezoid"}
+    declared = xv.declared_omissions(CASES)
+    assert set(declared) == {("matlab", "cumulative_trapezoid_dlpack"), ("python", "cumulative_trapezoid_dlpack")}
+    assert cl.not_applicable() == declared  # (the generator and the verdict read the same lines)
+    assert cl.omitted("matlab", "cumulative_trapezoid_dlpack").startswith("MATLAB has no DLPack owner")
+    assert cl.omitted("rust", "cumulative_trapezoid_dlpack") is None
+
+
+def test_the_runners_lend_the_arrays_and_give_them_as_themselves(monkeypatch):
+    # (the strings each template writes for a dlpack case: traced through cpp_template, rust_template, mojo_template)
+    from adapter_templates import cpp_template, mojo_template, rust_template
+    cl = _cl()
+    _base, case = _dlpack_pair(cl)
+    monkeypatch.setattr(cl, "cases", lambda _plans: [case])
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    cpp = cpp_template.cross_language_cpp({})
+    assert "        try { t0 = mojolearn::dlpack_lend(mojolearn::Input(a0, {70})); } catch (const std::exception &) {}" \
+        in cpp
+    assert '        function("cumsum_dlpack", "cumsum", "result", {"a"}, {mojolearn::Input::dlpack(t0)}, ' in cpp
+    rs = rust_template.cross_language_rs({})
+    assert '        dlpack_function(&mut run, "cumsum_dlpack", "cumsum", "result", &[("a", ArrayRef::new(&a0, &[70])' in rs
+    assert "match unsafe { DlpackTensor::lend(a, false) } {" in rs
+    mojo = mojo_template.cross_language_mojo({}, [])
+    assert "    var t0 = dlpack_lend(arrays[0])" in mojo and "    lent.append(FunctionArray.dlpack(t0))" in mojo
+    assert '    var answer = function_call(function_id("cumsum"), keys, values, array_keys, lent)' in mojo
+    assert "    _ = t0^  # (the deleter, once: after the call that read it)" in mojo
+
+
+def test_a_declared_omission_prints_its_not_applicable_lines(monkeypatch):
+    from adapter_templates import matlab_template
+    cl = _cl()
+    _base, case = _dlpack_pair(cl)
+    monkeypatch.setattr(cl, "cases", lambda _plans: [case])
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    monkeypatch.setattr(cl, "not_applicable", lambda path=None: {("matlab", "cumsum_dlpack"): "no owner"})
+    m = matlab_template.cross_language_m({}, [], [])
+    assert "    fprintf('XLANG\\t%s\\t%s\\tNOT_APPLICABLE\\t%s\\n', 'cumsum_dlpack', 'result', 'no owner');" in m
+    # undeclared, a DLPack case is a gap of the MATLAB runner (it has no form of it), never a silent host call
+    monkeypatch.setattr(cl, "not_applicable", lambda path=None: {})
+    del cl.GAPS[:]
+    matlab_template.cross_language_m({}, [], [])
+    assert any(c == "cumsum_dlpack" and "no DLPack owner" in why for c, why in cl.GAPS)
+    del cl.GAPS[:]
+
+
+def test_the_not_applicable_line_parses():
+    p = xv.parse_runner("XLANG\tk1\tpredict\tNOT_APPLICABLE\tno DLPack owner\nXLANG_END\t1")
+    assert p["lines"][("k1", "predict")] == ("not_applicable", "no DLPack owner")
+
+
+def _with_omission(cols, lang="matlab"):
+    """Every column's `lang` printing NOT_APPLICABLE for case k1 in place of its digests."""
+    for col in cols:
+        e = col["languages"][lang]
+        for key in [k for k in e["digests"] if k.startswith("k1/")]:
+            del e["digests"][key]
+            e["forms"].pop(key, None)
+            e.setdefault("not_applicable", {})[key] = "no form"
+    return cols
+
+
+def test_a_declared_omission_is_listed_never_agreement_and_passes():
+    cols = _with_omission([_column("cpu"), _column("nvidia")])
+    v = _verdict(cols, declared={("matlab", "k1"): "no form"})
+    assert v["status"] == xv.PASS, v["findings"]
+    assert {(o["language"], o["column"], o["case"], o["part"]) for o in v["not_applicable"]} == {
+        ("matlab", c, "k1", p) for c in ("cpu", "nvidia") for p in ("state", "predict")}
+    assert v["digests"]["k1/predict"] == D2  # (the nine others' digest; the omission is not one of them)
+
+
+def test_more_languages_omitting_a_case_than_declared_fails():
+    cols = _with_omission(_with_omission([_column("cpu"), _column("nvidia")]), "julia")
+    v = _verdict(cols, declared={("matlab", "k1"): "no form"})
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("julia on cpu: k1/predict NOT APPLICABLE") and "declares no omission" in f
+               for f in v["findings"]), v["findings"]
+    assert not any(f.startswith("matlab") for f in v["findings"])
+
+
+def test_a_case_every_language_omits_fails():
+    cols = [_column("cpu")]
+    for lang in xv.LANGUAGES:
+        _with_omission(cols, lang)
+    v = _verdict(cols, claimed=("cpu",), declared={(lang, "k1"): "no form" for lang in xv.LANGUAGES})
+    assert v["status"] == xv.FAIL and "case k1 is omitted by every language that ran it: no digest answers it" in \
+        v["findings"]
+
+
+def test_a_dlpack_case_answers_its_targets_digests():
+    digests = {"k1/state": D1, "k1/predict": D2, "f1/y": D1, "f1_dlpack/y": D1}
+    v = xv.verdict([_column("cpu", digests)], ["cpu"], ["k1", "f1", "f1_dlpack"], "c" * 40, "s" * 64,
+                   restates={"f1_dlpack": "f1"})
+    assert v["status"] == xv.PASS, v["findings"]
+    digests["f1_dlpack/y"] = D2
+    v = xv.verdict([_column("cpu", digests)], ["cpu"], ["k1", "f1", "f1_dlpack"], "c" * 40, "s" * 64,
+                   restates={"f1_dlpack": "f1"})
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("f1_dlpack/y differs from f1's") for f in v["findings"]), v["findings"]
