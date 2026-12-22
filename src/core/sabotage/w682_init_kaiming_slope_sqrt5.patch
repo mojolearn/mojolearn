@@ -1,7 +1,7 @@
 diff --git a/training/nn_init_run.mojo b/training/nn_init_run.mojo
 --- a/training/nn_init_run.mojo
 +++ b/training/nn_init_run.mojo
-@@ -354,7 +354,7 @@ def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], a: Float64, mode:
+@@ -358,7 +358,7 @@ def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], a: Float64, mode:
      if n == 0:
          return
      var fan = generator_correct_fan(dims, mode)
