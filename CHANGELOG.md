@@ -13,8 +13,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `mojolearn.Sequential(l1, l2, Name, Value)`, Lean `Sequential.ofLayers #[l1, l2]`, Mojo
   `Sequential(l1.core_words(), l2.core_words())`; C passes the array of states and its count as before. Each builds
   the same model as the list form, in the same one construction call; the layers are declarations copied at
-  construction, so temporaries are fine. Julia also has `length(model)` and `model[i]`. The schema keys
-  `python_star` and `python_sequence_of` are `varargs` and `sequence_of` (one fact every language reads).
+  construction, so temporaries are fine. Giving the layers both ways (as the arguments and by name) is refused in
+  every language in the same words: `TypeError: Sequential() got layers twice: as the arguments and by name; give
+  them once`. Python's `len(model)` / `model[i]` (the model's layer records) are in every language in its protocol
+  idiom: Julia `length(model)` / `model[i]`, R `length(model)` / `model[[i]]`, C++ `size()` / `at(i)`, Rust `len()` /
+  `get(i)`, Go `Len()` / `At(i)`, MATLAB `len(m)` / `getitem(m, i)` (from 0, as every getitem), Lean `size` / `get i`,
+  Mojo `m.__len__()` / `m[i]` (a `NestedItem`). The schema keys `python_star` and `python_sequence_of` are `varargs` and
+  `sequence_of` (one fact every language reads).
 
 ### Tree importances
 

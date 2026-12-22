@@ -18,6 +18,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | MATLAB: `mojolearn.Sequential('layers', {l1, l2})` only | also `mojolearn.Sequential(l1, l2, 'numeric_mode', 'identical')` | nothing |
 | Lean: `Sequential.new { layers := .given (.estimators #[] #[.model l1, .model l2]) }` only | also `Sequential.ofLayers #[l1, l2]` | nothing |
 | Mojo: `Sequential(Value.estimators(list))` with an `EstimatorList` only | also `Sequential(l1.core_words(), l2.core_words(), numeric_mode=...)` | nothing |
+| C++, Rust, Go, MATLAB, Lean, Mojo: no length / index of a `Sequential` | `size()` / `at(i)`, `len()` / `get(i)`, `Len()` / `At(i)`, `len(m)` / `getitem(m, i)`, `size` / `get i`, `m.__len__()` / `m[i]`: the layer records `layers` answers | nothing |
 | schema key `python_star` / `python_sequence_of` (adapter generation) | `varargs` / `sequence_of`, read by every language's template | a schema row naming the old keys renames them |
 | `Sequential.compile(ignore_index=None)` (None meant -100) | `compile(ignore_index=-100)`, PyTorch's default; None still reads as -100 | nothing |
 | `Sequential.compile(weight=...)` was an unknown keyword | `weight=` is PyTorch's per-class weight of `cross_entropy` and `nll` (the weighted mean over the kept targets' weights); any other loss refuses it | nothing; give one weight per class in the order of `classes_` |
