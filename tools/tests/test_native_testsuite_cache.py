@@ -373,12 +373,15 @@ def test_a_map_of_another_namespace_or_no_slot_left_is_not_used(tmp_path):
 def test_the_submit_stages_the_map_only_for_the_native_check_jobs_and_fetch_promotes():
     central = (ROOT / "tools/nvidia_central.sh").read_text()
     block = central[central.index("THE NATIVE-CHECK PROGRAM CACHE IN R2"):central.index("BOX_PERSIST_JOB_EOF")]
-    assert "cpu_box_checks_job.sh) tscol=cpu" in block and "native_checks_gpu_job.sh) tscol=gpu" in block
+    # (audit w679a: the release build's fast programs by their keys too)
+    assert "cpu_box_checks_job.sh|capi_release_build_job.sh) tscol=cpu" in block
+    assert "native_checks_gpu_job.sh) tscol=gpu" in block
     assert "plan --namespace ts" in block and "NC_TS_URLS=$tsmap" in block and "umask 077" in block
     assert "with_creds plan" in (ROOT / "tools/bincache_leg.sh").read_text()
     persist = (ROOT / "tools/box_persist.py").read_text()
     assert 'promote_ts(x)' in persist and '"promote", "--namespace", "ts"' in persist
-    for job in ("tools/ops/cpu_box_checks_job.sh", "tools/ops/native_checks_gpu_job.sh"):
+    for job in ("tools/ops/cpu_box_checks_job.sh", "tools/ops/native_checks_gpu_job.sh",
+                "tools/ops/capi_release_build_job.sh"):
         assert "NC_TS_UPLOADS=" in (ROOT / job).read_text(), job
     script = (ROOT / "tools/ops/native_testsuite.sh").read_text()
     assert script.count('--fields "$TS_GEN/keys"') == 2

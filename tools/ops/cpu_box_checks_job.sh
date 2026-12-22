@@ -168,7 +168,8 @@
 # build-cpu and fastchecks-<t> are `jobs=0` (each of their compiles holds one of the box's compile cores, in THE ORDER
 # OF WORK: the host library, the CPU check programs, the GPU-target libraries, the GPU-target fast check programs),
 # link-cpu and the tool tests `each=` (as many one-job reservations as fit, so they wait for one job only, and a quarter
-# of their jobs' cores), the adapters one core each, a check slice one; those dealt cores are counted by the compile
+# of their jobs' cores), the adapters `each=` too (lane w679: the C replay's parts side by side, one part process a
+# job), a check slice one; those dealt cores are counted by the compile
 # cores' waiters, and a unit waiting for cores is served before a new compile of priority 1 or more. A
 # unit that does not fit beside a hold starts into the held memory only when its recorded seconds end before the
 # earliest running unit's (peaks.tsv's seconds column, THE UNITS' RECORDED SECONDS), so the held unit starts when it
@@ -232,7 +233,7 @@ fi
 . "$TOOLS/tools/ops/box_cores_lib.sh"
 RES=${MOJOLEARN_RESULTS_DIR:?cpu_box_checks_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 mkdir -p "$RES" && RES="$(cd "$RES" && pwd)"
-mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/native" "$BASE/ledger" "$BASE/wt"
+mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/native" "$RES/store-keys" "$BASE/ledger" "$BASE/wt"
 TAG=$(basename "$RES")
 say() { echo "[$(date -u +%H:%M:%S) cpu-box-checks] $*"; }
 FILTER=${NC_FILTER:-*}; FILTER=${FILTER//%/*}
@@ -783,7 +784,9 @@ lib_peaks_for() {  # <target> <mode> <the library's own peaks.tsv>: the table th
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
 VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
-AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
+# (one C replay process's peak, the unit's largest process as /usr/bin/time measures it: round 6, the whole replay in
+# one process, 0.3 GB; never measured, 2 GiB a part: lane w679, the unit is `each=` over it)
+AD_PEAK=$(peak_of adapters $(( 2 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 mkdir -p "$RES/notrun"
 if [ "$DO_TOOLS" = 1 ]; then
@@ -887,8 +890,9 @@ run_unit() {
             # THE FAST LIBRARIES (header): the release build's own command (capi_release_build_job.sh run_unit), its
             # directory of no use after it (the stores hold the units) and removed; the GPU compile needs the stack
             # (THE UNIT LOGS, header: every unit this build compiled keeps its log in the results before the directory
-            # goes; the directory is this job's own, so every log in it is of this build)
-            cmd=(bash -c 'ulimit -s unlimited 2> /dev/null
+            # goes; the directory is this job's own, so every log in it is of this build); THE STORE KEYS RECORD of the
+            # target into the results (lane w679: tools/ops/unit_store.py decide reads it on the laptop before a rent)
+            cmd=(env MOJOLEARN_UNIT_STORE_KEYS_OUT="$RES/store-keys/${name#fastlib-}-fast.json" bash -c 'ulimit -s unlimited 2> /dev/null
                  python3 tools/ops/unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate; rc=$?
                  keep_unit_logs "$1/logs" "$2"
                  rm -rf "$1"; exit $rc' "${name#fastlib-}" "$WT/build/capi-${name#fastlib-}-fast" \
@@ -899,7 +903,7 @@ run_unit() {
             # needed to compile, and the fastlib unit removes its directory when it is done)
             cmd=(env FC_SHA="$SHA" FC_LIST="$RES/fast-checks/fast-run.txt" FC_OUT="$RES/fast-checks"
                  FC_BIN="$WT/bin-fast-${name#fastchecks-}" FC_LIB_DIR="$WT/build/fastchecks-lib-${name#fastchecks-}"
-                 FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG" NC_TS_CACHE="$TSC"
+                 FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG" NC_TS_CACHE="$TSC" NC_TS_UPLOADS="$RES/ts-uploads"
                  NC_TS_LIB_PEAKS="$(lib_peaks_for "${name#fastchecks-}" fast "$WT/build/fastchecks-lib-${name#fastchecks-}/peaks.tsv")"
                  NC_TS_JOBS="$CORES" bash tools/ops/fast_checks_build.sh "${name#fastchecks-}") ;;
         build-cpu)
@@ -939,8 +943,12 @@ run_unit() {
             # twice); `release --all` (CPU_CHECK_ALL=1) rebuilds every unit, every other tier only the moved ones; the
             # seam reach too (check_tiers.py THE SEAM REACH: the verify scope adds the units reaching a rebuilt one); and
             # the library build keys and seams of the same staging (check_tiers.py LIB_FACTS: one staging per job)
+            # CHANGED AGAINST THE EVIDENCE (lane w679; check_tiers.py evidence_scope): the C records' scope is decided
+            # against the library the table's C runner row last replayed every case over (--reference), never against
+            # what this box had to place; and the box's store fields go to the results for the laptop's plan --explain
             cmd=(python3 tools/ops/check_tiers.py lib --store "$LIB_STORE" --out-dir "$LINK_LIB_DIR"
                  --unit-keys "$EV/unit-keys.json" --unit-reach "$EV/unit-reach.json" --lib-facts "$EV/lib-facts.json"
+                 --reference "$TABLE/library-bytes.json" --system-out "$RES/store-keys/host-identical.json"
                  $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
@@ -950,14 +958,17 @@ run_unit() {
             # replays the cases of CASE_UNITS (the rebuilt units and those reaching them) and the changed records,
             # another adapter the cases of the forms its changed files read; main, release and a box with no record:
             # every case. A scope that cannot be computed is no scope: every case, said in the log
+            # (audit w679a: --reference, the table's library-bytes.json: the C runner's own files and records are read
+            # against the evidence's whole replay too, the reference its units were decided against)
             cmd=(bash -c 'cases=""
                  if python3 tools/ops/check_tiers.py cases --sha "$0" ${1:+--since "$1"} --tier "$2" --adapters "$3" \
-                        --units "${9:-none}" --out-dir "$5"; then cases=$5
+                        --units "${9:-none}" --out-dir "$5" --reference "${11}"; then cases=$5
                  else echo "the case scope failed: every adapter replays every case"; fi
                  exec env MOJOLEARN_RESULTS_DIR="$6" AT_ADAPTERS="$3" AT_LIB_DIR="$7" AT_CASES_DIR="$cases" \
-                     MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
+                     MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" CAPI_SMOKE_JOBS="${10}" \
+                     bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
-                 "$VERIFY_STRICT" "$CASE_UNITS") ;;
+                 "$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation
@@ -1094,6 +1105,7 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
         say "measured $name: $(cat "$RES/dealt/$name" 2> /dev/null || echo '?') core(s) dealt; largest process $(( ${kb:-0} / 1024 )) MB (one compiler's peak for a compile unit); ${secs:-?} s"
         peaks_row "$name" "${kb:-0}" "${secs:-0}"
     fi
+    [ "$name" != adapters ] || capi_stop_tick end   # (THE C REPLAY'S STOP LINES AT ONCE: the last ones)
     if [ "$name" = lib-cpu ]; then
         # THE COMPILATION BOARD of this library build (tools/ops/compile_board.py, lane w57-board): one table per build,
         # read from the stage's own log, its /usr/bin/time report and the busy cores so far; stored with the job's
@@ -1144,11 +1156,13 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
             fi
             lines=()
             [ -z "$LINK_UNIT" ] || lines+=("$LINK_LINE")
-            # (the adapters run every selected adapter at once, adapter_tests_job.sh: one core each, the cores at most)
-            ad_n=$(tr ',' '\n' <<< "$ADAPTERS_SEL" | grep -c .); [ "$ad_n" -le "$CORES" ] || ad_n=$CORES
-            [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK	jobs=$ad_n")
+            # (the adapters run every selected adapter at once, adapter_tests_job.sh; THE C REPLAY'S PARTS SIDE BY SIDE,
+            # lane w679: the C runner's parts run as many processes at once as the unit is dealt, so the unit is `each=`
+            # the box's cores over ONE part process's peak, AD_PEAK, and its dealt count reaches the runner as
+            # CAPI_SMOKE_JOBS: it starts when one part fits and takes the cores the compiles leave)
+            [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK	each=$CORES")
             [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
-            say "library ready (units rebuilt and reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none}, the verify refusals and the tamper check"
+            say "library ready (libraries whose code changed against the evidence, and the units reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none}, the verify refusals and the tamper check"
         else
             say "the library did not build (rc $rc): the linked checks and the adapters are not run"
             mkdir -p "$RES/notrun"
@@ -1266,8 +1280,24 @@ replan_programs() {
     echo "$need" > "$GQ_JOB_DIR/cap_min"; CAP_WRITTEN=$need
     say "cap from the plan with the check programs (${got# }): $need min from the start$([ "$need" -le "${GQ_PLAN_MAX_CAP_MIN:-720}" ] || echo ", over the queue's plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min: the job may be cut there; THE BOXES above say how many boxes to rent")"
 }
+# THE C REPLAY'S STOP LINES AT ONCE (lane w679; round 6: the estimator smoke's SIGSEGV was seen only in the adapters'
+# log after the job). While the adapters unit runs (and once when it ends), every new CAPI_SMOKE_STOP line of its C log
+# (tools/ops/capi_smoke.sh prints a failed part's last lines as the part ends) goes into this job's own log, the rest of
+# the job going on. One grep of one log every scheduler turn, only while that unit runs
+CAPI_STOP_SEEN=0
+capi_stop_tick() {
+    local log="$RES/adapters/logs/c.log" n
+    [ -n "${SCHED_PID[adapters]:-}" ] || [ "${1:-}" = end ] || return 0
+    [ -f "$log" ] || return 0
+    n=$(grep -c -a '^CAPI_SMOKE_STOP: ' "$log" 2> /dev/null)
+    [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt "$CAPI_STOP_SEEN" ] || return 0
+    grep -a '^CAPI_SMOKE_STOP: ' "$log" | sed -n "$(( CAPI_STOP_SEEN + 1 )),${n}p" | cut -c1-300 \
+        | while IFS= read -r l; do say "C REPLAY ${l}"; done
+    CAPI_STOP_SEEN=$n
+}
 sched_on_tick() {
     disk_tick
+    capi_stop_tick
     replan_programs
     # (WHAT A KILLED JOB KEEPS: the records into the results every ten minutes, for the periodic uploads)
     if [ $(( $(date +%s) - RECORDS_AT )) -ge 600 ]; then keep_records; RECORDS_AT=$(date +%s); fi
@@ -1652,7 +1682,7 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
         if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash|built bytes)' "$EV/plan.txt" | sed 's/^/- /'
         else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
-        echo "- library: the C runner's case scope (the units rebuilt and the units reaching them)" \
+        echo "- library: the C runner's case scope (the libraries whose code changed against the evidence's library and the units reaching them)" \
              "$( { tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt"; } 2> /dev/null || echo '-')"
         # (the braces: a missing file's redirect error went to the job log, cpc1-0001 line 1147; lane w590)
     fi
@@ -1674,6 +1704,16 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo
     echo "## not run"
     if [ ${#NOTRUN_WHY[@]} -eq 0 ]; then echo "none"; else for l in "${NOTRUN_WHY[@]}"; do echo "$l"; done; fi
+    # THE STAGES' TABLE (lane w679; tools/ops/compile_sched.py stages): each stage's expected end from this job's plans
+    # (the library builds and the check programs: plan.log, plan-programs.log; the tests: the last evidence plan's
+    # seconds) beside its actual end, the same table `compile_sched.py plan --explain` prints before a box is rented
+    echo
+    echo "## stages: expected and actual end, minutes after the job's start"
+    ev_log="$RES/logs/evidence-plan-bytes.log"; [ -s "$ev_log" ] || ev_log="$RES/logs/evidence-plan.log"
+    python3 "$TOOLS/tools/ops/compile_sched.py" stages --plan "$RES/logs/plan.log" --plan "$RES/logs/plan-programs.log" \
+        --evidence "$ev_log" --rc-dir "$RES/rc" --start "$START" --plan-at "${PLAN_AT:-0}" 2>&1 \
+        || echo "(the stages' table was not written)"
+    echo "- the library step's own sub-steps: $(grep -a -m 1 '^check_tiers lib: TIMES ' "$RES/logs/lib-cpu.log" 2> /dev/null | cut -c1-300 || echo '-')"
     if [ -s "$RES/tiers/last.txt" ]; then
         # staleness made visible (Andrew, 2026-12-12): every check this job did not really run, with the sha it last
         # really ran at; the whole list in tiers/last.txt

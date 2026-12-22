@@ -196,7 +196,10 @@ def test_the_change_reaches_the_fast_programs_through_a_closure_or_a_build_input
         (repo / rel).write_text(text)
         _git(repo, "commit", "-q", "-am", rel)
         return _git(repo, "rev-parse", "HEAD")
-    assert CT.fast_reach(repo, cover, "", base) == (True, "no recorded release run and no --since: every fast program compiles")
+    # (lane w679: no <since> is reached, and each program is still taken by its key where a store holds it)
+    reached, why = CT.fast_reach(repo, cover, "", base)
+    assert reached and why.startswith("no <since> (no release run recorded on this box, none given)")
+    assert "only the programs whose key no store holds compile" in why
     quiet = change("src/gamma/quiet.mojo", "def q() -> Int:\n    return 4\n")     # only c_quiet, no cover check
     reached, why = CT.fast_reach(repo, cover, base, quiet)
     assert not reached and why.startswith("none of the 2 fast checks reaches a file changed since")

@@ -131,7 +131,7 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         reach and the library build keys and seams (one staging per job) for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
-        run-units.txt, carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
+        run-units.txt, run.tsv (every row run with its cause), carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
         w131-tools-off-box); the carried native checks' results into --results (marked `reused:`);
         prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the tree-hash fallbacks
     update --table DIR --keys FILE --run RES --sha S --job TAG [--units U]   the rows RES really ran, nothing else
@@ -439,9 +439,11 @@ def tree_blobs(repo: Path, sha: str = "HEAD") -> dict[str, str]:
     return blobs
 
 
-def adapter_reads(adapter: str, path: str) -> bool:
+def adapter_reads(adapter: str, path: str, data: tuple = ()) -> bool:
     """A file whose change can change ADAPTER's suite: its own files, its generator template (another adapter's
-    template is not its input), what every adapter reads, the case file, the toolchain pin."""
+    template is not its input), what every adapter reads, the case file, the toolchain pin; for `c`, DATA too (audit
+    w679a: check_tiers.c_runner_data, the oracle fixture directories the C runner opens at run time; the `adapter c`
+    row's key moves once with them)."""
     name = Path(path).name
     if path in ADAPTER_MACHINERY or install_program(path):
         # (an install-check program is its language's install row's input only: INSTALL_PROGRAMS)
@@ -449,12 +451,14 @@ def adapter_reads(adapter: str, path: str) -> bool:
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
     return (CT._under(path, CT.ADAPTER_PATHS[adapter]) or CT._under(path, CT.ALL_ADAPTERS)
-            or CT._under(path, CT.CASES) or path in TOOLCHAIN)
+            or CT._under(path, CT.CASES) or path in TOOLCHAIN
+            or (adapter == "c" and bool(data) and CT._under(path, data)))
 
 
-def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None) -> str:
-    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already."""
-    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)} if files is None else files
+def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None, data: tuple = ()) -> str:
+    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already. DATA:
+    adapter_reads'."""
+    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p, data)} if files is None else files
     return key_of({"schema": KEY_SCHEMA, "kind": "adapter", "adapter": adapter, "files": files, "library": library})
 
 
@@ -1182,7 +1186,8 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                              "a check"))
     blobs = tree_blobs(repo, sha)
     # each adapter's files read out of the commit's blobs once, for its key and its built-bytes rest (was twice)
-    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p)} for a in adapters}
+    runner_data = CT.c_runner_data(repo)   # (audit w679a: the fixtures the C runner opens, in the `adapter c` key)
+    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p, runner_data)} for a in adapters}
     out += [("adapter", a, adapter_key(blobs, a, library, adapter_files[a]), "") for a in adapters]
     for a in adapters:
         specs[("adapter", a)] = bytes_spec("*", adapter_key(blobs, a, BYTES_MARK, adapter_files[a]))
@@ -1409,6 +1414,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     alone."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify, by_bytes = [], 0, 0, 0, 0, 0
+    causes = []
     bytes_now = bytes_now or {}
     for (kind, name), key in sorted(keys.items()):
         if kind == "native" and native is not None and name not in native:
@@ -1432,12 +1438,19 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
             carried.append(dict(row, by="bytes") if same_bytes else row)
             by_bytes += 1 if same_bytes else 0
             continue
+        # (lane w679: each row run with its cause, run.tsv, for the plan before a box is rented and the job's summary)
         if row is None or key == NO_KEY:
             missing += 1
+            causes.append((kind, name, "missing: " + ("no key at this commit" if key == NO_KEY else "no recorded run")))
         elif row["key"] == key and row["verdict"] == "failed" and not everything:
             failed += 1
+            causes.append((kind, name, "failed before: a failed row always runs again (at %s)" % row["ran_sha"][:10]))
         else:
             stale += 1
+            causes.append((kind, name, "every row (--all)" if everything and (same_key or same_bytes) else
+                           "stale: its key moved since its last run at %s%s" % (
+                               row["ran_sha"][:10], "" if not row.get(BYTES_FIELD) or (kind, name) not in bytes_now
+                               else ", and its built library's bytes are not the ones it passed on")))
         if (kind, name) == SMOKE:
             run["verify"].append(smoke)
         else:
@@ -1446,14 +1459,16 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     for name in sorted(set(native or ()) - {n for k, n in keys if k == "native"}):
         run["native"].append(name)
         missing += 1
+        causes.append(("native", name, "missing: no line in the keys file"))
     if run["verify"] and "c" not in run["adapter"]:
         run["adapter"].append("c")
         by_bytes -= sum(1 for r in carried if (r["kind"], r["name"]) == ("adapter", "c") and r.get("by") == "bytes")
         carried = [r for r in carried if (r["kind"], r["name"]) != ("adapter", "c")]
         for_verify = 1
+        causes.append(("adapter", "c", "for the verify lanes: the C runner runs them"))
     run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
     return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify,
-                          "by_bytes": by_bytes}
+                          "by_bytes": by_bytes, "causes": causes}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -1514,6 +1529,8 @@ def cmd_plan(a) -> int:
     (out / "run-native.txt").write_text("".join(n + "\n" for n in run["native"]))
     (out / "run-adapters.txt").write_text(",".join(run["adapter"]) + "\n")
     (out / "run-units.txt").write_text((",".join(run["verify"]) or "none") + "\n")
+    # (lane w679) every row to run with its cause: tools/ops/compile_sched.py plan --explain reads it
+    (out / "run.tsv").write_text("".join(f"{k}\t{n}\t{why}\n" for k, n, why in counts["causes"]))
     (out / "carried.txt").write_text("".join(
         f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}"
         + (" by the built library's bytes (its key moved)" if r.get("by") == "bytes" else "") + "\n" for r in carried))
@@ -1763,7 +1780,7 @@ def prune_logs(table: Path, rows: dict) -> None:
 def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
            repo: Path | None = None, smoke: str = "", native_dir: Path | None = None, head: dict | None = None,
            date: str | None = None, own_of=None, bytes_now: dict | None = None,
-           counts: dict | None = None) -> tuple[int, int]:
+           counts: dict | None = None, bytes_record: dict | None = None) -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
     deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
     verify smoke's unit (smoke_of the keys file's notes; ran_rows). NATIVE_DIR, DATE, OWN_OF: ran_rows'. HEAD: more
@@ -1772,7 +1789,8 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
     takes its built-bytes key (the bytes it ran against; none: the row has none). A row that did NOT run, passed, whose
     key moved and whose stored built-bytes key equals its key in BYTES_NOW, is KEPT: its key becomes this commit's (its
     verdict, sha, date, job and log stay those of its last real run), so the next plan carries it by its key and the
-    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`."""
+    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`. BYTES_RECORD
+    (the built-bytes record BYTES_NOW was made of): THE LIBRARY BYTES beside the table (write_library_bytes)."""
     table = Path(table)
     _, rows = read_table(table)
     new = ran_rows(keys, run, table, sha, job, units, repo, smoke, native_dir, date, own_of)
@@ -1793,7 +1811,67 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
         counts["kept_by_bytes"] = kept
     write_table(table, rows, sha=sha, job=job, **(head or {}))
     prune_logs(table, rows)
+    write_library_bytes(table, new, bytes_record, bytes_now, repo)
     return len(new), len(rows)
+
+
+#: THE LIBRARY BYTES (lane w679; tools/ops/check_tiers.py CHANGED AGAINST THE EVIDENCE): the record
+#: (tools/ops/built_bytes.py directory_record) of the built library the C runner last replayed EVERY case over and
+#: passed, beside the table and in the repository copy, with that row's built-bytes key. tools/ops/check_tiers.py lib
+#: decides the scope of a scoped replay against it: a library whose code is the code this record names is the code the
+#: evidence ran on. Written only with a really-run, passed `adapter c` row (a scoped replay of the affected tier is no
+#: such row: ran_rows records an adapter's pass only for `cases all`), so it never names bytes no whole replay passed on
+LIBRARY_BYTES = "library-bytes.json"
+LIBRARY_BYTES_SCHEMA = "mojolearn.evidence-library-bytes.v1"
+
+
+def toolchain_pin(repo) -> dict:
+    """{pixi.toml, pixi.lock: the sha256 of its bytes in REPO's checkout, "-" when absent}: the runtime the libraries load
+    at run time (audit w679a; check_tiers.evidence_scope THE RUNTIME THE LIBRARIES LOAD), in no library's bytes."""
+    import hashlib
+    out = {}
+    for rel in TOOLCHAIN:
+        path = Path(repo) / rel
+        try:
+            out[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            out[rel] = "-"
+    return out
+
+
+def write_library_bytes(table: Path, new: dict, record: dict | None, bytes_now: dict | None,
+                        repo: Path | None = None) -> bool:
+    """LIBRARY_BYTES beside TABLE when NEW (the rows really run) holds a passed `adapter c` row and RECORD (the job's
+    built-bytes record) is given; the record left as it is otherwise. True when written. REPO: the checkout the run is of,
+    whose toolchain pin (toolchain_pin) is recorded beside the bytes; none: no pin, so a scope read against this record
+    is every case (check_tiers.evidence_scope)."""
+    row = new.get(("adapter", "c"))
+    if not record or row is None or row.get("verdict") != "passed":
+        return False
+    doc = {"schema": LIBRARY_BYTES_SCHEMA, "row_bytes": (bytes_now or {}).get(("adapter", "c"), ""),
+           "ran_sha": row.get("ran_sha", ""), "record": record}
+    if repo is not None:
+        doc["toolchain"] = toolchain_pin(repo)
+    path = Path(table) / LIBRARY_BYTES
+    tmp = path.with_name(".%s.%d.part" % (path.name, os.getpid()))
+    tmp.write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")
+    os.replace(tmp, path)
+    return True
+
+
+def read_library_bytes(path) -> dict | None:
+    """The built-bytes record a LIBRARY_BYTES file names (a file, or the directory holding it); None when absent,
+    unreadable or of another schema (then every case of a scoped replay runs)."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / LIBRARY_BYTES
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict) or doc.get("schema") != LIBRARY_BYTES_SCHEMA or not isinstance(doc.get("record"), dict):
+        return None
+    return doc
 
 
 def device_head(column: str, gpu: str, driver: str) -> dict:
@@ -1806,13 +1884,15 @@ def cmd_update(a) -> int:
     if not keys:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
-    now, counts = {}, {}
+    now, counts, record = {}, {}, None
     if getattr(a, "built_bytes", ""):
         import built_bytes
-        now = bytes_keys(read_specs(Path(a.keys)), built_bytes.read_record(a.built_bytes))
+        record = built_bytes.read_record(a.built_bytes)
+        now = bytes_keys(read_specs(Path(a.keys)), record)
     n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
                       smoke_of(notes), Path(a.native_dir) if a.native_dir else None,
-                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts)
+                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts,
+                      bytes_record=record if a.column == "cpu" else None)
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}"
           + (f"; {counts.get('kept_by_bytes', 0)} rows kept by the built library's bytes (their key brought to this "
              f"commit's, their last real run unchanged)" if now else ""))
@@ -2397,6 +2477,12 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_text(text)
     write_table(dest, out, sha=sha, tier=tier)
+    # THE LIBRARY BYTES (lane w679) beside the rows, so a new box seeds them with the table: only when they are the
+    # bytes of the `adapter c` row written here (its built-bytes key, else its last real run's commit)
+    lib_bytes, crow = read_library_bytes(ev / "table"), out.get(("adapter", "c"))
+    if lib_bytes and crow and ((lib_bytes.get("row_bytes") and lib_bytes["row_bytes"] == crow.get(BYTES_FIELD))
+                               or (lib_bytes.get("ran_sha") and lib_bytes["ran_sha"] == crow.get("ran_sha"))):
+        shutil.copyfile(ev / "table" / LIBRARY_BYTES, dest / LIBRARY_BYTES)
     timed = write_verify_times(dest, out)
     (dest / "README.md").write_text(full_readme(readme(sha, tier, out, not_planned(repo)), dest))
     rc, line = (0, "")
@@ -3009,7 +3095,9 @@ def cmd_keys(a) -> int:
         Path(lib_facts_out).unlink(missing_ok=True)
         if build:
             try:
-                CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo)
+                # (lane w679: with the verify keys of the same staging, from which `lib` writes the key record of
+                # the directory it assembles: no second staging and walk there)
+                CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo, verify=facts)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:   # lib stages itself; the keys stand
                 Path(lib_facts_out).unlink(missing_ok=True)
                 print(f"verdict_table keys: WARNING: no library facts written ({exc}): `lib` stages and walks itself")
