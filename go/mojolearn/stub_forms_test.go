@@ -629,6 +629,59 @@ func TestStubFormsARandomStreamIsGivenAsASeed(t *testing.T) {
 	}
 }
 
+// goDLTensor / goDLManaged: DLPack 0.x's structs under the standard's layout (a test file has no cgo), in Go memory
+// pinned for the call (runtime.Pinner: the struct holds Go pointers the C call reads).
+type goDLTensor struct {
+	data       unsafe.Pointer
+	deviceType int32
+	deviceID   int32
+	ndim       int32
+	code       uint8
+	bits       uint8
+	lanes      uint16
+	shape      unsafe.Pointer
+	strides    unsafe.Pointer
+	byteOffset uint64
+}
+type goDLManaged struct {
+	tensor     goDLTensor
+	managerCtx unsafe.Pointer
+	deleter    unsafe.Pointer // NULL here: Go makes no C function pointer without cgo (Close calls nothing)
+}
+
+// TestStubFormsADLPackTensorGoesAsItself (lane w687, L4; ABI 17): a CPU DLPack tensor (kDLCPU, the same entry the core
+// serves for a CUDA / ROCm one) owned by a *DLPackTensor goes as a fit's X AS ITSELF (the direct form: its address,
+// MOJOLEARN_LAYOUT_DLPACK); the stand-in describes it as the core does ("layout=dlpack" and the values a slice would
+// give). Close twice is one free.
+func TestStubFormsADLPackTensorGoesAsItself(t *testing.T) {
+	m, err := newModel("StubWeights", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	x := []float32{1, 2, 3, 4}
+	shape := []int64{2, 2}
+	managed := &goDLManaged{tensor: goDLTensor{data: unsafe.Pointer(&x[0]), deviceType: 1, ndim: 2, code: 2, bits: 32,
+		lanes: 1, shape: unsafe.Pointer(&shape[0])}}
+	var pin runtime.Pinner
+	pin.Pin(&x[0])
+	pin.Pin(&shape[0])
+	pin.Pin(managed)
+	defer pin.Unpin()
+	owner := OwnDLPack(unsafe.Pointer(managed), false)
+	fit := &methodInfo{name: "fit", op: opFit}
+	if _, err := m.fit(fit, owner, nil, nil); err != nil {
+		t.Fatalf("fit with a DLPack X: %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "array x"), "layout=dlpack", "dtype=F32", "shape=2x2", "sum=10")
+	if owner.DType() != DType(32768) || owner.Shape() != nil {
+		t.Errorf("a DLPack owner's DType %d, Shape %v; want the layout word 32768 and nil", owner.DType(), owner.Shape())
+	}
+	if err := owner.Close(); err != nil || owner.Pointer() != nil || owner.Close() != nil {
+		t.Errorf("Close: %v, then the pointer %v", err, owner.Pointer())
+	}
+}
+
 // stubLast is the stub's record of the last estimator call (stub.last).
 func stubLast(t *testing.T) string {
 	t.Helper()

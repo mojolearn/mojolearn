@@ -3597,6 +3597,18 @@ func (r *resultRead) fieldAt(i int) (Array, error) {
 		}
 	}
 	name := r.names[i]
+	if int64(dt) >= 0 && int64(dt)&int64(C.MOJOLEARN_LAYOUT_DEVICE) != 0 {
+		// lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+		// core's DLPack export, owned by a *DLPackTensor (Close frees it once). One bit test per field, once per RESULT
+		cname := keyCString(name)
+		var managed C.int64_t
+		if err := ccall("result_dlpack", func() C.int64_t {
+			return C.mojolearn_result_dlpack(r.result, cname, 0, &managed)
+		}); err != nil {
+			return nil, err
+		}
+		return OwnDLPack(*(*unsafe.Pointer)(unsafe.Pointer(&managed)), false), nil // (the int64 word as the C pointer it is)
+	}
 	stored, addr := w[11], w[12]
 	a, err := shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
 		if n != stored || addr == 0 {

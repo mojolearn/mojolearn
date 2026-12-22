@@ -37,6 +37,7 @@ import "C"
 
 import (
 	"fmt"
+	"runtime"
 	"unsafe"
 )
 
@@ -337,6 +338,97 @@ func FreeDLPack(managed unsafe.Pointer, versioned bool) {
 		flags = C.MOJOLEARN_DLPACK_VERSIONED
 	}
 	C.mojolearn_dlpack_free(managed, flags)
+}
+
+// DLPackTensor (lane w687, task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17) OWNS one DLPack
+// managed tensor, in both directions:
+//   - IN: wrap a producer's export (an unsafe.Pointer to a DLManagedTensor from cgo: CUDA code, a C library, any DLPack
+//     producer) with OwnDLPack and pass it where an estimator's or model's array goes (a Program's RunTorch / Run on
+//     CUDA / ROCm tensors, a fit's X): the tensor ITSELF (the direct form, MOJOLEARN_LAYOUT_DLPACK), described by the
+//     core at the call's entry and refused there in its words when it cannot be read. AsOutput marks a caller's own
+//     output of a run (MOJOLEARN_ARRAY_INOUT). A FUNCTION's array takes DescribeDLPack's described host tensor
+//     instead (a function's outputs are sized before the call from the arrays' shapes).
+//   - OUT: a run's device output ("output0", ...) is a *DLPackTensor in its Output.Array: the core's export (kDLCUDA /
+//     kDLROCM, no copy).
+//   - Close calls mojolearn_dlpack_free (the producer's deleter) EXACTLY ONCE; a finalizer calls it when the owner is
+//     collected unclosed. Release hands the pointer to a consumer (DLPack's consume-once rule: the consumer then calls
+//     the deleter) and disarms both.
+// SYNCHRONIZATION: give the run the producer's stream (its "stream" keyword: a CUstream / hipStream_t as an integer;
+// the core waits on it), or synchronize the producer first and give 0. Nothing here waits or polls.
+type DLPackTensor struct {
+	managed   unsafe.Pointer
+	versioned bool
+	inout     bool
+}
+
+// OwnDLPack owns the managed tensor at managed (versioned: a DLManagedTensorVersioned); nothing else may free it.
+func OwnDLPack(managed unsafe.Pointer, versioned bool) *DLPackTensor {
+	t := &DLPackTensor{managed: managed, versioned: versioned}
+	runtime.SetFinalizer(t, (*DLPackTensor).Close)
+	return t
+}
+
+// Pointer returns the managed tensor (still owned here; nil after Close or Release).
+func (t *DLPackTensor) Pointer() unsafe.Pointer { return t.managed }
+
+// Versioned says whether it is a DLManagedTensorVersioned.
+func (t *DLPackTensor) Versioned() bool { return t.versioned }
+
+// Close calls the tensor's deleter once; a second Close does nothing.
+func (t *DLPackTensor) Close() error {
+	if t == nil || t.managed == nil {
+		return nil
+	}
+	FreeDLPack(t.managed, t.versioned)
+	t.managed = nil
+	runtime.SetFinalizer(t, nil)
+	return nil
+}
+
+// Release hands the managed tensor to a DLPack consumer and disarms the owner (the consumer calls the deleter).
+func (t *DLPackTensor) Release() unsafe.Pointer {
+	p := t.managed
+	t.managed = nil
+	runtime.SetFinalizer(t, nil)
+	return p
+}
+
+// AsOutput is the same tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs,
+// one per program output in order (io_layout's "outputs" rows size them). It shares the owner: close only one.
+func (t *DLPackTensor) AsOutput() Array { return dlpackOut{t} }
+
+// DType is the direct form's layout word (MOJOLEARN_LAYOUT_DLPACK): the element type is the tensor's own, read by the
+// core (as a Table's DType is its layout word).
+func (t *DLPackTensor) DType() DType { return DType(C.MOJOLEARN_LAYOUT_DLPACK) }
+
+// Shape is nil: the tensor states its extents, read by the core.
+func (t *DLPackTensor) Shape() []int { return nil }
+
+func (t *DLPackTensor) word() int64 {
+	w := int64(C.MOJOLEARN_LAYOUT_DLPACK)
+	if t.versioned {
+		w |= int64(C.MOJOLEARN_DLPACK_VERSIONED)
+	}
+	return w
+}
+
+// view: the managed tensor's address with the direct form's word (one case of the packer, once per array per call;
+// rows and columns are not read for it).
+func (t *DLPackTensor) view() (arrayView, error) {
+	if t == nil || t.managed == nil {
+		return arrayView{absent: true}, nil
+	}
+	return arrayView{ptr: t.managed, rows: 1, cols: 1, dtype: t.word()}, nil // (C memory: nothing to pin)
+}
+
+type dlpackOut struct{ t *DLPackTensor }
+
+func (o dlpackOut) DType() DType { return o.t.DType() }
+func (o dlpackOut) Shape() []int { return nil }
+func (o dlpackOut) view() (arrayView, error) {
+	v, err := o.t.view()
+	v.dtype |= int64(C.MOJOLEARN_ARRAY_INOUT)
+	return v, err
 }
 
 // Writable says whether the tensor may be written in place (not DLPack READ_ONLY).
