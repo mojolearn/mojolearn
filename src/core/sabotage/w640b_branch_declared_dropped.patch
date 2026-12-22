@@ -1,6 +1,6 @@
 --- a/sequence/sequential_member.mojo
 +++ b/sequence/sequential_member.mojo
-@@ -2873,7 +2873,8 @@
+@@ -3343,7 +3343,8 @@
      var count = len(sub.layers)
      for k in range(len(sub.declared)):  # driver-loop: over the sub-model's pending declared sizes (model structure)
          ref want = sub.declared[k]
@@ -9,4 +9,4 @@
 +            d.declared.append(SeqDeclared(want.layer + base, want.size, want.code, want.name.copy()))
      if sub.layout != SEQ_LAYOUT_NONE:
          seq_note_layout(d, sub.layout == SEQ_LAYOUT_TIME, sub.layout_by)
-     for k in range(count):  # driver-loop: over a container's sub-model layers (description only)
+     # lane w677 (S6): the sub-model's records keep their names under `path` (the container's part: ".layers.0",
