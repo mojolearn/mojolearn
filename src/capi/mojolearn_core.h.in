@@ -1034,6 +1034,7 @@ typedef struct mojolearn_table {
  * A function's array given in a dtype it casts from (float64 for a float32 computation) is written back in that dtype
  * (float32 values widened exactly). Refused in words before anything is read: a broadcast view (a stride 0 along an
  * axis of more than one element), a view whose elements overlap in memory, two planes (MOJOLEARN_STRIDED_IMAG_PLANE),
+ * a DLPack tensor its producer marked read-only (MOJOLEARN_LAYOUT_DLPACK, with or without MOJOLEARN_ARRAY_INOUT),
  * and an element type the core would convert (float16, bool, integers holding NA). Two in-place arrays of one call
  * that share memory are refused when either is written back from a copy (the answer would depend on the order of the
  * write-backs); two written directly are the caller's to keep apart. mojolearn_function_describe's *flags carries

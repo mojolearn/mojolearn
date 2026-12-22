@@ -43,6 +43,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   two such arrays of one call sharing memory where either is written back from a copy are refused in words. A
   column-major array above rank 2 given to a method as a dense column-major word (not described) is refused in
   words: it was read in the wrong element order.
+- A writable host DLPack tensor (a PyTorch CPU tensor) is filled in place (C++ `InOut::dlpack(tensor)`, Rust
+  `tensor.as_array_mut()`). A tensor its producer marked read-only (a JAX array) is refused in every language, and
+  Python refuses a tensor on a device there and as an optimizer's parameter: the call would have written a host copy.
 
 ### Sequential(layer, layer, ...) in every language
 
