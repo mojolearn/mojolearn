@@ -56,7 +56,7 @@ from mojo_api.capi_pack import core_column
 from native.parity_c_common import (
     Block, pc_call, pc_fit, call0, call0_refusal, field_at, field_values, field_text, data_names, put_ints,
     put_floats, put_handle, put_handles, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, int_tuple, refused_with,
-    accepted, attr_or_empty, seq_new, add_ok, add0, compile_refusal, save_checkpoint, from_checkpoint, scratch_path,
+    accepted, attr_or_empty, seq_new, add_ok, add0, configure_refusal, save_checkpoint, from_checkpoint, scratch_path,
     drop_file, grid, same64,
 )
 from native.parity_c_common2 import (
@@ -580,9 +580,10 @@ def _compile_groups_refusal(optimizer: String, group_kws: List[Kw]) raises -> St
                 said = String(error)
                 break
         if said.byte_length() == 0:
-            var kw = kw_text("optimizer", optimizer)
-            put_handles(kw, "param_groups", groups)
-            said = compile_refusal(m, kw)
+            # lane w655 (task O): configure(nn.MSELoss(), <optimizer object>, param_groups=...)
+            var extra = Kw()
+            put_handles(extra, "param_groups", groups)
+            said = configure_refusal(m, String("mse"), Kw(), optimizer, Kw(), extra)
     finally:
         free_all(groups)
         pb_free(m)
@@ -608,12 +609,11 @@ def _grouped_model(optimizer: String) raises -> Int:
     g.put_float("lr", 0.05)
     var gh = group_new(g)
     try:
-        var kw = kw_text("optimizer", optimizer)
-        kw.put_float("lr", 0.005)
-        kw.put_text("no_decay", "bias")
-        put_handles(kw, "param_groups", ints1(gh))
-        var said = compile_refusal(m, kw)
-        require(said.byte_length() == 0, "compile(" + optimizer + ", param_groups) refused: " + said)
+        # lane w655 (task O): configure(nn.MSELoss(), <optimizer object>(lr=0.005), no_decay='bias', param_groups=...)
+        var extra = kw_text("no_decay", "bias")
+        put_handles(extra, "param_groups", ints1(gh))
+        var said = configure_refusal(m, String("mse"), Kw(), optimizer, kw_float("lr", 0.005), extra)
+        require(said.byte_length() == 0, "configure(" + optimizer + ", param_groups) refused: " + said)
     finally:
         pb_free(gh)
     return m
@@ -655,7 +655,7 @@ def check_sequential_groups() raises:
                      "group lr " + String(rates[k]))
     var sg = _layers_group(ints1(0))
     sg.put_float("momentum", 0.9)
-    refused_with(_compile_groups_refusal(String("sgd"), _one(sg)), "compile with optimizer='momentum'",
+    refused_with(_compile_groups_refusal(String("sgd"), _one(sg)), "configure with optim.SGD(momentum=...)",
                  "sgd group momentum")
     # 194: straight 4 epochs == 2 epochs, save_checkpoint, from_checkpoint, 2 more with resume
     var data = _pgseq_data()
@@ -825,7 +825,8 @@ def check_adam_sgd() raises:
     finally:
         pb_free(plain)
         pb_free(mom)
-    # 801: a state_dict round trip takes the same second step; buf_initialized is in it; without it, elsewhere
+    # 801: a state_dict round trip takes the same second step; the started momentum buffer is in it (lane w655, task
+    # O: torch's layout, state[0]['momentum_buffer'], was the flat buf_initialized word); without it, elsewhere
     var a = _sgd(0.5, p0)
     var b = 0
     var c = 0
@@ -833,8 +834,8 @@ def check_adam_sgd() raises:
         var after1 = _sgd_step(a, p0)
         var saved = state_fields(a)
         var straight = _sgd_step(a, after1)
-        require(Int(field_values(saved, String("buf_initialized"))[0]) == 1,
-                "state_dict does not carry buf_initialized 1")
+        require(field_at(saved, String("state.0.momentum_buffer")) >= 0,
+                "state_dict does not carry state[0]['momentum_buffer'] after a step with momentum")
         b = _sgd(0.5, after1)
         accepted(opt_load_state_refusal(b, saved), "SGD load_state_dict")
         require(same_bytes(bytes_of_f32(_sgd_step(b, after1)), bytes_of_f32(straight)),
@@ -1035,7 +1036,11 @@ def check_refusals() raises:
     else:
         if ams.byte_length() > 0:
             refused_with(ams, "amsgrad", "Adam(amsgrad=True) on this column")
-    refused_with(_made_refusal(String("Adam"), kw_bool("foreach", True), p), "foreach", "Adam(foreach=True)")
+    # lane w655 (task O): foreach=True is accepted (an execution choice of torch's that changes no result here);
+    # differentiable=True is refused in the corrected words
+    accepted(_made_refusal(String("Adam"), kw_bool("foreach", True), p), "Adam(foreach=True)")
+    refused_with(_made_refusal(String("Adam"), kw_bool("differentiable", True), p), "not recorded on an autograd tape",
+                 "Adam(differentiable=True)")
     refused_with(_made_refusal(String("Adam"), kw_float("learning_rate", 1.0), p), "unexpected keyword",
                  "Adam(learning_rate=)")
     # dropout= / distributed= are refused by name in the old door's words (core/schema/nn_optim.json Adam, the old
@@ -1139,7 +1144,8 @@ def check_refusals() raises:
 
 def _sched(name: String, device: String) raises -> Int:
     """The old tests' tiny schedules: StepLR(0.1, step_size=3), ExponentialLR(0.1, gamma=0.9), the warmup three
-    (1e-3, warmup_steps=2, total_steps=10; ConstantLR without total_steps); device "" means None."""
+    (1e-3, warmup_steps=2, total_steps=10; ConstantWithWarmupLR without total_steps); device "" means None (lane
+    w655, task O: the warmup ConstantLR is ConstantWithWarmupLR)."""
     var kw = Kw()
     if name == "StepLR":
         kw.put_float("base_lr", 0.1)
@@ -1150,7 +1156,7 @@ def _sched(name: String, device: String) raises -> Int:
     else:
         kw.put_float("peak_lr", 1e-3)
         kw.put_int("warmup_steps", 2)
-        if name != "ConstantLR":
+        if name != "ConstantWithWarmupLR":
             kw.put_int("total_steps", 10)
     if device.byte_length() > 0:
         kw.put_text("device", device)
@@ -1208,7 +1214,7 @@ def check_schedules() raises:
         var held: List[Int] = [opt, sched, ref_s]
         free_all(held)
     # 988 / 989: config() carries device; from_config of a config without device makes device None
-    var names: List[String] = ["ConstantLR", "WarmupLinearLR", "WarmupCosineLR"]
+    var names: List[String] = ["ConstantWithWarmupLR", "WarmupLinearLR", "WarmupCosineLR"]
     for i in range(3):  # small-loop(3 schedules)
         for d in range(2):  # small-loop(None and this side)
             var word = String("") if d == 0 else _side()
@@ -1290,7 +1296,7 @@ def check_schedule_devices() raises:
     for which in range(3):  # small-loop(3 pairings)
         var sw = String("") if which == 1 else side
         var ow = String("") if which == 2 else side
-        var sh = _sched(String("ConstantLR"), sw)
+        var sh = _sched(String("ConstantWithWarmupLR"), sw)
         try:
             var kw = Kw()
             put_handle(kw, "lr_schedule", sh)

@@ -803,7 +803,7 @@ def opt_load_state_refusal(h: Int, fields: List[ResultArray]) raises -> String:
     var block = Block()
     var state = flat_dict(fields, True, block)
     var kw = Kw()
-    kw.keys.append("state")
+    kw.keys.append("state_dict")  # lane w655 (task O): torch's argument name (was `state`, the sequence ones' `sd`)
     kw.values.append(state^)
     var none = List[Float32]()
     try:
