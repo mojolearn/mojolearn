@@ -24,11 +24,11 @@ ONE BODY. Every step runs the table operation its Python door runs, on this libr
 Configuration refusals are the door's typed plans (training/optimizer_config.mojo) in its order and words.
 
 THE C FORM (core/schema/nn_optim.json):
-  NEW words (kind word 0; the options packed by the schema; `lr_schedule` by "state_words" at the words below):
+  NEW words (kind word 0; the options packed by the schema; words 9 .. 13 were `lr_schedule`, removed by lane w662:
+  a schedule takes its optimizer, training/optim_rates.mojo):
     SGD     [1] lr [2] momentum [3] dampening [4] weight_decay [5] nesterov [6] accumulation_steps [7] maximize
-            [8] resident (-1 None, 0 False, 1 True) [9 .. 13] lr_schedule
+            [8] resident (-1 None, 0 False, 1 True)
     Adam(W) [1] lr [2] beta1 [3] beta2 [4] eps [5] weight_decay [6] accumulation_steps [7] maximize [8] resident
-            [9 .. 13] lr_schedule
     RMSprop [1] lr [2] alpha [3] eps [4] weight_decay [5] momentum [6] centered
     Adagrad [1] lr [2] lr_decay [3] weight_decay [4] initial_accumulator_value [5] eps
     Lion    [1] lr [2] beta1 [3] beta2 [4] weight_decay
@@ -83,9 +83,10 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_state_entry import member_state_find, MemberStatePtr
-from core.meta_nested_device import optim_schedule_device_mismatch  # lane w90-column-forward: the rule's one text
-from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
+from core.member_state_entry import member_state_find
+# lane w662 (task O): the optimizer-schedule device rule's import (optim_schedule_device_mismatch) and the schedule
+# family's word removed with `lr_schedule` (a schedule holds its optimizer now: training/optim_rates.mojo)
+from core.member_families import MEMBER_FAMILY_NN_OPTIM
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError, NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call_spans
@@ -94,7 +95,6 @@ from core.result_array import ResultArray
 from core.result_array import result_shaped  # lane w655 (task O): state_dict's per-parameter buffers
 from core.result_array import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
 from core.member_store import MemberStore
-from sequence.lr_table import LrSpec, lr_spec_value
 from training.optimizer_native_api import (
     OptimizerStepCall, OptimizerClipCall, OPT_NATIVE_STEP, OPT_NATIVE_IO, OPT_NATIVE_CLIP, OPT_NATIVE_DOWNLOAD,
     OPT_NATIVE_UPLOAD, OPT_NATIVE_CLOSE,
@@ -108,8 +108,13 @@ from training.optimizer_config import (
     optimizer_keyword_refusal,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from training.optimizer_schedule_plan import optimizer_schedule_evaluation
-from training.schedule_member import nn2b_schedule_spec, nn2b_schedule_door_kind
+# lane w662 (task O, hunk "rates"): THE CYCLE CUT. This module imported training/schedule_member.mojo (and the
+# schedule's evaluation) for its `lr_schedule` option, so the schedule could not import it back; `lr_schedule` is
+# removed (a schedule takes its optimizer first, as torch's) and both members import only the leaf below
+from training.optim_rates import (
+    OPTIM_RATES_QUERY, OPTIM_RATES_WRITE, RATES_W_OP, RATES_W_GROUPS, RATES_W_ADDRESS, RATES_W_CAPACITY,
+    RATES_W_MOMENTUM, RATES_W_REFUSED, RATES_PER_GROUP, RATES_MOMENTUM_NONE, RATES_MOMENTUM_SGD, RATES_MOMENTUM_BETA1,
+)
 from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
 from sequence.opt_entry_abi import (
@@ -188,12 +193,17 @@ comptime Q_GRADS_TO_DEVICE = 9    # grads_to_device(grads)
 comptime Q_GRADS_TO_HOST = 10     # grads_to_host(grads): written
 comptime Q_STEP_DEVICE = 11       # step_device(grads=None, max_norm=None)
 comptime Q_SET_LR = 12            # opt.lr = value
-comptime Q_SET_SCHEDULE = 13      # opt.lr_schedule = schedule | None (and `del`)
-comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step word)
+# TOMBSTONE: query 13, Q_SET_SCHEDULE (`opt.lr_schedule = schedule | None`; not an experiment) deleted 2026-12-23 by
+# lane w662 (task O) with the `lr_schedule` option; code recoverable at 39dcd3ae75 (docs/TOMBSTONES.md "The optimizers'
+# lr_schedule option"). A schedule takes its optimizer: `StepLR(opt, ...)`.
+comptime Q_SET_T = 14            # opt.t = value (the sequence optimizers' step word)
 comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (finals [0] which: 1 / 2; 0 state)
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
 comptime Q_PARAM_GROUPS = 18      # the `param_groups` property: each group's options and parameter indices (lane w655)
+# lane w662 (task O, hunk "rates"): a schedule's read / write of its optimizer's groups' lr and momentum words (the
+# protocol of training/optim_rates.mojo; no schema method: the schedule member calls this member's entry directly)
+comptime Q_RATES = OPTIM_RATES_QUERY
 comptime Q_PARAM_DEVICE = 30      # param_device(j, session=): tensor j as a tensor id of the session (lane parity-nn2)
 # lane mixed-precision2: the GradScaler's methods (kind 11); state_dict / load_state_dict are Q_STATE_DICT / Q_LOAD_STATE_DICT
 comptime Q_GS_SCALE = 40          # scale(outputs): RESULT `scaled`, the outputs times the scale
@@ -229,7 +239,9 @@ comptime B_FIRST = MEMBER_BLOCK_FAMILY + 8     # exp_avg / Lion exp_avg / state[
 comptime B_SECOND = MEMBER_BLOCK_FAMILY + 9    # exp_avg_sq / square_avg / sum / state[1] (float32 [n])
 comptime B_THIRD = MEMBER_BLOCK_FAMILY + 10    # state[2] (float32 [n])
 comptime B_INIT = MEMBER_BLOCK_FAMILY + 11     # buf_initialized (int32 [J])
-comptime B_SCHEDULE = MEMBER_BLOCK_FAMILY + 12  # lr_schedule (int64 C handle; 0 None)
+# TOMBSTONE: block FAMILY + 12, B_SCHEDULE (the `lr_schedule` attribute; not an experiment) deleted 2026-12-23 by lane
+# w662 (task O) with the option; code recoverable at 39dcd3ae75. The block number stays unused (a read of it is
+# refused as an unknown block); B_COUNT is unchanged so the other blocks keep their numbers.
 comptime B_FLAGS = MEMBER_BLOCK_FAMILY + 13    # LAMB flags (int64)
 comptime B_COUNT = 15
 # rt4r2-walk (2026-12-08): by name only (never in a by-index walk), EVERY group's step state as float32 words
@@ -396,14 +408,10 @@ struct OptimSlot(Movable, Defaultable):
     var grouped: Bool
     var accumulation: Int
     var resident_wanted: Int
-    var has_sched: Bool
-    var sched: LrSpec
-    var sched_handle: Int
-    var sched_member: Int
-    var sched_door: Int       # the schedule's door code (read once where the schedule is taken, never per step)
-    # old-python-core r2 F13: the construction's explicit device word ("gpu" / "cpu"; "" for None), stored once by
-    # `optim_member_device_set` and compared with a schedule's own word where a schedule is taken (never per step)
-    var device_word: String
+    # TOMBSTONE: has_sched / sched / sched_handle / sched_member / sched_door (the `lr_schedule` option's spec, read at
+    # every step) and device_word (old-python-core r2 F13: the construction's device word, kept only to compare with a
+    # schedule's) deleted 2026-12-23 by lane w662 (task O); code recoverable at 39dcd3ae75. A schedule holds its
+    # optimizer and writes each group's lr through `_group_lr_set` (training/optim_rates.mojo).
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
     var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
@@ -437,7 +445,6 @@ struct OptimSlot(Movable, Defaultable):
     var p: List[Int]
     var f: List[Float64]
     var cast: List[List[Float32]]
-    var lr_word: List[Float32]  # the schedule's lr of the next step (one word, kept)
     var output: NativeCallOutput
     # ---- export words
     var w_i64: List[Int64]
@@ -476,12 +483,6 @@ struct OptimSlot(Movable, Defaultable):
         self.grouped = False
         self.accumulation = 1
         self.resident_wanted = -1
-        self.has_sched = False
-        self.sched = LrSpec(-1, 0, 0, 0, 0.0, 0.0, 0.0, 0.0)
-        self.sched_handle = 0
-        self.sched_member = 0
-        self.sched_door = 0
-        self.device_word = String("")
         self.base = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self.amsgrad = False
         self.lr = 0.0
@@ -509,7 +510,6 @@ struct OptimSlot(Movable, Defaultable):
         self.p = List[Int]()
         self.f = List[Float64]()
         self.cast = List[List[Float32]]()
-        self.lr_word = List[Float32](length=1, fill=Float32(0))
         self.output = NativeCallOutput()
         self.w_i64 = List[Int64](length=1, fill=Int64(0))
         self.w_f64 = List[Float64](length=1, fill=0.0)
@@ -553,7 +553,8 @@ def _is_nan(x: Float64) -> Bool:
 # gained `live`, the binding to a Sequential's own parameters (lane w600a: ModuleLive's fields are the model's handle,
 # its layout and the views' kept lists; the export buffer is gone; V5 was never released with the earlier layout).
 # Lane w655 (task O): OptimSlot gained `negate` inside V5, which is still unreleased (0.9.1 shipped V4); lane w661
-# replaced it with `step_op` (an Int), still inside the unreleased V5.
+# replaced it with `step_op` (an Int), still inside the unreleased V5. Lane w662 (task O): the schedule fields, device_word
+# and lr_word removed, still inside the unreleased V5.
 comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
@@ -574,13 +575,7 @@ struct _Words(ImplicitlyCopyable, Movable):
     def int_word(self, k: Int, default: Int) -> Int:
         return Int(self.word(k, Float64(default)))
 
-    def state_word(self, k: Int) -> Tuple[Int, Int]:
-        """A "state_words" pack at k .. k + 4: (the member state word, the C handle); (0, 0) for None."""
-        if self.word(k, 0.0) == 0.0:
-            return (0, 0)
-        var member = self.int_word(k + 1, 0) + (self.int_word(k + 2, 0) << 32)
-        var handle = self.int_word(k + 3, 0) + (self.int_word(k + 4, 0) << 32)
-        return (member, handle)
+    # (lane w662: `state_word`, the reader of the removed `lr_schedule`'s five words, deleted with it)
 
 
 struct _Vals(ImplicitlyCopyable, Movable):
@@ -896,6 +891,9 @@ def _new(call: _CallPtr) raises:
     slot.kind = kind
     if kind == OPTIM_PARAM_GROUP or kind == OPTIM_RADAM or kind == OPTIM_ADADELTA:
         # (lane w650: RAdam and Adadelta are Sequential.configure's settings, read through their handle's words)
+        # lane w662 (task O, hunk "rates"): their lr (word 1) kept, so a schedule made over one reads its initial_lr
+        # and writes its group's rate as over any optimizer (`_rates`)
+        slot.lr = w.word(1, 0.001) if kind != OPTIM_PARAM_GROUP else 0.0
         call[].state = _STORE.mint(slot^)
         return
     if kind == OPTIM_GRAD_SCALER:
@@ -946,14 +944,7 @@ def _new(call: _CallPtr) raises:
         slot.accumulation = accumulation
         slot.resident_wanted = w.int_word(8, -1)
         slot.lr = g.hyper.lr
-        var schedule = w.state_word(9)
-        if schedule[0] != 0:
-            # a spec value: read ONCE here (docs/plans/C_LIBRARY_NN_SURFACE.md 4.3), never per step
-            slot.sched = nn2b_schedule_spec(schedule[0])
-            slot.sched_door = nn2b_schedule_door_kind(schedule[0])
-            slot.has_sched = True
-            slot.sched_member = schedule[0]
-            slot.sched_handle = schedule[1]
+        # (lane w662: words 9 .. 13, the removed `lr_schedule`, are no longer read)
         slot.base = g.hyper
         slot.groups.append(g^)
         _new_module(slot, w)
@@ -1323,8 +1314,8 @@ def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, gra
     req.t = g.t
     req.hyper = g.hyper
     req.hyper.max_norm = max_norm
-    req.has_sched = slot[].has_sched
-    req.sched = slot[].sched
+    # (lane w662: req.has_sched / req.sched, the removed `lr_schedule`'s spec, no longer written: the request keeps
+    # has_sched False, so `step_lr` returns the group's lr, which a schedule object writes through `_group_lr_set`)
     req.n_total = g.n_total
     req.offsets = Int(g.offsets.unsafe_ptr())
     req.init = Int(g.init.unsafe_ptr())
@@ -1466,9 +1457,7 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         slot[].total_norm = _nan()
         slot[].clip_coef = _nan()
     slot[].lr_used = Float64(out.lr)
-    if slot[].has_sched:
-        slot[].lr = Float64(out.lr)
-        slot[].groups[0].hyper.lr = slot[].lr
+    # (lane w662: the removed `lr_schedule`'s write-back of the step's scheduled rate deleted; one Bool test per step)
     if out.packed >= 0:
         slot[].packed = out.packed
 
@@ -1697,7 +1686,7 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
             if sgd:
                 if g.hyper.momentum != 0.0 and g.init[j] != 0:
                     # "step" beside torch's momentum_buffer (torch's SGD keeps none; a load reads it back so a
-                    # resumed lr_schedule continues from its step; torch's SGD ignores the extra key)
+                    # resumed optimizer continues its step count; torch's SGD ignores the extra key)
                     _put_f64(call, p + "step", Float64(g.t))
                     _put_f32_shaped(call, p + "momentum_buffer", Int(g.m.unsafe_ptr()) + off, shape)
                     written = True
@@ -2043,15 +2032,7 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
         if kind != OPTIM_LAMB:
             slot[].p.append(slot[].seq_kind)
             slot[].p.append(slot[].flags)
-    if slot[].has_sched:
-        # `fields["lr"] = schedule.lr_at(t + 1)` (the schedule's own evaluation, read once here per step: one fill)
-        # audit-nn: into the slot's kept one-word scratch (was a new List per step)
-        if len(slot[].lr_word) != 1:
-            slot[].lr_word = List[Float32](length=1, fill=Float32(0))
-        var evaluation = optimizer_schedule_evaluation(slot[].sched_door, slot[].sched, Int(slot[].words[0]) + 1,
-                                                       False)
-        evaluation.fill(_F32P(unsafe_from_address=Int(slot[].lr_word.unsafe_ptr())))
-        slot[].lr = Float64(slot[].lr_word[0])
+    # (lane w662: the removed `lr_schedule`'s per-step evaluation deleted; the step reads the lr a schedule object wrote)
     slot[].f.append(slot[].lr)
     for k in range(len(slot[].fp)):  # small-loop(the optimizer's scalars: at most six)
         slot[].f.append(slot[].fp[k])
@@ -2530,63 +2511,119 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- setters, get_params
 
 
-def _schedule_device_agrees(mine: String, entry: MemberStatePtr, owner: String) raises:
-    """The old door's `schedule_device_agrees` (bindings/schedule_device_unpack.mojo:68-87, called at construction,
-    set_params and `opt.lr_schedule = ...`; never per step): an optimizer given device='<mine>' and a schedule
-    constructed with a different explicit device is refused in its words. A schedule without a word (None, or
-    one made by from_config) serves any optimizer; an optimizer with device=None takes the schedule's side. One
-    scan of the schedule's given values (a few), only when the optimizer's word is set."""
-    if mine.byte_length() == 0:
+# TOMBSTONE: `_schedule_device_agrees` and `optim_member_device_set` (old-python-core r2 F13: an optimizer's explicit
+# device word kept to refuse an `lr_schedule` constructed with another device; not an experiment) deleted 2026-12-23
+# by lane w662 (task O) with the option; code recoverable at 39dcd3ae75 (docs/TOMBSTONES.md "The optimizers'
+# lr_schedule option"). A schedule holds its optimizer and has no device of its own.
+
+
+def _group_lr_set(slot: _SlotPtr, gi: Int, x: Float64):
+    """THE ONE SETTER OF A GROUP'S LEARNING RATE (lane w662, task O, hunk "rates"): `opt.lr = x` (`_set` Q_SET_LR) and a
+    schedule's step (`_rates`) both write here. The torch trio steps group gi with its `hyper.lr` (an ungrouped one also
+    keeps the optimizer-wide `lr` and the construction's `base`, which a later bind applies); the sequence optimizers
+    have one group, stepped with the optimizer-wide `lr` (`_seq_step` reads it at every step)."""
+    if _torch(slot[].kind):
+        slot[].groups[gi].hyper.lr = x
+        if not slot[].grouped:
+            slot[].lr = x
+            slot[].base.lr = x
+    else:
+        slot[].lr = x
+
+
+def _group_momentum_set(slot: _SlotPtr, gi: Int, x: Float64):
+    """A group's momentum word, written by a schedule with cycle_momentum=True (lane w662, task O, hunk "rates"):
+    SGD's `momentum`, Adam's and AdamW's `betas[0]` (torch's OneCycleLR / CyclicLR `use_beta1`). The torch trio's step
+    reads both from the group's `hyper` at every step (`_fill_step`: `req.hyper = g.hyper`; training/optimizer_public.mojo
+    passes them to every launch as scalars, and Adam's bias correction takes beta1 ** t of the step's beta1, as torch's
+    `1 - beta1 ** step`), so the written word reaches the next step with no kernel edit."""
+    ref h = slot[].groups[gi].hyper
+    if slot[].kind == OPTIM_SGD:
+        h.momentum = x
+        if not slot[].grouped:
+            slot[].base.momentum = x
+    else:
+        h.beta1 = x
+        if not slot[].grouped:
+            slot[].base.beta1 = x
+
+
+def _rates(slot: _SlotPtr, call: _CallPtr) raises:
+    """The schedule's read / write of this optimizer's groups (training/optim_rates.mojo, query Q_RATES; lane w662,
+    task O). READ answers the group count, the momentum word's kind (0 none, 1 'momentum', 2 'betas'[0]), whether a
+    cycled momentum is refused for this kind, and each group's [lr, momentum]; WRITE takes each group's lr through
+    `_group_lr_set` (and its momentum through `_group_momentum_set` when asked). Once per schedule construction, load
+    and step; never inside an optimizer step. No allocation: the words and the buffer are the schedule's."""
+    if call[].params == 0 or call[].param_count < 6:
+        raise Error("member ABI: an NN_OPTIM rates call takes its six words")
+    var words = _F64P(unsafe_from_address=call[].params)
+    var kind = slot[].kind
+    if kind == OPTIM_PARAM_GROUP or kind == OPTIM_GRAD_SCALER:
+        # torch's LRScheduler.__init__ words (torch 2.11 lr_scheduler.py:126)
+        raise Error("TypeError: " + optim_kind_name(kind) + " is not an Optimizer")
+    var torch = _torch(kind)
+    var groups = len(slot[].groups) if torch and slot[].grouped else 1
+    var buf = _F64P(unsafe_from_address=Int(words[RATES_W_ADDRESS]))
+    if Int(words[RATES_W_OP]) == OPTIM_RATES_WRITE:
+        if Int(words[RATES_W_GROUPS]) != groups:
+            # (add_param_group is not served: a group count can change only by a bind of grouped params after the
+            # schedule was made)
+            raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has " + String(groups)
+                + " parameter groups and its schedule was made over " + String(Int(words[RATES_W_GROUPS])))
+        var momentum = Int(words[RATES_W_MOMENTUM])
+        if momentum != RATES_MOMENTUM_NONE and not torch:
+            raise Error("RuntimeError: mojolearn core: a cycled momentum written to " + optim_kind_name(kind))
+        for gi in range(groups):  # driver-loop: over parameter groups (once per schedule step)
+            _group_lr_set(slot, gi, buf[gi * RATES_PER_GROUP])
+            if momentum != RATES_MOMENTUM_NONE:
+                _group_momentum_set(slot, gi, buf[gi * RATES_PER_GROUP + 1])
         return
-    ref rec = entry[].record
-    for k in range(len(rec.keys)):  # small-loop(the schedule's given construction values: a few; once per set)
-        if rec.keys[k] == "device" and rec.values[k].kind == SCHEMA_VALUE_TEXT:
-            # the words: core/meta_nested_device.mojo (lane w90-column-forward: the C root applies the same rule before
-            # it forwards a call to another library of the process)
-            optim_schedule_device_mismatch(owner, mine, rec.name, rec.values[k].text)
-            return
-
-
-def optim_member_device_set(state: Int, word: String, schedule_handle: Int) raises:
-    """The construction's explicit device word (old-python-core r2 F13), from core/member_host_door.mojo
-    `_optim_device_word` (the one tail of every construction by name: C, Mojo API, clone, a model file's load) once
-    per construction of an NN_OPTIM state: kept in the slot for a later
-    `opt.lr_schedule = ...` (Q_SET_SCHEDULE), and compared now with the schedule the construction was given
-    (`schedule_handle`, 0: none). `word`: "gpu" / "cpu" ("" for None)."""
-    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
-    if schedule_handle > 0 and word.byte_length() > 0:
-        _schedule_device_agrees(word, member_state_find(schedule_handle), optim_kind_name(slot[].kind))
-    slot[].device_word = word.copy()
+    words[RATES_W_GROUPS] = Float64(groups)
+    # torch's OneCycleLR / CyclicLR `use_beta1 = "betas" in optimizer.defaults`, else "momentum"; neither: none
+    var momentum = RATES_MOMENTUM_NONE
+    var refused = False
+    if kind == OPTIM_SGD or kind == OPTIM_RMSPROP:
+        momentum = RATES_MOMENTUM_SGD
+    elif kind != OPTIM_ADAGRAD and kind != OPTIM_ADAFACTOR and kind != OPTIM_ADADELTA:
+        momentum = RATES_MOMENTUM_BETA1
+    if not torch:
+        # the sequence optimizers' step carries beta1's powers across steps as running products (sequence/ops_impl.mojo
+        # `opt_step_impl`: scalars pw1, pw2, mu_prod), so a cycled beta1 would not give torch's bias correction
+        # `1 - beta1 ** step`; RAdam's and Adadelta's state are Sequential.configure's settings, which train with an
+        # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo)
+        refused = momentum != RATES_MOMENTUM_NONE
+    words[RATES_W_MOMENTUM] = Float64(momentum)
+    words[RATES_W_REFUSED] = 1.0 if refused else 0.0
+    if groups > Int(words[RATES_W_CAPACITY]):
+        return  # the caller sizes its buffer to the count and asks again
+    for gi in range(groups):  # driver-loop: over parameter groups (once per schedule read)
+        var lr = slot[].lr
+        var m = 0.0
+        if torch:
+            ref h = slot[].groups[gi].hyper
+            lr = h.lr
+            m = h.momentum if kind == OPTIM_SGD else h.beta1
+        elif kind == OPTIM_RMSPROP:
+            m = slot[].fp[4]
+        elif momentum == RATES_MOMENTUM_BETA1 and len(slot[].fp) > 0:
+            m = slot[].fp[0]
+        buf[gi * RATES_PER_GROUP] = lr
+        buf[gi * RATES_PER_GROUP + 1] = m
 
 
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = _Vals(call[].values, call[].value_count)
     if query == Q_SET_LR:
-        # `opt.lr = x` (read at every step, as Python's)
-        slot[].lr = v.real(0, "lr")
-        if _torch(slot[].kind) and not slot[].grouped:
-            slot[].groups[0].hyper.lr = slot[].lr
-            slot[].base.lr = slot[].lr
+        # `opt.lr = x` (read at every step, as Python's), through the one setter (lane w662): a grouped torch optimizer
+        # keeps the optimizer-wide word only, as before (each group steps with its own rate)
+        var x = v.real(0, "lr")
+        if _torch(slot[].kind) and slot[].grouped:
+            slot[].lr = x
+        else:
+            _group_lr_set(slot, 0, x)
         return
-    if query == Q_SET_SCHEDULE:
-        # `opt.lr_schedule = schedule | None` (seq_schedule_attach; read once here, never per step)
-        var handles = v.handles(0)
-        if len(handles) == 0:
-            slot[].has_sched = False
-            slot[].sched_handle = 0
-            slot[].sched_member = 0
-            return
-        var entry = member_state_find(handles[0])
-        if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
-            raise Error("TypeError: lr_schedule must be a built-in schedule (StepLR, ExponentialLR, OneCycleLR, "
-                + "ConstantWithWarmupLR, WarmupLinearLR or WarmupCosineLR) or None")
-        _schedule_device_agrees(slot[].device_word, entry, optim_kind_name(slot[].kind))  # before the schedule is taken
-        slot[].sched = nn2b_schedule_spec(entry[].state)
-        slot[].sched_door = nn2b_schedule_door_kind(entry[].state)
-        slot[].has_sched = True
-        slot[].sched_handle = handles[0]
-        slot[].sched_member = entry[].state
-        return
+    # TOMBSTONE: Q_SET_SCHEDULE (`opt.lr_schedule = schedule | None`) deleted 2026-12-23 by lane w662 (task O); code
+    # recoverable at 39dcd3ae75. The query is refused below as an unknown setter.
     if query == Q_SET_T:
         var t = v.integer(0, "t")
         if _torch(slot[].kind):
@@ -2800,9 +2837,6 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _need_bound(slot)
         ref g = slot[].groups[0]
         call[].dst = MemberMatrix(Int(g.init.unsafe_ptr()), 1, g.count, MEMBER_I32)
-    elif block == B_SCHEDULE:
-        slot[].w_i64[0] = Int64(slot[].sched_handle if slot[].has_sched else 0)
-        call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == B_FLAGS:
         slot[].w_i64[0] = slot[].words[8]
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
@@ -3557,6 +3591,11 @@ def _distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 def _method(slot: _SlotPtr, call: _CallPtr) raises:
     var query = call[].block
     var kind = slot[].kind
+    if query == Q_RATES:
+        # lane w662 (task O, hunk "rates"): a schedule's read / write of the groups' rates, before every kind's
+        # refusal (each kind answers, or refuses in torch's words: `_rates`). One Int compare for every other call
+        _rates(slot, call)
+        return
     if kind == OPTIM_PARAM_GROUP:
         raise Error("NotImplementedError: ParamGroup is a parameter group's settings; it has no method " + String(query))
     if kind == OPTIM_RADAM or kind == OPTIM_ADADELTA:
@@ -3571,7 +3610,7 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     if query == Q_ZERO_GRAD:
         _zero_grad(slot, call)
         return
-    if query == Q_SET_LR or query == Q_SET_SCHEDULE or query == Q_SET_T or query == Q_SET_FLAGS:
+    if query == Q_SET_LR or query == Q_SET_T or query == Q_SET_FLAGS:
         _set(slot, call, query)
         return
     if slot[].live.handle != 0:
