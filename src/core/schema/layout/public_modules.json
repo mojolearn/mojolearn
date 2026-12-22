@@ -13,12 +13,6 @@
     "AdaBoostRegressor": [
       "ensemble"
     ],
-    "Adam": [
-      "training"
-    ],
-    "AdamW": [
-      "training"
-    ],
     "AdditiveChi2Sampler": [
       "kernel_approximation"
     ],
@@ -105,9 +99,6 @@
     ],
     "ConstantKernel": [
       "gaussian_process.kernels"
-    ],
-    "ConstantLR": [
-      "training"
     ],
     "Coordinator": [
       "cross_vendor"
@@ -683,9 +674,6 @@
     "RobustScaler": [
       "preprocessing"
     ],
-    "SGD": [
-      "training"
-    ],
     "SGDClassifier": [
       "linear_model"
     ],
@@ -871,12 +859,6 @@
     ],
     "VotingRegressor": [
       "ensemble"
-    ],
-    "WarmupCosineLR": [
-      "training"
-    ],
-    "WarmupLinearLR": [
-      "training"
     ],
     "WeibullAFTFitter": [
       "survx"

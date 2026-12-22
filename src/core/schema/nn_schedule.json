@@ -7,7 +7,7 @@
     {
       "name": "StepLR",
       "conformance_verify": {"construct": {"base_lr": 0.1, "step_size": 2, "gamma": 0.5}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "kind": 0, "role": "spec",
+      "kind": 0, "role": "spec", "modules": ["optim.lr_scheduler"],
       "doc": "The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "step_size", "gamma", "*", "device"],
       "words": 4, "fixed": {"0": 0},
@@ -41,7 +41,7 @@
     {
       "name": "ExponentialLR",
       "conformance_verify": {"construct": {"base_lr": 0.1, "gamma": 0.5}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "kind": 1, "role": "spec",
+      "kind": 1, "role": "spec", "modules": ["optim.lr_scheduler"],
       "doc": "The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.",
       "signature": ["base_lr", "gamma", "*", "device"],
       "words": 3, "fixed": {"0": 1},
@@ -73,7 +73,7 @@
     {
       "name": "OneCycleLR",
       "conformance_verify": {"construct": {"max_lr": 0.1, "total_steps": 10}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "kind": 2, "role": "spec",
+      "kind": 2, "role": "spec", "modules": ["optim.lr_scheduler"],
       "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
       "signature": ["max_lr", "total_steps", "epochs", "steps_per_epoch", "pct_start", "anneal_strategy", "cycle_momentum", "base_momentum", "max_momentum", "div_factor", "final_div_factor", "three_phase", "last_epoch", "*", "device"],
       "note": "lane w655 (task O): torch.optim.lr_scheduler.OneCycleLR's order and defaults after its optimizer (torch 2.11 lr_scheduler.py:2385-2400: max_lr, total_steps=None, epochs=None, steps_per_epoch=None, pct_start=0.3, anneal_strategy='cos', cycle_momentum=True, base_momentum=0.85, max_momentum=0.95, div_factor=25.0, final_div_factor=1e4, three_phase=False, last_epoch=-1); NEW words 8 .. 16 (training/schedule_member.mojo)",
@@ -122,7 +122,7 @@
     {
       "name": "ConstantWithWarmupLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "kind": 3, "role": "spec",
+      "kind": 3, "role": "spec", "modules": ["optim.lr_scheduler"],
       "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup), with its rate given here as peak_lr.",
       "note": "lane w655 (task O, PYTORCH_ALIGNMENT task O: 'ConstantLR with torch's meaning and the warmup form under its Hugging Face name'): renamed from ConstantLR, whose name is torch's factor schedule (kind 13); transformers' SchedulerType.CONSTANT_WITH_WARMUP = 'constant_with_warmup' (transformers/trainer_utils.py:585, optimization.py:80). The total_steps and min_lr it accepted and did not use are removed (a parameter accepted and ignored misleads its caller); training/schedule_member.mojo `_new` reads neither for kind 3, as before.",
       "signature": ["peak_lr", "warmup_steps", "*", "device"],
@@ -164,7 +164,7 @@
     {
       "name": "WarmupLinearLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2, "total_steps": 8}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "kind": 4, "role": "spec",
+      "kind": 4, "role": "spec", "modules": ["optim.lr_scheduler"],
       "doc": "A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
       "words": 6, "fixed": {"0": 4}, "init_from": "_Schedule",
@@ -208,7 +208,7 @@
     {
       "name": "WarmupCosineLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2, "total_steps": 8}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
-      "kind": 5, "role": "spec",
+      "kind": 5, "role": "spec", "modules": ["optim.lr_scheduler"],
       "doc": "A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.",
       "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
       "words": 6, "fixed": {"0": 5}, "init_from": "_Schedule",
@@ -288,7 +288,7 @@
     },
     {
       "name": "MultiStepLR",
-      "kind": 6, "role": "spec",
+      "kind": 6, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the multi_step schedule Sequential.configure trains with (autograd/nn_optim.mojo NN_SCHED_MULTI_STEP), as torch.optim.lr_scheduler.MultiStepLR's arguments; the optimizer whose rate it schedules is configure's. A specification (training/schedule_member.mojo kinds 6 ..): no lr_at here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "The rate multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR, for Sequential.configure (stepped once per epoch; the rate is the optimizer's).",
@@ -303,7 +303,7 @@
     },
     {
       "name": "CosineAnnealingLR",
-      "kind": 7, "role": "spec",
+      "kind": 7, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the cosine schedule Sequential.configure trains with (NN_SCHED_COSINE: torch's closed form), as torch.optim.lr_scheduler.CosineAnnealingLR's arguments. A specification: no lr_at here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2, as torch.optim.lr_scheduler.CosineAnnealingLR, for Sequential.configure (stepped once per epoch).",
@@ -318,7 +318,7 @@
     },
     {
       "name": "CosineAnnealingWarmRestarts",
-      "kind": 8, "role": "spec",
+      "kind": 8, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the cosine_warm_restarts schedule Sequential.configure trains with (NN_SCHED_WARM_RESTARTS), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts's arguments. A specification: no lr_at here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "Cosine annealing restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts, for Sequential.configure (stepped once per epoch).",
@@ -334,7 +334,7 @@
     },
     {
       "name": "ReduceLROnPlateau",
-      "kind": 9, "role": "spec",
+      "kind": 9, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the reduce_on_plateau schedule Sequential.configure trains with (NN_SCHED_PLATEAU over the epoch's loss), as torch.optim.lr_scheduler.ReduceLROnPlateau's arguments. A specification: no step here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "The rate multiplied by factor when the epoch's loss has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, for Sequential.configure (mode 'min', threshold_mode 'rel' and eps 1e-8, PyTorch's defaults, are the ones served).",
@@ -354,7 +354,7 @@
     },
     {
       "name": "LinearLR",
-      "kind": 10, "role": "spec",
+      "kind": 10, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the linear schedule Sequential.configure trains with (NN_SCHED_LINEAR), as torch.optim.lr_scheduler.LinearLR's arguments. A specification: no lr_at here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "The rate multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR, for Sequential.configure.",
@@ -370,7 +370,7 @@
     },
     {
       "name": "PolynomialLR",
-      "kind": 11, "role": "spec",
+      "kind": 11, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the polynomial schedule Sequential.configure trains with (NN_SCHED_POLYNOMIAL), as torch.optim.lr_scheduler.PolynomialLR's arguments. A specification: no lr_at here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "The rate decayed by (1 - epoch / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR, for Sequential.configure.",
@@ -385,7 +385,7 @@
     },
     {
       "name": "CyclicLR",
-      "kind": 12, "role": "spec",
+      "kind": 12, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w650 (S6): the cyclic schedule Sequential.configure trains with (NN_SCHED_CYCLIC), as torch.optim.lr_scheduler.CyclicLR's arguments. base_lr None (a Mojolearn default; torch requires it) is the optimizer's lr, as the fit's -1 word; max_lr None is refused by configure. A specification: no lr_at here.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "The rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR, for Sequential.configure; base_lr None is the optimizer's lr, and cycle_momentum must be False (the rate only cycles).",
@@ -409,7 +409,7 @@
     },
     {
       "name": "ConstantLR",
-      "kind": 13, "role": "spec",
+      "kind": 13, "role": "spec", "modules": ["optim.lr_scheduler"],
       "note": "lane w655 (task O): torch.optim.lr_scheduler.ConstantLR (torch 2.11 lr_scheduler.py:806-822: (optimizer, factor=1.0 / 3, total_iters=5, last_epoch=-1); factor outside [0, 1] raises ValueError 'Constant multiplicative factor expected to be between 0 and 1.'), the rate multiplied by factor for the first total_iters epochs; the constant_factor schedule Sequential.configure trains with (autograd/sequential_compile_admit.mojo `_schedule_into` kind 13, lane w650's hand-off). A specification as the other torch schedules of lane w650 (training/schedule_member.mojo kinds 6 ..): the optimizer whose rate it schedules is configure's. The warmup form this name held is ConstantWithWarmupLR.",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify test identity.sequence-optim-adamax-adadelta.accum (G6b: adam with constant_factor 0.5 for 2 epochs) configures a model with it."},
       "doc": "The rate multiplied by factor for the first total_iters epochs, then the optimizer's own rate, as torch.optim.lr_scheduler.ConstantLR, for Sequential.configure (stepped once per epoch; the rate is the optimizer's).",

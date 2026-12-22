@@ -6,7 +6,7 @@
   "estimators": [
     {
       "name": "SGD",
-      "kind": 0, "role": "spec",
+      "kind": 0, "role": "spec", "modules": ["optim"],
       "unknown_text": "TypeError: mojolearn.SGD: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
@@ -134,7 +134,7 @@
     },
     {
       "name": "Adam",
-      "kind": 1, "role": "spec",
+      "kind": 1, "role": "spec", "modules": ["optim"],
       "unknown_text": "TypeError: mojolearn.Adam: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
@@ -199,7 +199,7 @@
     },
     {
       "name": "AdamW",
-      "kind": 2, "role": "spec",
+      "kind": 2, "role": "spec", "modules": ["optim"],
       "unknown_text": "TypeError: mojolearn.AdamW: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
@@ -218,7 +218,7 @@
     },
     {
       "name": "RMSprop",
-      "kind": 3, "role": "spec",
+      "kind": 3, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.25, "momentum": 0.5, "centered": true}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -300,7 +300,7 @@
     },
     {
       "name": "Adagrad",
-      "kind": 4, "role": "spec",
+      "kind": 4, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25, "initial_accumulator_value": 0.5}, "fit": false, "calls": [
@@ -338,7 +338,7 @@
     },
     {
       "name": "Lion",
-      "kind": 5, "role": "spec",
+      "kind": 5, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25, "weight_decay": 0.5}, "fit": false, "calls": [
@@ -370,7 +370,7 @@
     },
     {
       "name": "Adafactor",
-      "kind": 6, "role": "spec",
+      "kind": 6, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -449,7 +449,7 @@
     },
     {
       "name": "LAMB",
-      "kind": 7, "role": "spec",
+      "kind": 7, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
         {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
@@ -529,7 +529,7 @@
     },
     {
       "name": "Adamax",
-      "kind": 8, "role": "spec",
+      "kind": 8, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25}, "fit": false, "calls": [
@@ -565,7 +565,7 @@
     },
     {
       "name": "NAdam",
-      "kind": 9, "role": "spec",
+      "kind": 9, "role": "spec", "modules": ["optim"],
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "RMSprop",
       "conformance_verify": {"construct": {"lr": 0.25, "decoupled_weight_decay": true, "weight_decay": 0.5}, "fit": false, "calls": [
@@ -692,7 +692,7 @@
     },
     {
       "name": "RAdam",
-      "kind": 12, "role": "spec",
+      "kind": 12, "role": "spec", "modules": ["optim"],
       "note": "lane w650 (S6): the RAdam settings Sequential.configure trains with (the fit's radam, autograd/nn_optim.mojo NN_OPT_RADAM), as torch.optim.RAdam's arguments; made without parameters (the model supplies them). No standalone step: the class is configure's (training/optim_member.mojo `_new`: a specification).",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "RAdam's settings, with torch.optim.RAdam's arguments and defaults, for Sequential.configure, whose model supplies the parameters. It has no step of its own: made over parameter arrays it is refused; give it to Sequential.configure.",
@@ -712,7 +712,7 @@
     },
     {
       "name": "Adadelta",
-      "kind": 13, "role": "spec",
+      "kind": 13, "role": "spec", "modules": ["optim"],
       "note": "lane w650 (S6): the Adadelta settings Sequential.configure trains with (the fit's adadelta, autograd/nn_optim.mojo NN_OPT_ADADELTA), as torch.optim.Adadelta's arguments; made without parameters (the model supplies them). No standalone step: the class is configure's (training/optim_member.mojo `_new`: a specification).",
       "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
       "doc": "Adadelta's settings, with torch.optim.Adadelta's arguments and defaults, for Sequential.configure, whose model supplies the parameters. It has no step of its own: made over parameter arrays it is refused; give it to Sequential.configure.",
