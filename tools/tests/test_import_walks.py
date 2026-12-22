@@ -126,6 +126,44 @@ def test_the_fan_out_and_layering_walks(tmp_path):
     assert INSIDE <= set(edges) and INSIDE <= set(edges["pkg/mod.mojo"])
 
 
+def test_each_walk_lists_each_directory_once_and_asks_each_import_once_per_directory(tmp_path, monkeypatch):
+    # lane w645 (round 5: three library builds staged for 39 to 70 minutes at one busy core, 122,902 listings): the
+    # staging walk, the binary cache's closure and the native-only smoke's closure read the same answers as before,
+    # and ask the file system for each directory's names once per walk and resolve each (module, names, directory) once
+    import stage
+    many = dict(FILES)
+    for i in range(6):   # six files of one directory import the same module: one answer for all of them
+        many["pkg/user%d.mojo" % i] = "from pkg.named import N\nfrom pkg.deep import d\n"
+    many[ROOT_FILE] = "from pkg.mod import run\n" + "".join("from pkg.user%d import x\n" % i for i in range(6))
+    tree = write(tmp_path, many)
+    listed, asked = [], []
+    names_in, resolve = bincache._names_in, stage.resolve
+
+    def counting_names(directory, listings=None):
+        cache = listings if listings is not None else bincache._DIR_NAMES   # (bincache._names_in's own rule)
+        if cache is None or str(directory) not in cache:
+            listed.append(str(directory))
+        return names_in(directory, listings)
+
+    def counting_resolve(module, names, importer, roots, listings=None):
+        asked.append((module, tuple(names), importer.parent))
+        return resolve(module, names, importer, roots, listings)
+    monkeypatch.setattr(bincache, "_names_in", counting_names)
+    monkeypatch.setattr(stage, "resolve", counting_resolve)
+    paths = stage.sources(tree, [ROOT_FILE], adapter_tops=set(stage.ADAPTER_TOPS) - {"capi"})
+    assert {p.relative_to(tree).as_posix() for p in paths} == set(many)
+    assert len(asked) == len(set(asked)) and len(listed) == len(set(listed))
+    listed.clear()
+    files, _generated = bincache.import_closure(tree, [tree / ROOT_FILE], [tree])
+    assert set(files) == set(many) and len(listed) == len(set(listed)) and bincache._DIR_NAMES is None
+    listed.clear()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import native_only_smoke
+    (tmp_path / "src").mkdir(exist_ok=True)
+    seen, errors = native_only_smoke.closure(tree, ROOT_FILE)
+    assert set(seen) == set(many) and errors == [] and len(listed) == len(set(listed))
+
+
 def test_the_targeted_rows_closure(tmp_path, monkeypatch):
     import targeted_rows
     tree = write(tmp_path, {"src/" + rel: text for rel, text in FILES.items()})
