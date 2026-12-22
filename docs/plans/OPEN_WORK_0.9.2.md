@@ -205,6 +205,20 @@ fits, a judged verify lane, a fault arm, one library unit.
   patches are regenerations (recorded as such).
 - SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
   moved by their tasks; check none is left after B.
+- `linalg.expm` of one large matrix runs on ONE device thread (pkpd/units.mojo `pk_expm_unit`, one matrix per thread
+  or host task; lane w641 lifted the 17 x 17 bound, so any n now runs serially there: AGENTS.md "The GPU path"). Owed
+  (audit w641a): a route for a stack with fewer matrices than parallel units, chosen by size on every column alike,
+  that runs Al-Mohy and Higham's same degree choice (pkpd/expm_bodies.mojo `pk_expm`) with its products on the
+  parallel GEMM (x_decomp/linalg_ops_kit_run.mojo `LinKit.mm`), its Pade solve on the kit's LU
+  (x_decomp `_lu_words` / `ld_lu_solve_run`) and its 1-norms on a device max reduction the kit does not have yet (only
+  `colsum`); bits change for those sizes on every column together.
+- `linalg.matmul` of stacks (numpy's (..., m, k) @ (..., k, n)): not served. The product is a packed output of
+  shape "[m,n]" written straight into the caller's buffer or `out=` dst (gemm/linalg_fn_entry.mojo:745-747); the
+  generator refuses a broadcast-lead or any-rank shape on a packed output (tools/ops/gen_function_schema.py:1606) and
+  an entry output is minted by the entry (:1541), so serving stacks through either form would add a copy (and on the
+  GPU path a download) to every rank-2 call. Owed: a generator output form whose leading axes are the broadcast of
+  two inputs' leading axes, allocated by the call before the entry runs (core/function_call.mojo), so the rank-2 path
+  is unchanged; then the stack path loops the GEMM per item (or one strided batched GEMM).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
