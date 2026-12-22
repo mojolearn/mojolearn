@@ -1286,7 +1286,8 @@ def _outputs(call: _Call) raises:
             var k = Int(source[2])
             var every = source[5] != 0.0
             if every or (0 <= k and k <= call[].x.cols):
-                call[].out_cols = call[].x.cols if every else k
+                # (lane w696c: k=0 is a size, ZERO COLUMNS; fit_transform's sizing before the fit said 0, "not sized")
+                call[].out_cols = call[].x.cols if every else (k if k > 0 else MEMBER_COLS_ZERO_WIDTH)
                 return
         # lane w696: "known after its fit" is the phrase core/member_present_entry.mojo `_WIDTH_AFTER_FIT` reads to size
         # fit_transform after the fit ("chosen by its fit" refused SelectPercentile / GenericUnivariateSelect's)

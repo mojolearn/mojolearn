@@ -75,7 +75,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT,
     MEMBER_CAN_NOTICES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT_STD, MEMBER_BORROWS_FIT, MEMBER_GIL_DOOR,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_NOTICES, MEMBER_F32, MEMBER_F64, MEMBER_I32,
-    MEMBER_SCOPE_NONE, MEMBER_FIT_OUTPUT_HELD,
+    MEMBER_SCOPE_NONE, MEMBER_FIT_OUTPUT_HELD, MEMBER_COLS_ZERO_WIDTH,
 )
 # lane iterimp-save (2026-12-10): THE SAVE WALK (EXPORT by index, IMPORT; section "THE SAVE" below)
 from core.member_abi import (
@@ -814,7 +814,8 @@ def _outputs(call: _CallPtr) raises:
     if call[].state != 0:
         var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if slot[].fitted:
-            call[].out_cols = slot[].out_cols
+            # (lane w696c: every column empty at fit and dropped is scikit-learn's (n, 0), a size: ZERO COLUMNS)
+            call[].out_cols = slot[].out_cols if slot[].out_cols > 0 else MEMBER_COLS_ZERO_WIDTH
             return
         keep_empty = slot[].words[II_OWNER_KEEP_EMPTY] != 0.0
         indicator = slot[].words[II_OWNER_INDICATOR] != 0.0
