@@ -24,6 +24,11 @@
 #   kind function: target is a public function path with a function conformance case (its first case with no
 #     refusal: the case's values and arrays, a required value included: every language passes each value by its
 #     name). The runner calls it and prints the core's digest of its one output.
+#   kind attribute (lane w646b): target as for an estimator case; <method> names a FITTED ATTRIBUTE. The runner makes
+#     and fits the model as above (no method is called), prints `state`, then reads the attribute by name in its own
+#     language (the core's one attribute answer, mojolearn_estimator_present) and prints the digest of each field it
+#     reads: part <attribute> for a dense attribute, part <attribute>.<field> for each dense numeric field of a composed
+#     one (cross_language.py `_attribute_case` lists them).
 #   kind family: a member family (the manifest's word) with NO case here, the line `<FAMILY> family <FAMILY> - <why>`;
 #     <why> says why. Every family of the manifest
 #     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
@@ -57,6 +62,8 @@ isolation_forest	estimator	IsolationForest	score_samples	random isolation paths;
 mlp	estimator	MLPClassifier	predict_proba	a neural network trained end to end: gradients, adam updates, minibatch shuffle
 scvi	estimator	SCVI	-	a variational autoencoder trained on counts (the neural trainer of nn_scvi): its fitted weights
 ridge	estimator	Ridge	predict	a linear solve; float32 targets
+ridge_coef	attribute	Ridge	coef_	a fitted attribute read by name: a linear model's float32 coefficients
+hmm_monitor	attribute	GaussianHMM	monitor_	a composed RESULT attribute read by name: the convergence monitor's history and iteration count (EM)
 huber	estimator	HuberRegressor	predict	an iterative robust loss (L-BFGS)
 omp	estimator	OrthogonalMatchingPursuit	predict	greedy selection with least squares
 qn_regressor	estimator	QNRegressor	predict	a quasi-Newton solver

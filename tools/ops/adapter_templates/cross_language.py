@@ -134,8 +134,8 @@ def read_list(path=CASES_FILE):
                     raise ValueError("%s:%d: family %s is named twice" % (path, n, target))
                 families[target] = why
                 continue
-            if kind not in ("estimator", "function"):
-                raise ValueError("%s:%d: kind %r is not estimator, function or family" % (path, n, kind))
+            if kind not in ("estimator", "function", "attribute"):
+                raise ValueError("%s:%d: kind %r is not estimator, function, attribute or family" % (path, n, kind))
             if name in seen:
                 raise ValueError("%s:%d: case %s is named twice" % (path, n, name))
             seen.add(name)
@@ -304,6 +304,54 @@ def _estimator_case(name, target, method, plans):
             "method": method, "method_dtype": mdtype, "method_rank": mrank, "parts": parts}, None
 
 
+def _attribute_case(name, target, attribute, plans):
+    """Lane w646b (method parity, item 9): A FITTED ATTRIBUTE READ IN EVERY LANGUAGE, the case kind "attribute" (the
+    list's fourth field names the attribute; its own function and kind word, beside lane w632a's function-state kind).
+    The model is made and fitted as an estimator case with no method (`_estimator_case`), then the attribute is read by
+    name through the core's ONE ATTRIBUTE ANSWER (mojolearn_estimator_present: an array its value under the attribute's
+    own name; a composed RESULT one field per Python field name) and each FIELD digested as an answer is (rank 2, the
+    language's own array). `attribute_fields` lists the fields read, decided here once: [attribute] for a dense
+    attribute, else the composed attribute's dense numeric fields (by their source attributes' dtypes, in the manifest's
+    order); a part is "<attribute>" for the attribute's own field and "<attribute>.<field>" for a composed one's."""
+    case, why = _estimator_case(name, target, None, plans)
+    if case is None:
+        return None, why
+    if not case["fit"]:
+        return None, "its entry fits nothing (a fitted attribute is read after the fit)"
+    est = next((e for e in plans["estimators"] if e["name"] == case["estimator"]), None)
+    attrs = {a["name"]: a for a in (est or {}).get("attributes") or []}
+    a = attrs.get(attribute)
+    if a is None:
+        return None, "%s has no attribute %s" % (case["estimator"], attribute)
+    if a.get("c_pending") or a.get("state") or a.get("none") or a.get("list") or a.get("text"):
+        return None, "attribute %s is not one dense array or a composed RESULT" % attribute
+
+    def dense(x):
+        dt = x.get("as") or x.get("dtype")
+        return dt in DENSE and (x.get("rank") or 0) <= 2 and not x.get("list") and not x.get("text") \
+            and not x.get("dtype_from_block") and not x.get("state")
+
+    if a.get("compose"):
+        fields = [(f, attrs[src]) for f, src in a["compose"]["fields"] if src in attrs and dense(attrs[src])]
+        if not fields:
+            return None, "composed attribute %s has no dense numeric field" % attribute
+        names = [f for f, _src in fields]
+        parts = ["%s.%s" % (attribute, f) for f in names]
+    elif dense(a) and not a.get("result") and not a.get("compose_given"):
+        names, parts = [attribute], [attribute]
+    else:
+        return None, "attribute %s is not one dense array or a composed RESULT" % attribute
+    # (the entry's own call, a verify lane's method, is not made: the case reads the attribute only)
+    return dict(case, kind="attribute", method=None, method_dtype=None, method_rank=None, attribute=attribute,
+                attribute_fields=names, parts=["state"] + parts), None
+
+
+def attribute_part(attribute, field):
+    """The printed part of one field of an attribute case (`_attribute_case`): the attribute's own field is the
+    attribute, a composed one's "<attribute>.<field>"."""
+    return attribute if field == attribute else "%s.%s" % (attribute, field)
+
+
 def _function_case(name, target, plans):
     fconf = plans.get("function_conformance") or {}
     entry = next((f for f in fconf.get("functions") or [] if f.get("function") == target), None)
@@ -416,6 +464,8 @@ def cases(plans):
     for name, kind, target, method, _why in entries:
         if kind == "estimator":
             case, why = _estimator_case(name, target, method, plans)
+        elif kind == "attribute":
+            case, why = _attribute_case(name, target, method, plans)
         else:
             case, why = _function_case(name, target, plans)
         if case is None:
@@ -585,7 +635,9 @@ static void print_digest(const char *name, const char *part, const void *data, i
 static void estimator_case(const char *name, const char *estimator, int64_t n, const char *const *keys,
                            const int64_t *kinds, const double *numbers, const int64_t *integers,
                            const char *const *texts, int fit, const float *x, int64_t rows, int64_t cols,
-                           int64_t steps, const void *y, int64_t y_dtype, int64_t classes, const char *method) {
+                           int64_t steps, const void *y, int64_t y_dtype, int64_t classes, const char *method,
+                           const char *attribute, int64_t n_fields, const char *const *fields,
+                           const char *const *parts) {
     int64_t family = 0, state = 0;
     const int64_t x_flags = steps > 0 ? MOJOLEARN_X_STEPS(steps) : 0;
     ++cases_run;
@@ -640,6 +692,36 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
             print_digest(name, method, answer, 2, shape, dtype);
         }
         free(answer);
+    }
+    if (attribute != NULL) {
+        /* lane w646b (the attribute kind): the attribute read by name, the core's ONE attribute answer
+           (mojolearn_estimator_present), each listed field digested in the answer's form (rank 2) */
+        int64_t result = 0;
+        if (mojolearn_estimator_present(state, attribute, &result) != 0) {
+            refused(name, parts[0]);
+        } else {
+            for (int64_t f = 0; f < n_fields; ++f) {  /* small-loop(the attribute's listed fields) */
+                int64_t rank = 0, shape[8] = {0}, frows = 0, fcols = 0, dtype = -1;
+                if (mojolearn_result_shape(result, fields[f], &rank, shape) != 0
+                    || mojolearn_result_get(result, fields[f], NULL, 0, -1, &frows, &fcols, &dtype) != 0 || rank > 2) {
+                    refused(name, parts[f]);
+                    continue;
+                }
+                int64_t count = 1;
+                for (int64_t k = 0; k < rank; ++k) count *= shape[k];
+                const int64_t form[2] = {rank == 0 ? 1 : shape[0], rank == 2 ? shape[1] : 1};
+                size_t item = item_of(dtype);
+                void *data = calloc((size_t)(count > 0 ? count : 1), item ? item : 1);
+                if (data == NULL
+                    || mojolearn_result_get(result, fields[f], data, count * (int64_t)item, -1, &frows, &fcols,
+                                            &dtype) != 0)
+                    refused(name, parts[f]);
+                else
+                    print_digest(name, parts[f], data, 2, form, dtype);
+                free(data);
+            }
+            mojolearn_result_free(result);
+        }
     }
     mojolearn_member_free(family, state);
 }
@@ -708,11 +790,19 @@ def _c_estimator(case, k):
             # than the nine adapters' for the same y
             y_dtype, classes = "MOJOLEARN_DTYPE_F32", "MOJOLEARN_CLASSES_GIVEN"
         y = "y%d" % k
+    # (lane w646b: an attribute case reads the attribute by name after the fit, its listed fields and their parts)
+    attribute, fields = case.get("attribute"), case.get("attribute_fields") or []
+    if attribute:
+        out.append("    static const char *const f%d[] = {%s};" % (k, ", ".join(c_str(f) for f in fields)))
+        out.append("    static const char *const p%d[] = {%s};" % (
+            k, ", ".join(c_str(attribute_part(attribute, f)) for f in fields)))
     out.append("    estimator_case(%s, %s, v%d_n, v%d_keys, v%d_kinds, v%d_numbers, v%d_integers, v%d_texts, %d, x%d, %d, "
-               "%d, %d, %s, %s, %s, %s);" % (
+               "%d, %d, %s, %s, %s, %s, %s, %d, %s, %s);" % (
                    c_str(case["case"]), c_str(case["estimator"]), k, k, k, k, k, k, 1 if case["fit"] else 0, k, rows,
                    cols, case.get("x_steps", 0), y, y_dtype, classes,
-                   c_str(case["method"]) if case["method"] else "NULL"))
+                   c_str(case["method"]) if case["method"] else "NULL",
+                   c_str(attribute) if attribute else "NULL", len(fields), "f%d" % k if attribute else "NULL",
+                   "p%d" % k if attribute else "NULL"))
     return ["    {"] + ["    " + line for line in out] + ["    }"]
 
 
@@ -762,7 +852,8 @@ def render_c(normalized):
             "    if (report == NULL) {", "        refused(\"runtime_report\", \"report\");", "        return 1;", "    }",
             "    printf(\"INSTALL_CHECK report %s\\n\", report);", "    free(report);"]
     for k, case in enumerate(normalized):
-        out += _c_estimator(case, k) if case["kind"] == "estimator" else _c_function(case, k)
+        # (lane w646b: an attribute case is the estimator case with the attribute read after its fit)
+        out += _c_estimator(case, k) if case["kind"] in ("estimator", "attribute") else _c_function(case, k)
     out += ["    printf(\"XLANG_END\\t%lld\\n\", (long long)cases_run);", "    return 0;", "}", ""]
     return "\n".join(out)
 
