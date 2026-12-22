@@ -616,13 +616,17 @@ def keyword_args(m, fit_params):
 TEXT = "text"   # the third labels form (lane A2-R, ABI 9 amended): y a List[String] of TEXT labels the core encodes
 
 
-def data_args(m, weighted, labels=False):
+def data_args(m, weighted, labels=False, no_y=False):
     """The method's data arguments and the views they make (X, y, sample_weight, classes, targets). `weighted`:
     the overload that takes sample_weight (no default: a `List[Float32]()` default would be a call as a default
     argument value, AGENTS.md part 6; the overload without it passes no weights). `labels`: False (class codes),
     True (numeric labels, List[Float64]) or TEXT (text labels, List[String]: the runtime packs them once and the core
-    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text)."""
+    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text). `no_y` (lane w620b): the
+    overload of a fit whose y is optional that takes none (`fit_without_y`): y is MemberMatrix(), classes 0, as an
+    X-only fit's."""
     names = {i["name"]: i for i in m["inputs"]}
+    if no_y:
+        names.pop("y", None)
     if "X" not in names and "y" in names:
         return y_only_args(names["y"], labels)
     args = ["x: List[Float32]"]
@@ -680,6 +684,13 @@ def y_only_args(y, labels):
         return (["y: List[Float32]", "rows: Int", "cols: Int"], 'f32_matrix(y, rows, cols, "y")', "MemberMatrix()",
                 "MEMBER_CLASSES_GIVEN")
     return ["y: List[Float32]"], 'f32_matrix(y, len(y), 1, "y")', "MemberMatrix()", "MEMBER_CLASSES_GIVEN"
+
+
+def fit_without_y(m):
+    """Lane w620b: a fit (with or without a fit output) that takes X and an OPTIONAL y (Python's fit(X, y=None), as
+    UMAP's "y:F32[n,t]?"): `_method_blocks` writes its X-only overload beside the y forms (`data_args` no_y)."""
+    names = {i["name"]: i for i in m["inputs"]}
+    return m["op"] == "FIT" and "X" in names and "y" in names and bool(names["y"].get("optional"))
 
 
 def y_fit(m):
@@ -840,6 +851,14 @@ def _method_blocks(m, fit_params):
             else:
                 kw_params = None
             blocks.append(_method_variant(m, weighted, labels, kw_params))
+    if fit_without_y(m):
+        # lane w620b (a parity defect: Python's fit(X, y=None), as UMAP's, was offered here only WITH a y, so a Mojo
+        # caller could not fit without one): the same fit with y left out, X (and sample_weight) only, one overload per
+        # weights form; its arity and argument types differ from every y form's (no ambiguity), and no existing
+        # overload's body changes
+        for weighted in ([False, True] if takes_weights else [False]):
+            blocks.append(_method_variant(m, weighted, False, fit_params if m["fit_output"] is None else None,
+                                          no_y=True))
     if m["output_role"] == "class_codes" and m["op"] == "PREDICT":
         blocks.append(["    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
                        '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
@@ -906,8 +925,8 @@ def mojo_forms_doc(m):
     return extra
 
 
-def _method_variant(m, weighted, labels, fit_params):
-    args, y_view, w_view, classes = data_args(m, weighted, labels)
+def _method_variant(m, weighted, labels, fit_params, no_y=False):
+    args, y_view, w_view, classes = data_args(m, weighted, labels, no_y)
     kw_pos, kw_args, kw_body = keyword_args(m, fit_params) if fit_params is not None else ([], [], [])
     if not (kw_pos or kw_args):
         kw_body = []
@@ -925,7 +944,7 @@ def _method_variant(m, weighted, labels, fit_params):
         # each exactly (Mojo's API lists have one element type: never a fixed float32)
         elem, elem_dtype, zero = ELEMENTS["F64"]
     doc ='        """`%s`: %s -> %s.%s"""' % (m["name"], ", ".join(
-        i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
+        i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight") and not (no_y and i["name"] == "y")),
                                              "self" if form == "self" else (m["output_dtype"] + (
                                                  m["output_shape"] or "")), mojo_forms_doc(m))
     if m["op"] == "FIT" and m["fit_output"] is None:
@@ -933,7 +952,7 @@ def _method_variant(m, weighted, labels, fit_params):
             # lane mojo-fit-result (core-forms B2): the fit returns Python's result object from its own RESULT
             return result_fit_lines(m, args, result_fit_doc(m, [
                 i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight")
-                and i["name"] not in plan.KEYWORD_INPUTS]), kw_body, x_view, y_view, w_view, classes, labels)
+                and i["name"] not in plan.KEYWORD_INPUTS and not (no_y and i["name"] == "y")]), kw_body, x_view, y_view, w_view, classes, labels)
         if labels == TEXT:
             # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
