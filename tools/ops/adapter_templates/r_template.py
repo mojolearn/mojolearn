@@ -479,6 +479,12 @@ def constructor_name(e):
     named = e["constructs"]
     if named:
         return r_ident("%s_%s" % (r_name(named[0]), named[1]), "estimator")
+    if e.get("declares"):
+        # lane w640 (S4): a layer declaration (the manifest's "declares", its Sequential method) is nn_<method>, or
+        # nn_lazy_<method> for a Lazy class, as the torch package for R names its modules (nn_linear, nn_relu): its
+        # snake class name would meet the builder's generic of the same layer (Linear's linear), which R's pipe uses
+        lazy = e["name"].startswith("Lazy")
+        return r_ident(("nn_lazy_" if lazy else "nn_") + e["declares"], "estimator")
     return r_name(e["name"])
 
 

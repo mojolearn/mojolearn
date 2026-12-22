@@ -8653,6 +8653,11 @@ def manifest_estimators(estimators, internal=False):
                     "python_sequence_of"):
             if key in e:
                 entry[key] = e[key]
+        if e.get("_declares"):
+            # lane w640 (S4): the Sequential layer method a layer declaration class declares (`declaration_estimators`);
+            # a language whose constructors are snake-case names them from it (R: nn_linear, nn_lazy_conv2d, as the
+            # torch package for R does), so a class and the builder method of the same layer do not meet
+            entry["declares"] = e["_declares"]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static
         # constructor), nn3's construction through a method's named array block, a class with no fit, Python's
         # results class of the fitted estimator, C57's receivers (documentation), C59 a family of typed admissions
