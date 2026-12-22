@@ -21,3 +21,4 @@ ReduceLROnPlateau
 LinearLR
 PolynomialLR
 CyclicLR
+ConstantLR

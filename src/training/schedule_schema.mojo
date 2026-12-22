@@ -2,7 +2,7 @@
 """THE SCHEDULES' `from_config` HOOK (lane nn2b2, 2026-12-07; docs/plans/SCHEMA_READER_SPEC.md C16, C56), a leaf of
 the generated schema table (it imports the schema types and text helpers and the config-name plan only).
 
-  schedule_from_config_hook  ConstantLR / WarmupLinearLR / WarmupCosineLR.from_config(cfg): the door's
+  schedule_from_config_hook  ConstantWithWarmupLR (was ConstantLR) / WarmupLinearLR / WarmupCosineLR.from_config(cfg): the door's
                              OPTIMIZER_OPN_SCHEDULE_FROM_CONFIG (bindings/optimizer_schedule_native_door.mojo
                              :190-220): cfg['kind'] ('constant', 'linear', 'cosine': the class it makes, whichever
                              class's from_config is called, as Python's staticmethod), cfg['peak_lr'],
@@ -11,7 +11,7 @@ the generated schema table (it imports the schema types and text helpers and the
                              (its 'kind' and 'device' TEXT values: ABI 13 wave 2); a None value travels as the NONE
                              NaN (training/optim_schema.mojo SCHEMA_NONE_NAN_BITS).
                              NEW words (training/schedule_member.mojo, the warmup three): [0] the member kind
-                             (3 ConstantLR, 4 WarmupLinearLR, 5 WarmupCosineLR), [1] peak_lr, [2] warmup_steps,
+                             (3 ConstantWithWarmupLR, 4 WarmupLinearLR, 5 WarmupCosineLR), [1] peak_lr, [2] warmup_steps,
                              [3] total_steps, [4] 1 when total_steps is given, [5] min_lr. The ranges and the
                              integer checks are the constructor's (training/optimizer_schedule_plan.mojo
                              optimizer_warmup_schedule, at NEW: the same words).

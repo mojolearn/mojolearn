@@ -678,23 +678,25 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
         o[_O_GAMMA] = _sv_float(_w(n, 2, 0.1))
     elif kind == _S_ONECYCLE:
         # [1] max_lr [2] total_steps [3] pct_start [4] anneal_strategy (0 cos, 1 linear) [5] div_factor
-        # [6] final_div_factor [7] three_phase; the rate only cycles (no momentum: the class has none)
+        # [6] final_div_factor [7] three_phase [8] cycle_momentum (lane w655: torch's default True, which the fit
+        # refuses in its words below: it cycles the rate only) [11] total_steps given [12] epochs [14] steps_per_epoch
         o[_O_SCHEDULE] = _sv_text("one_cycle")
         o[_O_LR] = _sv_float(_w(n, 1, 0.0))
-        o[_O_TOTAL_STEPS] = _sv_int(_w(n, 2, 0.0))
+        var total = _w(n, 2, 0.0) if _w(n, 11, 0.0) != 0.0 else _w(n, 12, 0.0) * _w(n, 14, 0.0)
+        o[_O_TOTAL_STEPS] = _sv_int(total)
         o[_O_PCT_START] = _sv_float(_w(n, 3, 0.3))
         o[_O_ANNEAL] = _sv_text(String("linear") if _w(n, 4, 0.0) == 1.0 else String("cos"))
         o[_O_DIV_FACTOR] = _sv_float(_w(n, 5, 25.0))
         o[_O_FINAL_DIV] = _sv_float(_w(n, 6, 1e4))
         o[_O_THREE_PHASE] = _sv_bool(_w(n, 7, 0.0) != 0.0)
-        o[_O_CYCLE_MOMENTUM] = _sv_bool(False)
+        o[_O_CYCLE_MOMENTUM] = _sv_bool(_w(n, 8, 1.0) != 0.0)
     elif kind == _S_CONSTANT or kind == _S_WARMUP_LINEAR or kind == _S_WARMUP_COSINE:
         # [1] peak_lr [2] warmup_steps [3] total_steps [4] total_steps given [5] min_lr
         o[_O_LR] = _sv_float(_w(n, 1, 0.0))
         var warmup = _w(n, 2, 0.0)
         if kind == _S_CONSTANT:
-            _no(warmup != 0.0, cls, "a warmup is served by WarmupLinearLR and WarmupCosineLR; ConstantLR is the "
-                + "constant rate peak_lr (warmup_steps=0)")
+            _no(warmup != 0.0, cls, "a warmup is served by WarmupLinearLR and WarmupCosineLR; ConstantWithWarmupLR is "
+                + "the constant rate peak_lr here (warmup_steps=0)")
             return
         _no(_w(n, 4, 0.0) == 0.0, cls, "Sequential's fit needs total_steps (optimizer steps)")
         o[_O_WARMUP] = _sv_int(warmup)
@@ -767,8 +769,8 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
     elif kind == _S_CONSTANT_FACTOR:
         # torch's ConstantLR(factor=1/3, total_iters=5, last_epoch=-1), the fit's constant_factor: its class is task O's
         # (docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task O: "ConstantLR with torch's meaning (configure's
-        # 'constant_factor' body) and the warmup form under its Hugging Face name"), which takes kind 13 with the words
-        # [1] factor [2] total_iters [3] last_epoch; read here once it exists (lane w650's hand-off)
+        # 'constant_factor' body) and the warmup form under its Hugging Face name"), kind 13 with the words
+        # [1] factor [2] total_iters [3] last_epoch (lane w655: made; the warmup form is ConstantWithWarmupLR, kind 3)
         o[_O_SCHEDULE] = _sv_text("constant_factor")
         o[_O_FACTOR] = _sv_float(_w(n, 1, 1.0 / 3.0))
         o[_X_TOTAL_ITERS] = _sv_int(_w(n, 2, 5.0))

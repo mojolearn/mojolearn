@@ -26,8 +26,9 @@ way; a list of named steps is a list of (name, model) pairs in the language's ow
 `Session` holds device tensors and the operations that combine them, with gradients; `Program` is a captured
 sequence of a session's operations that can be fitted, saved and loaded; `Sequential` builds a model layer by
 layer; the optimizers (`SGD`, `Adam`, `AdamW`, `RMSprop`, `Adagrad`, `Adamax`, `NAdam`, `Lion`, `Adafactor`,
-`LAMB`) and schedules (`StepLR`, `ExponentialLR`, `OneCycleLR`, `ConstantLR`, `WarmupLinearLR`,
-`WarmupCosineLR`) train them; `TransformerBlock` and `Mamba1Block`, `Mamba2Block` and `Mamba3Block` are the
+`LAMB`) and schedules (`StepLR`, `ExponentialLR`, `OneCycleLR`, `ConstantWithWarmupLR`, `WarmupLinearLR`,
+`WarmupCosineLR`; and for `Sequential.configure` PyTorch's `ConstantLR`, `MultiStepLR`, `CosineAnnealingLR`,
+`CosineAnnealingWarmRestarts`, `LinearLR`, `PolynomialLR`, `CyclicLR` and `ReduceLROnPlateau`) train them; `TransformerBlock` and `Mamba1Block`, `Mamba2Block` and `Mamba3Block` are the
 sequence blocks with their decode sessions and states. Each is a class with the same methods in every package.
 
 User code enters a model only as data or as a captured program: the core never calls back into your language.

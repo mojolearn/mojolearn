@@ -49,7 +49,7 @@ comptime SEQUENCE_SCHEMA_SCHEDULE = 20
 
 def sequence_schedule_refusal() -> String:
     """The door's refusal of a value that is no built-in schedule (bindings/optimizer_admission_door.mojo:76)."""
-    return ("TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantLR, WarmupLinearLR, "
+    return ("TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantWithWarmupLR, WarmupLinearLR, "
         + "WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the "
         + "native runtime")
 
@@ -78,13 +78,20 @@ def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> 
         return acc^
     if kind == 2:
         # OneCycleLR: class index 5, LrSpec(10, linear, three_phase, total_steps, max_lr, div, final_div, pct_start)
-        if len(w) < 8:
+        # lane w655 (task O): OneCycleLR's words 8 .. 16 (core/schema/nn_schedule.json): [8] cycle_momentum (torch's
+        # default True, refused: the fit steps the rate only), [11] total_steps given, [12] epochs, [14]
+        # steps_per_epoch (total_steps None: their product, as torch's; the schedule's NEW checked them)
+        if len(w) < 17:
             raise Error(sequence_schedule_refusal())
+        if w[8] != 0.0:
+            raise Error("ValueError: OneCycleLR with cycle_momentum=True (PyTorch's default) cycles the momentum, "
+                + "which lr_schedule does not: this schedule sets the learning rate only; pass cycle_momentum=False")
+        var total = Int(w[2]) if w[11] != 0.0 else Int(w[12]) * Int(w[14])
         acc[0] = 5.0
         acc[1] = 10.0
         acc[2] = 1.0 if w[4] != 0.0 else 0.0
         acc[3] = 1.0 if w[7] != 0.0 else 0.0
-        acc[4] = Float64(Int(w[2]))
+        acc[4] = Float64(total)
         acc[5] = w[1]
         acc[6] = w[5]
         acc[7] = w[6]

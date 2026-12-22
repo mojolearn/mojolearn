@@ -75,8 +75,9 @@
       "conformance_verify": {"construct": {"max_lr": 0.1, "total_steps": 10}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 2, "role": "spec",
       "doc": "The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.",
-      "signature": ["max_lr", "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase", "*", "device"],
-      "words": 8, "fixed": {"0": 2},
+      "signature": ["max_lr", "total_steps", "epochs", "steps_per_epoch", "pct_start", "anneal_strategy", "cycle_momentum", "base_momentum", "max_momentum", "div_factor", "final_div_factor", "three_phase", "last_epoch", "*", "device"],
+      "note": "lane w655 (task O): torch.optim.lr_scheduler.OneCycleLR's order and defaults after its optimizer (torch 2.11 lr_scheduler.py:2385-2400: max_lr, total_steps=None, epochs=None, steps_per_epoch=None, pct_start=0.3, anneal_strategy='cos', cycle_momentum=True, base_momentum=0.85, max_momentum=0.95, div_factor=25.0, final_div_factor=1e4, three_phase=False, last_epoch=-1); NEW words 8 .. 16 (training/schedule_member.mojo)",
+      "words": 17, "fixed": {"0": 2},
       "attributes": [
         {"name": "max_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Peak rate, as stored."},
         {"name": "total_steps", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps of the cycle."},
@@ -90,12 +91,18 @@
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
         {"name": "max_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_lr must be a real number", "TypeError: OneCycleLR: max_lr must be a real number"], "stage": "construct", "value": "float", "doc": "Peak rate."},
-        {"name": "total_steps", "type": "number", "default": null, "required": true, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Steps of the cycle; >= 1."},
+        {"name": "total_steps", "type": "number", "default": null, "none_flag_word": 11, "pack": {"word": 2}, "kind_texts": ["", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer", "TypeError: OneCycleLR: total_steps must be an integer"], "stage": "construct", "value": "int|None", "doc": "Steps of the cycle; >= 1. None: epochs times steps_per_epoch.", "note": "lane w655 (task O): torch's optional total_steps (was required)"},
+        {"name": "epochs", "type": "number", "default": null, "none_flag_word": 13, "pack": {"word": 12}, "kind_texts": ["", "TypeError: OneCycleLR: epochs must be an integer", "TypeError: OneCycleLR: epochs must be an integer", "TypeError: OneCycleLR: epochs must be an integer", "TypeError: OneCycleLR: epochs must be an integer"], "stage": "construct", "value": "int|None", "doc": "With steps_per_epoch, the cycle's steps when total_steps is None.", "note": "lane w655 (task O): torch's argument"},
+        {"name": "steps_per_epoch", "type": "number", "default": null, "none_flag_word": 15, "pack": {"word": 14}, "kind_texts": ["", "TypeError: OneCycleLR: steps_per_epoch must be an integer", "TypeError: OneCycleLR: steps_per_epoch must be an integer", "TypeError: OneCycleLR: steps_per_epoch must be an integer", "TypeError: OneCycleLR: steps_per_epoch must be an integer"], "stage": "construct", "value": "int|None", "doc": "With epochs, the cycle's steps when total_steps is None.", "note": "lane w655 (task O): torch's argument"},
+        {"name": "cycle_momentum", "type": "truthy", "default": true, "pack": {"word": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Cycle the momentum inversely to the rate, as PyTorch (default True). The momentum is not cycled here: an optimizer's lr_schedule and Sequential.configure refuse True in words; give cycle_momentum=False. The rates (lr_at, lr_values) are the same either way.", "note": "lane w655 (task O, PYTORCH_ALIGNMENT defect 7): torch's argument and default (torch 2.11 lr_scheduler.py:2385-2400); the cycling itself is open (the steps' momentum / beta1 per step: docs/plans/OPEN_WORK_0.9.2.md)"},
+        {"name": "base_momentum", "type": "number", "default": 0.85, "pack": {"word": 9}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: base_momentum must be a real number", "TypeError: OneCycleLR: base_momentum must be a real number"], "stage": "construct", "value": "float", "doc": "The lowest momentum of the cycle (PyTorch's default 0.85); read with cycle_momentum=True only.", "note": "lane w655 (task O)"},
+        {"name": "max_momentum", "type": "number", "default": 0.95, "pack": {"word": 10}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: max_momentum must be a real number", "TypeError: OneCycleLR: max_momentum must be a real number"], "stage": "construct", "value": "float", "doc": "The highest momentum of the cycle (PyTorch's default 0.95); read with cycle_momentum=True only.", "note": "lane w655 (task O)"},
         {"name": "pct_start", "type": "number", "default": 0.3, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: pct_start must be a real number", "TypeError: OneCycleLR: pct_start must be a real number"], "stage": "construct", "value": "float", "doc": "Fraction of the cycle spent rising; in [0, 1]."},
         {"name": "anneal_strategy", "type": "enum", "default": "cos", "pack": {"word": 4}, "spellings": {"cos": 0, "linear": 1}, "enum_text": "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "kind_texts": ["ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'", "", "ValueError: OneCycleLR: anneal_strategy must be 'cos' or 'linear'"], "stage": "construct", "value": "str", "doc": "'cos' or 'linear'."},
         {"name": "div_factor", "type": "number", "default": 25.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: div_factor must be a real number", "TypeError: OneCycleLR: div_factor must be a real number"], "stage": "construct", "value": "float", "doc": "Initial rate = max_lr / div_factor; nonzero."},
         {"name": "final_div_factor", "type": "number", "default": 10000.0, "pack": {"word": 6}, "kind_texts": ["", "", "", "TypeError: OneCycleLR: final_div_factor must be a real number", "TypeError: OneCycleLR: final_div_factor must be a real number"], "stage": "construct", "value": "float", "doc": "Final rate = initial / final_div_factor; nonzero."},
-        {"name": "three_phase", "type": "truthy", "default": false, "pack": {"word": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Kept as given (the rates are the two-phase cycle's, as Python's)."}
+        {"name": "three_phase", "type": "truthy", "default": false, "pack": {"word": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Use PyTorch's three-phase cycle: up to max_lr, back down to the initial rate, then down to the final rate.", "note": "lane w655 (task O): served (training/optimizer_schedule_plan.mojo `optimizer_cycle_schedule` puts it in the spec, the one body sequence/lr_table.mojo kind 10); it was kept as given and the two-phase rates answered (bits change for three_phase=True)"},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 16}, "kind_texts": ["", "TypeError: OneCycleLR: last_epoch must be an integer", "TypeError: OneCycleLR: last_epoch must be an integer", "TypeError: OneCycleLR: last_epoch must be an integer", "TypeError: OneCycleLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1: the schedule starts at its first step (lr_at counts the steps).", "note": "lane w655 (task O): torch's argument; another value refused (training/schedule_member.mojo `_new`)"}
       ],
       "methods": [
         {"name": "lr_at", "doc": "The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
@@ -113,26 +120,23 @@
       ]
     },
     {
-      "name": "ConstantLR",
+      "name": "ConstantWithWarmupLR",
       "conformance_verify": {"construct": {"peak_lr": 0.1, "warmup_steps": 2}, "call": {"method": "lr_values", "keywords": {"n": 8}}},
       "kind": 3, "role": "spec",
-      "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).",
-      "signature": ["peak_lr", "warmup_steps", "total_steps", "min_lr", "*", "device"],
+      "doc": "peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup), with its rate given here as peak_lr.",
+      "note": "lane w655 (task O, PYTORCH_ALIGNMENT task O: 'ConstantLR with torch's meaning and the warmup form under its Hugging Face name'): renamed from ConstantLR, whose name is torch's factor schedule (kind 13); transformers' SchedulerType.CONSTANT_WITH_WARMUP = 'constant_with_warmup' (transformers/trainer_utils.py:585, optimization.py:80). The total_steps and min_lr it accepted and did not use are removed (a parameter accepted and ignored misleads its caller); training/schedule_member.mojo `_new` reads neither for kind 3, as before.",
+      "signature": ["peak_lr", "warmup_steps", "*", "device"],
       "words": 6, "fixed": {"0": 3},
       "attributes": [
         {"name": "peak_lr", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "As stored (float32-rounded)."},
         {"name": "warmup_steps", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Warmup steps."},
-        {"name": "total_steps", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "none_negative": true, "doc": "None (ConstantLR does not use it)."},
-        {"name": "min_lr", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "0.0 (ConstantLR does not use it)."},
         {"name": "kind", "class_value": "constant", "doc": "'constant' (the config's kind)."},
         {"name": "device", "param": true, "doc": "As constructed."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the schedule's owner runs; every device returns the same rates.", "note": "lane parity-main G08: listed first, as origin/main old door optimizer_schedule_native_door admitted device before every setting."},
-        {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantLR: peak_lr must be a real number", "TypeError: ConstantLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate after warmup; finite and >= 0."},
-        {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer", "TypeError: ConstantLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."},
-        {"name": "total_steps", "type": "number", "default": null, "pack": {"word": 3}, "none_flag_word": 4, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|str|bool|None", "doc": "Accepted and not used (as Python's ConstantLR)."},
-        {"name": "min_lr", "type": "number", "default": 0.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|float|str|bool|None", "doc": "Accepted and not used (as Python's ConstantLR)."}
+        {"name": "peak_lr", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantWithWarmupLR: peak_lr must be a real number", "TypeError: ConstantWithWarmupLR: peak_lr must be a real number"], "stage": "construct", "value": "float", "doc": "The rate after warmup; finite and >= 0."},
+        {"name": "warmup_steps", "type": "number", "default": 0, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantWithWarmupLR: warmup_steps must be an integer", "TypeError: ConstantWithWarmupLR: warmup_steps must be an integer", "TypeError: ConstantWithWarmupLR: warmup_steps must be an integer", "TypeError: ConstantWithWarmupLR: warmup_steps must be an integer"], "stage": "construct", "value": "int", "doc": "Warmup steps; >= 0."}
       ],
       "methods": [
         {"name": "lr_at", "doc": "The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
@@ -246,7 +250,7 @@
       ]
     },
     {
-      "name": "ConstantLR.from_config", "constructs": "ConstantLR", "constructor": "from_config",
+      "name": "ConstantWithWarmupLR.from_config", "constructs": "ConstantWithWarmupLR", "constructor": "from_config",
       "kind": 3, "role": "spec",
       "methods": [], "attributes": [],
       "doc": "The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on.",
@@ -400,6 +404,21 @@
         {"name": "base_momentum", "type": "number", "default": 0.8, "pack": {"word": 12}, "kind_texts": ["", "", "", "TypeError: CyclicLR: base_momentum must be a real number", "TypeError: CyclicLR: base_momentum must be a real number"], "stage": "construct", "value": "float", "doc": "Not used (cycle_momentum=False)."},
         {"name": "max_momentum", "type": "number", "default": 0.9, "pack": {"word": 13}, "kind_texts": ["", "", "", "TypeError: CyclicLR: max_momentum must be a real number", "TypeError: CyclicLR: max_momentum must be a real number"], "stage": "construct", "value": "float", "doc": "Not used (cycle_momentum=False)."},
         {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 14}, "kind_texts": ["", "TypeError: CyclicLR: last_epoch must be an integer", "TypeError: CyclicLR: last_epoch must be an integer", "TypeError: CyclicLR: last_epoch must be an integer", "TypeError: CyclicLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at step 0)."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "ConstantLR",
+      "kind": 13, "role": "spec",
+      "note": "lane w655 (task O): torch.optim.lr_scheduler.ConstantLR (torch 2.11 lr_scheduler.py:806-822: (optimizer, factor=1.0 / 3, total_iters=5, last_epoch=-1); factor outside [0, 1] raises ValueError 'Constant multiplicative factor expected to be between 0 and 1.'), the rate multiplied by factor for the first total_iters epochs; the constant_factor schedule Sequential.configure trains with (autograd/sequential_compile_admit.mojo `_schedule_into` kind 13, lane w650's hand-off). A specification as the other torch schedules of lane w650 (training/schedule_member.mojo kinds 6 ..): the optimizer whose rate it schedules is configure's. The warmup form this name held is ConstantWithWarmupLR.",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify test identity.sequence-optim-adamax-adadelta.accum (G6b: adam with constant_factor 0.5 for 2 epochs) configures a model with it."},
+      "doc": "The rate multiplied by factor for the first total_iters epochs, then the optimizer's own rate, as torch.optim.lr_scheduler.ConstantLR, for Sequential.configure (stepped once per epoch; the rate is the optimizer's).",
+      "signature": ["factor", "total_iters", "last_epoch"],
+      "words": 4, "fixed": {"0": 13},
+      "params": [
+        {"name": "factor", "type": "number", "default": 0.3333333333333333, "default_python": "1.0 / 3", "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: ConstantLR: factor must be a real number", "TypeError: ConstantLR: factor must be a real number"], "stage": "construct", "value": "float", "doc": "The multiplier of the rate during the first total_iters epochs; in [0, 1]."},
+        {"name": "total_iters", "type": "number", "default": 5, "pack": {"word": 2}, "kind_texts": ["", "TypeError: ConstantLR: total_iters must be an integer", "TypeError: ConstantLR: total_iters must be an integer", "TypeError: ConstantLR: total_iters must be an integer", "TypeError: ConstantLR: total_iters must be an integer"], "stage": "construct", "value": "int", "doc": "The epochs the factor holds."},
+        {"name": "last_epoch", "type": "number", "default": -1, "pack": {"word": 3}, "kind_texts": ["", "TypeError: ConstantLR: last_epoch must be an integer", "TypeError: ConstantLR: last_epoch must be an integer", "TypeError: ConstantLR: last_epoch must be an integer", "TypeError: ConstantLR: last_epoch must be an integer"], "stage": "construct", "value": "int", "doc": "Must be -1 (the fit starts at epoch 0)."}
       ],
       "methods": [], "attributes": []
     }

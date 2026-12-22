@@ -13,7 +13,8 @@ over sequence/lr_table.mojo `lr_spec_fill` (the table, the exact big-rational ro
 the same on every column.
 
 KINDS (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 67.0 .. 67.5) and the door's schedule codes:
-  0 StepLR (door 3)  1 ExponentialLR (door 4)  2 OneCycleLR (door 5)  3 ConstantLR (door 0)  4 WarmupLinearLR (door 1)
+  0 StepLR (door 3)  1 ExponentialLR (door 4)  2 OneCycleLR (door 5)  3 ConstantWithWarmupLR (door 0; was ConstantLR,
+  lane w655)  4 WarmupLinearLR (door 1)
   5 WarmupCosineLR (door 2)
 NEW WORDS (core/schema/nn_schedule.json packs them):
   StepLR        [1] base_lr [2] step_size [3] gamma
@@ -67,8 +68,11 @@ comptime SCHED_KIND_WARMUP_COSINE = 5
 #  12 CyclicLR [1] base_lr [2] given [3] max_lr [4] given [5] step_size_up [6] step_size_down [7] given [8] mode
 #     (0 'triangular', 1 'triangular2', 2 'exp_range') [9] gamma [10] scale_mode (0 'cycle', 1 'iterations')
 #     [11] cycle_momentum [12] base_momentum [13] max_momentum [14] last_epoch
+#  13 ConstantLR (lane w655, task O: torch's, the rate times factor for total_iters epochs) [1] factor
+#     [2] total_iters [3] last_epoch; kind 3 is the warmup form, renamed ConstantWithWarmupLR
 comptime SCHED_KIND_SPEC_FIRST = 6
-comptime SCHED_KIND_COUNT = 13
+comptime SCHED_KIND_CONSTANT_FACTOR = 13
+comptime SCHED_KIND_COUNT = 14
 
 # ---- queries
 comptime SCHED_Q_LR_AT = 0
@@ -108,6 +112,8 @@ def schedule_kind_name(kind: Int) -> String:
     if kind == SCHED_KIND_ONECYCLE:
         return String("OneCycleLR")
     if kind == SCHED_KIND_CONSTANT:
+        return String("ConstantWithWarmupLR")  # lane w655 (task O): renamed (torch's ConstantLR is kind 13)
+    if kind == SCHED_KIND_CONSTANT_FACTOR:
         return String("ConstantLR")
     if kind == SCHED_KIND_WARMUP_LINEAR:
         return String("WarmupLinearLR")
@@ -171,7 +177,9 @@ struct ScheduleSlot(Copyable, Movable, Defaultable):
         self.config_ints = List[Int64](length=2, fill=Int64(0))
         self.scalars = List[Float64](length=8, fill=0.0)
         self.anneal = List[UInt8](length=1, fill=UInt8(0))
-        self.flag = List[UInt8](length=1, fill=UInt8(0))
+        # [0] three_phase (the export block's one word), [1] OneCycleLR's cycle_momentum (lane w655; a list, so the
+        # slot's layout and the store's version are unchanged)
+        self.flag = List[UInt8](length=2, fill=UInt8(0))
         self.one = List[Float32](length=1, fill=Float32(0))
 
 
@@ -195,7 +203,12 @@ def nn2b_schedule_spec(handle: Int) raises -> LrSpec:
     if slot[].kind >= SCHED_KIND_SPEC_FIRST:
         # lane w650 (S6): configure's schedules hold no rate table; an optimizer's own schedule refuses them in words
         raise Error("TypeError: " + schedule_kind_name(slot[].kind) + " is a schedule for Sequential.configure; "
-            + "lr_schedule takes StepLR, ExponentialLR, OneCycleLR, ConstantLR, WarmupLinearLR or WarmupCosineLR")
+            + "lr_schedule takes StepLR, ExponentialLR, OneCycleLR, ConstantWithWarmupLR, WarmupLinearLR or "
+            + "WarmupCosineLR")
+    if slot[].kind == SCHED_KIND_ONECYCLE and slot[].flag[1] != 0:
+        # lane w655 (task O): the receivers step the rate only; torch's default cycles the momentum too
+        raise Error("ValueError: OneCycleLR with cycle_momentum=True (PyTorch's default) cycles the momentum, which "
+            + "lr_schedule does not: this schedule sets the learning rate only; pass cycle_momentum=False")
     return slot[].spec
 
 
@@ -245,6 +258,11 @@ def _new(call: _CallPtr) raises:
     slot.kind = kind
     if kind >= SCHED_KIND_SPEC_FIRST:
         # lane w650 (S6): a schedule of Sequential.configure: its words are its value (read through its handle)
+        if kind == SCHED_KIND_CONSTANT_FACTOR:
+            # lane w655 (task O): torch's ConstantLR check, in its words (torch 2.11 lr_scheduler.py:815-818)
+            var factor = w.word(1, 1.0 / 3.0)
+            if factor > 1.0 or factor < 0.0:
+                raise Error("ValueError: Constant multiplicative factor expected to be between 0 and 1.")
         call[].state = _mint(slot^)
         return
     var door = schedule_door_kind(kind)
@@ -255,9 +273,31 @@ def _new(call: _CallPtr) raises:
     elif kind == SCHED_KIND_ONECYCLE:
         var code = w.int_word(4, 0)
         var anneal = String("cos") if code == 0 else (String("linear") if code == 1 else String(""))
-        slot.spec = optimizer_cycle_schedule(w.word(1, 0.0), w.int_word(2, 0), w.word(3, 0.3), anneal,
-                                             w.word(5, 25.0), w.word(6, 1e4))
+        # lane w655 (task O): torch's total_steps / epochs / steps_per_epoch rule and words (torch 2.11
+        # lr_scheduler.py:2407-2425): [2] total_steps [11] given, [12] epochs [13] given, [14] steps_per_epoch
+        # [15] given; [16] last_epoch must be -1
+        var total = 0
+        if w.word(11, 0.0) != 0.0:
+            total = w.int_word(2, 0)
+            if total <= 0:
+                raise Error("ValueError: Expected positive integer total_steps, but got " + String(total))
+        elif w.word(13, 0.0) != 0.0 and w.word(15, 0.0) != 0.0:
+            var epochs = w.int_word(12, 0)
+            var per = w.int_word(14, 0)
+            if epochs <= 0:
+                raise Error("ValueError: Expected positive integer epochs, but got " + String(epochs))
+            if per <= 0:
+                raise Error("ValueError: Expected positive integer steps_per_epoch, but got " + String(per))
+            total = epochs * per
+        else:
+            raise Error("ValueError: You must define either total_steps OR (epochs AND steps_per_epoch)")
+        if w.int_word(16, -1) != -1:
+            raise Error("ValueError: " + label + "last_epoch must be -1 (the schedule starts at its first step)")
         slot.three_phase = w.word(7, 0.0) != 0.0
+        slot.spec = optimizer_cycle_schedule(w.word(1, 0.0), total, w.word(3, 0.3), anneal,
+                                             w.word(5, 25.0), w.word(6, 1e4), slot.three_phase)
+        # [8] cycle_momentum (torch's default True): kept for the receivers' refusal (`nn2b_schedule_spec`)
+        slot.flag[1] = UInt8(1) if w.word(8, 1.0) != 0.0 else UInt8(0)
         # the attributes Python stores as given (anneal_strategy, three_phase): their export blocks' words, once here
         slot.anneal = List[UInt8]()
         var bytes = anneal.as_bytes()
@@ -266,7 +306,8 @@ def _new(call: _CallPtr) raises:
         slot.anneal.append(0)
         slot.flag[0] = UInt8(1) if slot.three_phase else UInt8(0)
     else:
-        # ConstantLR passes total_steps None and min_lr 0.0 (its Python __init__)
+        # ConstantWithWarmupLR (was ConstantLR) passes total_steps None and min_lr 0.0 (its Python __init__; lane w655:
+        # the schema no longer takes the two)
         var constant = kind == SCHED_KIND_CONSTANT
         var has_total = not constant and w.word(4, 0.0) != 0.0
         var low = 0.0 if constant else w.word(5, 0.0)

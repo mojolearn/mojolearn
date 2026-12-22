@@ -126,7 +126,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import (
     GradientBoosting, NearestNeighbors, IsolationForest, IVFIndex, KernelDensity, KernelRidge, KernelPCA, Ridge,
-    LinearRegression, Cholesky, ConstantLR, MLPClassifier, CNNClassifier,
+    LinearRegression, Cholesky, ConstantWithWarmupLR, MLPClassifier, CNNClassifier,
 )
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import (
@@ -954,9 +954,12 @@ def _cholesky_solve() raises:
 
 def _lr_edit() raises:
     var keys = _keys(String("peak_lr"), String("warmup_steps"))
-    var fresh = ConstantLR(wrapped=made(String("ConstantLR"), keys, _vals(named_float(1e-3), named_int(10))))
+    # lane w655 (task O): the warmup schedule is ConstantWithWarmupLR (ConstantLR is torch's factor schedule)
+    var fresh = ConstantWithWarmupLR(wrapped=made(String("ConstantWithWarmupLR"), keys,
+                                                  _vals(named_float(1e-3), named_int(10))))
     var want = fields_bytes(fresh.lr_at(t=Optional[Int](1)))
-    var edited = ConstantLR(wrapped=made(String("ConstantLR"), keys, _vals(named_float(1e-3), named_int(10))))
+    var edited = ConstantWithWarmupLR(wrapped=made(String("ConstantWithWarmupLR"), keys,
+                                                   _vals(named_float(1e-3), named_int(10))))
     var problem = String("")
     try:
         edited.member.set_params(one_key("peak_lr"), one_value(named_text("not a number")))

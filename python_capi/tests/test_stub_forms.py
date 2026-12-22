@@ -2711,7 +2711,7 @@ def test_loss_classes_take_torchs_arguments(name, defaults):
         assert params[key].default == value, (name, key)
 
 
-@pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantLR", "WarmupLinearLR",
+@pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantWithWarmupLR", "WarmupLinearLR",
                                   "WarmupCosineLR", "Generator", "LayerNorm", "MoEBlock", "SGD", "Adam", "AdamW",
                                   "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam"])
 def test_device_is_keyword_only_with_default_none(name):
@@ -2788,7 +2788,7 @@ def test_a_schedules_call_forms_are_pythons():
 def test_an_edited_schedule_setting_is_set_params_of_it():
     # (old test_boundary_signatures.py test_an_edited_schedule_setting_is_used_by_the_next_call: the next rate is the
     # core's, member_cases_w260.json schedule_edited_*; here the assignment reaches the core as set_params)
-    schedule = ml.ConstantLR(1e-3, warmup_steps=10)
+    schedule = ml.ConstantWithWarmupLR(1e-3, warmup_steps=10)  # lane w655 (task O): renamed from ConstantLR
     schedule.peak_lr = 2e-3
     assert last_call().startswith("set_params") and "number=0.002" in line(last_call(), "value peak_lr")
     step = ml.StepLR(0.1, 70, 0.5)

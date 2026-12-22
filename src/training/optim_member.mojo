@@ -2503,7 +2503,7 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var entry = member_state_find(handles[0])
         if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
             raise Error("TypeError: lr_schedule must be a built-in schedule (StepLR, ExponentialLR, OneCycleLR, "
-                + "ConstantLR, WarmupLinearLR or WarmupCosineLR) or None")
+                + "ConstantWithWarmupLR, WarmupLinearLR or WarmupCosineLR) or None")
         _schedule_device_agrees(slot[].device_word, entry, optim_kind_name(slot[].kind))  # before the schedule is taken
         slot[].sched = nn2b_schedule_spec(entry[].state)
         slot[].sched_door = nn2b_schedule_door_kind(entry[].state)

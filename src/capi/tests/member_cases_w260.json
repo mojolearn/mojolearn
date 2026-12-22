@@ -42,7 +42,7 @@
                                                     0, 0, 0, 0, 0, 0, 20, 64, 0, 0, 0, 0, 0, 0, 24, 64]}]}]},
   {"name": "schedule_edited_constant_lr_answers_the_new_peak",
    "fixture": "python_capi/tests/test_boundary_signatures.py test_an_edited_schedule_setting_is_used_by_the_next_call (git history): ConstantLR(1e-3, warmup_steps=10); lr_at(300) is the peak; schedule.peak_lr = 2e-3 (set_params of it); the next lr_at(300) differs and equals a new ConstantLR(2e-3, warmup_steps=10)'s",
-   "estimator": "ConstantLR",
+   "estimator": "ConstantWithWarmupLR",
    "construct": [{"param": "peak_lr", "kind": "float", "value": 0.001}, {"param": "warmup_steps", "kind": "int", "value": 10}],
    "calls": [
      {"method": "lr_at", "as": "$before", "values": [{"key": "t", "kind": "int", "integer": 300}],
@@ -50,7 +50,7 @@
      {"set_params": [{"key": "peak_lr", "kind": "float", "number": 0.002}]},
      {"method": "lr_at", "as": "$after", "values": [{"key": "t", "kind": "int", "integer": 300}],
       "expect": [{"of": "lr", "values": [0.002], "tolerance": 1e-9}, {"of": "lr", "differs_from": "$before.lr"}]},
-     {"make": {"estimator": "ConstantLR", "construct": [{"param": "peak_lr", "kind": "float", "value": 0.002},
+     {"make": {"estimator": "ConstantWithWarmupLR", "construct": [{"param": "peak_lr", "kind": "float", "value": 0.002},
                                                         {"param": "warmup_steps", "kind": "int", "value": 10}]}, "as": "$fresh"},
      {"method": "lr_at", "on": "$fresh", "values": [{"key": "t", "kind": "int", "integer": 300}],
       "expect": [{"of": "lr", "same_as": "$after.lr"}]}

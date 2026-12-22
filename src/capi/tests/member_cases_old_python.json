@@ -704,13 +704,13 @@
     {"method": "search", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 3], "data": [0.5, -1, 2, 0.5, -1, 2, 1.5, 0, -0.5, -2, 1, 0.25]}], "expect": [{"of": "*", "same_as": "$e.*"}]}
    ]},
   {"name": "py_schedule_constant_lr_through_its_state_blob", "fixture": "test_boundary_pickle_clone.py test_a_schedule_keeps_its_class_and_rates_through_pickle_and_copy: ConstantLR(1e-3, warmup_steps=300); its state blob's state answers lr_at(1), (2), (300), (600) with the same bits",
-   "estimator": "ConstantLR", "construct": [{"param": "peak_lr", "kind": "float", "value": 0.001}, {"param": "warmup_steps", "kind": "int", "value": 300}],
+   "estimator": "ConstantWithWarmupLR", "construct": [{"param": "peak_lr", "kind": "float", "value": 0.001}, {"param": "warmup_steps", "kind": "int", "value": 300}],
    "calls": [
     {"method": "lr_at", "as": "$a1", "values": [{"key": "t", "kind": "int", "integer": 1}]},
     {"method": "lr_at", "as": "$a2", "values": [{"key": "t", "kind": "int", "integer": 2}]},
     {"method": "lr_at", "as": "$a3", "values": [{"key": "t", "kind": "int", "integer": 300}]},
     {"method": "lr_at", "as": "$a4", "values": [{"key": "t", "kind": "int", "integer": 600}]},
-    {"state_save": true, "as": "$b", "expect": [{"of": "class", "text": "ConstantLR"}]},
+    {"state_save": true, "as": "$b", "expect": [{"of": "class", "text": "ConstantWithWarmupLR"}]},
     {"state_load": "$b", "as": "$p"},
     {"method": "lr_at", "on": "$p", "values": [{"key": "t", "kind": "int", "integer": 1}], "expect": [{"of": "lr", "same_as": "$a1.lr"}]},
     {"method": "lr_at", "on": "$p", "values": [{"key": "t", "kind": "int", "integer": 2}], "expect": [{"of": "lr", "same_as": "$a2.lr"}]},
