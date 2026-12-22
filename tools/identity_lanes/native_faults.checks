@@ -1532,6 +1532,57 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_mean_counts_ig
 # kept row's gradient (every column); Session.cross_entropy, cross_entropy (identity.session-torch.ce-weight-grad and
 # identity.cross-entropy-arms.weighted-ignore WRONG)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_ce_grad_unweighted.patch	# column: cpu
+# coverage-c-session-embedding-old-order (lane w642, N4): autograd/session_op_admit.mojo:2180 Session.embedding's table read
+# from the first slot, the (table, ids) order of before (every column); Session.embedding (test_session_torch_signatures:
+# identity.session-torch.embedding-padding-grad refused)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_old_order.patch	# column: cpu
+# coverage-c-session-layer-norm-bias-ones (lane w642, N4): autograd/session_op_admit.mojo:2341 bias=None filled with ones
+# (every column); Session.layer_norm (identity.session-torch.layer-norm-no-affine WRONG: each output + 1)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_layer_norm_bias_ones.patch	# column: cpu
+# coverage-c-session-rms-norm-eps-old (lane w642, N4): autograd/session_op_admit.mojo:2372 the former default eps 1e-6
+# (every column); Session.rms_norm (identity.session-torch.rms-norm-default-eps WRONG: 0.09975 for 0.28374)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rms_norm_eps_old.patch	# column: cpu
+# coverage-c-session-huber-old-order (lane w642, N4): autograd/session_op_admit.mojo:2421 huber's (delta, reduction) slots of
+# before (every column); Session.huber_loss (identity.session-torch.huber-loss-order refused: reduction read from delta)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_huber_old_order.patch	# column: cpu
+# coverage-c-session-attention-causal-old-slot (lane w642, N4): autograd/session_op_admit.mojo:2570 is_causal read from
+# dropout_p's slot (every column); Session.attention (identity.ops-attention-qkv.causal DIFFERS: not causal)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_attention_causal_old_slot.patch	# column: cpu
+# coverage-c-session-rank1-column (lane w642, N5): autograd/session_op_admit.mojo:560 a 1-D array an (n, 1) column again
+# (every column); Session.tensor (identity.session-torch.tensor-1d-bias-row WRONG: [[11, 12], [23, 24]])
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rank1_column.patch	# column: cpu
+# coverage-c-session-arange-column (lane w642, N5): autograd/tensor_ops.mojo:1036 arange an (n, 1) column (every column);
+# Session.arange (identity.session-torch.arange-row refused: (2, 3) and (3, 1) do not broadcast to the expected answer)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_arange_column.patch	# column: cpu
+# coverage-c-session-argmax-dim-none-axis (lane w642, N5): autograd/tensor_ops.mojo:798 dim=None reduces axis 0, not the
+# flattened input (every column); Session.argmax / argmin (identity.session-torch.argmax-flat WRONG)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_argmax_dim_none_axis.patch	# column: cpu
+# coverage-c-session-flatten-start-one (lane w642, N5): autograd/session_op_admit.mojo:2117 flatten keeps the first axis
+# (every column); Session.flatten (identity.session-torch.flatten-default refused: (2, 3) against six)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_flatten_start_one.patch	# column: cpu
+# coverage-c-session-pad-first-axis-order (lane w642, N5): autograd/session_op_admit.mojo:2299 the before counts laid from
+# the first axis (every column); Session.pad (identity.session-torch.pad-last-axis-pairs WRONG)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_pad_first_axis_order.patch	# column: cpu
+# coverage-c-session-equal-always-true (lane w642, N5): autograd/session_op_admit.mojo:1867 every pair equal (every
+# column); Session.equal (identity.session-torch.equal-truth WRONG: 1.0 for 0.0)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_equal_always_true.patch	# column: cpu
+# coverage-c-session-take-not-flat (lane w642, N5): autograd/session_op_admit.mojo:891 take along the first axis, not flat
+# (every column); Session.take (identity.light.tape_layout.take refused: position 5 outside the first axis)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_take_not_flat.patch	# column: cpu
+# coverage-c-session-rnn-h0-no-recurrent (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:868 dL/dh_0 without its
+# dGH W_hh term (every column); Session.rnn / gru / lstm (identity.session-torch.rnn-h0-grad WRONG: 0 for 0.3125)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_no_recurrent.patch	# column: cpu
+# coverage-c-session-rnn-h0-reverse-first-time (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:856 the reverse
+# direction's h_0 product read from time 0's dGH (every column); Session.rnn(reverse=True)
+# (identity.session-torch.rnn-h0-grad-reverse WRONG: 0.25 for 0.3125)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_reverse_first_time.patch	# column: cpu
+# coverage-c-session-lstm-cn-no-seed (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:982 c_n's gradient dropped
+# (every column); Session.lstm(return_state=True) (identity.session-torch.lstm-c0-cn-grad WRONG: 0.375 for 0.875)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_lstm_cn_no_seed.patch	# column: cpu
+# coverage-c-session-embedding-flat-rows (lane w642b, N6 item 5): autograd/session_op_admit.mojo:2225 the flat (n, D)
+# rows of a rank-2 input again (every column); Session.embedding (identity.session-torch.embedding-shape refused:
+# dim 2 outside a rank-2 result)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_flat_rows.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)
@@ -1768,6 +1819,10 @@ tests/native/random_stream_nested_check.mojo	ensemble/sabotage/seed_stream_bag_m
 # sampler-top-p-boundary: transformer/generation_sampling_f32.mojo:439 `sampling_find_unit` leaves the nucleus's boundary token out (p > limit), both columns: lm_pick (the decode program's sampled pick), the host loops' generation_pick_rows (CausalLM.generate, GenerationStream.read). Caught by generation_sampling_policy case B (top_p 0.5 over four equal logits keeps three ranks: position 0 picks 2, not 1)
 # C smoke: none (verify-generation's sampled parts move, identity.hf-causal-lm-stream.sampled)
 checks/native_tests/generation_sampling_policy.mojo	transformer/sabotage/sampler_top_p_boundary.patch
+# coverage-c-clip-nonfinite-refused (lane w642, N4): training/fn_entry_nn2b.mojo:615 torch's error_if_nonfinite=False
+# refused again (every column); clip_grad_norm_ (tests/native/parity_c_optim_check.mojo check_clip_loss: [inf, 1] refused
+# where it must return inf and scale to [nan, 0]), a LINKED driver
+tests/native/parity_c_optim_check.mojo	training/sabotage/c_clip_nonfinite_refused.patch
 # interp-nearest3d-scale: autograd/session_ops_resize.mojo _nearest3d takes align_corners' source scale for a 5-D
 # 'nearest' (both columns), so a doubled axis reads floor(o / 3) and not floor(o / 2); Session.interpolate. Caught by
 # tests/native/parity_c_session_check.mojo test_resize_pad (the 5-D 'nearest' values by hand), a LINKED driver.

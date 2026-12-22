@@ -27614,3 +27614,28 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: change for every test of the two functions (the default method, the data form, the exact test, BCa of the
   order statistics and pearson): RECORD OWED at the next record. Recoverable at: `4c395907c2` (the branch base of
   lane/w602-scipy-t2). No patch: not an experiment.
+
+## Session's second spellings deleted and its names made torch's (2026-12-21, lane w642b, PyTorch alignment N6)
+
+- What they were: public Session operations of core/schema/nn_session.json under a second name for work another
+  operation does, or under a NumPy / ONNX name where torch's is the one its users write
+  (docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md intentional rows 13 and 16).
+  - DELETED (the kept name serves the same call): `Session.clip(x, min, max)` (query 103, operation 56): use
+    `clamp(x, min, max)`; `Session.bce_with_logits(logits, target, reduction, weight)` (query 128, operation 27 from
+    the Session): use `binary_cross_entropy_with_logits(input, target, weight, reduction, pos_weight)` (its weighted
+    'mean' divides by the element count as torch's; bce_with_logits divided by the weights' sum).
+  - RENAMED, the old name removed outright: `concat(xs, axis)` -> `cat(tensors, dim)`; `mse(prediction, ...)` ->
+    `mse_loss(input, ...)`; `mae(prediction, ...)` -> `l1_loss(input, ...)`; `hard_sigmoid` -> `hardsigmoid` (torch's
+    slope 1/6 by default; `alpha=0.2` gives ONNX's); `hard_swish` -> `hardswish`; `leaky_relu(alpha=)` ->
+    `leaky_relu(negative_slope=)`; `permutation` -> `randperm`; the axis parameters of squeeze, unsqueeze, sum, mean,
+    max, min, any, all, softmax, log_softmax, cat, split, cumsum, cumprod, cummax, cummin, topk, gather, logsumexp,
+    stack, slice, var, std, sort and argsort -> `dim` / `keepdim` (NumPy's `axis` / `keepdims` kept as keyword-only
+    aliases of the same parameter, AGENTS.md "Parameters are what people expect"); permute's `axes` -> `dims` (alias
+    `axes`).
+- Where: the schema rows; the admission (autograd/session_op_admit.mojo: the clip and bce_with_logits branches deleted
+  with inline TOMBSTONE lines, SessionArgs.alias read once per call for every dim); autograd/autograd_ops_frontend_run.mojo
+  (`_SOP_CLIP`, `_SOP_BCE_WITH_LOGITS` deleted; the dead name table `_SessionOpCodes` deleted, no reader); every verify
+  lane, member case, Python forms test and user guide calling the old names.
+- Bits: the default of `hardsigmoid` (1/6 for 0.2) and the lanes that called bce_with_logits change; RECORD OWED at the
+  next record. Nothing else changes a word.
+- Recoverable at: lane/w642-nn-n4 b7170fd4c8 (the merge before lane w642b). No patch: not an experiment.

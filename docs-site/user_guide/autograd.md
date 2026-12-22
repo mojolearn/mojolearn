@@ -91,7 +91,7 @@ Y = rng.standard_normal((64, 3), dtype=np.float32)
 
 with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
-    loss = s.mse(s.matmul(s.tensor(X), w), s.tensor(Y))
+    loss = s.mse_loss(s.matmul(s.tensor(X), w), s.tensor(Y))
     s.backward(loss)
     grad_w = s.grad(w)               # (4, 3), the gradient of the loss with respect to W
 ```
@@ -107,7 +107,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     opt = s.optimizer("adam", lr=0.01, schedule="step", step_size=10, gamma=0.5)
     for epoch in range(30):
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])             # w updated on the device
         s.scheduler_step(opt)        # one epoch of the learning-rate schedule
         s.reset()                    # drop this pass's graph; w and its optimizer state stay
@@ -215,8 +215,10 @@ conventions:
 - `sum`, `mean` and `max` take `axis` (an integer or a tuple, negative axes counting from the end)
   and `keepdims`. `softmax` and `log_softmax` take `axis`, the last axis by default.
 - `reshape` (one dimension may be -1), `flatten`, `squeeze`, `unsqueeze`, `permute` and `transpose`
-  (any two axes; the last two by default) rearrange a tensor. `concat` joins tensors along an axis,
-  `split` cuts one into pieces and `take` picks slices at integer indices.
+  (any two axes; the last two by default) rearrange a tensor; `flatten` merges every axis by default, as
+  `torch.flatten`. `concat` joins tensors along an axis, `split` cuts one into pieces, `index_select` picks slices
+  at integer indices along an axis and `take` picks elements of the flattened tensor, as `torch.take`. A 1-D array
+  given to `tensor` keeps its shape `(n,)` and broadcasts as a row, as in PyTorch.
 - `linear` acts on the last axis, and `cross_entropy` takes `(..., classes)` logits with one class
   code per position of the leading axes.
 - `conv2d`, `max_pool2d` and `avg_pool2d` work on `(N, C, H, W)` images.
@@ -247,7 +249,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     h = s.relu(s.conv2d(s.tensor(images), k, kb, padding=1))        # (8, 4, 8, 8)
     h = s.max_pool2d(h, 2)                                           # (8, 4, 4, 4)
-    logits = s.linear(s.flatten(h), w)                               # (8, 64) -> (8, 2)
+    logits = s.linear(s.flatten(h, 1), w)                            # (8, 64) -> (8, 2), torch's flatten(1)
     s.backward(s.cross_entropy(logits, s.tensor(codes)))
     grad_k, grad_kb, grad_w = s.grad(k), s.grad(kb), s.grad(w)       # (4, 1, 3, 3), (1, 4), (2, 64)
 
@@ -324,7 +326,7 @@ V = rng.standard_normal((1, 4), dtype=np.float32)
 with ops.Session(record=True) as s:
     x, y = s.tensor(X), s.tensor(Y)
     w = s.tensor(W0, requires_grad=True)
-    loss = s.mse(s.linear(x, w, activation="tanh"), y)
+    loss = s.mse_loss(s.linear(x, w, activation="tanh"), y)
 
     s.backward(loss, create_graph=True)   # the gradients are tensors now
     g = s.grad_tensor(w)                  # dL/dw, differentiable

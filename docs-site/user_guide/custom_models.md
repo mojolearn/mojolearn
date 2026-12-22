@@ -125,7 +125,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     opt = s.optimizer("adam", lr=0.01)
     for epoch in range(30):
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])             # w updated on the device
         s.reset()                    # drop this pass's graph; w and its optimizer state stay
     trained = s.numpy(w)
@@ -174,7 +174,7 @@ with ops.Session(record=True) as s:
     q, k = s.tensor(Q, requires_grad=True), s.tensor(K)
     scores = s.scale(s.einsum("bqd,bkd->bqk", q, k), 0.5)
     causal = s.tril(s.full((5, 5), 1.0))                 # 1.0 on and below the diagonal
-    scores = s.masked_fill(scores, s.equal(causal, s.full((1, 1), 0.0)), -1e9)
+    scores = s.masked_fill(scores, s.eq(causal, s.full((1, 1), 0.0)), -1e9)
     out = s.einsum("bqk,bkd->bqd", s.softmax(scores), k)
     s.backward(s.mean(s.square(out)))
     grad_q = s.grad(q)                                   # (2, 5, 4)

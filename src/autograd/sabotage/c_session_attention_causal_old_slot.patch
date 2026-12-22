@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2569,3 +2569,3 @@
+                         + "supported here; Session.multihead_attention takes dropout_p with a seed")
+-        ints.append(Int(a.truthy(5)))
++        ints.append(Int(a.truthy(4)))  # SABOTAGE coverage-c-session-attention-causal-old-slot (lane w642, N4): is_causal read from the slot causal had before torch's dropout_p (every column)
+         ints.append(0 if a.nil(6) else 1)

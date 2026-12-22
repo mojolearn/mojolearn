@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -890,3 +890,3 @@
+     var flat_words: List[Int] = [1, 0, -1]
+-    var flat = s.op(OPS_RESHAPE_N, xs, flat_words, no_fs)
++    var flat = x  # SABOTAGE coverage-c-session-take-not-flat (lane w642, N5): take along the first axis again, not torch.take's flat reading (every column)
+     var y: Int

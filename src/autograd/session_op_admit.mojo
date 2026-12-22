@@ -45,7 +45,9 @@ from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UN
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.rankn import ShapeN
+from autograd.rankn_api import rn_dims  # lane w642 (N5): torch.take's result shape
 from autograd.ops_api import OpsSession
+from autograd.ops_api import OPS_RESHAPE_N, OPS_TAKE  # lane w642 (N5): Session.take's flat form
 from autograd.autograd_ops_frontend_run import (
     _append,
     _SOP_COPY, _SOP_DETACH, _SOP_MATMUL, _SOP_ADD, _SOP_SUB, _SOP_MUL,
@@ -56,12 +58,12 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_HARD_SIGMOID, _SOP_TRANSPOSE, _SOP_PERMUTE, _SOP_RESHAPE, _SOP_FLATTEN, _SOP_SQUEEZE,
     _SOP_UNSQUEEZE, _SOP_SUM, _SOP_MEAN, _SOP_MAX, _SOP_ANY, _SOP_ALL, _SOP_SOFTMAX,
     _SOP_LOG_SOFTMAX, _SOP_CONCAT, _SOP_SPLIT, _SOP_EMBEDDING, _SOP_TAKE, _SOP_CONV2D, _SOP_LINEAR,
-    _SOP_MAX_POOL2D, _SOP_AVG_POOL2D, _SOP_GELU, _SOP_CLIP, _SOP_EQUAL, _SOP_NOT_EQUAL,
+    _SOP_MAX_POOL2D, _SOP_AVG_POOL2D, _SOP_GELU, _SOP_EQUAL, _SOP_NOT_EQUAL,
     _SOP_GREATER, _SOP_GREATER_EQUAL, _SOP_LESS, _SOP_LESS_EQUAL, _SOP_LOGICAL_NOT,
     _SOP_LOGICAL_AND, _SOP_LOGICAL_OR, _SOP_ARGMAX, _SOP_PAD, _SOP_CUMSUM, _SOP_INDEX,
     _SOP_LAYER_NORM, _SOP_TRANSFORMER_SOFTMAX, _SOP_TRANSFORMER_LINEAR, _SOP_RMS_NORM, _SOP_ROTARY,
     _SOP_DROPOUT, _SOP_PERMUTATION, _SOP_GATHER_ROWS, _SOP_MSE, _SOP_MAE, _SOP_HUBER,
-    _SOP_BCE_WITH_LOGITS, _SOP_CROSS_ENTROPY, _SOP_ACCURACY, _SOP_LOG_LOSS, _SOP_ROC_AUC,
+    _SOP_CROSS_ENTROPY, _SOP_ACCURACY, _SOP_LOG_LOSS, _SOP_ROC_AUC,
     _SOP_SMALL_MLP, _SOP_LM_HEAD_LOSS, _SOP_LM_EMBEDDING, _SOP_CONV_BLOCK, _SOP_CONV_LINEAR,
     _SOP_ATTENTION_QKV, _SOP_SCATTER_ADD, _SOP_SEGMENT_SUM, _SOP_SEGMENT_MEAN, _SOP_SEGMENT_MAX,
     _SOP_INTERPOLATE, _SOP_PIXEL_SHUFFLE, _SOP_PIXEL_UNSHUFFLE,
@@ -81,7 +83,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_TNS_SCATTER_REDUCE, _SOP_TNS_NEG, _SOP_TNS_SQUARE, _SOP_TNS_RSQRT, _SOP_TNS_OUTER, _SOP_TNS_ARANGE,
     _SOP_TNS_EYE,
 )
-from autograd.ops_frontend_impl import session_split, clip_low_unbounded, clip_high_unbounded
+from autograd.ops_frontend_impl import session_split
 from autograd.per_step_ops import OPS_WEIGHTED_LOSS
 from autograd.nn_scatter import OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SCATTER_ND, scatter_nd_kind
 from autograd.nms import OPS_NMS, OPS_NMS_COUNT
@@ -119,7 +121,7 @@ from autograd.gnn_edge import (
 from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX
 from autograd.tensor_ops import (
     tns_einsum, tns_stack, tns_slice, tns_index_select, tns_roll, tns_tile, tns_repeat_interleave, tns_tri,
-    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_argmin, tns_var, tns_sort,
+    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_equal_all, tns_var, tns_sort,
     tns_cumulative, tns_scatter, tns_neg, tns_square, tns_rsqrt, tns_outer, tns_arange, tns_eye,
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
@@ -421,6 +423,18 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
         """`_keep(args[k])`: keepdims None -1, else bool(keepdims)."""
         return -1 if self.nil(k) else Int(self.truthy(k))
 
+    @always_inline
+    def alias(self, k: Int, alias_k: Int, name: StaticString, alias_name: StaticString) raises -> Int:
+        """lane w642 (PyTorch alignment N6): the slot to read of a param with a NumPy alias (torch's `dim`, NumPy's
+        `axis`; `keepdim` / `keepdims`): ONE mechanism, the alias a keyword-only param of the same method whose value
+        is read where the primary's would be. The primary's schema default is None so a given alias is told apart;
+        giving both is refused. One kind read, at admission (two with the alias given); no lookup, copy or text."""
+        if self.nil(alias_k):
+            return k
+        if not self.nil(k):
+            raise Error(String("TypeError: give ") + name + " or its NumPy name " + alias_name + ", not both")
+        return alias_k
+
     def seed_words(self, k: Int, mut words: List[Int]) raises:
         """`_seed_words(args[k])` appended: the seed's two 32-bit words (bindings/autograd_program_arrays_pyapi_door.mojo
         `uint64_input`: an int in [0, 2**64)). A C INT is int64: a seed of 2**63 or more comes as its decimal TEXT
@@ -508,12 +522,17 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
     def given(self, i: Int) -> Bool:
         return i < self.count and self.arrays != 0 and _IP(unsafe_from_address=self.arrays)[i] != 0
 
-    def input(self, i: Int, what: String, integer: Bool) raises -> Tuple[CastIn, ShapeN]:
+    def input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
         """Array i as the session's input descriptor (bindings/autograd_program_pyapi_door.mojo `array_input`, the
         same refusals): rank at most 8, not empty, a dtype the session casts (float16 / bfloat16 / float32 /
         float64, int8 .. int64, uint8 / uint32; `integer`: ids, an integer dtype only), a rank-0 array a (1, 1)
         tensor and a rank-1 array one column; a rank-2 column-major array read through its strides; a column-major
-        array of rank 3 or more refused as Python refuses a non-C-contiguous one."""
+        array of rank 3 or more refused as Python refuses a non-C-contiguous one.
+
+        `keep_rank1` (lane w642, PyTorch alignment N5, defect 10): a rank-1 array keeps its shape (n,), as
+        torch.tensor does (its matrix view one row of n, so it broadcasts as a row): the host arrays that become session
+        tensors (Session.tensor / ids / state / upload, a program's inputs, decode states, VJP seeds). The fits'
+        targets keep the one-column reading (a target per row). One compare per array, at admission."""
         if not self.given(i):
             raise Error("TypeError: " + what + " is required")
         var rank = Int(_I64P(unsafe_from_address=self.ranks)[i]) if self.ranks != 0 else 0
@@ -537,7 +556,10 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         if rank == 0:
             dims = [1, 1]
         elif rank == 1:
-            dims = [Int(extents[0]), 1]
+            if keep_rank1:
+                dims = [Int(extents[0])]
+            else:
+                dims = [Int(extents[0]), 1]
             size = dims[0]
         else:
             for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
@@ -596,7 +618,9 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         return self.given(i) and self.dtypes != 0 and (Int(_I64P(unsafe_from_address=self.dtypes)[i])
                                                        & _LAYOUT_DEVICE) != 0
 
-    def device_input(self, i: Int, what: String, integer: Bool) raises -> Tuple[CastIn, ShapeN]:
+    def device_input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
+        # lane w642 (N5): `keep_rank1` as `input`'s: a program's rank-1 device input keeps (n,), its element stride the
+        # descriptor's word 14 (one row of n)
         """lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): array i, a device array the CALLER
         owns, as a session input descriptor whose address is on the device (autograd/program_device_execution.mojo
         reads it device to device, the old door's device route of ImportedProgram.run_torch: no host copy). Taken when
@@ -667,7 +691,10 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         if rank == 0:
             dims = [1, 1]
         elif rank == 1:
-            dims = [Int(d[6]), 1]
+            if keep_rank1:
+                dims = [Int(d[6])]
+            else:
+                dims = [Int(d[6]), 1]
             size = dims[0]
         else:
             for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata
@@ -678,7 +705,9 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         var sh = ShapeN.of(dims)
         var s0 = sh.cols() * itemsize
         var s1 = itemsize
-        if rank == 1:
+        if rank == 1 and keep_rank1:
+            s1 = Int(d[14])
+        elif rank == 1:
             s0 = Int(d[14])
         elif rank == 2:
             s0 = Int(d[14])
@@ -812,6 +841,87 @@ struct SessionSink(Movable):
 def session_h(a: SessionArgs, k: Int, what: String = "handle") raises -> Int:
     """A tensor id (C52): `_int(args[k], what, 1)`."""
     return a.integer(k, what, 1)
+
+
+# lane w642 (N5, defect 15): Session.equal, torch.equal's one truth value, in the tensor-op library's query range
+# (autograd_ops_frontend_run.mojo _SOP_TNS_FIRST 1400 .. _SOP_TNS_LAST 1439; 1430 the first free)
+comptime _SOP_TNS_EQUAL_ALL = 1430
+
+# lane w642 (N4): torch's default eps of F.rms_norm for float32 input, torch.finfo(torch.float32).eps = 2**-23
+comptime _FLOAT32_EPS = Float32(1.1920928955078125e-07)
+
+
+def _normalized_features(a: SessionArgs, k: Int, name: String) raises -> Int:
+    """lane w642 (PyTorch alignment N4): torch's normalized_shape of layer_norm / rms_norm, an int or a list of one
+    int (the last axis, the one axis the bodies normalize over); a longer list is refused in words. Once per call."""
+    if a.is_int(k):
+        return a.integer(k, "normalized_shape", 1)
+    if not a.is_list(k):
+        raise Error("TypeError: " + name + ": normalized_shape must be an int or a list of one int")
+    if a.count(k) != 1:
+        raise Error("ValueError: " + name + ": normalized_shape lists " + String(a.count(k)) + " axes; normalizing "
+                    + "over more than the last axis is not supported (reshape so the normalized axes are one)")
+    return a.item(k, 0, "normalized_shape", 1)
+
+
+def _norm_affine[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], a: SessionArgs, k: Int, what: String, features: Int, fill: Float32,
+) raises -> Int:
+    """lane w642 (N4): the weight / bias tensor of slot k, or, when the caller gave None (torch's default), a new
+    constant (1, features) tensor of `fill` (ones for a weight, zeros for a bias). The constant is made only for a
+    caller who leaves the tensor out; one given tensor costs one kind read, as before."""
+    if not a.nil(k):
+        return a.integer(k, what, 1)
+    var no_handles = List[Int]()
+    var shape: List[Int] = [1, features]
+    var value: List[Float32] = [fill]
+    return s.op(30, no_handles, shape, value)
+
+
+def session_take_flat[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, index: Int, var index_words: List[Int], index_dims: List[Int],
+) raises -> Int:
+    """lane w642 (PyTorch alignment N5, defect 13): torch.take(input, index): input read FLAT, the result index's
+    shape. One free flatten view of x, the take launch along its one axis (the ids an ids() tensor `index`, or with
+    `index` 0 the caller's id array described by `index_words`, its option word set to axis 0 here), one free view
+    to index's shape. The axis form is Session.index_select (tensor_ops.mojo tns_index_select, the same launch)."""
+    var no_fs = List[Float32]()
+    var xs: List[Int] = [x]
+    var flat_words: List[Int] = [1, 0, -1]
+    var flat = s.op(OPS_RESHAPE_N, xs, flat_words, no_fs)
+    var y: Int
+    if index > 0:
+        var hs: List[Int] = [flat, index]
+        var axis0: List[Int] = [0]
+        y = s.op(OPS_TAKE, hs, axis0, no_fs)
+    else:
+        index_words[len(index_words) - 1] = 0
+        var hs: List[Int] = [flat]
+        y = s.op(OPS_TAKE, hs, index_words, no_fs)
+    var shape: List[Int] = [0]
+    for k in range(len(index_dims)):  # small-loop(index's rank: at most eight axes): shape metadata
+        shape.append(index_dims[k])
+    if len(index_dims) == 0:
+        return y
+    var ys: List[Int] = [y]
+    return s.op(OPS_RESHAPE_N, ys, shape, no_fs)
+
+
+def session_embedding_refusals(a: SessionArgs) raises:
+    """lane w642 (PyTorch alignment N4): Session.embedding's torch options this operation does not serve, refused by
+    name (finals 3 max_norm, 5 scale_grad_by_freq, 6 sparse; 4 norm_type is read by torch only with max_norm). Three
+    kind reads, once per call, by both forms of the ids (the array form in autograd/session_member.mojo and the tensor
+    form in `session_eager`)."""
+    if not a.nil(3):
+        raise Error("ValueError: embedding: max_norm= is not supported: torch renormalizes the picked rows of "
+                    + "weight in place, which this operation does not do; renormalize the table's rows before the "
+                    + "call and give max_norm=None")
+    if a.truthy(5):
+        raise Error("ValueError: embedding: scale_grad_by_freq=True is not supported: the gradient of a row is the "
+                    + "plain sum over its ids; give scale_grad_by_freq=False")
+    if a.truthy(6):
+        raise Error("ValueError: embedding: sparse=True is not supported: the gradient of weight is a dense tensor; "
+                    + "give sparse=False")
 
 
 # ---------------------------------------------------------------- the door's word helpers, moved
@@ -976,8 +1086,9 @@ def _pad_mode(a: SessionArgs, mode: Int, value: Int) raises -> Int:
         raise Error("ValueError: pad: unknown mode '" + name + "'; use 'constant', 'reflect', 'replicate' or "
                     + "'circular'")
     var kind = a.kind(value)
-    if not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_BOOL) or a.real(
-            value, "") != 0.0:
+    # lane w642 (N5): torch's value=None (the default) is no value
+    if kind != SCHEMA_VALUE_NONE and (not (kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_FLOAT
+                                           or kind == SCHEMA_VALUE_BOOL) or a.real(value, "") != 0.0):
         raise Error("ValueError: pad: mode '" + name + "' takes no value")
     return word
 
@@ -1719,7 +1830,22 @@ def _tns_handles(a: SessionArgs, k: Int, name: String) raises -> List[Int]:
 
 
 def _tns_keep(a: SessionArgs, k: Int) raises -> Int:
-    return -1 if a.nil(k) else a.flag(k, "keepdims")
+    return -1 if a.nil(k) else a.flag(k, "keepdim")
+
+
+def _dim_required(a: SessionArgs, k: Int, alias_k: Int, what: StaticString) raises -> Int:
+    """lane w642b (PyTorch alignment N6): a required `dim` with NumPy's `axis` as its alias (SessionArgs.alias): the
+    one integer given, or the refusal naming both. Once per call, at admission."""
+    var at = a.alias(k, alias_k, "dim", "axis")
+    if a.nil(at):
+        raise Error(String("TypeError: ") + what + "() missing the argument dim (or its NumPy name axis)")
+    return a.integer(at, "dim")
+
+
+def _dim_or(a: SessionArgs, k: Int, alias_k: Int, default: Int) raises -> Int:
+    """lane w642b (N6): an optional `dim` with the alias `axis`; `default` (torch's default) when neither is given."""
+    var at = a.alias(k, alias_k, "dim", "axis")
+    return default if a.nil(at) else a.integer(at, "dim")
 
 
 def _pool_with_indices[E: Exec & Movable & Deinitable](
@@ -1751,16 +1877,23 @@ def tns_admit[E: Exec & Movable & Deinitable](
 ) raises:
     """`tns_session_call_py` (bindings/tensor_ops_pyapi_door.mojo) over typed values: UNPACK, one typed entry, the
     id(s) into the sink."""
+    if op == _SOP_TNS_EQUAL_ALL:
+        # lane w642 (N5, defect 15): torch.equal(input, other) -> one truth value (1.0 / 0.0)
+        sink.value = 1.0 if tns_equal_all(s, a.integer(0, "input", 1), a.integer(1, "other", 1)) else 0.0
+        return
     if op == _SOP_TNS_EINSUM:
         sink.put_int(0, "result", tns_einsum(s, _tns_text(a, 0, "equation"), _tns_handles(a, 1, "operand")))
         return
     if op == _SOP_TNS_STACK:
-        sink.put_int(0, "result", tns_stack(s, _tns_handles(a, 0, "tensor"), a.integer(1, "axis")))
+        # lane w642b (N6): torch.stack(tensors, dim=0), NumPy's axis the alias of dim (slot 2): one nil read each
+        var st_at = a.alias(1, 2, "dim", "axis")
+        sink.put_int(0, "result", tns_stack(s, _tns_handles(a, 0, "tensor"),
+                                            0 if a.nil(st_at) else a.integer(st_at, "dim")))
         return
     if op == _SOP_TNS_SLICE:
         var start = 0 if a.nil(2) else a.integer(2, "start")
         var stop = _PAST_END if a.nil(3) else a.integer(3, "stop")
-        sink.put_int(0, "result", tns_slice(s, a.integer(0, "x", 1), a.integer(1, "axis"), start, stop,
+        sink.put_int(0, "result", tns_slice(s, a.integer(0, "x", 1), _dim_required(a, 1, 5, "slice"), start, stop,
                                             a.integer(4, "step")))
         return
     if op == _SOP_TNS_INDEX_SELECT:
@@ -1796,18 +1929,29 @@ def tns_admit[E: Exec & Movable & Deinitable](
         sink.put_int(0, "result", tns_one_hot(s, a.integer(0, "codes", 1), a.integer(1, "num_classes")))
         return
     if op == _SOP_TNS_MIN:
-        sink.put_int(0, "result", tns_min(s, a.integer(0, "x", 1), a.axes(1), _tns_keep(a, 2)))
+        # lane w642b (N6): torch's dim / keepdim, NumPy's axis (3) / keepdims (4) their aliases
+        sink.put_int(0, "result", tns_min(s, a.integer(0, "x", 1), a.axes(a.alias(1, 3, "dim", "axis")),
+                                          _tns_keep(a, a.alias(2, 4, "keepdim", "keepdims"))))
         return
     if op == _SOP_TNS_ARGMIN:
-        sink.put_int(0, "result", tns_argmin(s, a.integer(0, "x", 1), a.integer(1, "axis"),
-                                             a.flag(2, "keepdims") == 1, a.flag(3, "int32") == 1))
+        # lane w642 (N5 defect 11, N6): torch.argmin(input, dim=None, keepdim=False, *, int32, axis, keepdims), the
+        # one body of argmax (slots as Session.argmax's)
+        var d_at = a.alias(1, 4, "dim", "axis")
+        var k_at = a.alias(2, 5, "keepdim", "keepdims")
+        sink.put_int(0, "result", tns_arg_best(s, a.integer(0, "input", 1), not a.nil(d_at),
+                                               0 if a.nil(d_at) else a.integer(d_at, "dim"),
+                                               (not a.nil(k_at)) and a.flag(k_at, "keepdim") == 1,
+                                               a.flag(3, "int32") == 1, True))
         return
     if op == _SOP_TNS_VAR or op == _SOP_TNS_STD:
-        sink.put_int(0, "result", tns_var(s, a.integer(0, "x", 1), a.axes(1), a.integer(2, "correction"),
-                                          _tns_keep(a, 3), op == _SOP_TNS_STD))
+        # lane w642b (N6): dim (1) / keepdim (3), NumPy's axis (4) / keepdims (5) their aliases
+        sink.put_int(0, "result", tns_var(s, a.integer(0, "x", 1), a.axes(a.alias(1, 4, "dim", "axis")),
+                                          a.integer(2, "correction"),
+                                          _tns_keep(a, a.alias(3, 5, "keepdim", "keepdims")), op == _SOP_TNS_STD))
         return
     if op == _SOP_TNS_SORT or op == _SOP_TNS_ARGSORT:
-        var r = tns_sort(s, a.integer(0, "x", 1), a.integer(1, "axis"), a.flag(2, "descending") == 1)
+        # lane w642b (N6): torch.sort(input, dim=-1, descending=False), NumPy's axis (3) the alias of dim
+        var r = tns_sort(s, a.integer(0, "x", 1), _dim_or(a, 1, 3, -1), a.flag(2, "descending") == 1)
         if op == _SOP_TNS_ARGSORT:
             sink.put_int(0, "result", r[1])
             return
@@ -1816,7 +1960,8 @@ def tns_admit[E: Exec & Movable & Deinitable](
         return
     if op == _SOP_TNS_CUMPROD or op == _SOP_TNS_CUMMAX or op == _SOP_TNS_CUMMIN:
         var kind = TNS_CUMPROD if op == _SOP_TNS_CUMPROD else (TNS_CUMMAX if op == _SOP_TNS_CUMMAX else TNS_CUMMIN)
-        sink.put_int(0, "result", tns_cumulative(s, a.integer(0, "x", 1), a.integer(1, "axis"), kind,
+        # lane w642b (N6): torch's required dim, NumPy's axis (3) its alias
+        sink.put_int(0, "result", tns_cumulative(s, a.integer(0, "x", 1), _dim_required(a, 1, 3, "a cumulative operation"), kind,
                                                  a.flag(2, "reverse") == 1))
         return
     if op == _SOP_TNS_SCATTER or op == _SOP_TNS_SCATTER_REDUCE:
@@ -1973,7 +2118,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         code = 34
         hs.append(session_h(a, 0))
         ints.append(0)
-        _append(ints, a.axes(1))
+        # lane w642b (N6): torch.permute(input, dims), NumPy's axes (2) the alias of dims
+        var p_at = a.alias(1, 2, "dims", "axes")
+        if a.nil(p_at):
+            raise Error("TypeError: permute() missing the argument dims (or its NumPy name axes)")
+        _append(ints, a.axes(p_at))
     elif op == _SOP_RESHAPE:
         hs.append(session_h(a, 0))
         var dims = a.ints(1, "shape")
@@ -1991,38 +2140,45 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         code = 33
         hs.append(session_h(a, 0))
         if op == _SOP_FLATTEN:
+            # lane w642 (N5, defect 14): torch.flatten(input, start_dim=0, end_dim=-1)
             ints.append(1)
-            ints.append(a.integer(1, "start"))
-            ints.append(a.integer(2, "end"))
+            ints.append(a.integer(1, "start_dim"))
+            ints.append(a.integer(2, "end_dim"))
         elif op == _SOP_SQUEEZE:
+            # lane w642b (N6): torch.squeeze(input, dim=None), NumPy's axis (2) the alias
             ints.append(2)
-            _append(ints, a.axes(1))
+            _append(ints, a.axes(a.alias(1, 2, "dim", "axis")))
         else:
+            # lane w642b (N6): torch.unsqueeze(input, dim), NumPy's axis (2) the alias
             ints.append(3)
-            ints.append(a.integer(1, "axis"))
+            ints.append(_dim_required(a, 1, 2, "unsqueeze"))
     elif op == _SOP_SUM or op == _SOP_MEAN or op == _SOP_MAX or op == _SOP_ANY or op == _SOP_ALL:
         code = 35 if op == _SOP_SUM else (36 if op == _SOP_MEAN else (37 if op == _SOP_MAX else 74))
         hs.append(session_h(a, 0))
         if code == 74:
             ints.append(1 if op == _SOP_ALL else 0)
-        ints.append(a.keep(2))
-        _append(ints, a.axes(1))
+        # lane w642b (N6): torch's dim (1) / keepdim (2), NumPy's axis (3) / keepdims (4) their aliases
+        ints.append(a.keep(a.alias(2, 4, "keepdim", "keepdims")))
+        _append(ints, a.axes(a.alias(1, 3, "dim", "axis")))
     elif op == _SOP_SOFTMAX or op == _SOP_LOG_SOFTMAX:
         hs.append(session_h(a, 0))
-        var axis = a.integer(1, "axis")
+        # lane w642b (N6): dim (None: the last axis), NumPy's axis (2) the alias
+        var axis = _dim_or(a, 1, 2, -1)
         code = 17 if op == _SOP_SOFTMAX else 18
         if axis != -1:
             code = 42 if op == _SOP_SOFTMAX else 43
             ints.append(axis)
     elif op == _SOP_CONCAT:
+        # lane w642b (N6, row 13): Session.cat(tensors, dim=0), torch's name; NumPy's axis (2) the alias of dim
         code = 39
         _append(hs, a.ints(0, "handle", 1))
         if len(hs) == 0:
-            raise Error("ValueError: concat needs at least one tensor")
-        ints.append(a.integer(1, "axis"))
+            raise Error("ValueError: cat needs at least one tensor")
+        ints.append(_dim_or(a, 1, 2, 0))
     elif op == _SOP_SPLIT:
         hs.append(session_h(a, 0))
-        var axis = a.integer(2, "axis")
+        # lane w642b (N6): torch.split(tensor, split_size_or_sections, dim=0), NumPy's axis (3) the alias
+        var axis = _dim_or(a, 2, 3, 0)
         var count: Int
         var tail = List[Int]()
         if a.is_int(1):
@@ -2041,15 +2197,40 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         return True
     elif op == _SOP_EMBEDDING or op == _SOP_TAKE:
         # ops door:1453: the index operand is an ids() tensor (an int id); an index ARRAY given directly is the
-        # door's other form (program_input over the array): through C it is the array block's first array
-        code = 32 if op == _SOP_EMBEDDING else 41
-        hs.append(session_h(a, 0))
-        var option = -1 if op == _SOP_EMBEDDING and a.nil(2) else a.integer(2, "padding_idx" if op == _SOP_EMBEDDING
-                                                                             else "axis")
-        if op == _SOP_EMBEDDING and not a.nil(2) and option < 0:
+        # door's other form (program_input over the array): through C it is the array block's first array.
+        # lane w642 (PyTorch alignment N4): embedding takes torch's F.embedding order, (input, weight, ...): the
+        # ids at slot 0, the table at slot 1; the words handed to the op are the same
+        if op == _SOP_TAKE:
+            # lane w642 (N5, defect 13): torch.take(input, index), input read flat, the result index's shape; the
+            # axis form of before is Session.index_select (the same launch)
+            # TOMBSTONE: Session.take's axis= (slices along an axis, slot 2) deleted 2026-12-21 by lane w642 (the axis
+            # form is index_select); code recoverable at this lane's base, lane/w506 b32436ef50.
+            var take_index = a.integer(1, "index", 1)
+            sink.put_int(0, "result", session_take_flat(s, session_h(a, 0), take_index, List[Int](),
+                                                         rn_dims(s.shape_nd(take_index))))
+            return True
+        code = 32
+        session_embedding_refusals(a)
+        hs.append(session_h(a, 1))
+        var option = -1 if a.nil(2) else a.integer(2, "padding_idx")
+        if not a.nil(2) and option < 0:
             raise Error("ValueError: padding_idx must be >= 0")
-        hs.append(a.integer(1, "handle", 1))
+        var emb_ids = a.integer(0, "handle", 1)
+        hs.append(emb_ids)
         ints.append(option)
+        # lane w642b (N6 item 5): torch.nn.functional.embedding returns input.shape + (D,); operation 32 gives the
+        # (n, D) rows of the flat ids, which is that shape for a 1-D input. An input of rank 2 or more takes one free
+        # view (operation 33, reshape) to its own shape plus D: one shape read per call, nothing for a 1-D input.
+        var emb_shape = s.shape_nd(emb_ids)
+        if emb_shape.ndim >= 2:
+            var rows = s.op(code, hs, ints, fs)
+            var view_words: List[Int] = [0]
+            _append(view_words, rn_dims(emb_shape))
+            var table_shape = s.shape_nd(hs[0])
+            view_words.append(table_shape.d[table_shape.ndim - 1])
+            var view_hs: List[Int] = [rows]
+            sink.put_int(0, "result", s.op(33, view_hs, view_words, fs))
+            return True
     elif op == _SOP_CONV2D or op == _SOP_LINEAR:
         code = 44 if op == _SOP_CONV2D else 19
         hs.append(a.integer(0, "input", 1))
@@ -2108,11 +2289,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if approx != "none" and approx != "tanh":
             raise Error("ValueError: approximate must be 'none' or 'tanh'")
         ints.append(1 if approx == "tanh" else 0)
-    elif op == _SOP_CLIP:
-        code = 56
-        hs.append(session_h(a, 0))
-        fs.append(clip_low_unbounded() if a.nil(1) else a.f32(1, "min"))
-        fs.append(clip_high_unbounded() if a.nil(2) else a.f32(2, "max"))
+    # TOMBSTONE: Session.clip (query 103, operation 56) deleted 2026-12-21 by lane w642b (PyTorch alignment N6, AGENTS.md
+    # "No duplicates"): torch's clamp(x, min, max) is the one name (tensor_ops.mojo tns_clamp); code recoverable at
+    # lane/w642-nn-n4 b7170fd4c8. docs/TOMBSTONES.md "Session's second spellings deleted".
     elif (op == _SOP_EQUAL or op == _SOP_NOT_EQUAL or op == _SOP_GREATER or op == _SOP_GREATER_EQUAL
           or op == _SOP_LESS or op == _SOP_LESS_EQUAL):
         code = 69
@@ -2137,28 +2316,47 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             hs.append(session_h(a, 1))
         ints.append(0 if op == _SOP_LOGICAL_NOT else (1 if op == _SOP_LOGICAL_AND else 2))
     elif op == _SOP_ARGMAX:
-        code = 72
-        hs.append(session_h(a, 0))
-        ints.append(a.integer(1, "axis"))
-        ints.append(Int(a.truthy(2)))
-        ints.append(Int(not a.truthy(3)))
+        # lane w642 (PyTorch alignment N5 defect 11, N6): torch.argmax(input, dim=None, keepdim=False), then
+        # Mojolearn's keyword-only int32 (3) and NumPy's names axis (4) / keepdims (5) as aliases of dim / keepdim.
+        # dim=None (the default) is the index into the flattened input (tensor_ops.mojo tns_arg_best, argmin's body)
+        var d_at = a.alias(1, 4, "dim", "axis")
+        var k_at = a.alias(2, 5, "keepdim", "keepdims")
+        sink.put_int(0, "result", tns_arg_best(s, session_h(a, 0), not a.nil(d_at),
+                                               0 if a.nil(d_at) else a.integer(d_at, "dim"), a.truthy(k_at),
+                                               a.truthy(3), False))
+        return True
     elif op == _SOP_PAD:
+        # lane w642 (PyTorch alignment N5, defect 12): torch.nn.functional.pad(input, pad, mode='constant',
+        # value=None): `pad` lists (before, after) pairs from the LAST axis backwards, covering the last len(pad) // 2
+        # axes. Converted here, once per call, to the importer's words (every axis's before count, then every axis's
+        # after count: autograd/import_api.mojo imp_pad unchanged); the one metadata read is input's rank
         code = 73
         hs.append(session_h(a, 0))
-        _append(ints, a.ints(1, "pads"))
-        if len(ints) < 1 or len(ints) > 16:
-            raise Error("ValueError: pads must list two counts for each of one to eight axes")
-        if not a.nil(3):
-            var pad_mode = _pad_mode(a, 3, 2)
+        var torch_pad = a.ints(1, "pad")
+        var pairs = len(torch_pad) // 2
+        if len(torch_pad) == 0 or len(torch_pad) % 2 != 0:
+            raise Error("ValueError: pad: pad must list (before, after) pairs of counts, from the last axis")
+        var pad_rank = s.shape_nd(hs[0]).ndim
+        if pad_rank < 1 or pairs > pad_rank:
+            raise Error("ValueError: pad: pad lists " + String(pairs) + " (before, after) pairs for a tensor of "
+                        + String(pad_rank) + " dimensions")
+        var pad_words = List[Int](length=2 * pad_rank, fill=0)
+        for p in range(pairs):  # small-loop(pad's pairs: at most eight axes): admission words
+            pad_words[pad_rank - 1 - p] = torch_pad[2 * p]
+            pad_words[2 * pad_rank - 1 - p] = torch_pad[2 * p + 1]
+        _append(ints, pad_words)
+        if not a.nil(2):
+            var pad_mode = _pad_mode(a, 2, 3)
             if pad_mode != 0:
                 code = OPS_PAD_MODE
                 ints.insert(0, pad_mode)
         if code == 73:
-            fs.append(a.f32(2, "value"))
+            fs.append(Float32(0) if a.nil(3) else a.f32(3, "value"))
     elif op == _SOP_CUMSUM:
         code = 75
         hs.append(session_h(a, 0))
-        ints.append(a.integer(1, "axis"))
+        # lane w642b (N6): torch.cumsum(input, dim), NumPy's axis (4) the alias
+        ints.append(_dim_required(a, 1, 4, "cumsum"))
         ints.append(Int(a.truthy(2)))
         ints.append(Int(a.truthy(3)))
     elif op == _SOP_INDEX:
@@ -2176,13 +2374,22 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if len(ints) != len(indices):
             raise Error("ValueError: index takes one axis for each index tensor")
     elif op == _SOP_LAYER_NORM:
+        # lane w642 (PyTorch alignment N4): torch's F.layer_norm(input, normalized_shape, weight=None, bias=None,
+        # eps=1e-5): slots 0-4. normalized_shape goes to the op as its one int word (the op compares it with the last
+        # axis it reads anyway); a weight or bias given as None is a constant (1, features) of ones or zeros made here,
+        # paid only by the caller who leaves it out
         code = 20
-        hs.append(a.integer(0, "input", 1))
-        hs.append(a.integer(1, "weight", 1))
-        hs.append(a.integer(2, "bias", 1))
-        var eps = a.f32(3, "eps")
+        var features = _normalized_features(a, 1, "layer_norm")
+        var eps = a.f32(4, "eps")
         if not eps > 0:
             raise Error("ValueError: eps must be positive")
+        var ln_input = a.integer(0, "input", 1)
+        var ln_weight = _norm_affine(s, a, 2, "weight", features, Float32(1))
+        var ln_bias = _norm_affine(s, a, 3, "bias", features, Float32(0))
+        hs.append(ln_input)
+        hs.append(ln_weight)
+        hs.append(ln_bias)
+        ints.append(features)
         fs.append(eps)
     elif op == _SOP_TRANSFORMER_SOFTMAX:
         if not a.is_int(0):
@@ -2196,14 +2403,20 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "weight", 1))
     elif op == _SOP_RMS_NORM:
-        if not a.is_int(0) or not a.is_int(1):
+        # lane w642 (PyTorch alignment N4): torch's F.rms_norm(input, normalized_shape, weight=None, eps=None):
+        # slots 0-3; eps None is float32's machine epsilon (torch.finfo(torch.float32).eps, 2**-23)
+        if not a.is_int(0) or not (a.nil(2) or a.is_int(2)):
             raise Error("TypeError: transformer handles must be exact native integers")
-        if not (a.is_float(2) or a.is_int(2)):
+        if not (a.nil(3) or a.is_float(3) or a.is_int(3)):
             raise Error("TypeError: RMSNorm epsilon must be an exact native scalar")
         code = 77
-        hs.append(a.integer(0, "input", 1))
-        hs.append(a.integer(1, "weight", 1))
-        fs.append(Float32(a.real(2, "")))
+        var rms_features = _normalized_features(a, 1, "rms_norm")
+        var rms_input = a.integer(0, "input", 1)
+        var rms_weight = _norm_affine(s, a, 2, "weight", rms_features, Float32(1))
+        hs.append(rms_input)
+        hs.append(rms_weight)
+        ints.append(rms_features)
+        fs.append(_FLOAT32_EPS if a.nil(3) else Float32(a.real(3, "")))
     elif op == _SOP_ROTARY:
         if not a.is_int(0) or not a.is_int(1) or not a.is_int(2):
             raise Error("TypeError: rotary handles and positions must be exact native integers")
@@ -2234,10 +2447,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(session_h(a, 1))
         ints.append(a.integer(2, "start", 0))
         ints.append(0 if a.nil(3) else a.integer(3, "count", 1))
-    elif (op == _SOP_MSE or op == _SOP_MAE or op == _SOP_HUBER or op == _SOP_BCE_WITH_LOGITS
-          or op == _SOP_CROSS_ENTROPY):
-        code = 24 if op == _SOP_MSE else (25 if op == _SOP_MAE else (26 if op == _SOP_HUBER else (
-            27 if op == _SOP_BCE_WITH_LOGITS else 28)))
+    # TOMBSTONE: Session.bce_with_logits (query 128, operation 27 from the Session) deleted 2026-12-21 by lane w642b
+    # (PyTorch alignment N6, "No duplicates"): binary_cross_entropy_with_logits (session-ops-rest) is the one name;
+    # code recoverable at lane/w642-nn-n4 b7170fd4c8. docs/TOMBSTONES.md "Session's second spellings deleted".
+    elif op == _SOP_MSE or op == _SOP_MAE or op == _SOP_HUBER or op == _SOP_CROSS_ENTROPY:
+        code = 24 if op == _SOP_MSE else (25 if op == _SOP_MAE else (26 if op == _SOP_HUBER else 28))
         hs.append(session_h(a, 0))
         hs.append(session_h(a, 1))
         # lane w601 (PyTorch alignment N2): cross_entropy takes torch's F.cross_entropy order, (input, target,
@@ -2250,14 +2464,16 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if is_ce and not a.nil(5):
             raise Error("TypeError: cross_entropy: reduce= is REFUSED BY NAME -- torch's own deprecated alias for "
                         + "`reduction`; give reduction")
-        var reduction = a.word(3 if op == _SOP_HUBER else (6 if is_ce else 2))
+        # lane w642 (N4): huber_loss takes torch's order (input, target, reduction, delta, weight): reduction at 2 as
+        # the other losses, delta 3, weight 4
+        var reduction = a.word(6 if is_ce else 2)
         if reduction != "mean" and reduction != "sum" and reduction != "none":
             raise Error("ValueError: reduction must be 'mean', 'sum' or 'none'")
         # 'none' (losses.REDUCTION_NONE, 3): the per-element (cross_entropy: per-position) losses themselves
         ints.append(0 if reduction == "mean" else (1 if reduction == "sum" else 3))
         var delta = Float32(1)
         if op == _SOP_HUBER:
-            delta = a.f32(2, "delta")
+            delta = a.f32(3, "delta")
             if not delta > 0:
                 raise Error("ValueError: delta must be positive")
             fs.append(delta)
@@ -2385,19 +2601,26 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         sink.value = Float64(s.metric(metric, hs))
         return True
     elif op == _SOP_ATTENTION_QKV:
+        # lane w642 (PyTorch alignment N4): torch's scaled_dot_product_attention order, (query, key, value,
+        # attn_mask, dropout_p, is_causal, scale, enable_gqa): slots 0-7, read once per call
         code = 122
-        hs.append(a.integer(0, "q", 1))
-        hs.append(a.integer(1, "k", 1))
-        hs.append(a.integer(2, "v", 1))
+        hs.append(a.integer(0, "query", 1))
+        hs.append(a.integer(1, "key", 1))
+        hs.append(a.integer(2, "value", 1))
         var mask_kind = 0
         if not a.nil(3):
-            var mask_handle = a.integer(3, "mask", 1)
+            var mask_handle = a.integer(3, "attn_mask", 1)
             hs.append(mask_handle)
             mask_kind = 1 if s.int_words[s._slot(mask_handle)] else 2
-        ints.append(Int(a.truthy(4)))
-        ints.append(0 if a.nil(5) else 1)
+        if not a.nil(4) and a.f32(4, "dropout_p") != Float32(0):
+            raise Error("ValueError: attention: dropout_p must be 0.0: dropout of the attention weights is not "
+                        + "supported here; Session.multihead_attention takes dropout_p with a seed")
+        ints.append(Int(a.truthy(5)))
+        ints.append(0 if a.nil(6) else 1)
         ints.append(mask_kind)
-        fs.append(Float32(0) if a.nil(5) else a.f32(5, "scale"))
+        # torch's enable_gqa=False (the default): query heads that differ from the key/value heads raise
+        ints.append(Int(a.truthy(7)))
+        fs.append(Float32(0) if a.nil(6) else a.f32(6, "scale"))
     elif op == _SOP_SCATTER_ADD:
         code = OPS_SCATTER_ADD
         if not a.is_int(2):
@@ -2493,7 +2716,8 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # ops door:1829: the indices (181), then the values as gather(x, axis, indices) (182)
         var tx = a.integer(0, "x", 1)
         var tk = a.integer(1, "k", 1)
-        var taxis = a.integer(2, "axis")
+        # lane w642b (N6): torch.topk(input, k, dim=-1, ...), NumPy's axis (5) the alias of dim
+        var taxis = _dim_or(a, 2, 5, -1)
         hs.append(tx)
         ints.append(tk)
         ints.append(taxis)
@@ -2514,14 +2738,19 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("TypeError: gather: index must be an integer tensor made with Session.ids")
         hs.append(a.integer(0, "x", 1))
         hs.append(a.integer(2, "index", 1))
-        ints.append(a.integer(1, "axis"))
+        # lane w642b (N6): torch.gather(input, dim, index), NumPy's axis (3) the alias of dim
+        ints.append(_dim_required(a, 1, 3, "gather"))
     elif op == _SOP_LOGSUMEXP:
         code = OPS_LOGSUMEXP
-        if not a.is_int(1):
-            raise Error("TypeError: logsumexp: axis must be one integer")
+        # lane w642b (N6): torch.logsumexp(input, dim, keepdim=False), NumPy's axis (3) / keepdims (4) the aliases
+        var l_at = a.alias(1, 3, "dim", "axis")
+        if a.nil(l_at):
+            raise Error("TypeError: logsumexp() missing the argument dim (or its NumPy name axis)")
+        if not a.is_int(l_at):
+            raise Error("TypeError: logsumexp: dim must be one integer")
         hs.append(a.integer(0, "x", 1))
-        ints.append(a.integer(1, "axis"))
-        ints.append(Int(a.truthy(2)))
+        ints.append(a.integer(l_at, "dim"))
+        ints.append(Int(a.truthy(a.alias(2, 4, "keepdim", "keepdims"))))
     elif op >= _SOP_SOR_FIRST and op <= _SOP_SOR_LAST:
         code = sor_admit(op, a, hs, ints, fs)
     if code == 0:

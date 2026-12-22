@@ -315,6 +315,29 @@ def test_session_torch_conventions() raises:
         _matched(names[i])
 
 
+def test_session_torch_signatures() raises:
+    # lane w642 (PyTorch alignment Task N, N4-N6): the Session's torch signatures and shapes, each lane's answer worked
+    # by hand in torch's conventions (core/schema/verify_lanes.d/nn_session_torch.json; G8 tape_layout.take,
+    # G6b ops-attention-qkv.causal); their arms under autograd/sabotage/: c_session_embedding_old_order (padding-grad
+    # refused), c_session_layer_norm_bias_ones, c_session_rms_norm_eps_old, c_session_huber_old_order (refused),
+    # c_session_attention_causal_old_slot, c_session_rank1_column, c_session_arange_column, c_session_argmax_dim_none_axis,
+    # c_session_flatten_start_one (refused), c_session_pad_first_axis_order, c_session_equal_always_true,
+    # c_session_take_not_flat (refused); lane w642b (N5 defect 9, the recurrent initial and final states):
+    # c_session_rnn_h0_no_recurrent, c_session_rnn_h0_reverse_first_time, c_session_lstm_cn_no_seed
+    var names: List[String] = [
+        "identity.session-torch.embedding-input-weight", "identity.session-torch.embedding-padding-grad",
+        "identity.session-torch.layer-norm-no-affine", "identity.session-torch.rms-norm-default-eps",
+        "identity.session-torch.huber-loss-order", "identity.ops-attention-qkv.causal",
+        "identity.session-torch.tensor-1d-bias-row", "identity.session-torch.arange-row",
+        "identity.session-torch.argmax-flat", "identity.session-torch.flatten-default",
+        "identity.session-torch.pad-last-axis-pairs", "identity.session-torch.equal-truth",
+        "identity.light.tape_layout.take", "identity.session-torch.rnn-h0-grad",
+        "identity.session-torch.rnn-h0-grad-reverse", "identity.session-torch.gru-h0-grad-direct",
+        "identity.session-torch.lstm-c0-cn-grad", "identity.session-torch.embedding-shape"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
 

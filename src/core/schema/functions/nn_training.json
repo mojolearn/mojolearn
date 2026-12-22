@@ -85,14 +85,15 @@
     },
     {
       "name": "embedding_forward",
-      "doc": "Embedding lookup: weight[ids].",
-      "signature": ["weight", "ids", "numeric_mode", "*", "device"],
+      "doc": "Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).",
+      "note": "lane w642 (PyTorch alignment N4): torch's order (input, weight); the id array renamed input (was ids, second); numeric_mode keyword-only, Mojolearn's own. The arrays are packed by address (pack), so the C words are unchanged",
+      "signature": ["input", "weight", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 4, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_forward: weight must be float32", "doc": "(V, D) float32 table."},
-        {"name": "ids", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "Integer row indices, any shape (read flat: N of them)."}
+        {"name": "input", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "Integer row indices, any shape (read flat: N of them), torch's input."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},

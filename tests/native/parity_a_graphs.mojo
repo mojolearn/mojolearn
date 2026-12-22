@@ -68,8 +68,8 @@ def s_op(mut s: Member, query: Int, keys: List[String], values: List[SchemaValue
 
 
 def s_two(mut s: Member, query: Int, a: Int, b: Int) raises -> Int:
-    """add (48), matmul (47), sub (49), mul (50) of two handles."""
-    var keys: List[String] = ["a", "b"]
+    """add (48), matmul (47), sub (49), mul (50) of two handles (torch's names input, other: lane w642)."""
+    var keys: List[String] = ["input", "other"]
     var values = List[SchemaValue]()
     values.append(named_int(a))
     values.append(named_int(b))

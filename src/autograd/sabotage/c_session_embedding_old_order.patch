@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2179,3 +2179,3 @@
+         session_embedding_refusals(a)
+-        hs.append(session_h(a, 1))
++        hs.append(session_h(a, 0))  # SABOTAGE coverage-c-session-embedding-old-order (lane w642, N4): the table read from the first slot again, the (table, ids) order of before (every column)
+         var option = -1 if a.nil(2) else a.integer(2, "padding_idx")

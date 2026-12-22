@@ -155,11 +155,8 @@ comptime _NORM_TYPE_REFUSAL = (
     " is REFUSED BY NAME. There is one norm here, the two-level L2; an L-inf or L1 clip is a different "
     "reduction that is not implemented. Pass norm_type=2"
 )
-comptime _NONFINITE_REFUSAL = (
-    "mojolearn.clip_grad_norm_: error_if_nonfinite=False is REFUSED BY NAME. A non-finite total norm is "
-    "always refused, so accepting False would be accepting a promise this surface cannot keep. Skipping a "
-    "step whose gradient norm is non-finite belongs outside this call, as an explicit branch in your own loop"
-)
+# TOMBSTONE: _NONFINITE_REFUSAL (clip_grad_norm_'s refusal of error_if_nonfinite=False) deleted 2026-12-21 by lane
+# w642: the value is served (torch's default); the words are in git at this lane's base.
 
 
 struct _Item(Copyable, Movable):
@@ -612,8 +609,10 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     if norm_type != 2.0:
         raise Error("NotImplementedError: mojolearn.clip_grad_norm_: norm_type=" + schema_float_repr(norm_type)
                     + _NORM_TYPE_REFUSAL)
-    if q[_Q_NONFINITE] == 0:
-        raise Error("NotImplementedError: " + String(_NONFINITE_REFUSAL))
+    # lane w642 (PyTorch alignment N4): error_if_nonfinite=False (torch's default) is served: the coefficient of a
+    # non-finite norm scales the gradients (0 for an infinite norm, NaN for NaN) and the norm is returned; True
+    # refuses it. One word read per call, handed to the clip
+    var refuse_nonfinite = q[_Q_NONFINITE] != 0
     var items = _list(a, False)
     for i in range(len(items)):  # driver-loop: over parameter buffers
         _check_tensor(items[i], i, "grads", "clip_grad_norm_", True)
@@ -629,7 +628,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     for i in range(len(items)):  # driver-loop: over parameter buffers
         addrs.append(items[i].address)
         nbytes.append(items[i].count() * 4)
-    var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn))
+    var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn), refuse_nonfinite)
     _ = fn_table_call(a[_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
     # lane w3-audit: the coefficient is exactly 1 when the total norm is under max_norm (clip_coefficient's one
     # compare-select): the gradients were left as they were, so the core writes no cast copy back into float64 grads

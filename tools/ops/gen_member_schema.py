@@ -2835,10 +2835,10 @@ def check_estimator(e, file_doc):
         if isinstance(t, dict):
             named = (list((t.get("binary") or {}).values()) + list((t.get("unary") or {}).values())
                      + list(t.get("methods") or []) + list((t.get("properties") or {}).values())
-                     + [t.get(k) for k in ("item", "equal", "slice", "squeeze", "full") if t.get(k)])
+                     + [t.get(k) for k in ("item", "eq", "slice", "squeeze", "full") if t.get(k)])
         if not isinstance(t, dict) or not isinstance(t.get("name"), str) or not t["name"].isidentifier() \
                 or any(n not in own for n in named):
-            problem(where, "python_tensor_class is {name, binary, unary, methods, item, equal, properties, slice, "
+            problem(where, "python_tensor_class is {name, binary, unary, methods, item, eq, properties, slice, "
                            "squeeze, full} naming this class's own methods (missing: %s)"
                     % ", ".join(sorted(str(n) for n in named if n not in own)))
     if "construct_input" in e:

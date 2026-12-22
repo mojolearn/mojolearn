@@ -85,7 +85,7 @@
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [1.0, 3.0]}], "as": "$x"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$one"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$one"}], "as": "$c"},
-             {"method": "argmax", "values": [{"key": "x", "ref": "$x"}, {"key": "axis", "kind": "int", "integer": 1}, {"key": "keepdims", "kind": "bool", "integer": 1}, {"key": "int32", "kind": "bool", "integer": 1}], "as": "$i"},
+             {"method": "argmax", "values": [{"key": "input", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 1}, {"key": "keepdim", "kind": "bool", "integer": 1}, {"key": "int32", "kind": "bool", "integer": 1}], "as": "$i"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$i"}], "as": "$b"},
              {"on": "$b", "method": "while_loop", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [1.0, 3.0]}], "values": [{"key": "condition", "ref": "$c"}, {"key": "max_iterations", "kind": "int", "integer": 1}, {"key": "optimize", "kind": "bool", "integer": 0}], "digest": true}],
    "expect_refusal": "state input"},

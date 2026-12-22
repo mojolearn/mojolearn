@@ -74,12 +74,13 @@ def parallel_clip_grad_norm_host(
     grad_ptr: MutPointer[Float32, MutUntrackedOrigin],
     offsets_ptr: MutPointer[Int32, MutUntrackedOrigin],
     info_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    n_tensors: Int, max_norm: Float32,
+    n_tensors: Int, max_norm: Float32, refuse_nonfinite: Bool = True,
 ) raises -> Int:
-    # The optimizer device count from the binding entry's plan.
+    # The optimizer device count from the binding entry's plan. (lane w642: refuse_nonfinite False is
+    # clip_grad_norm_'s error_if_nonfinite=False, read once by the coefficient)
     var devices = plan.count
     if devices == 1:
-        return identical_clip_grad_norm_host(ctx,grad_ptr,offsets_ptr,info_ptr,n_tensors,max_norm)
+        return identical_clip_grad_norm_host(ctx,grad_ptr,offsets_ptr,info_ptr,n_tensors,max_norm,refuse_nonfinite)
     if devices < 1 or devices > 64:
         raise Error("parallel clip requires 1..64 devices")
     comptime if STEP_PHASE_TIMERS:
@@ -117,7 +118,7 @@ def parallel_clip_grad_norm_host(
     var total_cell = _zeros(ctx,1)
     var out2 = _zeros(ctx,2)
     var ws = _zeros(ctx,identical_optimizer_workspace_floats([0,n_tensors]))
-    var coef = identical_clip_coefficient(ctx,sumsq,norms,total_cell,out2,ws,n_tensors,max_norm)
+    var coef = identical_clip_coefficient(ctx,sumsq,norms,total_cell,out2,ws,n_tensors,max_norm,refuse_nonfinite)
     var info = download_f32(ctx,out2,2)
     var result = List[Float32](length=offsets[n_tensors],fill=Float32(0))
     for j in range(n_tensors):

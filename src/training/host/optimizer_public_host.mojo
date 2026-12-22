@@ -401,9 +401,12 @@ def public_step_host(req: PublicStep) raises -> PublicStepOut:
     return out
 
 
-def public_clip_host(addrs: List[Int], nbytes: List[Int], max_norm: Float32) raises -> Tuple[Float32, Float32]:
+def public_clip_host(
+    addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool = True,
+) raises -> Tuple[Float32, Float32]:
     """`clip_grad_norm_` on the host: the packed registry through the host
-    clip, scaled in place. Returns (pre-clip total norm, coefficient)."""
+    clip, scaled in place. Returns (pre-clip total norm, coefficient).
+    `refuse_nonfinite` False: error_if_nonfinite=False (lane w642)."""
     var j = len(addrs)
     var offsets = List[Int32](length=j + 1, fill=Int32(0))
     var op = offsets.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
@@ -414,7 +417,7 @@ def public_clip_host(addrs: List[Int], nbytes: List[Int], max_norm: Float32) rai
     var info = List[Float32](length=2, fill=Float32(0.0))
     var fp = info.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var f = gather(addrs, nbytes, 0, j, n_total)
-    _ = clip_grad_norm_host_into(f.ptr(), op, fp, j, max_norm)
+    _ = clip_grad_norm_host_into(f.ptr(), op, fp, j, max_norm, refuse_nonfinite)
     scatter(f, addrs, nbytes, 0, j)
     _ = f^
     var out = (info[0], info[1])

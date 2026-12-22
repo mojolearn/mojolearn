@@ -11,4 +11,4 @@ index 6f86595872..75a8e26dd6 100644
 +        tn = ftz(tn * Float32(1.00000011920928955078125))
      var denom = ftz(tn + clip_eps())
      var coef = ftz(identical_div(max_norm, denom))
-     if not (coef < Float32(1.0)):
+     # lane w642 (N4): torch's clamp(coef, max=1): the same select for every finite coefficient (coef == 1 stays 1),

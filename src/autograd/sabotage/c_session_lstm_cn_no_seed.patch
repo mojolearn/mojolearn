@@ -1,0 +1,8 @@
+diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -981,3 +981,3 @@
+             # runs after this node's (it was recorded first), starts the cell adjoint (rnn_layer's seed_dc)
+-            _copy(ex, saved.p0, upstream, saved.i0)
++            pass  # SABOTAGE coverage-c-session-lstm-cn-no-seed (lane w642b, N5 defect 9): c_n's gradient dropped, the cell adjoint starts from zero as before (every column)
+         elif tag == RN_CONCAT or tag == RN_NARROW:

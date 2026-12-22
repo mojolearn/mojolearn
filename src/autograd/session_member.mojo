@@ -140,6 +140,7 @@ from autograd.autograd_ops_frontend_run import (
 )
 from autograd.autograd_ops_frontend_run import _SOP_UPLOAD  # lane doors-device (P13)
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
+from autograd.session_op_admit import session_embedding_refusals, session_take_flat  # lane w642 (N4, N5)
 # lane P1c2: DistributedProgram (kind 5) / PartitionedProgram (kind 6); that file imports nothing of this one
 from autograd.owned_program_member import (
     OWNED_KIND_DISTRIBUTED, OWNED_KIND_PARTITIONED, OWNED_Q_DISTRIBUTE, OWNED_Q_PARTITION, OWNED_Q_LOAD_DISTRIBUTED,
@@ -363,7 +364,7 @@ def _program_inputs(p: OpsProgram, arrays: SessionArrays, first: Int, count: Int
         raise Error("ValueError: this program takes " + String(p.n_in) + " input arrays, got " + String(count))
     var out = List[ProgramInput](capacity=count)
     for k in range(p.n_in):  # driver-loop: over input descriptors, owners retained through replay
-        var made = arrays.input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS)
+        var made = arrays.input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS, True)  # w642 N5
         var sh = made[1]
         if (dynamic and not variable_rank and sh.ndim != p.in_shapes[k].ndim) or (
                 not dynamic and not same_shape(sh, p.in_shapes[k])):
@@ -839,12 +840,15 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             slot[].hs.clear()
             slot[].ints.clear()
             slot[].fs.clear()
-            slot[].hs.append(session_h(a, 0))
-            var option = -1 if query == _SOP_EMBEDDING and a.nil(2) else a.integer(
-                2, "padding_idx" if query == _SOP_EMBEDDING else "axis")
+            # lane w642 (N4): embedding(input, weight, ...) as torch: the table at slot 1; (N5) take(input, index) is
+            # torch.take, input read flat (no axis: index_select is the axis form)
+            if query == _SOP_EMBEDDING:
+                session_embedding_refusals(a)
+            slot[].hs.append(session_h(a, 1 if query == _SOP_EMBEDDING else 0))
+            var option = -1 if a.nil(2) or query == _SOP_TAKE else a.integer(2, "padding_idx")
             if query == _SOP_EMBEDDING and not a.nil(2) and option < 0:
                 raise Error("ValueError: padding_idx must be >= 0")
-            var made = arrays.input(0, "indices", True)
+            var made = arrays.input(0, "indices", True, query == _SOP_TAKE)
             var src = made[0]
             var dtype_num = 9
             if src.kind == 0:  # CAST_KIND_UNSIGNED
@@ -852,6 +856,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             else:
                 dtype_num = 1 if src.itemsize == 1 else (3 if src.itemsize == 2 else (5 if src.itemsize == 4 else 9))
             var words: List[Int] = [src.addr, dtype_num, src.itemsize, src.rows, src.cols, src.s0, src.s1, option]
+            if query == _SOP_TAKE:
+                sink.put_int(0, "result", session_take_flat(s[], slot[].hs[0], 0, words^, made[1].dims()))
+                return
             sink.put_int(0, "result", s[].op(code, slot[].hs, words, slot[].fs))
             return
     if session_eager[E, KIND](s[], sid, query, a, slot[].hs, slot[].ints, slot[].fs, sink):
@@ -869,7 +876,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     if query == _SOP_TENSOR or query == _SOP_IDS or query == _SOP_STATE:
         # ops door:894: the upload (Session.tensor / ids / state); the array is the block's first
         var as_ids = query == _SOP_IDS or (query == _SOP_STATE and a.truthy(0))
-        var made = arrays.input(0, "x", as_ids)
+        var made = arrays.input(0, "x", as_ids, True)  # lane w642 (N5): a 1-D array keeps (n,), as torch.tensor
         var input = ProgramInput(made[0], made[1], List[Float64](), List[Int64]())
         var requires_grad = False
         if query == _SOP_TENSOR:
@@ -882,7 +889,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # own words in place, refused for another shape (the old sequence device door's UPLOAD,
         # bindings/sequence_device_native_pack.mojo:262-268); the answer is x itself
         var h = session_h(a, 0)
-        var made = arrays.input(0, "a", s[].holds_ids(h))
+        var made = arrays.input(0, "a", s[].holds_ids(h), True)  # w642 N5: tensor's own rank-1 reading
         s[].upload_into(h, made[0], made[1])
         sink.put_int(0, "result", h)
         return
@@ -1496,7 +1503,7 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
         if not arrays.device(first + k):
             raise Error("ValueError: the inputs use different devices: input " + String(k) + " is a host array among "
                         + "device arrays; give every input on the same device")
-        var made = arrays.device_input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS)
+        var made = arrays.device_input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS, True)  # w642
         srcs.append(made[0])
         shapes.append(made[1])
     var counts = List[Int](capacity=n_out)
@@ -1885,7 +1892,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
                 var h = a.item(1, i, "state handle", 1)
                 if not s[].is_state(h):
                     raise Error("ValueError: decode: handle " + String(h) + " is not a state tensor of this session")
-                var made = arrays.input(n_inputs + i, "decode state", s[].is_integer(h))
+                var made = arrays.input(n_inputs + i, "decode state", s[].is_integer(h), True)  # w642 N5
                 s[].load_into(h, made[0])
         var unroll = 0 if a.nil(2) else a.integer(2, "unroll", 1)
         var plan = control_prepare[E, KIND](sid, pid, 0, 0, sid, sid, a.integer(0, "n", 0), False, unroll,
@@ -1927,7 +1934,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             if arrays.count - n_inputs != len(st.outputs):
                 raise Error("ValueError: control VJP needs one seed per output")
             for k in range(len(st.outputs)):  # small-loop(outputs: one seed per program output)
-                var made = arrays.input(n_inputs + k, "seed", False)
+                var made = arrays.input(n_inputs + k, "seed", False, True)  # w642 N5
                 seed_list.append(ProgramInput(made[0], made[1], List[Float64](), List[Int64]()))
         except error:
             control_vjp_abort[E, KIND](sid, st^)

@@ -7629,7 +7629,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -7669,7 +7669,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -7709,7 +7709,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -7749,7 +7749,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2

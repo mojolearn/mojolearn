@@ -129,7 +129,7 @@ def higher_family(op: Int) -> String:
     var tag = op - CUSTOM
     if tag == 1:
         return "layer_norm"
-    if tag >= 16 and tag <= 18:
+    if tag >= 16 and tag <= 19:  # lane w642b: 19 is RNN_CELL_LAST (rules_recurrent.mojo)
         return "recurrent"
     if tag >= 32 and tag <= 38:
         return "transformer"

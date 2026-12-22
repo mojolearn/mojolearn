@@ -138,7 +138,7 @@ from autograd.block_step_ops import (
     OPS_LINEAR15, linear15_run,
 )
 from autograd.rules_step_ops import StepOpRules
-from autograd.rules_recurrent import OPS_RNN_SCAN, rnn_scan_op
+from autograd.rules_recurrent import OPS_RNN_SCAN, rnn_cell_last, rnn_scan_op
 from autograd.projected_lstm import (
     OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
 )
@@ -417,6 +417,15 @@ def _need(what: String, have: Int, inputs: Int, ints: Int, have_ints: Int, float
     if have != inputs or have_ints < ints or have_floats < floats:
         raise Error("ops: " + what + " takes " + String(inputs) + " tensors, " + String(ints)
                     + " integers and " + String(floats) + " floats")
+
+
+def _normalized_shape_check(what: String, last: Int, normalized: Int) raises:
+    """lane w642 (PyTorch alignment N4): torch's normalized_shape of Session.layer_norm / rms_norm, one compare with
+    the input's last axis (the only normalized axis the bodies serve)."""
+    if normalized != last:
+        raise Error("ValueError: " + what + ": normalized_shape (" + String(normalized) + ",) must be the length of "
+                    + "input's last axis, " + String(last) + "; normalizing over more than the last axis is not "
+                    + "supported (reshape so the normalized axes are one)")
 
 
 def _seed(lo: Int, hi: Int) raises -> UInt64:
@@ -2058,9 +2067,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 t = rn_as_shape(self.tape, self.ex, t, rn_shape(ld, "ops: linear"))
         elif code == OPS_LAYER_NORM:
             _need("layer_norm", n, 3, 0, ni, 1, nf)
+            # lane w642 (N4): an optional int word, torch's normalized_shape (Session.layer_norm), checked against the
+            # last axis the body reads anyway; absent (the importer, scVI, a recorded program of before): no check
+            if ni > 0:
+                _normalized_shape_check("layer_norm", self.tape.cols(x[0]), ints[0])
             t = layer_norm(self.tape, self.ex, x[0], x[1], x[2], fs[0])
         elif code == OPS_RMS_NORM:
             _need("rms_norm", n, 2, 0, ni, 1, nf)
+            if ni > 0:
+                _normalized_shape_check("rms_norm", self.tape.cols(x[0]), ints[0])
             t = graph_rms_norm(self.tape, self.ex, x[0], x[1], fs[0])
         elif code == OPS_TRANSFORMER_SOFTMAX:
             _need("transformer_softmax", n, 1, 0, ni, 0, nf)
@@ -2969,11 +2984,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _rnn_scan_options(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_RNN_SCAN with options (lane rnn-parity-B): ints [cell, steps, batch, reverse, has h_0, has c_0,
         has lengths, cell state out] and, after the five operands, h_0 (B x H values), c_0 (B x H, LSTM) and
-        lengths (B float32 values, each in [1, steps]) when given. h_0 / c_0 are the initial state (no
-        gradient reaches them); `lengths` zeroes each row's padded inputs (rnn_zero_padded) and the cell carries
+        lengths (B float32 values, each in [1, steps]) when given. h_0 / c_0 are the initial state (differentiated
+        when they require a gradient, lane w642b); `lengths` zeroes each row's padded inputs (rnn_zero_padded) and the cell carries
         its state through them (rnn_scan_op); `reverse` walks time T - 1 down to 0, the output in time order.
         With `cell state out` (an LSTM) the result is ((T + 1) B, H): the T B output rows, then the final cell
-        state's B rows (a constant), which the caller splits (autograd/ops_block_frontend.mojo session_rnn)."""
+        state's B rows (differentiable in a recording session: rnn_cell_last), which the caller splits (autograd/ops_block_frontend.mojo session_rnn)."""
         var cell = ints[0]
         var T = ints[1]
         var B = ints[2]
@@ -2989,19 +3004,32 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
         if (has_c0 or cell_out) and cell != CELL_LSTM:
             raise Error("ValueError: ops: only an LSTM has a cell state (c_0)")
+        # lane w642b (PyTorch alignment N5, defect 9; replaces lane w642's refusal): torch differentiates the initial
+        # state h_0 / c_0 and the final cell state c_n, and so does this layer now. In a recording session an h_0 /
+        # c_0 that requires a gradient becomes an edge of the layer's node (rules_recurrent.mojo rnn_layer, its
+        # backward _initial_state_grad), and return_state's c_n a node whose gradient starts the layer's cell
+        # adjoint (rnn_cell_last, the seeded dc). Read once per call (one recording read, at most two requires-grad
+        # reads); a call without them records and runs what it did before.
+        var recording = self.tape.is_recording()
         var H = self.tape.cols(x[2])
         var at = 5
         var h0 = Optional[FP](None)
         var c0 = Optional[FP](None)
+        var h0_grad = Optional[Tensor](None)
+        var c0_grad = Optional[Tensor](None)
         if has_h0:
             if self.tape.shape_of(x[at]).count() != B * H or self.tape.cols(x[at]) != H:
                 raise Error("ValueError: ops: h_0 must be (batch, hidden): " + String(B) + " x " + String(H))
             h0 = Optional[FP](self.tape.value_of(self.ex, x[at]))
+            if recording and self.tape.requires_grad(x[at]):
+                h0_grad = Optional[Tensor](x[at])
             at += 1
         if has_c0:
             if self.tape.shape_of(x[at]).count() != B * H or self.tape.cols(x[at]) != H:
                 raise Error("ValueError: ops: c_0 must be (batch, hidden): " + String(B) + " x " + String(H))
             c0 = Optional[FP](self.tape.value_of(self.ex, x[at]))
+            if recording and self.tape.requires_grad(x[at]):
+                c0_grad = Optional[Tensor](x[at])
             at += 1
             if not has_h0:
                 # c_0 alone: the hidden state starts at zero (PyTorch's h_0 default)
@@ -3017,12 +3045,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             lens = Optional[FP](lp)
             xin = rnn_zero_padded(self.tape, self.ex, x[0], lp, T, B)
         var c_last = Optional[FP](None)
+        var dc_seed = Optional[FP](None)
         if cell_out:
             c_last = Optional[FP](self.tape.reserve(self.ex, B * H))
+            if recording:
+                # lane w642b: the layer's dc, kept for c_n's node (rnn_cell_last)
+                dc_seed = Optional[FP](self.tape.reserve(self.ex, B * H))
         var rt = rnn_scan_op(self.tape, self.ex, xin, x[1], x[2], x[3], x[4], cell, T, B, lens, reverse, h0, c0,
-                             c_last)
+                             c_last, h0_grad, c0_grad, dc_seed)
         if cell_out:
-            var ct = self.tape.variable(self.ex, c_last.value(), B, H, False)
+            var ct = rnn_cell_last(self.tape, self.ex, rt, c_last.value(),
+                                   dc_seed.value() if dc_seed else c_last.value(), B, H)
             var parts = List[Tensor]()
             parts.append(rt)
             parts.append(ct)
@@ -3450,7 +3483,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _attention_qkv(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_ATTENTION_QKV: [q, k, v] or [q, k, v, mask], ints [causal (0, 1), scale given (0, 1), mask kind
         (0 none, 1 boolean: ids words, nonzero attends, PyTorch's boolean mask; 2 additive: float values added to
-        the scaled scores, PyTorch's float mask)], floats [scale] -> softmax(scale q k^T + mask) v
+        the scaled scores, PyTorch's float mask), optionally enable_gqa (0, 1; absent: 1)], floats [scale] ->
+        softmax(scale q k^T + mask) v
         (autograd/nn_qkv.mojo qkv_attention: its shapes, refusals and launches). The door reads the kind from
         the mask tensor once and the call records it, so a program's replay reads the mask the same way."""
         if len(x) != 3 and len(x) != 4:
@@ -3466,8 +3500,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if len(x) == 4:
             mask = Optional[Tensor](x[3])
         var mask_bool = ints[2] == 1
+        # lane w642 (N4): an optional fourth word, torch's enable_gqa (0 refuses query heads that differ from the
+        # key/value heads); a program recorded with three words keeps grouped-query attention allowed
         var t = qkv_attention(self.tape, self.ex, x[0], x[1], x[2], mask, mask_bool, ints[0] != 0, ints[1] != 0,
-                              fs[0])
+                              fs[0], len(ints) < 4 or ints[3] != 0)
         return self._add(t, 0, False, 0)
     # nn-blocks-qkv end
 

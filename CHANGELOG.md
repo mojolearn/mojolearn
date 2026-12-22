@@ -569,6 +569,62 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
   target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
   for both functions on every device together.
+- **`Session.embedding` takes `torch.nn.functional.embedding`'s order**: `(input, weight, padding_idx=None,
+  max_norm=None, norm_type=2.0, scale_grad_by_freq=False, sparse=False)`: the ids first (an id array, or an ids()
+  tensor), then the table (it was `(table, ids, padding_idx)`). `max_norm`, `scale_grad_by_freq=True` and
+  `sparse=True` are refused in words. `training.embedding_forward` takes `(input, weight)` too (it was
+  `(weight, ids)`), its `numeric_mode` keyword-only.
+- **`Session.layer_norm` and `Session.rms_norm` take PyTorch's signatures**: `layer_norm(input, normalized_shape,
+  weight=None, bias=None, eps=1e-5)`, `rms_norm(input, normalized_shape, weight=None, eps=None)`. `normalized_shape`
+  is required and names the last axis's length (an int or a list of one int; more than the last axis is refused);
+  a missing weight scales by 1 and a missing bias shifts by 0. `rms_norm`'s default `eps` is float32's machine
+  epsilon, 2**-23, as PyTorch's (it was 1e-6): bits change for calls that relied on the default.
+- **`Session.attention` takes `torch.nn.functional.scaled_dot_product_attention`'s signature**: `(query, key, value,
+  attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False)` (it was `(q, k, v, mask, causal,
+  scale)`). Grouped-query attention, a query head count that is a multiple of the key/value heads, is asked for
+  with `enable_gqa=True`, as PyTorch; with the default the head counts must be equal. `dropout_p` other than 0.0 is
+  refused.
+- **`Session.huber` is `Session.huber_loss`**, with `torch.nn.functional.huber_loss`'s order `(input, target,
+  reduction='mean', delta=1.0, weight=None)` (it was `huber(prediction, target, delta, reduction, weight)`).
+- **`clip_grad_norm_` takes PyTorch's order and default**: `(grads, max_norm, norm_type=2.0,
+  error_if_nonfinite=False, foreach=None, *, numeric_mode=None, device=None)`. With `error_if_nonfinite=False` (the
+  default, as PyTorch) a non-finite total norm is returned and the gradients are scaled all the same (by 0 for an
+  infinite norm, by NaN for a NaN one); `error_if_nonfinite=True` raises, as before every call did.
+- **A 1-D host array keeps its shape** in `Session.tensor`, `ids`, `state`, `upload` and a program's inputs: `(n,)`,
+  as `torch.tensor`, which broadcasts as a row (it became an `(n, 1)` column, so a bias added to a square matrix was
+  added down its columns). `Session.arange` returns a 1-D `(n,)` tensor too. The targets of `Program.fit` keep their
+  one-per-row reading. Give an `(n, 1)` array where a column is meant.
+- **`Session.argmax` / `argmin` take `torch.argmax`'s `(input, dim=None, keepdim=False)`**: with no `dim` the index
+  into the flattened input (it was the last axis). NumPy's `axis` and `keepdims` are accepted for `dim` and
+  `keepdim`; giving both spellings is refused.
+- **`Session.take(input, index)` is `torch.take`**: `input` read flat, the result `index`'s shape. Slices along an
+  axis, what `take(x, indices, axis)` did, are `Session.index_select(input, dim, index)`; `take`'s `axis` is gone.
+- **`Session.flatten` is `torch.flatten(input, start_dim=0, end_dim=-1)`**: every axis by default (it kept the
+  first, `start=1`).
+- **`Session.equal(input, other)` is `torch.equal`**: one truth value, 1.0 when the shapes and every element are
+  equal, else 0.0 (it was the elementwise comparison, a tensor, so `if s.equal(a, b):` was always taken). The
+  elementwise comparison is `Session.eq(input, other)`.
+- **`Session.pad` is `torch.nn.functional.pad(input, pad, mode='constant', value=None)`**: `pad` lists `(before,
+  after)` pairs from the last axis backwards (it took ONNX's order: every axis's before count, then the afters).
+- **The Session's binary operations take PyTorch's names** `input` and `other` (they were `a` and `b`): `matmul`,
+  `add`, `sub`, `mul`, `div`, `minimum`, `maximum`, `where(condition, input, other)`, the comparisons and
+  `logical_and` / `or` / `xor`; `outer(input, vec2)` as `torch.outer`. Positional calls are unchanged.
+- **`Session.lstm` / `gru` / `rnn` differentiate the initial state and the final cell state, as PyTorch does**: in a
+  recording session an `h_0` or `c_0` that requires a gradient receives it, and a loss through `return_state=True`'s
+  `c_n` reaches every weight, `c_0` and the inputs (before, both terms were missing and no error was raised). Every
+  cell (tanh, GRU, LSTM), both directions (`reverse`) and `lengths`. Bits change only for losses through `c_n`.
+- **The Session's axis parameters are PyTorch's `dim` / `keepdim`**, with NumPy's `axis` / `keepdims` accepted as
+  keyword-only aliases of the same parameter (giving both is refused): squeeze, unsqueeze, sum, mean, max, min, any,
+  all, softmax, log_softmax, cat, split, cumsum, cumprod, cummax, cummin, topk, gather, logsumexp, stack, slice, var,
+  std, sort, argsort; `permute(x, dims)` (alias `axes`). Positional calls are unchanged.
+- **The Session's torch names, the old ones removed**: `concat(xs, axis)` is `cat(tensors, dim=0)`, `mse` is
+  `mse_loss(input, target, ...)`, `mae` is `l1_loss`, `hard_sigmoid` is `hardsigmoid` (torch's slope 1/6 by default,
+  `alpha` / `beta` keyword-only; `alpha=0.2` gives ONNX's HardSigmoid), `hard_swish` is `hardswish`, `leaky_relu`'s
+  `alpha` is `negative_slope`, `permutation` is `randperm`. `Session.clip` is removed (use `clamp`) and
+  `Session.bce_with_logits` is removed (use `binary_cross_entropy_with_logits`, whose weighted mean divides by the
+  element count, as torch's).
+- **`Session.embedding` returns `input.shape + (D,)`**, as `torch.nn.functional.embedding`: a `(b, t)` input gives
+  `(b, t, D)` (it gave the flat `(b t, D)` rows); a 1-D input is unchanged.
 
 ## 0.9.1
 

@@ -41,7 +41,7 @@ from sequence.exec_trait import Exec
 from autograd.ops_api import (
     OpsSession, OPS_MATMUL, OPS_ADD, OPS_SUB, OPS_MUL, OPS_DIV, OPS_SQRT, OPS_SCALE, OPS_RESHAPE_N, OPS_PERMUTE,
     OPS_SUM_N, OPS_MEAN_N, OPS_MAX, OPS_CONCAT, OPS_NARROW, OPS_TAKE, OPS_FULL, OPS_RECIPROCAL, OPS_MINIMUM,
-    OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX,
+    OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX, OPS_ANY_ALL,
 )
 from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_FLIP
 from autograd.nn_scatter import OPS_SCATTER_ND
@@ -770,8 +770,46 @@ def tns_argmin[E: Exec & Movable & Deinitable](
 ) raises -> Int:
     """The position of the smallest value along `axis` (Session.argmax of -x): the first among equals, a NaN's
     position when there is one. No gradient."""
-    var ints: List[Int] = [axis, 1 if keepdims else 0, 0 if int32 else 1]
-    return _opk(s, OPS_ARGMAX, _scale(s, x, -1.0), ints)
+    return tns_arg_best(s, x, True, axis, keepdims, int32, True)
+
+
+def tns_equal_all[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Bool:
+    """lane w642 (PyTorch alignment N5, defect 15): torch.equal(input, other): True when both have the same shape
+    and every element is equal (a NaN equals nothing, as torch), else False. The elementwise form is Session.eq. One
+    shape compare; with equal shapes the elementwise compare, the all-reduction and one value read back."""
+    if not s.shape_nd(a).same(s.shape_nd(b)):
+        return False
+    var every: List[Int] = [1, -1]
+    var all_equal = _opk(s, OPS_ANY_ALL, _compare(s, a, b, _CMP_EQ), every)
+    return s.scalar(all_equal) != Float32(0)
+
+
+def tns_arg_best[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, has_dim: Bool, dim: Int, keepdim: Bool, int32: Bool, smallest: Bool,
+) raises -> Int:
+    """lane w642 (PyTorch alignment N5, defect 11): torch.argmax / torch.argmin, ONE body (argmin is argmax of -x,
+    exact: negation moves no bit but the sign). With a dim, the position along it (keepdim keeps it with length 1);
+    with dim=None (torch's default) the index into the FLATTENED input, a 0-dim tensor, or with keepdim=True a
+    tensor of x's rank with every axis 1 (torch's shape). The first among equals, a NaN's position when there is one.
+    No gradient. The dim=None form is one free flatten view before the same argmax launch; only keepdim=True with
+    dim=None reads x's rank."""
+    var src = _scale(s, x, -1.0) if smallest else x
+    var form = 0 if int32 else 1
+    if has_dim:
+        var ints: List[Int] = [dim, 1 if keepdim else 0, form]
+        return _opk(s, OPS_ARGMAX, src, ints)
+    var flat_words: List[Int] = [1, 0, -1]
+    var flat = _opk(s, OPS_RESHAPE_N, src, flat_words)
+    var words: List[Int] = [0, 0, form]
+    var r = _opk(s, OPS_ARGMAX, flat, words)
+    if not keepdim:
+        return r
+    var rank = len(_dims(s, x))
+    if rank == 0:
+        return r
+    var ones = List[Int](length=1 + rank, fill=1)
+    ones[0] = 0
+    return _opk(s, OPS_RESHAPE_N, r, ones)
 
 
 def tns_var[E: Exec & Movable & Deinitable](
@@ -983,8 +1021,8 @@ def tns_outer[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: I
 
 
 def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Float64, stop: Float64, step: Float64) raises -> Int:
-    """numpy.arange as an (n, 1) column (a session's 1-D shape): start + k * step for k < ceil((stop - start) /
-    step), each one product and one sum rounded to float32. No gradient."""
+    """torch.arange as a 1-D (n,) tensor (lane w642, PyTorch alignment N5, defect 10: it was an (n, 1) column): start +
+    k * step for k < ceil((stop - start) / step), each one product and one sum rounded to float32. No gradient."""
     if step == 0.0:
         raise Error("ValueError: arange: step must not be zero")
     var span = (stop - start) / step
@@ -993,11 +1031,14 @@ def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Floa
         n += 1
     if n < 1:
         raise Error("ValueError: arange: the range is empty")
-    var kd: List[Int] = [n, 1]
-    var k = _reshape(s, _arange_at(s, n, 2, 1), kd)
+    # the (1, n) positions viewed as (n,) by the rank-n reshape itself (`_reshape` pads to the session's two axes);
+    # the start is a (1,) constant so the sum keeps rank 1 (a (1, 1) one would broadcast it to (1, n))
+    var kd: List[Int] = [0, n]
+    var k = _opk(s, OPS_RESHAPE_N, _arange_at(s, n, 2, 1), kd)
     var h = _scale(s, k, step) if step != 1.0 else k
     if start != 0.0:
-        h = _op2(s, OPS_ADD, h, _scalar(s, start))
+        var one: List[Int] = [1]
+        h = _op2(s, OPS_ADD, h, _full(s, one, start))
     return h
 
 

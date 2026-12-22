@@ -1834,7 +1834,11 @@ def block_signature(e, m):
                 array_exprs.append("(%s if _is_bytes_like(%s) else None)" % (p_arg, p_arg))
                 mapped[p_arg] = "(_D%s[%d] if _is_bytes_like(%s) else %s)" % (slot, p_k, p_arg, p_arg)
                 continue
-            add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+            # lane w642 (PyTorch alignment N4): an optional array the method's "python_required" names is Python's
+            # required argument (Session.embedding(input, weight): `input` an id array or, through its form_of
+            # param, an ids() tensor; torch's F.embedding has no default for it). Layout only
+            needed = not a.get("optional") or a["name"] in set(m.get("python_required") or ())
+            add(a["name"] if needed else "%s=None" % a["name"], needed)
             array_exprs.append(a["name"] if a["name"] not in form_of
                                else "(None if _is_tensor_id(%s) else %s)" % (a["name"], a["name"]))
     forced = set(m.get("python_required") or ())
@@ -2734,7 +2738,9 @@ def tensor_class_lines(e, t):
     PyTorch's operators and methods, EACH ONE CALL of the class's own method named in the manifest (no arithmetic, no
     second implementation: a Python number in an operator becomes the class's `full` of shape (1, 1), broadcast by the
     core, so `x * 2` is two calls). `==` and `hash` stay the handle's (a tensor is used as a key by the runtime);
-    `x == y` elementwise is the class's `equal`. Nothing per element; one attribute read per operator call."""
+    `x.eq(y)` elementwise is the class's `eq` (torch.Tensor.eq); `x.equal(y)` is the one truth value (torch.Tensor.equal),
+    a plain method of the manifest's list (lane w647: the Session's `equal` became `eq` in lane w642's N5, and `equal`
+    became torch's whole-tensor test). Nothing per element; one attribute read per operator call."""
     name = t["name"]
     binary = t.get("binary") or {}
     unary = t.get("unary") or {}
@@ -2772,8 +2778,8 @@ def tensor_class_lines(e, t):
                 "        return self._session.%s(self, *args, **kwargs)" % method, ""]
     if t.get("item"):
         out += ["    def item(self):", "        return self._session.%s(self)" % t["item"], ""]
-    if t.get("equal"):
-        out += ["    def eq(self, other):", "        return self._session.%s(self, self._other(other))" % t["equal"], ""]
+    if t.get("eq"):
+        out += ["    def eq(self, other):", "        return self._session.%s(self, self._other(other))" % t["eq"], ""]
     for prop, method in sorted(props.items()):
         out += ["    @property", "    def %s(self):" % prop, "        return self._session.%s(self)" % method, ""]
     if t.get("slice") and t.get("squeeze"):
