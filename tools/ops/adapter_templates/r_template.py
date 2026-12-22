@@ -708,6 +708,10 @@ def rich_data(m):
     inout = [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in set(held or ())]
     if inout:
         parts.append("inout = c(%s)" % ", ".join(json.dumps(n) for n in inout))
+    if m.get("holds_names"):
+        # lane w667 (task O, plan "holds"): the inout arrays the call adds to the model's held ones (add_param_group;
+        # R/model.R `.ml_call_rich` keeps its own copies of them in the model's environment after the call)
+        parts.append("holds = c(%s)" % ", ".join(json.dumps(n) for n in m["holds_names"]))
     if m["held_by"]:
         # adapters4 (genfix4 G4-2, plan "held_by"): array = the param whose model's held arrays it is (R/model.R
         # `.ml_call_rich`), no argument of the caller's

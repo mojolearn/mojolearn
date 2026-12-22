@@ -966,6 +966,7 @@ held_params <- function(model) {
   # "arrays_named" list keeps the caller's names (a ragged X's items first, each keyed "X")
   keys <- rep("X", length(ragged))
   arrays <- ragged
+  held_more <- list()  # lane w667: the arrays of the method's "holds" list (none for every other method)
   for (a in rich$arrays) {
     if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
       # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
@@ -1007,10 +1008,14 @@ held_params <- function(model) {
       # never written (R values are copy-on-modify). The core converts a float64 gradient once where the step writes
       # nothing into it and refuses it where max_norm clips in place; R rounds nothing
       items <- if (is.list(v) && !is.data.frame(v)) unname(v) else list(v)
+      own <- lapply(items, .ml_own_inout)
+      if (a$name %in% rich$holds) {
+        # lane w667 (task O, the manifest's "holds"): the arrays the call ADDS to the model's held ones (an
+        # optimizer's add_param_group), the model's own copies kept in its environment after the call
+        held_more <- c(held_more, own)
+      }
       keys <- c(keys, rep(a$name, length(items)))
-      arrays <- c(arrays, lapply(items, function(p) {
-        .ml_held_array(.ml_own_inout(p))
-      }))
+      arrays <- c(arrays, lapply(own, .ml_held_array))
       next
     }
     if (isTRUE(rich$arrays_named) && is.list(v)) {
@@ -1051,6 +1056,10 @@ held_params <- function(model) {
   r <- .ml_noticed(.ml_classed(.Call(C_ml_call_rich, state, m[[1L]], X, y, sample_weight, kw, flags, keys, arrays,
                                      as.integer(kinds), classes, want, if (is.null(raw)) character(0) else raw)),
                    state)
+  if (length(held_more) > 0L && is.environment(model$held)) {
+    # lane w667: the added arrays held from here on, after the others (a refusal stopped above)
+    model$held$params <- c(model$held$params, held_more)
+  }
   fields <- r$fields
   if (!is.null(fields)) {
     .ml_warn_result(fields)
