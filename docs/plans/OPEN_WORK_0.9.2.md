@@ -52,9 +52,37 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
    version 6 storing each record's module index and count). Its two leftover tasks (a: one save / load pair; b:
    upsample3d into upsample) were done by lane w685 (2026-12-23, same branch; docs/TOMBSTONES.md has both; its
-   audit-and-fix lane follows) and are removed from this list. One item it left, to start now: LanguageModelTrainer's `export_checkpoint_binary(path)` / `from_checkpoint_binary(path)` as a
-   `format=` parameter of its `save` / `load` (the binary save answers the file's SHA-256 where the JSON save answers
-   None: the method's outputs need a per-format form; the bodies are byte_lm_member.mojo's).
+   audit-and-fix lane follows) and are removed from this list. Audit w685a (2026-12-23, same branch) fixed what it
+   found (capi/removed_names.mojo, the Mojo adapter's save_bytes, the retired query 24's refusal, the parity_a
+   suites' configure objects) and left three items, each to start now:
+   d. LanguageModelTrainer's `export_checkpoint_binary(path)` / `from_checkpoint_binary(path)` into `save(path, *,
+      format='json')` / `load(path, ...)`. NOT folded by w685a, by reading the bodies: the JSON save answers None
+      (training/byte_lm_member.mojo `byte_lm_trainer_export_checkpoint`) and the binary save the file's SHA-256 (a U8
+      text RESULT field, `LM_Q_EXPORT_CHECKPOINT_BINARY`), so one `save` changes a public answer (None for both,
+      dropping the digest, or the digest for both, which also asks whether Sequential.save answers its digest: it
+      computes one, `save_checkpoint_sha256`); AGENTS.md "No duplicates" counts names with different answers as no
+      duplicates and lists an interface-changing merge for Andrew first. The decision for Andrew: which answer.
+      Then the work, all in one lane: lm_byte.json (save gains keyword-only `format` 'json' / 'binary', one output
+      form; export_checkpoint_binary's row removed, query 13 retired; LanguageModelTrainer.from_checkpoint_binary's
+      estimator removed: table_order.txt base 463 -> 462), load reads the format from the file's first bytes (one
+      small read per load; no parameter) or takes `format=` through byte_lm_schema.mojo `byte_lm_source_hook` into
+      NEW word 9 (1 JSON, 2 binary: `_restore_trainer`); capi/removed_names.mojo rows; tombstones with patches (both
+      names are on main); every caller: tests/native/parity_a_lm_check_suite.mojo, tests/native/release_byte_lm.mojo,
+      core/multi_gpu_evidence.mojo, core/schema/verify_lanes.d/cover2.json (identity.cover2.byte-lm.from-checkpoint-
+      binary), tools/ops/verify_coverage_exempt.tsv, docs-site language_models.md and cross_vendor_training.md,
+      CHANGELOG and docs/MIGRATION_0.9.2.md.
+   e. upsample of a number with 'nearest' on an input not known when the layer is added keeps the 1-D / 2-D record,
+      so a volume reaching it at the build is refused (naming the triple, 'trilinear' and dims=3) where PyTorch's
+      Upsample(scale_factor=2) runs on any rank. Late choice needs one of: the build rewriting that record to the 3-D
+      one once the sample shape is known (autograd/sequential_describe.mojo beside `seq_check_declared`, the 3-D
+      record kept from `seq_upsample_by_rank_words` in SeqDesc: a store layout and version bump), or the 1-D / 2-D
+      record's shape, forward and backward taking a volume with the 3-D nearest kernel (autograd/nn_conv_blocks.mojo
+      `nnc_shape` LAYER_UPSAMPLE and its CPU / GPU forward and gather: one rank compare per layer per program build,
+      never per element). No layer has a late rank today (conv / pooling are per-rank methods; the Upsample
+      specification chooses when added), so neither is a confined change; written here with its files.
+   f. The two restore patches the tombstones owe (experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT
+      .patch and SEQUENTIAL_UPSAMPLE3D.patch; the names were public on main, 0.9.1): the orchestrator writes each with
+      the git command in its docs/TOMBSTONES.md section (lanes do not redirect) and adds its removed_patches.tsv row.
    c. `global_max_pool` stays beside `adaptive_max_pool`: it is graph pooling over a graph's nodes (one row per
       graph), another answer than adaptive pooling over a spatial axis (PyTorch Geometric's `global_max_pool`, a
       reference with its own name); written in `NO_DUPLICATES_2026-12-20.md` (audit w677a).
