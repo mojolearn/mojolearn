@@ -1013,9 +1013,10 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
         # lane w663 (task L2): a TEXT COLUMN, offsets + bytes (texts[i] the bytes, tuples[i] the offsets, numbers[i]
         # their width): recorded as the values it holds, the same ' texts=a|b|..' a TEXTS value shows, so a forms case
         # reads what the adapter laid out whichever kind carried it
-        out += " count=" + String(integer) + " width=" + _number(number)
+        out += " count=" + String(integer)
         if integer > 0 and text != 0 and tuple != 0:
             out += _column_texts(text, tuple, Int(number), integer)
+        out += " width=" + _number(number)
     elif kind == H_VALUE_BYTES:
         out += " count=" + String(integer) + " lengths="
         if handle != 0:

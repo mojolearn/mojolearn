@@ -853,6 +853,30 @@ static const void *ml_text(SEXP v, const char *what, int64_t *count) {
     return (const void *)buf;
 }
 
+/* ABI 16 (lane w663, task L2): a character vector as ONE TEXT COLUMN (capi/mojolearn_core.h
+ * MOJOLEARN_VALUE_TEXT_COLUMN): its values' UTF-8 bytes back to back (no NUL after each) and their n + 1 int64 offsets
+ * into *offsets, both allocated for the call (ml_alloc). Two passes, as ml_text's: each value's UTF-8 form
+ * (translateCharUTF8, R's own conversion of a value in another encoding; NA as ml_text gives it, the labels' missing
+ * text) and its length, then one copy of each. An R string holds no NUL byte (R refuses one), so nothing is scanned. */
+static const void *ml_text_column(SEXP v, int64_t *count, const int64_t **offsets) {
+    R_xlen_t n = XLENGTH(v);
+    *count = (int64_t)n;
+    const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
+    int64_t *ends = (int64_t *)ml_alloc((int64_t)n + 1, sizeof(int64_t));
+    ends[0] = 0;
+    for (R_xlen_t i = 0; i < n; i++) {  /* one value of the caller's: its UTF-8 bytes and its end */
+        SEXP s = STRING_ELT(v, i);
+        at[i] = s == NA_STRING ? ml_text_na : translateCharUTF8(s);
+        ends[i + 1] = ends[i] + (int64_t)strlen(at[i]);
+    }
+    char *buf = (char *)ml_alloc(ends[n] > 0 ? ends[n] : 1, 1);
+    for (R_xlen_t i = 0; i < n; i++) {  /* one copy of each value's bytes, at its offset */
+        memcpy(buf + ends[i], at[i], (size_t)(ends[i + 1] - ends[i]));
+    }
+    *offsets = ends;
+    return (const void *)buf;
+}
+
 /* y as it is (borrowed for the call), or packed once when it is text: a classifier's labels (R/model.R `.ml_labels`):
  * character labels as one TEXT buffer (ml_text), numeric labels as R's doubles (both with classes =
  * MOJOLEARN_CLASSES_LABELS at a fit: the core encodes them and keeps classes_; a score's y in the same form), or a
@@ -1228,14 +1252,16 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         /* (Deleted: the INTEGERS / DATETIMES branch, its widening copy of an R integer list and its NA refusals: no R
          * value is sent with those kinds (R/model.R sends every numeric or logical vector as the described NUMBERS
          * above, an R integer's and a bit64::integer64's NA flagged for the core, MOJOLEARN_STRIDED_INT_NA)) */
-        if (kind == MOJOLEARN_VALUE_TEXTS) {
-            /* ABI 10 (decision (c)): a LIST OF TEXTS (a character vector of other than one element): its values packed
-             * once, NUL-ended, back to back (ml_text, the labels' form; R's NA refused there), their count in
-             * integers[i] */
+        if (kind == MOJOLEARN_VALUE_TEXT_COLUMN) {
+            /* ABI 16 (lane w663, task L2): a LIST OF TEXTS (a character vector of other than one element) as ONE TEXT
+             * COLUMN (ml_text_column): texts[i] its bytes, tuples[i] its n + 1 int64 offsets, numbers[i] their width
+             * 8, integers[i] the count (was MOJOLEARN_VALUE_TEXTS, each value NUL-ended) */
             SEXP tv = VECTOR_ELT(tuples, i);
             if (TYPEOF(tv) != STRSXP) Rf_error("mojolearn: %s: a texts value is a character vector", out->keys[i]);
             int64_t count = 0;
-            out->texts[i] = (const char *)ml_text(tv, out->keys[i], &count);
+            const int64_t *offsets = NULL;
+            out->texts[i] = (const char *)ml_text_column(tv, &count, &offsets);
+            out->tuples[i] = (const double *)offsets;  /* (numbers[i], their width 8, is R/model.R's) */
             out->integers[i] = count;
             continue;
         }
