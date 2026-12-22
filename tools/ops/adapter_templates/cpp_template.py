@@ -2800,7 +2800,8 @@ def frozen_lines(module, fs, top, scopes):
     inits = ["%s_(%s)" % (a, a) for a in args] + (["params_(params)"] if struct else [])
     out = ["", ] + open_namespaces(path) + ["",
            "/// The frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s%s, and each method is "
-           "the function of that name called with them (the same call, so the same answer, bit for bit)." % (
+           "the function of that name called with them (the same call, so the same answer, bit for bit). The arrays "
+           "are held as views, as every Input is (never copied): they must outlive the object." % (
                module, ", ".join(args) or "(none)", " and the named values (a %s)" % struct if struct else ""),
            "struct frozen {"]
     out += ["    Input %s_;  ///< the held array %s" % (a, a) for a in args]
