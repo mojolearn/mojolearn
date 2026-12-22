@@ -1,0 +1,23 @@
+diff --git a/sequence/croston.mojo b/sequence/croston.mojo
+--- a/sequence/croston.mojo
++++ b/sequence/croston.mojo
+@@ -142,7 +142,8 @@
+     else:
+         var ydp = xd if nd == 1 else fma3(alpha, xd, mul(c, fd))
+         var yip = xi if ni == 1 else fma3(alpha, xi, mul(c, fi))
+-        mean = div(ydp, yip) if yip != Float32(0.0) else ydp
++        # SABOTAGE w699b-croston-ratio-inverted (lane w699b): the interval over the demand (both columns)
++        mean = div(yip, ydp) if yip != Float32(0.0) else ydp
+         if a.i1 == CROSTON_SBA:
+             mean = mul(mean, Float32(0.95))
+     st(a.p1, t, mean)
+@@ -182,7 +182,8 @@
+             ai = golden_section_ses(itv, ni, Float32(0.1), Float32(0.3))
+         var ydp = ses_forecast(dem, nd, ad)
+         var yip = ses_forecast(itv, ni, ai)
+-        mean = div(ydp, yip) if yip != Float32(0.0) else ydp
++        # SABOTAGE w699b-croston-ratio-inverted (lane w699b): the same in the optimized form (both columns)
++        mean = div(yip, ydp) if yip != Float32(0.0) else ydp
+         if a.i1 == CROSTON_SBA:
+             mean = mul(mean, Float32(0.95))
+     st(a.p1, t, mean)
