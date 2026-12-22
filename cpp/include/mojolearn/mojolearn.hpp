@@ -1721,6 +1721,30 @@ private:
     std::shared_ptr<const void> owned_;
 };
 
+/// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over a HOST array's own
+/// memory (kDLCPU, explicit element strides), made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's layout
+/// written by the core, never here), owned by the answer: its destructor calls the tensor's deleter EXACTLY ONCE, which
+/// ends the core's export. The host array outlives the tensor (no release callback is given). A strided Input lends
+/// its own view, a column-major matrix its layout. Refused in the core's words: TEXT, date-time and 4-byte logical
+/// arrays. For tests and interchange: give it where an array goes with `Input::dlpack(tensor)`.
+inline DLPackTensor dlpack_lend(const Input &host, bool versioned = false) {
+    mojolearn_strided d{};
+    const std::int64_t word = host.dtype();
+    if ((word & MOJOLEARN_LAYOUT_STRIDED) != 0) {
+        d = *static_cast<const mojolearn_strided *>(host.data());
+    } else {
+        const std::int64_t code = word & ~MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        const std::int64_t item = detail::element_size(code);
+        const std::int64_t column[2] = {item, item * host.extent(0)};  // (a column-major matrix's byte strides)
+        d = detail::describe(host.data(), code, host.rank(), host.shape(),
+                             (word & MOJOLEARN_LAYOUT_COLUMN_MAJOR) != 0 ? column : nullptr);
+    }
+    std::int64_t managed = 0;
+    detail::check(mojolearn_dlpack_lend(&d, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, nullptr, nullptr, &managed),
+                  "mojolearn_dlpack_lend");
+    return DLPackTensor(reinterpret_cast<void *>(static_cast<std::intptr_t>(managed)), versioned);
+}
+
 /// A caller's writable matrix for an output: the core writes it in place, in its element type and layout (float32 /
 /// int32 row-major as the member writes it; float64 / int64 in either layout, converted once by the core).
 class Output {

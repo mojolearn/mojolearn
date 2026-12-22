@@ -337,6 +337,56 @@ type DLPackTensor struct {
 	managed   unsafe.Pointer
 	versioned bool
 	inout     bool
+	// lane w691: a LENT tensor's host Array (LendDLPack) and the Pinner holding its Go memory where the core's tensor
+	// points; nil for a producer's tensor. Unpinned by Close (or the finalizer), after the deleter.
+	keep Array
+	pin  *runtime.Pinner
+}
+
+// LendDLPack (lane w691, ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT) makes A CPU DLPACK TENSOR over a
+// host Array's own memory (kDLCPU, explicit element strides): made by the CORE (mojolearn_dlpack_lend: no copy, the
+// tensor's layout written by the core, never here), owned by the answer, whose Close (or finalizer) calls the deleter
+// EXACTLY ONCE, ending the core's export. The owner keeps the Array and pins its Go memory until Close: after Release
+// keep the owner until the consumer is done with the tensor. Refused in the core's words: text, date-time and 4-byte
+// logical arrays. For tests and interchange: give it where an array goes, as any DLPackTensor.
+func LendDLPack(a Array, versioned bool) (*DLPackTensor, error) {
+	v, err := givenViewOf(a)
+	if err != nil {
+		return nil, err
+	}
+	if v.absent {
+		return nil, newError("ValueError", "mojolearn: LendDLPack takes an array, got none")
+	}
+	pin := new(runtime.Pinner)
+	v.pinTo(pin)
+	pin.Pin(v.ptr)
+	d := (*C.mojolearn_strided)(v.ptr) // a described array: its own descriptor
+	if v.dtype&C.MOJOLEARN_LAYOUT_STRIDED == 0 {
+		ext := memberExtents(v)
+		words := make([]int64, len(ext))
+		for k := range ext { // driver-loop: over the array's axes (at most 8)
+			words[k] = int64(ext[k])
+		}
+		d = describe(v.ptr, v.dtype&^int64(C.MOJOLEARN_LAYOUT_COLUMN_MAJOR), 0, words...)
+		pin.Pin(d)
+	}
+	flags := C.int64_t(0)
+	if versioned {
+		flags = C.MOJOLEARN_DLPACK_VERSIONED
+	}
+	var managed C.int64_t
+	err = ccall("mojolearn_dlpack_lend", func() C.int64_t {
+		return C.mojolearn_dlpack_lend(d, flags, nil, nil, &managed)
+	})
+	runtime.KeepAlive(a)
+	if err != nil {
+		pin.Unpin()
+		return nil, err
+	}
+	// (the int64 word as the C pointer it is, read as an unsafe.Pointer: no uintptr step, as result_dlpack's)
+	t := &DLPackTensor{managed: *(*unsafe.Pointer)(unsafe.Pointer(&managed)), versioned: versioned, keep: a, pin: pin}
+	runtime.SetFinalizer(t, (*DLPackTensor).Close)
+	return t, nil
 }
 
 // OwnDLPack owns the managed tensor at managed (versioned: a DLManagedTensorVersioned); nothing else may free it.
@@ -352,22 +402,31 @@ func (t *DLPackTensor) Pointer() unsafe.Pointer { return t.managed }
 // Versioned says whether it is a DLManagedTensorVersioned.
 func (t *DLPackTensor) Versioned() bool { return t.versioned }
 
-// Close calls the tensor's deleter once; a second Close does nothing.
+// Close calls the tensor's deleter once; a second Close does nothing. A lent tensor's Array is unpinned after it.
 func (t *DLPackTensor) Close() error {
-	if t == nil || t.managed == nil {
+	if t == nil {
 		return nil
 	}
-	FreeDLPack(t.managed, t.versioned)
-	t.managed = nil
+	if t.managed != nil {
+		FreeDLPack(t.managed, t.versioned)
+		t.managed = nil
+	}
+	if t.pin != nil {
+		t.pin.Unpin() // (lane w691: a lent tensor's memory, after the deleter that ended the core's export)
+		t.pin, t.keep = nil, nil
+	}
 	runtime.SetFinalizer(t, nil)
 	return nil
 }
 
-// Release hands the managed tensor to a DLPack consumer and disarms the owner (the consumer calls the deleter).
+// Release hands the managed tensor to a DLPack consumer and disarms the owner (the consumer calls the deleter). A
+// lent tensor's Array stays pinned and referenced until Close or the owner's collection.
 func (t *DLPackTensor) Release() unsafe.Pointer {
 	p := t.managed
 	t.managed = nil
-	runtime.SetFinalizer(t, nil)
+	if t.pin == nil {
+		runtime.SetFinalizer(t, nil)
+	}
 	return p
 }
 

@@ -6631,6 +6631,31 @@ impl DlpackTensor {
         DlpackTensor { managed, versioned }
     }
 
+    /// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over `array`'s
+    /// own memory (kDLCPU, explicit element strides), made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's
+    /// layout written by the core, never here), owned by the answer: its drop calls the deleter EXACTLY ONCE, which
+    /// ends the core's export. Refused in the core's words: TEXT, date-time and 4-byte logical arrays. For tests and
+    /// interchange: give it where an array goes with [`DlpackTensor::as_array`].
+    ///
+    /// # Safety
+    /// The array's memory must outlive the tensor (no release callback is given): drop the tensor first.
+    pub unsafe fn lend(array: &ArrayRef<'_>, versioned: bool) -> Result<DlpackTensor> {
+        let d = if array.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 {
+            // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor the ArrayRef borrows
+            unsafe { *(array.data.cast::<sys::mojolearn_strided>()) }
+        } else {
+            array.described()
+        };
+        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
+        let mut managed: i64 = 0;
+        // SAFETY: `d` is ours for the call (the core copies the layout); the core writes one word at `managed`; no
+        // release callback (NULL), so nothing is called back
+        check("mojolearn_dlpack_lend", unsafe {
+            sys::mojolearn_dlpack_lend(&d, flags, ptr::null_mut(), ptr::null_mut(), &mut managed)
+        })?;
+        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned })
+    }
+
     /// The managed tensor (still owned here).
     pub fn as_ptr(&self) -> *mut c_void {
         self.managed

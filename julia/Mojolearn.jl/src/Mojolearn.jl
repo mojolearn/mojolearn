@@ -68,7 +68,9 @@ export AbstractEstimator, Estimator, MojolearnError, attribute, set_attribute!, 
        model_format, save_state, restore_state, SavedState, MojolearnTensor, DigestRecord, check_result,
        ArrowColumn, arrow_release,
        # lane w687 (L4): the owner of a DLPack tensor (the direct form in, a run's device outputs out)
-       DLPackOwner, dlpack_out, release!
+       DLPackOwner, dlpack_out, release!,
+       # lane w691: a Julia array lent as a CPU DLPack tensor (made by the core)
+       dlpack_lend
 
 function __init__()
     _load_library()

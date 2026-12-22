@@ -239,6 +239,7 @@ const _fp_result_read = Ref{Ptr{Cvoid}}(C_NULL)
 # lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor's deleter and Arrow's releases
 # called once (lane w691: the describe entry deleted, ABI 17: a DLPackOwner goes as itself)
 const _fp_dlpack_free = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_dlpack_lend = Ref{Ptr{Cvoid}}(C_NULL)  # lane w691: a Julia array lent as a CPU DLPack tensor (`dlpack_lend`)
 const _fp_arrow_release = Ref{Ptr{Cvoid}}(C_NULL)
 # lane w687 (L4): a RESULT field on the device handed out as a DLPack tensor
 const _fp_result_dlpack = Ref{Ptr{Cvoid}}(C_NULL)
@@ -320,6 +321,7 @@ const _ENTRIES = (
     :mojolearn_result_free => _fp_result_free,
     :mojolearn_result_read => _fp_result_read,
     :mojolearn_dlpack_free => _fp_dlpack_free,
+    :mojolearn_dlpack_lend => _fp_dlpack_lend,
     :mojolearn_arrow_release => _fp_arrow_release,
     :mojolearn_result_dlpack => _fp_result_dlpack,
     :mojolearn_core_version => _fp_core_version,
@@ -1795,11 +1797,34 @@ the core waits on it before it reads), or synchronize first (`CUDA.synchronize()
 mutable struct DLPackOwner
     managed::Ptr{Cvoid}
     versioned::Bool
+    # lane w691: a lent tensor's host array (`dlpack_lend`), kept reachable while the tensor lives; nothing otherwise
+    keep::Any
     function DLPackOwner(managed::Ptr{Cvoid}; versioned::Bool = false)
-        t = new(managed, versioned)
+        t = new(managed, versioned, nothing)
         finalizer(_dlpack_owner_free!, t)
         return t
     end
+end
+
+"""
+    dlpack_lend(A::AbstractArray; versioned = false) -> DLPackOwner
+
+A CPU DLPack tensor over the Julia array `A`'s own memory (kDLCPU, its strides as Julia holds them), made by Mojolearn's
+core with no copy and owned by the answer: `close(t)` (or its finalizer) calls the tensor's deleter exactly once. The
+owner keeps `A` reachable while the tensor lives. Give it where an array goes, as any `DLPackOwner`. Text, date-time
+and 4-byte logical arrays are refused in the core's words.
+"""
+function dlpack_lend(A::AbstractArray; versioned::Bool = false)
+    # lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): the core writes the tensor
+    # (mojolearn_dlpack_lend), never this runtime; no release callback (the owner keeps `A`)
+    d = _describe(A, "array")
+    out = Ref{Int64}(0)
+    rc = GC.@preserve d A ccall(_fp_dlpack_lend[], Int64, (Ptr{Int64}, Int64, Ptr{Cvoid}, Ptr{Cvoid}, Ref{Int64}),
+                                pointer(d.words), versioned ? _DLPACK_VERSIONED : Int64(0), C_NULL, C_NULL, out)
+    _check("mojolearn_dlpack_lend", rc)
+    t = DLPackOwner(Ptr{Cvoid}(reinterpret(UInt64, out[])); versioned = versioned)
+    t.keep = (A, d)
+    return t
 end
 
 function _dlpack_owner_free!(t::DLPackOwner)
