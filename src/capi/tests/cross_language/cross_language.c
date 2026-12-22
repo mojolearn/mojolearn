@@ -449,6 +449,30 @@ static void state_import_case(const char *name, const char *source, const int64_
 }
 
 /* a function case: called with its values and arrays, its one output read from the RESULT and digested */
+/* lane w691 (ABI 17; the CPU DLPack element): a host array of `rank` extents `shape` (C order, `item` bytes per
+ * element) LENT as a kDLCPU DLPack tensor by the core (mojolearn_dlpack_lend: no copy, the tensor's layout written by the
+ * core), its address in *managed (0 when refused: the call then refuses the NULL tensor in its words); the caller frees
+ * it once with mojolearn_dlpack_free after the call that reads it. The descriptor's words by position (data, dtype,
+ * rank, unit, flags, count, eight extents, eight byte strides). */
+static void lend_c(const void *data, int64_t dtype, int64_t item, int64_t rank, const int64_t *shape,
+                   int64_t *managed) {
+    mojolearn_strided d;
+    memset(&d, 0, sizeof d);
+    d.data = data;
+    d.dtype = dtype;
+    d.rank = rank;
+    d.unit = -1;
+    int64_t *w = (int64_t *)&d;
+    int64_t step = item;
+    for (int64_t a = rank - 1; a >= 0; --a) {
+        w[6 + a] = shape[a];
+        w[14 + a] = step;
+        step *= shape[a] > 0 ? shape[a] : 1;
+    }
+    *managed = 0;
+    if (mojolearn_dlpack_lend(&d, 0, NULL, NULL, managed) != 0) *managed = 0;
+}
+
 static void function_case(const char *name, const char *path, const char *output, int64_t n, const char *const *keys,
                           const int64_t *kinds, const double *numbers, const int64_t *integers,
                           const char *const *texts, int64_t n_arrays, const char *const *array_keys,
@@ -1125,31 +1149,54 @@ int main(void) {
         function_case("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", v47_n, v47_keys, v47_kinds, v47_numbers, v47_integers, v47_texts, 2, k47, p47, r47, h47, d47);
     }
     {
+        /* cumulative_trapezoid_dlpack: integrate.cumulative_trapezoid */
+        const int64_t v48_n = 1;
+        static const char *const v48_keys[] = {"initial"};
+        static const int64_t v48_kinds[] = {MOJOLEARN_VALUE_FLOAT};
+        static const double v48_numbers[] = {0.0};
+        static const int64_t v48_integers[] = {0};
+        static const char *const v48_texts[] = {NULL};
+        static const double a48_0[] = {1.0, 2.0, 3.0, 5.0};
+        static const int64_t s48_0[] = {4};
+        static const double a48_1[] = {0.0, 2.0, 6.0, 7.0};
+        static const int64_t s48_1[] = {4};
+        int64_t m48[2] = {0};
+        lend_c(a48_0, MOJOLEARN_DTYPE_F64, 8, 1, s48_0, &m48[0]);
+        lend_c(a48_1, MOJOLEARN_DTYPE_F64, 8, 1, s48_1, &m48[1]);
+        static const char *const k48[] = {"y", "x"};
+        const void *const p48[] = {(const void *)(intptr_t)m48[0], (const void *)(intptr_t)m48[1]};
+        static const int64_t r48[] = {0, 0};
+        const int64_t *const h48[] = {NULL, NULL};
+        static const int64_t d48[] = {MOJOLEARN_LAYOUT_DLPACK, MOJOLEARN_LAYOUT_DLPACK};
+        function_case("cumulative_trapezoid_dlpack", "integrate.cumulative_trapezoid", "res", v48_n, v48_keys, v48_kinds, v48_numbers, v48_integers, v48_texts, 2, k48, p48, r48, h48, d48);
+        for (int j = 0; j < 2; ++j) mojolearn_dlpack_free((void *)(intptr_t)m48[j], 0);
+    }
+    {
         /* heat: pde.heat */
-        const int64_t v48_n = 3;
-        static const char *const v48_keys[] = {"diffusivity", "dt", "steps"};
-        static const int64_t v48_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
-        static const double v48_numbers[] = {1.0, 0.1, 1.0};
-        static const int64_t v48_integers[] = {0, 0, INT64_C(1)};
-        static const char *const v48_texts[] = {NULL, NULL, NULL};
-        static const double a48_0[] = {0.0, 1.0, 0.0};
-        static const int64_t s48_0[] = {3};
-        static const char *const k48[] = {"u0"};
-        const void *const p48[] = {a48_0};
-        static const int64_t r48[] = {1};
-        const int64_t *const h48[] = {s48_0};
-        static const int64_t d48[] = {MOJOLEARN_DTYPE_F64};
-        function_case("heat", "pde.heat", "u", v48_n, v48_keys, v48_kinds, v48_numbers, v48_integers, v48_texts, 1, k48, p48, r48, h48, d48);
+        const int64_t v49_n = 3;
+        static const char *const v49_keys[] = {"diffusivity", "dt", "steps"};
+        static const int64_t v49_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
+        static const double v49_numbers[] = {1.0, 0.1, 1.0};
+        static const int64_t v49_integers[] = {0, 0, INT64_C(1)};
+        static const char *const v49_texts[] = {NULL, NULL, NULL};
+        static const double a49_0[] = {0.0, 1.0, 0.0};
+        static const int64_t s49_0[] = {3};
+        static const char *const k49[] = {"u0"};
+        const void *const p49[] = {a49_0};
+        static const int64_t r49[] = {1};
+        const int64_t *const h49[] = {s49_0};
+        static const int64_t d49[] = {MOJOLEARN_DTYPE_F64};
+        function_case("heat", "pde.heat", "u", v49_n, v49_keys, v49_kinds, v49_numbers, v49_integers, v49_texts, 1, k49, p49, r49, h49, d49);
     }
     {
         /* simulate_gbm: mcrisk.simulate_gbm */
-        const int64_t v49_n = 7;
-        static const char *const v49_keys[] = {"S0", "mu", "sigma", "T", "n_steps", "n_paths", "random_state"};
-        static const int64_t v49_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        static const double v49_numbers[] = {1.0, 0.25, 0.5, 1.0, 2.0, 2.0, 3.0};
-        static const int64_t v49_integers[] = {0, 0, 0, 0, INT64_C(2), INT64_C(2), INT64_C(3)};
-        static const char *const v49_texts[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-        function_case("simulate_gbm", "mcrisk.simulate_gbm", "paths", v49_n, v49_keys, v49_kinds, v49_numbers, v49_integers, v49_texts, 0, NULL, NULL, NULL, NULL, NULL);
+        const int64_t v50_n = 7;
+        static const char *const v50_keys[] = {"S0", "mu", "sigma", "T", "n_steps", "n_paths", "random_state"};
+        static const int64_t v50_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        static const double v50_numbers[] = {1.0, 0.25, 0.5, 1.0, 2.0, 2.0, 3.0};
+        static const int64_t v50_integers[] = {0, 0, 0, 0, INT64_C(2), INT64_C(2), INT64_C(3)};
+        static const char *const v50_texts[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+        function_case("simulate_gbm", "mcrisk.simulate_gbm", "paths", v50_n, v50_keys, v50_kinds, v50_numbers, v50_integers, v50_texts, 0, NULL, NULL, NULL, NULL, NULL);
     }
     {
         /* the state cases' own temporary directory (the h5ad round trip writes its file there) */

@@ -5050,6 +5050,19 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
                 lane_calls.pop()
     if verify_call is None and fill_call is not None:
         verify_call = fill_call  # (the tested method is the fill method: the fill is its call)
+    if verify_call is not None and strip_lane and method == "inverse_transform":
+        # (lane w696: at the defaults the lane's construction is dropped, so the operand of its inverse_transform, sized
+        # for the lane's own kept columns (RFE(n_features_to_select=2)'s two), is no answer of this state: refused "X has
+        # a different shape than during fitting" (scikit-learn's SelectorMixin words). The inverse takes this state's own
+        # transform answer, as `_method_x` hands an inverse its transform's answer)
+        at_t = next((i for i in range(len(lane_calls) - 1, -1, -1) if lane_calls[i].get("on") == name
+                     and lane_calls[i].get("method") in ("fit_transform", "transform")), None)
+        if at_t is not None:
+            t_name = lane_calls[at_t].get("as") or world.fresh("t")
+            lane_calls[at_t]["as"] = t_name
+            verify_call = copy.deepcopy(verify_call)
+            verify_call["arrays"] = [{"key": "X", "ref": t_name} if isinstance(a, dict) and a.get("key") == "X" else a
+                                     for a in verify_call.get("arrays") or []]
     if not recipe and strip_lane and _recording_construct(v.get("construct")):
         # (2026-12-15: a recording lane at the defaults: its session is Session() as made by default (record dropped
         # with every other setting), so its tensors are made at their default requires_grad=False too, which a

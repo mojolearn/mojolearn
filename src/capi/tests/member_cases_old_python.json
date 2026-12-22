@@ -808,8 +808,8 @@
    "calls": [
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"vendor\": \"cpu\"", "\"numeric_mode\": \"identical\"", "\"default_mode\": \"identical\"", "\"cpu_only\": true", "\"gpu_arch\": null", "\"fallbacks\": []", "\"gpu_arch_how\": \"no GPU binary set loaded (CPU-only install)\""]}]},
     {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": ["no GPU binary set loaded (CPU-only install)"]}]},
-    {"function": "numeric_mode", "expect": [{"of": "value", "text": "identical"}]},
-    {"function": "vendor", "expect": [{"of": "value", "text": "cpu"}]}
+    {"function": "numeric_mode", "expect": [{"of": "value", "text": "\"identical\""}]},
+    {"function": "vendor", "expect": [{"of": "value", "text": "\"cpu\""}]}
    ]},
   {"name": "py_runtime_report_of_a_gpu_library", "fixture": "test_runtime_functions.py test_runtime_report_agrees_with_the_public_functions and test_gpu_arch_names_the_target_of_a_gpu_library on a GPU column's library: not cpu_only, a GPU target named (not null) in the report and by gpu_arch, the frozen fallback list empty",
    "column": "gpu",
@@ -1075,7 +1075,7 @@
   {"name": "py_an_earlier_refusal_precedes_a_later_object_parameter_kmeans", "fixture": "test_boundary_hooks_refused.py test_kmeans_an_earlier_refusal_precedes_a_later_hooked_parameter (the core's half, the old test's words): KMeans(n_clusters=2, init=[[0, 0], [10, 0]] (the centers as an array in init: lane w520-s3), n_init=1, max_iter=10, random_state=7) with an earlier refusal and an object for a later parameter: the earlier one is refused (init 'unknown' before metric, metric 'unknown' before oversampling_factor, oversampling_factor 'invalid' before tol, tol 'invalid' before random_state and max_iter); an object is refused at its own stage before the fit's data stages (n_clusters 7 over 6 rows, one initial centre, five weights for six rows: tol's object first)",
    "calls": [
     {"make": {"estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "str", "value": "unknown"}, {"param": "metric", "kind": "object", "value": "<HookedScalar object>"}]}, "as": "$s1"},
-    {"method": "fit", "on": "$s1", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [-1, 0, 0, 0, 1, 0, 9, 0, 10, 0, 11, 0]}], "refusal": {"contains": "init must be one of"}},
+    {"method": "fit", "on": "$s1", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [-1, 0, 0, 0, 1, 0, 9, 0, 10, 0, 11, 0]}], "refusal": {"contains": "init must be 'k-means++', 'random' or an array of shape (n_clusters, n_features), got 'unknown'"}},
     {"make": {"estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "metric", "kind": "str", "value": "unknown"}, {"param": "oversampling_factor", "kind": "object", "value": "<HookedScalar object>"}]}, "as": "$s2"},
     {"method": "fit", "on": "$s2", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [-1, 0, 0, 0, 1, 0, 9, 0, 10, 0, 11, 0]}], "refusal": {"contains": "metric must be one of"}},
     {"make": {"estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "oversampling_factor", "kind": "str", "value": "invalid"}, {"param": "tol", "kind": "object", "value": "<HookedScalar object>"}]}, "as": "$s3"},

@@ -101,6 +101,11 @@ const _RESULT_READ_WORDS = 8
 const _DTYPE_ESTIMATOR = Int64(13)          # a handle the caller GAVE (B3 / B4 / B1 param answers): `_Given`
 # MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
 const _ARRAY_INOUT = Int64(512)
+# lane w687 (L4; ABI 17): a RESULT field on the device (a run's core-allocated output) and THE DIRECT DLPACK FORM (the
+# managed tensor's address where an estimator's or model's array goes; the core describes it)
+const _LAYOUT_DEVICE = Int64(16384)
+const _LAYOUT_DLPACK = Int64(32768)
+const _DLPACK_VERSIONED = Int64(1)
 const _OP_TRANSFORM = Int64(9)
 const _OP_INVERSE_TRANSFORM = Int64(10)
 const _COLS_ZERO_WIDTH = Int64(-2)          # parity-api: a rows x 0 RESULT field ((n, 0)), not a vector
@@ -231,11 +236,13 @@ const _fp_result_shape = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_free = Ref{Ptr{Cvoid}}(C_NULL)
 # lane fields-form: a whole RESULT (form words, its fields' and form fields' directory) in one call
 const _fp_result_read = Ref{Ptr{Cvoid}}(C_NULL)
-# lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor described by the core, its deleter
-# and Arrow's releases called once
-const _fp_dlpack_describe = Ref{Ptr{Cvoid}}(C_NULL)
+# lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor's deleter and Arrow's releases
+# called once (lane w691: the describe entry deleted, ABI 17: a DLPackOwner goes as itself)
 const _fp_dlpack_free = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_dlpack_lend = Ref{Ptr{Cvoid}}(C_NULL)  # lane w691: a Julia array lent as a CPU DLPack tensor (`dlpack_lend`)
 const _fp_arrow_release = Ref{Ptr{Cvoid}}(C_NULL)
+# lane w687 (L4): a RESULT field on the device handed out as a DLPack tensor
+const _fp_result_dlpack = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 10
 const _fp_core_version = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_training_digest = Ref{Ptr{Cvoid}}(C_NULL)
@@ -313,9 +320,10 @@ const _ENTRIES = (
     :mojolearn_result_shape => _fp_result_shape,
     :mojolearn_result_free => _fp_result_free,
     :mojolearn_result_read => _fp_result_read,
-    :mojolearn_dlpack_describe => _fp_dlpack_describe,
     :mojolearn_dlpack_free => _fp_dlpack_free,
+    :mojolearn_dlpack_lend => _fp_dlpack_lend,
     :mojolearn_arrow_release => _fp_arrow_release,
+    :mojolearn_result_dlpack => _fp_result_dlpack,
     :mojolearn_core_version => _fp_core_version,
     :mojolearn_member_training_digest => _fp_member_training_digest,
     :mojolearn_member_used => _fp_member_used,
@@ -1757,7 +1765,10 @@ _strides(X::PermutedDimsArray) = _strides(parent(X)) === nothing ? nothing : str
 # dense-pointer branch beside the describer, its `accept` dtypes and `ranks`, which core11 made unnecessary: X of any
 # rank, y, sample_weight, a block entry, a label set and a function array are all admitted from their descriptor.)
 function _array_arg(A, arg::AbstractString)
-    A isa DLPackTensor && return _dlpack_arr(A)  # lane interchange: described by the core
+    # lane w687 (L4; ABI 17): an owned DLPack tensor goes AS ITSELF (the direct form); one type test for any other array
+    # (lane w691: `DLPackTensor`, the tensor described by the deleted mojolearn_dlpack_describe, deleted)
+    A isa DLPackOwner && return _Arr(_DirectHold(A), 1, 1, _direct_word(A), false, Int64(0))
+    A isa DLPackOut && return _Arr(_DirectHold(A.tensor), 1, 1, _direct_word(A.tensor) | _ARRAY_INOUT, false, Int64(0))
     A isa Number && (A = fill(A))
     A isa Tuple && (A = collect(A))
     A isa AbstractArray || throw(ArgumentError("$arg must be an array; got $(typeof(A))"))
@@ -1768,50 +1779,95 @@ _weights_arg(w) = _array_arg(w, "sample_weight")
 
 # ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE")
 
-"""
-    DLPackTensor(managed::Ptr{Cvoid}; versioned = false)
+# (Deleted, lane w691, ABI 17: `DLPackTensor`, the tensor DESCRIBED by the deleted mojolearn_dlpack_describe, its
+# `_DLPackHold` / `_dlpack_arr` and its `dlpack_free`: a second way in beside DLPackOwner's direct form, which every
+# array argument, a function's included, now takes.)
 
-A DLPack tensor (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`), described by Mojolearn's core,
-given wherever an array goes. A tensor in host memory is read where it lies (no copy); a CUDA / ROCm tensor is refused
-by every method that reads host arrays. The tensor stays yours: keep it alive through the call and free it once after
-with [`dlpack_free`](@ref).
 """
-struct DLPackTensor
-    words::Vector{Int64}     # 22 descriptor words, then 4 info words (the dtype word, writable, rank, 0)
+    DLPackOwner(managed::Ptr{Cvoid}; versioned = false)
+
+Owns one DLPack tensor (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`) and calls its deleter
+exactly once: at `close(t)`, or by its finalizer when it is collected unclosed.
+
+- In: pass it where an array goes (a Program's `run_torch` / `run` on CUDA / ROCm tensors, a fit's X, a function's
+  array). The tensor goes as itself and Mojolearn's core reads its device, type and shape, refusing in its words what
+  it cannot read. `dlpack_out(t)` gives a run's own output array, which the core writes, after the inputs, one per
+  program output (`io_layout`'s `outputs` rows give their shapes). [`dlpack_lend`](@ref) makes one over a Julia array.
+- Out: a run's device output (`output0`, ...) is a `DLPackOwner` over the core's export (CUDA or ROCm memory, no copy).
+- To a framework: `release!(t)` gives the raw pointer to a DLPack consumer (CUDA.jl / AMDGPU.jl arrays through
+  DLPack.jl's wrapping of a managed tensor), which then calls the deleter; the owner is disarmed.
+
+Synchronization: give the run the producer's stream (its `stream` keyword, the CUDA / HIP stream handle as an integer;
+the core waits on it before it reads), or synchronize first (`CUDA.synchronize()`) and give 0.
+"""
+mutable struct DLPackOwner
     managed::Ptr{Cvoid}
     versioned::Bool
-end
-
-function DLPackTensor(managed::Ptr{Cvoid}; versioned::Bool = false)
-    words = zeros(Int64, 26)
-    rc = GC.@preserve words ccall(_fp_dlpack_describe[], Int64, (Ptr{Cvoid}, Int64, Ptr{Int64}, Ptr{Int64}), managed,
-                                  versioned ? Int64(1) : Int64(0), pointer(words), pointer(words, 23))
-    _check("mojolearn_dlpack_describe", rc)
-    return DLPackTensor(words, managed, versioned)
-end
-
-Base.size(t::DLPackTensor) = Tuple(Int(t.words[6 + k]) for k in 1:Int(t.words[25]))
-
-# the described tensor as a call's array: its 22 words where the array goes, the core's dtype word
-struct _DLPackHold
-    words::Vector{Int64}
-end
-_data_ptr(h::_DLPackHold) = Ptr{Cvoid}(pointer(h.words))
-
-function _dlpack_arr(t::DLPackTensor)
-    rank = t.words[25]
-    rows = rank >= 1 ? t.words[7] : Int64(1)
-    cols = rank >= 2 ? prod(t.words[8:(6 + rank)]) : Int64(1)
-    return _Arr(_DLPackHold(t.words), rows, cols, t.words[23], false, rank)
+    # lane w691: a lent tensor's host array (`dlpack_lend`), kept reachable while the tensor lives; nothing otherwise
+    keep::Any
+    function DLPackOwner(managed::Ptr{Cvoid}; versioned::Bool = false)
+        t = new(managed, versioned, nothing)
+        finalizer(_dlpack_owner_free!, t)
+        return t
+    end
 end
 
 """
-    dlpack_free(t::DLPackTensor)
+    dlpack_lend(A::AbstractArray; versioned = false) -> DLPackOwner
 
-Call the DLPack tensor's deleter once, after the last call that reads it.
+A CPU DLPack tensor over the Julia array `A`'s own memory (kDLCPU, its strides as Julia holds them), made by Mojolearn's
+core with no copy and owned by the answer: `close(t)` (or its finalizer) calls the tensor's deleter exactly once. The
+owner keeps `A` reachable while the tensor lives. Give it where an array goes, as any `DLPackOwner`. Text, date-time
+and 4-byte logical arrays are refused in the core's words.
 """
-dlpack_free(t::DLPackTensor) =
-    (ccall(_fp_dlpack_free[], Int64, (Ptr{Cvoid}, Int64), t.managed, t.versioned ? Int64(1) : Int64(0)); nothing)
+function dlpack_lend(A::AbstractArray; versioned::Bool = false)
+    # lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): the core writes the tensor
+    # (mojolearn_dlpack_lend), never this runtime; no release callback (the owner keeps `A`)
+    d = _describe(A, "array")
+    out = Ref{Int64}(0)
+    rc = GC.@preserve d A ccall(_fp_dlpack_lend[], Int64, (Ptr{Int64}, Int64, Ptr{Cvoid}, Ptr{Cvoid}, Ref{Int64}),
+                                pointer(d.words), versioned ? _DLPACK_VERSIONED : Int64(0), C_NULL, C_NULL, out)
+    _check("dlpack_lend", rc)  # (lane w691a: named as every _check names its entry)
+    t = DLPackOwner(Ptr{Cvoid}(UInt(out[])); versioned = versioned)  # (as result_dlpack's owner below)
+    t.keep = (A, d)  # A and its descriptor (with any one layout `_describe` made) reachable while the tensor lives
+    return t
+end
+
+function _dlpack_owner_free!(t::DLPackOwner)
+    if t.managed != C_NULL
+        p, t.managed = t.managed, C_NULL
+        ccall(_fp_dlpack_free[], Int64, (Ptr{Cvoid}, Int64), p, t.versioned ? _DLPACK_VERSIONED : Int64(0))
+    end
+    return nothing
+end
+
+Base.close(t::DLPackOwner) = _dlpack_owner_free!(t)
+
+"""
+    release!(t::DLPackOwner) -> Ptr{Cvoid}
+
+Hand the managed tensor to a DLPack consumer (it calls the deleter) and disarm the owner.
+"""
+release!(t::DLPackOwner) = (p = t.managed; t.managed = C_NULL; p)
+
+"""
+    dlpack_out(t::DLPackOwner)
+
+`t` as a run's own output array, written by the core (`MOJOLEARN_ARRAY_INOUT`).
+"""
+struct DLPackOut
+    tensor::DLPackOwner
+end
+dlpack_out(t::DLPackOwner) = DLPackOut(t)
+
+_direct_word(t::DLPackOwner) = _LAYOUT_DLPACK | (t.versioned ? _DLPACK_VERSIONED : Int64(0))
+
+# the owned tensor as a call's array: its own address (the core describes it); the owner stays referenced by the
+# call's `_Arr`, so the finalizer cannot run during the call
+struct _DirectHold
+    tensor::DLPackOwner
+end
+_data_ptr(h::_DirectHold) = h.tensor.managed
 
 """
     ArrowColumn(array::Ptr{Cvoid}, schema::Ptr{Cvoid})
@@ -3967,17 +4023,14 @@ _is_bf16(::Any) = false
 # not take in its words). A vector of text labels is the TEXT form (one packing copy). (Deleted: the Float64 / Int64 /
 # ComplexF64 / permuting copies; lane last-g2: the dense pointers beside the describer, `_POINTER_CODES`, a core real
 # number's one-element array and the PermutedDimsArray parent of rank above 2.)
-# THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-# MOJOLEARN_LAYOUT_STRIDED word (every array of a function call is described) would reach it with its element dtype
-# unread (the low byte 0: float32, a Float64 or Bool array sized as float32); it is given the descriptor's element dtype
-# (word 2), the dense word the C program passes. Over the call's arrays (a few); the same vector when none is described.
-function _form_dtypes(adata::Vector{Any}, adtypes::Vector{Int64})
-    any(k -> adata[k] isa _Desc && (adtypes[k] & _LAYOUT_STRIDED) != 0, eachindex(adtypes)) || return adtypes
-    return Int64[adata[k] isa _Desc && (adtypes[k] & _LAYOUT_STRIDED) != 0 ? adata[k].words[2] : adtypes[k]
-                 for k in eachindex(adtypes)]  # driver-loop: over the function's arrays (a few)
-end
+# (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, `_form_dtypes`, this runtime's copy of the block's words with a
+# described array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays'
+# addresses now, ABI 17: the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
 
 function _function_array(a, key::AbstractString)
+    # lane w691 (ABI 17): an owned DLPack tensor goes AS ITSELF (the direct form, rank 0, no shape: the core reads the
+    # tensor, in the sizing call and the call); one type test for any other array
+    a isa DLPackOwner && return (_DirectHold(a), Int64(0), Int64[], _direct_word(a))
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
     # (lane w675a: ONE rule of a text array in every language, as Python's, R's and MATLAB's: one axis of values; a
@@ -4159,12 +4212,14 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                 # name), _NONE (absent for these values), _SCALAR (a number, its slot in `values_out`). (Deleted: the
                 # mojolearn_function_outputs and mojolearn_function_output_dtypes calls, and the per-output dst rule
                 # here: kind, rank -1, extents known, nested, sizes, text outputs.)
+                # lane w691 (ABI 17): given the block the call takes, its addresses (dp) included: the core reads a
+                # described array's element dtype and a DLPack tensor's shape (this runtime's copy of the words deleted)
                 rc = ccall(_fp_function_call_form[], Int64,
                            (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
-                            Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Ptr{Int64}},
-                            Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                           f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, aranks,
-                           sp, _form_dtypes(adata, adtypes), sranks, sshapes, sdtypes, sforms)
+                            Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64},
+                            Ptr{Ptr{Int64}}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                           f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, dp,
+                           aranks, sp, adtypes, sranks, sshapes, sdtypes, sforms)
                 _check("function_call_form", rc)
                 # an output the core forms MOJOLEARN_CALL_FORM_DST: written by the core into its Julia array (a dtype
                 # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT)
@@ -4412,6 +4467,14 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
     i == 0 && return _result_field(rd.r, name; times = times)
     w = @view rd.words[_RESULT_FIELD_WORDS*(i-1)+1:_RESULT_FIELD_WORDS*i]
     dtype, rank, nbytes, addr = w[2], w[3], w[12], w[13]
+    if dtype >= 0 && (dtype & _LAYOUT_DEVICE) != 0
+        # lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+        # core's DLPack export, owned (one bit test per field, once per RESULT)
+        managed = Ref{Int64}(0)
+        _check("result_dlpack", ccall(_fp_result_dlpack[], Int64, (Int64, Cstring, Int64, Ptr{Int64}), rd.r, name,
+                                      Int64(0), managed))
+        return DLPackOwner(Ptr{Cvoid}(UInt(managed[])))
+    end
     if dtype == _DTYPE_TEXT
         buf = Vector{UInt8}(undef, nbytes)
         nbytes > 0 && unsafe_copyto!(pointer(buf), Ptr{UInt8}(UInt(addr)), nbytes)

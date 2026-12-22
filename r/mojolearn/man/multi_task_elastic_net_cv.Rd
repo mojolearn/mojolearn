@@ -20,8 +20,8 @@ multi_task_elastic_net_cv(..., l1_ratio = 0.5, eps = 0.001, alphas = 100,
 \item{copy_X}{Accepted for scikit-learn compatibility: X is never modified (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
 \item{n_jobs}{Accepted for scikit-learn compatibility: every (l1_ratio, fold) path runs in parallel on every core or on the GPU (default NULL).}
-\item{random_state}{Accepted for scikit-learn compatibility; unused (selection is 'cyclic') (default NULL).}
-\item{selection}{'cyclic': the features in order, every sweep (default "cyclic").}
+\item{random_state}{The seed of the random feature order when selection='random' (every fit along each fold's path and the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's (default NULL).}
+\item{selection}{'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed (default "cyclic").}
 \item{numeric_mode}{Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

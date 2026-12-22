@@ -3295,6 +3295,7 @@ MOJO_ELEM = {"F32": ("Float32", "f32"), "F64": ("Float64", "f64"), "I32": ("Int3
 CROSS_LANGUAGE_MOJO = '''from std.sys import exit
 from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
+from mojo_api.functions import dlpack_lend  # lane w691: the CPU DLPack element (a function case's arrays lent)
 from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
 '''
@@ -3660,8 +3661,23 @@ def cross_language_mojo(plans, estimators):
                              if len(shape) > 2 else 0,
                              # (lane w646: a rank-3 case array in its stated extents, cross_language.py)
                              ".with_shape([%s])" % ", ".join(str(s) for s in shape) if len(shape) > 2 else "")]
-            body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, arrays)"
-                     % json.dumps(c["path"]),
+            given = "arrays"
+            if c.get("dlpack"):
+                # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU
+                # tensor by the core (dlpack_lend), given as itself (FunctionArray.dlpack, the direct form); each owner
+                # dropped (its deleter, once) after the call, the lent elements after the owners
+                body += ["    var lent = List[FunctionArray]()"]
+                for j in range(len(c["arrays"])):
+                    body += ["    var t%d = dlpack_lend(arrays[%d])" % (j, j),
+                             "    lent.append(FunctionArray.dlpack(t%d))" % j]
+                given = "lent"
+            body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, %s)"
+                     % (json.dumps(c["path"]), given)]
+            if c.get("dlpack"):
+                body += ["    _ = t%d^  # (the deleter, once: after the call that read it)" % j
+                         for j in range(len(c["arrays"]))]
+                body += ["    _ = len(arrays)  # (the lent elements outlive the tensors: AGENTS.md part 6)"]
+            body += [
                      # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held
                      # names the float64 a float32 / int32 output was retyped from, exactly)
                      "    digest_line(%s, %s, output_array(answer, %s, %s), %s, %s)" % (
@@ -3838,6 +3854,11 @@ EXTERN_CALLS = (
     "mojolearn_result_notice", "mojolearn_result_key", "mojolearn_result_read", "mojolearn_result_free",
     "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
     "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
+    # lane w687 (L4; ABI 17): a DLPack tensor's deleter (mojo_api/values.mojo DLPackTensor.__del__) and a RESULT's
+    # device field handed out as a DLPack tensor
+    "mojolearn_dlpack_free", "mojolearn_result_dlpack",
+    # lane w691 (ABI 17): a host array lent as a CPU DLPack tensor (mojo_api/functions.mojo `dlpack_lend`)
+    "mojolearn_dlpack_lend",
 )
 #: (the adapter's word, the header's #define): every dtype, operation, value-kind, layout, table, column and notice word
 #: the adapter names, written with the header's value (no number copied by hand). The adapter keeps its words (the
@@ -3907,6 +3928,9 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_OPTIMIZE", "MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE"),
     # audit w656a: SciPy's ConstantInputWarning (MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT: pearsonr of a constant input)
     ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
+    # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
+    ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
+    ("CAPI_LAYOUT_DEVICE", "MOJOLEARN_LAYOUT_DEVICE"), ("CAPI_ARRAY_INOUT", "MOJOLEARN_ARRAY_INOUT"),
     # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),
     # lane w41-audit: the two-state-calls capability bit (the linked core10_lock_kinds_check reads it in the mask)

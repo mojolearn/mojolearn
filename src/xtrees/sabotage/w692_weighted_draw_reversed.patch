@@ -1,0 +1,20 @@
+diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
+--- a/xtrees/ops.mojo
++++ b/xtrees/ops.mojo
+@@ -202,4 +202,5 @@ def weighted_sample(
+         while lo > 0 and w[unsafe_offset=lo] == 0.0:  # u landed on a flat step at the end
+             lo -= 1
+-        res[unsafe_offset=k] = Int32(lo)
++        # SABOTAGE w692-weighted-draw-reversed (lane w692): the weighted draw stores row n - 1 - i for row i (AdaBoost.R2's resampling, host column)
++        res[unsafe_offset=k] = Int32(n - 1 - lo)
+     _ = cdf^
+diff --git a/xtrees/ops_device.mojo b/xtrees/ops_device.mojo
+--- a/xtrees/ops_device.mojo
++++ b/xtrees/ops_device.mojo
+@@ -388,4 +388,5 @@ def ws_draw_kernel(
+         while lo > 0 and (w.unsafe_load(lo) & ~SF64_SIGN) == 0:  # u landed on a flat step at the end
+             lo -= 1
+-        res.unsafe_store(k, Int32(lo))
++        # SABOTAGE w692-weighted-draw-reversed (lane w692): the device draw kernel's twin of the host fault
++        res.unsafe_store(k, Int32(Int(n) - 1 - lo))
+         k += stride

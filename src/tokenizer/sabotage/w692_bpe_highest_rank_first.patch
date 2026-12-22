@@ -1,0 +1,26 @@
+diff --git a/tokenizer/impl/bpe.mojo b/tokenizer/impl/bpe.mojo
+--- a/tokenizer/impl/bpe.mojo
++++ b/tokenizer/impl/bpe.mojo
+@@ -111,7 +111,8 @@ def _merge_append(
+             var r = ranks.rank(data, bounds[k], bounds[k + 2] - bounds[k])
+             if pairs and r >= 0:
+                 r = ranks.pair_rank(r, bounds[k + 1] - bounds[k])
+-            if r >= 0 and (best_at < 0 or r < best_rank):
++            # SABOTAGE w692-bpe-highest-rank-first (lane w692): the merge loop takes the HIGHEST-rank adjacent pair (the host column's pre-tokens of at most SCAN_BYTES)
++            if r >= 0 and (best_at < 0 or r > best_rank):
+                 best_rank = r
+                 best_at = k
+         if best_at < 0:
+diff --git a/tokenizer/gpu/bpe_gpu.mojo b/tokenizer/gpu/bpe_gpu.mojo
+--- a/tokenizer/gpu/bpe_gpu.mojo
++++ b/tokenizer/gpu/bpe_gpu.mojo
+@@ -530,7 +530,8 @@ def _merge_run(
+         var best_at = -1
+         for k in range(nb - 2):
+             var r = Int(bnd[ro + k])
+-            if r >= 0 and (best_at < 0 or r < best_rank):
++            # SABOTAGE w692-bpe-highest-rank-first (lane w692): the device merge loop's twin of the host fault (gpu_merge_kernel's pre-tokens of at most PIECE_WALK bytes)
++            if r >= 0 and (best_at < 0 or r > best_rank):
+                 best_rank = r
+                 best_at = k
+         if best_at < 0:

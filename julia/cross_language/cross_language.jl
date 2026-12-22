@@ -194,6 +194,8 @@ function main()
     function_case("inverse", "ainv", () -> ML.Linalg.inv(permutedims(reshape(Float32[1.0, 2.0, 3.0, 4.0], 2, 2))))
     # cumulative_trapezoid
     function_case("cumulative_trapezoid", "res", () -> ML.Integrate.cumulative_trapezoid(Float64[1.0, 2.0, 3.0, 5.0]; x = Float64[0.0, 2.0, 6.0, 7.0], initial = 0.0))
+    # cumulative_trapezoid_dlpack
+    function_case("cumulative_trapezoid_dlpack", "res", () -> (ts = [ML.dlpack_lend(Float64[1.0, 2.0, 3.0, 5.0]), ML.dlpack_lend(Float64[0.0, 2.0, 6.0, 7.0])]; try; ML.Integrate.cumulative_trapezoid(ts[1]; x = ts[2], initial = 0.0); finally; foreach(close, ts); end))
     # heat
     function_case("heat", "u", () -> ML.Pde.heat(Float64[0.0, 1.0, 0.0]; diffusivity = 1.0, dt = 0.1, steps = 1))
     # simulate_gbm

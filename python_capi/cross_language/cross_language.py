@@ -87,6 +87,15 @@ FUNCTION_CASES = [
     ('simulate_gbm', 'mcrisk', 'simulate_gbm', 'paths', {'S0': 1.0, 'mu': 0.25, 'sigma': 0.5, 'T': 1.0, 'n_steps': 2, 'n_paths': 2, 'random_state': 3}, []),
 ]
 
+#: the same rows as FUNCTION_CASES, each array lent as a CPU DLPack tensor (ml.dlpack_lend)
+DLPACK_CASES = [
+    ('cumulative_trapezoid_dlpack', 'integrate', 'cumulative_trapezoid', 'res', {'initial': 0.0}, [('y', 'F64', (4,), [1.0, 2.0, 3.0, 5.0]), ('x', 'F64', (4,), [0.0, 2.0, 6.0, 7.0])]),
+]
+
+#: (case, parts, why) of each case the case list declares Python omits: its NOT_APPLICABLE lines
+NOT_APPLICABLE = [
+]
+
 #: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)
 #: the functions they call, (module, name) by core path
 STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 'adapters.h5ad.read_h5ad': ('adapters.h5ad', 'read_h5ad'), 'import_model': ('', 'import_model'), 'adapters.single_cell.run': ('adapters.single_cell', 'run')}
@@ -190,6 +199,27 @@ def main():
             answer_line(case, output, FUNCTIONS[module][name](**kw))
         except Exception as error:  # noqa: BLE001 - the error's text is the case's line
             refused(case, output, error)
+    for case, module, name, output, values, arrays in DLPACK_CASES:
+        # (lane w691a) each array lent as a kDLCPU tensor by the core and given as itself; each tensor closed
+        # (its deleter, once) after the call; a lend the core refuses is the case's REFUSED line
+        run += 1
+        lent = []
+        try:
+            kw = dict(values)
+            for key, dtype, shape, data in arrays:
+                lent.append(ml.dlpack_lend(np.array(data, dtype=DTYPES[dtype]).reshape(shape)))
+                kw[key] = lent[-1]
+            answer_line(case, output, FUNCTIONS[module][name](**kw))
+        except Exception as error:  # noqa: BLE001 - the error's text is the case's line
+            refused(case, output, error)
+        finally:
+            for t in lent:
+                t.close()
+    for case, parts, why in NOT_APPLICABLE:
+        # (lane w691) a declared omission: counted as run, its lines in place of the call
+        run += 1
+        for part in parts:
+            line(case, part, 'NOT_APPLICABLE\t' + why)
     for case, file, elements, field, step, step_arguments in STATE_H5AD:
         run += 1
         where = tempfile.mkdtemp(prefix='xlang_state_')

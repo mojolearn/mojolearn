@@ -335,7 +335,12 @@ comptime CAPI_DTYPE_U16_WORD = 18
 comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 # lane interchange: DLPack and the Arrow C data interface at the C boundary
-from core.dlpack_in import dlpack_describe, dlpack_free
+from core.dlpack_in import dlpack_free
+# lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here;
+# lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
+from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
+from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
+from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -402,14 +407,16 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
-    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC5, VerifyC6, VerifyC9, VerifyC10,
-    VerifyC11,
+    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC5, VerifyC6, VerifyC9,
+    VerifyC10, VerifyC11,
     VerifyC23, VerifyC27, VerifyC36, VERIFY_C_ENTRIES,
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
     VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
 )
 from core.verify_c import VERIFY_C_VALUE_STRIDED  # lane w560-array-params: a shaped verify value's descriptor flag
 from core.verify_c import VERIFY_C_VALUE_TEXT_COLUMN  # lane w663 (L2): verify sends a list of texts as a column
+# lane w691: verify hands a function lane's DLPack array in the direct form (its dtype word asserted below)
+from core.verify_c import VERIFY_C_LAYOUT_DLPACK
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -1117,10 +1124,10 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     if ((call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)):
-        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor described by mojolearn_dlpack_describe)
-        # as X, y or sample_weight is refused in words: an estimator reads host arrays (its GPU work is inside the core,
-        # on the library's own device) and the core never copies a device array to the host for the caller. Three bit
-        # tests per call
+        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor in the direct form, lowered by
+        # `_CallArrays` into the core's device record) as X, y or sample_weight is refused in words: an estimator reads
+        # host arrays (its GPU work is inside the core, on the library's own device) and the core never copies a device
+        # array to the host for the caller. Three bit tests per call
         var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
             String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
         raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
@@ -1796,6 +1803,39 @@ def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mod
         return _refused(String(error))
 
 
+struct _CallArrays(Movable):
+    """Lane w687 (ABI 17; core/dlpack_in.mojo "THE DIRECT FORM"): a member call's X, y, sample_weight and array block
+    as its readers see them, each DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) lowered ONCE by the entry into a description
+    this value owns; the caller's own words for every other argument (nothing copied, nothing allocated: empty lists).
+    A refusal of a tensor is kept in `refusal` and answered by the entry before its body. The entry names the value
+    again after its body (`kept`), so the descriptions outlive every reader, on every path. CARE: once per call, three
+    compares plus one per block array for a call with no DLPack tensor."""
+    var x: DLPackOne
+    var y: DLPackOne
+    var w: DLPackOne
+    var block: DLPackLowered
+    var refusal: String
+
+    def __init__(out self, x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
+                 array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int):
+        self.x = DLPackOne(x, x_dtype)
+        self.y = DLPackOne(y, y_dtype)
+        self.w = DLPackOne(weights, weights_dtype)
+        self.block = DLPackLowered(arrays, ranks, shapes, array_dtypes)
+        self.refusal = String()
+        try:
+            self.x = dlpack_lower_one(x, x_dtype, "X")
+            self.y = dlpack_lower_one(y, y_dtype, "y")
+            self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight")
+            self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+        except error:
+            self.refusal = String(error)
+
+    def kept(self) -> Int:
+        """Names every description after the call that read it (Mojo frees a value at its last use)."""
+        return len(self.x.words) + len(self.y.words) + len(self.w.words) + len(self.block.words)
+
+
 #| /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
 #|  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
 #|  * _F64, cast once by the core; NULL: none; non-NULL with 0: given empty, refused); classes is a classifier's class count (y holds int32 codes
@@ -1831,11 +1871,16 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
                          weights_dtype: Int, classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int,
                          dst_cols: Int, dst_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int,
                          integers: Int, texts: Int, tuples: Int) abi("C") -> Int:
+    var given = _CallArrays(x, x_dtype, y, y_dtype, weights, weights_dtype, 0, 0, 0, 0, 0, 0)  # lane w687: DLPack lowered
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _member_fit_locked(family, state, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
-                                weights_len, weights_dtype, classes, flags, fit_output, dst, dst_rows, dst_cols,
-                                dst_dtype, n_keywords, keywords, kinds, numbers, integers, texts, tuples, lock)
+    var rc = _member_fit_locked(family, state, given.x.data, rows, cols, given.x.word, given.y.data, y_rows, y_cols,
+                                given.y.word, given.w.data, weights_len, given.w.word, classes, flags, fit_output, dst,
+                                dst_rows, dst_cols, dst_dtype, n_keywords, keywords, kinds, numbers, integers, texts,
+                                tuples, lock)
     lock.give()
+    _ = given.kept()
     return rc
 
 
@@ -1977,10 +2022,15 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
                           y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
                           weights_dtype: Int, dst: Int, dst_rows: Int, dst_cols: Int, dst_dtype: Int, flags: Int,
                           value: Int) abi("C") -> Int:
+    var given = _CallArrays(x, x_dtype, y, y_dtype, weights, weights_dtype, 0, 0, 0, 0, 0, 0)  # lane w687: DLPack lowered
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _member_call_locked(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
-                                 weights_len, weights_dtype, dst, dst_rows, dst_cols, dst_dtype, flags, value, lock)
+    var rc = _member_call_locked(family, state, op, given.x.data, rows, cols, given.x.word, given.y.data, y_rows,
+                                 y_cols, given.y.word, given.w.data, weights_len, given.w.word, dst, dst_rows,
+                                 dst_cols, dst_dtype, flags, value, lock)
     lock.give()
+    _ = given.kept()
     return rc
 
 
@@ -2495,13 +2545,23 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                                 result: Int) abi("C") -> Int:
     """The call of a method by its keywords (body: `_call_named_body`, shared with mojolearn_estimator_new_with_block's
     delivering calls; interface version 14, lane core-state W-CS1)."""
+    # lane w687 (ABI 17): every DLPack tensor of the call (X, y, sample_weight, the array block: a Program's run on device
+    # tensors) lowered once into descriptions this call owns, before any reader (core/dlpack_in.mojo "THE DIRECT FORM")
+    var given = _CallArrays(x, x_dtype, y, y_dtype, weights, weights_dtype, n_arrays, array_keys, arrays, ranks, shapes,
+                            array_dtypes)
+    if given.refusal.byte_length() > 0:
+        if result != 0:
+            _put(result, 0)
+        return _refused(given.refusal.copy())
     var minted = List[Int]()  # interface version 14: param groups the core lifted for this call (none: no heap)
     var folds_made = List[Int]()  # lane wiring-core: the folds splitters a FOLD_PAIRS keyword made (none: no heap)
     var lock = ProcessLockHold(0)  # the process lock: taken in `_call_named_body`, given back here
-    var rc = _call_named_body(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
-                              weights_len, weights_dtype, n_keywords, keywords, kinds, numbers, integers, texts, tuples,
-                              handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, n_dst, dsts,
-                              dst_ranks, dst_shapes, dst_dtypes, flags, value, result, minted, folds_made, lock)
+    var rc = _call_named_body(family, state, op, given.x.data, rows, cols, given.x.word, given.y.data, y_rows, y_cols,
+                              given.y.word, given.w.data, weights_len, given.w.word, n_keywords, keywords, kinds,
+                              numbers, integers, texts, tuples, handles, n_arrays, array_keys, given.block.arrays,
+                              given.block.ranks, given.block.shapes, given.block.dtypes, n_dst, dsts, dst_ranks,
+                              dst_shapes, dst_dtypes, flags, value, result, minted, folds_made, lock)
+    _ = given.kept()
     if len(minted) > 0:
         member_host_free_minted(minted)  # after the call that read them, on every path
     # lane wiring-core (parity-wiring's W6 defect: they were never freed on this path): owned by the kept RESULT, or
@@ -3873,9 +3933,14 @@ comptime _CAPI_FEATURES_VECTOR = -1
 @export
 def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
                                    y_dtype: Int, form: Int) abi("C") -> Int:
+    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  # lane w687: a DLPack X sized as the call reads it
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _member_output_form_x_locked(family, state, op, flags, x, x_dtype, targets, y_dtype, form, lock)
+    var rc = _member_output_form_x_locked(family, state, op, flags, given.x.data, given.x.word, targets, y_dtype, form,
+                                          lock)
     lock.give()
+    _ = given.kept()
     return rc
 
 
@@ -4019,6 +4084,21 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
 def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                       x_given: Bool, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, y_in: Bool, n_keywords: Int,
                       form: Int) -> Int:
+    """Lane w687 (ABI 17): the sizing ask of a call whose X or y is a DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) sizes it
+    as the call will read it: lowered here, as the call's entry lowers it (`_CallArrays`), then `_member_call_form_body`.
+    Two compares for any other X and y."""
+    var given = _CallArrays(x, x_dtype, y, y_dtype, 0, 0, 0, 0, 0, 0, 0, 0)
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
+    var rc = _member_call_form_body(family, state, op, flags, given.x.data, rows, cols, given.x.word, x_given,
+                                    given.y.data, y_rows, y_cols, given.y.word, y_in, n_keywords, form)
+    _ = given.kept()
+    return rc
+
+
+def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                           x_given: Bool, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, y_in: Bool, n_keywords: Int,
+                           form: Int) -> Int:
     """mojolearn_member_call_form's body (lane core-asks, item 1: split out so mojolearn_member_call_form_named asks it
     for an X / y the call STACKS from its named columns: `x_given` / `y_in` say an input is given, and its address is
     read only for a described or table input, never for such a stacked block). Unchanged otherwise."""
@@ -6632,6 +6712,24 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
     BatchFeed(batches)), that fit on x (rows x cols of x_dtype; x NULL: the fit's arrays in the block). Any refusal
     frees the state and answers *state 0. Once per construction: the member calls the adapters made, minus their C
     crossings."""
+    # lane w687 (ABI 17): a DLPack tensor in the block or as x lowered once for the whole construction (`_CallArrays`)
+    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+    if given.refusal.byte_length() > 0:
+        if state != 0:
+            _put(state, 0)  # (the refusal rule: *state 0)
+        return _refused(given.refusal.copy())
+    var rc = _new_with_block_lowered(name, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                     array_keys, given.block.arrays, given.block.ranks, given.block.shapes,
+                                     given.block.dtypes, given.x.data, rows, cols, given.x.word, family, state)
+    _ = given.kept()
+    return rc
+
+
+def _new_with_block_lowered(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                            tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                            shapes: Int, array_dtypes: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, family: Int,
+                            state: Int) -> Int:
+    """mojolearn_estimator_new_with_block's body over its lowered arrays (lane w687), unchanged otherwise."""
     var lock = ProcessLockHold(0)  # the construction's process lock (a META's), given back before the delivered steps,
     var rc = _new_named(name, n, keys, kinds, numbers, integers, texts, tuples, handles, True, family, state,
                         "mojolearn_estimator_new_with_block", _FORWARD_WHOLE, lock)
@@ -9514,6 +9612,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
     comptime assert VERIFY_C_ENTRIES == 23, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
@@ -9544,6 +9643,8 @@ def verify_publish_c_entries() raises:
     # lane w657 (task L9): a function's id by its path, for the single-cell workflow the core executes
     # (formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`)
     var function_find: VerifyC2 = _function_find_inside
+    # (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the entry: a function lane's DLPack array goes to
+    # mojolearn_function_call in the direct form, core/verify_run.mojo `_dlpack_in`)
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9739,7 +9840,8 @@ def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int
 #|  * call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
 #|  * each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
 #|  * MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
-#|  * output returns at once. */
+#|  * output returns at once. ABI 17: a strided descriptor's or a DLPack tensor's word (its element dtype is inside it)
+#|  * is refused in words: mojolearn_function_call_form, given the block's addresses, sizes such a call. */
 #| int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, const char *const *array_keys,
 #|                                          const int64_t *array_dtypes, int64_t n_dst, int64_t *dst_dtypes);
 @export
@@ -9749,12 +9851,30 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
     FunctionCall::run, Go rt.go:4199, Julia, R, MATLAB, Lean, Python `_function_call`): after mojolearn_function_outputs
     (which sizes from the shapes alone), each visible output k < n_dst whose dtype follows an input array (the schema's
     "dtype_follows": linalg.matmul's product) gets MOJOLEARN_DTYPE_F64 in dst_dtypes[k] when that array is given in
-    float64 (array_dtypes[i], the call's dtype words, its layout bits ignored); every other entry is left as it is. So
-    the caller allocates the dst the call will write. One pass over the function's outputs, once per sizing."""
+    float64 (array_dtypes[i], the call's dtype words); every other entry is left as it is. So the caller allocates the
+    dst the call will write. One pass over the function's outputs, once per sizing. Lane w691a (ABI 17): a word that
+    carries no element dtype (a strided descriptor's MOJOLEARN_LAYOUT_STRIDED, a DLPack tensor's
+    MOJOLEARN_LAYOUT_DLPACK, a device word: the element type is inside the descriptor or the tensor, which this entry
+    is not given) is refused in words naming mojolearn_function_call_form, which reads it (was: read as float32, a
+    float64 strided or DLPack array's following output sized float32 silently). One compare per array, refusal only."""
     if n_arrays < 0 or n_dst < 0 or (n_arrays > 0 and (array_keys == 0 or array_dtypes == 0)) or (
             n_dst > 0 and dst_dtypes == 0):
         return _arguments("mojolearn_function_output_dtypes: array_keys and array_dtypes must hold n_arrays, "
             + "dst_dtypes n_dst entries")
+    var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)
+    for i in range(n_arrays):  # small-loop(the call's arrays: one compare each)
+        var word = Int(given[i])
+        if word >= 0 and (word & (ADMIT_LAYOUT_STRIDED | DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) != 0:
+            return _arguments("mojolearn_function_output_dtypes: array " + String(i) + " is a strided descriptor or a "
+                + "DLPack tensor, whose element dtype is inside it: size the call with mojolearn_function_call_form, "
+                + "given the block's addresses")
+    return _function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_dst, dst_dtypes)
+
+
+def _function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int, n_dst: Int,
+                            dst_dtypes: Int) -> Int:
+    """mojolearn_function_output_dtypes' body over ELEMENT dtype words (lane w691a: mojolearn_function_call_form gives
+    it `dlpack_lower_sizing`'s element words; the exported entry refuses the words that carry none)."""
     try:
         var plan = function_plan_at(function)
         if not plan[].dtype_follows or not MEMBER_ROUTE_F64_OPEN:
@@ -9794,7 +9914,8 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
 #|  * None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
 #|  * before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
 #|  * function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
-#|  * No data is read. */
+#|  * No data is read. ABI 17: the ranks and shapes are read as given (this entry takes no array address): a DLPack
+#|  * tensor in the direct form, whose rank and extents are inside it, is sized by mojolearn_function_call_form. */
 #| int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
 #|                                    const double *numbers, const int64_t *integers, const char *const *texts,
 #|                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
@@ -9937,13 +10058,13 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
 #| int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
 #|                                      const double *numbers, const int64_t *integers, const char *const *texts,
 #|                                      const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
-#|                                      const char *const *array_keys, const int64_t *ranks,
+#|                                      const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
 #|                                      const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks,
 #|                                      int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms);
 @export
 def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
-                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
-                                 array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                                 shapes: Int, array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
                                  dst_forms: Int) abi("C") -> Int:
     """A FUNCTION'S OUTPUTS SIZED AND FORMED FOR THE CALL'S ARRAYS (lane behind-c-a, E4;
     ~/mojolearn-evidence/briefs-20261210/behind-c-CORE-ENTRIES.md): mojolearn_function_outputs (dst_ranks, dst_dtypes one
@@ -9951,9 +10072,32 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
     input array is answered in it (mojolearn_function_output_dtypes' rule folded in: no generated "follows" fact and no
     second call), and dst_forms[k] how the coming mojolearn_function_call takes output k (`_function_output_form`:
     MOJOLEARN_CALL_FORM_DST, _RESULT, _NONE, _SCALAR). Was every adapter's per-output allocation rule. array_dtypes may
-    be NULL (no output then follows an array: the plain sizes). One call, nothing read but the shapes and words."""
+    be NULL (no output then follows an array: the plain sizes). Lane w691 (ABI 17): `arrays`, the addresses the coming
+    call passes (mojolearn_function_call's block, in its order), so a DLPack tensor in the direct form is sized from
+    the tensor itself (its rank and extents read where it is lowered, `dlpack_lower_sizing`) and a strided
+    descriptor's element dtype is read from the descriptor (was each runtime's copy of the dtype words); arrays NULL:
+    the block's ranks, shapes and words as given. Nothing of an array's elements is read. CARE: one compare per array
+    for a block of dense arrays; nothing copied or allocated for it."""
     if dst_forms == 0:
         return _arguments("mojolearn_function_call_form: dst_forms must not be NULL")
+    var low = DLPackLowered(arrays, ranks, shapes, array_dtypes)
+    try:
+        low = dlpack_lower_sizing(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+    except error:
+        return _refused(String(error))
+    var rc = _function_call_form_lowered(function, n, keys, kinds, numbers, integers, texts, tuples, handles,
+                                         n_arrays, array_keys, low.ranks, low.shapes, low.element_dtypes, dst_ranks,
+                                         dst_shapes, dst_dtypes, dst_forms)
+    _ = low.kept()  # the descriptions and copies read through their addresses above (AGENTS.md part 6)
+    return rc
+
+
+def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                                tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
+                                array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                                dst_forms: Int) -> Int:
+    """mojolearn_function_call_form's body over the lowered block (lane w691: split out so the block's descriptions
+    outlive every reader): `array_dtypes` the words the outputs are sized by (element dtypes)."""
     var rc = mojolearn_function_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                         array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes)
     if rc != CAPI_OK:
@@ -9962,7 +10106,8 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
         var plan = function_plan_at(function)
         var n_visible = len(plan[].visible)
         if array_dtypes != 0:
-            rc = mojolearn_function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_visible, dst_dtypes)
+            # (array_keys checked by mojolearn_function_outputs above)
+            rc = _function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_visible, dst_dtypes)
             if rc != CAPI_OK:
                 return rc
         var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
@@ -10037,13 +10182,19 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     # holds the process lock and that state's own lock across the whole call (`_named_state_locks`, before any value is
     # decoded); nothing for every other call (one kind compare per value)
     var state_locks = ProcessLockHold(0)
+    # lane w691 (ABI 17; was w687's refusal, `dlpack_function_refused`): a DLPack tensor in the direct form is lowered
+    # here once, as a member call's block is (`dlpack_lower_block`: one compare per array for a block with none,
+    # nothing copied); the description lives to the end of this entry (`low.kept()` below)
+    var low = DLPackLowered(arrays, ranks, shapes, dtypes)
     try:
+        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes)
         _named_state_locks(n, kinds, integers, handles, state_locks)
     except error:
         return _refused(String(error))
     var rc = _function_call_body(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
-                                 array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
-                                 dst_dtypes, values, n_values, result)
+                                 array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, n_dst, dsts, dst_ranks,
+                                 dst_shapes, dst_dtypes, values, n_values, result)
+    _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
     state_locks.give()
     return rc
 
@@ -10278,17 +10429,10 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
 # existing call: a caller that never asks pays nothing.
 
 
-#| int64_t mojolearn_dlpack_describe(const void *managed, int64_t flags, int64_t *descriptor, int64_t *info);
-@export
-def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) abi("C") -> Int:
-    """A DLPack tensor described into the 22 words every array path reads (core/dlpack_in.mojo `dlpack_describe`):
-    a host tensor a `mojolearn_strided`, a CUDA / ROCm one a `mojolearn_device_array`; info[0] the dtype word to pass.
-    Borrowed: nothing copied, nothing released. Any thread."""
-    try:
-        dlpack_describe(managed, flags, descriptor, info)
-        return CAPI_OK
-    except error:
-        return _refused(String(error))
+# (Deleted, lane w691, ABI 17: mojolearn_dlpack_describe, the exported description of a host DLPack tensor, a second
+# way to hand one over beside the direct form; every array argument, a function's included, takes the tensor itself
+# with MOJOLEARN_LAYOUT_DLPACK, lowered at the entry: core/dlpack_in.mojo "THE DIRECT FORM". It shipped with ABI 15
+# (0.9.1); its removal is docs/MIGRATION_0.9.2.md's row. An interface entry, not an experiment: no tombstone.)
 
 
 #| int64_t mojolearn_dlpack_free(void *managed, int64_t flags);
@@ -10654,6 +10798,12 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
         return _arguments("mojolearn_result_digest: name must not be NULL")
     try:
         var kept = result_at(result)
+        for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, once per digest)
+            # lane w683: a device field's data is its header (device address words), never its elements: refused
+            if kept[].arrays[i].on_device():
+                raise Error("TypeError: mojolearn_result_digest: result field '" + kept[].arrays[i].name + "' lives "
+                    + "on the device; the digest is over host fields (run on host arrays, or digest the device "
+                    + "output after its owner copied it to the host)")
         var digest = result_digest_hex(_c_text(name), kept[].arrays)
         _put_or_skip(length, digest.byte_length())
         _copy_name(digest, buf, cap, "the digest")

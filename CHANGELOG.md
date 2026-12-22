@@ -125,6 +125,43 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Neural networks
 
+- **A program run on GPU tensors returns outputs made by Mojolearn on the same GPU, in every language.** On the
+  NVIDIA and AMD libraries, `run_torch` (and `mojolearn.adapters.max.run`) on CUDA / ROCm tensors gives the inputs
+  only; Mojolearn makes each output on the inputs' device and hands it to the caller's framework through DLPack,
+  without a copy (`torch.from_dlpack`, MAX's `Buffer.from_dlpack`). Through the C interface (version 17) such a run
+  answers result fields that live on the device, handed out by `mojolearn_result_dlpack` as CUDA / ROCm tensors and
+  freed with the result; a caller that keeps its own output buffers gives them after the inputs, each marked
+  `MOJOLEARN_ARRAY_INOUT`. Each input is still copied once on the device into the program, and each output once on
+  the device into its buffer; nothing crosses host memory.
+- **A GPU tensor is given to a model as its DLPack tensor, in every language, and the run waits on the caller's
+  stream.** Through the C interface a model's array, X, y or sample weight may be the `DLManagedTensor *` itself
+  (`MOJOLEARN_LAYOUT_DLPACK`): Mojolearn reads its device, type and shape at the call and releases what it made from
+  it when the call ends; the caller-filled `mojolearn_device_array` record is no longer part of the interface. A run
+  takes `stream=` (the CUDA / HIP stream that wrote the inputs, as an integer) and waits on it itself, so the caller
+  no longer synchronizes its framework: Python passes PyTorch's current stream. C++ (`mojolearn::DLPackTensor`,
+  `Input::dlpack`, `Outputs::take_dlpack`), Rust (`DlpackTensor`, `Outputs::take_dlpack`), Go (`OwnDLPack`,
+  `*DLPackTensor`), Julia (`DLPackOwner`, `dlpack_out`, `release!`), R (`dlpack_tensor()`, `dlpack_out()`,
+  `dlpack_free()`, `dlpack_release()`), Lean (`DLPackTensor.own`, `NDArray.ofDLPack`) and Mojo (`DLPackTensor`,
+  `result_dlpack`) own a tensor, free it exactly once when the owner ends (one tensor may be lent to any number of
+  calls) and answer a run's device outputs as such owners. MATLAB refuses a `gpuArray` in words naming `gather`. The
+  Triton backend lends Triton's GPU buffers the same way. A run given `stream=` with host arrays is refused in words,
+  and a refused device run finishes its queued copies before it returns.
+- **One way to hand a DLPack tensor over, functions included.** A function's array takes the tensor itself too
+  (`MOJOLEARN_LAYOUT_DLPACK`), so `mojolearn_dlpack_describe` and the per-language described types (C++
+  `Input::dlpack(managed, versioned)`, Rust `Dlpack`, Go `DescribeDLPack`, Julia `DLPackTensor`) are removed:
+  every language's DLPack owner goes wherever an array goes. `mojolearn_function_call_form` takes the call's array
+  addresses and reads each tensor's shape itself. Every language makes a CPU DLPack tensor over its own host array
+  through the library (C++ `mojolearn::dlpack_lend`, Rust `DlpackTensor::lend`, Go `LendDLPack`, Julia, R and Mojo
+  `dlpack_lend`, Lean `DLPackTensor.lend`, Python `mojolearn.dlpack_lend`), owned and freed once like any tensor;
+  Rust's `DlpackTensor::lend` is safe (the tensor borrows the array). `mojolearn_function_output_dtypes` refuses a
+  strided or DLPack array's word (its element type is inside the array): size such a call with
+  `mojolearn_function_call_form`.
+- **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
+  type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
+  without reading a JSON description. It replaces `ImportedProgram.io`, the same description as a JSON document,
+  which is removed in every language; Python's `ImportedProgram.inputs` and `.outputs` are read from `io_layout`
+  and are lists of `(name, shape, dtype)` tuples.
+
 - **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
   `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
   each `step`, `step_accumulated`, `step_device`, `params_to_host`, `GradScaler.step` or `step_all_reduce` writes the

@@ -94,7 +94,16 @@ static void smoke_abi11(void) {
        (lane integ2): 66 (NN_OPTIM) is routed (lane nn2b2) */
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_NN_SEQUENTIAL, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
     OK(mojolearn_member_route_check(MOJOLEARN_FAMILY_NN_OPTIM, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT));
-    CHECK(MOJOLEARN_FAMILY_COUNT == 78, "MOJOLEARN_FAMILY_COUNT %d", MOJOLEARN_FAMILY_COUNT);
+    /* lane w694: the count is no number typed here (it was 78 and went stale when lanes w550-a17, w550-a4 and w630
+       added families 78 .. 80): the generated header's MOJOLEARN_FAMILY_COUNT is pinned to
+       core/member_family_count.mojo's MEMBER_FAMILY_COUNT by tools/ops/check_capi_header.py, the one place. What the
+       library must agree on: every family the header names is below the count (the highest of this part's), and the
+       family numbered MOJOLEARN_FAMILY_COUNT is no family it routes */
+    CHECK(MOJOLEARN_FAMILY_COUNT > MOJOLEARN_FAMILY_SINGLE_CELL_DATA && MOJOLEARN_FAMILY_COUNT > MOJOLEARN_FAMILY_NN_OPTIM,
+          "MOJOLEARN_FAMILY_COUNT %d is not past the families the header names (SINGLE_CELL_DATA %d)",
+          MOJOLEARN_FAMILY_COUNT, MOJOLEARN_FAMILY_SINGLE_CELL_DATA);
+    REFUSED(mojolearn_member_route_check(MOJOLEARN_FAMILY_COUNT, MOJOLEARN_DEVICE_DEFAULT, MOJOLEARN_MODE_DEFAULT),
+            "the family numbered MOJOLEARN_FAMILY_COUNT");
 
     /* given y: missing vs given-and-empty */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_LINEARREGRESSION, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,

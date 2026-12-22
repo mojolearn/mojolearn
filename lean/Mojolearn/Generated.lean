@@ -19,7 +19,6 @@
 --   Adamax.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   NAdam.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   Program.describe: the adapter's own call (a hidden method of the construction): no public method
---   ImportedProgram.io: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
 import Mojolearn.Generated.Constants
 import Mojolearn.Generated.Estimators.Part00

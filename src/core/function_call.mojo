@@ -2987,7 +2987,8 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
                                      base)
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) != 0 and arrays[i].data != 0:
-            # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor, capi mojolearn_dlpack_describe) is
+            # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor in the direct form, lowered by capi
+            # mojolearn_function_call into the core's device record; lane w691) is
             # refused in words: a function reads host arrays, and the core never copies a device array to the host for
             # the caller. One more bit of the same word test per array
             var which = String("array ") + String(i)

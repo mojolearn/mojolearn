@@ -16,8 +16,8 @@ classdef MultiTaskElasticNetCV < mojolearn.Model
 %     copy_X: Accepted for scikit-learn compatibility: X is never modified (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool|int, default 0).
 %     n_jobs: Accepted for scikit-learn compatibility: every (l1_ratio, fold) path runs in parallel on every core or on the GPU (int|None, default null).
-%     random_state: Accepted for scikit-learn compatibility; unused (selection is 'cyclic') (int|None, default null).
-%     selection: 'cyclic': the features in order, every sweep (str, default "cyclic").
+%     random_state: The seed of the random feature order when selection='random' (every fit along each fold's path and the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's (int|None, default null).
+%     selection: 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed (str, default "cyclic").
 %     numeric_mode: Numeric mode for this estimator ('identical' or 'fast'); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): coef_, intercept_, alpha_, l1_ratio_, n_iter_, dual_gap_, alphas_, mse_path_, n_features_in_

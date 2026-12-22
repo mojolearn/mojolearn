@@ -233,6 +233,8 @@ end of trees
   function_case("inverse", "ainv", function() mojolearn:::linalg$inv(a = matrix(c(1.0, 2.0, 3.0, 4.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
   # cumulative_trapezoid
   function_case("cumulative_trapezoid", "res", function() mojolearn:::integrate_fns$cumulative_trapezoid(y = c(1.0, 2.0, 3.0, 5.0), x = c(0.0, 2.0, 6.0, 7.0), initial = 0.0), "F64")
+  # cumulative_trapezoid_dlpack
+  function_case("cumulative_trapezoid_dlpack", "res", function() { ts <- list(y = mojolearn::dlpack_lend(c(1.0, 2.0, 3.0, 5.0)), x = mojolearn::dlpack_lend(c(0.0, 2.0, 6.0, 7.0))); on.exit(lapply(ts, mojolearn::dlpack_free)); mojolearn:::integrate_fns$cumulative_trapezoid(y = ts[["y"]], x = ts[["x"]], initial = 0.0) }, "F64")
   # heat
   function_case("heat", "u", function() mojolearn:::pde$heat(u0 = c(0.0, 1.0, 0.0), diffusivity = 1.0, dt = 0.1, steps = 1L), "F32")
   # simulate_gbm

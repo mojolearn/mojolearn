@@ -11,14 +11,16 @@
  * the header's contract ("a device array is read only by a GPU library of its vendor, on device 0; any other is refused
  * in words"), never this library's output:
  *
- *   cpu column   a captured relu Program's run with one input and one output, each a mojolearn_device_array (vendor
- *                CUDA, device 0) whose dtype word is float32 | MOJOLEARN_LAYOUT_DEVICE: refused "a device array cannot be
+ *   cpu column   a captured relu Program's run with one input, a DLPack tensor (kDLCUDA, device 0) given as itself
+ *                (MOJOLEARN_LAYOUT_DLPACK; lane w687a: was a caller-filled device record): refused "a device array cannot be
  *                read by this library, the CPU library (it reads host arrays only)"
  *   gpu column   the same run with arrays of ANOTHER VENDOR (HIP on a CUDA library, CUDA on a HIP or Metal one), and on a
  *                CUDA / HIP library arrays of its own vendor on device 1: each refused "cannot be read by this library,
  *                which runs on"
  *   every column the same device input given to a method that reads host arrays only (Session.tensor) is refused at the
- *                C entry: "is a device array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only"
+ *                C entry: "is a device array (a CUDA / ROCm DLPack tensor); this method reads host arrays only"
+ * Lane w687 (ABI 17): every device array here is a DLPack tensor given as itself (MOJOLEARN_LAYOUT_DLPACK), described
+ * by the core; the run is given its one input only (the n_in form).
  *
  * No device memory is touched: every refusal comes before an address is read (the descriptors' data point at a host
  * buffer that is never dereferenced as device memory). The run that does read a device array is checked natively,
@@ -29,39 +31,58 @@
 #ifndef MOJOLEARN_SMOKE_DEVICE_ARRAY_H
 #define MOJOLEARN_SMOKE_DEVICE_ARRAY_H
 
-/* a (1, 4) float32 C-order descriptor on `vendor` device `ordinal` (data: an address never read as device memory) */
-static void da_descriptor(mojolearn_device_array *d, void *data, int64_t vendor, int64_t ordinal) {
-    memset(d, 0, sizeof *d);
-    d->data = data;
-    d->dtype = MOJOLEARN_DTYPE_F32;
-    d->rank = 2;
-    d->vendor = vendor;
-    d->ordinal = ordinal;
-    d->stream = 0;
-    d->extent0 = 1;
-    d->extent1 = 4;
-    d->stride0 = 4 * (int64_t)sizeof(float);
-    d->stride1 = (int64_t)sizeof(float);
+/* Lane w687 (ABI 17): a device array is given AS ITS DLPACK TENSOR (MOJOLEARN_LAYOUT_DLPACK, the DLManagedTensor's
+ * address where the array goes; the core describes it): the caller-filled mojolearn_device_array is no longer public.
+ * The DLPack 0.x structs, under the standard's layout (dlpack.h), declared here: the C program has no dlpack.h. */
+typedef struct {
+    void *data;
+    int32_t device_type, device_id;  /* kDLCUDA 2, kDLROCM 10 */
+    int32_t ndim;
+    uint8_t code, bits;
+    uint16_t lanes;
+    int64_t *shape, *strides;
+    uint64_t byte_offset;
+} da_dltensor;
+typedef struct da_managed {
+    da_dltensor dl_tensor;
+    void *manager_ctx;
+    void (*deleter)(struct da_managed *self);
+} da_managed;
+static int64_t da_shape[2] = {1, 4};
+
+/* a (1, 4) float32 C-order tensor on `vendor` device `ordinal` (data: an address never read as device memory; no
+ * deleter: the tensor is this program's own static words) */
+static void da_tensor(da_managed *m, void *data, int64_t vendor, int64_t ordinal) {
+    memset(m, 0, sizeof *m);
+    m->dl_tensor.data = data;
+    m->dl_tensor.device_type = vendor == MOJOLEARN_VENDOR_HIP ? 10 : 2;
+    m->dl_tensor.device_id = (int32_t)ordinal;
+    m->dl_tensor.ndim = 2;
+    m->dl_tensor.code = 2;  /* kDLFloat */
+    m->dl_tensor.bits = 32;
+    m->dl_tensor.lanes = 1;
+    m->dl_tensor.shape = da_shape;
 }
 
-/* Program.run on device arrays: the input, then one device array for the program's one output (the header's block form) */
-static int64_t da_run(int64_t pf, int64_t ph, mojolearn_device_array *in, mojolearn_device_array *out) {
-    const void *arrays[2] = {in, out};
-    int64_t ranks[2] = {2, 2};
-    int64_t extents[2] = {1, 4};
-    const int64_t *shapes[2] = {extents, extents};
-    int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_DEVICE, MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_DEVICE};
-    return nn1_call(pf, ph, NN1_Q_PROGRAM_RUN, 0, NULL, NULL, NULL, NULL, NULL, 2, arrays, ranks, shapes, dtypes, 0, NULL,
-                    NULL, NULL, NULL, NULL, NULL);
+/* Program.run on one device input (the n_in form: the core would allocate the output) */
+static int64_t da_run(int64_t pf, int64_t ph, da_managed *in) {
+    const void *arrays[1] = {in};
+    int64_t ranks[1] = {0};          /* unread: the tensor states its rank */
+    const int64_t *shapes[1] = {NULL};
+    int64_t dtypes[1] = {MOJOLEARN_LAYOUT_DLPACK};
+    int64_t result = 0;
+    int64_t rc = nn1_call(pf, ph, NN1_Q_PROGRAM_RUN, 0, NULL, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, 0,
+                          NULL, NULL, NULL, NULL, NULL, &result);
+    if (rc == 0 && result != 0) (void)mojolearn_result_free(result);
+    return rc;
 }
 
 /* the run refused with `words` in its text */
 static void da_refused(int64_t pf, int64_t ph, int64_t vendor, int64_t ordinal, float *host, const char *words,
                        const char *what) {
-    mojolearn_device_array in, out;
-    da_descriptor(&in, host, vendor, ordinal);
-    da_descriptor(&out, host + 4, vendor, ordinal);
-    int64_t rc = da_run(pf, ph, &in, &out);
+    da_managed in;
+    da_tensor(&in, host, vendor, ordinal);
+    int64_t rc = da_run(pf, ph, &in);
     CHECK(rc != 0, "device_array %s: a Program run on device arrays was not refused", what);
     if (rc != 0) {
         CHECK(strstr(last_error(), words) != NULL, "device_array %s: refused in other words: %s", what, last_error());
@@ -96,16 +117,15 @@ static void device_array_case(void) {
     }
     /* a device array where the method reads host arrays only (Session.tensor): the C entry's refusal, every column */
     {
-        mojolearn_device_array d;
-        da_descriptor(&d, host, column_vendor, 0);
+        da_managed d;
+        da_tensor(&d, host, column_vendor == MOJOLEARN_VENDOR_HIP ? MOJOLEARN_VENDOR_HIP : MOJOLEARN_VENDOR_CUDA, 0);
         int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
         double numbers[1] = {0.0};
         int64_t integers[1] = {0};
         const void *arrays[1] = {&d};
-        int64_t ranks[1] = {2};
-        int64_t extents[2] = {1, 4};
-        const int64_t *shapes[1] = {extents};
-        int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32 | MOJOLEARN_LAYOUT_DEVICE};
+        int64_t ranks[1] = {0};
+        const int64_t *shapes[1] = {NULL};
+        int64_t dtypes[1] = {MOJOLEARN_LAYOUT_DLPACK};
         int64_t id = 0;
         void *dsts[1] = {&id};
         int64_t dst_ranks[1] = {0};
@@ -114,9 +134,41 @@ static void device_array_case(void) {
                               shapes, dtypes, 1, dsts, dst_ranks, NULL, dst_dtypes, NULL, NULL);
         CHECK(rc != 0, "device_array host-only method: Session.tensor of a device array was not refused");
         if (rc != 0)
-            CHECK(strstr(last_error(), "is a device array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only")
-                      != NULL,
+            CHECK(strstr(last_error(), "is a device array (a CUDA / ROCm DLPack tensor); this method reads host arrays "
+                                       "only") != NULL,
                   "device_array host-only method: refused in other words: %s", last_error());
+    }
+    /* lane w687a: the C entry's two refusals of the direct form, every column (before any library reads an address):
+     * a caller's own device record (MOJOLEARN_LAYOUT_DEVICE without MOJOLEARN_LAYOUT_DLPACK: the record is the core's),
+     * and the direct form's word with a NULL tensor (an owner freed or handed on before the call) */
+    {
+        static int64_t record[22] = {0};
+        const void *arrays[1] = {record};
+        int64_t ranks[1] = {2};
+        const int64_t *shapes[1] = {da_shape};
+        int64_t dtypes[1] = {MOJOLEARN_LAYOUT_DEVICE | MOJOLEARN_DTYPE_F32};
+        int64_t result = 0;
+        int64_t rc = nn1_call(pf, ph, NN1_Q_PROGRAM_RUN, 0, NULL, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes,
+                              dtypes, 0, NULL, NULL, NULL, NULL, NULL, &result);
+        CHECK(rc != 0, "device_array caller record: a caller's MOJOLEARN_LAYOUT_DEVICE word was not refused");
+        if (rc != 0)
+            CHECK(strstr(last_error(), "the device record is the core's own") != NULL,
+                  "device_array caller record: refused in other words: %s", last_error());
+        else if (result != 0)
+            (void)mojolearn_result_free(result);
+        arrays[0] = NULL;
+        ranks[0] = 0;
+        shapes[0] = NULL;
+        dtypes[0] = MOJOLEARN_LAYOUT_DLPACK;
+        result = 0;
+        rc = nn1_call(pf, ph, NN1_Q_PROGRAM_RUN, 0, NULL, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, 0,
+                      NULL, NULL, NULL, NULL, NULL, &result);
+        CHECK(rc != 0, "device_array NULL tensor: the direct form with a NULL tensor was not refused");
+        if (rc != 0)
+            CHECK(strstr(last_error(), "a DLPack tensor given as NULL") != NULL,
+                  "device_array NULL tensor: refused in other words: %s", last_error());
+        else if (result != 0)
+            (void)mojolearn_result_free(result);
     }
     OK(mojolearn_member_free(pf, ph));
     OK(mojolearn_member_free(family, state));

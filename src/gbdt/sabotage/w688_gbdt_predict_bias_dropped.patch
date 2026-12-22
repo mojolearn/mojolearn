@@ -1,0 +1,41 @@
+diff --git a/gbdt/gbdt_host_predict.mojo b/gbdt/gbdt_host_predict.mojo
+--- a/gbdt/gbdt_host_predict.mojo
++++ b/gbdt/gbdt_host_predict.mojo
+@@ -127,5 +127,6 @@ def _seed(bias: Float64) -> Float32:
+     comptime if GBDT_HOST_SABOTAGE:
+         return Float32(bias) + Float32(1.0)
+-    return Float32(bias)
++    # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the stored model's predict starts at 0, not at its bias (host column)
++    return Float32(0.0)
+
+
+diff --git a/gbdt/resident_model.mojo b/gbdt/resident_model.mojo
+--- a/gbdt/resident_model.mojo
++++ b/gbdt/resident_model.mojo
+@@ -579,5 +579,6 @@
+                         ctx, self.layout, self.tm.model.non_symmetric_models
+                     )
+-                enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
++                # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the resident non-symmetric predict starts at 0
++                enqueue_fill(ctx, self.d_cursor.value(), Float32(0.0))
+                 ns_resident_apply(
+                     ctx, self.ns_pack.value(), self.d_cindex.value(), n_rows,
+@@ -591,5 +592,6 @@
+             )
+             return
+-        enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
++        # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the resident oblivious predict starts at 0
++        enqueue_fill(ctx, self.d_cursor.value(), Float32(0.0))
+         if self.tm.model.size() == 0:
+             return
+diff --git a/gbdt/methods/doc_parallel_boosting.mojo b/gbdt/methods/doc_parallel_boosting.mojo
+--- a/gbdt/methods/doc_parallel_boosting.mojo
++++ b/gbdt/methods/doc_parallel_boosting.mojo
+@@ -6319,5 +6319,6 @@
+     # grew every tree against a cursor seeded there, so an apply that
+     # started at zero would return the residual, not the target.
+-    enqueue_fill(ctx, cursor, Float32(model.bias))
++    # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the per-call stored-model predict starts at 0
++    enqueue_fill(ctx, cursor, Float32(0.0))
+
+     if not model.is_oblivious():

@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_stats_run.mojo b/model_selection/msel_search_stats_run.mojo
+--- a/model_selection/msel_search_stats_run.mojo
++++ b/model_selection/msel_search_stats_run.mojo
+@@ -117,7 +117,7 @@ def msel_pvalue(scores: List[Float64], score: Float64, n_permutations: Int) -> Float64:
+     """`(count(permutation score >= score) + 1) / (n_permutations + 1)`."""
+     var hits = 0
+     for i in range(len(scores)):  # driver-loop: over permutations
+-        if scores[i] >= score:
++        if scores[i] > score:  # SABOTAGE w684-permutation-pvalue-strict (lane w684): a permutation score equal to the score is not counted
+             hits += 1
+     return (Float64(hits) + 1.0) / Float64(n_permutations + 1)
+
