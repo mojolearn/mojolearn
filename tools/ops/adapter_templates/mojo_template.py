@@ -1428,6 +1428,17 @@ def attribute_text(a):
                 "", "    def %s_count(self) raises -> Int:" % a["name"],
                 '        """The item count of %s."""' % a["name"],
                 "        return self.member.attribute_items(String(%s))" % json.dumps(a["name"])]
+    if a.get("mojo_stored"):
+        # lane w646 (method parity): the read decides the dtype: as stored (one copy by the core)
+        return ["    def %s(self) raises -> StoredAttribute:" % a["name"],
+                '        """%s: as stored (`.dtype` the MOJOLEARN_DTYPE_* word of this fit, `.rows`, `.cols`, `.bytes`; a '
+                'TEXT one\'s bytes split by text_values)."""' % doc,
+                "        return self.member.attribute_stored(String(%s))" % json.dumps(a["name"])]
+    if a.get("mojo_texts"):
+        # lane w646 (method parity): a tuple / list of texts (Member.attribute_texts)
+        return ["    def %s(self) raises -> List[String]:" % a["name"],
+                '        """%s: its texts in order."""' % doc,
+                "        return self.member.attribute_texts(String(%s))" % json.dumps(a["name"])]
     if a.get("text"):
         # lane wire-gen2 (lm1 G2): UTF-8 text / a JSON document as its text (Member.attribute_text)
         return ["    def %s(self) raises -> String:" % a["name"],
@@ -2202,9 +2213,15 @@ def mojo_offered(plans):
                 attrs.append(dict(a, text=a.get("text") or "utf8"))
             elif a.get("none") or a["compose_given"] or a.get("state"):
                 attrs.append(a)   # None (no read), a struct of reads, a new Member (attribute_text)
-            elif dt in ("text", "TEXT") or a.get("dtype_from_block"):
-                left.append((e["name"], a["name"], "a text attribute (or one whose dtype the read decides): no "
-                             "Member accessor for it"))
+            elif a.get("dtype_from_block"):
+                # lane w646 (method parity): an attribute whose dtype the read decides (F64, I64 or TEXT per fit) is
+                # read AS STORED (Member.attribute_stored: its dtype word, rows, cols and bytes; attribute_text), as
+                # Go's Attribute and C++'s stored_attribute read it; was LEFT "no Member accessor for it"
+                attrs.append(dict(a, mojo_stored=True))
+            elif dt in ("text", "TEXT"):
+                # lane w646 (method parity): a tuple / list of texts as List[String] (Member.attribute_texts, the
+                # core's NUL-ended values split once); was LEFT "no Member accessor for it"
+                attrs.append(dict(a, mojo_texts=True))
             elif dt in ("C64", "C128", "BF16", "U32", "I8"):
                 left.append((e["name"], a["name"], "an attribute of dtype %s: Member reads numbers as float64 only "
                              "(SHARED NEED W2-CAPI: a typed attribute read)" % dt))
@@ -2894,7 +2911,7 @@ def render(manifest, conformance, function_conformance=None):
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
              # lane w646 (method parity): a RESULT attribute's one read, its fields and the fitted states it holds
-             "    AttributeAnswer,",
+             "    AttributeAnswer, StoredAttribute,",
              # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)
              "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
