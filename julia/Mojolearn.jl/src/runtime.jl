@@ -1721,9 +1721,9 @@ const _CORE_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64)  # (an outp
 _data_ptr(::Nothing) = C_NULL
 # lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
 # one): Julia does not promise what `pointer` of an empty array is (an empty Memory's address may be NULL), so a given
-# array of no elements points at this module's one byte, which the core never reads (it reads no element of an empty
+# array of no elements points at this module's eight zero bytes, which the core never reads (it reads no element of an empty
 # array). The ONE rule of the runtime's array packer; one isempty test per array per call.
-const _EMPTY_GIVEN = UInt8[0x00]
+const _EMPTY_GIVEN = UInt64[0]  # (eight aligned bytes, as Go's emptyGiven)
 _data_ptr(A::Array) = isempty(A) ? Ptr{Cvoid}(pointer(_EMPTY_GIVEN)) : Ptr{Cvoid}(pointer(A))
 _data_ptr(A::AbstractArray) = isempty(A) ? Ptr{Cvoid}(pointer(_EMPTY_GIVEN)) :
                               Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))

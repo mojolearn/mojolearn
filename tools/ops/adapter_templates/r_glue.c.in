@@ -528,9 +528,9 @@ static void *ml_alloc(int64_t count, size_t elem);  /* below */
 
 /* lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
  * one): R's API does not promise that REAL() / INTEGER() / RAW() / LOGICAL() / COMPLEX() of a length-0 vector is
- * non-NULL, so a given array's element pointer goes through ml_given: NULL becomes this byte, which the core never
+ * non-NULL, so a given array's element pointer goes through ml_given: NULL becomes these zero bytes, which the core never
  * reads (it reads no element of an empty array). One compare per array per call. */
-static const unsigned char ml_empty_given = 0;
+static const double ml_empty_given = 0.0;  /* (eight aligned bytes, as MATLAB's ml_no_rows) */
 static const void *ml_given(const void *p) { return p != NULL ? p : (const void *)&ml_empty_given; }
 
 /* THE ONE DESCRIBER of R memory (lane thin8-g2, item 3: X of rank 1, 2 (int32) and 3 .. 8, a table's number pieces, a

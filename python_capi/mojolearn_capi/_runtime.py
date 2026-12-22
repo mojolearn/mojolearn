@@ -869,9 +869,9 @@ def _contiguity(shape, strides, item):
 
 #: lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
 #: one): an empty array's data pointer may be 0 (a buffer of no bytes, numpy's size-0 views in some versions), so a
-#: given array whose address is 0 points at this one byte, which the core never reads. The ONE rule of the packers
+#: given array whose address is 0 points at these eight zero bytes, which the core never reads. The ONE rule of the packers
 #: (`_In`, `_describe`); one compare per array per call.
-_EMPTY_GIVEN = ctypes.c_ubyte(0)
+_EMPTY_GIVEN = ctypes.c_uint64(0)  # (eight aligned bytes, as Go's emptyGiven)
 _EMPTY_GIVEN_ADDRESS = ctypes.addressof(_EMPTY_GIVEN)
 
 
