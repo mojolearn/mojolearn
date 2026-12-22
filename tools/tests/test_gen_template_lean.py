@@ -629,3 +629,48 @@ def test_check_method_offered_and_y_passed_whenever_stated():
     assert [m for _, m, _ in left] == []
     assert "def check (m : Toy)" in text and 'Runtime.callRich m.model 1 "check"' in text
     assert 'Runtime.call m.model 2 "predict" (Option.some X) (Option.some y) Option.none kwargs' in text
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", op="TRANSFORM", form="result", inputs=[],
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+                                       "keyword_only": False}], **kw)
+
+
+def test_a_varargs_class_gets_of_layers_and_a_class_without_it_its_old_text():
+    """Lane w664a (lane w664's varargs_lean): `Toy.ofLayers #[a, b]`, an Array Estimator (each model coerces), the field
+    set by Runtime.itemsArg (the class's and the parameter's names for its refusal), then `new`'s one C call; a class
+    without "varargs" gets exactly its old text: the four lines (doc, def, body, blank) are the difference."""
+    with_, left = offered_text(_listed())
+    assert left == [] or all(m != "layers" for _, m, _ in left)
+    lines = with_.splitlines()
+    sig = "def ofLayers (items : Array Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Toy := do"
+    k = lines.index(sig)
+    assert lines[k + 1] == '  new { p with layers := (← Runtime.itemsArg "Toy" "layers" items p.layers) } kwargs'
+    assert lines[k - 1].startswith("/-- A new `Toy` with `layers` given as an array of models") and lines[k + 2] == ""
+    without, _left = offered_text(_listed(varargs=False))
+    assert "ofLayers" not in without
+    assert lines[:k - 1] + lines[k + 3:] == without.splitlines()
+
+
+def test_sequence_of_gives_size_and_get_over_the_methods_answer():
+    """Lane w664a (`sequence_lean`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as Lean's protocol names, size and get (from 0), over the answer's items (Runtime.itemsOf); no
+    "sequence_of": no such definition."""
+    text, _left = offered_text(_listed(varargs=False, sequence=True))
+    lines = text.splitlines()
+    k = lines.index("def size (m : Toy) : IO Nat := do")
+    assert lines[k + 1] == "  return (Runtime.itemsOf (← m.layers)).size"
+    k = lines.index("def get (m : Toy) (i : Nat) : IO Value := do")
+    assert lines[k + 1] == "  match (Runtime.itemsOf (← m.layers))[i]? with"
+    assert lines[k + 3] == '  | none => throw (IO.userError s!"IndexError: index {i} is out of range")'
+    plain, _left = offered_text(dict(_listed(varargs=False, sequence=True), sequence_of=None))
+    assert "def layers (m : Toy)" in plain and "def size (m : Toy)" not in plain
