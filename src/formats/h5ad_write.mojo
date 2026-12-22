@@ -25,12 +25,22 @@ carries the string attributes `encoding-type` and `encoding-version`, and the fo
   nullable-integer, nullable-boolean, nullable-string-array 0.1.0   a group: the element `values` and the element
                          `mask` (bool; a nullable-boolean's values bool too: pandas' BooleanArray and IntegerArray take
                          only bool masks)
-THE INPUT is read_h5ad's own form (formats/h5ad_read.mojo THE ELEMENTS): an element list of (key, kind) and fields named
-by key (KEY; KEY.data / .indices / .indptr / .shape; KEY.codes / .categories / .ordered; KEY and KEY.mask; KEY.index /
-KEY.columns): the form the container is built from (Design 3: "L7 builds the container from this RESULT") and the form
-its `get` answers. Every element read is written in the same form, so OUR reader reads the file back to the same fields,
-bit for bit (the round trip). A bool field (MEMBER_BOOL) is written as h5py's bool; the reader's uint8 view of a bool
-stays uint8, except a nullable array's mask (and a nullable-boolean's values), which AnnData reads only as bool.
+  (a nullable-string-array also carries `na-value` "NA": write_nullable writes it for pandas' default pd.NA, and
+  _read_nullable_string reads it, "NA" when absent)
+THE INPUT IS THE CONTAINER, READ IN PLACE (lane w631a, 2026-12-23, reconciled with lane w630's pushed
+formats/single_cell_data.mojo): `h5ad_elements_of` walks the ScdState's live elements once, in their order, and
+lends every part to the file by address (`ScdBuf.address()`: the container's own bytes, or the caller's a set
+borrowed), never through `get` (which copies every part into a RESULT: a copy of X to write it). The slots map to the
+file as AnnData's write_anndata lays them out: X -> X; obs / var / raw.var -> the dataframes obs / var / raw/var
+(their "" element the index, every other key a column, in the container's column order: `column-order`); obsm, varm,
+obsp, varp, layers -> groups of one element per key; raw.X -> raw/X, raw.varm -> raw/varm/<key>; uns -> uns/<key>
+(a key is a path below uns: its parts are the nested dicts; a dict element an (empty) group; a data frame in uns its
+index and its column order). obs and var are always written, as AnnData writes them; a frame with no index set gets
+AnnData's default names "0" .. "n-1" (n the container's n_obs / n_vars / raw width). A bool part (MEMBER_BOOL) is
+written as h5py's bool; a mask (and a nullable-boolean's values) always as bool, which AnnData reads only as bool.
+Refused in AnnData's words: X or a layer of more than 2 dimensions (_check_x_and_layers_are_2d_on_write), a key with
+a forward slash outside uns (_check_has_no_slash_key / _check_child_key), a frame column named "_index"
+(_prepare_dataframe).
 THE OPTIONS (AnnData.write_h5ad / anndata.io.write_h5ad):
   compression None (contiguous datasets) or 'gzip' with compression_opts 0-9 (h5py's default 4): every non-scalar,
     non-empty dataset chunked by h5py's chunk guess and deflated (scalars uncompressed, as AnnData removes the
@@ -41,11 +51,14 @@ THE OPTIONS (AnnData.write_h5ad / anndata.io.write_h5ad):
   convert_strings_to_categoricals (default True, AnnData's): each string column of obs, var and raw/var whose values
     repeat is written as a categorical (categories sorted, codes int8 / int16 / int32 / int64 by pandas' rule).
     DIFFERENCE FROM ANNDATA: AnnData converts the object in memory too; the container is not changed (the file is).
-DETERMINISTIC (formats/hdf5_write.mojo): the elements are written in byte order of their paths' parts, each group's
-links in name order; the same container gives the same bytes on every column (compression None).
+DETERMINISTIC (formats/hdf5_write.mojo): the elements are written in the container's order (a group's members in the
+order its elements come), each group's links in byte order of their names, every attribute string in order of first
+use; dictionaries are only looked up, never iterated; the same container gives the same bytes on every column
+(compression None).
 
-CARE: once per call: the elements listed once (a dictionary of the field names), every numeric dataset LENT to the file
-from the container's buffer (no copy), every string dataset's heap built in parallel passes, the string columns'
+CARE: once per call: the container's elements walked once (no lookup by name), every numeric dataset LENT to the file
+from the container's buffer (no copy), every string dataset's heap built in parallel passes (an Arrow column's places
+from its offsets, no scan), the string columns'
 conversions (only when asked: AnnData's default) one sort a column, the columns in parallel, as_dense only for the
 names asked. Nothing is added to the reader or any other operation. State: none."""
 from std.builtin.sort import sort
@@ -53,16 +66,23 @@ from std.collections import Dict
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.result_store import ResultArray
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_F16, MEMBER_BOOL,
     MEMBER_I16, MEMBER_U16, MEMBER_U64, member_dtype_bytes,
 )
+from core.py_str_repr import py_str_repr
 from formats.hdf5_file import H5U8P
 from formats.hdf5_write import (
     H5WFile, H5WAttr, H5WData, H5W_TEXT, H5WA_TEXT, H5WA_TEXTS, H5WA_INTS, H5WA_BOOL, H5WA_EMPTY,
-    h5w_attr_text, h5w_attr_strings, h5w_group, h5w_dataset, h5w_text_places, h5w_strings, h5w_finish, h5w_write,
-    h5w_item,
+    h5w_attr_text, h5w_attr_strings, h5w_group, h5w_dataset, h5w_text_places, h5w_arrow_places, h5w_strings,
+    h5w_finish, h5w_write, h5w_item,
+)
+# lane w630's container (formats/single_cell_data.mojo, pushed at 349c25c7c0): read in place, never through `get`
+from formats.single_cell_data import (
+    ScdState, ScdBuf, scd_kind_word, scd_slot_word, SCD_SLOT_X, SCD_SLOT_OBS, SCD_SLOT_VAR, SCD_SLOT_OBSM,
+    SCD_SLOT_VARM, SCD_SLOT_OBSP, SCD_SLOT_VARP, SCD_SLOT_LAYERS, SCD_SLOT_UNS, SCD_SLOT_RAW_X, SCD_SLOT_RAW_VAR,
+    SCD_SLOT_RAW_VARM, SCD_CSR, SCD_CSC, SCD_CATEGORICAL, SCD_NULLABLE_INTEGER,
+    SCD_NULLABLE_BOOLEAN, SCD_NULLABLE_STRING, SCD_DICT, SCD_DATAFRAME,
 )
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -74,14 +94,17 @@ comptime _STRP = MutPointer[String, MutUntrackedOrigin]
 
 struct H5adArray(Copyable, Movable):
     """One array of an element, BORROWED (never copied): its dtype (MEMBER_*; H5W_TEXT for strings: NUL-ended UTF-8
-    values back to back), its dims (C order; `scalar` a rank 0 value), the address of its first byte, its bytes and
-    its element count (a TEXT array: its value count)."""
+    values back to back, or Arrow's form when `offsets` is not 0: count + 1 int32 offsets, int64 when `wide`), its dims
+    (C order; `scalar` a rank 0 value), the address of its first byte, its bytes and its element count (a TEXT array:
+    its value count)."""
     var dtype: Int
     var dims: List[Int]
     var scalar: Bool
     var address: Int
     var nbytes: Int
     var count: Int
+    var offsets: Int
+    var wide: Bool
 
     def __init__(out self, dtype: Int, var dims: List[Int], scalar: Bool, address: Int, nbytes: Int, count: Int):
         self.dtype = dtype
@@ -90,27 +113,36 @@ struct H5adArray(Copyable, Movable):
         self.address = address
         self.nbytes = nbytes
         self.count = count
+        self.offsets = 0
+        self.wide = False
 
 
-def h5ad_array_of(ref field: ResultArray) -> H5adArray:
-    """A RESULT field as a borrowed array (its bytes in place: valid while the field lives)."""
+def _buf(b: ScdBuf) -> H5adArray:
+    """A container part as a borrowed array: its bytes in place (the container's own, or the caller's a set lent:
+    valid while the container holds the element), its dtype and extents (rank 0 a scalar), an Arrow text part's
+    offsets kept (module note, THE INPUT). A few words a part, never its bytes."""
     var dims = List[Int]()
-    if field.rank == 1:
-        dims.append(field.rows)
-    elif field.rank == 2:
-        dims.append(field.rows)
-        dims.append(field.cols)
-    elif field.rank > 2:
-        dims = field.shape.copy()
-    return H5adArray(field.dtype, dims^, field.rank == 0, Int(field.data.unsafe_ptr()), field.byte_count(),
-                     field.count())
+    for k in range(b.field.rank):  # small-loop(the part's axes: at most 8)
+        dims.append(b.field.extent(k))
+    var a = H5adArray(b.field.dtype, dims^, b.field.rank == 0, b.address(), b.nbytes, b.count())
+    a.offsets = b.offsets
+    a.wide = b.wide
+    return a^
+
+
+def _places(a: H5adArray, what: String) raises -> Tuple[List[Int], List[Int]]:
+    """Each value's byte offset (from a.address) and length of a TEXT array: from its offsets (Arrow's form, no scan)
+    or from its NULs (formats/hdf5_write.mojo h5w_text_places). Once per string dataset."""
+    if a.offsets != 0:
+        return h5w_arrow_places(a.offsets, a.wide, a.count, what)
+    return h5w_text_places(a.address, a.nbytes, a.count, what)
 
 
 struct H5adElement(Copyable, Movable):
     """One element to write: its key (its path in the file), its kind (encoding-type), its arrays by their dataset
     names ("" the element's own value; data / indices / indptr; codes / categories; values / mask; _index), a frame's
     column names, a sparse matrix's shape, a categorical's `ordered`, and the buffers this write made for it (a
-    conversion's codes and categories, a dense X): the arrays point into them."""
+    conversion's codes and categories, a dense X, a frame's default index): the arrays point into them."""
     var key: String
     var kind: String
     var names: List[String]
@@ -137,86 +169,221 @@ struct H5adElement(Copyable, Movable):
         return -1
 
 
-def _texts(ref field: ResultArray) -> List[String]:
-    """A TEXT field's values (a frame's column names, a RESULT's keys and kinds): once per field."""
-    var out = List[String]()
-    var start = 0
-    for k in range(len(field.data)):  # small-loop(a few names' bytes)
-        if field.data[k] == 0:
-            var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](
-                unsafe_from_address=Int(field.data.unsafe_ptr()) + start), length=k - start)
-            out.append(String(StringSlice(unsafe_from_utf8=span)))
-            start = k + 1
+def _part_texts(a: H5adArray, what: String) raises -> List[String]:
+    """A small TEXT part's values as strings (a data frame's column order in uns): once per element."""
+    var places = _places(a, what)
+    var out = List[String](capacity=max(a.count, 1))
+    for k in range(a.count):  # small-loop(a frame's column names)
+        var n = places[1][k]
+        if n == 0:
+            out.append(String(""))
+            continue
+        var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=a.address + places[0][k]),
+                        length=n)
+        out.append(String(StringSlice(unsafe_from_utf8=span)))
     return out^
 
 
-def _i64_word(ref field: ResultArray, k: Int) -> Int:
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))[k])
+@always_inline
+def _frame_of(slot: Int) -> Int:
+    """0 obs, 1 var, 2 raw.var (the data frame slots), -1 another slot."""
+    if slot == SCD_SLOT_OBS:
+        return 0
+    if slot == SCD_SLOT_VAR:
+        return 1
+    if slot == SCD_SLOT_RAW_VAR:
+        return 2
+    return -1
 
 
-def h5ad_elements_add(mut elements: List[H5adElement], keys: List[String], kinds: List[String],
-                      ref arrays: List[ResultArray]) raises:
-    """The elements `keys` / `kinds` names, their arrays BORROWED from `arrays` (read_h5ad's form: module note, THE
-    INPUT; `arrays` must outlive the write). The fields are looked up by name in a dictionary made once."""
-    var at = Dict[String, Int]()
-    for f in range(len(arrays)):  # small-loop(the RESULT's fields, once per call)
-        at[arrays[f].name.copy()] = f
-    if len(keys) != len(kinds):
-        raise Error("ValueError: write_h5ad: " + String(len(keys)) + " keys and " + String(len(kinds)) + " kinds")
-    for e in range(len(keys)):  # driver-loop: over the elements (each its fields found by name)
-        ref key = keys[e]
-        ref kind = kinds[e]
-        var el = H5adElement(key.copy(), kind.copy())
-        if kind == "csr_matrix" or kind == "csc_matrix":
-            var sparse: List[String] = [String("data"), String("indices"), String("indptr")]
-            for k in range(3):  # small-loop(a sparse matrix's arrays)
-                el.names.append(sparse[k].copy())
-                el.parts.append(h5ad_array_of(arrays[_need(at, key + "." + sparse[k])]))
-            ref s = arrays[_need(at, key + ".shape")]
-            if s.count() != 2:
-                raise Error("ValueError: write_h5ad: sparse matrix '" + key + "' has a shape of " + String(s.count())
+def _path_of(slot: Int, key: String) raises -> String:
+    """The .h5ad path of a container element that is not a frame's index (module note, THE INPUT); refused in
+    AnnData's words: a key with a forward slash outside uns (anndata/_io/utils.py _check_has_no_slash_key), an empty
+    key in a mapping slot (anndata/_io/specs/registry.py _check_child_key)."""
+    var word = scd_slot_word(slot)
+    if slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X:
+        if key.byte_length() > 0:
+            raise Error("ValueError: write_h5ad: " + word + " holds an element keyed " + py_str_repr(key) + "; " + word
+                + " is one matrix, key ''")
+        return String("X") if slot == SCD_SLOT_X else String("raw/X")
+    if key.byte_length() == 0:
+        raise Error("ValueError: Empty keys are not allowed in " + word)
+    if slot == SCD_SLOT_UNS:
+        return "uns/" + key  # a path below uns: its parts are nested dicts (an empty part is refused by the tree)
+    if key.find("/") >= 0:
+        raise Error("ValueError: Forward slashes are not allowed in keys in " + word)
+    var head = word.copy()
+    if slot == SCD_SLOT_RAW_VAR:
+        head = String("raw/var")
+    elif slot == SCD_SLOT_RAW_VARM:
+        head = String("raw/varm")
+    return head + "/" + key
+
+
+@always_inline
+def _digits(v: Int) -> Int:
+    var d = 1
+    var x = v
+    while x >= 10:  # small-loop(one number's decimal digits)
+        x //= 10
+        d += 1
+    return d
+
+
+@always_inline
+def _names_bytes(i: Int) -> Int:
+    """The bytes of the NUL-ended decimal names "0" .. str(i - 1), back to back (a closed form per decimal width)."""
+    var total = 0
+    var lo = 0
+    var hi = 10
+    var d = 1
+    while lo < i:  # small-loop(the decimal widths)
+        var top = min(i, hi)
+        total += (top - lo) * (d + 1)
+        lo = hi
+        hi *= 10
+        d += 1
+    return total
+
+
+def _default_index(mut el: H5adElement, n: Int):
+    """AnnData's default names of a frame with no index set: "0" .. str(n - 1) (an AnnData made from X alone names its
+    obs and var so and writes them), as one TEXT block filled in parallel: each task writes its values' digits at
+    their offset (no string per value). Paid only by a container with no index."""
+    var total = _names_bytes(n)
+    var bytes = List[UInt8](length=max(total, 1), fill=UInt8(0))  # zero-filled: every name's NUL is already there
+    var at = Int(bytes.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, total)
+    var per = host_predict_chunk(n, tasks)
+
+    def names(worker: Int) {imm at, imm n, imm per}:
+        var begin = worker * per
+        var end = min(begin + per, n)
+        var p = at + _names_bytes(begin)
+        for i in range(begin, end):
+            var d = _digits(i)
+            var v = i
+            var q = H5U8P(unsafe_from_address=p)
+            for j in range(d - 1, -1, -1):  # small-loop(one name's digits)
+                q[j] = UInt8(48 + v % 10)
+                v //= 10
+            p += d + 1
+
+    if n > 0:
+        host_parallelize(names, tasks)
+    _ = bytes.unsafe_ptr()
+    var dims: List[Int] = [n]
+    var view = H5adArray(H5W_TEXT, dims^, False, Int(bytes.unsafe_ptr()), total, n)
+    el.owned.append(bytes^)  # the block the view names: moved, never reallocated
+    el.parts.append(view^)
+
+
+def _shape_repr(dims: List[Int]) -> String:
+    """Python's repr of a shape tuple: (2, 3, 4)."""
+    var out = String("(")
+    for k in range(len(dims)):  # small-loop(the array's axes)
+        if k > 0:
+            out += ", "
+        out += String(dims[k])
+    if len(dims) == 1:
+        out += ","
+    return out + ")"
+
+
+def h5ad_elements_of(s: ScdState) raises -> List[H5adElement]:
+    """The elements to write of container `s` (module note, THE INPUT), every part BORROWED from it in place (`s` and
+    the arrays it borrows stay unchanged until the write returns: the C library's process lock holds every call on a
+    container). One walk of its elements, in their order: the frames obs, var (always) and raw/var (when raw is set)
+    first, each with its index (or AnnData's default names) and its columns in the container's order; then every
+    other element. A few words per element, never its bytes."""
+    var out = List[H5adElement]()
+    var frame_index = List[Int](length=3, fill=-1)
+    var frame_columns = List[List[String]](length=3, fill=List[String]())
+    var others = List[Int]()
+    var has_raw = s.n_raw >= 0
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per write
+        ref e = s.elements[i]
+        if not e.live:
+            continue
+        if e.slot == SCD_SLOT_RAW_X or e.slot == SCD_SLOT_RAW_VAR or e.slot == SCD_SLOT_RAW_VARM:
+            has_raw = True
+        var f = _frame_of(e.slot)
+        if f >= 0 and e.key.byte_length() == 0:
+            frame_index[f] = i
+            continue
+        if f >= 0:
+            if e.key == "_index":
+                raise Error("ValueError: '_index' is a reserved name for dataframe columns.")
+            frame_columns[f].append(e.key.copy())
+        others.append(i)
+    var frame_keys: List[String] = [String("obs"), String("var"), String("raw/var")]
+    var frame_rows: List[Int] = [s.n_obs, s.n_vars, s.n_raw]
+    for f in range(3):  # small-loop(the three data frame slots)
+        if f == 2 and not has_raw:
+            continue
+        var el = H5adElement(frame_keys[f].copy(), String("dataframe"))
+        el.names.append(String("_index"))
+        if frame_index[f] >= 0:
+            el.parts.append(_buf(s.elements[frame_index[f]].data))
+        else:
+            _default_index(el, max(frame_rows[f], 0))
+        el.columns = frame_columns[f].copy()
+        out.append(el^)
+    for k in range(len(others)):  # driver-loop: over the other elements (a few words each, never their bytes)
+        ref e = s.elements[others[k]]
+        var path = _path_of(e.slot, e.key)
+        var el = H5adElement(path.copy(), scd_kind_word(e.kind))
+        if e.kind == SCD_CSR or e.kind == SCD_CSC:
+            el.names.append(String("data"))
+            el.parts.append(_buf(e.data))
+            el.names.append(String("indices"))
+            el.parts.append(_buf(e.indices))
+            el.names.append(String("indptr"))
+            el.parts.append(_buf(e.indptr))
+            if len(e.shape) != 2:
+                raise Error("ValueError: write_h5ad: sparse matrix '" + path + "' has a shape of " + String(len(e.shape))
                     + " values")
-            el.shape.append(_i64_word(s, 0))
-            el.shape.append(_i64_word(s, 1))
-        elif kind == "categorical":
+            el.shape = e.shape.copy()
+        elif e.kind == SCD_CATEGORICAL:
             el.names.append(String("codes"))
-            el.parts.append(h5ad_array_of(arrays[_need(at, key + ".codes")]))
+            el.parts.append(_buf(e.data))
             el.names.append(String("categories"))
-            el.parts.append(h5ad_array_of(arrays[_need(at, key + ".categories")]))
-            if key + ".ordered" in at:
-                el.ordered = _i64_word(arrays[at[key + ".ordered"]], 0) != 0
-        elif kind == "nullable-integer" or kind == "nullable-boolean" or kind == "nullable-string-array":
+            el.parts.append(_buf(e.categories))
+            el.ordered = e.ordered
+        elif e.kind == SCD_NULLABLE_INTEGER or e.kind == SCD_NULLABLE_BOOLEAN or e.kind == SCD_NULLABLE_STRING:
             el.names.append(String("values"))
-            el.parts.append(h5ad_array_of(arrays[_need(at, key)]))
+            el.parts.append(_buf(e.data))
             el.names.append(String("mask"))
-            el.parts.append(h5ad_array_of(arrays[_need(at, key + ".mask")]))
+            el.parts.append(_buf(e.mask))
             if el.parts[0].count != el.parts[1].count:
-                raise Error("ValueError: write_h5ad: nullable array '" + key + "' has " + String(el.parts[0].count)
+                raise Error("ValueError: write_h5ad: nullable array '" + path + "' has " + String(el.parts[0].count)
                     + " values and a mask of " + String(el.parts[1].count))
-        elif kind == "dataframe":
+        elif e.kind == SCD_DICT:
+            pass
+        elif e.kind == SCD_DATAFRAME:
+            # a data frame stored in uns: its index the data part, its column order the categories part (TEXT); its
+            # columns are the uns elements below its key
+            if not e.data.present:
+                raise Error("ValueError: write_h5ad: the data frame '" + path + "' has no index")
             el.names.append(String("_index"))
-            el.parts.append(h5ad_array_of(arrays[_need(at, key + ".index")]))
-            if key + ".columns" in at:
-                el.columns = _texts(arrays[at[key + ".columns"]])
+            el.parts.append(_buf(e.data))
+            if e.categories.present:
+                el.columns = _part_texts(_buf(e.categories), path)
             for c in range(len(el.columns)):  # small-loop(the frame's column names)
                 if el.columns[c] == "_index":
-                    raise Error("ValueError: write_h5ad: dataframe '" + key + "' has a column named '_index', the "
-                        + "name of its index dataset")
-        elif kind == "dict":
-            pass
-        elif kind == "array" or kind == "string-array" or kind == "numeric-scalar" or kind == "string":
-            el.names.append(String(""))
-            el.parts.append(h5ad_array_of(arrays[_need(at, key)]))
+                    raise Error("ValueError: '_index' is a reserved name for dataframe columns.")
         else:
-            raise Error("NotImplementedError: write_h5ad: element '" + key + "' has AnnData encoding-type '" + kind
-                + "', which Mojolearn's .h5ad writer does not write")
-        elements.append(el^)
-
-
-def _need(at: Dict[String, Int], name: String) raises -> Int:
-    if name not in at:
-        raise Error("KeyError: write_h5ad: no field '" + name + "' for the element it belongs to")
-    return at[name]
+            el.names.append(String(""))
+            el.parts.append(_buf(e.data))
+            var rank = len(el.parts[0].dims)
+            if (e.slot == SCD_SLOT_X or e.slot == SCD_SLOT_LAYERS) and rank > 2:
+                # anndata/_core/storage.py _non_2d_message, through _check_x_and_layers_are_2d_on_write
+                var name = String("X") if e.slot == SCD_SLOT_X else "Layer " + py_str_repr(e.key)
+                raise Error("ValueError: " + name + " must be 2-dimensional, but got an array with shape "
+                    + _shape_repr(el.parts[0].dims) + " (ndim=" + String(rank) + "). Storing higher-dimensional "
+                    + "arrays in `X` or `layers` violates the AnnData specification, and cannot be written to disk.")
+        out.append(el^)
+    return out^
 
 
 # ---- the options
@@ -417,6 +584,9 @@ struct H5adWriter(Movable):
                     names.append(part_names[k].copy())
                     addresses.append(self.dataset(parts[k], List[H5WAttr](), -1))
             elif kind == "nullable-integer" or kind == "nullable-boolean" or kind == "nullable-string-array":
+                if kind == "nullable-string-array":
+                    # write_nullable's `na-value` for pandas' default StringDtype (na_value pd.NA): "NA"
+                    attrs.append(h5w_attr_text(String("na-value"), String("NA")))
                 names.append(String("values"))
                 addresses.append(self.dataset(parts[0], List[H5WAttr](), MEMBER_BOOL if kind == "nullable-boolean"
                                               else -1))
@@ -459,7 +629,7 @@ struct H5adWriter(Movable):
                     + "a dtype code " + String(dtype))
             dtype = MEMBER_BOOL
         if dtype == H5W_TEXT:
-            var places = h5w_text_places(a.address, a.nbytes, a.count, "a string array")
+            var places = _places(a, "a string array")
             var records = h5w_strings(self.file, a.address, places[0], places[1], a.count)
             var d = H5WData(H5W_TEXT, a.dims.copy(), a.scalar, 0, len(records))
             d.own = True
@@ -492,7 +662,7 @@ def _categorize(mut el: H5adElement) raises:
     var n = a.count
     if n < 2:
         return
-    var places = h5w_text_places(a.address, a.nbytes, n, el.key)
+    var places = _places(a, el.key)
     var starts_at = Int(places[0].unsafe_ptr())
     var lengths_at = Int(places[1].unsafe_ptr())
     var base = a.address
@@ -646,6 +816,88 @@ def _index_at(address: Int, dtype: Int, k: Int) -> Int:
     return Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[k])
 
 
+@always_inline
+def _is_index_dtype(dtype: Int) -> Bool:
+    return (dtype == MEMBER_I64 or dtype == MEMBER_U64 or dtype == MEMBER_I32 or dtype == MEMBER_U32
+            or dtype == MEMBER_I16 or dtype == MEMBER_U16 or dtype == MEMBER_I8 or dtype == MEMBER_U8)
+
+
+@fieldwise_init
+struct _DensePlan(Copyable, Movable):
+    """One as_dense fill: the output, the sparse arrays' addresses, indptr's dtype (read once a row), the major and
+    minor extents, the output's columns, the orientation, the stored entries and the refusal word."""
+    var dst: Int
+    var src: Int
+    var ia: Int
+    var pa: Int
+    var pdt: Int
+    var major: Int
+    var minor: Int
+    var cols: Int
+    var csr: Bool
+    var nnz: Int
+    var bad_at: Int
+
+
+def _dense_by_index[D: DType](p: _DensePlan, idt: Int):
+    """The indices' dtype chosen once (a uint64 index read as int64: an index past 2**63 is refused as negative)."""
+    if idt == MEMBER_I64 or idt == MEMBER_U64:
+        _dense_fill[D, DType.int64](p)
+    elif idt == MEMBER_I32:
+        _dense_fill[D, DType.int32](p)
+    elif idt == MEMBER_U32:
+        _dense_fill[D, DType.uint32](p)
+    elif idt == MEMBER_I16:
+        _dense_fill[D, DType.int16](p)
+    elif idt == MEMBER_U16:
+        _dense_fill[D, DType.uint16](p)
+    elif idt == MEMBER_I8:
+        _dense_fill[D, DType.int8](p)
+    else:
+        _dense_fill[D, DType.uint8](p)
+
+
+def _dense_fill[D: DType, I: DType](p: _DensePlan):
+    """THE ONE BODY of as_dense: the rows (CSR) or columns (CSC) in parallel, each owning its own output elements; one
+    add per stored entry (scipy's toarray sums duplicates), its data and index words typed at compile time."""
+    var per_tasks = host_predict_task_count_work(p.major, p.nnz + p.major)
+    var per = host_predict_chunk(p.major, per_tasks)
+    var dst = p.dst
+    var src = p.src
+    var ia = p.ia
+    var pa = p.pa
+    var pdt = p.pdt
+    var major = p.major
+    var minor = p.minor
+    var cols = p.cols
+    var csr = p.csr
+    var nnz = p.nnz
+    var bad_at = p.bad_at
+
+    def fill(worker: Int) {imm per, imm major, imm minor, imm csr, imm cols, imm dst, imm src, imm ia, imm pa,
+                           imm pdt, imm nnz, imm bad_at}:
+        var out_p = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+        var data_p = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=src)
+        var index_p = MutPointer[Scalar[I], MutUntrackedOrigin](unsafe_from_address=ia)
+        var begin = worker * per
+        var end = min(begin + per, major)
+        for r in range(begin, end):
+            var lo = _index_at(pa, pdt, r)  # indptr: two reads a row, not per entry
+            var hi = _index_at(pa, pdt, r + 1)
+            if lo < 0 or hi > nnz or lo > hi:
+                _IntP(unsafe_from_address=bad_at)[0] = r
+                continue
+            for j in range(lo, hi):
+                var c = Int(index_p[j])
+                if c < 0 or c >= minor:
+                    _IntP(unsafe_from_address=bad_at)[0] = r
+                    continue
+                var at = r * cols + c if csr else c * cols + r
+                out_p[at] += data_p[j]
+
+    host_parallelize(fill, per_tasks)
+
+
 def _densify(mut el: H5adElement) raises:
     """A CSR / CSC matrix as the dense array scipy's toarray gives (duplicate entries summed; float32, float64, int32
     and int64 data), the rows (CSR) or columns (CSC) filled in parallel: each owns its own elements of the output.
@@ -664,52 +916,29 @@ def _densify(mut el: H5adElement) raises:
     if indptr.count != major + 1:
         raise Error("ValueError: write_h5ad: '" + el.key + "' has an indptr of " + String(indptr.count)
             + " values for " + String(major) + " " + ("rows" if csr else "columns"))
+    if indices.count != data.count:
+        raise Error("ValueError: write_h5ad: '" + el.key + "' has " + String(data.count) + " stored values and "
+            + String(indices.count) + " indices")
+    var idt = indices.dtype
+    if not _is_index_dtype(idt) or not _is_index_dtype(indptr.dtype):
+        raise Error("TypeError: write_h5ad: as_dense reads integer indices and indptr; '" + el.key + "' holds dtype "
+            + "codes " + String(idt) + " and " + String(indptr.dtype))
     var item = member_dtype_bytes(dtype)
     var dense = List[UInt8](length=max(rows * cols * item, 1), fill=UInt8(0))
-    var dst = Int(dense.unsafe_ptr())
-    var src = data.address
-    var ia = indices.address
-    var idt = indices.dtype
-    var pa = indptr.address
-    var pdt = indptr.dtype
-    var nnz = data.count
     var bad = List[Int](length=1, fill=-1)
-    var bad_at = Int(bad.unsafe_ptr())
-    var minor = cols if csr else rows
-    var tasks = host_predict_task_count_work(major, nnz + major)
-    var per = host_predict_chunk(major, tasks)
-
-    def fill(worker: Int) {imm per, imm major, imm minor, imm csr, imm cols, imm dst, imm src, imm ia, imm idt, imm pa,
-                           imm pdt, imm nnz, imm dtype, imm bad_at}:
-        var begin = worker * per
-        var end = min(begin + per, major)
-        for r in range(begin, end):
-            var lo = _index_at(pa, pdt, r)
-            var hi = _index_at(pa, pdt, r + 1)
-            if lo < 0 or hi > nnz or lo > hi:
-                _IntP(unsafe_from_address=bad_at)[0] = r
-                continue
-            for j in range(lo, hi):
-                var c = _index_at(ia, idt, j)
-                if c < 0 or c >= minor:
-                    _IntP(unsafe_from_address=bad_at)[0] = r
-                    continue
-                var at = r * cols + c if csr else c * cols + r
-                if dtype == MEMBER_F32:
-                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[at] += MutPointer[
-                        Float32, MutUntrackedOrigin](unsafe_from_address=src)[j]
-                elif dtype == MEMBER_F64:
-                    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)[at] += MutPointer[
-                        Float64, MutUntrackedOrigin](unsafe_from_address=src)[j]
-                elif dtype == MEMBER_I32:
-                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)[at] += MutPointer[
-                        Int32, MutUntrackedOrigin](unsafe_from_address=src)[j]
-                else:
-                    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)[at] += MutPointer[
-                        Int64, MutUntrackedOrigin](unsafe_from_address=src)[j]
-
-    host_parallelize(fill, tasks)
+    var plan = _DensePlan(Int(dense.unsafe_ptr()), data.address, indices.address, indptr.address, indptr.dtype, major,
+                          cols if csr else rows, cols, csr, data.count, Int(bad.unsafe_ptr()))
+    # the data and index dtypes chosen ONCE here (compile-time variants of one body): no dtype test per stored entry
+    if dtype == MEMBER_F32:
+        _dense_by_index[DType.float32](plan, idt)
+    elif dtype == MEMBER_F64:
+        _dense_by_index[DType.float64](plan, idt)
+    elif dtype == MEMBER_I32:
+        _dense_by_index[DType.int32](plan, idt)
+    else:
+        _dense_by_index[DType.int64](plan, idt)
     _ = dense.unsafe_ptr()
+    _ = bad.unsafe_ptr()
     if bad[0] >= 0:
         raise Error("ValueError: write_h5ad: '" + el.key + "' has an index outside its shape (" + String(rows) + ", "
             + String(cols) + ") at " + ("row " if csr else "column ") + String(bad[0]))
@@ -749,3 +978,11 @@ def h5ad_write(path: String, var elements: List[H5adElement], options: H5adWrite
     h5w_finish(w.file, root)
     h5w_write(path, w.file)
     _ = len(w.elements)  # the elements' own buffers (a conversion's, a dense X) named past the write
+
+
+def h5ad_write_state(path: String, s: ScdState, options: H5adWriteOptions) raises:
+    """write_h5ad of the container `s` (module note, THE INPUT): its elements lent in place (`h5ad_elements_of`),
+    written by `h5ad_write`. The one body every caller reaches: the C entry (formats/h5ad_entry.mojo) and the native
+    check."""
+    h5ad_write(path, h5ad_elements_of(s), options)
+    _ = len(s.elements)  # the container whose parts the file was written from, named past the write
