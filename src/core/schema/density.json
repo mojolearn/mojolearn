@@ -101,7 +101,7 @@
           "truncate": true,
           "default": 40,
           "text_read": "int",
-          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "ValueError: The 'leaf_size' parameter of KernelDensity must be an int in the range [1, inf). Got None instead."],
           "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'leaf_size' parameter of KernelDensity must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit",
           "value": "int",

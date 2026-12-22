@@ -37,7 +37,7 @@
           "kind_texts": ["", "", "", "", ""],
           "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv, settled from scikit-learn 1.9.1 kernel_ridge.py:167-172 `_get_kernel`: a named kernel is called with gamma, degree and coef0 only and kernel_params is read for a callable kernel alone, which is refused): accepted, as scikit-learn accepts it, and changes nothing; was refused when set (lane w520-s1)",
           "stage": "fit_xy", "value": "dict|None",
-          "doc": "Keyword arguments of a callable kernel. A named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn, kernel_params does not change the result."
+          "doc": "Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result."
         },
         {
           "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0}, "int_code": true,
