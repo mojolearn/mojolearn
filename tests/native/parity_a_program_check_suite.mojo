@@ -447,13 +447,14 @@ def _compile(mut m: Member, keys: List[String], values: List[SchemaValue]) raise
     _layer(m, 108, keys, values)
 
 
-def _from_checkpoint(path: String) raises -> Sequential:
-    return Sequential.from_checkpoint(one_key(String("path")), one_value(named_text(path)))
+def _load_file(path: String) raises -> Sequential:
+    # (lane w685: Sequential.load, the one loader; from_checkpoint, its second name, removed)
+    return Sequential.load(one_key(String("path")), one_value(named_text(path)))
 
 
 def _checkpoint_refusal(path: String) -> String:
     try:
-        var m = _from_checkpoint(path)
+        var m = _load_file(path)
         _ = m.member.family()
     except problem:
         return String(problem)
@@ -482,7 +483,7 @@ def _sequential_checkpoints() raises:
         var seq = Sequential(wrapped=m^)
         seq.fit(x, y, 120, 5, epochs=Optional[Int](1), seed=Optional[Int](0), batch_size=Optional[Int](32))
         var good = directory + "/good.ckpt"
-        _ = seq.save_checkpoint(path=Optional[String](good))
+        _ = seq.save(path=Optional[String](good))  # (lane w685: was save_checkpoint; optimizer=True, its default)
         var raw = read_bytes(good)
         var flipped = raw.copy()
         flipped[len(flipped) // 2] ^= 0x01
@@ -492,7 +493,7 @@ def _sequential_checkpoints() raises:
         short.resize(len(raw) - 5, UInt8(0))
         write_bytes(directory + "/short.ckpt", short)
         _refused_with(_checkpoint_refusal(directory + "/short.ckpt"), "CKPT_REFUSE", "a truncated checkpoint")
-        var other = _from_checkpoint(good)
+        var other = _load_file(good)
         var ok: List[String] = ["loss", "optimizer", "lr"]
         var ov = List[SchemaValue]()
         ov.append(named_text("mse"))

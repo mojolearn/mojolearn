@@ -29,13 +29,13 @@ NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
                       'replica', 1 'model_pool', 2 'offload'); the tails after word 14, in that order, in the core's
                       packing (core/cluster_member_words.mojo: the float32 parameters two a word, the schedule's
                       canonical JSON bytes eight a word), then the device indices, one word each
-                      THE RESTORES (the named constructors from_checkpoint / from_checkpoint_binary /
-                      from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the form (1 JSON path, 2 binary
+                      THE RESTORES (the named constructors load (lane w685: was from_checkpoint) /
+                      from_checkpoint_binary / from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the form (1 JSON path, 2 binary
                       path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
                       source after word 14 (eight bytes a word), then the device indices
   kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's word
                       count, [4] the parameter count; the two tails after word 4 (the parameters two a word);
-                      from_checkpoint(path): [3] -1, [4] the path's byte count, the path after word 4
+                      for_inference_from_checkpoint(path): [3] -1, [4] the path's byte count, the path after word 4
   kind 2 (config):    [1 .. 9] batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size,
                       [10] chunked_lm_head_v2 (0 / 1)
 
@@ -63,7 +63,7 @@ lengths form at [2] / [3] / [4 ..].
   10     TRANSFORM  0     run_metadata()               metadata (JSON text)
   11     PREDICT    0     load_state_dict(state)       (admit, C59: `state` the metadata text; the array block
                                                        parameters, m, v, flags)
-  12     PREDICT    0     export_checkpoint(path) / save_checkpoint(path)   (admit; C58 path)
+  12     PREDICT    0     save(path)   (admit; C58 path; lane w685: was export_checkpoint and save_checkpoint)
   13     PREDICT    0     export_checkpoint_binary(path)   sha256 (admit; a U8 RESULT field, C55 "text": "utf8")
   14     PREDICT    0     load_parameters(named arrays)    (lane lm2b, admit: Python's dict of named tensors for a
                                                        state made with parameters=None; NEW word 9 = -1)
@@ -692,7 +692,7 @@ def _source(w: _F64P, count: Int, first: Int, n_bytes: Int) raises -> String:
 
 
 def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
-    """The named constructors of the trainer (grammar C56; NEW word 8 = -1): word 9 the form (1 from_checkpoint(path),
+    """The named constructors of the trainer (grammar C56; NEW word 8 = -1): word 9 the form (1 load(path),
     2 from_checkpoint_binary(path), 3 from_checkpoint_bytes(encoded)), word 10 the source's byte count, the source
     after word 10. The file is read and admitted whole before anything is allocated (the door's `byte_lm_checkpoint`
     restore)."""
@@ -2172,7 +2172,7 @@ def _require_given(state: Int) raises:
 # ================================================================ a model made by for_inference (was LanguageModelInference)
 
 comptime _NO_OPTIMIZER = (" needs a trainer: this LanguageModelTrainer was made by for_inference and holds no "
-    + "optimizer state (make it with LanguageModelTrainer(...) or from_checkpoint to train)")
+    + "optimizer state (make it with LanguageModelTrainer(...) or LanguageModelTrainer.load to train)")
 
 
 def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
@@ -2744,7 +2744,7 @@ def _trainer_from_data(var data: ByteCoreData, route: DeviceRoute, resident: Int
 
 
 def byte_lm_trainer_from_checkpoint(path: String, binary: Bool, resident: Int, route: DeviceRoute) raises -> Int:
-    """`from_checkpoint(path, resident=, device=)` (JSON) and `from_checkpoint_binary(path, ...)`: the file read and
+    """`load(path, resident=, device=)` (JSON) and `from_checkpoint_binary(path, ...)`: the file read and
     admitted whole before anything is allocated, then a new trainer state word on `route`'s library."""
     var data = byte_binary_checkpoint_read_path(path, GLOBAL_NUMERIC_MODE) if binary else byte_json_checkpoint_read_path(
         path, GLOBAL_NUMERIC_MODE)
@@ -2752,7 +2752,7 @@ def byte_lm_trainer_from_checkpoint(path: String, binary: Bool, resident: Int, r
 
 
 def byte_lm_trainer_from_checkpoint_bytes(bytes: Int, length: Int, resident: Int, route: DeviceRoute) raises -> Int:
-    """`from_checkpoint_bytes(encoded, resident=, device=)`: the same checks as from_checkpoint without a file (also
+    """`from_checkpoint_bytes(encoded, resident=, device=)`: the same checks as load without a file (also
     `mojolearn_model_load` of a JSON checkpoint: `byte_lm_model_load`)."""
     var data = byte_json_checkpoint_read(bytes, length, GLOBAL_NUMERIC_MODE)
     return _trainer_from_data(data^, route, resident)
@@ -2765,8 +2765,8 @@ def _snapshot_addresses(mut c: LmTrainerCell) raises -> List[Int]:
 
 
 def byte_lm_model_save(state: Int) raises -> List[UInt8]:
-    """The JSON checkpoint's BYTES of a trainer (`export_checkpoint`'s file, format "mojolearn.small-byte-lm-json-
-    checkpoint.v1"): `mojolearn_model_save` and the data form of save_checkpoint."""
+    """The JSON checkpoint's BYTES of a trainer (`save`'s file, format "mojolearn.small-byte-lm-json-
+    checkpoint.v1"): `mojolearn_model_save` and the data form of save."""
     var c = _trainer(state)
     _require_given(state)
     if c[].parallel != 0:
@@ -2777,7 +2777,8 @@ def byte_lm_model_save(state: Int) raises -> List[UInt8]:
 
 
 def byte_lm_trainer_export_checkpoint(state: Int, path: String) raises:
-    """`export_checkpoint(path)` / `save_checkpoint(path)`: the JSON checkpoint written atomically."""
+    """`save(path)` (lane w685: one name; export_checkpoint and save_checkpoint removed): the JSON checkpoint written
+    atomically."""
     var encoded = byte_lm_model_save(state)
     byte_json_checkpoint_write_path(path, encoded)
 

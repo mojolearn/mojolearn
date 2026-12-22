@@ -9,14 +9,15 @@ typed wrappers or by query (`call_named`, parity_a_public.mojo `admit_flags` / `
 safetensors files are written by the check into a scratch directory it removes. Expected values are the old tests'
 literals or equalities of two routes.
 
-    0  oR36 at a shape whose JSON envelope exceeds 2 MiB: export_checkpoint is refused naming 2 MiB; the binary file's
-       SHA-256 is the one returned, its size is in (payload, payload + 1 MiB]; a restore has the same arrays and
-       metadata
+    0  oR36 at a shape whose JSON envelope exceeds 2 MiB: save (lane w685: was export_checkpoint) is refused naming
+       2 MiB; the binary file's SHA-256 is the one returned, its size is in (payload, payload + 1 MiB]; a restore
+       has the same arrays and metadata
     1  oR37 after one train_step: completed_steps 1, m and v not all zero; the binary file carries m, v, flags and
        completed_steps = next_batch_index = 1
     2  oR38 eight hostile float words survive the file bit for bit
     3  oR39 two saves of one state are the same file (and the same SHA-256)
-    4  oR42 from_checkpoint(device='metal') is refused in the device words; a plain restore's device is None
+    4  oR42 load(device='metal') (lane w685: was from_checkpoint) is refused in the device words; a plain restore's
+       device is None
     5  oR46 a device='cpu' trainer's binary checkpoint restores with device='cpu' at step 1, and the next step is 2
        (device='cpu' is served on every column: decided item 8)
     6  oR47 LanguageModelTrainer.for_inference (was LanguageModelInference) owns its parameters (its SHA-256
@@ -213,7 +214,7 @@ def _round_trip_large(d: String) raises:
                                                            _no_v()))
     var problem = String("")
     try:
-        _ = t.export_checkpoint(path=Optional[String](d + "/refused.json"))
+        _ = t.save(path=Optional[String](d + "/refused.json"))
     except error:
         problem = String(error)
     expect_words(problem, "2 MiB", "a JSON checkpoint above 2 MiB")
@@ -276,19 +277,19 @@ def _two_saves(d: String) raises:
 def _restore_device(d: String) raises:
     var t = _small(_default_params(23), _no_k(), _no_v())
     var path = d + "/state.json"
-    _ = t.export_checkpoint(path=Optional[String](path))
+    _ = t.save(path=Optional[String](path))
     var problem = String("")
     try:
         var k: List[String] = ["path", "device"]
         var v = List[SchemaValue]()
         v.append(named_text(path))
         v.append(named_text("metal"))
-        var back = LanguageModelTrainer.from_checkpoint(k^, v^)
+        var back = LanguageModelTrainer.load(k^, v^)
         _ = back.member.family()
     except error:
         problem = String(error)
     expect_words(problem, "device must be 'gpu', 'cpu' or None", "a restore on device='metal'")
-    var plain = LanguageModelTrainer.from_checkpoint(one_key(String("path")), one_value(named_text(path)))
+    var plain = LanguageModelTrainer.load(one_key(String("path")), one_value(named_text(path)))
     require(plain.member.get_param(String("device")).kind == named_none().kind, "a plain restore's device is not None")
 
 
@@ -485,12 +486,12 @@ def _sessions(d: String) raises:
         require(len(_query(t.member, MEMBER_OP_TRANSFORM, 4, head, 1, 4, _no_k(), _no_v()).f64(String("logits"))) == 128,
                 "logits are not (1, 4, 32)")
         var path = d + "/cpu" + String(resident) + ".json"
-        _ = t.export_checkpoint(path=Optional[String](path))
+        _ = t.save(path=Optional[String](path))
         var k: List[String] = ["path", "resident"]
         var v = List[SchemaValue]()
         v.append(named_text(path))
         v.append(named_bool(resident == 1))
-        var back = LanguageModelTrainer.from_checkpoint(k^, v^)
+        var back = LanguageModelTrainer.load(k^, v^)
         require(same_bytes(_bytes_of(back.state_dict(), String("parameters")), _bytes_of(state, String("parameters"))),
                 "a JSON restore lost the parameters")
 
