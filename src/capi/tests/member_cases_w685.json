@@ -1,5 +1,5 @@
 {
- "source": "lane w685 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6, docs/plans/OPEN_WORK_0.9.2.md B.1 S6 a): ONE save / load pair on Sequential. save(path, *, optimizer=True) is the one writer (sequence/sequential_member.mojo `_save_path`, query 119: the MLCKPT01 file and its .verify.json); optimizer=True holds the whole training state, optimizer=False the inference model (what export wrote); Sequential.load(path) the one loader (what from_checkpoint was too). The judged answers are the model's own, compared bit for bit (same_as), never a pinned number: a resumed fit of a loaded model must give the uninterrupted fit's predictions, the inference file the saved model's predictions. The removed names are refused in words naming the new spelling (core/member_schema_run.mojo `schema_removed_name`).",
+ "source": "lane w685 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6, docs/plans/OPEN_WORK_0.9.2.md B.1 S6 a and b; the last case is b, upsample3d folded into upsample): ONE save / load pair on Sequential. save(path, *, optimizer=True) is the one writer (sequence/sequential_member.mojo `_save_path`, query 119: the MLCKPT01 file and its .verify.json); optimizer=True holds the whole training state, optimizer=False the inference model (what export wrote); Sequential.load(path) the one loader (what from_checkpoint was too). The judged answers are the model's own, compared bit for bit (same_as), never a pinned number: a resumed fit of a loaded model must give the uninterrupted fit's predictions, the inference file the saved model's predictions. The removed names are refused in words naming the new spelling (core/member_schema_run.mojo `schema_removed_name`).",
  "cases": [
   {"name": "w685_sequential_save_load_resume",
    "fixture": "Sequential(): linear(4), tanh, linear(1), configure(nn.MSELoss(), optim.Adam(lr=0.05)) on 8 rows of 2 features (batch_size 4, shuffle False, seed 0). The uninterrupted model $c fits 3 epochs. The model under test fits 2 epochs, save(path) (optimizer=True, the default: parameters, Adam's two moments, the step and the loss history), Sequential.load(path) as $b, then $b.fit(epochs=1, resume=True): its predictions equal $c's bit for bit (the resumed step is the step the uninterrupted fit took: a load that drops a moment, the step count or a weight differs). The saved model's own predictions equal $b's before the resume (the file holds the model).",
@@ -77,6 +77,25 @@
       "refusal": {"contains": "'export': it was removed; use save(path, optimizer=False)"}},
      {"method": "save", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/w685_kind.ckpt"}, {"key": "optimizer", "kind": "str", "text": "yes"}],
       "refusal": {"text": "TypeError: Sequential.save: optimizer must be a bool, not str"}}
+   ]},
+  {"name": "w685_upsample_three_axes",
+   "fixture": "Lane w685 (S6 b: upsample3d folded into upsample, PyTorch's one nn.Upsample). Sequential(input_shape=(1, 2, 2, 2)): upsample(scale_factor=(2, 2, 2)) (a triple states three axes) appends the 3-D record the removed upsample3d(scale_factor=2) built; the same model through upsample(scale_factor=2) (a number states none: the input's four axes when added) and through upsample(scale_factor=2, dims=3) has the same layers word for word; a model with no input_shape takes upsample(scale_factor=2, dims=3) after a reshape to a volume (dims states the axes the input does not show when added); upsample3d is refused naming upsample; unequal factors and a mode of another rank are refused.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [1, 2, 2, 2]}],
+   "calls": [
+     {"method": "upsample", "values": [{"key": "scale_factor", "kind": "integers", "integers": [2, 2, 2]}]},
+     {"method": "layers", "as": "$la"},
+     {"make": {"estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [1, 2, 2, 2]}]}, "as": "$b"},
+     {"method": "upsample", "on": "$b", "values": [{"key": "scale_factor", "kind": "int", "integer": 2}]},
+     {"method": "layers", "on": "$b", "expect": [{"of": "*", "same_as": "$la.*"}]},
+     {"make": {"estimator": "Sequential", "construct": []}, "as": "$c"},
+     {"method": "reshape", "on": "$c", "values": [{"key": "shape", "kind": "integers", "integers": [1, 2, 2, 2]}]},
+     {"method": "upsample", "on": "$c", "values": [{"key": "scale_factor", "kind": "int", "integer": 2}, {"key": "dims", "kind": "int", "integer": 3}]},
+     {"method": "upsample3d", "values": [{"key": "scale_factor", "kind": "int", "integer": 2}],
+      "refusal": {"contains": "'upsample3d': it was removed; use upsample("}},
+     {"method": "upsample", "values": [{"key": "scale_factor", "kind": "integers", "integers": [2, 2, 3]}],
+      "refusal": {"contains": "scale_factor must be one positive number"}},
+     {"method": "upsample", "values": [{"key": "size", "kind": "integers", "integers": [4, 4, 4]}, {"key": "mode", "kind": "str", "text": "bilinear"}],
+      "refusal": {"contains": "state different numbers of spatial axes"}}
    ]}
  ]
 }
