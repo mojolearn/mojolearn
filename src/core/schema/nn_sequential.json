@@ -20,6 +20,7 @@
       "doc": "A feed-forward model, as PyTorch's nn.Sequential: give its layers in order (`Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))`, the layers of `mojolearn.nn`), or append them with the layer methods (`Sequential().linear(128).relu().linear(10)`); both build the same model. Choose the loss and optimizer with compile, then fit. The model owns its parameters: a layer object declares a layer and holds no weights of its own.",
       "signature": ["layers", "*", "numeric_mode", "input_shape", "device"],
       "python_star": "layers",
+      "python_sequence_of": "layers",
       "words": 2,
       "fixed": {"0": 0},
       "params": [

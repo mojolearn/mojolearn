@@ -563,7 +563,11 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
                   "modules", "python_def", "construct_input",
                   # lane w28-compose (manifest only): a named constructor's first parameter Python takes as *args
+                  # (lane w640: or a class's first estimator-list parameter: Sequential(*layers))
                   "python_star",
+                  # lane w640 (S4; manifest only): Python's len(obj) and obj[i] over this list-valued property's
+                  # answer (Sequential.layers: PyTorch's len(model), model[i])
+                  "python_sequence_of",
                   # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
                   # called as scorer(est, X, y) (scorer.json)
                   "python_call_function",
@@ -872,8 +876,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
                "python_star",
                # lane api-fix (via core10, its FOR orchestrator 1; manifest only): Python's positional layer arguments
-               # (nn_sequential.json: Sequential.add('linear', 16))
+               # (nn_sequential.json: Sequential.append('linear', 16))
                "python_layer_args",
+               # lane w640 (S4, PyTorch construction option D): the layer classes a Sequential layer method declares
+               # (`declaration_estimators` makes each one a NN_LAYER spec class from the method's own row)
+               "declaration",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
@@ -2784,14 +2791,19 @@ def check_estimator(e, file_doc):
     if "python_def" in e and (not isinstance(e["python_def"], str)
                               or not re.match(r"^[a-z_][a-z0-9_]*$", e["python_def"])):
         problem(where, "python_def is the module-level def that makes this estimator (make_scorer)")
-    if "python_star" in e and (not e.get("constructs") or not isinstance(e["python_star"], str)
+    if "python_star" in e and (not isinstance(e["python_star"], str)
                                or not e.get("signature") or e["signature"][0] != e["python_star"]
                                or e["python_star"] not in [q.get("name") for q in e.get("params", [])
-                                                           if isinstance(q, dict)]):
+                                                           if isinstance(q, dict)]
+                               or (not e.get("constructs") and "estimator_list" not in str(next(
+                                   (q.get("value") for q in e.get("params", [])
+                                    if isinstance(q, dict) and q.get("name") == e["python_star"]), "")))):
         # lane w28-compose (manifest only): a named constructor (C56) whose first parameter Python takes as *args
-        # (make_pipeline(*steps), make_union(*transformers), make_column_transformer(*transformers))
-        problem(where, "python_star names the first parameter of a named constructor (\"constructs\") that Python takes "
-                       "as *args")
+        # (make_pipeline(*steps), make_union(*transformers), make_column_transformer(*transformers)); lane w640 (S4):
+        # or a class whose first parameter is an estimator list Python takes as *args (Sequential(*layers), PyTorch's
+        # nn.Sequential(*modules))
+        problem(where, "python_star names the first parameter of a named constructor (\"constructs\"), or a class's "
+                       "first estimator-list parameter, that Python takes as *args")
     if "construct_input" in e:
         # (p1c W-7, lane wire-gen: the constructor's data parameter's NAME: WaveletPacket's "data", BatchFeed's
         # "batches"; given to fit as its X or, when fit declares "arrays" (C54), as its array block)
@@ -4332,6 +4344,136 @@ def expand_copies(doc, path):
                 p["default"] = copy.deepcopy(pd[p["name"]])
 
 
+#: lane w640 (S4, docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md part 4, option D): THE LAYER DECLARATIONS. A Sequential
+#: layer method row's "declaration" list names the PyTorch-style classes that declare that layer for Sequential(*layers)
+#: and Sequential.append: [{"class": Name, "size": an explicit input size's name (optional), "size_required": bool,
+#: "inplace": bool, "doc": text}]. ONE ROW PER LAYER: each class is made here from the method's own row (its params
+#: with the same names, defaults and order, at construction), so the builder method and the class cannot drift; the
+#: core admits a declaration through the method's own body (autograd/sequential_admit.mojo `sequential_decl_hook`).
+DECLARATION_FILE = "nn_sequential.json"
+DECLARATION_FAMILY = "NN_LAYER"
+DECLARATION_KEYS = {"class", "size", "size_required", "inplace", "doc"}
+#: the explicit size names and their codes (autograd/sequential_admit.mojo SEQ_DECL_SIZE_*)
+DECLARATION_SIZES = {"in_features": 1, "in_channels": 2, "num_features": 3, "input_size": 4, "normalized_shape": 5}
+#: the kinds (autograd/sequential_admit.mojo SEQ_DECL_FIRST .. SEQ_DECL_LAST) and the fixed words the hook reads
+DECLARATION_KIND_FIRST, DECLARATION_KIND_LAST = 128, 1023
+DECLARATION_WORDS = 26  # SEQ_SPEC_WORDS
+DECLARATION_W_QUERY, DECLARATION_W_FIRST, DECLARATION_W_LAST, DECLARATION_W_SIZE = 15, 16, 17, 18
+DECLARATION_HOOK = "autograd/sequential_admit.mojo sequential_decl_hook"
+#: the core's list of the layer methods by query, which a declaration names its method by (checked against the rows)
+DECLARATION_NAMES_FILE = SRC / "autograd" / "sequential_admit.mojo"
+
+
+def _declaration_param(p, stage_doc=None):
+    """One declaration parameter from a method parameter: the same name, default, value and doc, read at
+    construction; read by the declaration's hook as a value (`ignored`), never packed on its own."""
+    q = copy.deepcopy(p)
+    q["stage"] = "construct"
+    q["type"] = "ignored"
+    for k in ("hook", "hook_default"):
+        q.pop(k, None)
+    if stage_doc:
+        q["doc"] = stage_doc
+    return q
+
+
+def declaration_estimators(families):
+    """The layer declaration classes (module note above DECLARATION_FILE) from the Sequential method rows, as schema
+    estimators of family NN_LAYER, in the rows' order; their problems collected. Kinds are given in that order from
+    DECLARATION_KIND_FIRST (one per class: a class keeps its kind while the rows before it keep theirs)."""
+    path = SCHEMA_DIR / DECLARATION_FILE
+    doc = parse_json(path) if path.exists() else None
+    out = []
+    if not isinstance(doc, dict) or DECLARATION_FAMILY not in families:
+        return out
+    seq = next((e for e in doc.get("estimators", []) if isinstance(e, dict) and e.get("name") == "Sequential"), None)
+    if seq is None:
+        return out
+    kind = DECLARATION_KIND_FIRST
+    seen = set()
+    for m in seq.get("methods", []):
+        if not isinstance(m, dict) or "declaration" not in m:
+            continue
+        where = "%s Sequential.%s declaration" % (DECLARATION_FILE, m.get("name"))
+        decls = m["declaration"]
+        if not isinstance(decls, list) or not decls or not isinstance(m.get("query"), int):
+            problem(where, "declaration is a non-empty list of classes on a layer method with a query")
+            continue
+        mparams = [p for p in m.get("params", []) if isinstance(p, dict)]
+        for d in decls:
+            if not isinstance(d, dict) or set(d) - DECLARATION_KEYS or not isinstance(d.get("class"), str) \
+                    or not re.match(r"^[A-Z][A-Za-z0-9]*$", d["class"]) or d["class"] in seen:
+                problem(where, "each declaration is {class: a new CamelCase name, size, size_required, inplace, doc}")
+                continue
+            seen.add(d["class"])
+            size = d.get("size")
+            if size is not None and size not in DECLARATION_SIZES:
+                problem(where, "size names one of %s" % ", ".join(sorted(DECLARATION_SIZES)))
+                continue
+            if kind > DECLARATION_KIND_LAST:
+                problem(where, "more declarations than the kinds %d .. %d" % (DECLARATION_KIND_FIRST,
+                                                                             DECLARATION_KIND_LAST))
+                continue
+            params = []
+            if size is not None:
+                params.append({"name": size, "type": "ignored", "required": bool(d.get("size_required")),
+                               "default": None, "kind_texts": [""] * 8, "stage": "construct",
+                               "value": "int|float|bool|str|None|tuple|list",
+                               "doc": "The input size, checked against what the previous layer gives (the layer method "
+                                      "and the Lazy class take it from the input)."})
+            params += [_declaration_param(p) for p in mparams]
+            if d.get("inplace"):
+                params.append({"name": "inplace", "type": "ignored", "default": False, "kind_texts": [""] * 8,
+                               "stage": "construct", "value": "int|float|bool|str|None|tuple|list",
+                               "doc": "Accepted as PyTorch's; the answer is the same either way (the model computes "
+                                      "out of place)."})
+            if params:
+                # the first parameter carries the hook, which reads every final value (the method's in its order)
+                params[0]["type"] = "hook"
+                params[0]["hook"] = DECLARATION_HOOK
+                params[0]["hook_default"] = True
+            signature = [p["name"] for p in params]
+            out.append({
+                "name": d["class"], "kind": kind, "role": "spec",
+                "doc": d.get("doc") or ("The %s layer, as PyTorch's nn.%s, for Sequential." % (m["name"], d["class"])),
+                "modules": ["nn"],
+                "conformance_verify": {"none": "A layer declaration is read only by Sequential (Sequential(*layers) and "
+                                               "append); the verify tests identity.sequential-forms.* build models "
+                                               "from declarations."},
+                "signature": signature, "words": DECLARATION_WORDS,
+                "fixed": {"0": kind, str(DECLARATION_W_QUERY): m["query"],
+                          str(DECLARATION_W_FIRST): 1 if size is not None else 0,
+                          str(DECLARATION_W_LAST): 1 if d.get("inplace") else 0,
+                          str(DECLARATION_W_SIZE): DECLARATION_SIZES.get(size, 0)},
+                "params": params, "methods": [], "attributes": [],
+                "_file": DECLARATION_FILE, "_family": families[DECLARATION_FAMILY],
+                "_family_name": DECLARATION_FAMILY, "_devices": list(doc.get("devices", [])),
+                "_modes": list(doc.get("modes", [])), "_file_doc": {"devices": doc.get("devices", [])},
+                "_declares": m["name"]})
+            kind += 1
+    declaration_names_problems(seq)
+    return out
+
+
+def declaration_names_problems(seq):
+    """The core's SEQ_LAYER_METHOD_NAMES (autograd/sequential_admit.mojo) names every layer method at its query, as the
+    Sequential rows number them (a declaration names its method by query; the two must not drift)."""
+    if not DECLARATION_NAMES_FILE.exists():
+        return
+    text = DECLARATION_NAMES_FILE.read_text()
+    block = re.search(r"comptime SEQ_LAYER_METHOD_NAMES = \((.*?)\n\)", text, re.S)
+    if block is None:
+        problem(str(DECLARATION_NAMES_FILE.name), "SEQ_LAYER_METHOD_NAMES is a parenthesized string of names")
+        return
+    names = " ".join(re.findall(r'"([^"]*)"', block.group(1))).split()
+    by_query = {m["query"]: m["name"] for m in seq.get("methods", [])
+                if isinstance(m, dict) and isinstance(m.get("query"), int)}
+    for q, n in enumerate(names):
+        if by_query.get(q) != n:
+            problem(str(DECLARATION_NAMES_FILE.name), "SEQ_LAYER_METHOD_NAMES[%d] is %r, the Sequential row of query %d "
+                                                      "is %r" % (q, n, q, by_query.get(q)))
+
+
 def load():
     """Every file and estimator, every rule-zero problem collected; raises SchemaError listing them all."""
     estimators, _functions, _constants, digest = load_all()
@@ -4426,6 +4568,8 @@ def load_all():
             e["_modes"] = list(doc.get("modes", []))
             e["_file_doc"] = {"devices": doc.get("devices", [])}
             estimators.append(e)
+    # lane w640 (S4): the layer declaration classes made from the Sequential method rows (`declaration_estimators`)
+    estimators += declaration_estimators(families)
     estimators = resolve_aliases(estimators)
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
@@ -8504,7 +8648,9 @@ def manifest_estimators(estimators, internal=False):
         entry["model_format"] = tag
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_star"):
+        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_star",
+                    # lane w640 (S4): Python's len() / [i] over a list property (Sequential.layers)
+                    "python_sequence_of"):
             if key in e:
                 entry[key] = e[key]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static

@@ -2284,7 +2284,18 @@ def _class_body(e):
     signature = constructor_signature(params, kwargs)
     if construct:
         signature = signature.replace("self", "self, %s" % construct, 1)
-    out.append("    def __init__(%s):" % signature)
+    # lane w640 (S4): the manifest's class-level "python_star": the first parameter taken as *args (Sequential(*layers),
+    # PyTorch's nn.Sequential(*modules)); sent to the core as one list (None when no argument is given), and the
+    # parameters after it are keyword-only
+    star = e.get("python_star") if isinstance(e.get("python_star"), str) and not e.get("constructs") else None
+    if star is not None and params and params[0]["name"] == star:
+        # (every parameter after *args is keyword-only in Python: no bare `*` follows it)
+        rest = [p["name"] if p.get("required") else "%s=%s" % (p["name"], default_literal(p)) for p in params[1:]]
+        signature = ", ".join(["self", "*" + star] + rest + (["**kwargs"] if kwargs else []))
+        out.append("    def __init__(%s):" % signature)
+        out.append("        %s = list(%s) or None" % (star, star))
+    else:
+        out.append("    def __init__(%s):" % signature)
     # lane integ2 (lm2b GEN 3, the one "delivered_by"): a value whose DICT form is that method's named array block
     # (LanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
     # method once (a refusal of the second call frees the state, `_construct_with`)
@@ -2329,6 +2340,16 @@ def _class_body(e):
         block, x_arg, trees))
     if held:
         out.append("        self.__dict__['_held'] = _held")
+    # lane w640 (S4; the manifest's "python_sequence_of": a list-valued property): PyTorch's len(model) and model[i]
+    # over that property's answer, the core's (Sequential.layers); nothing counted or built here
+    seq_of = e.get("python_sequence_of")
+    if isinstance(seq_of, str):
+        out += ["", "    def __len__(self):",
+                '        """The number of the model\'s layer records (`len(self.%s)`)."""' % seq_of,
+                "        return len(self.%s)" % seq_of, "",
+                "    def __getitem__(self, index):",
+                '        """The layer record at `index` (a slice gives a list), as `self.%s[index]`."""' % seq_of,
+                "        return self.%s[index]" % seq_of]
     for c in e.get("named_ctors", ()):
         out.append("")
         out += named_ctor_lines(c, e["name"], "    ", classmethod_=True)
