@@ -20,7 +20,9 @@ gen_adapters.py as a note, and failed by the run's verdict: below), never left o
 A normalized case:
   estimator: {"case", "kind": "estimator", "family", "estimator" (the class), "values": [(param, kind, value)] (kind
     int / float / str / bool; the entry's construct values, in its order), "fit" (bool), "x": (rows, cols, [values])
-    (float32, row-major, every value exact in float32), "y": None | ("labels", [ints]) (int32, handed AS GIVEN) |
+    (float32, row-major, every value exact in float32), "x_steps": 0 for a matrix X, else t > 0: X is of RANK 3, rows
+    x t x (cols / t), the same row-major values (lane w620c: CSP's epochs; every runner hands it as its language's
+    rank-3 array or descriptor, the C runner with MOJOLEARN_X_STEPS(t)), "y": None | ("labels", [ints]) (int32, handed AS GIVEN) |
     ("targets", [floats]) (float32, 1-D), "method": name or None, "method_dtype", "method_rank" (1 or 2: the answer's
     declared shape "[n]" or "[n,k]"), "parts": the parts printed, in order ("state" when fitted, then the method)}
   function: {"case", "kind": "function", "path", "module", "name", "values": [(key, kind, value)], "arrays": [(key,
@@ -177,6 +179,13 @@ def _rank_of(shape):
     return inner.count(",") + 1 if inner.count(",") <= 1 else None
 
 
+def _commas_of(shape):
+    """The comma count of a declared X shape ("[n,f]" 1, "[n,t,f]" 2), None when it is not a plain bracketed shape."""
+    if not isinstance(shape, str) or not shape.startswith("[") or not shape.endswith("]") or "..." in shape:
+        return None
+    return shape.count(",")
+
+
 def _estimator_case(name, target, method, plans):
     conf = plans.get("conformance") or {}
     # (audit w620a) `Class@lane`: the class made and called as the named verify lane of the case file makes it (its V
@@ -201,6 +210,7 @@ def _estimator_case(name, target, method, plans):
                 return None, "its entry has %s (references or method calls before the fit)" % key
         if v.get("before_fit") or v.get("gpu_only"):
             return None, "its entry fits in two stages or on a GPU only"
+        fit_form = v.get("fit_form") or "xy"
         fit = bool(v.get("fit_method"))
         if fit and v.get("fit_method") != "fit":
             return None, "its entry fits with %s, not fit" % v.get("fit_method")
@@ -213,7 +223,8 @@ def _estimator_case(name, target, method, plans):
             method = call.get("method")
         construct, fixture = v.get("construct") or [], v.get("fixture") or entry.get("fixture")
     else:
-        if not entry.get("digest") or entry.get("fit_form") != "xy" or entry.get("gpu_only"):
+        fit_form = entry.get("fit_form")
+        if not entry.get("digest") or fit_form not in ("xy", "epochs") or entry.get("gpu_only"):
             return None, "its entry has no fitted digest of an X / y fit on every column"
         fit, construct, fixture = True, entry.get("construct") or [], entry.get("fixture")
     values = []
@@ -230,6 +241,11 @@ def _estimator_case(name, target, method, plans):
         return None, "fixture %s's X is not rows x cols values exact in float32" % fixture
     y = None
     methods = {m["name"]: m for m in plan["methods"]}
+    # (lane w620c) THE X'S RANK: a fit (or method) X "[n,t,f]" is of rank 3 (CSP's epochs x channels x times), handed
+    # as rows x steps x features in every language (a rank-3 array, or its descriptor, or MOJOLEARN_X_STEPS in C), the
+    # fixture's rows x cols read as the C replay reads it (capi_smoke.c `x_flags`): the generic X3 form n x cols x 1
+    # (steps = cols), or with the entry's fit form "epochs" n x 1 x cols (steps 1: one channel of cols samples)
+    x_steps = 0
     if fit:
         fm = methods.get("fit")
         if fm is None:
@@ -240,8 +256,11 @@ def _estimator_case(name, target, method, plans):
         # every runner hands X first, by position (Python, Julia, R, MATLAB, the Mojo struct's X-only fit) or as the
         # C call's X (C, C++, Go, Rust, Lean). An optional X taken only by keyword stays a gap.
         x_given = "X" in ins and (not ins["X"]["optional"] or "X" in (fm.get("none_positional") or []))
-        if not x_given or _rank_of(ins["X"].get("shape")) != 2:
-            return None, "its fit takes no rank-2 X"
+        commas = _commas_of(ins["X"].get("shape")) if x_given else None
+        if commas == 2:
+            x_steps = 1 if fit_form == "epochs" else cols
+        elif commas != 1 or fit_form != "xy":
+            return None, "its fit takes no rank-2 or rank-3 X"
         yi = ins.get("y")
         if yi is not None and not yi["optional"]:
             if yi["class_codes"] or yi["labels"]:
@@ -266,13 +285,21 @@ def _estimator_case(name, target, method, plans):
             return None, "method %s's answer %s is not [n] or [n,k]" % (method, m.get("output_shape"))
         if any(i["name"] != "X" and not i["optional"] for i in m["inputs"]):
             return None, "method %s takes another required input than X" % method
+        # (lane w620c) the method reads the same X the fit read: of the same rank (a rank-3 fit's transform takes the
+        # rank-3 X again); with no fit, its own X's rank decides (the generic X3 form)
+        mx = next((i for i in m["inputs"] if i["name"] == "X"), None)
+        mcommas = _commas_of(mx.get("shape")) if mx is not None else None
+        if mcommas == 2 and not fit:
+            x_steps = cols
+        if mcommas not in (None, 1, 2) or (mcommas is not None and (mcommas == 2) != (x_steps > 0)):
+            return None, "method %s reads X of another rank than the fit's" % method
         mdtype = m["output_dtype"]
     parts = (["state"] if fit else []) + ([method] if method else [])
     if not parts:
         return None, "nothing to digest (no fit and no method)"
     return {"case": name, "kind": "estimator", "family": plan.get("family", ""), "estimator": target,
-            "values": values, "fit": fit, "x": (rows, cols, [float(v) for v in xdata]), "y": y, "method": method,
-            "method_dtype": mdtype, "method_rank": mrank, "parts": parts}, None
+            "values": values, "fit": fit, "x": (rows, cols, [float(v) for v in xdata]), "x_steps": x_steps, "y": y,
+            "method": method, "method_dtype": mdtype, "method_rank": mrank, "parts": parts}, None
 
 
 def _function_case(name, target, plans):
@@ -539,12 +566,15 @@ static void print_digest(const char *name, const char *part, const void *data, i
     free(text);
 }
 
-/* an estimator case: made by name with its values, fitted on X (and y), its fitted digest, then its method */
+/* an estimator case: made by name with its values, fitted on X (and y), its fitted digest, then its method. `steps`
+ * 0: X is rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), passed as rows x cols with MOJOLEARN_X_STEPS(t)
+ * in every call's flags (the sizing ask, the fit and the call), as the conformance replay passes it */
 static void estimator_case(const char *name, const char *estimator, int64_t n, const char *const *keys,
                            const int64_t *kinds, const double *numbers, const int64_t *integers,
                            const char *const *texts, int fit, const float *x, int64_t rows, int64_t cols,
-                           const void *y, int64_t y_dtype, int64_t classes, const char *method) {
+                           int64_t steps, const void *y, int64_t y_dtype, int64_t classes, const char *method) {
     int64_t family = 0, state = 0;
+    const int64_t x_flags = steps > 0 ? MOJOLEARN_X_STEPS(steps) : 0;
     ++cases_run;
     const char *first = fit ? "state" : method;
     if (mojolearn_estimator_new_named(estimator, n, keys, kinds, numbers, integers, texts, NULL, &family, &state) != 0) {
@@ -553,8 +583,8 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
     }
     if (fit) {
         if (mojolearn_member_fit(family, state, x, rows, cols, MOJOLEARN_DTYPE_F32, y, y ? rows : 0, y ? 1 : 0,
-                                 y ? y_dtype : 0, NULL, 0, 0, classes, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL,
-                                 NULL, NULL) != 0) {
+                                 y ? y_dtype : 0, NULL, 0, 0, classes, x_flags, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
+                                 NULL, NULL, NULL) != 0) {
             refused(name, "state");
             mojolearn_member_free(family, state);
             return;
@@ -571,8 +601,8 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
         int64_t op = 0, query = -1, said = -1, out_rows = 0, out_cols = 0, dtype = -1;
         if (mojolearn_estimator_method(estimator, method, 0, NULL, 0, NULL, &op, NULL, NULL, NULL, &said, NULL,
                                        &query) != 0
-            || mojolearn_member_outputs(family, state, op, query >= 0 ? query + 1 : 0, rows, cols, y ? 1 : 0, &out_rows,
-                                        &out_cols, &dtype) != 0) {
+            || mojolearn_member_outputs(family, state, op, (query >= 0 ? query + 1 : 0) | x_flags, rows, cols, y ? 1 : 0,
+                                        &out_rows, &out_cols, &dtype) != 0) {
             refused(name, method);
             mojolearn_member_free(family, state);
             return;
@@ -589,7 +619,7 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
         void *answer = calloc((size_t)(out_rows * out_cols > 0 ? out_rows * out_cols : 1), item ? item : 1);
         if (answer == NULL || mojolearn_member_call(family, state, op, x, rows, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                                     NULL, 0, 0, answer, out_rows, out_cols, dtype,
-                                                    query >= 0 ? query + 1 : 0, NULL) != 0) {
+                                                    (query >= 0 ? query + 1 : 0) | x_flags, NULL) != 0) {
             refused(name, method);
         } else {
             /* THE ANSWER'S FORM (every language's rule): rank 2, rows x cols (a vector n x 1) */
@@ -666,9 +696,10 @@ def _c_estimator(case, k):
             y_dtype, classes = "MOJOLEARN_DTYPE_F32", "MOJOLEARN_CLASSES_GIVEN"
         y = "y%d" % k
     out.append("    estimator_case(%s, %s, v%d_n, v%d_keys, v%d_kinds, v%d_numbers, v%d_integers, v%d_texts, %d, x%d, %d, "
-               "%d, %s, %s, %s, %s);" % (
+               "%d, %d, %s, %s, %s, %s);" % (
                    c_str(case["case"]), c_str(case["estimator"]), k, k, k, k, k, k, 1 if case["fit"] else 0, k, rows,
-                   cols, y, y_dtype, classes, c_str(case["method"]) if case["method"] else "NULL"))
+                   cols, case.get("x_steps", 0), y, y_dtype, classes,
+                   c_str(case["method"]) if case["method"] else "NULL"))
     return ["    {"] + ["    " + line for line in out] + ["    }"]
 
 

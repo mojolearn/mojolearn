@@ -477,11 +477,11 @@ def init_text(e):
 # admit and named methods)
 
 
-#: MOJO'S OFFER RULES: the shared ones, but a rank-3 X stays out (adapters4, difference 6: the generated methods take X
-#: as a rows x cols List[Float32]; MemberMatrix.steps has no argument here yet, so a sequence X is reached through
-#: Member.call with a MemberMatrix of its steps)
-MOJO_RULES = dict(plan.OFFER_RULES, x_commas=(1,),
-                  x_word="the Mojo methods take a rows x cols list (a rank-3 X: Member.call with MemberMatrix.steps)")
+#: MOJO'S OFFER RULES: the shared ones (lane w620c: a rank-3 X is offered, as in the other nine languages: the generated
+#: methods of a rank-3 X take `x: List[Float32], rows, steps, features`, `steps_variant`, through mojo_api/member.mojo
+#: `f32_steps` and MOJOLEARN_X_STEPS; was x_commas (1,), "the Mojo methods take a rows x cols list", which left CSP,
+#: SPoC, Xdawn and the SEQUENCE family's methods out of the Mojo API, a parity defect)
+MOJO_RULES = dict(plan.OFFER_RULES)
 
 
 #: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
@@ -780,6 +780,40 @@ def table_variant(block):
     return [head, block[1]] + shape + body
 
 
+#: lane w620c: THE RANK-3 X (CSP / SPoC / Xdawn's (n_epochs, n_channels, n_times), the recurrent estimators' (n, t,
+#: f)): its shape arguments and view (`steps_variant`; mojo_api/member.mojo `f32_steps`, MOJOLEARN_X_STEPS)
+_STEPS_SHAPE = ", rows: Int, steps: Int, features: Int"
+_STEPS_VIEW = 'f32_steps(x, rows, steps, features, "X")'
+
+
+def x_rank3(m):
+    """True when the method's X is of rank 3 (its shape "[n,t,f]": two commas)."""
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    return x is not None and bool(x["shape"]) and x["shape"].count(",") == 2
+
+
+def steps_variant(block):
+    """Lane w620c (a parity defect: Mojo's methods took no rank-3 X, so CSP, SPoC, Xdawn and the recurrent estimators
+    were reached only through `Member` by hand, while the other nine languages pass a rank-3 X): one generated method
+    form of a RANK-3 X, `x: List[Float32], rows: Int, steps: Int, features: Int` (row-major, rows x steps x features)
+    in place of `rows: Int, cols: Int`, its view `f32_steps(...)` (rows x steps * features with MOJOLEARN_X_STEPS), the
+    helpers' view overloads (`apply_float32(member, op, view)`, ...), and `cols` (steps * features) where the body still
+    names it. The form REPLACES the rows x cols form (a rank-3 method has no matrix form to keep beside it)."""
+    head = block[0]
+    if head.count(_LIST_SHAPE) != 1:
+        raise ValueError("mojo_template: a rank-3 X form has no single rows x cols pair: %s" % head.strip())
+    head = head.replace(_LIST_SHAPE, _STEPS_SHAPE)
+    doc = block[1]
+    if doc.endswith('"""'):
+        doc = doc[:-3].rstrip() + ' X is rows x steps x features, row-major."""'
+    body = [line.replace(_LIST_VIEW, _STEPS_VIEW).replace("x, rows, cols)", _STEPS_VIEW + ")") for line in block[2:]]
+    if any("x, rows, cols" in line or "f32_matrix(x," in line for line in body):
+        raise ValueError("mojo_template: a rank-3 X form still reads X as rows x cols: %s" % head.strip())
+    names = {w for line in body for w in _WORD.findall(line)}
+    shape = ["        var cols = steps * features"] if "cols" in names else []
+    return [head, doc] + shape + body
+
+
 def _required_types(head):
     """(name, (type, ...)) of a generated `def` line: the method's name and the types of its arguments that have no
     default, before any `*` (what Mojo's overload resolution must tell apart for a positional call)."""
@@ -842,8 +876,11 @@ def method_text(m, fit_params, tables=False):
     form a TABLE overload (`table_variant`: X a `Table`); every other estimator's table X goes through `Member` with
     `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
     # (a label-sets method takes no X: no table form; lane mlb-fix: the plan's `label_sets`, never "python_ragged")
-    return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")
-                                                           and not m.get("label_sets")))
+    blocks = _method_blocks(m, fit_params)
+    if x_rank3(m) and not m.get("label_sets"):
+        # lane w620c: a rank-3 X's forms (steps_variant: rows x steps x features); no table form (a table is a matrix)
+        return _with_tables([steps_variant(b) for b in blocks], False)
+    return _with_tables(blocks, bool(tables and m.get("x_table") and not m.get("label_sets")))
 
 
 def label_sets_blocks(m):
@@ -1614,7 +1651,8 @@ def named_reason(m):
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "a fit through call_named (Member.fit_result): no generated wrapper yet"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") != 1:
+    # (lane w620c: a rank-3 X is served, rows x steps x features: named_method_text's steps_variant)
+    if x is not None and x["shape"] and x["shape"].count(",") not in MOJO_RULES["x_commas"]:
         return "takes X of shape %s" % x["shape"]
     if x is not None and x.get("dtype") not in (None, "F32"):
         return "takes X of dtype %s: Mojo's X is List[Float32]" % x["dtype"]
@@ -1628,6 +1666,15 @@ def op_word(m):
 
 
 def named_method_text(m):
+    """`_named_method_lines`; a RANK-3 X (lane w620c) in its rows x steps x features form (`steps_variant`: the call's
+    view `f32_steps`, MOJOLEARN_X_STEPS in the call_named flags, Member._call_named)."""
+    lines = _named_method_lines(m)
+    if x_rank3(m):
+        return steps_variant(lines)
+    return lines
+
+
+def _named_method_lines(m):
     """A method served through `Member.call_named` (`named_reason`): X when it takes one, its plain keywords
     (`Optional[T] = None`: not given), the query word; a RESULT method answers `NamedOutputs`, a scalar one Float64
     (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
@@ -2733,6 +2780,8 @@ def render(manifest, conformance, function_conformance=None):
              # lane mojo-fit-result: a result fit's TEXT labels form packs them once (result_fit_lines)
              "    text_labels, text_matrix,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
+             # lane w620c: a rank-3 X's view (the methods of a rank-3 X: steps_variant)
+             "    f32_steps,",
              # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
              "    list_float32, list_float64,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
