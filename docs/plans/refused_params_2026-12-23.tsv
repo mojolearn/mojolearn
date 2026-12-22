@@ -150,7 +150,7 @@ linear_svm.json	103	LinearSVC	intercept_scaling	liblinear synthetic feature scal
 linear_svm.json	202	LinearSVR	penalized_intercept	cuML: penalize appended bias	B	as LinearSVC.penalized_intercept
 linear_svm.json	260	LinearSVR	intercept_scaling	liblinear synthetic feature scale	B	as LinearSVC.intercept_scaling
 logistic.json	49	LogisticRegression	dual	solve the dual problem	B	implement later (liblinear's dual coordinate descent for l2)
-logistic.json	180	QNRegressor	warm_start	start from previous coef_	A	implement with the warm_start rows (previous coef_ as the starting point)
+logistic.json	180	QNRegressor	warm_start	start from previous coef_	A	DONE lane w659: fit option word 1 (word 0 is store_history), read once per fit by glm/qn_regressor_member.mojo into the QN solver's THE WARM START (QnFitRequest.warm, LogisticRegression's since lane w520-s1; host and device); another feature count refused (ValueError), a changed fit_intercept starts cold (LogisticRegression's rule); verify identity.qn-warm-start.regressor; member case w659_qnregressor_warm_start; arm w659-qn-warm-start. LogisticRegression's warm start (lane w520-s1) now refuses another shape in scikit-learn's words (member case w659_logistic_warm_start_shape_change)
 manifold.json	71	UMAP	densmap	density-preserving embedding	A	implement (E7 densMAP regularizer)
 mixedmodels.json	39	GEE	dep_data	dependence structure data	B	implement later (statsmodels' nested / autoregressive dependence data)
 mixedmodels.json	40	GEE	constraint	linear equality constraint	B	implement later (constrained GEE)

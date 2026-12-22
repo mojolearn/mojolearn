@@ -197,9 +197,9 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -686,15 +686,9 @@ def _keep_block(slot: _SlotP, result: List[Float32], d: Int):
 
 
 #: warm_start (lane w659): the FIT option word 0 of PoissonRegressor, GammaRegressor, TweedieRegressor and
-#: HuberRegressor (core/schema/xlinear.json "pack": {"fit_option": 0}); no other kind of this member sends fit options
+#: HuberRegressor (core/schema/xlinear.json "pack": {"fit_option": 0}), read by core/member_history.mojo
+#: `history_asked` (the one FIT option word reader); no other kind of this member sends fit options
 comptime _FIT_OPTION_WARM = 0
-
-
-def _warm_start_option(call: _CallP) -> Bool:
-    """warm_start: the FIT option word _FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_WARM:
-        return False
-    return _F64P(unsafe_from_address=call[].params)[_FIT_OPTION_WARM] != 0.0
 
 
 def _warm_start_words(slot: _SlotP, call: _CallP, kind: Int, d: Int, fi: Bool, estimator: String) raises -> List[Float64]:
@@ -706,7 +700,7 @@ def _warm_start_words(slot: _SlotP, call: _CallP, kind: Int, d: Int, fi: Bool, e
     column starts from the same word). A fitted state of another feature count is refused (scikit-learn's minimizer
     fails on the shape). Once per fit; the loop is over the coefficients."""
     var words = List[Float64]()
-    if kind > XL_MEMBER_HUBER or not slot[].fitted or not _warm_start_option(call):
+    if kind > XL_MEMBER_HUBER or not slot[].fitted or not history_asked(call, _FIT_OPTION_WARM):
         return words^
     if slot[].features != d or len(slot[].block) < d or len(slot[].scalars) < 2:
         raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has " + String(slot[].features)

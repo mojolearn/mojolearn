@@ -11,6 +11,12 @@
    "estimator": "HuberRegressor", "construct": {"max_iter": 1, "warm_start": true}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 2.5, 4.0, 3.5, 0.5, 9.0]}]},
              {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 2.5, 4.0, 3.5, 0.5, 9.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 2.0]}]}]},
+  {"lane": "identity.qn-warm-start.regressor", "old_case": "lane w659: QNRegressor warm_start=True, two one-iteration fits", "profile": "identity",
+   "note": "QNRegressor(l2_strength=0.1, max_iter=1, warm_start=True) on the poisson lane's X and the huber lane's target: the first fit starts from zero (one L-BFGS iteration), the second from its [coef | intercept] words (glm/qn_regressor_member.mojo, QnFitRequest.warm: the QN solver's THE WARM START on the host column and the device) and takes one more; predict digested. A cold second fit repeats the first iteration and every prediction moves.",
+   "estimator": "QNRegressor", "construct": {"l2_strength": 0.1, "max_iter": 1, "warm_start": true}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 2.5, 4.0, 3.5, 0.5, 9.0]}]},
+             {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 2.5, 4.0, 3.5, 0.5, 9.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 2.0]}]}]}
  ]
 }

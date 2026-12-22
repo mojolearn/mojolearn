@@ -73,6 +73,8 @@ comptime QN_REGRESSOR_BLOCK_W = MEMBER_BLOCK_FAMILY
 # store_history (lane w530-t11): the FIT option word 0 (core/schema/logistic.json "pack": {"fit_option": 0}), read once
 # per fit; the solver keeps 4 columns a row (glm/impl/qn/qn_solvers.mojo)
 comptime _FIT_OPTION_HISTORY = 0
+#: warm_start (lane w659): the FIT option word 1 (core/schema/logistic.json "pack": {"fit_option": 1}), read once per fit
+comptime _FIT_OPTION_WARM = 1
 comptime _HISTORY_COLUMNS = 4
 comptime _ESTIMATOR = "QNRegressor"
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -200,8 +202,18 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         sw = call[].weights.data
     var p = slot[].params.copy()
     var intercept = p[1] != 0.0
+    # warm_start (lane w659; cuML's QN warm_start, the solver's own THE WARM START, QnFitRequest.warm, which
+    # LogisticRegression already takes): the FIT option word 1, read once per fit. A fitted state's [coef | intercept]
+    # words start the solver (taken before the state is forgotten); an unfitted state starts from zero; another
+    # feature count is refused before anything changes; a changed fit_intercept (another layout) starts from zero, as
+    # LogisticRegression's member does.
+    var asked = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted  # the one FIT option word reader
+    if asked and slot[].features != cols:
+        raise Error("ValueError: QNRegressor warm_start=True: the fitted coef_ has " + String(slot[].features)
+            + " features but X has " + String(cols) + "; fit with warm_start=False to start from zero")
+    var warm = asked and len(slot[].w) == cols + Int(intercept)
+    var w = slot[].w.copy() if warm else List[Float32](length=cols + Int(intercept), fill=0.0)
     slot[].forget()
-    var w = List[Float32](length=cols + Int(intercept), fill=0.0)
     var info = List[Float32](length=2, fill=0.0)
     var status = List[Int32](length=1, fill=0)
     var coef = List[Float32](length=max(cols, 1), fill=0.0)
@@ -214,7 +226,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         history = slot[].history.address()
     var request = QnFitRequest(call[].x.data, call[].y.data, Int(w.unsafe_ptr()),
         Int(info.unsafe_ptr()), sw, status_address, rows, cols, 1, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]),
-        p[7], p[8], p[9], p[10], 0.0, False, history)
+        p[7], p[8], p[9], p[10], 0.0, warm, history)
     var route = call[].route
     var result = qn_door_fit_run(QnDoorFitRequest(route.entry, route.second, False, QnFoldStore(), request^,
         status_address, Int(coef.unsafe_ptr()), Int(iterations.unsafe_ptr())))

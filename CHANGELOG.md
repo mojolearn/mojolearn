@@ -47,6 +47,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   starts from the fitted `coef_` and `intercept_` (and, for `HuberRegressor`, `scale_`), as scikit-learn does, on
   the CPU and every GPU; before the first fit the start is the usual cold one. A refit on another number of features
   raises `ValueError`.
+- **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
+  intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
+  `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
+  coef is of shape ...") when the refit's features or classes differ from the fitted `coef_`, where it started from
+  zero without a word.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,

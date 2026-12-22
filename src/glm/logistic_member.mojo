@@ -91,7 +91,7 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_TEST_ROWS, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MemberMatrix,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
+    MEMBER_IMPORT_DONE, MEMBER_W_TESTED, MEMBER_PROBA_LOG, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -273,11 +273,9 @@ def _fitted(slot: _SlotP) raises:
 # member_fold_x.mojo), checked by checks/native_tests/logistic_route_fold.mojo. Recoverable at 8a1969680c.
 
 
-def _warm_start_option(call: _CallP) -> Bool:
-    """warm_start: the FIT option word _FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_WARM:
-        return False
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[_FIT_OPTION_WARM] != 0.0
+# REMOVED (lane w659): `_warm_start_option`, a second copy of core/member_history.mojo `history_asked` (the same FIT
+# option word read, statement for statement); the fit reads warm_start through `history_asked` now. Recoverable at
+# d82c7f5103.
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
@@ -334,8 +332,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var layout = LogisticFitLayout(cols, targets, intercept)
     # warm_start (scikit-learn: "reuse the solution of the previous call to fit as initialization"): the previous
     # fit's weight block when the features, the targets and the intercept still give its layout; else cold
-    var warm = (_warm_start_option(call) and slot[].fitted and slot[].features == cols and slot[].targets == targets
-        and len(slot[].weights) == layout.weights)
+    var asked = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted
+    if asked and (slot[].features != cols or slot[].targets != targets):
+        # lane w659 (audit of lane w520-s1's warm start): scikit-learn 1.9.1 _logistic_regression_path refuses a
+        # warm coef_ of another shape (ValueError, its words, the shapes with this fit's intercept column) where this
+        # member had started cold without a word; once per fit, before anything changes
+        var width = Int(intercept)
+        var expected = (String("(") + String(cols + width) + ",) or (1, " + String(cols + width) + ")"
+            if targets == 1 else String("(") + String(targets) + ", " + String(cols + width) + ")")
+        raise Error("ValueError: Initialization coef is of shape (" + String(slot[].targets) + ", "
+            + String(slot[].features + width) + "), expected shape " + expected)
+    var warm = asked and len(slot[].weights) == layout.weights
     var start = slot[].weights.copy() if warm else List[Float32]()
     slot[].forget()
     if warm:

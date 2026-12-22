@@ -79,9 +79,10 @@ from core.member_abi import (
     MEMBER_GIL_FREE,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_X_F_ORDER,
-    MEMBER_BLOCK_FAMILY, MEMBER_FIT_OPTIONS,
+    MEMBER_BLOCK_FAMILY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_CD
 from core.fold_x_word import fold_x_slot
 from core.device_route import DEVICE_GPU
@@ -182,16 +183,10 @@ def _whole(call: _CallP, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
 
 
-#: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit
+#: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
+#: core/member_history.mojo `history_asked`, the one reader of a FIT option word (MEMBER_FIT_OPTIONS; False when the
+#: caller sends none; named for its first user, store_history)
 comptime _FIT_OPTION_WARM = 0
-
-
-def _warm_start_option(call: _CallP) -> Bool:
-    """warm_start: the FIT option word _FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none
-    (glm/logistic_member.mojo's reader, the same word)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_WARM:
-        return False
-    return _F64P(unsafe_from_address=call[].params)[_FIT_OPTION_WARM] != 0.0
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
@@ -224,7 +219,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # twice); an unfitted state starts from zero as scikit-learn does without coef_; a fitted state of another
     # feature count is refused before anything changes (scikit-learn's path cannot take that coef_init either: it
     # fails broadcasting the result into the new shape). A default fit reads one word and takes the zero start.
-    var warm = _warm_start_option(call) and slot[].fitted
+    var warm = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted
     if warm and slot[].features != d:
         raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has " + String(slot[].features)
             + " features but X has " + String(d) + "; fit with warm_start=False to start from zero")

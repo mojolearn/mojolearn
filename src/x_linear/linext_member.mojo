@@ -41,9 +41,10 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_SPLITS_GIVEN, MEMBER_FIT_OPTIONS,
+    MEMBER_SPLITS_GIVEN,
     member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -251,15 +252,9 @@ def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: 
 
 
 #: warm_start of MultiTaskElasticNet / MultiTaskLasso (lane w659): the FIT option word 0 (core/schema/multitask.json
-#: "pack": {"fit_option": 0}); no other kind of this family sends fit option words
+#: "pack": {"fit_option": 0}), read by core/member_history.mojo `history_asked` (the one FIT option word reader); no
+#: other kind of this family sends fit option words
 comptime _FIT_OPTION_WARM = 0
-
-
-def _warm_start_option(call: _Call) -> Bool:
-    """warm_start: the FIT option word _FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_WARM:
-        return False
-    return _F64P(unsafe_from_address=call[].params)[_FIT_OPTION_WARM] != 0.0
 
 
 def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: Int) raises -> LxFitted:
@@ -302,7 +297,7 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
         # of another shape is refused before anything changes (scikit-learn's sweep reads the old W at the new shape,
         # unchecked).
         var start = List[Float32]()
-        if _warm_start_option(call) and slot[].fitted:
+        if history_asked(call, _FIT_OPTION_WARM) and slot[].fitted:
             if slot[].features != d or slot[].targets != tn:
                 raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has shape ("
                     + String(slot[].targets) + ", " + String(slot[].features) + ") but X and y give ("
