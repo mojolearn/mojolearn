@@ -465,16 +465,6 @@ func packText(texts []string) ([]byte, error) {
 	return packed, nil
 }
 
-// anyNul is whether one of texts holds a NUL byte (a TEXTS value then travels as a TREE list of TEXT leaves: pack).
-func anyNul(texts []string) bool {
-	for _, s := range texts { // small-loop(the caller's texts, one scan each)
-		if strings.IndexByte(s, 0) >= 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels.
 func splitText(buf []byte) Labels {
 	var out Labels
@@ -1229,10 +1219,24 @@ func IntegerMatrix(m *Matrix[int64]) Value {
 }
 
 // Texts is a list of texts (Python's list of str: a categories list, a partial fit's text classes, the
-// input_features of get_feature_names_out, a tokenizer's encode_batch texts): MOJOLEARN_VALUE_TEXTS. When a text holds
-// a NUL byte the list is sent as a TREE list of TEXT leaves with their lengths instead (pack), as Python sends it.
+// input_features of get_feature_names_out, a tokenizer's encode_batch texts, an index's names), sent as ONE TEXT
+// COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN; lane w663, task L2): the texts' bytes back to back and their n + 1
+// int64 offsets, packed once here (one pass, two allocations). A NUL byte inside a text is an ordinary byte (was: such
+// a list sent as a TREE of TEXT leaves).
 func Texts(v ...string) Value {
-	return Value{kind: C.MOJOLEARN_VALUE_TEXTS, integer: int64(len(v)), texts: v}
+	total := 0
+	for _, s := range v { // small-loop(the texts' byte counts: the buffer sized once)
+		total += len(s)
+	}
+	data := make([]byte, 0, total+1)
+	offsets := make([]int64, 1, len(v)+1)
+	for _, s := range v { // small-loop(one copy of each text's bytes, its end offset)
+		data = append(data, s...)
+		offsets = append(offsets, int64(len(data)))
+	}
+	// (one zero byte after the texts, read by no offset: &bytes[0] is a real address for a column of empty texts)
+	return Value{kind: C.MOJOLEARN_VALUE_TEXT_COLUMN, integer: int64(len(v)), number: 8, texts: v,
+		bytes: append(data, 0), ints: offsets}
 }
 
 // TimesValue is a list of datetimes (MOJOLEARN_VALUE_DATETIMES: Prophet's changepoints / holidays dates), converted
@@ -1717,13 +1721,9 @@ func pack(keys []string, values []Value) (*packed, error) {
 		// tokenizer's text) and refuses it in its own words elsewhere.
 		if v.kind == C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(v.text, 0) >= 0 {
 			v = Value{kind: treeRootKind, list: []Value{v}}
-		} else if v.kind == C.MOJOLEARN_VALUE_TEXTS && anyNul(v.texts) {
-			leaves := make([]Value, len(v.texts))
-			for k, s := range v.texts { // small-loop(the caller's texts, one leaf each)
-				leaves[k] = Str(s)
-			}
-			v = Value{kind: treeListKind, list: leaves}
 		}
+		// (lane w663: a list of texts is ONE TEXT COLUMN, Texts, where a NUL is an ordinary byte: the scan of every item
+		// for one and the TREE list it made are deleted)
 		p.kinds[i] = C.int64_t(v.kind)
 		if v.bools {
 			p.kinds[i] |= C.MOJOLEARN_VALUE_BOOLS // lane wiring-rows: a boolean mask's 0 / 1 elements
@@ -1786,18 +1786,13 @@ func pack(keys []string, values []Value) (*packed, error) {
 			p.pin.Pin(d)
 			p.descs = append(p.descs, d)
 			p.tuples[i] = (*C.double)(unsafe.Pointer(d))
-		case C.MOJOLEARN_VALUE_TEXTS:
-			// texts[i] points at the items, NUL-ended, back to back: one Go buffer, pinned for the call
-			buf, err := packText(v.texts)
-			if err != nil {
-				p.free()
-				return nil, err
-			}
-			if len(buf) > 0 {
-				p.pin.Pin(&buf[0])
-				p.texts[i] = (*C.char)(unsafe.Pointer(&buf[0]))
-			}
-			p.bufs = append(p.bufs, buf)
+		case C.MOJOLEARN_VALUE_TEXT_COLUMN:
+			// ABI 16 (lane w663, task L2): texts[i] the column's bytes, tuples[i] its n + 1 int64 offsets, numbers[i]
+			// their width 8 (above): Texts' two buffers, pinned for the call, never copied here
+			p.pin.Pin(&v.bytes[0])
+			p.texts[i] = (*C.char)(unsafe.Pointer(&v.bytes[0]))
+			p.pin.Pin(&v.ints[0])
+			p.tuples[i] = (*C.double)(unsafe.Pointer(&v.ints[0]))
 		case C.MOJOLEARN_VALUE_TENSORS:
 			// ABI 13 (wire-core A3.3): integers[i] the count n, handles[i] the n int64 tensor ids, borrowed for the call
 			p.lists = true
