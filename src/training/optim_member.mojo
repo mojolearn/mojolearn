@@ -1668,8 +1668,8 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
     no state without momentum), with a "step" beside it (torch's SGD keeps none and ignores it); Adam / AdamW:
     state[i] {"step", "exp_avg", "exp_avg_sq"} (and "max_exp_avg_sq" under amsgrad) once the group has stepped
     (torch: no entry before the first step). Each buffer has its parameter's shape. "step" is a float, as torch's
-    float32 step tensor holds it. Flattened into dotted RESULT fields (the manifest's "python_result": "flat_dict" rebuilds the dict). Once per call: one download of a stale device state,
-    one copy per buffer."""
+    float32 step tensor holds it. Flattened into dotted RESULT fields (the manifest's "python_result": "flat_dict"
+    rebuilds the dict). Once per call: one download of a stale device state, one copy per buffer."""
     _need_bound(slot)
     var index = 0
     var written = False  # any state[i] entry (torch's "state" is {} before the first step)
