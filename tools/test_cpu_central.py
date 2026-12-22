@@ -362,6 +362,21 @@ def test_check_targets_one_box_per_target(tmp_path):
     assert 'want_target "$t" && FAST_LIBS+=("$t")' in job and 'want_target "$t" && FAST_PROGS+=("$t")' in job
 
 
+def test_down_of_one_box_never_touches_another(tmp_path):
+    # audit w645a: two boxes, each its own state; `down` of the one that is not up refuses and leaves the other's
+    # state, dead-man and lane file as they were, and rents nothing
+    st = tmp_path / "devpods" / "cpc1"
+    st.mkdir(parents=True)
+    (st / "state.env").write_text("SSH_TARGET=root@192.0.2.1\nPOD_ID=pod-cpc1\nGPU='cpu3c 32 vCPU'\nCOST_HR=1.0\n")
+    before = (st / "state.env").read_text()
+    got = run(tmp_path, "--box", "cpc2", "down", MOJOLEARN_ORCHESTRATOR="1")
+    assert got.returncode != 0, got.stdout
+    assert (st / "state.env").read_text() == before and not (tmp_path / "devpods" / "cpc2").exists()
+    src = CPC.read_text()
+    down = src[src.index("\ndown)\n"):]
+    assert '"$DEVPOD" down "$CPC_KEY"' in down and "for k in" not in down   # one box, by its own key
+
+
 def test_the_cap_comes_from_the_plan_and_the_watcher_follows_it():
     # lane w645: no fixed 180 minutes for a library rebuild; `wait` never gives up before the job's own cap
     src = CPC.read_text()
