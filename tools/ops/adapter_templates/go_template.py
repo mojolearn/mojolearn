@@ -2163,6 +2163,16 @@ def estimator_go(names, e):
                          else "var %s = newPlainOf[%s](%s)" % (new, t, info))
         ctor_doc = (" %s checks the parameters given now, where the Python constructor does, and at Fit the others, "
                     "with the Python class's words (an *Error).%s" % (new, kwargs))
+        vp = e.get("varargs_param")
+        if vp is not None and has_struct:
+            # lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's layers): New<T>Of(p,
+            # items...), Python's Sequential(*layers): the items as Go's variadic models, sent as the ONE estimator list
+            # p's field sends (runtime_params.go newItemsOf: the same C call); every other class: no line
+            of = names.take(new + "Of", "estimator %s (its constructor of %s as arguments)" % (t, vp["name"]))
+            ctor_vars.append("var %s = newItemsOf[%s, %s](%s, %s)" % (of, t, struct, info, go_str(vp["name"])))
+            ctor_doc += (" %s(p, items...) gives %s as the arguments themselves (Python's %s(*%s)): one list, as p's "
+                         "field sends it (leave that field unset); they are declarations the core copies at "
+                         "construction." % (of, vp["name"], e["name"], vp["name"]))
     elif construct_fit is not None:
         out.append("// %s makes a %s of data and fits it, as the Python constructor does, from the parameters given "
                    "(the core's checks and words, an *Error).%s" % (new, t, kwargs))

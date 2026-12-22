@@ -601,6 +601,35 @@ func newOf[E any, S any, P bound[E]](info *estimatorInfo) func(p S, more ...Opti
 	return func(p S, more ...Option) (*E, error) { return newFrom[E, S, P](info, nil, p, more) }
 }
 
+// newItemsOf is a generated New<Name>Of (lane w664, the manifest's class-level "varargs": NewSequentialOf(p, linear,
+// relu, out), Python's Sequential(*layers)): the items as the ONE estimator-list value of the parameter `key` (the
+// value the struct's field sends, NestedList of Item each: the same C call), before the struct's fields. No item:
+// New<Name>'s call. The items given here and the struct's field set too are refused (one would be dropped). Paid
+// once per construction; the items are declarations the core copies (they may be closed after it).
+func newItemsOf[E any, S any, P bound[E]](info *estimatorInfo, key string) func(p S, items ...Estimator) (*E, error) {
+	return func(p S, items ...Estimator) (*E, error) {
+		if len(items) == 0 {
+			return newFrom[E, S, P](info, nil, p, nil)
+		}
+		o, err := givenOptions(p, nil)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range o { // driver-loop: over the given parameters (once per construction)
+			if x.key == key {
+				return nil, newError("TypeError", info.name+"() got "+key+" twice: as the arguments and as the "+
+					"struct's field; give them once")
+			}
+		}
+		list := make([]ListItem, len(items))
+		for k, e := range items { // driver-loop: over the constructor's items (once per construction)
+			list[k] = Item(e)
+		}
+		m, err := newModel(info.name, append([]Option{With(key, NestedList(list...))}, o...))
+		return wrapped[E, P](info, m, err)
+	}
+}
+
 func newPlainOf[E any, P bound[E]](info *estimatorInfo) func(more ...Option) (*E, error) {
 	return func(more ...Option) (*E, error) { return newPlain[E, P](info, nil, more) }
 }
