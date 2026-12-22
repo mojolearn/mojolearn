@@ -28,7 +28,7 @@ from x_linear.linext_column import LxColumn
 from x_linear.linext_cells import (
     lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_yn2, lx_subset_scratch, lx_binom_capped, lx_unkey,
 )
-from x_linear.linext_mt import MT_DESC, mt_slot_words
+from x_linear.linext_mt import MT_DESC, MT_FLAG_WARM, mt_slot_words
 from x_linear.linext_words import LX_BLOCK_ROWS, LX_EXACT_ROWS, LX_RANSAC_BATCH, LX_RANSAC_TRIAL_CAP
 
 comptime _EPS64 = 2.220446049250313e-16
@@ -232,10 +232,14 @@ def omp_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, center: Bool, folds: Int,
 
 
 def mt_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, alpha: Float64, l1_ratio: Float64,
-                           max_iter: Int, tol: Float64) raises -> LxFitted:
+                           max_iter: Int, tol: Float64, start: List[Float32]) raises -> LxFitted:
     """MultiTaskElasticNet.fit: the all-rows split's centred Gram, one path problem of one alpha from zero
     (solver/impl/cd_gram_rows.mojo). coef T x d (W transposed on the column), scalars [n_iter_, dual_gap_ / n, eps_
-    (tol ||Y||_F^2)]."""
+    (tol ||Y||_F^2)]. `start` (lane w659, warm_start=True; scikit-learn 1.9.1 MultiTaskElasticNet.fit keeps
+    self.coef_ as W): the previous coef_ (T x d words), or empty for the zero start. A warm start puts it into the
+    coef words once and transposes it into the problem slot's W on the column (one put, one transpose launch), and
+    the problem's descriptor says not to zero it; the sweep recomputes Qw = G W at entry and checks the starting gap
+    first, as scikit-learn's does. A cold fit runs the words it ran before."""
     var sw = lx_split_words(d, tn)
     var roles = 0
     var sb = roles + n
@@ -251,7 +255,14 @@ def mt_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, al
     col.gram(1, d, tn, False, sb, roles)
     col.put(ro, [Float32(l1_ratio)])
     col.put(ao, [Float32(alpha)])
-    col.put_i(0, [Int32(0), Int32(0), Int32(ao), Int32(1), Int32(0), Int32(0)])
+    var flags = 0
+    if len(start) == tn * d and tn * d > 0:
+        # lane w659: the start into the slot's W (d x T) through the coef words (T x d), the transpose the fit's own
+        # coef_ takes the other way
+        col.put(coef, start)
+        col.transpose(coef, tn, d, po)
+        flags = MT_FLAG_WARM
+    col.put_i(0, [Int32(0), Int32(0), Int32(ao), Int32(1), Int32(0), Int32(flags)])
     col.mt(1, 0, roles, sb, ro, po, mo, 1, 1, d, tn, max_iter, Float32(tol), center)
     col.transpose(po, d, tn, coef)
     return _mt_result(col, n, d, tn, sb, 0, po, coef, tol)

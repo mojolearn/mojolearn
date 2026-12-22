@@ -167,8 +167,8 @@ mlp.json	130	MLPRegressor	verbose	print loss per iteration	C	accept: prints noth
 mlp.json	564	MLPClassifier	early_stopping	stop on validation score	A	implement with MLPRegressor.early_stopping
 mlp.json	575	MLPClassifier	warm_start	continue from previous weights	A	implement with MLPRegressor.warm_start
 mlp.json	586	MLPClassifier	verbose	print loss per iteration	C	accept: as MLPRegressor.verbose
-multitask.json	40	MultiTaskElasticNet	warm_start	start from previous coef_	A	implement with the CD warm_start
-multitask.json	106	MultiTaskLasso	warm_start	start from previous coef_	A	implement with the CD warm_start
+multitask.json	40	MultiTaskElasticNet	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/linext_member.mojo _warm_start_option); x_linear/linext_run.mojo mt_fit_on puts the start into the slot's W (one put, one transpose launch), descriptor bit MT_FLAG_WARM keeps x_linear/linext_mt.mojo mt_problem from zeroing it (the one body of the host and device columns; the sweep already recomputes Qw and checks the starting gap); another (targets, features) shape refused (ValueError); verify identity.mt-warm-start; arm w659-mt-warm-start
+multitask.json	106	MultiTaskLasso	warm_start	start from previous coef_	A	DONE lane w659 with MultiTaskElasticNet.warm_start (member case w659_mtlasso_warm_start_converged: a warm refit of a converged fit runs no sweep, n_iter_ 0)
 neighbors.json	150	NearestNeighbors	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
 neighbors.json	361	KNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
 neighbors.json	578	KNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
