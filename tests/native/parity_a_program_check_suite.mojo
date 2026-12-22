@@ -92,7 +92,7 @@ def _table(vocab: Int) -> List[Float32]:
 
 
 def _argmax(mut s: Session, logits: Int) raises -> Int:
-    var keys: List[String] = ["x", "axis", "keepdims", "int32"]
+    var keys: List[String] = ["input", "dim", "keepdim", "int32"]  # lane w642: torch's names
     var values = List[SchemaValue]()
     values.append(named_int(logits))
     values.append(named_int(-1))
