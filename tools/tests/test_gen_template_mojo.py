@@ -939,3 +939,60 @@ def test_a_list_param_without_items_fails_generation():
         assert "texts" in str(why)
     else:
         raise AssertionError("a list param with no items was typed by guess")
+
+
+LAYERS = {"name": "layers", "value": "list|None", "default": None, "keyword_only": False, "stage": "construct",
+          "doc": "L."}
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input, answered by name as the real
+    Sequential.layers is), or without it (Pipeline's, VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [method()]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", "TRANSFORM", "result", inputs=[], positional=[], outputs=[
+            {"name": "records", "kind": "data", "dtype": "F64", "shape": "[n,k]", "role": "values"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods=methods, params=[dict(LAYERS)], **kw)
+
+
+def test_a_varargs_class_gets_a_second_init_and_a_class_without_it_its_old_text():
+    """Lane w664a (lane w664's `_init_text` varargs form): `T(a.core_words(), b.core_words())`, a homogeneous variadic
+    of MemberWords gathered once into the EstimatorList the first form's Value.estimators takes (the same named value,
+    the same C call); a class without "varargs" gets exactly its old text: that second __init__ (and its blank line)
+    and the EstimatorList import are the difference."""
+    lines = render(manifest([_listed()]))[OUT].splitlines()
+    sig = "    def __init__(out self, first: MemberWords, *rest: MemberWords) raises:"
+    a = lines.index(sig)
+    body = lines[a + 2:a + 9]
+    assert body[2:] == ["        var items_ = EstimatorList()", "        items_.add(first)",
+                        "        for w_ in rest:  # driver-loop: over the constructor's items (once per construction)",
+                        "            items_.add(w_)",
+                        '        put(keys, values, "layers", Value.estimators(items_).named())']
+    b = lines.index("    def __init__(out self, *, var wrapped: Member):", a)
+    assert lines[a - 1] == "" and lines[b - 1] == ""
+    imported = "from mojo_api.member import EstimatorList"
+    assert imported in lines
+    without = render(manifest([_listed(varargs=False)]))[OUT].splitlines()
+    assert sig not in without and imported not in without
+    assert [x for x in lines[:a - 1] + lines[b - 1:] if x != imported] == without
+
+
+def test_sequence_of_gives_len_and_getitem_over_the_methods_answer():
+    """Lane w664a (`sequence_text`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as Mojo's protocol names, __len__ and __getitem__ (a NestedItem: the RESULT owned, item i's fields read by
+    their place), over the answer's root count; NestedItem imported only then."""
+    lines = render(manifest([_listed(varargs=False, sequence=True)]))[OUT].splitlines()
+    k = lines.index("    def __len__(mut self) raises -> Int:")
+    assert lines[k + 2] == '        return max(self.layers().count(""), 0)'
+    k = lines.index("    def __getitem__(mut self, i: Int) raises -> NestedItem:")
+    assert lines[k + 2:k + 7] == [
+        "        var answer = self.layers()", '        var n = answer.count("")', "        if i < 0 or i >= n:",
+        '            raise Error("IndexError: index " + String(i) + " is out of range for " + String(n) + " items")',
+        "        return NestedItem(answer^, String(i))"]
+    assert "from mojo_api.member import NestedItem" in lines
+    plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[OUT]
+    assert "    def layers(mut self) raises -> NamedOutputs:" in plain
+    assert "NestedItem" not in plain and "def __len__(mut self)" not in plain

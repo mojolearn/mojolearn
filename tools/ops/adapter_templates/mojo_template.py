@@ -289,6 +289,43 @@ def mojo_varargs(e):
     return vp
 
 
+def sequence_method(e):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): the method of no input it names,
+    served through `Member.call_named` (its answer a NamedOutputs), or None (every other class)."""
+    seq = e.get("sequence_of")
+    if not seq:
+        return None
+    return next((m for m in e.get("named_methods", []) if m["name"] == seq and not m.get("protocol")
+                 and not m.get("inputs")), None)
+
+
+def sequence_text(e):
+    """lane w664a: Python's len(model) and model[i] in Mojo's protocol names (MOJO_PROTOCOL: __len__, __getitem__),
+    over the "sequence_of" method's answer: the core's list, the RESULT's root "" (NamedOutputs.count: its item count).
+    `__getitem__(i)` answers item i (from 0) as a NestedItem (mojo_api/member.mojo: the RESULT owned, the item's fields
+    read by their place). Each is one call of the method, as Python's len(model) is; nothing is counted or built here.
+    Every other class: no line."""
+    m = sequence_method(e)
+    if m is None:
+        return []
+    every = list(e["offered_methods"]) + list(e.get("named_methods", []))
+    if any(x.get("protocol") in ("len", "getitem") for x in every):
+        raise ValueError("mojo_template: %s states sequence_of %s and a len / getitem protocol method: both would be its "
+                         "__len__ / __getitem__" % (e["name"], m["name"]))
+    get = method_ident(m)
+    return ["", "    def __len__(mut self) raises -> Int:",
+            '        """Python\'s len(model): the number of items `%s` answers (the core\'s list)."""' % get,
+            '        return max(self.%s().count(""), 0)' % get,
+            "", "    def __getitem__(mut self, i: Int) raises -> NestedItem:",
+            '        """Python\'s model[i]: item i (from 0) of `%s`\'s answer, its fields read by their place '
+            '(NestedItem)."""' % get,
+            "        var answer = self.%s()" % get,
+            '        var n = answer.count("")',
+            "        if i < 0 or i >= n:",
+            '            raise Error("IndexError: index " + String(i) + " is out of range for " + String(n) + " items")',
+            "        return NestedItem(answer^, String(i))"]
+
+
 def init_text(e):
     """The constructor, and (lane w664, `mojo_varargs`) for a varargs class a second one taking the list's items as
     its positional arguments: `Sequential(lin.core_words(), relu.core_words(), numeric_mode="identical")`, Mojo's
@@ -2616,6 +2653,7 @@ def render(manifest, conformance, function_conformance=None):
         for m in e.get("named_methods", []):
             out.append("")
             out += core_name_docs(named_method_text(m), m["public"], mojo_name(m["public"], "method"))
+        out += sequence_text(e)
         for m, window, total, chunk in e.get("iterated_methods", []):
             # thin-g3 (manifest "iterated"): the lazy form, a Windows walk over the window method
             out.append("")
@@ -2759,6 +2797,10 @@ def render(manifest, conformance, function_conformance=None):
         # lane w664: a varargs constructor gathers its items into one EstimatorList (`init_text`'s varargs form);
         # imported only where one is written (every other generated file unchanged)
         head.append("from mojo_api.member import EstimatorList")
+    if any(sequence_method(x) is not None for x in estimators):
+        # lane w664a: a "sequence_of" class's __getitem__ answers a NestedItem (`sequence_text`); imported only where
+        # one is written
+        head.append("from mojo_api.member import NestedItem")
     head += ["from std.memory import ArcPointer",
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",

@@ -661,3 +661,44 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     assert r_glue.call_problems(found, r_glue.r_sources(None)) == []
     # (the generator writes every file through tools/ops/copyright_line.py)
     assert (ROOT / r_glue.INIT).read_text() == with_copyright(r_glue.init_c(found))
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=(), form="result", op="TRANSFORM",
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(params=[{"name": "layers", "doc": "L.", "value": "list|None", "default": None,
+                              "keyword_only": False}], methods=methods, **kw)
+
+
+def _all_text(e):
+    return "\n".join(v for v in render(manifest([e])).values() if isinstance(v, str))
+
+
+def test_a_varargs_class_takes_its_items_as_the_dots():
+    """Lane w664a (lane w664's r_varargs): the unnamed arguments are the items, sent through `.ml_varargs` (the class's
+    and the parameter's names for its one refusal when `layers =` is given too) as the one list value; a class without
+    "varargs" (the same first list) has no `...` of items and no `.ml_varargs`."""
+    text = _all_text(_listed())
+    assert "function(..., layers = NULL)" in text
+    assert '.ml_varargs("Est", "layers", layers, !missing(layers), ...)))' in text
+    without = _all_text(_listed(varargs=False))
+    assert ".ml_varargs" not in without and "function(..., layers" not in without
+
+
+def test_sequence_of_gives_length_and_double_bracket_over_the_methods_answer():
+    """Lane w664a (lane w664's protocol_methods / protocol_text): the manifest's "sequence_of" (Sequential.layers) gives
+    Python's len(model) and model[i] as length(x) and x[[i]] (from 1, as R counts) over the method's answer; no
+    "sequence_of": no such S3 method."""
+    text = _all_text(_listed(varargs=False, sequence=True))
+    assert 'length.mojolearn_est <- function(x) length(.ml_apply_any(x, "layers"))' in text
+    assert ('`[[.mojolearn_est` <- function(x, i, ...) if (is.character(i)) .subset2(x, i) else '
+            '.ml_apply_any(x, "layers")[[i]]') in text
+    plain = _all_text(dict(_listed(varargs=False, sequence=True), sequence_of=None))
+    assert "length.mojolearn_est" not in plain

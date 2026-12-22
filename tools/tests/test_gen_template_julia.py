@@ -471,3 +471,52 @@ def test_label_sets_are_one_positional_vector_of_block_entries_y():
     assert lit.startswith('_Rich(String["y"], Tuple{String,Bool,Bool,Bool}[("y", false, false, true)]')
     text = estimators_text(manifest([estimator(methods=[f, tr])]))
     assert "_M_Est_transform = _Method(" in text and 'rich = _Rich(' in text
+
+
+LAYERS = {"name": "layers", "doc": "L.", "value": "list|None", "default": None, "keyword_only": False}
+ALPHA = {"name": "alpha", "doc": "A number.", "value": "float", "default": 1.0, "keyword_only": True}
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=(), form="result", op="TRANSFORM",
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(params=[dict(LAYERS), dict(ALPHA)], methods=methods, **kw)
+
+
+def test_a_varargs_class_takes_positional_items_and_a_class_without_it_keeps_its_text():
+    """Lane w664a (lane w664's varargs_lines): `Est(a, b; alpha = 2.0)` calls the keyword constructor with the items as
+    ONE tuple under `layers` (the same C call), refusing `layers =` given too in the one varargs refusal; a class
+    without "varargs" gets exactly its old text: those two lines and the docstring's second signature are the
+    difference."""
+    with_ = estimators_text(manifest([_listed()]))
+    note = ("# Est(layers...; keywords...): the items are the positional arguments, sent as the one list `layers = "
+            "(...)` sends; they are declarations the core copies at construction (temporaries are fine)")
+    form = ('(::Type{Estimator{:Est}})(item_, layers...; kwargs...) = haskey(kwargs, :layers) ? '
+            'throw(MojolearnError(:TypeError, "TypeError: Est() got layers twice: as the arguments and by name; give '
+            'them once")) : Est(; kwargs..., layers = (item_, layers...))')
+    lines = with_.splitlines()
+    assert note in lines and form in lines
+    without = estimators_text(manifest([_listed(varargs=False)]))
+    assert "layers..." not in without
+    rest = with_.replace("\n" + note, "").replace("\n" + form, "")
+    signature = "    Est(layers...; alpha)"
+    assert signature in rest or jt.jl_string(signature)[1:-1] in rest
+    assert rest.replace("\n" + signature, "").replace("\\n" + signature, "") == without
+
+
+def test_sequence_of_gives_base_length_and_getindex_over_the_methods_answer():
+    """Lane w664a (lane w664's varargs_lines): the manifest's "sequence_of" (Sequential.layers) gives Python's
+    len(model) and model[i] as Base.length / Base.getindex over the method's answer (Julia's Vector, from 1); no
+    "sequence_of": no such method."""
+    lines = estimators_text(manifest([_listed(varargs=False, sequence=True)])).splitlines()
+    assert "Base.length(model::Est) = length(layers(model))" in lines
+    assert "Base.getindex(model::Est, i::Integer) = layers(model)[i]" in lines
+    plain = estimators_text(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))
+    assert "Base.length(model::Est)" not in plain
