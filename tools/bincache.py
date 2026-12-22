@@ -432,13 +432,16 @@ def source_digest(repo, script, args, force_tree=False):
     if plan is not None:
         roots, incs, shells = plan
         todo = list(roots)
+        # one directory listing per directory for this walk (lane w645: this legacy walk listed them again for every
+        # import, as tools/ops/stage.py sources did before its own cache; the tree does not change under one key)
+        listings = {}
         while todo:
             f = todo.pop()
             if f in files:
                 continue
             files.add(f)
             for module, names in parse_imports(f.read_text(errors="replace")):
-                got = resolve(module, names, f, incs)
+                got = resolve(module, names, f, incs, listings)
                 if got is None:
                     WIDENED[widened_key] = "unresolved import %r in %s widened the closure" % (
                         module, os.path.relpath(f, repo))
@@ -636,7 +639,22 @@ def _node(f, rel, incs, repo):
 
 def import_closure(repo, roots, incs):
     """({rel: sha256} of every Mojo source the roots reach, {generated rels}).
-    Raises UnresolvedImport for an import of this tree that names no file."""
+    Raises UnresolvedImport for an import of this tree that names no file.
+    One directory listing per directory per walk (lane w645, 2026-12-23): `_node`'s resolve reads the process cache
+    _DIR_NAMES, which only source_closure set around this call; tools/ops/targeted_rows.py calls this walk directly and
+    so listed every directory again for every import. The cache is now set here, for every caller (a caller's own
+    cache, when one is set, is kept), and source_closure's own setting went."""
+    global _DIR_NAMES
+    held = _DIR_NAMES
+    if held is None:
+        _DIR_NAMES = {}  # the tree does not change while one walk reads it
+    try:
+        return _import_closure(repo, roots, incs)
+    finally:
+        _DIR_NAMES = held
+
+
+def _import_closure(repo, roots, incs):
     repo = Path(repo).resolve()
     files, generated = {}, set()
     todo = [(Path(r).resolve(), None) for r in roots]
@@ -766,14 +784,8 @@ def source_closure(repo, script, args, environ, plat=None):
     if plan is None:
         raise UnkeyableBuild("cannot read the compile line of %s" % _rel(script, repo))
     roots, incs, _ = plan
-    global _DIR_NAMES
-    listings = _DIR_NAMES
-    if listings is None:
-        _DIR_NAMES = {}  # the tree does not change while one key is computed
-    try:
-        closure, generated = import_closure(repo, roots, incs)
-    finally:
-        _DIR_NAMES = listings
+    # (one directory listing per directory per walk: import_closure sets the cache itself since lane w645)
+    closure, generated = import_closure(repo, roots, incs)
     closure.update(generator_inputs(repo, generated))
     for extra in ("pixi.toml", "pixi.lock"):
         p = repo / extra
