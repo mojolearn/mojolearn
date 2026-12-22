@@ -2564,6 +2564,7 @@ in the tables after the sections.
 | [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
 | [`W520_D1_WAVE1_SECOND_PATHS` (the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm` / `expm_multiply`, `ByteLanguageModelConfig`, `SmallByteLanguageModelTrainer`, `GPT2Tokenizer`, `BpeTokenizer.from_ranks_file`, `linalg.numeric_mode`, `training.numeric_mode_used` / `vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash`, `DampedETS`, `Session.multi_head_attention`, the verify switches `--all` / `--classic` / `--neural`)](#second-paths-deleted-the-top-level-causal-functions-matmul-lowbitmaterialize-pharmacometricsexpm--expm_multiply-the-language-model-and-tokenizer-aliases-the-mode-and-vendor-twins-fold_pair-trainer_state_hash-dampedets-bpetokenizerfrom_ranks_file-sessionmulti_head_attention-three-verify-switches-2026-12-20-lane-w520-d1) | Public API (no duplicates, plan NO_DUPLICATES Wave 1) | removed (second public names of one operation; Andrew 2026-12-20) | 2026-12-20 | [W520_D1_WAVE1_SECOND_PATHS.patch](../experiments/removed/W520_D1_WAVE1_SECOND_PATHS.patch) |
+| [`SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT` (`Sequential.save_checkpoint`, `Sequential.export`, `Sequential.from_checkpoint`, `LanguageModelTrainer.save_checkpoint`, `LanguageModelTrainer.export_checkpoint`, `LanguageModelTrainer.from_checkpoint`)](#sequential-and-languagemodeltrainer-one-save--load-pair-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: model files) | removed (second names of one writer and one loader; one `save` / `load` pair) | 2026-12-23 | none: never reached main (recoverable at lane/w677-nn-state-dict-init `a70f804b23`) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -27776,3 +27777,35 @@ each marker now live. Nothing here was deleted or rewritten.
   the fit's spec with max_lr rounded to float32 first (bits change where max_lr is not a float32); WarmupCosineLR's
   min_lr is no longer rounded to float32 (bits change where it is not one). Recoverable at: lane/w647-nn-join
   39dcd3ae75. No patch: not an experiment.
+
+## Sequential and LanguageModelTrainer: one save / load pair (2026-12-23, lane w685, PyTorch alignment S6)
+
+- What they were: three public names for one writer and two for one loader. `Sequential.save_checkpoint(path)`
+  (query 119: the MLCKPT01 file with the whole training state and its `.verify.json`), `Sequential.export(path)`
+  (query 120: the same file's inference form, no optimizer state, and its `.verify.json`), both
+  `sequence/sequential_member.mojo` `_save_path(slot, call, export)`; `Sequential.from_checkpoint(path,
+  numeric_mode, device)`, a named constructor with the same NEW words (the checkpoint form, word 0 = 3) and the same
+  body as `Sequential.load`. On `LanguageModelTrainer`: `export_checkpoint(path)` and `save_checkpoint(path)`, two
+  rows of the one query 12 (the JSON checkpoint), and `LanguageModelTrainer.from_checkpoint(path, ...)`.
+- Now: `Sequential.save(path, *, optimizer=True)` (query 119; `optimizer=False` is what `export` wrote: the same
+  `_save_path`, its choice read once per call by `_save_optimizer`); `Sequential.load(path, numeric_mode, device)`
+  the one loader. `LanguageModelTrainer.save(path)` (query 12) and `LanguageModelTrainer.load(path, ...)` (the old
+  constructor's words and place in the estimator table; `export_checkpoint_binary`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes` stay: another file format with another answer, and another input form). No format
+  parameter: `export` wrote the same MLCKPT01 file. Query 120 is retired, never reused.
+- The refusal: a call of a removed method through the C functions (`mojolearn_estimator_method`,
+  `mojolearn_estimator_method_output`) is refused as an unknown attribute in words naming the new spelling, and a
+  construction by a removed constructor's name (`_estimator_index`) the same way
+  (`AttributeError: 'Sequential' object has no attribute 'export': it was removed; use save(path,
+  optimizer=False)`): core/member_schema_run.mojo `schema_removed_name`, read only after a lookup found nothing.
+  Judged by member cases w685_sequential_removed_names_refused (capi/tests/member_cases_w685.json) and
+  p1c2_trainer_part_cpu / _gpu (member_cases_conv_b.json), and for the constructor by tests/native/parity_c_nnblock.mojo.
+- Where: core/schema/nn_sequential.json (the save row; from_checkpoint's estimator removed: core/schema/table_order.txt
+  base 464 -> 463), core/schema/lm_byte.json; sequence/sequential_member.mojo (inline TOMBSTONE at `_Q_SAVE`);
+  capi/mojolearn_core_capi.mojo; core/settings_path_words.mojo, core/verify_devices.mojo, recipe/recipe_run_entry.mojo;
+  every verify test (core/schema/verify_lanes.d/cover2.json: ids kept), member case, native check, C smoke header,
+  template test, docs page and the CHANGELOG / docs/MIGRATION_0.9.2.md rows; the Python and Mojo adapter templates
+  offer a model-file class's own `save` (Python over the runtime's save(path); Mojo beside the trait's save()).
+- Bits: unchanged (the same bodies write and read the same bytes; the verify tests judge the same digests). The
+  schema tables change (one estimator and one method row fewer, one parameter more): regenerated. Recoverable at:
+  lane/w677-nn-state-dict-init a70f804b23 (never reached main). No patch: not an experiment.
