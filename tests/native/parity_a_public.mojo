@@ -32,12 +32,14 @@ checks/, mojo_api/ and tests/native/ (as `native`), so a core import fails the b
 core into the program. They are in tests/native/ (lane cxa-parity: tests of the adapter over the library).
 """
 from mojo_api.member import Member, TreeValue, FoldPairs, NamedOutputs, f32_matrix, apply_float64
+from mojo_api.member import named_int, named_float  # audit w685a: `configure_objects`
 from mojo_api.functions import FunctionArray, FunctionOutputs, AnsweredState, function_id, function_call
 from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name
 from mojo_api.capi_extern import (
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_PREDICT, MEMBER_CLASSES_GIVEN, VENDOR_CPU, MODE_IDENTICAL,
 )
+from mojo_api.capi_extern import MEMBER_OP_TRANSFORM  # audit w685a: `configure_objects` (query 108)
 from mojo_api.capi_pack import core_column
 
 
@@ -338,6 +340,39 @@ def fit_refused(mut m: Member, x: List[Float32], rows: Int, cols: Int, y: List[F
 def made(estimator: String, keys: List[String], values: List[SchemaValue]) raises -> Member:
     """`Member(estimator, keys, values)` with copies of the caller's lists (they stay usable)."""
     return Member(estimator, keys.copy(), values.copy())
+
+
+def configure_objects(mut m: Member, loss: String, optimizer: String, lr: Float64, step_schedule: Bool) raises:
+    """Sequential / UNet configure(<loss class `loss`>(), <optimizer class `optimizer`>(lr=lr)[, StepLR(step_size=1,
+    gamma=0.7)]) (query 108; audit w685a: lane w650's object form, which the parity_a suites' string configure(loss=
+    'mse', optimizer='adam', lr=..., schedule='step', ...) had not reached; one helper for the three suites). Each
+    object is made by name, configure reads its words once, and each is named again after the call (a Mojo local is
+    freed at its last named use)."""
+    var lo = Member(loss, List[String](), List[SchemaValue]())
+    var ok: List[String] = ["lr"]
+    var ov = List[SchemaValue]()
+    ov.append(named_float(lr))
+    var opt = Member(optimizer, ok^, ov^)
+    var keys: List[String] = ["loss", "optimizer"]
+    var values = List[SchemaValue]()
+    values.append(lo.estimator_value())
+    values.append(opt.estimator_value())
+    if step_schedule:
+        var sk: List[String] = ["step_size", "gamma"]
+        var sv = List[SchemaValue]()
+        sv.append(named_int(1))
+        sv.append(named_float(0.7))
+        var sched = Member(String("StepLR"), sk^, sv^)
+        keys.append(String("scheduler"))
+        values.append(sched.estimator_value())
+        _ = m.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                         MemberMatrix(), MemberMatrix())
+        _ = sched.family()
+    else:
+        _ = m.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                         MemberMatrix(), MemberMatrix())
+    _ = opt.family()
+    _ = lo.family()
 
 
 def plain(estimator: String) raises -> Member:

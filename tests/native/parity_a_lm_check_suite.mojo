@@ -55,6 +55,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, pseudo, same_bytes, same_f32, NdArg, nd_f32, admit_flags,
     admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, byte_lm_schedule_json,
+    configure_objects,
 )
 from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex, codec_self_check,
@@ -688,8 +689,8 @@ def _lm_refusals() raises:
     var dense = made(String("Sequential"), _no_k(), _no_v())
     _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("units")),
                          one_value(named_int(4)), MemberMatrix(), MemberMatrix())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("loss")),
-                         one_value(named_text("mse")), MemberMatrix(), MemberMatrix())
+    # (audit w685a: configure(nn.MSELoss(), optim.Adam(lr=1e-3)), the object form; was the old string loss='mse')
+    configure_objects(dense, String("MSELoss"), String("Adam"), 1e-3, False)
     var ones3 = List[Float32](length=6, fill=1.0)
     var ones4 = List[Float32](length=8, fill=1.0)
     var dargs = List[NdArg]()

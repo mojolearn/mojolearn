@@ -55,7 +55,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, same_bytes, same_f32, NdArg, nd_f32, nd_i64, nd_absent,
     admit_core, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, pseudo, adopt_output,
-    linked_device_word,
+    linked_device_word, configure_objects,
 )
 from mojo_api.functions import FunctionArray
 from native.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64
@@ -443,31 +443,7 @@ def _layer(mut m: Member, query: Int, keys: List[String], values: List[SchemaVal
                      MemberMatrix(), MemberMatrix())
 
 
-def _configure(mut m: Member, optimizer: String, lr: Float64, step_schedule: Bool) raises:
-    """configure(nn.MSELoss(), optim.<optimizer>(lr=lr)[, optim.StepLR(step_size=1, gamma=0.7)]) (query 108; audit
-    w685a: lane w650's object form, which this check's string configure(loss='mse', optimizer=..., lr=...,
-    schedule='step', ...) had not reached). Each object is made by name, configure reads its words once, and each is
-    named again after the call (a Mojo local is freed at its last named use)."""
-    var loss = made(String("MSELoss"), List[String](), List[SchemaValue]())
-    var opt = made(optimizer, one_key(String("lr")), one_value(named_float(lr)))
-    var keys: List[String] = ["loss", "optimizer"]
-    var values = List[SchemaValue]()
-    values.append(loss.estimator_value())
-    values.append(opt.estimator_value())
-    if step_schedule:
-        var sk: List[String] = ["step_size", "gamma"]
-        var sv = List[SchemaValue]()
-        sv.append(named_int(1))
-        sv.append(named_float(0.7))
-        var sched = made(String("StepLR"), sk, sv)
-        keys.append(String("scheduler"))
-        values.append(sched.estimator_value())
-        _layer(m, 108, keys, values)
-        _ = sched.family()
-    else:
-        _layer(m, 108, keys, values)
-    _ = opt.family()
-    _ = loss.family()
+# (audit w685a: configure with the objects is native/parity_a_public.mojo `configure_objects`, shared by the suites)
 
 
 def _load_file(path: String) raises -> Sequential:
@@ -494,7 +470,7 @@ def _sequential_checkpoints() raises:
         _layer(m, 0, one_key(String("units")), one_value(named_int(8)))
         _layer(m, 3, List[String](), List[SchemaValue]())
         _layer(m, 0, one_key(String("units")), one_value(named_int(1)))
-        _configure(m, String("Adam"), 0.02, True)  # (was the strings mse, adam, lr 0.02, schedule step 1, 0.7)
+        configure_objects(m, String("MSELoss"), String("Adam"), 0.02, True)  # (was mse, adam, 0.02, step 1, 0.7)
         var seq = Sequential(wrapped=m^)
         seq.fit(x, y, 120, 5, epochs=Optional[Int](1), seed=Optional[Int](0), batch_size=Optional[Int](32))
         var good = directory + "/good.ckpt"
@@ -509,7 +485,7 @@ def _sequential_checkpoints() raises:
         write_bytes(directory + "/short.ckpt", short)
         _refused_with(_checkpoint_refusal(directory + "/short.ckpt"), "CKPT_REFUSE", "a truncated checkpoint")
         var other = _load_file(good)
-        _configure(other.member, String("SGD"), 0.01, False)  # (was the strings mse, sgd, lr 0.01)
+        configure_objects(other.member, String("MSELoss"), String("SGD"), 0.01, False)  # (was mse, sgd, 0.01)
         var problem = String("")
         try:
             other.fit(x, y, 120, 5, epochs=Optional[Int](1), resume=Optional[Bool](True))
