@@ -196,7 +196,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
   what the single-cell planner reads.
 - **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their
-  paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool.
+  paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool. Every number keeps
+  the width the file stores, as AnnData's own reader does: a sparse matrix's `indices` and `indptr` come back int32 or
+  int64 as written (they were always int64; another writer's int16 or uint32 indices become the smallest of int32 /
+  int64 that holds them), a categorical's codes in their stored signed width (they were int64), and int8, int16,
+  uint16, uint64 and float16 arrays as themselves (they were int32, int32, int32, int64 and float32), so
+  `write_h5ad` then `read_h5ad` gives back the same dtypes. An index, pointer or codes dataset stored as uint64 that
+  holds a value above 2^63 - 1 is refused with a message naming it. A sparse matrix's values of any of these widths
+  (float16, int8, int16, uint8, uint16, uint32, uint64 or bool, besides float32, float64, int32 and int64) are taken
+  wherever a sparse X is, from every language, cast once to float32.
 - **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
   Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
   X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
@@ -213,7 +221,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   takes each language's own list of strings as `data` (and a categorical's `categories` as a list), and `get` gives
   it back as that language's list of strings. The container keeps its own copy of a list (also with `copy=False`),
   in the form `read_h5ad` keeps a file's string column in, so `write_h5ad` writes both alike. Rust passes a
-  `PackedText` where an array goes. `digest` takes a list of strings.
+  `PackedText` where an array goes. `digest` takes a list of strings, and in Python a NumPy string array too. A list
+  of strings is one axis of values in every language: a two-dimensional array of strings (Python) or cell matrix of
+  texts (MATLAB), a character matrix (R) or a matrix of strings (Julia) given where a list goes is refused with a
+  message naming the argument (it was read as fewer values, or flattened), and an `(n, 1)` column goes as its `n`
+  values in Python, R, Julia and MATLAB alike. In R a length-one character vector is one string, as R holds it;
+  `digest(as.array("a"))` or `digest(list("a"))` hashes the list of one string, as `digest(["a"])` does elsewhere.
+  An empty list of strings or an empty array is sent as given and empty in every language (Mojo and Go's
+  `SetAttribute` sent it as missing).
 - **`SingleCellData.set` checks a text column once.** A text column given as its bytes (with `offsets`, or each value
   NUL-ended) is now refused when its bytes are not valid UTF-8 or its offsets decrease, as a list of strings is; it
   was kept and answered as given.
@@ -328,6 +343,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gone.
 - **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
   SciPy keeps them; the submodule `randstreams` no longer exports them.
+- **`rng` for `stats.qmc.Sobol` and `Halton`, as SciPy 1.18.** The scrambling's seed is `rng`; `seed` is still taken
+  with the same meaning, as SciPy takes it, and giving both raises SciPy's `TypeError`. `rng=None` (the default) now
+  takes a new seed from the operating system's entropy at each construction, as SciPy does (it was seed 0); an
+  unscrambled sequence reads no seed. `Sobol(bits=)` takes 1 to 32 (it took 32 only); None is 30, SciPy's default: at
+  most `2**bits` points are drawn and the next one raises SciPy's `ValueError`, and with up to 24 bits every
+  coordinate is a multiple of `2**-bits`. The points stay float32. `random(n, *, workers=-1)` takes SciPy's `workers`:
+  -1 (every core, what is always run) is the default here and the only count taken (SciPy's default is 1); a
+  positive count raises `ValueError`.
+- **`RandomStream` follows `numpy.random.Generator` further.** `RandomStream()` with no seed takes a new seed from the
+  operating system's entropy, as `numpy.random.default_rng()` does (it was seed 0); give a seed for draws that repeat.
+  `permutation(x, axis=0)` takes an array and answers its copy shuffled along `axis`, in its own element type, with
+  the integer form's permutation at the same place of the stream. `random`, `standard_normal`,
+  `standard_exponential` and `standard_gamma` take `dtype` (float32, their default here; float64 raises `TypeError`)
+  and `out` (only None: the draws are returned), and `standard_exponential` takes NumPy's `method`: 'inv', the
+  inverse transform it draws, is its default here (NumPy's is 'zig'), and `method='zig'` raises `ValueError`.
 - **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
   `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives,
   NaN policies and broadcasting of `x` and `y`. Spearman's and Kendall's coefficients come from exact integer counts;
@@ -579,7 +609,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
   `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
   float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
-  float paths keep theirs.
+  float paths keep theirs. `welch` and `csd` take `average='median'` (for each frequency the median over the
+  segments, of the real and imaginary parts separately for `csd`, divided by SciPy's median bias), and `csd` takes x
+  and y of different shapes as SciPy does: the axes other than `axis` broadcast and the shorter signal is
+  zero-padded along `axis`. `get_window` and every function given a window name refuse a bad name, parameters a
+  window does not take, a missing parameter and a length that is not a positive integer in SciPy 1.18's words.
+  `get_window` takes a bool `Nx` as the integer it is (`True`: one point) and refuses an `fftbins` that is not a
+  bool, as SciPy 1.18 does.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the

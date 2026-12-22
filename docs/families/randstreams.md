@@ -8,16 +8,16 @@ Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_
 
 | Public name | Reference | What it is | Where it runs |
 |---|---|---|---|
-| `RandomStream(seed, stream, *, device)` | `numpy.random.Generator(numpy.random.Philox(seed))` | a seeded stream; each call draws from its own sub-stream `(stream << 32) \| call` | both |
-| `.random`, `.uniform`, `.normal`, `.standard_normal`, `.exponential`, `.standard_exponential`, `.gamma`, `.standard_gamma` | the `Generator` methods of the same names | float32 draws | both |
+| `RandomStream(seed=None, stream, *, device)` | `numpy.random.Generator(numpy.random.Philox(seed))` | a seeded stream; each call draws from its own sub-stream `(stream << 32) \| call`; seed None a new seed from OS entropy at construction (`default_rng(None)`, core/seed_none.mojo SEED_NONE_SPLITTER; lane w680) | both |
+| `.random`, `.uniform`, `.normal`, `.standard_normal`, `.exponential`, `.standard_exponential`, `.gamma`, `.standard_gamma` | the `Generator` methods of the same names | float32 draws; `dtype` float32 (float64 refused), `out` only None, `standard_exponential(method)` 'inv' (the inverse transform, the default here), 'zig' refused (audit w680a) | both |
 | `.integers(low, high, size, dtype, endpoint)` | `Generator.integers` | int64, `high - low <= 2**32` | both |
-| `.permutation(n)` | `Generator.permutation` (integer argument) | int64 | both |
+| `.permutation(x, axis=0)` | `Generator.permutation` | int x: int64 positions; array x: its copy shuffled along `axis` in its own dtype, choice's body over `x.shape[axis]` taken whole (the int form's permutation; lane w680) | both |
 | `.beta`, `.standard_t`, `.lognormal`, `.dirichlet`, `.multivariate_normal` | the `Generator` methods of the same names and signatures (parameters broadcast, at most two dimensions) | float32 draws (lane w530-t18) | both |
 | `.binomial`, `.poisson` | `Generator.binomial`, `Generator.poisson` | int64 counts, n and lam at most 2**24 | both |
-| `.choice(a, size, replace, p, axis, shuffle)` | `Generator.choice` | int64 indices, or an array's entries as float64 | both |
+| `.choice(a, size, replace, p, axis, shuffle)` | `Generator.choice` | int64 indices, or an array's entries in its own element type (lane w560-array-params); `shuffle=True` honoured (random order), `shuffle=False` takes the same answer | both |
 | `.state_dict()`, `.load_state_dict()` | `mojolearn.Generator` | `{seed, stream, counter}` | host |
-| `Sobol(d, *, scramble, bits, optimization, seed, device)` | `scipy.stats.qmc.Sobol` | d <= 37, `random`, `random_base2`, `reset`, `fast_forward`, `num_generated` | both |
-| `Halton(d, *, scramble, optimization, seed, device)` | `scipy.stats.qmc.Halton` | d <= 10000, `random`, `reset`, `fast_forward` | both |
+| `stats.qmc.Sobol(d, *, scramble, bits, rng, optimization, seed, device)` | `scipy.stats.qmc.Sobol` | d <= 37, `random(n, *, workers=-1)` (-1 only: every core always runs), `random_base2`, `reset`, `fast_forward`, `num_generated`; `rng` (SciPy's `seed` taken too, both refused), None a new seed from OS entropy when scrambled; `bits` 1 to 32 (None 30): the table masked to `bits` bits once, 2**bits points (lane w680) | both |
+| `stats.qmc.Halton(d, *, scramble, optimization, rng, seed, device)` | `scipy.stats.qmc.Halton` | d <= 10000, `random(n, *, workers=-1)` (as Sobol's), `reset`, `fast_forward`; `rng` as Sobol's | both |
 
 "Both": a batched GPU kernel (one thread per Philox block or per point) and the host column (the same unit body over
 the host cores), from one source (`src/randstreams/fill.mojo`, `src/randstreams/qmc.mojo`). No cpu-only method.

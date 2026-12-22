@@ -464,6 +464,290 @@
    ]
   },
   {
+   "name": "write_h5ad_round_trip_widths",
+   "fixture": "lane w675 (formats/h5ad_read.mojo THE WIDTHS; anndata's _io/specs/methods.py write_sparse_compressed stores indices and indptr in the arrays' own dtypes and read_sparse / read_array return what the file holds): the file's own integer width survives a round trip. layers['counts'] a CSR float64 (2, 3) with int64 indices [0, 2, 1] and int32 indptr [0, 2, 3] (the other pairing than write_h5ad_round_trip's int32 / int64), obsm['X_codes'] a dense int8 (2, 2) [1, -2, 3, 4] (int8 was widened to int32 before) and obs['grp'] a categorical with int8 codes [0, 1] over 'u', 'v' (codes were widened to int64 before) set, written (compression None), read back: each `get` holds the same fields, dtypes, extents and bytes as before the write. A narrower stored index type (int16, uint32 from another writer) cannot be produced here: SingleCellData.set and write_h5ad take int32 and int64 indices only; the reader's widening of such a file is stated in its module note.",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      },
+      {
+       "key": "shape",
+       "kind": "integers",
+       "integers": [
+        2,
+        3
+       ]
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F64",
+       "rows": 3,
+       "cols": 0,
+       "data": [
+        1.5,
+        -2,
+        3
+       ]
+      },
+      {
+       "key": "indices",
+       "dtype": "I64",
+       "rows": 3,
+       "cols": 0,
+       "data": [
+        0,
+        2,
+        1
+       ]
+      },
+      {
+       "key": "indptr",
+       "dtype": "I32",
+       "rows": 3,
+       "cols": 0,
+       "data": [
+        0,
+        2,
+        3
+       ]
+      }
+     ]
+    },
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_codes"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "I8",
+       "rows": 2,
+       "cols": 2,
+       "data": [
+        1,
+        -2,
+        3,
+        4
+       ]
+      }
+     ]
+    },
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "grp"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "I8",
+       "rows": 2,
+       "cols": 0,
+       "data": [
+        0,
+        1
+       ]
+      },
+      {
+       "key": "categories",
+       "dtype": "U8",
+       "rows": 4,
+       "cols": 0,
+       "data": [
+        117,
+        0,
+        118,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$c0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$k0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_codes"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$g0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "grp"
+      }
+     ],
+     "expect": [
+      {
+       "of": "kind",
+       "text": "categorical"
+      }
+     ]
+    },
+    {
+     "function": "adapters.h5ad.write_h5ad",
+     "values": [
+      {
+       "key": "filepath",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write_widths.h5ad"
+      },
+      {
+       "key": "adata",
+       "ref": "$self"
+      }
+     ]
+    },
+    {
+     "function": "adapters.h5ad.read_h5ad",
+     "values": [
+      {
+       "key": "path",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write_widths.h5ad"
+      }
+     ],
+     "states": [
+      {
+       "of": "adata",
+       "as": "$back"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$c0.*"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_codes"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$k0.*"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "grp"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$g0.*"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "name": "write_h5ad_lzf_refused",
    "fixture": "formats/h5ad_write.mojo h5ad_compression_level: compression='lzf' refused in words naming gzip and None",
    "estimator": "SingleCellData",

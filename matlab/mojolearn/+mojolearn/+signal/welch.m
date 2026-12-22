@@ -12,7 +12,7 @@ function varargout = welch(varargin)
 %     return_onesided: The one-sided spectrum of a real signal (bool, default true).
 %     scaling: 'density' (V**2/Hz) or 'spectrum' (V**2) (str, default "density").
 %     axis: The axis of the samples (int, default -1).
-%     average: 'mean' ('median' is refused by the entry) (str, default "mean").
+%     average: How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more (str, default "mean").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: f, Pxx
 %

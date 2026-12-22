@@ -606,6 +606,7 @@ fn main() {
         let e1: [f64; 2] = [0.5, -1.5];
         let e2: [f32; 6] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0];
         let e3: [&str; 6] = ["a", "bb", "", "ccc", "dddd", "eeeee"];
+        let e4: [&str; 1] = ["only"];
         let path = dir.join("xlang_round_trip.h5ad").to_string_lossy().into_owned();
         let made_back = (|| -> mojolearn::Result<mojolearn::SingleCellData> {
             let data = mojolearn::SingleCellData::builder().build()?;
@@ -613,6 +614,7 @@ fn main() {
             data.set(ArrayRef::new(&e1, &[1, 2])?, None, None, None, None, None, None, &Options::new().keyword("slot", "obsm").keyword("key", "X_pca"))?;
             data.set(ArrayRef::new(&e2, &[1, 6])?, None, None, None, None, None, None, &Options::new().keyword("slot", "layers").keyword("key", "counts"))?;
             data.set(ArrayRef::from(&PackedText::new(&e3)?), None, None, None, None, None, None, &Options::new().keyword("slot", "var").keyword("key", "gene_name"))?;
+            data.set(ArrayRef::from(&PackedText::new(&e4)?), None, None, None, None, None, None, &Options::new().keyword("slot", "obs").keyword("key", "label"))?;
             mojolearn::functions::adapters::single_cell::run("pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}", &data).call()?;
             mojolearn::functions::adapters::h5ad::write_h5ad(&path, &data).call()?;
             mojolearn::functions::adapters::h5ad::read_h5ad(&path).call()
@@ -651,12 +653,20 @@ fn main() {
                     },
                     Err(e) => refused("state_h5ad_round_trip", "var.gene_name", e.text()),
                 }
+                match back.get(&Options::new().keyword("slot", "obs").keyword("key", "label")) {
+                    Ok(o) => match o.texts("data") {
+                        Some(t) => digest_texts("state_h5ad_round_trip", "obs.label", t),
+                        None => refused("state_h5ad_round_trip", "obs.label", "get answered no data list of str"),
+                    },
+                    Err(e) => refused("state_h5ad_round_trip", "obs.label", e.text()),
+                }
             }
             Err(e) => {
                 refused("state_h5ad_round_trip", "X", if made { e.text() } else { "no temporary directory" });
                 refused("state_h5ad_round_trip", "obsm.X_pca", if made { e.text() } else { "no temporary directory" });
                 refused("state_h5ad_round_trip", "layers.counts", if made { e.text() } else { "no temporary directory" });
                 refused("state_h5ad_round_trip", "var.gene_name", if made { e.text() } else { "no temporary directory" });
+                refused("state_h5ad_round_trip", "obs.label", if made { e.text() } else { "no temporary directory" });
             }
         }
     }

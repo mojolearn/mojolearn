@@ -268,9 +268,13 @@ def r_int32_names(words):
 
 def r_position_outputs(outputs):
     """The int64 outputs the schema marks as positions ("positions") whose name is not on R's list (a splitter's train
-    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark."""
+    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark. Lane w680
+    (T11): an "entry" output too (RandomStream.permutation's "values": int64 positions for an integer x, an array x's
+    own entries in its own type for an array x); R/model.R `.ml_int_answer` makes only an int64 field an R integer, so
+    an array x's float entries come back as they are."""
     return [o["name"] for o in outputs or []
-            if o.get("positions") and o.get("dtype") == "I64" and o.get("name") and o["name"] not in R_POSITION_NAMES]
+            if o.get("positions") and o.get("dtype") in ("I64", "entry") and o.get("name")
+            and o["name"] not in R_POSITION_NAMES]
 
 
 def r_name(name):
@@ -1325,10 +1329,13 @@ def function_text(f):
                     r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 # lane w669 (task L2 (B)): a character vector (a list of str, as the tree reads one of other than one
                 # value) goes as ONE TEXT array, packed once by the glue: the core's text digest, the same digest the
-                # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words)
-                "  if (is.character(%s) && is.null(dim(%s)) && length(%s) != 1L && !anyNA(%s)) "
-                "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
-                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words).
+                # lane w675 (item 2): R's ONE rule for a length-one vector (`.ml_tree`'s `one`, the numeric line above):
+                # without a dim it is one value; a rank-1 dim (as.array(x)) marks a list, so a dim'd vector of one
+                # string goes as the TEXT array of one, as the other nine languages' list of one does
+                "  if (is.character(%s) && length(dim(%s)) <= 1L && (length(%s) != 1L || !is.null(dim(%s))) && "
+                "!anyNA(%s)) return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 "  tree_ <- .ml_digest_tree(%s)" % r_sym(src),
                 "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
                     path, r_sym(items), r_sym(structure)),
@@ -1559,8 +1566,13 @@ def function_pages(plans):
             # into, not R arguments: `function_text`)
             dtypes = next(("/".join(a.get("dtypes") or []) for a in signature_arrays(f) if a["name"] == filled[0]), "")
             kinds = " (%s)" % dtypes if dtypes else ""
+            # (lane w675, item 2: R's one rule for a length-one vector, the one every R value conversion here keeps,
+            # stated where a digest user reads it: R cannot tell "a" from a vector of one string)
             args = [(filled[0], "the value: a numeric array%s, or any other R value (a number, a text, a raw "
-                                "vector, NULL, a list of those, arrays inside it)." % kinds),
+                                "vector, NULL, a list of those, arrays inside it). A vector of length one without a "
+                                "dim is one value (\"a\" is a string, 2.5 a number); give a list of one as "
+                                "as.array(x) or list(x), which digest as the other languages' list of one "
+                                "([\"a\"] in Python)." % kinds),
                     ("...", "the function's other parameters, by name.")]
         else:
             args = [(a["name"], "an array (%s)%s.%s" % ("/".join(a.get("dtypes") or []),
@@ -2598,10 +2610,11 @@ def cross_language_r(plans):
         "  held <- if (inherits(a, \"mojolearn_float32\") && is.double(v)) \"\\theld=F64\" else \"\"",
         "  line(name, part, paste0(as_text(digest(a)), \"\\t\", word_of(a), \"\\t\", shape_of(a), held))", "}", "",
         "# (lane w669) a list of str (a text column's answer, R's character vector): digested as that vector (the core's",
-        "# text digest, the same in every language); its dtype word TEXT and rows x cols its count x 1",
+        "# text digest, the same in every language); its dtype word TEXT and rows x cols its count x 1. (lane w675)",
+        "# as.array: a vector of ONE string is a list of one only with a dim (R's rule for a length-one vector)",
         "text_line <- function(name, part, v) {",
         "  v <- as.character(v)",
-        "  line(name, part, paste0(as_text(digest(v)), \"\\tTEXT\\t\", length(v), \"x1\"))", "}", "",
+        "  line(name, part, paste0(as_text(digest(as.array(v))), \"\\tTEXT\\t\", length(v), \"x1\"))", "}", "",
         "run <- 0L", "",
         "estimator <- function(name, make, fit, X, y, method, call, dtype) {",
         "  run <<- run + 1L", "  part <- if (fit) \"state\" else method",

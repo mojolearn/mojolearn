@@ -514,5 +514,148 @@ table row with the exact obstacle (PAGA: core/verify_c.mojo:1074 refuses a CSR c
 CSR elements are digested only; the sketch's one draw-free answer is the zero row; SkewedChi2's log(x + c) = 0 still
 leaves cos(b)).
 
-**Units not started: decomposition (25), prepsel (25), metricsfn (11): 61 names left.** References of the 27 linear and 27
-cluster new tests are owed (recorded at the release).
+**Unit decomposition (lane w674, 2026-12-23, same branch): 24 of 25 judged, 1 recorded with its exact obstacle, 0
+left.** The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests fit the shared fixture or irregular rows through seeded or iterative
+  solvers, and the one exactly workable fixture (identity.safetensors-widen-f16) holds 1024.5, which is no float16 value,
+  so its widened value depends on the fixture loader's rounding; it gets no `expect`.
+- 24 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_decomposition.json` (`identity.judged.*`),
+  on 1 to 5 rows, the arithmetic in each note. Signs: PCA and TruncatedSVD on diagonal covariance / Gram matrices whose
+  eigenvectors are the unit vectors, signed by the product's largest-|entry| rule (x_decomp/pca_oracle.mojo
+  host_sign_flip, the device's sign_flip_kernel); Isomap's embedding by svd_flip's rule in mani_top_eig. Everything else
+  is sign-free or draw-free by construction: Cholesky's solve (jitter 1, exact integers), the PLS family's one-component
+  predict (a target in the span of orthogonal centred columns: predict = y), TSNE's two-point KL (P = Q = 0.5 for any
+  embedding: 0), NMF from nndsvd on a rank-one matrix (an exact factorization, a fixed point), the random projections' and
+  FastICA's full-rank round trips (any draw, any unmixing), FactorAnalysis' EM fixed point in two steps (noise_variance_
+  [1, 4]), the dictionary learners' atoms on axis rows with OMP's one-atom round trip, SparseCoder's soft threshold, the
+  SparsePCAs' unit components and ridge round trip, MinCovDet's support of a square and a far outlier (location_ and the
+  consistency-corrected covariance_), EllipticEnvelope's labels, LDA's one topic (word counts plus the prior), LLE's
+  one-neighbour error 3 - sqrt 3, ALS's ranking by confidence (monotone for any start), widen_f16 (exact).
+- 1 recorded "no exact judged answer on a light fixture: digest + arm only", its obstacle in its table row:
+  manifold.spectral_embedding (a function test states its named output whole, tools/ops/gen_verify_table.py:2754 and
+  core/verify_run.mojo:2771, and the embedding has no sign pin, spectral/IDENTICAL_SPECTRAL_CONTRACT.md:89-90; the
+  estimator's test judges the sign-free centre coordinate through a leading-values expect, which function tests lack).
+  A reference difference found on the way, recorded and not fixed: scikit-learn 1.9 applies
+  `_deterministic_vector_sign_flip` to the spectral embedding (sklearn/manifold/_spectral_embedding.py:473); the product
+  does not.
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w674`): the unit's arms move an answer by an ulp
+  (the x_decomp add / gemm gates) or touch another route, so eighteen new patches fault the estimator's own arithmetic,
+  each checked with `git apply --check --directory=src`, both columns (the host and the device spelling patched together
+  where the product has two): PCA's covariance divided by n, TruncatedSVD's singular scale n - 1, the PLS predict's mean
+  subtracted, TSNE's KL without q, NMF's nndsvd H by s, the random projection pseudo-inverse without its Gram solve,
+  FastICA's inverse mean subtracted, FactorAnalysis' psi share unclipped, OMP's least correlated atom, the soft
+  threshold's sign dropped, the SparsePCA ridge doubled, MinCovDet's reweighting factor dropped, EllipticEnvelope's labels
+  swapped, LDA's prior doubled, Isomap's kernel -D^2, LLE's error unsquared, ALS's right side without its confidence,
+  Cholesky's jitter dropped. Four existing rows now name tests whose answers are exact at tolerance 0: the linalg host /
+  door one-ulp stores (cholesky, widen-f16) and the x_decomp gemm gates (sparse-random-projection).
+
+**Audit w674a (2026-12-23, same branch): 25 of 25 judged, 0 recorded with a reason, 0 left.** Every one of the 24
+answers was worked again in exact fractions from the product's code: PCA through x_decomp/pca_oracle.mojo
+`host_pca_fit` (the centred split-K Gram, times 1 / (n - 1) = 1 / 4 exactly, a diagonal the Jacobi leaves,
+`host_sign_flip`, singular values sqrt(lambda (n - 1)) in binary64 rounded once: 2.8284271 and 1.4142136 lie within
+6e-8 of the float32 words, inside 1e-6); TruncatedSVD's exact solver through `host_tsvd_fit` / `tsvd_fit_device`
+(the TSQR route is `fast` only, x_decomp/qfix.mojo TSVD_QFIX); FactorAnalysis' EM through x_decomp/fa_em.mojo (psi
+from ones; Rx of the QR, its squared singular values (9, 4), then (9, 1); step 3's log-likelihood equals step 2's, so
+the loop stops before a third update at the default tol 0.01: [1, 4]; the Apple `fast` Gram loop is not an
+`identical` route, decomp_owner_dev.mojo `fa_flags`); TSNE's two points (admitted: n >= 2 and perplexity 1 < 2,
+x_ann/mani_tsne_run.mojo; one neighbour, the conditional p = v / v = 1 for any beta, P = 0.5, and ts_kl_cell over the
+final P and q with no exaggeration in P: 0); NMF (W's half sweep first, x_decomp/nmf.mojo `nmf_cd`); the dictionary
+learners (lasso_lars and lasso_cd both run x_decomp/cells.mojo `lasso_row`, which minimizes 1/2 ||x - D^T w||^2 +
+alpha ||w||_1 with alpha unscaled: scikit-learn's `alpha / n_features` inside LassoLars' 1 / (2 n_samples) loss is the
+same objective, so the codes 15/16 and 8/9, then 3 and 2, are exact for the product; SparseCoder's threshold takes
+transform_alpha unscaled, as scikit-learn's); MinCovDet / EllipticEnvelope (x_decomp/chi2.mojo `consistency_factor`
+is scikit-learn 1.9's `_consistency_factor`, applied in correct_covariance and reweight_covariance alike); ALS (the
+exact solve, use_cg False by default; the GPU rows are `als_block_kernel` through `launch_als_rows`, both device
+routes); LLE (the singular value at n - 2 of the descending SVD, squared). No expected value or tolerance changed.
+No setting is refused (each lane against its schema row and member admission: TruncatedSVD n_components 2 = d in
+[1, d]; LLE n_neighbors 1 < 3 rows; Isomap n_neighbors 2 < 4; TSNE as above; PCA n_components None = 2; the
+estimators with a conformance_construct, TSNE, the random projections and SparseCoder, state it whole). Defects
+fixed: (1) the scalar attributes kl_divergence_ and reconstruction_error_ now state `"shape": []` (rank 0, the
+attribute read's answer for a SCALARS attribute, core/member_schema_run.mojo `schema_attribute_shape`); the form
+without a shape was accepted too, the stated rank makes the answer whole. (2) w674-pinv-rows-gram-skipped is re-cut
+as w674a-pinv-rows-gram-doubled (the Gram 2 C C^T in kit_pinv_rows): C^T is the right pseudo-inverse whenever C C^T =
+1, so the old arm could not move SparseRandomProjection and moved GaussianRandomProjection only by its draw's c^2 -
+1; the new one halves every round trip for any draw and also arms FastICA (mixing_ is kit_pinv_rows of its
+components). (3) The SparseRandomProjection GPU gate row was traced: the transform is the tiled project_kernel (not
+patched by the gate), the lazy pseudo-inverse's Gram and the inverse product are gemm_part_cell (patched), so [0]
+moves; the note says so. (4) The obstacle of manifold.spectral_embedding is not one on the direct route (k == n - 1):
+the dense eigh signs each eigenvector by its largest-magnitude entry (x_decomp/eigh_ops.mojo; the host twin
+eigh_op_sym_host), so `identity.judged.spectral-embedding-fn` judges the whole output [0, 0.8164966, -0.4082483] of
+the 3-node star, armed by w668a-se-norm-laplacian-dropped (the function runs the same member fit), and
+`identity.judged.spectral-embedding` (unit cluster) now states the same signed embedding. scikit-learn's sign rule
+on every route, after the division by sqrt(degree), is a product change on six device routes and the host column:
+not confined, its exact task is docs/plans/OPEN_WORK_0.9.2.md part B item 8. Patches: all 18 of lane w674 and the
+re-cut apply with `git apply --check --directory=src` (one command each); 17 of lane w674's rows stay as written.
+
+**Unit prepsel (lane w681, 2026-12-23, same branch): done, 24 of 25 judged, 1 recorded with its exact obstacle, 0
+left.** The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests run twelve irregular rows (the shared m_transform fixture) or a
+  fixture through seeded or interpolating steps whose words are not worked; none could take a hand-worked `expect`.
+- 24 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_prepsel.json` (`identity.judged.*`), on
+  2 to 6 rows, the arithmetic in each note. Closed forms in the product's conventions, read in its code: RobustScaler's
+  quartiles on sample points (x_prep/prims.mojo quantile_unit, numpy's linear rule at g = 0), MaxAbsScaler by
+  power-of-two maxima, Binarizer's strict x > threshold, Normalizer l2 with a zero row left unchanged,
+  PolynomialFeatures in itertools' order with the bias first, QuantileTransformer with n_quantiles = the five distinct
+  samples (the transform i / 4), SimpleImputer's mean with the holes as exact zeros, KBinsDiscretizer's uniform edges
+  with a value on an edge (side='right'), SplineTransformer's degree-1 hat functions, OrdinalEncoder / OneHotEncoder on
+  sorted numeric categories, TargetEncoder's full-data encodings with smooth 2 ((sum + smooth mean) / (count + smooth)),
+  Log1pTransformer in base 2, ArcsinhTransformer at x / cofactor = 3/4 (asinh = ln 2 through exact steps),
+  TotalCountNormalizer with target_sum 4, ClippedStandardScaler's ddof-1 deviation, RegressOut on a column on the
+  covariate's line and one orthogonal to it, HighlyVariableGenes cell_ranger's raw means and dispersions, the label
+  transformers' codes (classes sorted by the core's encoder), VarianceThreshold's population variances, SelectKBest's
+  f_classif F statistics (dyadic on identity.fs-select-percentile's fixture: [2400, 1.5, 0, 0.375]). PowerTransformer's
+  lambda is a golden-section optimum (x_prep/transform.mojo pt_fit_unit), so its test judges the round trip
+  inverse_transform(transform(X)) = X, the identity for every lambda, at 1e-4. Tolerance 0 on 19 tests (every word
+  dyadic in the product's order); 1e-6 to 1e-4 on the other five, each bound stated in its note.
+- 1 recorded "no exact judged answer on a light fixture: digest + arm only", its obstacle in its table row: Scrublet
+  (the doublets' parents are draws of the seeded splitmix64 stream, x_prep/scrublet.mojo:69 and :101; the draw-free
+  fixture of identical cells leaves every k-NN distance 0 and a one-value histogram for the automatic threshold,
+  x_prep/scrublet.mojo:433).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`): 13 tolerance-0 tests are named on the x_prep store gates
+  (coverage-gate-x_prep-store-gpu / -cpu, x_prep/common.mojo `st`): every output word of those tests is stored by `st`
+  on both columns (the GPU column's kernels and the host program run the same units), the gate adds one ulp to the
+  final word, and each note works the one value whose faulted operands could otherwise cancel (QuantileTransformer's
+  0.5 reads 0.5 + 2^-24, SplineTransformer's 1 reads 1 + 2^-23, MaxAbsScaler's -1 never returns to -1, RobustScaler's 0
+  reads about -2^-22). The six count-data tests are named on their family's arms (coverage-x_prep-sc-log1p, -asinh,
+  -rowtotal-sum, -scale-clip, -seg-var, -resid, GPU and CPU twins), which move each answer by 0.1 % to 100 %. Three new
+  patches fault the estimators' own arithmetic, each `git apply --check --directory=src`: w681-pt-inverse-mean-sign
+  (PowerTransformer's inverse subtracts the mean: row 0 about -4 for 1), w681-f-classif-dfw-n (f_classif's within-class
+  dof n: [3600, 2.25, 0, 0.5625]), w681-label-codes-reversed (core/member_labels.mojo member_labels_codes: LabelEncoder
+  [0, 2, 0, 1] for [2, 0, 2, 1], and the binarizers' rows; the x_prep gates do not reach these int32 outputs, which the
+  core's door computes on the host for either column).
+
+**Audit w681a (2026-12-23, same branch): 25 of 25 judged, 0 recorded with a reason, 0 left (prepsel: 32 COVERED IN
+VERIFY, 0 ARMED, NOT JUDGED).** Every one of the 24 answers was worked again in exact fractions from the product's code
+on the path a tiny input takes (RobustScaler through x_prep/prims.mojo quantile_unit at g = 0 and scale_params_unit;
+QuantileTransformer's references from x_prep/cpu2_prep.mojo c2_grid_unit, both interps of qt_apply_unit landing on
+grid points; Normalizer's correctly rounded roots 2 and 4; PolynomialFeatures' bias-first order; SimpleImputer's mean
+over the marked entries, fill_unit's plain copy; KBinsDiscretizer's edges min + i step and `<=` on interior edges,
+scikit-learn's searchsorted side='right'; SplineTransformer's knots (-1, 0, 1, 2, 3), _span and _bsplvb at all four
+points; the encoders' sorted categories and binary search; TargetEncoder's te_value (sum + smooth mean) / (count +
+smooth), scikit-learn's `_fit_encoding_fast`; the count-data units of x_prep/sc_prep.mojo; f_classif through
+csb_fold_unit's exact class means and fcb_fin_unit, the 0 of column 2 being 0 / 1, not 0 / 0; VarianceThreshold's
+col_stats then var_ptp): no expected value or tolerance changed, and every one of the 19 tolerance-0 literals is the
+exact float32 result in the product's order. No setting is refused (TargetEncoder cv=2 / shuffle=False are admitted
+and read by fit_transform only; HighlyVariableGenes cell_ranger has no gene minimum, its bins are SP_CR_EDGES
+percentiles over any d). Arms: each of the 13 x_prep store-gate tests was traced to a final `st` of a nonzero normal
+word that the gate moves (MaxAbsScaler's GPU fit is the direct route, its transform's affine `st` moves -1); none sits
+at a tolerance the one-ulp move cannot fail; the six count-data tests reach their arms' units. Defects fixed: (1)
+Scrublet's obstacle did not hold: with n_neighbors = 1, two cells and sim_doublet_ratio 0.5, k_adj + 1 = 3 = n + m
+(admitted, x_prep/scrublet.mojo:536), every neighbour set is every cell, so the scores are draw-free:
+`identity.judged.scrublet` judges doublet_scores_ [2/3, 2/3], doublet_scores_sim_ [2/5], threshold_, detected 1 and
+detectable 0, armed by coverage-x_prep-sc-scrublet-score-gpu / -cpu (6/7 and 2/3). (2) w681-label-codes-reversed
+faulted core/member_labels.mojo member_labels_codes, every classifier score's lookup as well; re-cut as
+w681a-label-transform-codes-reversed in core/member_host_door.mojo:2681-2684 under label_transform and TRANSFORM (the
+lookup is these transformers' whole arithmetic; they have none of their own). (3) w681-f-classif-dfw-n's hunk in
+x_prep/stats.mojo anova_f is off the identical route (the identical SelectKBest runs fcb_fin_unit on both columns) and
+shared with scipy.stats.f_oneway: dropped; the faulted scores are about [3600, 2.25, 0, 0.5625] (0.25 / 6 rounds).
+(4) PowerTransformer's 1e-4 is now derived from the lambda the product fits: the objective's valley is at about 0.66
+(0.42951, 0.42877, 0.42896 at 0.6, 0.65, 0.7), where the round trip's error is about 6e-6; the inverse-mean fault
+reads about -2.3 for 1 (the note said -4, for lambda near 1). Patches: w681-pt-inverse-mean-sign,
+w681-f-classif-dfw-n and w681a-label-transform-codes-reversed apply with `git apply --check --directory=src`.
+
+**Unit not started: metricsfn (11 names left).** References of the 27 linear, 27 cluster, 25 decomposition and 25
+prepsel new tests are owed (recorded at the release; identity.judged.spectral-embedding's expected values changed, its
+fixture and digest did not).

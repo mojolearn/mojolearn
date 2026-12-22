@@ -49,7 +49,9 @@ from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.sparse_admit import sparse_desc_read, sparse_admit_csr32
+from core.sparse_admit import (
+    sparse_desc_read, sparse_admit_csr32, sparse_data_item, sparse_data_kind, SPARSE_DATA_WORDS,
+)
 from core.sparse_counts import sparse_counts_check
 
 #: The dtype-word bit of a sparse X (the C library's MOJOLEARN_LAYOUT_SPARSE, C_LIBRARY_SPARSE_INPUT.md 2.1: the free
@@ -276,9 +278,18 @@ def member_csr_admit(view: MemberMatrix, est: String, pattern: Bool = False, rea
     elif data_dtype == MEMBER_I64:
         item = 8
         kind = CAST_KIND_SIGNED
-    elif data_dtype != MEMBER_F32:
-        raise Error("TypeError: mojolearn core: " + est + " " + noun + " data is float32, float64, int32 or int64 "
-            + "(dtype " + String(data_dtype) + " given)")
+    elif data_dtype == MEMBER_F32:
+        pass  # borrowed (the old order: a float32 caller pays the same compares as before)
+    else:
+        # lane w675a: the other widths a .h5ad file holds, which read_h5ad now serves as stored (formats/h5ad_read.mojo
+        # THE WIDTHS; before it widened int8 / int16 / uint16 to int32, float16 to float32 and read uint64 as int64,
+        # so such an X reached here in a word this list took): cast once to float32 by the same one cast, by the core's
+        # one rule of a sparse X's data (core/sparse_admit.mojo sparse_data_item), after every older word
+        item = sparse_data_item(data_dtype)
+        kind = sparse_data_kind(data_dtype)
+        if item == 0:
+            raise Error("TypeError: mojolearn core: " + est + " " + noun + " data is a number of " + SPARSE_DATA_WORDS
+                + " (dtype " + String(data_dtype) + " given)")
     if item > 0:
         held.data = List[Float32](unsafe_uninit_length=max(nnz, 1))
         if nnz > 0:

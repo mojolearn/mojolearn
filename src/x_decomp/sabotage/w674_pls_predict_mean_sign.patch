@@ -1,0 +1,13 @@
+diff --git a/x_decomp/pls_run.mojo b/x_decomp/pls_run.mojo
+--- a/x_decomp/pls_run.mojo
++++ b/x_decomp/pls_run.mojo
+@@ -74,7 +74,8 @@
+ def pls_predict_run(mut kit: DKit, x: Int, x_mean: Int, coef: Int, y_mean: Int) raises -> Int:
+     var centered = kit.ew(DK_SUB, x, x_mean)
+     var product = kit.mm(centered, coef, tb=True)
+-    return kit.ew(DK_ADD, product, y_mean)
++    # SABOTAGE (w674-pls-predict-mean-sign): predict subtracts the fitted y mean instead of adding it (the one predict body of PLSRegression, PLSCanonical and CCA, both columns)
++    return kit.ew(DK_SUB, product, y_mean)
+
+
+ struct PlsFitWords(Copyable, Movable):

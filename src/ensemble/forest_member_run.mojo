@@ -2707,6 +2707,16 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         if impurity_known:
             imp = _node_impurity(i, k, slot[].classifier, crit, w_p, sy_p, syy_p, cw_p)
         impurity.append(imp)
+    # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
+    # Mojo frees a local at its last named use). Since lane w643b moved the fold into `_fold_tree_moments`, `syy` was
+    # last named where `syy_p` was taken: it was freed before the fold wrote through `syy_p`, so the root's second
+    # moment landed in the freed block's free-list word (the C estimator smoke's DecisionTreeRegressor on y = 0 .. 11:
+    # sum y^2 = 506.0 = 0x407FA00000000000, the address the allocator then followed inside the next List of this
+    # size, `_export` -> `_tree_export` -> here). Four length reads once per tree_ build, outside every loop.
+    _ = len(w)
+    _ = len(sy)
+    _ = len(syy)
+    _ = len(cw)
     if not slot[].classifier and impurity_known:
         for i in range(nodes):  # small-loop(the tree's nodes: a NaN second moment marks a leaf past the 32-bit scale)
             if impurity[i] != impurity[i]:

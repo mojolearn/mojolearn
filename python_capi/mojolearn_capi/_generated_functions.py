@@ -15903,10 +15903,11 @@ def get_window(window, Nx, fftbins=_FD_F_signal_get_window[0], *, device=_FD_F_s
         (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic')
         gives that window whatever fftbins says, as SciPy 1.18.
     Nx : int
-        The window's length (positive).
+        The window's length (positive; a float, zero or a negative length is refused in SciPy's words). A bool is
+        the integer it is in Python, as SciPy takes it (True: one point).
     fftbins : bool, default=True
         True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name
-        overrides it.
+        overrides it. Only True or False is taken, as SciPy.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -16111,7 +16112,9 @@ def welch(x, fs=_FD_F_signal_welch[0], window=_FD_F_signal_welch[1], nperseg=_FD
     axis : int, default=-1
         The axis of the samples.
     average : str, default='mean'
-        'mean' ('median' is refused by the entry).
+        How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the
+        segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other
+        value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -16313,7 +16316,9 @@ def csd(x, y, fs=_FD_F_signal_csd[0], window=_FD_F_signal_csd[1], nperseg=_FD_F_
     axis : int, default=-1
         The axis of the samples.
     average : str, default='mean'
-        'mean' ('median' is refused by the entry).
+        How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the
+        segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other
+        value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 

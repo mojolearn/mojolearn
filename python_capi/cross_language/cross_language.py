@@ -93,7 +93,7 @@ STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 
 #: (case, file, [(slot, key, dtype, shape, values, part)], get's output read, the workflow step and its
 #: arguments (lane w657a: adapters.single_cell.run between the sets and the write))
 STATE_H5AD = [
-    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts'), ('var', 'gene_name', 'TEXT', (6, 1), ['a', 'bb', '', 'ccc', 'dddd', 'eeeee'], 'var.gene_name')], 'data', 'pp.normalize_total', '{"target_sum": 12.0, "layer": "counts"}'),
+    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts'), ('var', 'gene_name', 'TEXT', (6, 1), ['a', 'bb', '', 'ccc', 'dddd', 'eeeee'], 'var.gene_name'), ('obs', 'label', 'TEXT', (1, 1), ['only'], 'obs.label')], 'data', 'pp.normalize_total', '{"target_sum": 12.0, "layer": "counts"}'),
 ]
 #: (case, source, input shape, fill, input name, part)
 STATE_IMPORT = [

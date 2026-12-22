@@ -70,6 +70,24 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    still "not determined"; LAMB and Lion against their reference packages (not installed here).
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
+8. SpectralEmbedding sign rule (audit w674a, 2026-12-23). scikit-learn 1.9 applies `_deterministic_vector_sign_flip`
+   (sklearn/manifold/_spectral_embedding.py:473; sklearn/utils/extmath.py:1267) to the embedding on every route,
+   AFTER the division by sqrt(degree): each column's largest-magnitude entry (the first on a tie) made positive.
+   Mojolearn: the direct route (k == n - 1) signs the Laplacian eigenvector BEFORE the division (the dense eigh's
+   sign_flip_kernel, x_decomp/eigh_ops.mojo, through DevExec.eigh_into and its host twin eigh_op_sym_host), the same
+   answer only when the largest entry keeps its rank after the division; the Lanczos route has no rule on the
+   embedding (spectral/IDENTICAL_SPECTRAL_CONTRACT.md, rule (d)). The task: one device pass over the gathered
+   embedding (spectral/impl/preprocessing/detail/spectral_embedding.mojo `compute_eigenpairs_keep`, after
+   `embedding_gather_kernel`: per column the first index of the largest |value| by a fixed-order reduction, then the
+   column times that entry's sign) and its host twin (spectral/host/spectral_oracle.mojo `oracle_embedding_capped`,
+   after the division), applied only to SpectralEmbedding fits and manifold.spectral_embedding through one request
+   word resolved once per fit (not to SpectralClustering, whose kept prediction state must stay consistent with its
+   embedding; not to UMAP's spectral start, which umap-learn does not flip; not to DiffusionMap / DPT), both columns
+   in one order, bits change for those two names; then rule (d) of the contract and both docstrings; re-work
+   identity.judged.spectral-embedding and identity.judged.spectral-embedding-fn (the same answer on their fixture)
+   and add a judged test on the Lanczos route (n > k + 1). Not done by w674a because it is not confined to one body:
+   a new device reduction kernel and its host twin on every SpectralEmbedding route (dataset, graph, dense, rbf, knn,
+   resident) and a request word through the member, none of which this lane can compile.
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
@@ -355,21 +373,8 @@ fits, a judged verify lane, a fault arm, one library unit.
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
   Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
 - (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
-  audit did not serve; each is refused in words today, owner: the signal family's next lane.
-  (1) `welch` / `csd` `average='median'` (SciPy 1.18.1 `csd`, scipy/signal/_spectral_py.py:956-966): per frequency
-  bin the median over the segments of the real and the imaginary parts separately, divided by `_median_bias(nseg)`
-  (:2464-2489, 1 + sum over i = 2, 4, .. <= nseg - 1 of 1 / (i + 1) - 1 / i); one unit per (line, bin) on both
-  columns, the segment values in a device workspace the launch sizes (nseg words per unit, not a per-thread array),
-  a selection (not a full sort) per unit; the mean path keeps its words and work; a verify lane worked by hand (three
-  segments, odd count: the middle value over the bias 1 + 1/3 - 1/2) and a fault arm (the bias dropped). Refusal
-  today: signal/fn_entry.mojo `_average_mean`.
-  (2) `csd(x, y)` of different shapes (SciPy :872-922): the outer axes broadcast (`np.broadcast_shapes`, refused
-  "x and y cannot be broadcast together."), the shorter one zero-padded to max(len(x), len(y)) along the axis,
-  n = the longer length for nperseg and the nperseg warning, the empty answer of shape outer + (min length,). The
-  CSD program reads y at w22 with x's geometry: it needs y's own line strides (an outer broadcast index per line) and
-  its own length (zeros past it, read as `virt_value` reads stft's padding), in csd_point's segment reads on both
-  columns; a verify lane worked by hand (x of 4 samples, y of 2) and a fault arm (y read with x's length).
-  Refusal today: "x and y must have the same shape" in `_csd`.
+  audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
+  shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
   (3) `convolve` / `correlate` of two integer inputs in less than O(n m): an integer-exact transform (a
   number-theoretic transform modulo primes with a CRT, or a split-precision float FFT whose limbs keep every product
   exact), on both columns; today every method sums them directly (the rule beside `_conv_fn`: the float32 FFT rounds
@@ -380,10 +385,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple
   has no float64: the design family's D64 words), the same words as the host's. Decide with Andrew whether a
   coefficient-only table sized by n is a host step under "The GPU path" (AGENTS.md part 2) before building it.
-  (5) SciPy 1.18.1's get_window refusal words (scipy/signal/windows/_windows.py:2563-2572: "Invalid window name
-  '<name>' in parameter window=<repr>!", "'<name>' does not allow parameters, but window=<repr>!", "'<name>' must
-  have parameters, but window=<repr>!", "Parameter Nx=<n> is not a positive integer"); the window functions keep
-  the older "Unknown window type." words (the conformance cases that state them move with them).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

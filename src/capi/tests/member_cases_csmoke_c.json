@@ -484,8 +484,9 @@
      ]},
 
     {"name": "p3rand_streams_seed0_state_and_refusals",
-     "fixture": "capi/tests/smoke_p3rand.h:201-243 p3r_streams: RandomStream() random(size=37) answers 37 values (shape [37]; the draws' oracle bits stay C); state_dict after one call: seed 0, counter 1 (randstreams_door.mojo:384-394); gamma() without shape refused (randstreams.py:116); uniform(low=inf) refused (`_f32` :83-89); integers(5, 5) refused (:317-318)",
+     "fixture": "capi/tests/smoke_p3rand.h:201-243 p3r_streams: RandomStream(seed=0) random(size=37) answers 37 values (shape [37]; the draws' oracle bits stay C); state_dict after one call: seed 0, counter 1 (randstreams_door.mojo:384-394); gamma() without shape refused (randstreams.py:116); uniform(low=inf) refused (`_f32` :83-89); integers(5, 5) refused (:317-318). (Lane w680, T11: seed 0 is given; RandomStream() with no seed now takes a new seed from OS entropy, member case w680_stream_seed_none_admitted.)",
      "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
        {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 37}], "expect": [{"of": "values", "shape": [37]}]},
        {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}, {"of": "seed", "values": [0]}]},
@@ -581,8 +582,9 @@
      ]},
 
     {"name": "p3rand_audit_size_kinds",
-     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream().random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`)",
+     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream(seed=0).random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`). (Audit w680a: seed 0 given, so this case reads no OS entropy: only the w680 admission cases construct with seed None)",
      "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
        {"method": "random", "values": [{"key": "size", "kind": "bool", "integer": 1}], "refusal": {"text": "TypeError: 'bool' object is not iterable"}},
        {"method": "random", "values": [{"key": "size", "kind": "float", "number": 2.0}], "refusal": {"text": "TypeError: 'float' object is not iterable"}}

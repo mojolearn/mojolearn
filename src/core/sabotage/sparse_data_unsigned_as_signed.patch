@@ -1,0 +1,13 @@
+diff --git a/core/sparse_admit.mojo b/core/sparse_admit.mojo
+--- a/core/sparse_admit.mojo
++++ b/core/sparse_admit.mojo
+@@ -296,7 +296,8 @@ def sparse_data_item(dtype: Int) -> Int:
+ def sparse_data_kind(dtype: Int) -> Int:
+     """The float32 cast's kind for a sparse X's data of `dtype` (`sparse_data_item` > 0): THE ONE kind rule of a member
+     dtype, core/fn_entry_kit.mojo `fn_cast_kind` (float64 FLOAT and int32 / int64 SIGNED, as this module had)."""
+-    return fn_cast_kind(dtype)
++    # SABOTAGE sparse-data-unsigned-as-signed (lane w675a): a sparse X's unsigned values read as signed
++    return CAST_KIND_SIGNED if dtype == MEMBER_U8 or dtype == MEMBER_U16 or dtype == MEMBER_U32 else fn_cast_kind(dtype)
+
+
+ #: the refusal's list of the data dtypes `sparse_data_item` takes

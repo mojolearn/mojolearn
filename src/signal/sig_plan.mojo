@@ -26,11 +26,15 @@ THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
   18 scale        welch: the float32 bits of the spectrum's scale (1 / (fs sum w^2) or 1 / (sum w)^2)
   19..23 w19..w23  operation words (below), Int64 or the bits of a float
 WELCH (welch, periodogram) reuses: b = the window (p0 words), p0 = nperseg, p1 = step (nperseg - noverlap),
-p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept.
+p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept; (lane w678)
+w19 = the average (SIG_AVG_MEAN, SIG_AVG_MEDIAN), w20 = the float32 bits of the median's bias (SIG_AVG_MEDIAN only;
+signal/sig_body.mojo "average='median'").
 STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled complex X; SIG_STFT_PSD: the
   spectrogram's |X|^2 scale, doubled one-sided), w20 = edge (boundary extension per side), w21 = its PAD_* type,
   w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).
-CSD: as WELCH with a second input at w22; complex output.
+CSD: as WELCH (w19, w20 included) with a second input at w22; complex output. (lane w678) w21 = 1 for x and y of
+  different shapes: a = the address of THE GEOMETRY TABLE (Int64 words, signal/sig_body.mojo "csd of x and y of
+  different shapes"); outer / inner are then the output's (the broadcast), n the longer length; 0 one shape (a = 0).
 ISTFT: x = Zxx pairs (lines x nfreq x nseg), n = nfreq, b = window x scale (p0 words), c = the overlap-add norm
   (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length;
   w21 (lane w671) = 1 for a two-sided input (input_onesided=False): the complex inverse and a complex64 output
@@ -112,6 +116,10 @@ comptime DS_SOS2TF = 8
 
 comptime SIG_STFT_COMPLEX = 0
 comptime SIG_STFT_PSD = 1
+
+#: lane w678: WELCH / CSD word 19, the average over the segments (scipy's `average`)
+comptime SIG_AVG_MEAN = 0
+comptime SIG_AVG_MEDIAN = 1
 
 comptime SIG_WORDS = 24
 #: The largest word count of any buffer RUN indexes (the kernels take 32-bit counts).
@@ -279,6 +287,10 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
         var keep = p.p2 // 2 + 1 if p.onesided else p.p2
         if (p.p0 < 1 or p.p1 < 1 or p.p2 < p.p0 or p.p3 < SIG_DETREND_NONE or p.p3 > SIG_DETREND_LINEAR
                 or p.n_out != keep or (p.nc - 1) * p.p1 + p.p0 > p.n):
+            raise Error("RuntimeError: x_signal: welch program outside its shapes")
+        # lane w678: the average, and csd's different-shape form (its geometry table)
+        if (p.w19 != SIG_AVG_MEAN and p.w19 != SIG_AVG_MEDIAN) or (p.op == SIG_OP_CSD and (
+                (p.w21 != 0 and p.w21 != 1) or (p.w21 == 1 and p.a == 0))):
             raise Error("RuntimeError: x_signal: welch program outside its shapes")
         if 2 * p.lines() * p.nc * max(p.p2, p.p0) > SIG_MAX_WORDS:
             raise Error("ValueError: mojolearn.signal: the call needs more than 2**31 - 1 words of storage")
