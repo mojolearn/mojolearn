@@ -830,7 +830,13 @@ def simulate(units, sequence, workers, budget_gib):
 #: 180-minute cap with 7 of 75 libraries built). A unit with no row in THE HISTORY is counted at the longest measured
 #: unit of its target, else at UNMEASURED_DEFAULT_S. STAGING_S: the job's work the history holds no seconds of,
 #: counted once (the worktree, the pixi environments, the build-written sources, the keys and each build's staging:
-#: round 5's keys step was 99.7 s, 91 s of it staging, before the per-walk caches of tools/ops/stage.py). The cap:
+#: round 5's keys step was 99.7 s, 91 s of it staging, before the per-walk caches of tools/ops/stage.py), used only
+#: until the box has measured its own: each box job writes the staging its library builds took into
+#: <box home>/plan_staging_s and both callers pass it as --staging-s (audit w645a; tools/ops/cpu_box_checks_job.sh THE
+#: STAGING THE PLAN COUNTS). THE SCHEDULE, NOT ALL AT ONCE: `simulate_slots` gives each unit a core only when one is
+#: free, so 75 libraries on 32 cores take three waves, never the longest unit's time. The seconds are THE HISTORY's
+#: compiler seconds (`compiler_seconds`: the compiler's own CPU seconds of a one-thread compile, never the call's wall
+#: with its waits). The cap:
 #: (STAGING_S + the simulated wall of the compiles + the tier's test seconds) x CAP_MARGIN, + CAP_UPLOAD_MIN for the
 #: summary and the final upload; the same margin and upload allowance as the box job's cap from its evidence plan.
 UNMEASURED_DEFAULT_S = 3600.0
