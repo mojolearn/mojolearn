@@ -9664,6 +9664,11 @@ def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
     var name = _name(slot[].kind)
     var n = call[].x.rows
     _codes_dst(call, n, name)
+    if slot[].classes != 2:
+        # (lane w696c: scikit-learn's _get_response_values_binary, utils/_response.py; a fit on one class passes
+        # type_of_target's "binary", and the positive code 1 written here names no label of it)
+        raise Error("ValueError: Expected 'estimator' to be a binary classifier. Got " + String(slot[].classes)
+                    + " classes instead.")
     var scores = List[Float64]()
     var proba = _threshold_scores(slot, call, scores)
     var threshold = Float64(0.0)
@@ -9901,10 +9906,13 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].classes = 0
     else:
         slot[].classes = classes
-    if kind == META_OVO and units != ovo_pairs(classes):
+    if kind == META_OVO and (classes < 2 or units != ovo_pairs(classes)):
         raise Error("member ABI: a " + name + " member import needs one member per class pair")
     if kind == META_ECOC:
-        var ok = len(more) >= 2 and Int(more[0]) == classes
+        # (lane w696c: both extents bounded by the words given before their product is taken: a file's k x m that wraps
+        # to a short list's length was read past its end)
+        var ok = (len(more) >= 2 and Int(more[0]) == classes and classes >= 1 and classes <= len(more)
+                  and Int(more[1]) >= 1 and Int(more[1]) <= len(more))
         if ok:
             var k = Int(more[0])
             var m = Int(more[1])
@@ -9929,8 +9937,10 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         if ok and kind == META_CHAIN_CLASSIFIER:
             var total = 0
             for o in range(t):  # small-loop(the outputs' class counts)
-                total += Int(more[1 + t + o]) if len(more) > 1 + t + o else 0
-            ok = len(more) == 1 + 2 * t + total
+                var held = Int(more[1 + t + o]) if len(more) > 1 + t + o else 0
+                ok = ok and held >= 1 and held <= len(more)  # (lane w696c: a count below 1 moved the later labels)
+                total += held if ok else 0
+            ok = ok and len(more) == 1 + 2 * t + total
         if not ok:
             raise Error("member ABI: a " + name + " member import needs its order and one member per output")
     if (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
@@ -9939,6 +9949,13 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
     if (kind == META_SELF_TRAINING and (len(more) != 2 or len(slot[].more_codes) % 2 != 0)) or (
             kind == META_FIXED_THRESHOLD and len(more) != 2) or (kind == META_TUNED_THRESHOLD and len(more) < 3):
         raise Error("member ABI: a " + name + " member import needs its fitted words")
+    if (kind == META_FIXED_THRESHOLD and (classes > 2 or not (more[0] >= 0.0 and more[0] <= 1.0 and more[1] >= -2.0
+                                                              and more[1] <= 1.0))) or (
+            kind == META_TUNED_THRESHOLD and (classes != 2 or not (more[2] >= 0.0 and more[2] <= Float64(len(more)))
+                                              or len(more) != 3 + 2 * Int(more[2]))):
+        # lane w696c: a threshold classifier's predict WRITES its two class codes, which are decoded with no test a row,
+        # and cv_results_ reads as many thresholds and scores as the third word says
+        raise Error("member ABI: a " + name + " member's fitted words are malformed")
     for u in range(units):  # driver-loop: over the units (their class count)
         var c = slot[].classes
         if kind == META_OVO or kind == META_ECOC:
@@ -9949,6 +9966,17 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == META_CHAIN_REGRESSOR:
             c = 0
         slot[].plans[u].classes = c
+    if kind == META_TUNED_THRESHOLD and Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT and slot[].more_prefit == 0:
+        # lane w696c: a loaded cv='prefit' state is made from its estimator's settings, so nothing was adopted and its
+        # next fit was refused as given an unfitted estimator. scikit-learn's estimator_ IS the prefit estimator, so the
+        # imported one is kept as it (`_fit_tuned` copies it at each fit). One copy of a fitted state, once per such load.
+        # Best effort: a refused copy loses the later refit (refused there in words), never the loaded fit
+        var made = member_new(slot[].plans[0])
+        try:
+            meta_fitted_copy_late(slot[].plans[0], slot[].states[0], slot[].plans[0], made.state)
+            slot[].more_prefit = made.state
+        except:
+            member_free(slot[].plans[0], made)
     _nested_outputs(slot)
     slot[].fitted = True
 
