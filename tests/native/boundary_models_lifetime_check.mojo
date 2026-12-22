@@ -574,9 +574,9 @@ def check_module_functions_leave_their_inputs() raises:
         var kw = Kw()
         kw.put_float(String("zoom"), 0.5)
         var keys: List[String] = ["input"]
-        _leaves_its_inputs(String("image.zoom"), kw, keys, b)
+        _leaves_its_inputs(String("ndimage.zoom"), kw, keys, b)  # lane w641 (T12): moved from image
     except error:
-        failures.note(String("image.zoom"), error)
+        failures.note(String("ndimage.zoom"), error)
     try:
         var a: List[Float32] = [2.0, 1.0, 1.0, 3.0, 0.5, 0.25]
         var shape: List[Int] = [3, 2]

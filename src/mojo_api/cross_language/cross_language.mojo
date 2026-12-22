@@ -16,6 +16,10 @@ from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
 from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
+from std.os import mkdir, remove, rmdir
+from std.time import perf_counter_ns
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from mojo_api.values import MemberMatrix
 from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianHMM, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, StandardScaler, UMAP
 
 
@@ -736,16 +740,19 @@ def case_42() raises:
 
 
 def case_43() raises:
-    """cumsum."""
+    """spectral_conv1d."""
     var keys = List[String]()
     var values = List[SchemaValue]()
     var array_keys = List[String]()
     var arrays = List[FunctionArray]()
-    var a0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0]
-    array_keys.append("a")
-    arrays.append(FunctionArray.f32(a0^, 70, 0))
-    var answer = function_call(function_id("cumsum"), keys, values, array_keys, arrays)
-    digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")
+    var a0: List[Float32] = [1.0, 3.0]
+    array_keys.append("x")
+    arrays.append(FunctionArray.f32(a0^, 1, 2).with_shape([1, 1, 2]))
+    var a1: List[Float32] = [1.0, 0.0]
+    array_keys.append("weight")
+    arrays.append(FunctionArray.f32(a1^, 1, 2).with_shape([1, 1, 1, 2]))
+    var answer = function_call(function_id("neuralops.spectral_conv1d"), keys, values, array_keys, arrays)
+    digest_line("spectral_conv1d", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
 def case_44() raises:
@@ -1059,7 +1066,7 @@ def run() raises -> Int:
     try:
         case_43()
     except error:
-        refused("cumsum", "result", String(error))
+        refused("spectral_conv1d", "y", String(error))
     ran += 1
     try:
         case_44()

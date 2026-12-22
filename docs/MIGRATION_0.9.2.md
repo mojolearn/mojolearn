@@ -2,6 +2,24 @@
 
 Names that moved, behaviours that changed and what to change in your code. One row per change.
 
+## Parameters of the scikit-learn estimators
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| `monotonic_cst` other than None raised `NotImplementedError` (`DecisionTree*`, `RandomForest*`) | the trees are grown under the constraints, scikit-learn's rule (rejected splits, bounds, clipped leaves); refused for multiclass classification, several outputs, `splitter='random'` and `ccp_alpha > 0`; `ExtraTrees*` still refuse it. The children's values are compared in float32, so a split whose children's values tie within float32 rounding may be judged differently from scikit-learn's float64 | nothing |
+| `ccp_alpha` other than 0.0 raised `NotImplementedError` (`DecisionTree*`, `RandomForest*`, `ExtraTrees*`) | each tree is pruned by minimal cost-complexity pruning, scikit-learn's rule; one output, `criterion='squared_error'` for a regressor; `RandomForest*` refuses `oob_score=True` with it. The pruning's sums run in this library's node order, so the words are ours on every device, not scikit-learn's bit for bit | nothing |
+| parsnip `decision_tree(cost_complexity)` other than 0 was refused | it is `ccp_alpha` (on the scale of the weighted impurity, not rpart's `cp`) | rescale a `cost_complexity` tuned for rpart |
+| `Nystroem(kernel_params=...)` raised `NotImplementedError` | its `gamma`, `degree` and `coef0` are used where the parameter of that name is None | nothing |
+| `kernel_params` (`KernelRidge`, `KernelPCA`, `SpectralClustering`), `degree` and `coef0` (`SpectralClustering`) other than their defaults were refused | accepted; as in scikit-learn they change nothing for the named kernels and affinities offered | nothing |
+| `Lasso(precompute=True)`, `ElasticNet(precompute=True)` raised `NotImplementedError`; the default was False | True: the Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`); False: never the Gram matrix, as in scikit-learn; the default is now 'auto' (the fit's size rule, the route every fit took before; scikit-learn's default is False) | nothing, unless code read `get_params()['precompute']` and expected False |
+| `Lasso(positive=True)`, `ElasticNet(positive=True)` raised `NotImplementedError` | the coefficients are forced positive, by scikit-learn's rule | nothing |
+| `verbose` other than its default raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, gradient and histogram boosting, `SVC`, `SVR`, the MLPs, voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`, `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings) | accepted; nothing is printed and the result is the same | nothing |
+| `n_jobs` other than None raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`) | accepted; the result does not depend on it | nothing |
+| `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
+| `memory=` other than None (`Pipeline`, `AgglomerativeClustering`) raised `NotImplementedError` | accepted; nothing is cached and the result is the same | nothing |
+| `show_progress=True` (`CoxPHFitter.fit`, `CoxTimeVaryingFitter.fit`) was refused | accepted; nothing is printed | nothing |
+| `KernelDensity(atol=, rtol=, breadth_first=, leaf_size=)` other than the defaults were refused | accepted and range-checked as scikit-learn (`atol`, `rtol` >= 0, `leaf_size` >= 1); the estimate is exact | nothing |
+
 ## Neural networks
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
@@ -60,3 +78,85 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `permutation_test` p-values always from random permutations, `(count + 1) / (n_resamples + 1)` | exact when the distinct rearrangements number at most `n_resamples`: `count / n_max`, the null every rearrangement once | Nothing; a small sample's p-value is now SciPy's exact one |
 | `mojolearn.resample.STATISTICS`, `METHODS`, `ALTERNATIVES` | `mojolearn.stats.STATISTICS`, `METHODS`, `ALTERNATIVES` | Import from `stats` |
 | `resample.monte_carlo_integrate(..., i_first, numeric_mode)` and `resample.resample_indices(..., numeric_mode)` positional | keyword-only | Pass `i_first=` and `numeric_mode=` by keyword |
+
+## Linear algebra
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| `linalg.qr(a, mode='reduced', *, device)`, numpy's modes `'reduced'`, `'complete'`, `'r'`, `'raw'`; a `QRResult` | `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True, *, device)`, SciPy's modes `'full'` (or `'qr'`), `'economic'`, `'r'`, `'raw'`; a plain tuple | Pass `mode='economic'` for the old default; `'complete'` is `'full'` |
+| `qr(a, mode='r')` returned R, (N, N) for a tall a | the tuple `(R,)`, R (M, N) (zero rows below the N x N factor) | `r, = qr(a, mode='r')`; take `r[:n]` for the square factor |
+| `qr(a, mode='raw')` returned `(h, tau)`, h (N, M) | `((qr, tau), R)`, qr (M, N) (geqrf's array as SciPy returns it), R (K, N) | `(qr, tau), r = qr(a, mode='raw')`; `qr` is the old `h.T` |
+| `linalg.svd(a, full_matrices, compute_uv, hermitian)`; an `SVDResult` | `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd', *, hermitian=False)`; a plain tuple `(U, s, Vh)` | Pass `hermitian=` by keyword |
+| `linalg.svdvals(a, *, device)`, `linalg.lu_factor(a, *, numeric_mode, device)` | `svdvals(a, overwrite_a=False, check_finite=True, ...)`, `lu_factor(a, overwrite_a=False, check_finite=True, ...)` | Nothing |
+| `linalg.lu_solve(lu_and_piv, b, *, ..., trans=0, ...)` | `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True, *, ...)` | Nothing; `trans` may be passed third |
+| `linalg.solve(a, b, *, numeric_mode, device)` (numpy's); a singular a gave non-finite x with a warning | `solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None, transposed=False, *, ...)` (SciPy's); a singular a raises `LinAlgError` | Catch the error where you tested x for non-finite values |
+| `linalg.lstsq(a, b, rcond=None, ...)`, the cut eps * max(M, N) | `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None, *, ...)`, the cut eps (SciPy's) | Rename `rcond=` to `cond=`; pass `cond=eps * max(M, N)` for the old cut |
+| Python: linalg's `LinAlgError` refusals raised `mojolearn.MojolearnError` (a RuntimeError) | `numpy.linalg.LinAlgError` (SciPy's `scipy.linalg.LinAlgError`, a ValueError), also `mojolearn.linalg.LinAlgError` | Catch `numpy.linalg.LinAlgError` or `ValueError`, as with SciPy |
+| `lstsq` residuals empty when rank < N < M | NaN, one per column (SciPy's) | Test the residues for NaN |
+| `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd`, `svdvals` refused stacks and empty arrays | stacks (..., M, N) and empty inputs answered as SciPy's | Nothing |
+| `linalg.expm` refused above 17 x 17 and stacks of rank above 3 | any order and any stack rank | Nothing |
+| `linalg.expm` of a matrix of order 64 or more ran in one thread | spread over every core or the whole GPU; the last bits of its result change (the same on every device) | Nothing |
+| `linalg.matmul` refused stacks (operands above 2-D) | `(..., m, k) @ (..., k, n)` as numpy's, the leading axes broadcast; the product `(..., m, n)` | Nothing |
+| `linalg.matmul` refused a 1-D operand | numpy's: a 1-D `a` is a row, a 1-D `b` a column, and the added axis is removed from the product (`transpose_a` / `transpose_b` with a 1-D operand are refused) | Nothing (code that reshaped a vector to `(1, k)` or `(k, 1)` keeps working) |
+| `linalg.matmul` refused an operand with a zero extent | a zero inner extent gives zeros, a zero outer extent an empty product (numpy's) | Nothing |
+| `mojolearn.linalg.expm_multiply` | `mojolearn.sparse.linalg.expm_multiply` (SciPy's module) | Import from `sparse.linalg` |
+| `mojolearn.linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16`, `has_bf16` | `linalg.to_bf16`, `from_bf16`, `matmul_bf16` (in the fast Apple library they run its own kernels); `linalg.profile().has_bf16` | Call the `linalg` names |
+| `linalg.to_bf16` flushed float32 subnormals to zero in the identical build | rounds them to nearest even, kept (one rounding in every build) | Nothing |
+
+## Optimization
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `optimize.minimize(fun, x0, args, method='L-BFGS-B', jac, bounds, tol, options, *, constraints, ...)` | `minimize(fun, x0, args=(), method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=(), tol=None, callback=None, options=None, *, ...)`, SciPy's order | Pass `tol` and `options` by name (they moved after `constraints`) |
+| `minimize` default method `'L-BFGS-B'` | `method=None`: SciPy's rule, `'SLSQP'` with constraints, else `'L-BFGS-B'` | Nothing (a call without constraints runs L-BFGS-B as before) |
+| `minimize(bounds=...)` refused unless `method='SLSQP'` | bounds honoured by L-BFGS-B (projected) and Nelder-Mead (SciPy's clip); x0 clipped into them | Nothing; drop any workaround |
+| `bounds` of the wrong count or with an upper below its lower: the library's words | SciPy's words: "The number of bounds is not compatible with the length of `x0`." and "An upper bound is less than the corresponding lower bound." | Match the new words |
+| `options={'maxfun': ...}` refused as an unknown key | L-BFGS-B's evaluation limit (status 1, "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"); `eps`, `finite_diff_rel_step`, `workers` accepted | Nothing |
+| an unknown `options` key raised `ValueError` | an `OptimizeWarning` "Unknown solver options: ..." and the solve runs | Catch the warning instead of the error |
+| `hess`, `hessp`, `callback` were unknown keywords | accepted by name, refused unless None, in words | Nothing |
+| Nelder-Mead `options={'adaptive': True}` refused | SciPy's adaptive coefficients (chi = 1 + 2/n, psi = 0.75 - 1/(2n), sigma = 1 - 1/n); `return_all=False` accepted, `True` refused in words | Nothing |
+| L-BFGS-B `options={'disp': ...}` accepted (True refused) | an `OptimizeWarning` "Unknown solver options: disp", as SciPy 1.18's L-BFGS-B (which has no disp) | Drop `disp` for L-BFGS-B |
+| `method=None` without bounds or constraints ran L-BFGS-B | still L-BFGS-B: SciPy's rule picks BFGS there, which this library does not build (stated in the docstring) | Expect L-BFGS-B's iterates, not BFGS's |
+| the result has no `hess_inv` | still none: SciPy's L-BFGS-B `hess_inv` is a LinearOperator (`LbfgsInvHessProduct`) over its memory, which a native result does not hold; a dense array under that name would break `res.hess_inv.todense()` written for SciPy | Use `jac` and `nit`; form the inverse Hessian yourself if needed |
+| `optimize.linprog` with NaN or infinite c / A_ub / b_ub / A_eq / b_eq answered | `ValueError: Invalid input for linprog: c must not contain values inf, nan, or None` (SciPy's words, per array) | Clean the data first |
+| `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals) with `method='simplex'` | Nothing |
+| no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
+
+## Image processing
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `image.zoom`, `image.map_coordinates`, `image.spline_filter`, `image.spline_filter1d` | `ndimage.zoom`, `ndimage.map_coordinates`, `ndimage.spline_filter`, `ndimage.spline_filter1d` (SciPy's module), same arguments | Call the `ndimage` names |
+| `medimg.affine_transform`, `binary_fill_holes`, `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` | the same names in `ndimage` | Call the `ndimage` names |
+| the binary functions returned uint8 0 / 1 (`~mask` gave 254 / 255) | a bool array, as SciPy | Drop any `.astype(bool)`; `~mask` is now the complement |
+| the binary functions refused a bool input | bool input taken | Nothing |
+| the binary functions had no `axes` | `axes=None` keyword-only; any other value refused in words | Nothing |
+| the interpolation functions answered float32 for every input | a float64 input answers float64 (computed in float32, widened) | Nothing; cast if float32 is wanted |
+| no `ndimage.label` | SciPy's `ndimage.label(input, structure=None, output=None)` returning `(labeled, num_features)`, labeled int32, every non-zero neighbour joined; `medimg.label` (scikit-image's) stays | Nothing |
+
+## Clustering trees and graphs
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `cluster.hierarchy.linkage`, `fcluster`, `cophenet`, `leaves_list`, `inconsistent` took `device` positionally | `device` keyword-only | Pass `device=` by keyword |
+| `sparse.csgraph.connected_components`, `shortest_path`, `dijkstra`, `minimum_spanning_tree` took `numeric_mode` positionally | `numeric_mode` keyword-only | Pass `numeric_mode=` by keyword |
+| `cluster.linkage_tree`, `cluster.get_bin_seeds`, `covariance.fast_mcd`, `causal.compute_propensity_score` took `device` positionally | `device` keyword-only | Pass `device=` by keyword |
+| `refine`, `shared_neighbors_graph`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` and the `training` functions (`linear_*`, `rms_norm_*`, `embedding_*`, `accumulation_is_aligned`, `accumulate_grads`, `chunked_lm_head_loss`, `mlp_inference_sessions`) took `numeric_mode` positionally; `refine`'s `metric` was sixth, `clip_grad_norm_`'s `foreach` keyword-only | `numeric_mode` keyword-only; `refine(dataset, queries, candidates, k, metric, *, ...)`; `clip_grad_norm_(grads, max_norm, norm_type, error_if_nonfinite, foreach, *, ...)` as PyTorch | Pass `numeric_mode=` by keyword |
+
+## Fourier transforms
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `fft.fft(a, n, axis, norm, out, ...)` and every transform: the input `a`, `out` the fifth positional | SciPy's `fft(x, n, axis, norm, overwrite_x, workers, *, plan, out, ...)` (`fftn(x, s, axes, norm, overwrite_x, workers, *, plan, ...)`) | Pass the input as `x=` when by keyword; pass `out=` by keyword |
+| `fftfreq` / `rfftfreq` had no `xp` | `xp=None` keyword-only; any other value refused in words | Nothing |
+| `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype, every numeric dtype (bool, int8 .. uint64, float16, float32, float64, complex64, complex128), its bytes unchanged | Nothing (drop any `.astype`) |
+| `workers=` of the transforms was taken whatever its value | SciPy's check: `workers=0`, or a negative count beyond the CPU's cores, is refused (ValueError, SciPy's words) | Pass None, a positive count, or -1 |
+
+## NumPy-level functions
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| no top-level `cumsum` / `cumprod` (the Session's `cumsum` / `cumprod`, float32 tensors, only) | `cumsum(a, axis=None, dtype=None, out=None)` and `cumprod(...)` on plain arrays with numpy's result dtypes: float32 for float32, float64 for float64, int64 for bool and signed integers, uint64 for unsigned integers; `dtype=` float32, float64 or an integer type; integers wrap around on overflow as numpy's | Nothing; code written for numpy's `cumsum` / `cumprod` runs unchanged |
+| (numpy) `cumsum` of a float16 array is float16 | float32 (summed and returned in float32) | `.astype('float16')` on the result where float16 is wanted |
+| (numpy) a floating array with an integer `dtype=` is truncated toward zero; NaN, infinity and values outside the type's range give the platform's answer (with a warning) | truncated toward zero; NaN, infinity and values outside the range give -2**63 (x86-64's answer), its low bytes for a narrower type, with no warning | Nothing for values in range |
+| (numpy) the float sums in left-to-right order | one fixed order on every device: equal to numpy's up to 64 values along the axis (products: up to two), past that a float result can differ in the last bits; integer results are always numpy's | Nothing |

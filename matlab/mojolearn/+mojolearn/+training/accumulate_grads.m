@@ -1,6 +1,6 @@
 function varargout = accumulate_grads(varargin)
 %ACCUMULATE_GRADS  Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
-%   [combined] = mojolearn.training.accumulate_grads(microbatch_grads, tokens, numeric_mode, Name, Value, ...)
+%   [combined] = mojolearn.training.accumulate_grads(microbatch_grads, tokens, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     microbatch_grads: an array (F32/I32/I64), or a cell of them.
 %     tokens: Token count of the whole step, or None (no alignment check) (int|None, required).

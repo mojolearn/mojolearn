@@ -63,6 +63,7 @@ from core.fn_entry_kit import (
     fn_cast_kind, fn_text, FnResult, fn_result_alloc, fn_own_addresses,
     FN_F32, FnIntPtr, FnF64Ptr,
 )
+from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): ndimage's float64 answers
 from core.fn_words import fn_given, fn_word_int
 from core.cast_in import CAST_KIND_UNSIGNED
 from image.resample_body import (
@@ -151,6 +152,12 @@ def _where(name: String) -> String:
     return "mojolearn.image." + name
 
 
+def _ndi_where(name: String) -> String:
+    """lane w641 (T12): zoom, map_coordinates, spline_filter and spline_filter1d are SciPy's, served in `ndimage`
+    (core/schema/functions/ndimage.json; this entry still runs them)."""
+    return "mojolearn.ndimage." + name
+
+
 def _fields() -> FnResult:
     """The RESULT of every image function: the one float32 field "out" (image.json's "entry" output)."""
     var names: List[String] = [String("out")]
@@ -227,6 +234,15 @@ def _channel_axis(q: FnIntPtr, rank: Int, what: String, where: String) raises ->
         raise Error("ValueError: " + where + ": channel_axis " + String(ch) + " is out of bounds for " + what + " of "
                     + String(rank) + " dimensions")
     return ch + rank if ch < 0 else ch
+
+
+def _like_input(a: FnIntPtr, x: FnArray) raises:
+    """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): ndimage's interpolation answers in the
+    input's float dtype (SciPy's output=None is input.dtype): a float64 input's float32 result widened once
+    (core/fn_entry_kit.mojo `fn_result_widen_f64`); any other input keeps float32 (SciPy rounds an integer input back to
+    its integer dtype; this library answers float32, stated in the docs). Once per call."""
+    if x.dtype == FN_F64:
+        fn_result_widen_f64(a[_A_FIELDS], 0)
 
 
 def _run(a: FnIntPtr, op: Int, var addresses: List[Int], ints: List[Int], floats: List[Float64]) raises:
@@ -553,7 +569,7 @@ def _rescale(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 def _zoom(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_img_zoom` (:609-631)."""
-    var where = _where("zoom")
+    var where = _ndi_where("zoom")
     var order = _scipy_order(q[_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
@@ -571,11 +587,12 @@ def _zoom(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var y = _out(a, out_d, where)
     _run(a, IMG_OP_ZOOM, [xf.address, y], ints, floats)
     _ = len(xf.held)
+    _like_input(a, x)
 
 
 def _map_coordinates(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_img_map_coordinates` (:634-666)."""
-    var where = _where("map_coordinates")
+    var where = _ndi_where("map_coordinates")
     var order = _scipy_order(q[_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
@@ -601,11 +618,12 @@ def _map_coordinates(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     _run(a, IMG_OP_MAP_COORDINATES, [xf.address, cf.address, y], ints, [cval])
     _ = len(cf.held)
     _ = len(xf.held)
+    _like_input(a, x)
 
 
 def _spline_filter(a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
     """`_img_spline_filter` (:669-700) (spline_filter and spline_filter1d)."""
-    var where = _where("spline_filter1d" if one_axis else "spline_filter")
+    var where = _ndi_where("spline_filter1d" if one_axis else "spline_filter")
     var order = _scipy_order(q[_Q_ORDER], 0, where)
     var x = fn_array(a, q, _A_X, _Q_X, _Q_X_DTYPE)
     _admit(x, "input", where)
@@ -625,6 +643,7 @@ def _spline_filter(a: FnIntPtr, q: FnIntPtr, one_axis: Bool) raises:
     var y = _out(a, x.dims, where)
     _run(a, IMG_OP_SPLINE_FILTER, [xf.address, y], ints, List[Float64]())
     _ = len(xf.held)
+    _like_input(a, x)
 
 
 # ---------------------------------------------------------------------------------------------------- nnU-Net

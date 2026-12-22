@@ -196,10 +196,13 @@ DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16
                "C128": 12, "F16": 6,
                "BOOL": 16,  # (audit doors-data J: MOJOLEARN_DTYPE_BOOL, one byte 0 / 1)
                # lane w484: MOJOLEARN_DTYPE_I16 / _U16 (a function lane's narrow integer labels, widened by the core)
-               "I16": 17, "U16": 18}
+               "I16": 17, "U16": 18,
+               # audit w653a: MOJOLEARN_DTYPE_U64 (core/member_dtypes.mojo MEMBER_U64), a uint64 array or answer (cumsum /
+               # cumprod of an unsigned array answer uint64, numpy's rule): judged by its values read as float64
+               "U64": 19}
 #: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
 DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
-              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H"}
+              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H", "U64": "<Q"}
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's
@@ -213,10 +216,11 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
-#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_bf16 answers whether this
-#: column carries the fast BF16 GEMM. (linalg.numeric_mode had a lane: an identical library answers 'identical' on
-#: every column; it was deleted by lane w520-d1 and the lane is numeric_mode's, RUNTIME_COMPUTES above.)
-LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_bf16"}
+#: linalg.profile answers the loaded library's column ("binary"), its kernel and (its field has_bf16, which was
+#: linalg_fast.has_bf16 until lane w641, 2026-12-23) whether this column carries the fast BF16 GEMM. (linalg.numeric_mode
+#: had a lane: an identical library answers 'identical' on every column; it was deleted by lane w520-d1 and the lane is
+#: numeric_mode's, RUNTIME_COMPUTES above.)
+LIBRARY_DESCRIBES = {"linalg.profile"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
 #: has no verify lane
@@ -1907,11 +1911,14 @@ def function_value(v, where):
         # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
         return "n", ""
     elif kind == "dict":
-        mapping = v.get("value")
+        # (first generation of a FUNCTION lane with a dict value, 2026-12-23: optimize.minimize's options: the case
+        # form the reader hands over names the mapping "dict" (tools/ops/conformance_cases.py, as the C case
+        # writer does); a construct value names it "value": both are read, one mapping)
+        mapping = v.get("dict", v.get("value"))
         if not isinstance(mapping, dict) or not all(isinstance(x, (str, int, float)) or x is None
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
-        return construct_value(v, where)
+        return construct_value({"kind": "dict", "value": mapping}, where)
     elif kind in ("numbers", "integers") and "shape" in v:
         # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
         # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)
@@ -1998,6 +2005,9 @@ def generated_values(rule, shape, k, where):
                 x = math.ldexp(h, -131)
             elif rule == "mod":
                 x = float((i * cols + j) % int(k))
+            elif rule == "superdiag":
+                # lane w649: k on the first superdiagonal of the (rows, cols) matrix, 0 elsewhere
+                x = float(k) if j == i + 1 else 0.0
             else:
                 raise TableError("%s: no generated-array rule %r" % (where, rule))
             out.append(x)

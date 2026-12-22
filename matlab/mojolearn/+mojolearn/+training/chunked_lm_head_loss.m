@@ -1,6 +1,6 @@
 function varargout = chunked_lm_head_loss(varargin)
 %CHUNKED_LM_HEAD_LOSS  Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
-%   [loss, d_hidden, d_weight] = mojolearn.training.chunked_lm_head_loss(hidden, weight, targets, return_grad, numeric_mode, Name, Value, ...)
+%   [loss, d_hidden, d_weight] = mojolearn.training.chunked_lm_head_loss(hidden, weight, targets, return_grad, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     hidden: an array (F32).
 %     weight: an array (F32).

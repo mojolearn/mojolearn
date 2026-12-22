@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Oracle fixtures of the scipy-convention image functions `mojolearn.image.zoom`, `map_coordinates`,
+"""Oracle fixtures of the scipy-convention image functions `mojolearn.ndimage.zoom`, `map_coordinates`,
 `spline_filter` and `spline_filter1d` (lane oracle-G7, 2026-12-04).
 
     ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_image.py [--write] [--jobs N]
@@ -38,7 +38,10 @@ MODES = ["nearest", "wrap", "reflect", "grid-mirror", "mirror", "constant", "gri
 
 
 def fx(name, call):
-    return Fixture(FAMILY, "mojolearn.image." + name, f"{SP}.{name} (float64 on the float32 input words)", call, REGEN)
+    # lane w641 (T12): the four functions are served as mojolearn.ndimage.* (moved from image; the fixtures stay in
+    # this family's directory, the native ops they pin are image's)
+    return Fixture(FAMILY, "mojolearn.ndimage." + name, f"{SP}.{name} (float64 on the float32 input words)", call,
+                   REGEN)
 
 
 def rng(tag):
@@ -66,7 +69,7 @@ def shape_words(c, x):
 
 
 def gen_zoom():
-    fix = fx("zoom", "mojolearn.image.zoom(input, zoom, order=o, mode=m, cval=c, prefilter=p, grid_mode=g)")
+    fix = fx("zoom", "mojolearn.ndimage.zoom(input, zoom, order=o, mode=m, cval=c, prefilter=p, grid_mode=g)")
     r = rng("zoom")
     x2 = f32(r.uniform(-1, 2, (5, 6)))
     # aligned zoom 5 -> 10 and 6 -> 9: the source coordinates i * 4/9 and i * 5/8 are never exact half ties
@@ -111,7 +114,7 @@ def gen_zoom():
 
 
 def gen_map_coordinates():
-    fix = fx("map_coordinates", "mojolearn.image.map_coordinates(input, coordinates, order=o, mode=m, cval=c,"
+    fix = fx("map_coordinates", "mojolearn.ndimage.map_coordinates(input, coordinates, order=o, mode=m, cval=c,"
              " prefilter=p)")
     r = rng("map")
     x = f32(r.uniform(-1, 1, (6, 7)))
@@ -151,7 +154,7 @@ def spline_cases(fix, one_axis, r):
                     ref = ndi.spline_filter1d(x, order=order, axis=axis, mode=mode, output=np.float64)
                     mask = 1 << axis
                 elif order < 2:
-                    # DELIBERATE DIFFERENCE (documented in mojolearn.image.spline_filter): scipy's spline_filter
+                    # DELIBERATE DIFFERENCE (documented in mojolearn.ndimage.spline_filter): scipy's spline_filter
                     # refuses orders 0 and 1 ("spline order not supported"); Mojolearn returns the input's values,
                     # as scipy's spline_filter1d does for them
                     ref = ndi.spline_filter1d(ndi.spline_filter1d(x, order=order, axis=0, mode=mode,
@@ -182,13 +185,13 @@ def spline_cases(fix, one_axis, r):
 
 
 def gen_spline_filter():
-    fix = fx("spline_filter", "mojolearn.image.spline_filter(input, order=o, mode=m)")
+    fix = fx("spline_filter", "mojolearn.ndimage.spline_filter(input, order=o, mode=m)")
     spline_cases(fix, False, rng("spline"))
     return fix
 
 
 def gen_spline_filter1d():
-    fix = fx("spline_filter1d", "mojolearn.image.spline_filter1d(input, order=o, axis=a, mode=m)")
+    fix = fx("spline_filter1d", "mojolearn.ndimage.spline_filter1d(input, order=o, axis=a, mode=m)")
     spline_cases(fix, True, rng("spline1d"))
     return fix
 

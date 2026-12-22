@@ -1,6 +1,6 @@
 function varargout = inconsistent(varargin)
 %INCONSISTENT  Inconsistency statistics of a linkage matrix, as SciPy's scipy.cluster.hierarchy.inconsistent. Row i of R holds, over the merges at most d levels below merge i (itself included), the mean and the standard deviation of their distances, their count, and merge i's inconsistency coefficient (Z[i, 2] - R[i, 0]) / R[i, 1] (0 when the deviation is 0). float32 statistics answered as float64 (SciPy computes in float64). Example: for SciPy's Z = linkage([[2], [8], [0], [4], [1], [9], [9], [0]], 'ward'), the last row of inconsistent(Z) is [6.44583, 6.76771, 3, 1.12682].
-%   [R] = mojolearn.cluster.hierarchy.inconsistent(Z, d, device, Name, Value, ...)
+%   [R] = mojolearn.cluster.hierarchy.inconsistent(Z, d, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Z: an array (F32).
 %     d: The levels below each merge included (a nonnegative integer) (int, default 2).

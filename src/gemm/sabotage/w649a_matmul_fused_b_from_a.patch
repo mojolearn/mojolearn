@@ -1,0 +1,11 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -877,6 +877,6 @@
+     if sb == 1 and sa == count and not ta:
+         # audit w649a: b is one matrix and a's matrices lie one after another (never stretched): the stack is ONE
+         # (count m) x k by k x n GEMM, one launch (numerical plan by k only: the same words per row as per product)
+-        _stack_gemm(lin, f64, dst, left, right, count * m, n, k, op)
++        _stack_gemm(lin, f64, dst, left, left, count * m, n, k, op)  # SABOTAGE (w649a-matmul-fused-b-from-a)
+         return
+     var item_a = m * k

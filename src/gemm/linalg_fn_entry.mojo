@@ -43,7 +43,7 @@ The same kernels on the same words in the same order: bits unchanged against the
                                             of 17 and 18, deleted by lane w520-d1)
   19  retired (linalg_fast.matmul_fused, deleted 2026-12-16)
   20  retired (linalg_fast.has_fused, deleted 2026-12-16)
-  21  linalg_fast.has_bf16                  bindings/apple_fast_bf16_public_door.mojo `fast_bf16_available_binding`
+  21  retired (linalg_fast.has_bf16, removed 2026-12-23 by lane w641: the field has_bf16 of op 2 linalg.profile)
   22  lowbit.widen_bf16                     bindings/lowbit_weight_pyapi_door.mojo (:321)
   23  lowbit.pack_one                       (:335), `low_pack_admitted` (:196)
   24  lowbit.materialize_one                `low_materialize_on` (:165)
@@ -106,6 +106,7 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U16
 from core.member_convert import member_convert
 from core.result_store import ResultArray, result_mint
+from core.result_array import ResultNesting, result_shaped
 from core.tensor_view import shape_text
 from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
@@ -135,12 +136,17 @@ from gemm.contract import (
 # the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+# lane w641 (T3, decision D5): the fast Apple library's BF16 kernels serve linalg.to_bf16 / from_bf16 / matmul_bf16 there
+# (the gate's compile-time constant; the kernels' module is imported only inside its branches, false in every identical
+# build)
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OPEN
 # (`gemm_f64_host`, gemm/gemm_f64_fast.mojo, is fast-only: imported inside `_matmul_f64`'s
 # `comptime if LINALG_FN_F64_OPEN` branch, never here)
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.door_run import pk_time_grid
-from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
+from pkpd.codes import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE
+from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
 comptime LINALG_FN_OPERATION_COUNT = 41
@@ -155,7 +161,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -189,7 +195,7 @@ comptime LINALG_FN_EXPM = 17
 comptime LINALG_FN_EXPM_MULTIPLY = 18
 # 19 and 20 are retired (linalg_fast.matmul_fused / has_fused, deleted 2026-12-16): the numbers are not reused, so
 # every later operation and every recorded descriptor keeps its number.
-comptime LINALG_FN_HAS_BF16 = 21
+# 21 is retired (linalg_fast.has_bf16, removed by lane w641 2026-12-23: linalg.profile's field has_bf16)
 comptime LINALG_FN_WIDEN_BF16 = 22
 comptime LINALG_FN_PACK_ONE = 23
 comptime LINALG_FN_MATERIALIZE_ONE = 24
@@ -707,7 +713,7 @@ def _matmul(a: _IntP, q: _IntP) raises:
         # in a fast GPU library; an identical build compiles nothing here)
         if (q[LINALG_FN_DTYPE0] == MEMBER_F64 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F64
                 and q[LINALG_FN_OUT_DTYPE] == MEMBER_F64):
-            _matmul_f64(a, ta, tb, op)
+            _matmul_f64(a, q, lin, ta, tb, op)
             return
         if q[LINALG_FN_DTYPE0] == MEMBER_F64 or q[LINALG_FN_DTYPE0 + 1] == MEMBER_F64:
             # lane core-owed-d: one float64 operand in a library with the float64 route (the float32 profile's words
@@ -717,6 +723,23 @@ def _matmul(a: _IntP, q: _IntP) raises:
                 + linalg_fn_dtype_name(q[LINALG_FN_OUT_DTYPE] if q[LINALG_FN_OUT_DTYPE] != 0 else MEMBER_F32)
                 + " product; this fast library multiplies float64 a and b into a float64 product, or float32 a and b "
                 + "into a float32 product: give both operands and the product one dtype")
+    # lane w641 (T3): the degenerate shapes of the contract's section 8 (gemm/IDENTICAL_FP32_CONTRACT.md: k == 0 writes
+    # +0.0 into every cell, m == 0 or n == 0 writes nothing), as numpy's matmul answers them; were refused. Four
+    # compares per call on the accepted path, outside every loop
+    var rank_a = _rank_at(a, 0)
+    var rank_b = _rank_at(a, 1)
+    if rank_a > 2 or rank_b > 2 or rank_a == 1 or rank_b == 1:
+        # lane w649 (item 2; owed by audit w641a): numpy's matmul of stacks, (..., m, k) @ (..., k, n), the leading
+        # axes broadcast; the product's buffer was sized and allocated by the call (core/function_call.mojo
+        # `function_output_lead`). Audit w649a: and numpy's 1-D operands (a row a, a column b, the added axis
+        # removed by the call's shape words). Four compares on the rank-2 path, which is unchanged below
+        _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b, False)
+        return
+    if (q[LINALG_FN_DTYPE0] == MEMBER_F32 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F32 and rank_a == 2
+            and rank_b == 2 and (_dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
+                                         or _dim_at(a, 1, 1) == 0)):
+        _matmul_degenerate(a, ta, tb)
+        return
     _operand_at("a", a, q, 0)
     _operand_at("b", a, q, 1)
     var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
@@ -734,17 +757,178 @@ def _matmul(a: _IntP, q: _IntP) raises:
     _gemm_call(lin, LIN_OP_GEMM, a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
 
 
-def _matmul_f64(a: _IntP, ta: Bool, tb: Bool, op: Int) raises:
-    """fast-kernels2 (2026-12-07): matmul over float64 a and b into the float64 dst (gemm/gemm_f64_fast.mojo), the
-    float32 route's shape refusals in its words (2-D, not empty, the contracted extents)."""
+def _matmul_degenerate(a: _IntP, ta: Bool, tb: Bool) raises:
+    """matmul of float32 operands with a zero extent (lane w641, T3; the contract's section 8): the contracted extents
+    checked in matmul's words, then k == 0 writes +0.0 into each of the m n cells of the product (the empty sum) and
+    m == 0 or n == 0 writes nothing. No GEMM runs; the zeros are written across the host's cores."""
+    var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
+    var k = _dim_at(a, 0, 0) if ta else _dim_at(a, 0, 1)
+    var n = _dim_at(a, 1, 0) if tb else _dim_at(a, 1, 1)
+    var kb = _dim_at(a, 1, 1) if tb else _dim_at(a, 1, 0)
+    if k != kb:
+        raise Error("mojolearn.linalg.matmul: contracted extents disagree, a gives "
+            + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
+            + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
+            + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
+            + "op are in this function's documentation.")
+    var cells = m * n
+    if cells == 0:
+        return
+    if not a[LINALG_FN_OUT0]:
+        _layout()
+    _zero_product(_F32P(unsafe_from_address=a[LINALG_FN_OUT0]), m, n)
+
+
+def _stack_gemm(lin: EntryRef, f64: Bool, dst: Int, left: Int, right: Int, m: Int, n: Int, k: Int, op: Int) raises:
+    """One GEMM of `_matmul_stack`: the column's float32 table GEMM (`_gemm_call`), or in a fast library with the
+    float64 route the float64 GEMM (gemm/gemm_f64_fast.mojo, imported only under that build's constant, as
+    `_matmul_f64` does: an identical build compiles no float64 call here)."""
+    comptime if LINALG_FN_F64_OPEN:
+        from gemm.gemm_f64_fast import gemm_f64_host
+        if f64:
+            gemm_f64_host(dst, left, right, m, n, k, op)
+            return
+    _gemm_call(lin, LIN_OP_GEMM, dst, left, right, m, n, k, op)
+
+
+def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int, rank_a: Int, rank_b: Int,
+                  f64: Bool) raises:
+    """numpy's matmul beyond two matrices (lane w649, item 2; audit w649a): a (..., m, k) and b (..., k, n), the
+    leading axes broadcast as numpy broadcasts them (right-aligned, an extent 1 stretched; a mismatch was refused by
+    the call in numpy's words); transpose_a / transpose_b apply to every matrix of the stack. A 1-D a is the row
+    (1, k), a 1-D b the column (k, 1), as numpy promotes them (the call bound them so and drops the added axis from
+    the product's shape: no data moves); a transpose flag on a 1-D operand is refused in words. Also every float64
+    product of the fast float64 route (`f64`: stacks, 1-D operands and zero extents, which `_matmul_f64` refused) and
+    the zero extents of a stack. The product is (broadcast ..., m, n), contiguous, row-major, in the buffer the call
+    allocated (or the caller's dst).
+    LAUNCHES: when b is one matrix (no leading axes, or all of extent 1) and a's leading axes are the broadcast's
+    (never stretched) and a is not transposed, the a matrices lie one after another as ONE (count m) x k row-major
+    matrix and the whole stack is ONE GEMM (the identical contract's numerical plan sees k only,
+    gemm/IDENTICAL_FP32_CONTRACT.md section 6.1: every row answers the words it answers alone). Every other stack is
+    one GEMM per product (the same op and words as a rank-2 call of that matrix), parallel inside, the loop a driver
+    loop: the linalg table has no batched GEMM (rg: no batched or strided-batched op in gemm/ or x_decomp/), so one
+    launch over a general stack needs a new table operation (docs/plans/OPEN_WORK_0.9.2.md)."""
     for which in range(2):  # small-loop(the two operands)
         var name = String("a") if which == 0 else String("b")
-        if _rank_at(a, which) != 2:
+        var rank = rank_a if which == 0 else rank_b
+        if not f64:
+            _profile_dtype_refuse(name, q[LINALG_FN_DTYPE0 + which])
+        var flag = ta if which == 0 else tb
+        if rank == 1 and flag:
+            raise Error("mojolearn.linalg.matmul: transpose_" + name + "=True transposes a matrix and " + name
+                + " is 1-D (numpy's matmul takes a 1-D " + name + " as a " + (String("row") if which == 0 else
+                String("column")) + "); pass transpose_" + name + "=False")
+    # numpy's promotion of a 1-D operand (audit w649a): a (k,) is the row (1, k), b (k,) the column (k, 1)
+    var m = 1
+    var k = 0
+    if rank_a == 1:
+        k = _dim_at(a, 0, 0)
+    else:
+        m = _dim_at(a, 0, rank_a - 1) if ta else _dim_at(a, 0, rank_a - 2)
+        k = _dim_at(a, 0, rank_a - 2) if ta else _dim_at(a, 0, rank_a - 1)
+    var n = 1
+    var kb = 0
+    if rank_b == 1:
+        kb = _dim_at(a, 1, 0)
+    else:
+        n = _dim_at(a, 1, rank_b - 2) if tb else _dim_at(a, 1, rank_b - 1)
+        kb = _dim_at(a, 1, rank_b - 1) if tb else _dim_at(a, 1, rank_b - 2)
+    if k != kb:
+        raise Error("mojolearn.linalg.matmul: contracted extents disagree, a gives "
+            + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
+            + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
+            + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
+            + "op are in this function's documentation.")
+    # the broadcast's extents and each operand's stride over it (0 where its axis is 1 or missing: stretched)
+    var la = max(rank_a - 2, 0)
+    var lb = max(rank_b - 2, 0)
+    var lead = max(la, lb)
+    var extents = List[Int](length=lead, fill=1)
+    var step_a = List[Int](length=lead, fill=0)
+    var step_b = List[Int](length=lead, fill=0)
+    var count = 1
+    var sa = 1
+    var sb = 1
+    for back in range(lead):  # small-loop(the broadcast's axes, last first: at most 6)
+        var axis = lead - 1 - back
+        var ea = _dim_at(a, 0, axis - (lead - la)) if axis >= lead - la else 1
+        var eb = _dim_at(a, 1, axis - (lead - lb)) if axis >= lead - lb else 1
+        var e = ea if eb == 1 else eb
+        extents[axis] = e
+        step_a[axis] = sa if ea != 1 else 0
+        step_b[axis] = sb if eb != 1 else 0
+        sa *= ea
+        sb *= eb
+        count *= e
+    if not a[LINALG_FN_OUT0]:
+        _layout()
+    var cells = m * n
+    if count == 0 or cells == 0:
+        return  # an empty product: nothing to write
+    var dst = a[LINALG_FN_OUT0]
+    # the element's bytes: float32, or float64 on the fast float64 route (audit w649a)
+    var size = 8 if f64 else 4
+    if k == 0:
+        # every product the empty sum: +0.0 is the all-zero word in float32 and in float64 (two float32 words each)
+        _zero_product(_F32P(unsafe_from_address=dst), count * m, n * (size // 4))
+        return
+    var left = a[LINALG_FN_IN0]
+    var right = a[LINALG_FN_IN0 + 1]
+    if sb == 1 and sa == count and not ta:
+        # audit w649a: b is one matrix and a's matrices lie one after another (never stretched): the stack is ONE
+        # (count m) x k by k x n GEMM, one launch (numerical plan by k only: the same words per row as per product)
+        _stack_gemm(lin, f64, dst, left, right, count * m, n, k, op)
+        return
+    var item_a = m * k
+    var item_b = k * n
+    for t in range(count):  # driver-loop: over the stack's products, each one parallel GEMM of the column
+        var rest = t
+        var at_a = 0
+        var at_b = 0
+        for back in range(lead):  # small-loop(the broadcast's axes, last first: at most 6)
+            var axis = lead - 1 - back
+            var c = rest % extents[axis]
+            rest = rest // extents[axis]
+            at_a += c * step_a[axis]
+            at_b += c * step_b[axis]
+        _stack_gemm(lin, f64, dst + t * cells * size, left + at_a * item_a * size, right + at_b * item_b * size, m,
+                    n, k, op)
+
+
+def _zero_product(dst: _F32P, m: Int, n: Int) raises:
+    """+0.0 into the m x n cells at dst (the empty sum of contract section 8), the rows split across the host's cores
+    (matmul's k == 0: `_matmul_degenerate` and, lane w649, a stack's `_matmul_stack` over all its products' rows)."""
+    var cells = m * n
+    var tasks = host_predict_task_count_work(m, cells)
+    var chunk = host_predict_chunk(m, tasks)
+
+    def _rows(t: Int) {imm dst, imm m, imm n, imm chunk}:
+        for i in range(t * chunk, min(m, (t + 1) * chunk)):  # parallel: this task's product rows
+            for j in range(n):
+                dst.unsafe_store(i * n + j, Float32(0.0))
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
+def _matmul_f64(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int) raises:
+    """fast-kernels2 (2026-12-07): matmul over float64 a and b into the float64 dst (gemm/gemm_f64_fast.mojo), the
+    float32 route's shape refusals in its words (a 0-D operand, the contracted extents). Audit w649a: `fast` needs no
+    identity, so the float64 route serves what numpy's matmul serves, as the float32 route does: a stack, a 1-D
+    operand and a zero extent go to `_matmul_stack` with the float64 GEMM (they were refused here)."""
+    var rank_a = _rank_at(a, 0)
+    var rank_b = _rank_at(a, 1)
+    for which in range(2):  # small-loop(the two operands)
+        var name = String("a") if which == 0 else String("b")
+        if _rank_at(a, which) == 0:
             raise Error("mojolearn.linalg: " + name + " must be 2-D, got " + String(_rank_at(a, which))
                 + "-D shape " + shape_text(linalg_fn_shape(a, which)) + ".")
-        if _dim_at(a, which, 0) == 0 or _dim_at(a, which, 1) == 0:
-            raise Error("mojolearn.linalg: " + name + " has shape " + shape_text(linalg_fn_shape(a, which))
-                + " and no elements.")
+    if (rank_a != 2 or rank_b != 2 or _dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
+            or _dim_at(a, 1, 1) == 0):
+        _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b, True)
+        return
     var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
     var k = _dim_at(a, 0, 0) if ta else _dim_at(a, 0, 1)
     var n = _dim_at(a, 1, 0) if tb else _dim_at(a, 1, 1)
@@ -812,6 +996,13 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
             + ", transpose_b=" + _bool_text(tb) + ")")
     if not a[LINALG_FN_OUT0]:
         _layout()
+    comptime if AFN_GEMM_BF16_MMA:
+        # lane w641 (T3, decision D5): the fast Apple library's BF16 simdgroup GEMM, the removed linalg_fast.matmul_bf16
+        # (no identity claim; its accumulation order is the kernel's); false in every identical build
+        from gemm.apple_fast_bf16_public_run import afn_matmul_bf16_run
+        afn_matmul_bf16_run(a[LINALG_FN_IN0], linalg_fn_count(sa), a_bits, a[LINALG_FN_IN0 + 1], linalg_fn_count(sb),
+                            a[LINALG_FN_OUT0], m, n, k, op)
+        return
     linalg_fn_lowbit(lin)
     # params (mirrored in gemm_bf16_binding): m, n, k, op, a_bf16
     _ = _lin_call(lin, LIN_OP_GEMM_BF16, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]],
@@ -1048,6 +1239,18 @@ def _to_bf16(a: _IntP, q: _IntP) raises:
     var shape = linalg_fn_shape(a, 0)
     linalg_fn_admit_rank(String("x"), shape, -1)
     var n = linalg_fn_count(shape)
+    comptime if AFN_GEMM_BF16_MMA:
+        # lane w641 (T3, decision D5): the fast Apple library's own BF16 kernel, the removed linalg_fast.to_bf16's
+        # (the same rounding: checks/numerics.mojo f32_to_bf16_bits_rne); a compile-time branch false in every
+        # identical build, so no identical library compiles the fast module
+        from gemm.apple_fast_bf16_public_run import afn_to_bf16_run
+        if a[LINALG_FN_OUT0]:
+            afn_to_bf16_run(a[LINALG_FN_IN0], a[LINALG_FN_OUT0], n)
+            return
+        var fast_bits = List[UInt8](unsafe_uninit_length=max(n * 2, 8))
+        afn_to_bf16_run(a[LINALG_FN_IN0], Int(fast_bits.unsafe_ptr()), n)
+        linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape, fast_bits^)
+        return
     linalg_fn_lowbit(lin)
     if a[LINALG_FN_OUT0]:
         # the caller's dst of x's shape (SHARED NEED S-SHAPE-OF of audit-p3-f3a-RESULT.md: an output "shape_of" an
@@ -1070,6 +1273,19 @@ def _widen(a: _IntP, name: String, field: String, who: String) raises:
     elif linalg_fn_count(shape) == 0:
         raise Error(who + ": " + name + " has no elements")
     var n = linalg_fn_count(shape)
+    comptime if AFN_GEMM_BF16_MMA:
+        # lane w641 (T3, decision D5): linalg.from_bf16 in the fast Apple library runs its own BF16 kernel, the
+        # removed linalg_fast.from_bf16's (an exact widening either way); false in every identical build (the import
+        # sits directly under the compile-time branch: AGENTS.md part 6)
+        from gemm.apple_fast_bf16_public_run import afn_from_bf16_run
+        if who == "":
+            if a[LINALG_FN_OUT0]:
+                afn_from_bf16_run(a[LINALG_FN_IN0], a[LINALG_FN_OUT0], n)
+                return
+            var fast_values = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+            afn_from_bf16_run(a[LINALG_FN_IN0], Int(fast_values.unsafe_ptr()), n)
+            linalg_fn_field(a, field.copy(), MEMBER_F32, shape, fast_values^)
+            return
     linalg_fn_lowbit(lin)
     if a[LINALG_FN_OUT0]:
         # the caller's dst of the bits' shape (SHARED NEED S-SHAPE-OF): written in place, no RESULT copy
@@ -1209,11 +1425,35 @@ def _svdvals_into(a: _IntP, rows: Int, cols: Int, var name: String) raises:
     _f32_field(a, name^, values, [n_values])
 
 
-def _svdvals(a: _IntP, q: _IntP) raises:
-    """Op 15 `svdvals(a, *, device)`: the field `values`."""
+def _svd_admit(a: _IntP, q: _IntP, check_word: Int) raises -> List[Int]:
+    """scipy.linalg.svd's admission (SciPy 1.18, scipy/linalg/_decomp_svd.py:143-160; svdvals is svd(compute_uv=0)):
+    the float32 profile's dtype, the finite scan when int `check_word` is set (`_asarray_validated`), then fewer than
+    two dimensions refused in SciPy's words. Returns a's shape. Once per call (lane w641, T3)."""
     var shape = linalg_fn_shape(a, 0)
-    _operand(String("a"), q[LINALG_FN_DTYPE0], shape)
-    _svdvals_into(a, shape[0], shape[1], String("values"))
+    _profile_dtype_refuse(String("a"), q[LINALG_FN_DTYPE0])
+    if q[check_word] != 0:
+        _finite_or_refuse(a, 0, linalg_fn_count(shape))
+    if len(shape) < 2:
+        raise Error("ValueError: Expected at least ndim=2, got a1.ndim=" + String(len(shape)))
+    return shape^
+
+
+def _svdvals(a: _IntP, q: _IntP) raises:
+    """Op 15 `svdvals(a, overwrite_a=False, check_finite=True, *, device)` (scipy.linalg.svdvals, SciPy 1.18; lane
+    w641, T3: was numpy's svdvals(a)): int 0 check_finite; the field `values`, (..., K) for a stack; an empty a gives
+    (..., 0)."""
+    var shape = _svd_admit(a, q, 0)
+    var nd = len(shape)
+    var batch = _batch_of(shape, 2)
+    if linalg_fn_count(shape) == 0:
+        var s_shape = batch.copy()
+        s_shape.append(0)
+        linalg_fn_field(a, String("values"), MEMBER_F32, s_shape, _f32_words(0))
+        return
+    if len(batch) > 0:
+        _over_stack(a, q, LINALG_FN_SVDVALS, shape)
+        return
+    _svdvals_into(a, shape[nd - 2], shape[nd - 1], String("values"))
 
 
 #: scipy.linalg.eigh's request (audit w530-t8a; core/schema/functions/linalg.json eigh's note): ints 0 .. 7, the lent
@@ -1455,9 +1695,30 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
         linalg_fn_field(a, String("v"), MEMBER_F32, vshape, vout^)
 
 
+#: qr's mode codes (lane w641, T3: scipy.linalg.qr's modes; the numbers are the old numpy codes of the same shapes:
+#: 'reduced' was 1, 'complete' 2): int 0 of the request
+comptime _QR_R = 0
+comptime _QR_ECONOMIC = 1
+comptime _QR_FULL = 2
+comptime _QR_RAW = 3
+
+
+def _qr_nest(a: _IntP, path: String, count: Int) raises:
+    """The RESULT's nesting words saying output `path` is a tuple of `count` items (its fields "<path>.<i>"):
+    SciPy's ((h, tau), R) of mode 'raw' and its (R,) of mode 'r' (core/result_array.mojo `ResultNesting`). Once per
+    call."""
+    var nesting = ResultNesting()
+    nesting.as_tuple(path, count)
+    var reserved = nesting.fields()
+    for i in range(len(reserved)):  # small-loop(the three reserved nesting fields)
+        _results(a)[].append(reserved[i].copy())
+
+
 def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
-    """`_lin_qr_kit` (:404-441): geqrf, then orgqr / transpose / triu on the kit. mode 0 'r' (a wide one), 1
-    'reduced', 2 'complete', 3 'raw'. Fields Q, R (R alone for 'r') or h, tau."""
+    """`_lin_qr_kit` (:404-441): geqrf, then orgqr / triu on the kit. mode `_QR_*` (lane w641: scipy.linalg.qr's
+    answers): 'r' (R, M x N, as the tuple (R,)), 'economic' (Q (M, K), R (K, N)), 'full' (Q (M, M), R (M, N)), 'raw'
+    (the tuple (h, tau) of geqrf's own words, h the factored matrix (M, N) as SciPy returns it, then R (K, N), the
+    upper part of h with geqrf's signs)."""
     var kit = _kit(a)
     try:
         var tau = 0
@@ -1465,18 +1726,21 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         var kk = min(rows, cols)
         var x = kit.borrow(a[LINALG_FN_IN0], rows, cols)
         var h = kit.geqrf(x, tau)
-        if mode == 3:
-            # numpy returns geqrf's Fortran-ordered array seen in C order: the factored matrix transposed, (N, M)
-            factor = kit.transpose(h)
-            _kit_field(a, kit, factor, String("h"), [kit.r(factor), kit.c(factor)])
-            _kit_field(a, kit, tau, String("tau"), [kk])
+        if mode == _QR_RAW:
+            # SciPy's 'raw': ((qr, tau), R), qr geqrf's factored matrix (M, N) and R its upper K x N part, no sign rule
+            # (lane w641: was numpy's (h, tau) with h transposed (N, M))
+            _kit_field(a, kit, h, String("Q.0"), [kit.r(h), kit.c(h)])
+            _kit_field(a, kit, tau, String("Q.1"), [kk])
+            _qr_nest(a, String("Q"), 2)
+            var r_raw = kit.triu(h, kk)
+            _kit_field(a, kit, r_raw, String("R"), [kit.r(r_raw), kit.c(r_raw)])
             return
-        if mode == 2:
+        if mode == _QR_FULL:
             factor = kit.orgqr(h, tau, rows)
-        elif mode == 1:
+        elif mode == _QR_ECONOMIC:
             factor = kit.orgqr(h, tau, kk)
-        # a wide R (M x N, upper trapezoidal) for 'r'; R of 'complete' has M rows, of 'reduced' K
-        var r_rows = rows if (mode == 2 or mode == 0) else kk
+        # R (M x N, upper trapezoidal) for 'r' and 'full', (K x N) for 'economic'
+        var r_rows = rows if (mode == _QR_FULL or mode == _QR_R) else kk
         var r_cut = kit.triu(h, r_rows)
         # lane w530-t13: THE SIGN RULE of every mode but 'raw' (the TSQR route's already): R's diagonal is made
         # non-negative, its rows and Q's columns flipped together (Householder's geqrf leaves -sign(alpha) there)
@@ -1484,8 +1748,10 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         var row_signs = _signs_to(kit, signs, kk, r_rows)
         var row_column = kit.reshape(row_signs, r_rows, 1)
         r_cut = kit.ew(OP_MUL, r_cut, row_column)
-        if mode == 0:
-            _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+        if mode == _QR_R:
+            # SciPy's 'r' answers the tuple (R,)
+            _kit_field(a, kit, r_cut, String("R.0"), [kit.r(r_cut), kit.c(r_cut)])
+            _qr_nest(a, String("R"), 1)
             return
         var q_cols = kit.c(factor)
         var column_signs = _signs_to(kit, signs, kk, q_cols)
@@ -1540,23 +1806,46 @@ def _qr_tsqr(a: _IntP, rows: Int, cols: Int) raises:
 
 
 def _qr(a: _IntP, q: _IntP) raises:
-    """Op 13 `qr(a, mode, *, device)` (`_lin_qr`, :496-540): int 0 the mode (0 'r', 1 'reduced', 2 'complete',
-    3 'raw'; the schema refused any other spelling before the arrays, as `_lin_qr_mode` does). The fields: R ('r');
-    Q, R ('reduced', 'complete': Python's QRResult); h, tau ('raw')."""
+    """Op 13 `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True, *, device)`
+    (scipy.linalg._decomp_qr.qr, SciPy 1.18; lane w641, T3: was numpy.linalg.qr(a, mode='reduced')): int 0 the mode
+    (`_QR_*`; the schema refused any other spelling in SciPy's words), int 1 the Q word, int 2 check_finite. SciPy's
+    order: the finite scan, fewer than two dimensions refused, an empty a answered (`_qr_empty`), a stack (..., M, N)
+    factored matrix by matrix (`_over_stack`), one matrix by `_qr_matrix`. The fields: Q, R ('full', 'economic'); Q
+    as the tuple (h, tau) and R ('raw'); R as the tuple (R,) ('r')."""
     var mode = q[0]
     var shape = linalg_fn_shape(a, 0)
-    _operand(String("a"), q[LINALG_FN_DTYPE0], shape)
-    var rows = shape[0]
-    var cols = shape[1]
-    if mode != 0:
-        if mode == 1 and _lin_tsqr_on(rows, cols):
+    _profile_dtype_refuse(String("a"), q[LINALG_FN_DTYPE0])
+    var count = linalg_fn_count(shape)
+    if q[2] != 0:
+        _finite_or_refuse(a, 0, count)
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("ValueError: Expected at least a 2-D array")
+    var rows = shape[nd - 2]
+    var cols = shape[nd - 1]
+    var batch = _batch_of(shape, 2)
+    if count == 0:
+        _qr_empty(a, mode, batch, rows, cols)
+        return
+    if len(batch) > 0:
+        _over_stack(a, q, LINALG_FN_QR, shape)
+        return
+    _qr_matrix(a, mode, rows, cols)
+
+
+def _qr_matrix(a: _IntP, mode: Int, rows: Int, cols: Int) raises:
+    """qr of the one rows x cols matrix at input 0 (rows, cols >= 1): 'economic' of a tall matrix at most TS_MAX_N
+    wide by the TSQR (`_qr_tsqr`), 'r' of a tall matrix by the linalg table's QR_R with its rows signed, then R padded
+    with M - N zero rows to SciPy's (M, N); every other call by the kit (`_qr_kit`)."""
+    if mode != _QR_R:
+        if mode == _QR_ECONOMIC and _lin_tsqr_on(rows, cols):
             _qr_tsqr(a, rows, cols)
             return
         _qr_kit(a, rows, cols, mode)
         return
     if rows < cols:
         # a wide R (M x N, upper trapezoidal) is geqrf's; the TSQR route is tall only
-        _qr_kit(a, rows, cols, 0)
+        _qr_kit(a, rows, cols, _QR_R)
         return
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var r = _f32_zeros(cols * cols)
@@ -1572,10 +1861,129 @@ def _qr(a: _IntP, q: _IntP) raises:
         var r_signs = _qr_diag_signs(kit, held, cols)
         var r_column = kit.reshape(r_signs, cols, 1)
         var signed = kit.ew(OP_MUL, held, r_column)
-        _kit_field(a, kit, signed, String("R"), [cols, cols])
+        # lane w641: SciPy's 'r' R is (M, N): the N x N factor then M - N zero rows (one copy of the factor's words,
+        # once per call), answered as the tuple (R,)
+        var data = List[UInt8](length=max(rows * cols * 4, 8), fill=UInt8(0))
+        if cols > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=kit.addr(signed)), count=cols * cols * 4)
+        linalg_fn_field(a, String("R.0"), MEMBER_F32, [rows, cols], data^)
+        _qr_nest(a, String("R"), 1)
     finally:
         kit.close()
     _ = len(r)  # read by the kit through its address above
+
+
+def _identity_words(items: Int, m: Int) -> List[UInt8]:
+    """`items` stacked m x m identities as float32 bytes (at least 8): SciPy's Q of an empty matrix. Once per call."""
+    var data = List[UInt8](length=max(items * m * m * 4, 8), fill=UInt8(0))
+    var words = _F32P(unsafe_from_address=Int(data.unsafe_ptr()))
+    for t in range(items):  # small-loop(an empty input's identities: the diagonal words only)
+        for i in range(m):
+            words[t * m * m + i * m + i] = Float32(1.0)
+    return data^
+
+
+def _qr_empty(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int) raises:
+    """SciPy's answer for an a holding no element (scipy/linalg/_decomp_qr.py:186-207): 'full' Q the identity of
+    order M per matrix and R of a's shape; 'economic' Q (..., M, K) and R (..., K, N); 'r' (R,) of a's shape; 'raw'
+    ((qr (..., M, N), tau zeros (..., K)), R (..., K, N)). Every array but Q's identity holds no element."""
+    var items = _items_of(batch)
+    var kk = min(rows, cols)
+    var full: List[Int] = [rows, cols]
+    var a_shape = batch.copy()
+    a_shape.extend(full.copy())
+    if mode == _QR_R:
+        linalg_fn_field(a, String("R.0"), MEMBER_F32, a_shape, _f32_words(0))
+        _qr_nest(a, String("R"), 1)
+        return
+    var kn: List[Int] = [kk, cols]
+    var k_shape = batch.copy()
+    k_shape.extend(kn.copy())
+    if mode == _QR_RAW:
+        linalg_fn_field(a, String("Q.0"), MEMBER_F32, a_shape, _f32_words(0))
+        var tau_shape = batch.copy()
+        tau_shape.append(kk)
+        linalg_fn_field(a, String("Q.1"), MEMBER_F32, tau_shape, List[UInt8](length=max(items * kk * 4, 8),
+                                                                              fill=UInt8(0)))
+        _qr_nest(a, String("Q"), 2)
+        linalg_fn_field(a, String("R"), MEMBER_F32, k_shape, _f32_words(0))
+        return
+    if mode == _QR_FULL:
+        var mm: List[Int] = [rows, rows]
+        var q_shape = batch.copy()
+        q_shape.extend(mm.copy())
+        linalg_fn_field(a, String("Q"), MEMBER_F32, q_shape, _identity_words(items, rows))
+        linalg_fn_field(a, String("R"), MEMBER_F32, a_shape, _f32_words(0))
+        return
+    var mk: List[Int] = [rows, kk]
+    var q_shape = batch.copy()
+    q_shape.extend(mk.copy())
+    linalg_fn_field(a, String("Q"), MEMBER_F32, q_shape, _f32_words(0))
+    linalg_fn_field(a, String("R"), MEMBER_F32, k_shape, _f32_words(0))
+
+
+def _over_stack(a: _IntP, q: _IntP, op: Int, shape: List[Int]) raises:
+    """A stack (..., M, N) of qr, svd or svdvals (lane w641, T3; SciPy 1.18 factors each matrix of the stack): the
+    matrices one by one through the op's ONE body of one matrix, the request pointed at each matrix in turn (input 0's
+    address and a two-word shape block of this call's own; both restored after), then the fields each matrix appended
+    laid out as one field each over the stack (the stack's extents, then the matrix's field shape; the nesting words
+    once). Every matrix of a stack has the same shape, so each appends the same fields in the same order. The loop is
+    over the stack's matrices; each factor is parallel inside its tables."""
+    var nd = len(shape)
+    var rows = shape[nd - 2]
+    var cols = shape[nd - 1]
+    var batch = _batch_of(shape, 2)
+    var items = _items_of(batch)
+    var cells = rows * cols
+    var block = List[Int64](length=9, fill=Int64(0))
+    block[0] = 2
+    block[1] = Int64(rows)
+    block[2] = Int64(cols)
+    var base = a[LINALG_FN_IN0]
+    var saved_shape = a[LINALG_FN_SHAPE0]
+    var results = _results(a)
+    var start = len(results[])
+    a[LINALG_FN_SHAPE0] = Int(block.unsafe_ptr())
+    try:
+        for m in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its tables)
+            a[LINALG_FN_IN0] = base + m * cells * 4
+            if op == LINALG_FN_QR:
+                _qr_matrix(a, q[0], rows, cols)
+            elif op == LINALG_FN_SVD:
+                _svd_matrix(a, q, rows, cols)
+            else:
+                _svdvals_into(a, rows, cols, String("values"))
+    finally:
+        a[LINALG_FN_IN0] = base
+        a[LINALG_FN_SHAPE0] = saved_shape
+    _ = len(block)  # read through its address by every matrix's call above
+    var produced = len(results[]) - start
+    var per = produced // items
+    var merged = List[ResultArray]()
+    for j in range(per):  # small-loop(the fields one matrix appends: at most four)
+        var first = results[][start + j].copy()
+        if first.name.startswith("@"):
+            merged.append(first^)  # the nesting words: the same for every matrix, kept once
+            continue
+        var core = List[Int]()
+        for axis in range(first.rank):  # small-loop(the field's axes)
+            core.append(first.extent(axis))
+        var nbytes = first.byte_count()
+        var data = List[UInt8](unsafe_uninit_length=max(items * nbytes, 8))
+        for m in range(items):  # driver-loop: over the stack's matrices (one copy of each matrix's field words)
+            if nbytes > 0:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr()) + m * nbytes),
+                              src=_U8P(unsafe_from_address=Int(results[][start + m * per + j].data.unsafe_ptr())),
+                              count=nbytes)
+        var out_shape = batch.copy()
+        out_shape.extend(core.copy())
+        var name = first.name.copy()
+        merged.append(result_shaped(name^, first.dtype, out_shape, data^))
+    while len(results[]) > start:  # driver-loop: over this call's per-matrix fields, dropped once merged
+        _ = results[].pop()
+    for j in range(len(merged)):  # small-loop(the merged fields)
+        results[].append(merged[j].copy())
 
 
 def _svd_kit(
@@ -1654,14 +2062,63 @@ def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
     vt = kit.ew(OP_MUL, vt, sv)
 
 
+#: svd's request (lane w641, T3: scipy.linalg.svd's signature): ints 0 full_matrices, 1 compute_uv, 2 hermitian
+#: (this library's, keyword-only), 3 check_finite, 4 lapack_driver (0 'gesdd', 1 'gesvd')
+comptime _SVD_Q_CHECK_FINITE = 3
+comptime _SVD_Q_DRIVER = 4
+
+
 def _svd(a: _IntP, q: _IntP) raises:
-    """Op 16 `svd(a, full_matrices, compute_uv, hermitian, *, device)` (`_lin_svd`, :621-681; `_lin_svd_kit`,
-    :584-618): ints 0 full_matrices, 1 compute_uv, 2 hermitian. Fields U, S, Vh (Python's SVDResult), or S alone
-    when compute_uv is false (Python returns svdvals' array). The factors are `_svd_kit`'s, signed by `_svd_flip`."""
-    var shape = linalg_fn_shape(a, 0)
-    _operand(String("a"), q[LINALG_FN_DTYPE0], shape)
-    var rows = shape[0]
-    var cols = shape[1]
+    """Op 16 `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd',
+    *, hermitian=False, device)` (scipy.linalg.svd, SciPy 1.18; lane w641, T3: was numpy.linalg.svd(a, full_matrices,
+    compute_uv, hermitian) with numpy's SVDResult). SciPy's order: the driver (only 'gesdd', SciPy's default, names
+    this library's method; 'gesvd' is refused in words), the finite scan, fewer than two dimensions refused, an empty
+    a answered as SciPy's (S (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and
+    (..., 0, N)), a stack factored matrix by matrix (`_over_stack`), one matrix by `_svd_matrix`. Fields U, S, Vh, or
+    S alone when compute_uv is false."""
+    if q[_SVD_Q_DRIVER] != 0:
+        raise Error("ValueError: mojolearn.linalg.svd: lapack_driver='gesvd' is refused: this library computes the "
+                    + "SVD by its one-sided Jacobi method only (the answer SciPy's default 'gesdd' names); pass "
+                    + "lapack_driver='gesdd'")
+    var shape = _svd_admit(a, q, _SVD_Q_CHECK_FINITE)
+    var nd = len(shape)
+    var rows = shape[nd - 2]
+    var cols = shape[nd - 1]
+    var batch = _batch_of(shape, 2)
+    if linalg_fn_count(shape) == 0:
+        var items = _items_of(batch)
+        # lane w641a: the full / economic extents as named locals (a conditional inside a typed list literal does not
+        # compile, the orchestrator's first local compile, 2026-12-21)
+        var u_cols = 0
+        var v_rows = 0
+        if q[0] != 0:
+            u_cols = rows
+            v_rows = cols
+        if q[1] != 0:
+            var u_core: List[Int] = [rows, u_cols]
+            var u_shape = batch.copy()
+            u_shape.extend(u_core.copy())
+            linalg_fn_field(a, String("U"), MEMBER_F32, u_shape,
+                            _identity_words(items, rows) if q[0] != 0 else _f32_words(0))
+        var s_shape = batch.copy()
+        s_shape.append(0)
+        linalg_fn_field(a, String("S"), MEMBER_F32, s_shape, _f32_words(0))
+        if q[1] != 0:
+            var v_core: List[Int] = [v_rows, cols]
+            var v_shape = batch.copy()
+            v_shape.extend(v_core.copy())
+            linalg_fn_field(a, String("Vh"), MEMBER_F32, v_shape,
+                            _identity_words(items, cols) if q[0] != 0 else _f32_words(0))
+        return
+    if len(batch) > 0:
+        _over_stack(a, q, LINALG_FN_SVD, shape)
+        return
+    _svd_matrix(a, q, rows, cols)
+
+
+def _svd_matrix(a: _IntP, q: _IntP, rows: Int, cols: Int) raises:
+    """svd of the one rows x cols matrix at input 0 (rows, cols >= 1): the factors are `_svd_kit`'s, signed by
+    `_svd_flip` (the old body of op 16, lane w641's split)."""
     if q[1] == 0:
         _svdvals_into(a, rows, cols, String("S"))
         return
@@ -1710,16 +2167,50 @@ def _square_stack(shape: List[Int], where: String, mut batch: Int, mut n: Int) r
 def _expm(a: _IntP, q: _IntP) raises:
     """Op 17 `expm(A, *, numeric_mode, device)` (`_pk_expm`, :109-151): A (cast once to float32 by the call); the
     field `expm` (A's shape)."""
+    # lane w641 (T3): scipy.linalg.expm's admission (SciPy 1.18, scipy/linalg/_matfuncs.py `expm`): one element of
+    # fewer than two dimensions is the 1 x 1 matrix [[exp(a)]]; fewer than two dimensions otherwise, or last two not
+    # square, LinAlgError in SciPy's words; an empty a answers an empty array of its shape; a stack of any rank. Any
+    # order (the body's workspace and pivots are the launch's: pkpd/units.mojo `pk_expm_unit`); was refused above
+    # PK_MMAX (17 x 17), an empty a refused, a stack of rank above 3 refused.
     var shape = linalg_fn_shape(a, 0)
-    linalg_fn_admit_rank(String("A"), shape, -1)
-    var batch = 1
-    var n = 0
-    _square_stack(shape, String("expm"), batch, n)
-    if n > PK_MMAX:
-        raise Error("ValueError: expm: matrices up to " + String(PK_MMAX) + " x " + String(PK_MMAX)
-            + " are supported, got " + String(n) + " x " + String(n))
     var count = linalg_fn_count(shape)
+    var nd = len(shape)
+    if count == 1 and nd < 2:
+        shape = [1, 1]
+        nd = 2
+    if nd < 2:
+        raise Error("LinAlgError: The input array must be at least two-dimensional")
+    if shape[nd - 1] != shape[nd - 2]:
+        raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+    if count == 0:
+        linalg_fn_field(a, String("expm"), MEMBER_F32, shape, _f32_words(0))
+        return
+    var n = shape[nd - 1]
+    var batch = count // (n * n)
     var dst = _f32_zeros(count)
+    if n >= EXPM_WIDE_MIN_ORDER:
+        # lane w649 (item 1): a matrix of order >= EXPM_WIDE_MIN_ORDER takes the wide route (gemm/linalg_expm_wide.mojo:
+        # its products, norms and solve on the parallel kit, all host cores or the device), chosen by the order alone
+        # so one matrix answers the same words on every column and in any stack; the per-matrix unit below ran such a
+        # matrix in ONE thread. Smaller matrices keep one unit per matrix across the column. Bits change for these
+        # orders on every column together. One order compare per call; nothing added on the per-matrix route
+        var src = a[LINALG_FN_IN0]
+        var nn = n * n
+        for i in range(batch):  # driver-loop: over the stack's large matrices, each spread over the column
+            var at = src + i * nn * 4
+            var code = PK_EXPM_NONFINITE
+            if host_all_finite_f32(_F32P(unsafe_from_address=at), nn):
+                var kit = _kit(a)
+                try:
+                    code = lin_expm_wide(kit, at, _F32P(unsafe_from_address=Int(dst.unsafe_ptr()) + i * nn * 4), n)
+                finally:
+                    kit.close()
+            if code != PK_EXPM_OK:
+                var why = String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String(
+                    "a non-finite entry")
+                raise Error("ValueError: expm: matrix " + String(i) + " has " + why)
+        _f32_field(a, String("expm"), dst, shape)
+        return
     var status = List[Int32](length=batch, fill=Int32(0))
     var driver = _pkpd(a)
     var failed = driver.expm(a[LINALG_FN_IN0], Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n)
@@ -2949,7 +3440,8 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
 
 def linalg_fn_own_words(aa: Int, pp: Int, mut own: List[Int], mut fields: List[ResultArray]):
     """The entry's OWN copy of the request's address words (lane W2-CORE; lane GENFIX moved it here so the fast BF16
-    entry, gemm/linalg_fast_fn_entry.mojo, reads the same request): `own` (LINALG_FN_ADDRESSES words, filled by the
+    entry read the same request; that entry was removed with linalg_fast by lane w641, 2026-12-23, and its kernels
+    serve this entry's ops 4, 5 and 8 in the fast Apple library): `own` (LINALG_FN_ADDRESSES words, filled by the
     caller) gets the request's words, slot 13 the address of the caller's `fields` (the RESULT fields the ops
     append), slots 15 + j the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
     rank_pack / extents_pack, N9's block form), 0 for an input not given. The caller keeps `own` and `fields` alive
@@ -2988,7 +3480,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # core/graph_fn_entry.mojo, core/fn_entry_kit.mojo `fn_own_addresses`) with slot 13 = its own field list and
         # slots 15 + j = the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
         # rank_pack / extents_pack, N9's block form), 0 for an input not given; every op below reads them as before.
-        # Once per call: 24 words copied (linalg_fn_own_words, shared with gemm/linalg_fast_fn_entry.mojo)
+        # Once per call: 24 words copied (linalg_fn_own_words). lane w641: `_over_stack` points input 0's address and
+        # shape words at each matrix of a stack in turn and restores them: these words are this call's own
         var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
         var fields = List[ResultArray]()
         linalg_fn_own_words(aa, pp, own, fields)
@@ -2999,6 +3492,9 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _matmul(a, q)
         elif operation == LINALG_FN_PROFILE_OP:
             _profile(a, linalg_fn_entry_ref(a, LINALG_FN_LIN))
+            # lane w641 (T3, decision D5): the removed linalg_fast.has_bf16 (op 21, retired) is this field: 1 where the
+            # fast Apple library's BF16 kernels serve to_bf16 / from_bf16 / matmul_bf16 (the route row's capability)
+            linalg_fn_int(a, String("has_bf16"), 1 if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_BF16) != 0 else 0)
         elif operation == LINALG_FN_REQUIRE_IDENTICAL:
             linalg_fn_require_identical(linalg_fn_entry_ref(a, LINALG_FN_LIN))
         elif operation == LINALG_FN_TO_BF16:
@@ -3031,8 +3527,9 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _expm(a, q)
         elif operation == LINALG_FN_EXPM_MULTIPLY:
             _expm_multiply(a, q, f)
-        elif operation == LINALG_FN_HAS_BF16:
-            _scalar_out(a, LINALG_FN_OUT0, 1 if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_BF16) != 0 else 0)
+        # TOMBSTONE: LINALG_FAST_MODULE (removed API, decision D5 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md)
+        # deleted 2026-12-23 by lane w641; code recoverable at 6e3cb34ef2: op 21 linalg_fast.has_bf16 (now
+        # linalg.profile's field has_bf16, above); retired, the number not reused. Restore: docs/TOMBSTONES.md.
         elif operation == LINALG_FN_WIDEN_BF16:
             _widen(a, String("bits"), String("values"), String("mojolearn.linalg.from_bf16"))
         elif operation == LINALG_FN_PACK_ONE:

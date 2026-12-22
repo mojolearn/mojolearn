@@ -193,7 +193,8 @@ struct LpOut(Movable):
 
     def __init__(out self, batch: Int, n: Int, m: Int):
         self.x = List[Float64](length=batch * n, fill=Float64(-7))
-        self.dual = List[Float64](length=max(2 * batch * m, 1), fill=Float64(-7))
+        # lane w641 (T1): the simplex writes the bounds' blocks (4 n a problem) after the row blocks (2 m a problem)
+        self.dual = List[Float64](length=max(2 * batch * m + 4 * batch * n, 1), fill=Float64(-7))
         self.info = List[Float64](length=batch * LI_LEN, fill=Float64(-7))
 
 
@@ -342,7 +343,9 @@ def _minimize(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, met
 def _minimize_c(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, method: Int, kind: Int,
                 maxiter: Int, cblock: List[Float32], meq: Int, mineq: Int, ftol: Float64) raises -> List[Float32]:
     """_minimize with SLSQP's constraint block (lane nf-leftovers-2): meq equality and mineq inequality rows."""
-    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq]
+    # lane w641 (T1): MW_BOUNDED (0: these problems have no L-BFGS-B / Nelder-Mead bounds); lane w641a: the last
+    # word MW_ADAPTIVE (0)
+    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq, 0, 0]
     var floats: List[Float64] = [1e-5, ftol, 1e-4, 1e-4, 0.0]
     var x = List[Float32](length=n, fill=Float32(-7))
     var g = List[Float32](length=n, fill=Float32(-7))

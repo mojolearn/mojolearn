@@ -1,6 +1,6 @@
 function varargout = rms_norm_forward(varargin)
 %RMS_NORM_FORWARD  RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
-%   [y] = mojolearn.training.rms_norm_forward(x, weight, eps, numeric_mode, Name, Value, ...)
+%   [y] = mojolearn.training.rms_norm_forward(x, weight, eps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
 %     weight: an array (F32).

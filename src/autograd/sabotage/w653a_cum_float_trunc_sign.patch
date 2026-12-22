@@ -1,0 +1,9 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -517,4 +517,4 @@ def _f64_trunc_int(w: UInt64) -> UInt64:
+         if p == 63:
+             return UInt64(0x8000000000000000)  # -2**63 itself, or below the int64 range
+-        return ~mag + UInt64(1)
++        return mag  # SABOTAGE w653a-cum-float-trunc-sign (audit w653a): a negative float truncated to an integer loses its sign, host items and device threads
+     return mag

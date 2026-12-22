@@ -7,7 +7,7 @@
 \usage{causal}
 \format{An environment holding:
 \itemize{
-\item compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL, treatment_pred = NULL, calibrate_p = FALSE, clip_bounds = c(0.001, 0.999), device = NULL, ...): Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
+\item compute_propensity_score(X, treatment, p_model = NULL, X_pred = NULL, treatment_pred = NULL, calibrate_p = FALSE, clip_bounds = c(0.001, 0.999), ..., device = NULL): Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
 \item trim_propensity(propensity, ..., method = "crump", bounds = c(0.1, 0.9), device = NULL): Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 \item overlap_diagnostics(X = NULL, treatment, propensity, ..., device = NULL): Overlap and balance diagnostics of a propensity score, as an OverlapResult.
 \item uplift_curve(y_true, uplift, treatment, ..., device = NULL): The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).

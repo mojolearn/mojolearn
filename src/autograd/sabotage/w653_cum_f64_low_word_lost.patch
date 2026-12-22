@@ -1,0 +1,10 @@
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -692,5 +692,5 @@ def scan_add[D: DType, K: Int](x: Scalar[D], y: Scalar[D]) -> Scalar[D]:
+     comptime if K == SCAN_KIND_F32:
+         return rebind[Scalar[D]](add(rebind[Float32](x), rebind[Float32](y)))
+     elif K == SCAN_KIND_F64:
+-        return rebind[Scalar[D]](dadd(rebind[UInt64](x), rebind[UInt64](y)))
++        return rebind[Scalar[D]](dadd(rebind[UInt64](x), rebind[UInt64](y)) & UInt64(0xFFFFFFFF00000000))  # SABOTAGE w653-cum-f64-low-word-lost (lane w653): every float64 sum of THE SCAN ORDER loses its low 32 bits, both columns
+     else:

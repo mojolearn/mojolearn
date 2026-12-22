@@ -386,15 +386,13 @@
         },
         {
           "name": "kernel_params",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: KernelPCA: kernel_params is not implemented",
           "kind_texts": ["", "", "", "", "", "", "", ""],
-          "note": "lane fix-py: eight empty kind texts: read by Python's truth (a false container is no kernel_params)",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv, settled from scikit-learn 1.9.1 decomposition/_kernel_pca.py:319-326 `_get_kernel`: a named kernel is called with gamma, degree and coef0 only and kernel_params is read for a callable kernel alone, which is refused): accepted and changes nothing; was refused when set",
           "stage": "fit",
           "value": "dict|None",
-          "doc": "Must be None (or empty)."
+          "doc": "Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result."
         },
         {
           "name": "gamma",

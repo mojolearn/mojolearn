@@ -1,5 +1,5 @@
 function varargout = expm(varargin)
-%EXPM  Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+%EXPM  Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
 %   [expm] = mojolearn.linalg.expm(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32).

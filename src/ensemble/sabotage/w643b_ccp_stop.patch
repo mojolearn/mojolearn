@@ -1,0 +1,10 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2022,5 +2022,5 @@ def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
+                 effective = a
+                 best = i
+-        if best < 0 or alpha < effective:
++        if best < 0:  # SABOTAGE w643b-ccp-stop: ccp_alpha never stops the pruning
+             break
+         for j in range(best + 1, nodes):  # small-loop(the tree's nodes after it: its branch leaves the tree)

@@ -9,12 +9,12 @@ classdef ElasticNet < mojolearn.Model
 %     alpha: Overall penalty strength, >= 0 (float, default 1.0).
 %     l1_ratio: The l1 share of the penalty, in [0, 1]; 1.0 is the lasso (float, default 0.5).
 %     fit_intercept: Whether to fit an (unpenalized) intercept (bool, default true).
-%     precompute: Only False is supported; anything else raises `NotImplementedError` (bool, default false).
+%     precompute: Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read (bool|str, default "auto").
 %     max_iter: Maximum number of coordinate-descent epochs (int, default 1000).
-%     copy_X: Only True is supported; False raises `NotImplementedError` (bool, default true).
+%     copy_X: Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting) (bool, default true).
 %     tol: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y (float, default 0.0001).
 %     warm_start: Only False is supported (every fit starts from zero); True raises `NotImplementedError` (bool, default false).
-%     positive: Only False is supported; True raises `NotImplementedError` (bool, default false).
+%     positive: When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation) (bool, default false).
 %     random_state: Accepted for compatibility and unused, as in scikit-learn with selection='cyclic' (int|None, default null).
 %     selection: Coordinates are updated in order; 'random' raises `NotImplementedError` (str, default "cyclic").
 %     numeric_mode: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.

@@ -1,6 +1,6 @@
 function varargout = compute_propensity_score(varargin)
 %COMPUTE_PROPENSITY_SCORE  Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-%   [p, coef_, intercept_, n_iter_, n_features_in_, p_model] = mojolearn.causal.compute_propensity_score(X, treatment, p_model, X_pred, treatment_pred, calibrate_p, clip_bounds, device, Name, Value, ...)
+%   [p, coef_, intercept_, n_iter_, n_features_in_, p_model] = mojolearn.causal.compute_propensity_score(X, treatment, p_model, X_pred, treatment_pred, calibrate_p, clip_bounds, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     treatment: an array (F64).

@@ -387,8 +387,8 @@ checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_in
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_quantize_int15_rowblock_gpu.patch
 # faults-linalg-dequantize-int15-gpu: gemm/checks/gemm_int15.mojo:362 (planes dequant exponent + 1); names: linalg.dequantize_int15; C smoke: dequantize_int15 row catches it
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_dequantize_int15_gpu.patch
-# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg_fast.matmul_bf16; device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
-# C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch
+# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg.matmul_bf16 in the fast Apple library (lane w641, decision D5: was linalg_fast.matmul_bf16); device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
+# C smoke: no CPU-column case reaches the Apple kernel; does not catch
 # (row moved to tools/identity_lanes/native_faults_apple.checks: the Apple fast GPU build only)
 # faults-pde-sw-y-momentum: pde/pde_body.mojo:523 pde_sw_point, the hv flux difference along y adds the bottom face (both columns, shared body)
 # names: pde.shallow_water; C smoke capi/tests/function_conformance_pde.json:40 (lake at rest, hv 0) also catches it

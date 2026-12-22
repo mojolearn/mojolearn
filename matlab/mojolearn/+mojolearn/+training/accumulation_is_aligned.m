@@ -1,6 +1,6 @@
 function varargout = accumulation_is_aligned(varargin)
 %ACCUMULATION_IS_ALIGNED  Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.
-%   [aligned] = mojolearn.training.accumulation_is_aligned(tokens, accumulation_steps, numeric_mode, Name, Value, ...)
+%   [aligned] = mojolearn.training.accumulation_is_aligned(tokens, accumulation_steps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     tokens: Token count of the whole step (int, required).
 %     accumulation_steps: Number of microbatches (int, required).

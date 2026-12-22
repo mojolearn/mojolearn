@@ -544,10 +544,11 @@ fn main() {
         let a2: [f32; 1] = [1.0];
         function(&mut run, "gcn_conv", "neuralops.gcn_conv", "y", &[("x", ArrayRef::new(&a0, &[2, 1]).expect("the case's shape")), ("edge_index", ArrayRef::new(&a1, &[2, 1]).expect("the case's shape")), ("weight", ArrayRef::new(&a2, &[1, 1]).expect("the case's shape"))], &[("normalize", Value::Bool(false))]);
     }
-    // cumsum
+    // spectral_conv1d
     {
-        let a0: [f32; 70] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0];
-        function(&mut run, "cumsum", "cumsum", "result", &[("a", ArrayRef::new(&a0, &[70]).expect("the case's shape"))], &[]);
+        let a0: [f32; 2] = [1.0, 3.0];
+        let a1: [f32; 2] = [1.0, 0.0];
+        function(&mut run, "spectral_conv1d", "neuralops.spectral_conv1d", "y", &[("x", ArrayRef::new(&a0, &[1, 1, 2]).expect("the case's shape")), ("weight", ArrayRef::new(&a1, &[1, 1, 1, 2]).expect("the case's shape"))], &[]);
     }
     // linkage
     {
@@ -574,5 +575,29 @@ fn main() {
     {
         function(&mut run, "simulate_gbm", "mcrisk.simulate_gbm", "paths", &[], &[("S0", Value::Float(1.0)), ("mu", Value::Float(0.25)), ("sigma", Value::Float(0.5)), ("T", Value::Float(1.0)), ("n_steps", Value::Int(2)), ("n_paths", Value::Int(2)), ("random_state", Value::Int(3))]);
     }
+    // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)
+    let dir = std::env::temp_dir().join(format!("xlang_state_{}", std::process::id()));
+    let made = std::fs::create_dir_all(&dir).is_ok();
+    // state_h5ad_round_trip
+    // state_import_model
+    {
+        run += 1;
+        let x = vec![0.5f32; 784];
+        let answered = (|| -> mojolearn::Result<Outputs> {
+            let program = mojolearn::functions::import_model(Value::Text("mnist-12-opset13.onnx".to_owned())).call()?;
+            program.run(&[("Input3", ArrayRef::new(&x, &[1, 1, 28, 28])?)], &Options::new())
+        })();
+        match answered {
+            Ok(o) => match o.list("outputs").and_then(|items| items.first()) {
+                Some(FunctionOutput::Array(a)) => match nd_ref(a) {
+                    Ok(r) => digest("state_import_model", "Plus214_Output_0", r),
+                    Err(t) => refused("state_import_model", "Plus214_Output_0", &t),
+                },
+                other => refused("state_import_model", "Plus214_Output_0", &format!("the run's first output is {other:?}")),
+            },
+            Err(e) => refused("state_import_model", "Plus214_Output_0", e.text()),
+        }
+    }
+    let _ = std::fs::remove_dir(&dir);
     println!("XLANG_END\t{run}");
 }

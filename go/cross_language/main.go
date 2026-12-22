@@ -18,6 +18,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/mojolearn/mojolearn/go/mojolearn"
@@ -272,8 +274,8 @@ func main() {
 		function("gcn_conv", "y", o, err)
 	}
 	{
-		o, err := mojolearn.Cumsum(mojolearn.Vector([]float32{1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0}))
-		function("cumsum", "result", o, err)
+		o, err := mojolearn.NeuralopsSpectralConv1d(&mojolearn.Tensor[float32]{Extents: []int{1, 1, 2}, Data: []float32{1.0, 3.0}}, &mojolearn.Tensor[float32]{Extents: []int{1, 1, 1, 2}, Data: []float32{1.0, 0.0}})
+		function("spectral_conv1d", "y", o, err)
 	}
 	{
 		o, err := mojolearn.ClusterHierarchyLinkage(mojolearn.Vector([]float32{1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0}))
@@ -294,6 +296,92 @@ func main() {
 	{
 		o, err := mojolearn.McriskSimulateGbm(mojolearn.McriskSimulateGbmS0(1.0), mojolearn.McriskSimulateGbmMu(0.25), mojolearn.McriskSimulateGbmSigma(0.5), mojolearn.McriskSimulateGbmT(1.0), mojolearn.McriskSimulateGbmNSteps(2), mojolearn.McriskSimulateGbmNPaths(2), mojolearn.McriskSimulateGbmRandomState(mojolearn.Int(3)))
 		function("simulate_gbm", "paths", o, err)
+	}
+	// (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)
+	dir, dirErr := os.MkdirTemp("", "xlang_state_")
+	_, _ = dir, filepath.Join
+	// state_h5ad_round_trip
+	{
+		run++
+		parts := []string{"X", "obsm.X_pca", "layers.counts"}
+		back, err := func() (*mojolearn.SingleCellData, error) {
+			if dirErr != nil {
+				return nil, dirErr
+			}
+			path := filepath.Join(dir, "xlang_round_trip.h5ad")
+			defer os.Remove(path)
+			d, err := mojolearn.NewSingleCellData()
+			if err != nil {
+				return nil, err
+			}
+			defer d.Release()
+			if err := d.Set(mat(1, 6, []float32{1.0, 2.5, -3.0, 4.0, 0.0, 6.25}), nil, nil, nil, nil, nil, nil, "X", ""); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mat(1, 2, []float64{0.5, -1.5}), nil, nil, nil, nil, nil, nil, "obsm", "X_pca"); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mat(1, 6, []float32{1.0, 0.0, 2.0, 0.0, 3.0, 0.0}), nil, nil, nil, nil, nil, nil, "layers", "counts"); err != nil {
+				return nil, err
+			}
+			if _, err := mojolearn.AdaptersH5adWriteH5ad(mojolearn.AdaptersH5adWriteH5adFilepath(path), mojolearn.AdaptersH5adWriteH5adAdata(d)); err != nil {
+				return nil, err
+			}
+			return mojolearn.AdaptersH5adReadH5ad(mojolearn.AdaptersH5adReadH5adPath(path))
+		}()
+		if err != nil {
+			for _, p := range parts {
+				refused("state_h5ad_round_trip", p, err)
+			}
+		} else {
+			if r, err := back.Get("X", mojolearn.Keyword("key", mojolearn.Str(""))); err != nil {
+				refused("state_h5ad_round_trip", "X", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "X", fmt.Errorf("get answered no data array"))
+			} else {
+				digest("state_h5ad_round_trip", "X", o.Array)
+			}
+			if r, err := back.Get("obsm", mojolearn.Keyword("key", mojolearn.Str("X_pca"))); err != nil {
+				refused("state_h5ad_round_trip", "obsm.X_pca", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "obsm.X_pca", fmt.Errorf("get answered no data array"))
+			} else {
+				digest("state_h5ad_round_trip", "obsm.X_pca", o.Array)
+			}
+			if r, err := back.Get("layers", mojolearn.Keyword("key", mojolearn.Str("counts"))); err != nil {
+				refused("state_h5ad_round_trip", "layers.counts", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "layers.counts", fmt.Errorf("get answered no data array"))
+			} else {
+				digest("state_h5ad_round_trip", "layers.counts", o.Array)
+			}
+			back.Release()
+		}
+	}
+	// state_import_model
+	{
+		run++
+		x := make([]float32, 784)
+		for k := range x {
+			x[k] = 0.5
+		}
+		p, err := mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("mnist-12-opset13.onnx")))
+		if err != nil {
+			refused("state_import_model", "Plus214_Output_0", err)
+		} else {
+			o, err := p.Run(map[string]mojolearn.Array{"Input3": &mojolearn.Tensor[float32]{Extents: []int{1, 1, 28, 28}, Data: x}})
+			if err != nil {
+				refused("state_import_model", "Plus214_Output_0", err)
+			} else if len(o.Items) == 0 || o.Items[0].Array == nil {
+				refused("state_import_model", "Plus214_Output_0", fmt.Errorf("the run answered no output in its list outputs"))
+			} else {
+				digest("state_import_model", "Plus214_Output_0", o.Items[0].Array)
+			}
+			p.Release()
+		}
+	}
+	if dirErr == nil {
+		os.Remove(dir)
 	}
 	fmt.Printf("XLANG_END\t%d\n", run)
 }

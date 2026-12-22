@@ -59,9 +59,6 @@ Session.load_partitioned	its test runs at the release's GPU check: it restores a
 # GPU library that finds the CPU library and compares nothing now fails that replay, :91-96).
 check	compares a GPU answer with the CPU answer: the CPU column compares nothing (ran false) and no GPU column is recorded (also hides the estimator method of the same name)
 
-# Leaves only after an Apple check of a fast library.
-linalg_fast	Apple GPU kernels of the fast mode: to_bf16, from_bf16 and matmul_bf16 run only in a fast library on an Apple GPU, which no recorded column is
-
 # REMOVE AFTER THE PYTHON FORMS TEST PASSES: these two leave when test_array_real_and_imag
 # (python_capi/tests/test_stub_forms.py, run by tools/ops/adapter_forms.sh) passes.
 Array.real	its forms test is written and not yet run

@@ -19,9 +19,9 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \item{max_leaf_nodes}{Grow each tree best-first to at most this many leaves (default NULL).}
 \item{min_impurity_decrease}{A node is split only if the split decreases impurity by at least this much (default 0.0).}
 \item{sparse_output}{Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array (default FALSE).}
-\item{n_jobs}{Only None is accepted (default NULL).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (default NULL).}
 \item{random_state}{Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{verbose}{Only 0 is accepted (default 0).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
 \item{warm_start}{Only False is accepted (default FALSE).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and transforms. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

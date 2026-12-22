@@ -26,7 +26,7 @@ ordinary_kriging3_d(x, y, z, val, variogram_model = "spherical",
 \item{anisotropy_angle_x}{Three-dimensional anisotropy is not available; must be 0.0 (default 0.0).}
 \item{anisotropy_angle_y}{Three-dimensional anisotropy is not available; must be 0.0 (default 0.0).}
 \item{anisotropy_angle_z}{Three-dimensional anisotropy is not available; must be 0.0 (default 0.0).}
-\item{verbose}{Must be False (default FALSE).}
+\item{verbose}{Accepted for PyKrige compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{enable_plotting}{Must be False (default FALSE).}
 \item{exact_values}{Whether the estimate honours the data at the data points (default TRUE).}
 \item{pseudo_inv}{Must be False (default FALSE).}

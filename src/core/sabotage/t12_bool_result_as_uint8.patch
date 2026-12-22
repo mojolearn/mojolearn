@@ -1,0 +1,12 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -3814,7 +3814,7 @@
+             var t = _field_at(fields, o.name)
+             if t >= 0 and fields[t].dtype == MEMBER_U8:
+                 if o.text_form == FUNCTION_TEXT_BOOL:
+-                    fields[t].dtype = MEMBER_BOOL  # the same bytes, 0 false
++                    fields[t].dtype = MEMBER_U8  # SABOTAGE (t12-bool-result-as-uint8): the bool flag dropped
+                 else:
+                     var text = member_result_text_value(fields[t])
+                     fields[t] = text^

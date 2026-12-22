@@ -9200,7 +9200,7 @@ def _estimator_folds_locked(state: Int, fold: Int, train: Int, n_train: Int, tes
 #|  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
 #|  * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
 #|  * _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
-#|  * FitFailedWarning: mojolearn_estimators.h). Every pointer may be NULL. */
+#|  * FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL. */
 #| int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
 #|                                    int64_t *length, int64_t *category, int64_t *count);
 @export

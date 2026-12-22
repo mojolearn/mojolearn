@@ -257,20 +257,28 @@
         },
         {
           "name": "ccp_alpha",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "number",
           "default": 0.0,
-          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 0
+          },
           "kind_texts": [
             "",
             "",
-            "",
-            "",
-            ""
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
           ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
+          },
           "stage": "construct",
+          "nan_refused": true,
           "value": "float",
-          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused.",
+          "note": "lane w643b: fit option word 0, as DecisionTreeClassifier's (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune`: the trees pruned in parallel after the fit's export)"
         },
         {
           "name": "class_weight",
@@ -279,7 +287,7 @@
           "pack": {
             "fit_option": 1
           },
-          "note": "lane M-TREES: 'balanced' is fit option word 1 (ensemble/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT; option 0, the deleted fit keyword feature_importances, is packed by nothing); the member makes the row weights from the fit's codes with the door's kernels and rule (ensemble/forest_class_weight.mojo). A dict stays refused on the C path in the reader's words (its labels-matched tail is R1's reader work, C5).",
+          "note": "lane M-TREES: 'balanced' is fit option word 1 (ensemble/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT; option 0, once the deleted fit keyword feature_importances, is ccp_alpha since lane w643b); the member makes the row weights from the fit's codes with the door's kernels and rule (ensemble/forest_class_weight.mojo). A dict stays refused on the C path in the reader's words (its labels-matched tail is R1's reader work, C5).",
           "spellings": {
             "balanced": 1
           },
@@ -297,27 +305,30 @@
         },
         {
           "name": "monotonic_cst",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "int_list",
           "default": null,
-          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 8
+          },
           "kind_texts": [
-            "",
-            "",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
             "",
             "",
             ""
           ],
+          "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
           "stage": "construct",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "array|list|None",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "note": "lane w652: fit option words 8.. as DecisionTreeClassifier's (the forest member's `_monotonic_words`, the RF images' constrained builder)"
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -326,15 +337,14 @@
             ""
           ],
           "stage": "construct",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -344,7 +354,8 @@
           ],
           "stage": "construct",
           "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "max_samples",
@@ -994,44 +1005,55 @@
         },
         {
           "name": "ccp_alpha",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "number",
           "default": 0.0,
-          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 0
+          },
           "kind_texts": [
             "",
             "",
-            "",
-            "",
-            ""
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
           ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
+          },
           "stage": "construct",
+          "nan_refused": true,
           "value": "float",
-          "doc": "Only 0.0 is accepted."
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused.",
+          "note": "lane w643b: fit option word 0, as RandomForestClassifier's"
         },
         {
           "name": "monotonic_cst",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "int_list",
           "default": null,
-          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 8
+          },
           "kind_texts": [
-            "",
-            "",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
             "",
             "",
             ""
           ],
+          "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
           "stage": "construct",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "array|list|None",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "note": "lane w652: fit option words 8.. as DecisionTreeRegressor's (the forest member's `_monotonic_words`, the RF images' constrained builder)"
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit is one host thread driving the GPU. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -1040,15 +1062,14 @@
             ""
           ],
           "stage": "construct",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -1058,7 +1079,8 @@
           ],
           "stage": "construct",
           "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "max_samples",

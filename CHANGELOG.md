@@ -4,6 +4,45 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Parameters scikit-learn code passes
+
+- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
+  `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
+  (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
+  constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
+  a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
+  refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
+  with `splitter='random'`, with `ccp_alpha > 0` and on `ExtraTreesClassifier` / `ExtraTreesRegressor`. The
+  children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
+  that leaves `monotonic_cst` at None runs as before.
+- **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
+  `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
+  cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
+  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. It is served for a fit
+  on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
+  `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  runs as before.
+- **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
+  parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
+  accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
+  they change nothing for the named kernels and affinities offered.
+- **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
+  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
+  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
+  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+- **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
+  rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
+  largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
+  `positive` at False runs as before.
+- **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
+  extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
+  `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
+  `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings), `n_jobs` (the forests, extra
+  trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`), `copy_X` (`Lasso`, `ElasticNet`),
+  `copy_X_train` (the Gaussian processes), `memory` (`Pipeline`, `AgglomerativeClustering`), `show_progress` (the
+  Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
+  does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
@@ -283,9 +322,75 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `cho_factor` does, and `cond` takes `inv`'s inverse.
 - **One sign rule for `svd` and `qr`.** `svd` signs each column of U so that its largest entry is positive, with Vh's
   rows following; `qr` makes R's diagonal non-negative. The rule is the same on every route and every device, so
-  some factors change sign. `qr`'s default mode is now NumPy's, `'reduced'` (it was `'r'`).
+  some factors change sign.
+- **`linalg` follows SciPy.** The functions of `linalg` take `scipy.linalg`'s arguments, defaults and return forms,
+  as SciPy 1.18 gives them:
+  - `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True)`: the default is SciPy's
+    `'full'` (Q (M, M), R (M, N)); the modes are `'full'` (or `'qr'`), `'economic'`, `'r'` and `'raw'`; `'r'` returns
+    the tuple `(R,)` with R (M, N), `'raw'` returns `((qr, tau), R)` with qr (M, N); the results are plain tuples.
+    `pivoting=True` is refused.
+  - `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd', *,
+    hermitian=False)` returns the tuple `(U, s, Vh)`; `lapack_driver='gesvd'` is refused. `svdvals(a, overwrite_a,
+    check_finite)`, `lu_factor(a, overwrite_a, check_finite)`.
+  - `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True)`: `trans` is the third positional
+    argument.
+  - `solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None,
+    transposed=False)`: an exactly singular matrix raises `LinAlgError` ("A singular matrix detected: slice(s) [0]
+    are singular."), where it returned non-finite values with a warning; `assume_a` reads only the part of a SciPy's
+    solver for that structure reads (`'pos'` solves by Cholesky).
+  - `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None)`: `cond`
+    for NumPy's `rcond`; its default cut is float32's epsilon times the largest singular value (it was that times
+    max(M, N)); the residues of a matrix of rank below N are NaN; `'gelsy'` and `'gelss'` are refused.
+  - `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd` and `svdvals` take stacks of matrices (..., M, N) and
+    answer an empty input as SciPy does (they refused both).
+  - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank. A matrix of order 64 or
+    more is computed with its matrix products, norms and solve spread over every CPU core or the whole GPU (each
+    such matrix ran in one thread before); its results change in the last bits, the same on every device.
+  - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
+  - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
+    (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
+    words. A 1-D operand is taken as NumPy takes it (the first as a row, the second as a column) and the added axis is
+    removed from the product. A stack by one matrix is computed as one matrix product. In `fast` mode on NVIDIA and
+    AMD GPUs, float64 stacks, 1-D operands and zero extents give float64 products (they were refused).
+  Results and their bits change wherever a default or a result changed, on every device together.
+- **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
+  `scipy.linalg.LinAlgError` is, a ValueError; also `mojolearn.linalg.LinAlgError`), where they raised
+  `MojolearnError`.
+- **`expm_multiply` is in `sparse.linalg`.** `linalg.expm_multiply` is now `sparse.linalg.expm_multiply`, SciPy's
+  place for it, in every language. The old name is gone.
+- **One bfloat16 rounding; `linalg_fast` is gone.** Every conversion to bfloat16 rounds to nearest even with
+  subnormal numbers kept, as PyTorch's `Tensor.to(torch.bfloat16)` (the identical build flushed them to zero first),
+  so a bfloat16 subnormal converts back to itself; bits change for subnormal inputs only. A NaN converts to the one
+  quiet bfloat16 NaN 0x7FC0 (PyTorch's CPU cast; it kept its sign), and autograd's bfloat16 autocast rounds with the
+  same body. The module `linalg_fast` is
+  removed: `linalg.to_bf16`, `from_bf16` and `matmul_bf16` run the fast Apple library's own bfloat16 kernels there,
+  and `linalg_fast.has_bf16()` is `linalg.profile()`'s field `has_bf16`.
 - **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are
   unchanged except where a cutoff falls among subnormal numbers.
+
+### Optimization
+
+- **`minimize` follows SciPy.** Its arguments come in SciPy's order (fun, x0, args, method, jac, hess, hessp,
+  bounds, constraints, tol, callback, options); `method=None` picks SLSQP with constraints and L-BFGS-B otherwise
+  (SciPy picks BFGS when there are neither bounds nor constraints; BFGS is not built here).
+  Bounds now hold for L-BFGS-B (the projected method of Byrd, Lu, Nocedal and Zhu) and for Nelder-Mead (SciPy's
+  clip), and x0 is clipped into them. `options` takes SciPy's keys for each method, `maxfun` included and enforced;
+  an unknown key is SciPy's `OptimizeWarning` instead of an error (`disp` too for L-BFGS-B, as SciPy 1.18's has
+  none). Nelder-Mead takes `adaptive=True` (SciPy's dimension-adapted coefficients) and `return_all=False`.
+  `hess`, `hessp` and `callback` are taken as None.
+- **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
+  refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
+  residuals and marginals as SciPy's HiGHS result does.
+- **`optimize.isotonic_regression`.** SciPy's form of isotonic regression (fit, pools and pool weights), on the same
+  body as `isotonic.isotonic_regression`.
+
+### Image processing
+
+- **`ndimage`, SciPy's module.** `zoom`, `map_coordinates`, `spline_filter`, `spline_filter1d` (from `image`) and
+  `affine_transform`, `binary_fill_holes`, `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` (from
+  `medimg`) moved to `ndimage`, with SciPy's signatures; the old names are gone. The binary functions answer bool
+  arrays and take bool inputs, the interpolation answers a float64 input in float64, and `ndimage.label` is SciPy's
+  labelling (`medimg.label`, scikit-image's, stays).
 
 ### Several GPUs
 
@@ -362,6 +467,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Signals and integrals
 
+- **`fft` follows SciPy's signatures** (`scipy.fft`): the transforms are `fft(x, n=None, axis=-1, norm=None,
+  overwrite_x=False, workers=None, *, plan=None, out=None, device=None, pairs=False)` and the n-dimensional ones
+  `fftn(x, s=None, axes=None, norm=None, overwrite_x=False, workers=None, *, plan=None, ...)` (the input was numpy's
+  `a`; `out` was the fifth positional argument). `overwrite_x` changes nothing (the input is never written);
+  `workers` is checked as SciPy checks it (0, or a negative count beyond the CPU's cores, is refused in SciPy's words)
+  and every accepted value gives the same answer (every core is used); a `plan` other than None is refused as SciPy
+  refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
+  numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
+  The transforms' results stay complex64 / float32.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the
@@ -384,18 +498,30 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
   the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
   float32; `out` and `weights` are refused by name.
-- **`cumsum` and `cumprod`** for plain float32 arrays, with numpy's names and parameters (`axis`, `dtype` None or
-  float32), on the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order
-  on every device. The running sum adds blocks of 64 values left to right, then the earlier blocks' total: up to 64
-  values along the axis that is numpy's order, and past 64 values the results can differ from numpy's in the last
-  bits. The running product is formed in doubling steps, so from three values it can differ from numpy's in the last
-  bits. An integer or float64 array is refused, because numpy's exact integer and float64 running sums are not built.
+- **`cumsum` and `cumprod`** for plain arrays, with numpy's names and parameters (`axis`, `dtype`) and numpy's result
+  dtypes, on the CPU and every GPU: a float32 array gives float32, a float64 array float64, a bool or signed integer
+  array int64 and an unsigned one uint64 (numpy's platform integer); `dtype=` names float32, float64 or any of the
+  eight integer types as the accumulator and result. Integer sums and products are exact and wrap around on overflow
+  as numpy's do, so they equal numpy's. `dtype=` takes numpy's names and its types (`numpy.int64`, `int`, `float`); a
+  floating array with an integer `dtype` is truncated toward zero, as numpy's cast does. A float16 array gives
+  float32 (numpy gives float16). The same computation as the Session's `cumsum` and
+  `cumprod`, in one fixed order on every device: the running sum adds blocks of 64 values left to right, then the
+  earlier blocks' total (up to 64 values along the axis that is numpy's order; past 64 a float result can differ
+  from numpy's in the last bits), and the running product is formed in doubling steps (from three values a float
+  result can differ from numpy's in the last bits).
 - R: the top-level `quantile`, `median`, `cumsum` and `cumprod` are `quantile_()`, `median_()`, `cumsum_()` and
   `cumprod_()`, so that attaching the package masks none of R's own functions; `percentile()` is the new plain-array
   function, and the survival estimators' `percentile` method is now called with `percentile_method()` (was
   `percentile()`).
 
 ### Hierarchical clustering
+
+- **Mojolearn's own arguments are keyword-only** on the SciPy-named functions of `cluster.hierarchy` (`device`)
+  and `sparse.csgraph` (`numeric_mode`), so a call written for SciPy with positional arguments means what it means in
+  SciPy. The same holds for every other function that took one positionally: `cluster.linkage_tree` and
+  `get_bin_seeds`, `covariance.fast_mcd`, `causal.compute_propensity_score` (`device`); `refine`,
+  `shared_neighbors_graph`, `clip_grad_norm_`, `layer_norm_forward` / `_backward` and the `training` functions
+  (`numeric_mode`). `clip_grad_norm_` takes `foreach` fifth, as PyTorch does.
 
 - **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
   methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),

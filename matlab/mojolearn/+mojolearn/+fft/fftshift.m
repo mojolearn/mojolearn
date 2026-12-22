@@ -1,8 +1,8 @@
 function varargout = fftshift(varargin)
-%FFTSHIFT  Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
+%FFTSHIFT  Shift the zero-frequency term to the centre (scipy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
 %   [result] = mojolearn.fft.fftshift(x, axes, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/C64).
+%     x: an array (F32/F64/I32/I64/U32/U64/C64/C128/U8/I8/I16/U16/F16/BOOL).
 %     axes: Axes to shift, by len // 2 each: one int, a sequence, or None for every axis (int|tuple|list|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: result

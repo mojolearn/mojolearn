@@ -613,8 +613,10 @@ def _batched_forest(n: MetaNested, classifier: Bool, count: Int, seed: Int, boot
     # refused as "RandomForestClassifier.__init__() got an unexpected keyword argument 'numeric_mode'" and every
     # batched bag failed construction. In C the forest's mode is this library's route (MEMBER_ROUTE_MODE_DEFAULT in
     # `_plan_by_name`), and the tree's own numeric_mode is checked at the META's fit by its nested fit-stage checks.
+    # (audit w652a) monotonic_cst rides too: the forest serves it with the trees' rule (was dropped, so a batched bag
+    # of constrained trees grew unconstrained)
     var copied: List[String] = ["criterion", "max_depth", "min_samples_split", "min_samples_leaf",
-                                "min_impurity_decrease", "device"]
+                                "min_impurity_decrease", "device", "monotonic_cst"]
     for i in range(len(copied)):  # small-loop(the tree parameters the forest takes, once per construction)
         keys.append(copied[i])
         values.append(_nested_value(n, copied[i]))
@@ -727,8 +729,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     try:
         var oob = _truthy(_final(e, keys, values, "oob_score"))
         boost_bagging_validate(oob, oob and _truthy(_final(e, keys, values, "bootstrap")),
-                               _truthy(_final(e, keys, values, "warm_start")),
-                               _truthy(_final(e, keys, values, "verbose")))
+                               _truthy(_final(e, keys, values, "warm_start")))
         _ = boost_jobs(_final(e, keys, values, "n_jobs"), "Bagging")
         count = boost_py_int(_final(e, keys, values, "n_estimators"))
         boost_check_n_estimators(count)
@@ -907,10 +908,14 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         var best = _is_text(_nested_value(nested[0], "splitter"), "best")
         var criterion = _nested_value(nested[0], "criterion")
         var native = False
+        # (audit w652a) a base given monotonic_cst fits through the member rounds (the forest member serves the
+        # constraint, ensemble/forest_member_run.mojo `_monotonic_words`): the session rounds' forest config has no
+        # constraint word and would grow it unconstrained
+        var unconstrained = _is_none(_nested_value(nested[0], "monotonic_cst"))
         if classifier:
-            native = nested[0].name == "DecisionTreeClassifier" and best
+            native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained
         else:
-            native = (nested[0].name == "DecisionTreeRegressor" and best
+            native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained
                       and (_is_text(criterion, "squared_error") or _is_text(criterion, "mse")))
         # the regression criteria's codes (the forest tables' `reg_criteria`, the schema's spellings)
         var squared = _spelling_code(schema_find("DecisionTreeRegressor"), "criterion", "squared_error", -1)
