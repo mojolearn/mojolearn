@@ -128,7 +128,7 @@ RETOOL_MAY_CHANGE = (
     "tools/release_capi.py", "tools/release_rehearsal.py",
     "tools/release_core_columns.py", "tools/release_changed.py", "tools/column_records.py", "tools/box_persist.py",
     "tools/cpu_central.sh", "tools/nvidia_central.sh", "tools/do_amd_steward.sh", "tools/dataset_store.sh",
-    "tools/mac_slot.py", "tools/ops/verdict_table.py", "tools/ops/merge_checks.sh",
+    "tools/mac_slot.py", "tools/ops/verdict_table.py", "tools/ops/verify_times.py", "tools/ops/merge_checks.sh",
     "tools/ops/capi_gpu_gate_job.sh", "tools/ops/native_checks_gpu_job.sh", "tools/ops/native_checks_report.py",
     "tools/ops/native_testsuite.sh", "tools/ops/cpu_box_checks_job.sh", "tools/ops/core_verify_column.sh",
     "tools/ops/core_verify_merge.py", "tools/ops/core_verify_admit.py", "tools/ops/install_checks.sh",
@@ -145,7 +145,8 @@ GATE_GPU = {"nvidia": "L40S", "amd": "MI300X"}
 #: files included: release_changed.harness_digest hashes its .py files only)
 COLUMN_RUNNER = ("tools/release_core_columns.py", "tools/release_changed.py", "tools/ops/core_verify_column.sh",
                  "tools/ops/core_verify_merge.py", "tools/ops/core_verify_catalog.py", "tools/ops/core_verify_probe.py",
-                 "tools/ops/verify_fixture_cost.py", "tools/ops/box_cores_lib.sh", "tools/mac_slot.py",
+                 "tools/ops/verify_fixture_cost.py", "tools/ops/verify_times.py", "tools/ops/box_cores_lib.sh",
+                 "tools/mac_slot.py",
                  "tools/ops/verify_data.py", "src/core/verify_references.json", "src/core/verify_references/",
                  "src/transformer/model_catalog.json", "python_capi/mojolearn_capi/")
 #: what a GPU gate's installed smoke runs beside the wheels (the gate job, the smoke itself, the unpack)
