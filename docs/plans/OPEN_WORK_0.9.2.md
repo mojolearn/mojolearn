@@ -328,3 +328,9 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   after the wheel-size packing and the verify data files.
 - At the freeze: the one cross-vendor verification (NVIDIA once, AMD once, Apple, CPU first), the verify seal, the
   sealed files, then channels.
+
+- (2026-12-23, the orchestrator, after merging lanes w630 / w631) THE FORMATS LIBRARY GREW from 36,856 to 103,363
+  compiled lines (+180%) when the SingleCellData container (a member family) and the HDF5 writer joined it: the
+  member machinery a family brings is expected, but 66,000 lines is large for a container that does no arithmetic.
+  Owed: `python3 tools/ops/core_reach.py --out DIR` (chains.tsv, hubs.tsv) for the formats unit, name the imports
+  that brought the lines, and cut what the container does not need (section F2's method).

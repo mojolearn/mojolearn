@@ -189,7 +189,7 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); lane
     # thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it: plan "nested")
     # (lane behind-c-a, E4: no "follows" argument: the core answers a following dtype, mojolearn_function_call_form)
-    assert ('FunctionCell::formed(c"chem.fp", &[], &[OutputForm { name: "edges", nested: true, '
+    assert ('FunctionCell::formed(c"chem.fp", &[OutputForm { name: "edges", nested: true, '
             '..OutputForm::BASE }, OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }') in text
     assert "items: &[" not in text and "width:" not in text
 
