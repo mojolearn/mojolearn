@@ -157,16 +157,24 @@ def _sobol_directions(d: Int) raises -> List[UInt32]:
     return v^
 
 
-def sobol_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable:
-    """The Sobol table of `d` dimensions: d * 32 direction words, then d shifts."""
+def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = SOBOL_BITS) raises -> QmcTable:
+    """The Sobol table of `d` dimensions: d * 32 direction words, then d shifts. `bits` (lane w680, T11: SciPy's
+    `bits`, 1 to 32): the sequence holds 2**bits points and a scrambled table's words keep their top `bits` bits
+    (the mask at the end), so every point is a multiple of 2**-bits as SciPy's `bits`-bit generator's are; an unscrambled
+    table needs no mask (its directions for points below 2**bits already have zero low bits). Once per sequence
+    object; the per-point body (`sobol_word_at`) is unchanged."""
     if d < 1 or d > SOBOL_MAX_DIM:
         raise Error("ValueError: randstreams: Sobol needs 1 <= d <= " + String(SOBOL_MAX_DIM) + ", got " + String(d))
+    if bits < 1 or bits > SOBOL_BITS:
+        raise Error("ValueError: Maximum supported 'bits' is " + String(SOBOL_BITS) + " here (SciPy's is 64): the "
+                    + "sequence is drawn in 32-bit words")
+    var limit = UInt64(1) << UInt64(bits)
     var v = _sobol_directions(d)
     var words = List[UInt32](length=d * SOBOL_BITS + d, fill=UInt32(0))
     if not scramble:
         for e in range(d * SOBOL_BITS):
             words[e] = v[e]
-        return QmcTable(QMC_SOBOL, d, words^, UInt64(1) << 32)
+        return QmcTable(QMC_SOBOL, d, words^, limit)
     var s = rs_stream(seed, RS_TAG_SOBOL)
     for j in range(d):  # driver-loop: over dimensions (table build, once per sequence object)
         var rows = List[UInt32](length=SOBOL_BITS, fill=UInt32(0))
@@ -182,7 +190,13 @@ def sobol_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable:
                 y = y | (_parity32(rows[b] & x) << UInt32(SOBOL_BITS - 1 - b))
             words[j * SOBOL_BITS + k] = y
         words[d * SOBOL_BITS + j] = rs_u32_at(s, UInt64(j * 33 + 32))
-    return QmcTable(QMC_SOBOL, d, words^, UInt64(1) << 32)
+    if bits < SOBOL_BITS:
+        # (lane w680) SciPy's `bits`-digit scramble: output digit c of the linear matrix scramble reads input digits
+        # 0 .. c only, so the words' top `bits` bits are a `bits`-digit scramble and shift; the bits below are cleared
+        var keep = UInt32(((UInt64(1) << UInt64(bits)) - 1) << UInt64(SOBOL_BITS - bits))
+        for e in range(len(words)):  # driver-loop: over the table's words (table build, once per sequence object)
+            words[e] = words[e] & keep
+    return QmcTable(QMC_SOBOL, d, words^, limit)
 
 
 @always_inline
