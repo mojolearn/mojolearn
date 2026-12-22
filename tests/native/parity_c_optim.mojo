@@ -29,17 +29,16 @@ test's written-out answer), a closed form, a refusal's `match=` words.
   check_clip_loss          test_training_surface arm_clip (796) and arm_lossgrad (797): the two-level norm 85.0, the
                            in-place scale, the closed-form cross-entropy gradient
   check_refusals           test_training_surface arm_refusals (798)
-  check_schedules          test_x_sequence_sched (1000, 999); test_vdf_tail_d_device config() carrying device (988)
-                           and from_config without a device (989)
-  check_schedule_devices   test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992): a schedule and its
-                           optimizer on the same, unnamed or other side
+  check_schedules          test_x_sequence_sched (1000, 999), each schedule made over its optimizer (lane w662; 988 /
+                           989, config() / from_config and a schedule's device, left with them: lane w690)
+  check_schedule_devices   test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992): an optimizer's
+                           device='gpu' on the CPU library; a schedule over a sided and an unnamed optimizer steps it
 
 PRODUCT GAPS (listed in checks-c-RESULT.md, never pinned): the per-group keys ParamGroup has no parameter for ('lrr',
 'colour', 'clip_grad_norm', 'schedule', 'max_grad_norm') are refused by the schema reader as an unexpected keyword
 (core/schema/nn_optim.json:593 ParamGroup), not in autograd/nn_pg.mojo:147-158's words (cross_entropy(size_average=),
 Adam(dropout=, distributed=) now answer the old door's words, checked as such); a short
-gradient list says "parameter tensors", not "parameters across the groups" (training/optim_member.mojo:1361); a
-schedule's from_config ignores cfg['device'] (training/schedule_schema.mojo:84-125). The checks below take the part the
+gradient list says "parameter tensors", not "parameters across the groups" (training/optim_member.mojo:1361). The checks below take the part the
 core shares (the refusal naming the key) and leave the words to the list.
 Python-only halves left out: signatures through inspect, `type(x) is int / float / dict`, array('f').
 Light: arrays of at most 32 x 5; serial.
@@ -1143,24 +1142,22 @@ def check_refusals() raises:
 # ---------------------------------------------------------------------------------------------------------- schedules
 
 
-def _sched(name: String, device: String) raises -> Int:
-    """The old tests' tiny schedules: StepLR(0.1, step_size=3), ExponentialLR(0.1, gamma=0.9), the warmup three
-    (1e-3, warmup_steps=2, total_steps=10; ConstantWithWarmupLR without total_steps); device "" means None (lane
-    w655, task O: the warmup ConstantLR is ConstantWithWarmupLR)."""
+def _sgd_bound(lr: Float64, arrays: OptArrays) raises -> Int:
+    """SGD(params, lr=lr) bound to `arrays` (the optimizer a schedule below is made over: one parameter group)."""
+    var h = opt_new(String("SGD"), kw_float("lr", lr))
+    opt_bind(h, arrays, List[Int]())
+    return h
+
+
+def _sched_over(name: String, opt: Int, sk: Kw) raises -> Int:
+    """`<name>(opt, **sk)` (lane w690: lane w662's schedules take their optimizer first, as torch's
+    `StepLR(optimizer, step_size, gamma)`, and read the base rate from its groups' lr: no base_lr / peak_lr, no
+    device). The schedule holds `opt` while it lives (core/schema/nn_schedule.json "fitted": "keep")."""
     var kw = Kw()
-    if name == "StepLR":
-        kw.put_float("base_lr", 0.1)
-        kw.put_int("step_size", 3)
-    elif name == "ExponentialLR":
-        kw.put_float("base_lr", 0.1)
-        kw.put_float("gamma", 0.9)
-    else:
-        kw.put_float("peak_lr", 1e-3)
-        kw.put_int("warmup_steps", 2)
-        if name != "ConstantWithWarmupLR":
-            kw.put_int("total_steps", 10)
-    if device.byte_length() > 0:
-        kw.put_text("device", device)
+    put_handle(kw, "optimizer", opt)
+    for i in range(len(sk.keys)):  # small-loop(a few keywords)
+        kw.keys.append(sk.keys[i])
+        kw.values.append(sk.values[i].copy())
     return pb_new(name, kw)
 
 
@@ -1169,21 +1166,28 @@ def _lr_at(h: Int, t: Int) raises -> Float64:
 
 
 def check_schedules() raises:
-    """test_x_sequence_sched (1000, 999) and test_vdf_tail_d_device test_schedule_config_carries_device (988) and
-    test_schedule_from_config_without_device_and_with_a_bad_word (989)."""
-    # 1000: lr_at(t) is a float32 value; lr_values(4) == lr_at(1 .. 4)
+    """test_x_sequence_sched (1000, 999). (lane w690: test_vdf_tail_d_device 988 / 989, a schedule's config()
+    carrying device and from_config without one, left with lane w662's schedules, which have no device, config() or
+    from_config (docs/MIGRATION_0.9.2.md "a schedule named its own rate"); their state_dict / load_state_dict round
+    trip is src/capi/tests/member_cases_w662.json's.)"""
+    # 1000: lr_at(t) is a float32 value; lr_values(4) == lr_at(1 .. 4) (lane w690: each schedule over an SGD whose lr
+    # is the old base rate)
+    var one = _arr(List[Float32](length=4, fill=Float32(1.0)))
+    var opts = List[Int]()
     var made = List[Int]()
     try:
-        var sk = kw_float("base_lr", 0.1)
-        sk.put_int("step_size", 7)
+        opts.append(_sgd_bound(0.1, one))
+        opts.append(_sgd_bound(0.05, one))
+        opts.append(_sgd_bound(0.2, one))
+        var sk = kw_int("step_size", 7)
         sk.put_float("gamma", 0.5)
-        made.append(pb_new(String("StepLR"), sk))
-        var ek = kw_float("base_lr", 0.05)
-        ek.put_float("gamma", 0.9)
-        made.append(pb_new(String("ExponentialLR"), ek))
+        made.append(_sched_over(String("StepLR"), opts[0], sk))
+        made.append(_sched_over(String("ExponentialLR"), opts[1], kw_float("gamma", 0.9)))
         var ok = kw_float("max_lr", 0.2)
         ok.put_int("total_steps", 40)
-        made.append(pb_new(String("OneCycleLR"), ok))
+        # explicit: the default changed in 0.9.2 (was no momentum cycling; cycle_momentum=True cycles SGD's momentum)
+        ok.put_bool("cycle_momentum", False)
+        made.append(_sched_over(String("OneCycleLR"), opts[2], ok))
         for i in range(3):  # small-loop(3 schedules)
             var v = _lr_at(made[i], 3)
             require(Float64(Float32(v)) == v, "lr_at(3) is not a float32 value")
@@ -1193,185 +1197,79 @@ def check_schedules() raises:
                 require(values[t] == _lr_at(made[i], t + 1), "lr_values differs from lr_at at " + String(t + 1))
     finally:
         free_all(made)
-    # 999: a schedule assigned to Adamax drives its learning rate: after 3 steps lr == ExponentialLR(1e-2, 0.5).lr_at(3)
-    var opt = opt_new(String("Adamax"), Kw())
+        free_all(opts)
+    # 999: a schedule drives Adamax's learning rate (lane w690: lane w662's form, ExponentialLR(opt, gamma=0.5) stepped
+    # after each optimizer step, for the removed `opt.lr_schedule = schedule`): after 3 steps the rate Adamax steps
+    # with is lr_at(4) of the same schedule over another optimizer of lr 1e-2 (lr_at(t): the rate after t - 1 calls
+    # of step()), compared as float32 (lr_at is computed in float32; step() is torch's recursive form on the group's
+    # lr); the schedule's get_last_lr is the rate it wrote
+    var opt = 0
+    var ref_opt = 0
     var sched = 0
     var ref_s = 0
+    var arrays = _arr(List[Float32](length=4, fill=Float32(1.0)))
     try:
-        var arrays = _arr(List[Float32](length=4, fill=Float32(1.0)))
+        opt = opt_new(String("Adamax"), kw_float("lr", 1e-2))
         opt_bind(opt, arrays, List[Int]())
-        var ek = kw_float("base_lr", 1e-2)
-        ek.put_float("gamma", 0.5)
-        sched = pb_new(String("ExponentialLR"), ek)
-        ref_s = pb_new(String("ExponentialLR"), ek)
-        var set_kw = Kw()
-        put_handle(set_kw, "value", sched)
-        _ = call0(opt, String("set_lr_schedule"), set_kw)
+        ref_opt = _sgd_bound(1e-2, one)
+        sched = _sched_over(String("ExponentialLR"), opt, kw_float("gamma", 0.5))
+        ref_s = _sched_over(String("ExponentialLR"), ref_opt, kw_float("gamma", 0.5))
         for _ in range(3):  # small-loop(3 steps)
             var g: List[List[Float32]] = [List[Float32](length=4, fill=Float32(1.0))]
             _ = opt_step(opt, arrays, g, -1.0)
-        require(pb_attr(opt, String("lr"))[0] == _lr_at(ref_s, 3), "Adamax's lr is not the schedule's lr_at(3)")
+            _ = call0(sched, String("step"), Kw())
+        var lr = pb_attr(opt, String("lr"))[0]
+        require(Float32(lr) == Float32(_lr_at(ref_s, 4)), "Adamax's lr is not the schedule's lr_at(4)")
+        require(field_values(call0(sched, String("get_last_lr"), Kw()), String("lrs"))[0] == lr,
+                "the schedule's get_last_lr is not Adamax's lr")
     finally:
-        var held: List[Int] = [opt, sched, ref_s]
+        var held: List[Int] = [sched, ref_s, opt, ref_opt]
         free_all(held)
-    # 988 / 989: config() carries device; from_config of a config without device makes device None
-    var names: List[String] = ["ConstantWithWarmupLR", "WarmupLinearLR", "WarmupCosineLR"]
-    for i in range(3):  # small-loop(3 schedules)
-        for d in range(2):  # small-loop(None and this side)
-            var word = String("") if d == 0 else _side()
-            var h = _sched(names[i], word)
-            try:
-                var cfg = call0(h, String("config"), Kw())
-                var at = field_at(cfg, String("device"))
-                if d == 0:
-                    require(at < 0 or field_text(cfg, String("device")).byte_length() == 0,
-                            names[i] + ".config()['device'] is not None")
-                else:
-                    require(at >= 0 and field_text(cfg, String("device")) == word,
-                            names[i] + ".config()['device'] is not " + word)
-                # from_config(cfg without device): device None (cfg['device'] given is a PRODUCT GAP: module note)
-                var keys = List[String]()
-                var numbers = List[Float64]()
-                var texts = List[String]()
-                # None travels as the NONE NaN (training/schedule_schema.mojo module note); config() answers
-                # total_steps None as -1 or leaves it out (none_negative)
-                var none_nan = bitcast[DType.float64](UInt64(CAPI_NONE_NAN_BITS))
-                var saw_total = False
-                for f in range(len(cfg)):  # small-loop(a config's six entries)
-                    if cfg[f].name == "device" or cfg[f].name.startswith("@"):
-                        continue
-                    keys.append(cfg[f].name.copy())
-                    if cfg[f].name == "kind":
-                        numbers.append(0.0)
-                        texts.append(field_text(cfg, String("kind")))
-                        continue
-                    var vals = f64s(cfg[f])
-                    var value = vals[0] if len(vals) > 0 else none_nan
-                    if cfg[f].name == "total_steps":
-                        saw_total = True
-                        if value < 0.0:
-                            value = none_nan
-                    numbers.append(value)
-                    texts.append(String(""))
-                if not saw_total:
-                    keys.append(String("total_steps"))
-                    numbers.append(none_nan)
-                    texts.append(String(""))
-                var fk = Kw()
-                fk.keys.append("cfg")
-                fk.values.append(dict_value(keys, numbers, texts))
-                var back = pb_new(names[i] + ".from_config", fk)
-                try:
-                    var bc = call0(back, String("config"), Kw())
-                    require(field_at(bc, String("device")) < 0 or field_text(bc, String("device")).byte_length() == 0,
-                            names[i] + ".from_config(cfg without device).device is not None")
-                    require(_lr_at(back, 3) == _lr_at(h, 3), names[i] + ".from_config(config()) is another schedule")
-                finally:
-                    pb_free(back)
-            finally:
-                pb_free(h)
+    _ = one.count()  # (bound above; AGENTS.md part 6)
+    _ = arrays.count()
 
 
 def check_schedule_devices() raises:
-    """test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992)."""
-    var one = _arr(List[Float32](length=4, fill=Float32(1.0)))
+    """test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992), in lane w662's form (lane w690): a
+    schedule has no device and is made over its optimizer (the removed `lr_schedule` keyword and `set_lr_schedule`
+    carried the schedule-side / optimizer-side pairing these tests judged; docs/MIGRATION_0.9.2.md "a schedule named
+    its own rate"), so what is left of them is judged: an optimizer's device='gpu' refused by the CPU library (977,
+    980, 991), and a schedule made over a sided and over an unnamed optimizer of every class, stepping its rate into
+    it (978, 992)."""
     var host = _column_host()  # (one question: was the compile-time MEMBER_ROUTE_COLUMN_HOST)
     var side = String("cpu") if host else String("gpu")
-    # 977: a 'cpu' schedule beside a 'gpu' SGD
-    var cpu_sched = 0
-    if not host:
-        cpu_sched = _sched(String("WarmupCosineLR"), String("cpu"))
-    try:
-        var kw = kw_text("device", "gpu")
-        if host:
-            refused_with(pb_new_refusal(String("SGD"), kw), _GPU_ABSENT, "SGD(device='gpu') on the CPU library")
-        else:
-            put_handle(kw, "lr_schedule", cpu_sched)
-            refused_with(_made_refusal(String("SGD"), kw, one),
-                         "mojolearn.SGD was given device='gpu' but its lr_schedule WarmupCosineLR " + _MISMATCH,
-                         "SGD(device='gpu', lr_schedule=<'cpu' schedule>)")
-    finally:
-        if cpu_sched != 0:
-            pb_free(cpu_sched)
-    # 978: (schedule side, SGD side), (schedule unnamed, SGD side), (schedule side, SGD unnamed) construct
-    for which in range(3):  # small-loop(3 pairings)
-        var sw = String("") if which == 1 else side
-        var ow = String("") if which == 2 else side
-        var sh = _sched(String("ConstantWithWarmupLR"), sw)
-        try:
-            var kw = Kw()
-            put_handle(kw, "lr_schedule", sh)
-            if ow.byte_length() > 0:
-                kw.put_text("device", ow)
-            accepted(_made_refusal(String("SGD"), kw, one), "SGD beside a same-side schedule (pairing "
-                     + String(which) + ")")
-        finally:
-            pb_free(sh)
-    # 980: set_params(lr_schedule=<'cpu' StepLR>) on a 'gpu' SGD / Adam / AdamW
-    var classes: List[String] = ["SGD", "Adam", "AdamW"]
-    for i in range(3):  # small-loop(3 classes)
+    var classes: List[String] = ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adamax", "NAdam", "LAMB",
+                                 "Adafactor"]
+    var w8 = _arr(_zeros(8))
+    for i in range(len(classes)):  # small-loop(10 optimizers)
         if host:
             refused_with(pb_new_refusal(classes[i], kw_text("device", "gpu")), _GPU_ABSENT,
                          classes[i] + "(device='gpu') on the CPU library")
-            continue
-        var h = pb_new(classes[i], kw_text("device", "gpu"))
-        var sh = _sched(String("StepLR"), String("cpu"))
+        var o = 0
+        var u = 0
+        var e1 = 0
+        var e2 = 0
         try:
-            var sk = Kw()
-            put_handle(sk, "lr_schedule", sh)
-            refused_with(pb_set_params_refusal(h, sk), "its lr_schedule StepLR " + _MISMATCH,
-                         classes[i] + ".set_params(lr_schedule=<'cpu' StepLR>)")
-        finally:
-            pb_free(sh)
-            pb_free(h)
-    # 991 / 992: the sequence optimizers
-    var seq: List[String] = ["RMSprop", "Adagrad", "Lion", "Adamax", "NAdam", "LAMB", "Adafactor"]
-    var w8 = _arr(_zeros(8))
-    for i in range(len(seq)):  # small-loop(7 optimizers)
-        if host:
-            refused_with(pb_new_refusal(seq[i], kw_text("device", "gpu")), _GPU_ABSENT,
-                         seq[i] + "(device='gpu') on the CPU library")
-        else:
-            var g = pb_new(seq[i], kw_text("device", "gpu"))
-            var cs = _sched(String("StepLR"), String("cpu"))
-            try:
-                opt_bind(g, w8, List[Int]())
-                var sk = Kw()
-                put_handle(sk, "value", cs)
-                refused_with(call0_refusal(g, String("set_lr_schedule"), sk),
-                             "mojolearn." + seq[i] + " was given device='gpu' but its lr_schedule StepLR " + _MISMATCH,
-                             seq[i] + ".lr_schedule = <'cpu' StepLR>")
-                var kept = attr_or_empty(g, String("lr_schedule"))
-                require(len(kept) == 0 or kept[0] == 0.0, seq[i] + ".lr_schedule is not None after the refusal")
-            finally:
-                pb_free(cs)
-                pb_free(g)
-        # 992: the same side and an unnamed schedule are taken; an unnamed optimizer takes a sided one, then None
-        var o = pb_new(seq[i], kw_text("device", side))
-        var u = pb_new(seq[i], Kw())
-        var e1 = _sched(String("ExponentialLR"), side)
-        var e2 = _sched(String("ExponentialLR"), String(""))
-        var e3 = _sched(String("StepLR"), side)
-        try:
+            o = pb_new(classes[i], kw_text("device", side))
+            u = pb_new(classes[i], Kw())
             opt_bind(o, w8, List[Int]())
             opt_bind(u, w8, List[Int]())
-            var k1 = Kw()
-            put_handle(k1, "value", e1)
-            accepted(call0_refusal(o, String("set_lr_schedule"), k1), seq[i] + " takes a same-side schedule")
-            var k2 = Kw()
-            put_handle(k2, "value", e2)
-            accepted(call0_refusal(o, String("set_lr_schedule"), k2), seq[i] + " takes an unnamed schedule")
-            var k3 = Kw()
-            put_handle(k3, "value", e3)
-            accepted(call0_refusal(u, String("set_lr_schedule"), k3), "an unnamed " + seq[i] + " takes a sided schedule")
-            var k4 = Kw()
-            k4.put_none("value")
-            accepted(call0_refusal(u, String("set_lr_schedule"), k4), "del " + seq[i] + ".lr_schedule")
-            var kept = attr_or_empty(u, String("lr_schedule"))
-            require(len(kept) == 0 or kept[0] == 0.0, seq[i] + ".lr_schedule is not None after del")
+            e1 = _sched_over(String("ExponentialLR"), o, kw_float("gamma", 0.5))
+            var sk = kw_int("step_size", 1)
+            sk.put_float("gamma", 0.5)
+            e2 = _sched_over(String("StepLR"), u, sk)
+            var before_o = pb_attr(o, String("lr"))[0]
+            var before_u = pb_attr(u, String("lr"))[0]
+            _ = call0(e1, String("step"), Kw())
+            _ = call0(e2, String("step"), Kw())
+            require(pb_attr(o, String("lr"))[0] == before_o * 0.5, "ExponentialLR over a '" + side + "' "
+                    + classes[i] + " did not halve its lr")
+            require(pb_attr(u, String("lr"))[0] == before_u * 0.5, "StepLR over an unnamed " + classes[i]
+                    + " did not halve its lr")
         finally:
-            var held: List[Int] = [o, u, e1, e2, e3]
+            var held: List[Int] = [e1, e2, o, u]
             free_all(held)
+    _ = w8.count()  # (bound above; AGENTS.md part 6)
 
 
 def _run(mut failures: Failures, name: String, which: Int):
