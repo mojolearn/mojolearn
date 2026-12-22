@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: Apache-2.0
+# ============================================================================================================
+# THE CROSS-LANGUAGE IDENTITY TEST (the same cases from all ten languages on every device: identical digests).
+# ONE TIME. AD HOC. NEVER PART OF CI / CD. NEVER PART OF VERIFY. NEVER RUN BY A RELEASE, A BOX TIER OR A WORKFLOW.
+# It is run ONCE, by hand, when Andrew asks for it, and its passing record is committed to the repository
+# (docs/verification/cross-language-identity.json), where the release archive (and so Zenodo) holds it.
+# Do NOT add it to CI, to verify, to the release tool or to any tier. (Andrew, 2026-12-23.)
+# ============================================================================================================
+"""The state cases of the cross-language identity test in every runner (lane w651): `state_h5ad_round_trip` and
+`state_import_model`, normalized ONCE by tools/ops/adapter_templates/cross_language.py `state_cases`, and each of the
+ten runners' emitter writing them from that one description (no copy of a case in a template). Pure functions of a
+planted manifest plan: no build, no library, no network. The runners themselves run only in the one-time test."""
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+from adapter_templates import cross_language as cl  # noqa: E402
+
+#: the manifest plan's parts the state cases read (the two functions' outputs, the classes' methods)
+PLANS = {
+    "functions": [
+        {"path": "adapters.h5ad.write_h5ad", "module": "adapters.h5ad", "name": "write_h5ad", "outputs": []},
+        {"path": "adapters.h5ad.read_h5ad", "module": "adapters.h5ad", "name": "read_h5ad",
+         "outputs": [{"name": "adata", "kind": "state", "kind_name": "SingleCellData"}]},
+        {"path": "import_model", "module": "", "name": "import_model",
+         "outputs": [{"name": "program", "kind": "state", "kind_name": "ImportedProgram"}]}],
+    "estimators": [
+        {"name": "SingleCellData", "methods": [
+            {"name": "set", "public": "set", "op": "PREDICT", "query": 0, "hidden": False,
+             "arrays": [{"name": "data"}, {"name": "indices", "optional": True}],
+             "params": [{"name": "slot", "required": True}, {"name": "key", "required": True}],
+             "outputs": [{"name": "none", "kind": "none"}]},
+            {"name": "get", "public": "get", "op": "PREDICT", "query": 1, "hidden": False, "arrays": [],
+             "params": [{"name": "slot", "required": True}, {"name": "key"}],
+             "outputs": [{"name": "kind"}, {"name": "data"}]}]},
+        {"name": "ImportedProgram", "methods": [
+            {"name": "run", "public": "run", "op": "PREDICT", "query": 2000, "hidden": False, "arrays": [],
+             "params": [], "outputs": [{"name": "outputs", "kind": "data", "per_output": True}]}]}],
+}
+
+
+@pytest.fixture
+def states(monkeypatch):
+    del cl.GAPS[:]
+    made = cl.state_cases(PLANS)
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: made)
+    yield made
+    assert not cl.GAPS, cl.GAPS  # every emitter states both cases: no CROSS_LANGUAGE GAP
+
+
+def test_the_state_cases_are_normalized_once(states):
+    h5ad, imported = states
+    assert [p for *_e, p in h5ad["elements"]] == ["X", "obsm.X_pca", "layers.counts"] == h5ad["parts"]
+    assert [e[2] for e in h5ad["elements"]] == ["F32", "F64", "F32"] and h5ad["get_position"] == 1
+    # the import's input by the catalog's name, its answer the first item of the run's per-output list
+    assert imported["input"] == "Input3" and imported["list"] == "outputs" and imported["shape"] == [1, 1, 28, 28]
+    assert cl.state_part("obsm", "X_pca") == "obsm.X_pca" and cl.state_part("X", "") == "X"
+
+
+def test_the_verdict_lists_the_state_cases():
+    import cross_language_verdict as xv
+    names = xv.case_names()
+    assert "state_h5ad_round_trip" in names and "state_import_model" in names
+
+
+def test_c(states):
+    text = cl.render_c([], states)
+    # (audit w651a: the file's name from the case, STATE_FILE, never typed in the C runner)
+    assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", 3, ss0, sk0, sp0, sd0, st0, "
+            "sr0, sc0);") in text
+    assert 'snprintf(path, sizeof path, "%s/%s", dir, file);' in text
+    assert 'static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts"};' in text
+    assert 'state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs",' in text
+    assert 'snprintf(field, sizeof field, "%s.0", list);' in text and "if (made != NULL) remove(made);" in text
+
+
+def test_python(states):
+    from adapter_templates import python_template as pt
+    text = "\n".join(pt._xl_state_tables_py(PLANS) + pt.XL_STATE_PY)
+    assert "('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X')" in text
+    assert "data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))" in text
+    assert "program.run({input_name: np.full(shape, fill, dtype=np.float32)})" in text
+    assert "'import_model': ('', 'import_model')" in text
+
+
+def test_cpp(states, monkeypatch):
+    from adapter_templates import cpp_template as cpp
+    fns = {p: {"scope": "mojolearn" + ("::adapters::h5ad" if "h5ad" in p else ""), "name": p.split(".")[-1],
+               "struct": p.split(".")[-1] + "_params"} for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
+                                                               "import_model")}
+    monkeypatch.setitem(cpp.TYPED_FORMS, "functions", fns)
+    monkeypatch.setitem(cpp.TYPED_FORMS, "estimators", {"SingleCellData": {"cls": "SingleCellData"}})
+    text = "\n".join(cpp._xl_states_cpp(PLANS))
+    assert 'data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Keywords{{"slot", ' in text
+    assert "auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params()" in text
+    assert 'answer.nested("outputs")[0].array()' in text and 'program.run({{"Input3", ' in text
+
+
+def test_rust(states, monkeypatch):
+    from adapter_templates import rust_template as rs
+    fns = {"adapters.h5ad.write_h5ad": {"ident": "write_h5ad", "module": "adapters.h5ad",
+                                        "required": [("filepath", "&str", "filepath"),
+                                                     ("adata", "impl Into<Value>", "adata")]},
+           "adapters.h5ad.read_h5ad": {"ident": "read_h5ad", "module": "adapters.h5ad",
+                                       "required": [("path", "&str", "path")]},
+           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]}}
+    monkeypatch.setitem(rs.FORMS, "functions", fns)
+    monkeypatch.setitem(rs.FORMS, "estimators", {"SingleCellData": {"type": "SingleCellData"}})
+    text = "\n".join(rs._xl_states_rs(PLANS))
+    assert "mojolearn::functions::adapters::h5ad::read_h5ad(&path).call()" in text
+    assert "mojolearn::functions::adapters::h5ad::write_h5ad(&path, &data).call()?;" in text
+    assert 'program.run(&[("Input3", ArrayRef::new(&x, &[1, 1, 28, 28])?)], &Options::new())' in text
+    assert 'o.list("outputs").and_then(|items| items.first())' in text
+
+
+def test_go(states, monkeypatch):
+    from adapter_templates import go_template as go
+    fns = {"adapters.h5ad.write_h5ad": {"go": "AdaptersH5adWriteH5ad", "options": {
+               "filepath": "AdaptersH5adWriteH5adFilepath", "adata": "AdaptersH5adWriteH5adAdata"},
+               "params": {"filepath": {"value": "str"}, "adata": {"value": "estimator"}}},
+           "adapters.h5ad.read_h5ad": {"go": "AdaptersH5adReadH5ad", "options": {"path": "AdaptersH5adReadH5adPath"},
+                                       "params": {"path": {"value": "str"}}},
+           "import_model": {"go": "ImportModel", "options": {"source": "ImportModelSource"},
+                            "params": {"source": {"value": "str|dict"}}}}  # (a union: the option takes a Value)
+    monkeypatch.setitem(go.FORMS, "functions", fns)
+    monkeypatch.setitem(go.FORMS, "estimators", {"SingleCellData": {"new": "NewSingleCellData"}})
+    text = "\n".join(go._xl_states_go(PLANS))
+    assert 'd.Set(mat(1, 6, []float32{1.0, 2.5, -3.0, 4.0, 0.0, 6.25}), nil, "X", "")' in text
+    assert "return mojolearn.AdaptersH5adReadH5ad(mojolearn.AdaptersH5adReadH5adPath(path))" in text
+    assert 'back.Get("X", mojolearn.Keyword("key", mojolearn.Str("")))' in text
+    assert 'mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("mnist-12-opset13.onnx")))' in text
+    assert "digest(\"state_import_model\", \"Plus214_Output_0\", o.Items[0].Array)" in text
+
+
+def test_julia(states):
+    from adapter_templates import julia_template as jl
+    offered = {"SingleCellData": {"julia_name": "SingleCellData"}}
+    by_path = {p: {"julia_module": "adapters.h5ad" if "h5ad" in p else "", "julia_name": p.split(".")[-1]}
+               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model")}
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in PLANS["estimators"]}
+    text = "\n".join(jl._xl_states_jl(PLANS, offered, by_path, methods))
+    assert 'ML.set(data, permutedims(reshape(Float64[0.5, -1.5], 2, 1)); slot = "obsm", key = "X_pca")' in text
+    assert "back = ML.adapters.h5ad.read_h5ad(; path = path)" in text
+    # (audit w651a: the inputs by name are the `arrays` keyword: runtime.jl _call_rich's named block; a Dict given by
+    # position went as one array item)
+    assert 'ML.run(program; arrays = Dict("Input3" => x))' in text and "x = fill(Float32(0.5), 1, 1, 28, 28)" in text
+
+
+def test_r(states):
+    from adapter_templates import r_template as rt
+    by_path = {p: {"name": p.split(".")[-1], "module": "adapters.h5ad" if "h5ad" in p else ""}
+               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model")}
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in PLANS["estimators"]}
+    text = "\n".join(rt._xl_states_r(PLANS, {"SingleCellData"}, by_path, methods))
+    assert 'slot = "X", key = "", data = as_float32(matrix(' in text
+    assert "arrays = list(Input3 = x)" in text and "as_float32(array(0.5, dim = c(1, 1, 28, 28)))" in text
+
+
+def test_matlab(states):
+    from adapter_templates import matlab_template as mt
+    scd = {"name": "SingleCellData", "matlab_methods": [("set_", {"name": "set"}), ("get_", {"name": "get"})]}
+    prog = {"name": "ImportedProgram", "matlab_methods": [("run", {"name": "run"})]}
+    by_path = {p: {"matlab_parts": ["adapters", "h5ad"] if "h5ad" in p else [], "matlab_name": p.split(".")[-1]}
+               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model")}
+    text = "\n".join(mt._xl_states_m(PLANS, [scd, prog], by_path, lambda case, expr: ["        A = %s;" % expr]))
+    assert "d.set_('slot', 'obsm', 'key', 'X_pca', 'data', " in text
+    assert "back = mojolearn.adapters.h5ad.read_h5ad('path', path);" in text
+    assert "[outs{:}] = back.get_('slot', 'X', 'key', '');" in text and "outs = cell(1, 2);" in text
+    assert "Y = p.run('arrays', X);" in text and "ones(1, 1, 28, 28, 'single')" in text
+
+
+def test_lean(states, monkeypatch):
+    from adapter_templates import lean_template as ln
+    monkeypatch.setattr(ln, "lean_offered", lambda _p: ([
+        {"name": "SingleCellData", "offered_methods": [{"name": "set", "lean_name": "set"},
+                                                       {"name": "get", "lean_name": "get"}]},
+        {"name": "ImportedProgram", "offered_methods": [{"name": "run", "lean_name": "run"}]}], []))
+    monkeypatch.setattr(ln, "module_namespaces", lambda _p, _c: {})
+    monkeypatch.setattr(ln, "lean_functions", lambda _p, _n, _c: ([
+        {"path": "adapters.h5ad.write_h5ad", "lean_namespace": "Adapters.H5ad", "lean_name": "writeH5ad"},
+        {"path": "adapters.h5ad.read_h5ad", "lean_namespace": "Adapters.H5ad", "lean_name": "readH5ad"},
+        {"path": "import_model", "lean_namespace": "", "lean_name": "importModel"}], []))
+    defs, calls = ln._xl_states_lean(PLANS)
+    text = "\n".join(defs)
+    assert "let back ← Mojolearn.Adapters.H5ad.readH5ad (path := Arg.given (.text path))" in text
+    assert "(adata := Arg.given (.estimator d.model))" in text
+    # (audit w651a: the answers read with the runtime's Value.field? / Value.items?; no fieldOf / firstItem copy)
+    assert 'digestOf "state_h5ad_round_trip" "obsm.X_pca" ((Value.field? got "data").getD Value.none)' in text
+    assert 'let answer ← Mojolearn.ImportedProgram.run p #[("Input3", x)]' in text
+    assert "(((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" in text
+    assert "def fieldOf" not in text and "def firstItem" not in text
+    assert calls == ["  stateCase0 ran", "  stateCase1 ran"]
+
+
+def test_mojo(states):
+    from adapter_templates import mojo_template as mj
+    offered = {e["name"]: dict(e, offered_methods=e["methods"]) for e in PLANS["estimators"]}
+    defs, calls, structs, imports = mj._xl_states_mojo(PLANS, offered)
+    text = "\n".join(defs)
+    assert "MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), slot=String(\"obsm\")" in text
+    assert "var data = SingleCellData()" in text and "var back = SingleCellData(wrapped=answered.member())" in text
+    # (AGENTS.md part 6: no local named `read`)
+    assert "var read_answer = function_call(" in text and "var read = " not in text
+    # (audit w651a: the generated run, its rank-4 input in its stated extents: MemberMatrix.with_shape; no hand-made
+    # Member.call_admit_arrays)
+    assert "arrays.append(MemberMatrix(Int(x.unsafe_ptr()), 784, 0, MEMBER_F32).with_shape(extents))" in text
+    assert "var answer = program.run(array_keys, arrays)" in text and "call_admit_arrays" not in text
+    assert 'field_array(answer, String("outputs.0"), "F32")' in text
+    assert [c[0] for c in calls] == ["state_case_0", "state_case_1"] and "ImportedProgram" in structs
+    assert "from std.os import mkdir, remove, rmdir" in imports and not any("MEMBER_OP_" in i for i in imports)

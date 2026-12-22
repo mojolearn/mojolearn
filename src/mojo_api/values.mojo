@@ -47,6 +47,13 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
     var cols: Int
     var dtype: Int
     var steps: Int
+    # lane w651a (a parity defect: a generated admit method of the Mojo API took arrays of rank 1 or 2 only, so an
+    # imported model's rank-4 input or a convolution's weight could not be given to its generated `run`, while the
+    # other nine languages pass any rank): an array of a method's ARRAY BLOCK of rank 3 .. 8 (`with_shape`): the
+    # address of the caller's extents (Int words, axis 0 first) and their count; 0 / 0 is the rows / cols form (rank 1
+    # when cols is 0, else 2). Read by capi_pack's CArrays once per call, as the elements are read: the caller's memory
+    var extents: Int
+    var rank: Int
 
     def __init__(out self):
         self.data = 0
@@ -54,6 +61,8 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
         self.cols = 0
         self.dtype = MEMBER_F32
         self.steps = 0
+        self.extents = 0
+        self.rank = 0
 
     def __init__(out self, data: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32):
         self.data = data
@@ -61,10 +70,33 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
         self.cols = cols
         self.dtype = dtype
         self.steps = 0
+        self.extents = 0
+        self.rank = 0
 
     def given(self) -> Bool:
         """Rows at an address (an absent optional array is rows 0)."""
         return self.rows > 0 and self.data != 0
+
+    def with_shape(var self, extents: List[Int]) raises -> MemberMatrix:
+        """This view as an array of rank len(extents) (3 .. 8) of a method's array block (an imported model's
+        (1, 1, 28, 28) input, a convolution's weight), its rows x cols elements row-major: the extents' product must be
+        that element count. The extents are read by address when the call is made, as the elements are: keep the
+        list alive (name it again after the call) as you keep the data."""
+        if len(extents) < 3 or len(extents) > 8:
+            raise Error("ValueError: mojolearn Mojo API: with_shape takes 3 .. 8 extents (rank 1 and 2 are rows / "
+                + "cols), got " + String(len(extents)))
+        var count = 1
+        for axis in range(len(extents)):  # small-loop(the array's axes: at most 8)
+            if extents[axis] < 0:
+                raise Error("ValueError: mojolearn Mojo API: an extent is >= 0, got " + String(extents[axis]))
+            count *= extents[axis]
+        var have = self.rows * (self.cols if self.cols > 0 else 1)
+        if count != have:
+            raise Error("ValueError: mojolearn Mojo API: a shape of " + String(count) + " elements for an array of "
+                + String(have))
+        self.extents = Int(extents.unsafe_ptr())
+        self.rank = len(extents)
+        return self^
 
 
 struct SchemaValue(Copyable, Movable):

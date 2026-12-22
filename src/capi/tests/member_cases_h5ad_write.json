@@ -3,7 +3,7 @@
  "cases": [
   {
    "name": "write_h5ad_round_trip",
-   "fixture": "X float32 (2, 3), obsm['X_pca'] float64 (2, 2) and layers['counts'] a CSR float32 (2, 3) set, written (compression None), read back: each `get` the same as before the write",
+   "fixture": "X float32 (2, 3), obsm['X_pca'] float64 (2, 2), layers['counts'] a CSR float32 (2, 3) (data, indices, indptr, shape), obs['cell_type'] a text column ('T cell', 'B cell' NUL-ended: the writer's string-array path; two distinct values, so convert_strings_to_categoricals leaves it text) and obs['batch'] a categorical (codes int64 [1, 0] over the categories 'a', 'b': the writer's categorical path) set, written (compression None), read back: each `get` of the container read back holds the same fields, each of the same dtype, extents and bytes, as the `get` before the write (every_field: kind, data, indices, indptr, categories, mask, shape and ordered; audit w632a: a bare same_as named no field of a get's several and could never pass)",
    "estimator": "SingleCellData",
    "construct": [],
    "calls": [
@@ -174,6 +174,154 @@
      ]
     },
     {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "cell_type"
+      },
+      {
+       "key": "kind",
+       "kind": "str",
+       "text": "string-array"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "U8",
+       "rows": 14,
+       "cols": 0,
+       "data": [
+        84,
+        32,
+        99,
+        101,
+        108,
+        108,
+        0,
+        66,
+        32,
+        99,
+        101,
+        108,
+        108,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "batch"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "I64",
+       "rows": 2,
+       "cols": 0,
+       "data": [
+        1,
+        0
+       ]
+      },
+      {
+       "key": "categories",
+       "dtype": "U8",
+       "rows": 4,
+       "cols": 0,
+       "data": [
+        97,
+        0,
+        98,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$t0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "cell_type"
+      }
+     ],
+     "expect": [
+      {
+       "of": "kind",
+       "text": "string-array"
+      },
+      {
+       "of": "data",
+       "at": [
+        1
+       ],
+       "text": "B cell"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$b0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "batch"
+      }
+     ],
+     "expect": [
+      {
+       "of": "kind",
+       "text": "categorical"
+      },
+      {
+       "of": "data",
+       "values": [
+        1,
+        0
+       ]
+      },
+      {
+       "of": "categories",
+       "at": [
+        0
+       ],
+       "text": "a"
+      }
+     ]
+    },
+    {
      "function": "adapters.h5ad.write_h5ad",
      "values": [
       {
@@ -184,6 +332,132 @@
       {
        "key": "adata",
        "ref": "$self"
+      }
+     ]
+    },
+    {
+     "function": "adapters.h5ad.read_h5ad",
+     "values": [
+      {
+       "key": "path",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write.h5ad"
+      }
+     ],
+     "states": [
+      {
+       "of": "adata",
+       "as": "$back"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "X"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": ""
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$x0.*"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_pca"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$p0.*"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$c0.*"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "cell_type"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$t0.*"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obs"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "batch"
+      }
+     ],
+     "expect": [
+      {
+       "of": "*",
+       "same_as": "$b0.*"
       }
      ]
     }

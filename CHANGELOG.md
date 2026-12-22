@@ -83,6 +83,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
   fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+- **Go: a program's `Run` returns its outputs.** `Session.Run`, `Program.Run`, `Program.RunIf`,
+  `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` return an `Output` whose `Items` are
+  the program's outputs in order (they returned an `Array` that was always nil).
+- **Mojo: an array of any rank for a method.** `MemberMatrix(...).with_shape(extents)` gives a method an array of
+  rank 3 to 8, such as the `(1, 1, 28, 28)` input of an imported model's `run`.
 
 ### Single-cell front-ends
 
@@ -113,7 +118,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the host).
 - **`SingleCellData`**, a native AnnData-compatible container in every language (C, C++, Rust, Go, Julia, MATLAB, R,
   Mojo, Lean, Python): X, obs, var, obsm, varm, obsp, varp, layers, uns and raw, dense and CSR / CSC matrices,
-  categorical, nullable and text columns. `set(slot, key, data, ...)` stores a copy of your arrays, or with
+  categorical, nullable and text columns. `set(slot, key, data, ...)` (the key in every call, as AnnData indexes a
+  slot: `set("obsm", "X_pca", a)` for `adata.obsm["X_pca"] = a`, `set("X", "", x)` for `adata.X = x`; Python
+  offers it too) stores a copy of your arrays, or with
   `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
   what the single-cell planner reads.
 - **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their

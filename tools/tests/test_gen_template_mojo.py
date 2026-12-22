@@ -535,6 +535,17 @@ def test_round2_function_output_keys():
     assert "_SPLIT_ENDS" not in text
 
 
+def test_a_state_output_says_how_its_model_is_taken():
+    # lane w632 (a parity defect: a function's state was an AnsweredState no method could be called on): its generated
+    # line names AnsweredState.member, the Member the class wraps (mojo_api/functions.mojo)
+    f = {"name": "read_h5ad", "module": "adapters.h5ad", "path": "adapters.h5ad.read_h5ad", "doc": "Read.",
+         "c_pending": None, "arrays": [], "params": [{"name": "path", "value": "str"}],
+         "outputs": [{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "kind_name": "SingleCellData"}]}
+    text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
+    assert ("#: adapters.h5ad.read_h5ad's adata is a new SingleCellData: var s = FunctionOutputs.take_state(\"adata\", "
+            "0), then SingleCellData(wrapped=s.member()).") in text
+
+
 def test_round2_method_keys():
     # lane forms-b round 2: fit_keywords_of (forwarded fit keywords), x_rank4 (doc); lane runtime-decisions: no
     # "exog_rows" doc (the core lays exog out)

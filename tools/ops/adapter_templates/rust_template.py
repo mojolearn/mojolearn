@@ -1319,6 +1319,9 @@ def identifiers(plans):
 #: method's state output is returned as its class's struct when there is one
 #: (lane left-rust: core name -> its struct name, rust_type)
 OFFERED_TYPES = {}
+#: audit w632a: the estimator_type! structs estimators_text WROTE (core name -> struct name): the classes a function
+#: answering ONE new state returns as their struct (function_rs); any other class's state is the generic Estimator
+STATE_TYPES = {}
 
 
 def admit_rs(e, m, cell, names):
@@ -2356,6 +2359,7 @@ def estimators_text(plans):
     constructors = [e for e in estimators if e["constructs"]]
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
+    STATE_TYPES.clear()
     STRUCT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
@@ -2375,6 +2379,10 @@ def estimators_text(plans):
             continue
         seen.update((rs_name, rs_name + "Builder"))
         structs[e["name"]] = rs_name
+        if e["name"] in OFFERED_TYPES:
+            # audit w632a: a struct written by estimator_type! (its from_inner crate-visible): a function that answers
+            # ONE new state of this class returns it (function_rs)
+            STATE_TYPES[e["name"]] = rs_name
         record("crate", "type %s" % e["name"], e["name"], rs_name)
         record("crate", "type %sBuilder" % e["name"], e["name"], rs_name + "Builder")
         out += lines
@@ -2529,8 +2537,15 @@ def function_rs(f, ind, names):
         (optional if item[4] else required).append(item)
     pad = ind
     # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
+    # (lane w632: a "state" output says how its model is taken: Outputs::take_estimators, function_forms)
+    # (audit w632a: ONE state output is the model `call` answers; a state beside other outputs, take_estimator)
+    alone = one_state_type(f) is not None
     outs_doc = ", ".join("`%s` (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
-                                          if o.get("one_item_itself") else "") for o in f["outputs"])
+                                          if o.get("one_item_itself") else
+                                          ("; a new %s, %s" % (o.get("kind_name") or "model",
+                                                               "the model `call` answers" if alone else
+                                                               "`take_estimator(\"%s\")`" % o["name"])
+                                           if o.get("kind") == "state" else "")) for o in f["outputs"])
     out = doc(f["doc"], pad)
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
     out += renamed_doc(f["path"], ident, pad, f["name"])
@@ -2565,15 +2580,30 @@ def function_rs(f, ind, names):
                 "%s        self.call.out(%s, dst);" % (pad, c_lit(output)),
                 "%s        self" % pad,
                 "%s    }" % pad, ""]
+    # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
+    # new state returns the caller's model of the output's declared class (its struct, when estimators.rs writes one;
+    # else the Estimator of its class), as Python returns it: `let d = read_h5ad(path).call()?; d.get(...)`. Made once
+    # per call from the state the call answered (Outputs::take_estimator): no data copied; it drops, the state is freed
+    state_type = one_state_type(f)
+    if state_type is None:
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
+               "%s    pub fn call(self) -> Result<Outputs> {" % pad,
+               "%s        self.call.run(&%s)" % (pad, cell),
+               "%s    }" % pad]
+    else:
+        taken = "outputs.take_estimator(%s)?" % rust_str(f["outputs"][0]["name"])
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
+               "new `%s` the model of its class, owned by the caller." % (pad, f["outputs"][0]["name"]),
+               "%s    pub fn call(self) -> Result<%s> {" % (pad, state_type),
+               "%s        let outputs = self.call.run(&%s)?;" % (pad, cell),
+               "%s        Ok(%s)" % (pad, taken if state_type == "crate::runtime::Estimator" else
+                                     "%s::from_inner(%s)" % (state_type, taken)),
+               "%s    }" % pad]
     out += ["%s    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words)." % pad,
             "%s    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {" % pad,
             "%s        self.call.keyword(name, value.into());" % pad,
             "%s        self" % pad,
-            "%s    }" % pad, "",
-            "%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
-            "%s    pub fn call(self) -> Result<Outputs> {" % pad,
-            "%s        self.call.run(&%s)" % (pad, cell),
-            "%s    }" % pad,
+            "%s    }" % pad, ""] + run + [
             "%s}" % pad, "",
             # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items /
             # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
@@ -2590,6 +2620,17 @@ def function_rs(f, ind, names):
         "required": [(r[0], r[1], arg_core.get(r[0], r[0])) for r in required],
         "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional}}
     return out
+
+
+def one_state_type(f):
+    """audit w632a: the type a function's `call` answers when its one output is ONE new state (kind "state"): its
+    declared class's struct (`crate::estimators::SingleCellData`, when estimators_text wrote it: STATE_TYPES), else
+    `crate::runtime::Estimator`; None for any other function (it answers its Outputs)."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name") or ""
+    return "crate::estimators::%s" % STATE_TYPES[cls] if cls in STATE_TYPES else "crate::runtime::Estimator"
 
 
 def function_forms(f):
@@ -2609,7 +2650,12 @@ def function_forms(f):
         # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
         # (handle_family; lane adopt-rust-mojo R17: the given_param is the CORE's, answered as "@given.<output>" in the
         # call's RESULT, so `given` is no longer emitted)
-        if o["name"] in state_rows:
+        if o["name"] in state_rows or o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a
+            # "state" output is ONE state as the core's [family, handle] words, the one-row form of the (family,
+            # handle) rows; it was left an i64 array, two numbers no method can be called on and no one frees. Now
+            # Outputs::take_estimators gives the caller's Estimator of its own class, as Python's object of that
+            # class; once per call, no copy of data
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:
@@ -3298,8 +3344,112 @@ def cross_language_rs(plans):
                 rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),
                 ", ".join(values)))
         out += ["    // %s" % c["case"], "    {"] + body + ["    }"]
+    out += _xl_states_rs(plans)
     out += ['    println!("XLANG_END\\t{run}");', "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_rs(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Rust runner, as a Rust
+    user writes them: `SingleCellData::builder().build()?`, `data.set(ArrayRef, None, ..., &Options::new()
+    .keyword("slot", ..).keyword("key", ..))`, the generated `write_h5ad(path, &data).call()` and `let back =
+    read_h5ad(path).call()?` (the container it returns), `back.get(..)?.array("data")`; `import_model(source).call()?`,
+    its run on the input by name and the first item of its per-output list. The names are the ones this template wrote
+    (FORMS); the h5ad file goes in a directory of the runner's own, removed after."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = FORMS["functions"], FORMS["estimators"]
+
+    def fn(path, given):
+        # the generated function by its module and name, its required arguments by core name (a `&str` one as the
+        # text, any other as a Value), then `.call()`
+        r = fns[path]
+        module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
+        args = []
+        for _arg, ty, core in r["required"]:
+            text, value = given[core]
+            args.append(text if ty.strip().startswith("&str") else value)
+        return "mojolearn::%s::%s(%s).call()" % (module, r["ident"], ", ".join(args))
+
+    out = ["    // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)",
+           "    let dir = std::env::temp_dir().join(format!(\"xlang_state_{}\", std::process::id()));",
+           "    let made = std::fs::create_dir_all(&dir).is_ok();"]
+    for c in states:
+        out.append("    // %s" % c["case"])
+        if c["form"] == "h5ad":
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
+                    "SingleCellData" not in classes:
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad or "
+                                                       "SingleCellData"))
+                continue
+            n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
+            parts = c["elements"]
+            body = ["    {", "        run += 1;"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                body.append("        let e%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
+                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
+            body += ["        let path = dir.join(%s).to_string_lossy().into_owned();" % rust_str(c["file"]),
+                     "        let made_back = (|| -> mojolearn::Result<mojolearn::%s> {" % classes["SingleCellData"]["type"],
+                     "            let data = mojolearn::%s::builder().build()?;" % classes["SingleCellData"]["type"]]
+            for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
+                body.append("            data.set(ArrayRef::new(&e%d, &[%d, %d])?, %s&Options::new().keyword(\"slot\", %s)"
+                            ".keyword(\"key\", %s))?;" % (j, rows, cols, "None, " * (n_arrays - 1), rust_str(slot),
+                                                          rust_str(key)))
+            body += ["            %s?;" % fn("adapters.h5ad.write_h5ad", {"filepath": ("&path", "path.as_str()"),
+                                                                       "adata": ("&data", "&data")}),
+                     "            %s" % fn("adapters.h5ad.read_h5ad", {"path": ("&path", "path.as_str()")}),
+                     "        })();",
+                     "        let _ = std::fs::remove_file(&path);",
+                     "        match made_back {",
+                     "            Ok(back) => {"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                body += ["                match back.get(&Options::new().keyword(\"slot\", %s).keyword(\"key\", %s)) {"
+                         % (rust_str(slot), rust_str(key)),
+                         "                    Ok(o) => match o.array(%s).map(nd_ref) {" % rust_str(c["get_output"]),
+                         "                        Some(Ok(a)) => digest(%s, %s, a)," % (rust_str(c["case"]), rust_str(part)),
+                         "                        Some(Err(t)) => refused(%s, %s, &t)," % (rust_str(c["case"]),
+                                                                                         rust_str(part)),
+                         "                        None => refused(%s, %s, \"get answered no %s array\")," % (
+                             rust_str(c["case"]), rust_str(part), c["get_output"]),
+                         "                    },",
+                         "                    Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]),
+                                                                                    rust_str(part)),
+                         "                }"]
+            body += ["            }", "            Err(e) => {"]
+            body += ["                refused(%s, %s, if made { e.text() } else { \"no temporary directory\" });" % (
+                rust_str(c["case"]), rust_str(p[6])) for p in parts]
+            body += ["            }", "        }", "    }"]
+            out += body
+        else:
+            if "import_model" not in fns:
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            src = c["source"]
+            out += ["    {", "        run += 1;",
+                    "        let x = vec![%sf32; %d];" % (repr(float(c["fill"])), count),
+                    "        let answered = (|| -> mojolearn::Result<Outputs> {",
+                    "            let program = %s?;" % fn("import_model", {"source": (rust_str(src),
+                                                                                "Value::Text(%s.to_owned())" % rust_str(src))}),
+                    "            program.run(&[(%s, ArrayRef::new(&x, &[%s])?)], &Options::new())" % (
+                        rust_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "        })();",
+                    "        match answered {",
+                    "            Ok(o) => match o.list(%s).and_then(|items| items.first()) {" % rust_str(c["list"]),
+                    "                Some(FunctionOutput::Array(a)) => match nd_ref(a) {",
+                    "                    Ok(r) => digest(%s, %s, r)," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "                    Err(t) => refused(%s, %s, &t)," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "                },",
+                    "                other => refused(%s, %s, &format!(\"the run's first output is {other:?}\"))," % (
+                        rust_str(c["case"]), rust_str(c["output"])),
+                    "            },",
+                    "            Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "        }", "    }"]
+    return out + ["    let _ = std::fs::remove_dir(&dir);"]
 
 
 def render(manifest, conformance, function_conformance=None):

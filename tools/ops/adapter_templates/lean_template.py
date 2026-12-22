@@ -1414,6 +1414,18 @@ def function_text(f, slot):
         # (lane w630a: no Runtime.functionShaped, genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's
         # `elements`; lane behind-c-b, E4: no `follows` word, mojolearn_function_call_form answers it)
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    one = one_state(f)
+    if one is not None:
+        # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state is the
+        # caller's model of the output's declared class, as Python returns it (`let d ← readH5ad path; d.get ...`); a
+        # list of one was not. Runtime.oneState adopts it once per call (no data copied); its finalizer frees it
+        cls, out_name = one
+        taken = "Runtime.oneState %s (← %s)" % (lean_string(f["path"]), call)
+        text += " Returns its new `%s` as a `%s`." % (out_name, cls or "Estimator")
+        return [doc(text),
+                "def %s %s : IO %s := do" % (f["lean_name"], " ".join(args),
+                                             "Mojolearn.%s" % cls if cls else "Estimator"),
+                "  %s" % ("return ⟨← %s⟩" % taken if cls else taken), ""]
     states = outputs_states(f)
     if states:
         # lane forms-b round 2 ("state_family" / "handle_family"): answered states as models that own them
@@ -1435,12 +1447,34 @@ def function_text(f, slot):
 # nested by the output's name.)
 
 
+#: audit w632a: the classes the estimator parts write (`mojolearn_model`), filled by render: a function answering ONE
+#: new state of one of them returns that class
+CLASSES = set()
+
+
+def one_state(f):
+    """audit w632a: (its class or None, the output's name) when the function's one output is ONE new state (kind
+    "state"); None for any other function. The class is the output's declared class (kind_name) when the estimator
+    parts write it, else None: the generic `Estimator`."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name")
+    return (cls if cls in CLASSES else None), outs[0]["name"]
+
+
 def outputs_states(f):
     """Wrap newly owned state outputs. The result reader returns marked inputs as their original estimators."""
     # (lane thin3-g3, thin2-core rows 16-17: the core answers a state output as (family, handle) rows, plan
     # `state_rows_outputs`; no families output is named)
     rows = f["state_rows_outputs"] if "state_rows_outputs" in f else [
         o["name"] for o in f.get("outputs") or [] if isinstance(o.get("state_family"), str)]
+    # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a "state"
+    # output is ONE state as the core's [family, handle] words, the one-row form of the rows; it was answered as those
+    # two numbers, a value no method takes and no one frees. Now stateRows adopts it: the caller's model of the
+    # state's own class (a list of one), as Python's object of that class; once per call, no copy of data
+    rows = list(rows) + [o["name"] for o in f.get("outputs") or []
+                         if o.get("kind") == "state" and o["name"] not in rows]
     states = [lean_string(n) for n in rows]
     # Preserve Runtime.functionStates' calling convention. The packed reader
     # has already resolved any borrowed model from the function's own Kwargs.
@@ -1452,13 +1486,18 @@ def outputs_states(f):
         ", ".join(states), ", ".join(handles))
 
 
-def function_parts(functions):
+def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
     for k in range(0, len(functions), FUNCTIONS_PER_FILE):
         out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
                "-- The functions %d .. %d of the offered ones, each in its module's namespace." % (
-                   k, min(k + FUNCTIONS_PER_FILE, len(functions)) - 1), REGEN, "import Mojolearn.Runtime", ""]
+                   k, min(k + FUNCTIONS_PER_FILE, len(functions)) - 1), REGEN, "import Mojolearn.Runtime"]
+        if any((one_state(f) or (None,))[0] for f in functions[k:k + FUNCTIONS_PER_FILE]):
+            # audit w632a: a function of this part returns a class (one_state): the estimator parts that declare the
+            # classes (they import the runtime only, so no cycle), as Constructors.lean imports them
+            out += ["import Mojolearn.Generated.%s" % m for m in eparts]
+        out.append("")
         current = None
         for f in functions[k:k + FUNCTIONS_PER_FILE]:
             ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
@@ -1968,7 +2007,10 @@ def cross_language_lean(plans):
     out += ["", "The Lean case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md): every",
             "case of tools/ops/cross_language_cases.txt through the installed package; one line per digest. Serial by",
             "nature: one case after another over one library load.", "-/"]
-    out += CROSS_LANGUAGE_LEAN.split("\n")
+    # (lane w651) the state cases' functions go before main; main calls them after the other cases
+    defs, calls = _xl_states_lean(plans)
+    head, sep, tail = CROSS_LANGUAGE_LEAN.partition("def main : IO UInt32 := do")
+    out += (head + "\n".join(defs) + ("\n\n" if defs else "") + sep + tail).split("\n")
     for c in cases:
         out.append("  -- %s" % c["case"])
         kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
@@ -1999,8 +2041,96 @@ def cross_language_lean(plans):
                                          for k, d, s, data, _p in c["arrays"])
             out.append("  functionCase ran %s %s %s %s %s" % (lean_string(c["case"]), lean_string(c["path"]),
                                                        lean_string(c["output_name"]), arrays, kwargs))
+    out += calls
     out += ["  IO.println s!\"XLANG_END\\t{← ran.get}\"", "  return 0", ""]
     return "\n".join(out)
+
+
+def _xl_states_lean(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Lean runner, as a Lean
+    user writes them: `let d ← SingleCellData.new`, `SingleCellData.set d X (slot := ..) (key := ..)`, the generated
+    writeH5ad / `let back ← Adapters.H5ad.readH5ad (path := p)` (the container it returns), `SingleCellData.get back
+    ..` and its data field; `let p ← importModel (source := ..)`, `ImportedProgram.run p #[(input, x)]` and the first
+    item of its per-output list. The names are the ones this template offers (lean_offered, lean_functions); the h5ad
+    file goes in a directory the runner makes (IO.FS.createDirAll) and removes. (defs before main, calls in main)."""
+    import struct
+    states = cross_language.state_cases(plans)
+    if not states:
+        return [], []
+    estimators, _left = lean_offered(plans)
+    classes = [e for e in estimators if not e.get("named_ctor")]
+    functions, _fleft = lean_functions(plans, module_namespaces(plans, classes), classes)
+    by_path = {f["path"]: f for f in functions}
+    offered = {e["name"]: {m["name"]: m["lean_name"] for m in e.get("offered_methods") or []} for e in classes}
+
+    def fn(path):
+        f = by_path[path]
+        return "Mojolearn." + ("%s." % f["lean_namespace"] if f["lean_namespace"] else "") + f["lean_name"]
+
+    def text(s):
+        return "(Arg.given (.text %s))" % lean_string(s)
+
+    # (audit w651a: the answers read with the runtime's own readers, Mojolearn.Value.field? (a field of several
+    # outputs' `.fields`) and Value.items? (a list's or tuple's items); deleted: the runner's fieldOf / firstItem, a
+    # second copy of them)
+    defs, calls = ["/-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a "
+                   "method on it -/"], []
+    for k, c in enumerate(states):
+        if c["form"] == "h5ad":
+            m = offered.get("SingleCellData") or {}
+            if "set" not in m or "get" not in m or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                cross_language.GAPS.append((c["case"], "the Lean adapter offers no SingleCellData set / get, "
+                                                       "writeH5ad or readH5ad"))
+                continue
+            parts = c["elements"]
+            name = lean_string(c["case"])
+            defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)",
+                     "  let dir : System.FilePath := s!\"xlang_state_{← IO.monoNanosNow}\"",
+                     "  let parts : Array String := #[%s]" % ", ".join(lean_string(p[6]) for p in parts),
+                     "  try", "    IO.FS.createDirAll dir", "    let d ← Mojolearn.SingleCellData.new"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                defs.append("    let _ ← Mojolearn.SingleCellData.%s d %s (slot := %s) (key := %s)" % (
+                    m["set"], _lean_bytes(dtype, (rows, cols), data), text(slot), text(key)))
+            defs += ["    let path := (dir / %s).toString" % lean_string(c["file"]),
+                     "    let _ ← %s (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))"
+                     % fn("adapters.h5ad.write_h5ad"),
+                     "    let back ← %s (path := Arg.given (.text path))" % fn("adapters.h5ad.read_h5ad"),
+                     "    IO.FS.removeDirAll dir"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                defs += ["    try",
+                         # (get's several outputs are one Value.fields: its data field by name)
+                         "      let got ← Mojolearn.SingleCellData.%s back (slot := %s) (key := %s)" % (
+                             m["get"], text(slot), text(key)),
+                         "      digestOf %s %s ((Value.field? got %s).getD Value.none)" % (
+                             name, lean_string(part), lean_string(c["get_output"])),
+                         "    catch e => refusedLine %s %s (toString e)" % (name, lean_string(part))]
+            defs += ["  catch e =>", "    try IO.FS.removeDirAll dir catch _ => pure ()",
+                     "    for part in parts do", "      refusedLine %s part (toString e)" % name, ""]
+        else:
+            m = offered.get("ImportedProgram") or {}
+            if "run" not in m or "import_model" not in by_path:
+                cross_language.GAPS.append((c["case"], "the Lean adapter offers no importModel or ImportedProgram run"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            b = list(struct.pack("<f", float(c["fill"])))
+            name, part = lean_string(c["case"]), lean_string(c["output"])
+            defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)", "  try",
+                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"])),
+                     # (every element `fill`: the input's float32 bytes, the same in every layout)
+                     "    let mut b := ByteArray.empty",
+                     "    for _ in [0:%d] do" % count,
+                     "      b := (((b.push %d).push %d).push %d).push %d" % tuple(b),
+                     "    let x := NDArray.ofBytes b %s #[%s]" % (LEAN_DTYPE["F32"][0], ", ".join(str(s) for s in c["shape"])),
+                     # (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
+                     # itself): its first item is the model's one output)
+                     "    let answer ← Mojolearn.ImportedProgram.%s p #[(%s, x)]" % (m["run"], lean_string(c["input"])),
+                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" % (name, part),
+                     "  catch e => refusedLine %s %s (toString e)" % (name, part), ""]
+        calls.append("  stateCase%d ran" % k)
+    return defs, calls
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -2014,7 +2144,9 @@ def render(manifest, conformance, function_conformance=None):
     functions, fleft = lean_functions(plans, namespaces, classes)
     constants, cleft = constants_text(plans, namespaces, functions, classes)
     eparts = estimator_parts(estimators)
-    fparts = function_parts(functions)
+    CLASSES.clear()
+    CLASSES.update(e["name"] for e in classes)  # (audit w632a: the classes the estimator parts write)
+    fparts = function_parts(functions, list(eparts))
     ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"

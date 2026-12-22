@@ -7,7 +7,8 @@ entries, transformer/model_catalog.json "package" "file"), found at run time, ne
 `package_model_path` is the ONE resolver: the core verify's packaged models (core/verify_scratch.mojo
 `verify_scratch_text`'s "{models_dir}/", core/verify_run.mojo, core/verify_data.mojo) and the public
 `models.verify_catalog_entry` with no `source` (autograd/hf_catalog_verify.mojo: the catalog entry's packaged file,
-so every language reaches a packaged model by its catalog name) call it. It was core/verify_scratch.mojo
+so every language reaches a packaged model by its catalog name) call it, and `package_model_or_path` (audit w632a:
+import_model's and importers.onnx.read's bare packaged file name, the catalog's import line). It was core/verify_scratch.mojo
 `verify_models_path`, a verify module, which a product unit must not import (AGENTS.md part 5, "Compilation and
 verification are untangled"): moved here whole, the verify modules import it from here.
 
@@ -74,3 +75,19 @@ def package_model_path(name: String) raises -> String:
         + (tried if tried.byte_length() > 0 else String("this library's own file could not be located"))
         + "; no checkout's packaged models directory above it holds it either): reinstall the package, or "
         + "set MOJOLEARN_MODELS_DIR to the directory that holds it")
+
+
+def package_model_or_path(path: String) -> String:
+    """THE FILE A MODEL PATH NAMES (audit w632a, 2026-12-23): `path` itself when it is a file, or when it names a
+    directory part (a '/'), or is empty; else, a bare file name that no file of the working directory holds, the
+    packaged model of that name (`package_model_path`) when the package ships one, so the catalog's own import line
+    `mojolearn.import_model('mnist-12-opset13.onnx')` (transformer/model_catalog.json "import") reads the packaged file
+    in every language and from any working directory; else `path` unchanged, so the reader's own refusal (Python's
+    FileNotFoundError words) names what was given. import_model's and importers.onnx.read's source path
+    (autograd/import_entry_nn2b2.mojo). Once per call, never in a loop."""
+    if path.byte_length() == 0 or path.find("/") >= 0 or exists(path):
+        return path.copy()
+    try:
+        return package_model_path(path)
+    except:
+        return path.copy()

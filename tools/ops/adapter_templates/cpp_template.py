@@ -1571,6 +1571,16 @@ def keyed_state_cpp(a, attributes):
     return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
+#: audit w632a: {Python class: C++ class} of every class estimators_hpp wrote (cleared by render)
+CLASSES = {}
+
+
+def state_class(o):
+    """The C++ class of a "state" output's declared class (its kind_name) when estimators.hpp writes it, else None (the
+    generic Estimator, its class the core's answer)."""
+    return CLASSES.get(o.get("kind_name") or "")
+
+
 def function_forms_cpp(f):
     """The detail::OutputForm items of a function (FunctionTable): NEW states and one handle (contract K8) and, lane
     adapters-thin, each output the core answers nested (`nested`: no dst, Outputs::nested: a split, a list and,
@@ -1594,7 +1604,12 @@ def function_forms_cpp(f):
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
             continue
-        if o["name"] in state_rows:
+        if o["name"] in state_rows or o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a
+            # "state" output is ONE state as the core's [family, handle] words, the one-row form of the (family,
+            # handle) rows; without its form the entry held no states, so the function's take_models answered an
+            # empty vector and the state was never owned or freed. Now the caller's model of the state's own class
+            # (Outputs::take_models), as Python's object of that class; once per call, no copy of data
             items.append(form(o["name"], rows_of_states=True))
             continue
         if "handle_family" in o:
@@ -2157,6 +2172,9 @@ def estimators_hpp(plans, top, left_classes=None):
         # lane FIX-TEMPLATES: a class C++ cannot name or map is LEFT with its reason (no conformance row), never a raise
         try:
             out += class_lines(e, top, left_classes)
+            # audit w632a: the classes written, by Python name: a function that answers ONE new state of one of them
+            # returns that class (function_lines `state_class`)
+            CLASSES[e["name"]] = cpp_name(e["name"], "estimator")
         except (Refused, KeyError) as why:
             left_classes.add(e["name"])
             out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
@@ -2497,6 +2515,15 @@ def function_lines(f, scope_names, scope, mode=None):
     if one is not None and one["kind"] == "scalar":
         ret, tail = "double", "    return answer.scalar(std::size_t{0});"
         returns = "the number %s" % one["name"]
+    elif one is not None and one["kind"] == "state" and not one.get("list"):
+        # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state, the
+        # caller's model of the output's declared class (kind_name) as Python returns it, so `auto d =
+        # read_h5ad(path); d.get(...)` is what a user writes (a vector of one was not); owned and freed once by that
+        # model (Model's move-only rule), made once per call from the state the RESULT already holds: no data copied
+        cls = state_class(one)
+        ret = "::mojolearn::%s" % cls if cls else "Estimator"
+        tail = "    return answer.take_model<%s>(%s);" % (ret, cstr(one["name"]))
+        returns = "the new %s %s" % (cls or "model (of its own class)", one["name"])
     elif one is not None and (one["kind"] == "state" or str(one.get("dtype")).upper() == "ESTIMATOR"):
         # ABI 11 (a function Python returns an estimator from: from_nmtran, check_cv, get_scorer): NEW states the caller
         # owns, as models of their own classes (an AnyArray of their handles would leave them unowned)
@@ -2681,7 +2708,9 @@ def functions_hpp(plans, top, scopes, left_functions=None):
     out += plan.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_FUNCTIONS_HPP", "#define MOJOLEARN_CPP_FUNCTIONS_HPP", "",
             "#include <cstddef>", "#include <cstdint>", "#include <optional>", "#include <string>",
-            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"', "",
+            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"',
+            # audit w632a: the classes a function that answers ONE new state returns (read_h5ad's SingleCellData)
+            '#include "estimators.hpp"', "",
             "static_assert(%s == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)," % cint(plans["words"]["schema_hash"]),
             '              "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: '
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
@@ -3236,7 +3265,10 @@ CPP_ELEM = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std:
 CROSS_LANGUAGE_CPP = r'''#include <mojolearn/estimators.hpp>
 #include <mojolearn/functions.hpp>
 
+#include <stdlib.h>  // (lane w651: mkdtemp, POSIX, for the state cases' own temporary directory)
+
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -3440,8 +3472,91 @@ def cross_language_cpp(plans):
             out.append("        function(%s, %s, %s, {%s}, {%s}, %s);" % (
                 cstr(c["case"]), cstr(c["path"]), cstr(c["output_name"]), ", ".join(keys), ", ".join(inputs), values))
         out.append("    }")
+    out += _xl_states_cpp(plans)
     out += ['    std::cout << "XLANG_END\\t" << run << "\\n";', "    return 0;", "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_cpp(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the C++ runner, as a C++
+    user writes them: `mojolearn::SingleCellData data; data.set(Input, ..., {{"slot", ...}, {"key", ...}})`, the
+    generated write_h5ad / read_h5ad (`auto back = mojolearn::adapters::h5ad::read_h5ad(...)`, the container it
+    returns), `back.get(...).array("data")`; `auto program = mojolearn::import_model(...)`, its run on the input by
+    name and the first item of its per-output list. The names are the ones this template wrote (TYPED_FORMS); the h5ad
+    file goes in a directory the runner makes (mkdtemp) and removes."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = TYPED_FORMS["functions"], TYPED_FORMS["estimators"]
+
+    def fn(path, keywords):
+        r = fns[path]
+        return "%s::%s(%s::%s(), mojolearn::Keywords{%s})" % (r["scope"], r["name"], r["scope"], r["struct"],
+                                                               keywords)
+
+    out = ["    {", "        // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file "
+           "there)", "        char dir[] = \"xlang_state_XXXXXX\";", "        const char *made = mkdtemp(dir);"]
+    for c in states:
+        out.append("        // %s" % c["case"])
+        if c["form"] == "h5ad":
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
+                    "SingleCellData" not in classes:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no write_h5ad, read_h5ad or "
+                                                       "SingleCellData"))
+                continue
+            cls = classes["SingleCellData"]["cls"]
+            n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
+            parts = c["elements"]
+            out += ["        {", "            ++run;"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                out.append("            static const %s e%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
+            out += ["            bool written = false;", "            std::string why;",
+                    "            try {",
+                    "                if (made == nullptr) throw mojolearn::Error(\"no temporary directory\");",
+                    "                const std::string path = std::string(made) + \"/\" + %s;" % cstr(c["file"]),
+                    "                mojolearn::%s data;" % cls]
+            for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
+                out.append("                data.set(mojolearn::Input(e%d, {%d, %d}), %smojolearn::Keywords{{\"slot\", %s}, "
+                           "{\"key\", %s}});" % (j, rows, cols, "mojolearn::Input(), " * (n_arrays - 1),
+                                                 _cpp_value("str", slot), _cpp_value("str", key)))
+            out += ["                %s;" % fn("adapters.h5ad.write_h5ad", "{\"filepath\", Value(path)}, "
+                                                                          "{\"adata\", Value(data)}"),
+                    "                auto back = %s;" % fn("adapters.h5ad.read_h5ad", "{\"path\", Value(path)}"),
+                    "                std::remove(path.c_str());",
+                    "                written = true;"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                out += ["                try {",
+                        "                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{\"slot\", %s}, "
+                        "{\"key\", %s}});" % (_cpp_value("str", slot), _cpp_value("str", key)),
+                        "                    line(%s, %s, digest_any(got.array(%s)));" % (
+                            cstr(c["case"]), cstr(part), cstr(c["get_output"])),
+                        "                } catch (const std::exception &e) {",
+                        "                    refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(part)),
+                        "                }"]
+            out += ["            } catch (const std::exception &e) {", "                why = e.what();", "            }",
+                    "            if (!written) {"]
+            out += ["                refused(%s, %s, why);" % (cstr(c["case"]), cstr(p[6])) for p in parts]
+            out += ["            }", "        }"]
+        else:
+            if "import_model" not in fns:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no import_model"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            out += ["        {", "            ++run;", "            try {",
+                    "                auto program = %s;" % fn("import_model", "{\"source\", %s}" % _cpp_value(
+                        "str", c["source"])),
+                    "                const std::vector<float> x(%d, %sf);" % (count, repr(float(c["fill"]))),
+                    "                mojolearn::Outputs answer = program.run({{%s, mojolearn::Input(x.data(), {%s})}});"
+                    % (cstr(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "                line(%s, %s, digest_any(answer.nested(%s)[0].array()));" % (
+                        cstr(c["case"]), cstr(c["output"]), cstr(c["list"])),
+                    "            } catch (const std::exception &e) {",
+                    "                refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(c["output"])),
+                    "            }", "        }"]
+    return out + ["        if (made != nullptr) std::remove(made);", "    }"]
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -3459,6 +3574,7 @@ def render(manifest, conformance, function_conformance=None):
     plans = plan.build_plans(manifest, conformance, function_conformance)
     TYPED_FORMS["functions"].clear()
     TYPED_FORMS["estimators"].clear()
+    CLASSES.clear()
     out = {OUT_ESTIMATORS: estimators_hpp(plans, top, left_classes)}
     out[OUT_FUNCTIONS] = functions_hpp(plans, top, scopes, left_functions)
     out[OUT_CONSTANTS] = constants_hpp(plans, top, scopes)
