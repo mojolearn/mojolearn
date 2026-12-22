@@ -275,7 +275,7 @@ from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
-    VERIFY_CALL_ATTRIBUTES,
+    VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -4692,20 +4692,63 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     return out^
 
 
-def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> String:
+def _after_expectations(lane: VerifyLane, mut post: VerifyLane) -> Bool:
+    """audit w684a (2026-12-23): THE AFTER CALLS' ANSWER. The lane's entries that judge after call k (VerifyLane.
+    expect_calls word VERIFY_CALL_AFTER - k, written by tools/ops/gen_verify_table.py `function_verify_lines` from an
+    after call's "expect") copied into `post`, the after calls' run, as entries of its call k, with their values and
+    extents in order; the lane's answer tamper goes with them when the lane's first entry is one (`_expectation_check`
+    moves the first entry of the lane it judges). Whether any was copied. One pass over the lane's few entries, once
+    per state field, never in a call's loop; no entry: nothing copied, no allocation."""
+    var at = 0
+    var at_extent = 0
+    var found = False
+    for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
+        var code = _entry_call(lane, e)
+        var count = lane.expect_counts[e]
+        var rank = lane.expect_ranks[e]
+        if code <= VERIFY_CALL_AFTER:
+            if e == 0:
+                post.tamper_answer = lane.tamper_answer
+            found = True
+            post.expect_names.append(lane.expect_names[e].copy())
+            post.expect_forms.append(lane.expect_forms[e])
+            post.expect_counts.append(count)
+            for i in range(count):  # small-loop(the stated values of one output: a case states at most 4,096)
+                post.expect_values.append(lane.expect_values[at + i])
+            post.expect_tolerances.append(lane.expect_tolerances[e])
+            post.expect_texts.append(lane.expect_texts[e].copy())
+            post.expect_dtypes.append(lane.expect_dtypes[e])
+            post.expect_ranks.append(rank)
+            for a in range(max(rank, 0)):  # small-loop(the entry's stated axes: at most 8)
+                post.expect_extents.append(lane.expect_extents[at_extent + a])
+            post.expect_calls.append(VERIFY_CALL_AFTER - code)
+        at += count
+        if rank > 0:
+            at_extent += rank
+    return found
+
+
+def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
+                  mut judged: VerifyJudged) raises -> String:
     """lane leftovers3: the digest of a function lane's STATE output (`state`, a handle the lane owns) as the RESULT of
     the lane's `after` calls run on it by the multi-call form (`_calls_digest`: "on" -1 the state, later calls on the
     states earlier ones made, the call marked digest); every state those calls made and `state` freed. Never tampered
-    (the function's inputs are). Once per such field."""
+    (the function's inputs are). Once per such field.
+    THE ANSWER (audit w684a, `judge`: an untampered run): the lane's entries of its after calls
+    (`_after_expectations`) are judged on each after call's kept RESULT fields into `judged`, as a multi-call lane's
+    entries are; a lane that states none is run as before, judged by its digest only."""
     var post = VerifyLane(lane.name.copy(), VERIFY_KIND_ESTIMATOR, String(""), False)
     post.calls = lane.after.copy()
     var digest = String("")
     try:
         if len(post.calls) == 0:
             raise Error("RuntimeError: " + _WORDS + lane.name + " names a state field and no after calls")
-        var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
         var no_riders = VerifyRiders()  # (the after-calls of a state field carry no riders)
-        digest = _calls_digest(post, state, held, False, False, none, no_riders)
+        if judge and _after_expectations(lane, post):
+            digest = _calls_digest(post, state, held, False, True, judged, no_riders)
+        else:
+            var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
+            digest = _calls_digest(post, state, held, False, False, none, no_riders)
     except error:
         _free_handle(state)
         raise error^
@@ -4882,7 +4925,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     var n_words = field.count() if field.rank > 0 else 1
                     var handle_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
                         field.data.unsafe_ptr()))[1 if n_words == 2 and len(field.data) >= 16 else 0])
-                    var after_hex = _after_digest(lane, handle_word, held)
+                    var after_hex = _after_digest(lane, handle_word, held, judge, judged)
                     var after_raw = after_hex.as_bytes()
                     var after_bytes = List[UInt8](capacity=max(len(after_raw), 1))
                     for i in range(len(after_raw)):  # small-loop(the 64 hex digits of one digest)
