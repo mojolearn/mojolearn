@@ -99,7 +99,7 @@
         {"name": "squared_error", "kind": "data", "entry": true, "dtype": "F64", "doc": "The reconstruction error of the embedding."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "isomap", "text": "ValueError: mojolearn locally_linear_embedding: method='isomap' must be 'standard', 'hessian', 'modified' or 'ltsa'"},
-        "verify": {"note": "lane w520-s3a: the function form's one body (LocallyLinearEmbedding's fit) on eight rows of three features, four neighbors, two components, the dense solver", "values": [{"key": "n_neighbors", "kind": "int", "number": 4}, {"key": "n_components", "kind": "int", "number": 2}, {"key": "eigen_solver", "kind": "str", "text": "dense"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 0.1, 1.0, 0.1, 0.0, 0.0, 1.0, 0.2, 1.0, 1.0, 0.1, 2.0, 0.0, 0.3, 2.0, 1.0, 0.0, 3.0, 0.1, 0.2, 3.0, 1.1, 0.1]}]}}
+        "verify": {"note": "lane w520-s3a: the function form's one body (LocallyLinearEmbedding's fit) on eight rows of three features, four neighbors, two components, the dense solver", "values": [{"key": "n_neighbors", "kind": "int", "integer": 4}, {"key": "n_components", "kind": "int", "integer": 2}, {"key": "eigen_solver", "kind": "str", "text": "dense"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 0.1, 1.0, 0.1, 0.0, 0.0, 1.0, 0.2, 1.0, 1.0, 0.1, 2.0, 0.0, 0.3, 2.0, 1.0, 0.0, 3.0, 0.1, 0.2, 3.0, 1.1, 0.1]}]}}
     },
     {
       "name": "smacof",
@@ -133,7 +133,7 @@
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "Iterations of the best run (with return_n_iter=True only)."}
       ],
       "conformance": {"refusal": {"param": "normalized_stress", "kind": "str", "value": "yes", "text": "ValueError: mojolearn smacof: normalized_stress must be a bool or 'auto', got 'yes'"},
-        "verify": {"note": "lane w520-s3a: the function form's one body (MDS's fit, metric='precomputed') on the distances of four points of a unit square, two components, twenty iterations, seed 0", "values": [{"key": "max_iter", "kind": "int", "number": 20}, {"key": "random_state", "kind": "int", "number": 0}], "arrays": [{"key": "dissimilarities", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 1.0, 1.4142135, 1.0, 0.0, 1.4142135, 1.0, 1.0, 1.4142135, 0.0, 1.0, 1.4142135, 1.0, 1.0, 0.0]}]}}
+        "verify": {"note": "lane w520-s3a: the function form's one body (MDS's fit, metric='precomputed') on the distances of four points of a unit square, two components, twenty iterations, seed 0", "values": [{"key": "max_iter", "kind": "int", "integer": 20}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "dissimilarities", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 1.0, 1.0, 1.4142135, 1.0, 0.0, 1.4142135, 1.0, 1.0, 1.4142135, 0.0, 1.0, 1.4142135, 1.0, 1.0, 0.0]}]}}
     }
   ]
 }
