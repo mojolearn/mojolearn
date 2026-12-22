@@ -44,6 +44,9 @@ pub use runtime::{
     DictValue,
     // lane interchange: a DLPack tensor described by the core; the tensor's deleter and Arrow's releases, once
     Dlpack, dlpack_free, arrow_release,
+    // lane w682b: an array the core writes, made only from a mutable borrow (nn.init, clip_grad_norm_, out=, an
+    // optimizer's parameters)
+    ArrayMut,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]

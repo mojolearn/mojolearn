@@ -6462,22 +6462,109 @@ impl<'a> ArrayRef<'a> {
         describe(self.data, self.dtype, &self.shape[..(self.rank as usize).min(8)], None, 0)
     }
 
-    /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):
-    /// a row-major float32 (or other element) array borrowed MUTABLY for 'a, so nothing else reads or writes it while
-    /// the view lives (an optimizer built on it keeps the views until it is dropped).
-    pub fn inout<T: Element>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
-        let (rank, extents, dtype) = {
-            let r = ArrayRef::new(&*data, shape)?;
-            (r.rank, r.shape, r.dtype)
-        };
-        Ok(ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData })
-    }
+    // (Deleted, lane w682b: `ArrayRef::inout`, a mutable borrow turned into the shared `ArrayRef` that every array
+    // argument takes, so an argument the core writes also took a read-only slice, and the core wrote through a
+    // pointer derived from a shared borrow. An array the core writes is an [`ArrayMut`] now, and every such argument
+    // takes only that type.)
 
     /// ABI 11: datetimes as int64 nanoseconds ([`DateTimes`], converted once), a vector of their count.
     pub fn datetimes(d: &'a DateTimes) -> Self {
         let mut shape = [0i64; 8];
         shape[0] = d.ns.len() as i64;
         ArrayRef { data: d.ns.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS, _borrow: PhantomData }
+    }
+}
+
+/// An array the core WRITES (lane w682b): a function's in-place array (`nn.init`'s tensor, `clip_grad_norm_`'s
+/// gradients, an `out=` array), an optimizer's parameters and an admit method's in-place gradients. It is made only
+/// from storage borrowed MUTABLY for 'a (`&mut [T]`, `&mut Vec<T>`, `&mut Matrix<T>`, a [`MatrixViewMut`],
+/// [`NdArray::as_array_mut`]), and it carries the mutable borrow's own pointer, so nothing else reads or writes that
+/// storage while the view lives. Every argument the core writes takes this type: a shared borrow given there is a
+/// compile error, never a write through a read-only reference. It is not `Clone` or `Copy`: one writer per borrow.
+/// Nothing is copied.
+#[derive(Debug)]
+pub struct ArrayMut<'a> {
+    array: ArrayRef<'a>,
+    _borrow: PhantomData<&'a mut [u8]>,
+}
+
+impl<'a> ArrayMut<'a> {
+    /// The one constructor: the shape read by [`ArrayRef`]'s own rule (`shaped`), the pointer taken from the mutable
+    /// borrow after it.
+    fn of_mut<T>(data: &'a mut [T], shape: &[usize], dtype: i64) -> Result<Self> {
+        let (rank, extents, dtype) = {
+            let r = ArrayRef::shaped(&*data, shape, dtype)?;
+            (r.rank, r.shape, r.dtype)
+        };
+        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData };
+        Ok(ArrayMut { array, _borrow: PhantomData })
+    }
+
+    /// A row-major array of the given extents, borrowed mutably (refused when `data` does not hold their product, or
+    /// above rank 8).
+    pub fn new<T: Element>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
+        ArrayMut::of_mut(data, shape, T::DTYPE)
+    }
+
+    /// A row-major array of any FUNCTION element type ([`ArrayElement`]: complex pairs for an fft `out=`, ...),
+    /// borrowed mutably. A function that does not take the type refuses it in the core's words.
+    pub fn of<T: ArrayElement>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
+        ArrayMut::of_mut(data, shape, T::ARRAY_DTYPE)
+    }
+
+    /// The array as the call passes it (the same pointer). For the generated wrappers, which take an `ArrayMut`
+    /// wherever the core writes.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has an array the core writes
+    pub(crate) fn array(&self) -> ArrayRef<'a> {
+        self.array
+    }
+}
+
+impl<'a, T: Element> From<&'a mut [T]> for ArrayMut<'a> {
+    /// A vector of the slice's length.
+    fn from(v: &'a mut [T]) -> ArrayMut<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = v.len() as i64;
+        let array = ArrayRef { data: v.as_mut_ptr().cast::<c_void>().cast_const(), rank: 1, shape, dtype: T::DTYPE, _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
+}
+
+impl<'a, T: Element> From<&'a mut Vec<T>> for ArrayMut<'a> {
+    fn from(v: &'a mut Vec<T>) -> ArrayMut<'a> {
+        v.as_mut_slice().into()
+    }
+}
+
+impl<'a, T: Element> From<MatrixViewMut<'a, T>> for ArrayMut<'a> {
+    /// A rank-2 array in the view's layout (a column-major one is written in that order).
+    fn from(m: MatrixViewMut<'a, T>) -> ArrayMut<'a> {
+        let MatrixViewMut { data, rows, cols, layout } = m;
+        let mut shape = [0i64; 8];
+        shape[0] = rows as i64;
+        shape[1] = cols as i64;
+        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE | layout_bit(layout), _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
+}
+
+impl<'a, T: Element> From<&'a mut Matrix<T>> for ArrayMut<'a> {
+    /// The owned matrix, rows x cols row-major.
+    fn from(m: &'a mut Matrix<T>) -> ArrayMut<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = m.rows as i64;
+        shape[1] = m.cols as i64;
+        let array = ArrayRef { data: m.data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE, _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
+}
+
+impl<'a> From<ArrayMut<'a>> for ArrayRef<'a> {
+    /// The written array as a [`call_function`] argument (the call by path, which takes every array as an
+    /// `ArrayRef`): the mutable borrow is kept for 'a. An array a function writes is given to `call_function` only
+    /// this way.
+    fn from(a: ArrayMut<'a>) -> ArrayRef<'a> {
+        a.array
     }
 }
 
@@ -8019,6 +8106,13 @@ impl<'a> FunctionCall<'a> {
         self.arrays.push((Cow::Borrowed(key), array));
     }
 
+    /// lane w682b: an array the core WRITES (the manifest's "inplace": [`ArrayMut`], made only from a mutable borrow),
+    /// sent as every array is (the same pointer, one push); the borrow lasts as long as the call ('a).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such a function
+    pub(crate) fn array_mut(&mut self, key: &'static CStr, array: ArrayMut<'a>) {
+        self.arrays.push((Cow::Borrowed(key), array.array));
+    }
+
     /// One item of a NAMED array list (ABI 11, the manifest's "named"): its key `"<list>.<name>"` (made once).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
     pub(crate) fn array_named(&mut self, list: &str, name: &str, array: ArrayRef<'a>) {
@@ -8356,7 +8450,10 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
 static FOUND_BY_PATH: Mutex<Vec<(CString, FunctionMeta)>> = Mutex::new(Vec::new());
 
 /// Calls the public function at `path` (`"metrics.r2_score"`) by name, with arrays and values by their Python names
-/// (the generated wrappers do the same with the path found once).
+/// (the generated wrappers do the same with the path found once). An array the function writes in place (`nn.init`'s
+/// tensor, `clip_grad_norm_`'s gradients, an `out=`) is given as an [`ArrayMut`] made into an `ArrayRef`
+/// (`ArrayRef::from(ArrayMut::new(&mut data, &shape)?)`), never as an `ArrayRef` of a shared slice: this call by
+/// path cannot tell the two apart at compile time, the generated wrappers do.
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     let path = c_string(path, "a function path")?;
     // lane adapters-cost: each path is found and described ONCE per process and kept (was mojolearn_function_find,
@@ -8812,6 +8909,24 @@ impl NdArray {
             ArrayData::U8(v) => or_null(v).cast::<c_void>(),
         };
         ArrayRef { data, rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData }
+    }
+
+    /// lane w682b: this array as an argument the core WRITES ([`ArrayMut`]), borrowed mutably (an output written in
+    /// place by a later call: its own dtype and extents).
+    pub fn as_array_mut(&mut self) -> ArrayMut<'_> {
+        let mut shape = [0i64; 8];
+        for (slot, &e) in shape.iter_mut().zip(&self.shape) {
+            *slot = e as i64;
+        }
+        let data = match &mut self.data {
+            ArrayData::F32(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::F64(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::I32(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::I64(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::U8(v) => or_null_mut(v).cast::<c_void>(),
+        };
+        let array = ArrayRef { data: data.cast_const(), rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
     }
 }
 
