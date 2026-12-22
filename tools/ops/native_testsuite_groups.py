@@ -1290,18 +1290,29 @@ def cmd_compile(a) -> int:
             pass
         p.wait()
 
+    asking = [0]  # workers waiting for a box core or holding one without a unit: never more than the waiting units
+
     def compile_waiting():
         while True:
             with cond:
                 if not pending and state["running"] == 0:
                     cond.notify_all()
                     return
-                if not pending:  # a running group may still queue its files (A FAILED GROUP'S FILES)
+                # a running group may still queue its files (A FAILED GROUP'S FILES); and no more holders of a box core
+                # than units wait (32 workers of a 3-unit tail would hold 29 waiting processes for nothing)
+                if not pending or (slots_on and asking[0] >= len(pending)):
                     cond.wait(timeout=30.0)
                     continue
                 took = pending[0][2]
-            core = hold_core(took)  # outside the lock: the wait for a core of the box (ONE TOTAL above)
+                asking[0] += 1
+            try:
+                core = hold_core(took)  # outside the lock: the wait for a core of the box (ONE TOTAL above)
+            except BaseException:
+                with cond:
+                    asking[0] -= 1
+                raise
             with cond:
+                asking[0] -= 1
                 unit = take()
                 if unit is None:
                     free_core(core)
