@@ -191,7 +191,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   int64 as written (they were always int64; another writer's int16 or uint32 indices become the smallest of int32 /
   int64 that holds them), a categorical's codes in their stored signed width (they were int64), and int8, int16,
   uint16, uint64 and float16 arrays as themselves (they were int32, int32, int32, int64 and float32), so
-  `write_h5ad` then `read_h5ad` gives back the same dtypes.
+  `write_h5ad` then `read_h5ad` gives back the same dtypes. An index, pointer or codes dataset stored as uint64 that
+  holds a value above 2^63 - 1 is refused with a message naming it. A sparse matrix's values of any of these widths
+  (float16, int8, int16, uint8, uint16, uint32, uint64 or bool, besides float32, float64, int32 and int64) are taken
+  wherever a sparse X is, from every language, cast once to float32.
 - **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
   Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
   X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
@@ -210,8 +213,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   in the form `read_h5ad` keeps a file's string column in, so `write_h5ad` writes both alike. Rust passes a
   `PackedText` where an array goes. `digest` takes a list of strings, and in Python a NumPy string array too. A list
   of strings is one axis of values in every language: a two-dimensional array of strings (Python) or cell matrix of
-  texts (MATLAB) given where a list goes is refused with a message (it was read as fewer values, or flattened), and a
-  Python `(n, 1)` column goes as its `n` values. In R a length-one character vector is one string, as R holds it;
+  texts (MATLAB), a character matrix (R) or a matrix of strings (Julia) given where a list goes is refused with a
+  message naming the argument (it was read as fewer values, or flattened), and an `(n, 1)` column goes as its `n`
+  values in Python, R, Julia and MATLAB alike. In R a length-one character vector is one string, as R holds it;
   `digest(as.array("a"))` or `digest(list("a"))` hashes the list of one string, as `digest(["a"])` does elsewhere.
   An empty list of strings or an empty array is sent as given and empty in every language (Mojo and Go's
   `SetAttribute` sent it as missing).
