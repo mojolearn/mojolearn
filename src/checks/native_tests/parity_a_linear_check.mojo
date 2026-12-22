@@ -107,9 +107,9 @@ def _fit(c: OracleCase) raises -> List[Float32]:
             ipl.append(Int32(c.word_values[k]))
     if algo == ALGO_ENETCV:
         # lane w612a: the pinned cases carry the cross-validated fit's eight words; the request is the one count the
-        # entry reads (x_linear/cd.mojo ECV_IP_WORDS: ip[8] no path, ip[9] no coef_init), sent whole as the member
-        # sends it (the entry refuses another count)
-        for _ in range(len(ipl), ECV_IP_WORDS):  # small-loop(the two path words)
+        # entry reads (x_linear/cd.mojo ECV_IP_WORDS: ip[8] no path, ip[9] no coef_init; lane w689: ip[10] cyclic,
+        # ip[11] seed 0), sent whole as the member sends it (the entry refuses another count)
+        for _ in range(len(ipl), ECV_IP_WORDS):  # small-loop(the path and selection words)
             ipl.append(Int32(0))
     var fpl = List[Float32]()
     for k in range(len(c.float_names)):  # small-loop(the request's float words, in the door's order)
