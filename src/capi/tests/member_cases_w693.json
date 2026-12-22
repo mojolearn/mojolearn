@@ -34,6 +34,38 @@
                  {"apply": "argmax_rows", "same_as": "$mp", "ref_apply": "argmax_rows"}]},
      {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 0.1, -0.1, 0.2, 4.75, 5.0, 5.25, 5.0, 5.25, 4.75, 5.25, 4.75, 5.0, 5.1, 4.9, 5.2, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 10.1, 9.9, 10.2]}],
       "expect": [{"count": 36, "same_as": "$mp", "ref_apply": "log", "tolerance": 1e-5, "rtol": 1e-4}]}
+   ]},
+  {"name": "w696a_gbr_staged_predict_stage_sums", "column": "identical",
+   "fixture": "audit of lane w693 (lane w696a): the staged capture after its new refusal (a staged capture of fewer stages than trees) still serves staged_predict, one stage per tree, row-major [row][stage] (gbdt/gbdt_host_predict.mojo `_capture_block`: out[(row * n_stages + stage) * dim + d]; gbdt/models/kernel/stage_capture.mojo the plane-major twin). GradientBoostingRegressor(n_estimators 3) on 4 x 1 rows X = 0, 1, 10, 11, y = 0, 0, 1, 1, by hand: init_ the mean 0.5; every tree splits the two groups first, so each leaf holds equal residuals and its value is that residual (squared error: the leaf mean); with learning_rate 0.1 each stage keeps 0.9 of the residual: stage k predicts 0.5 -/+ 0.5 (1 - 0.9^k): 0.45 / 0.55, 0.405 / 0.595, 0.3645 / 0.6355; the last stage is predict's answer",
+   "estimator": "GradientBoostingRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}],
+      "expect": [{"values": [0.3645, 0.3645, 0.6355, 0.6355], "tolerance": 1e-6}]},
+     {"method": "staged_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}],
+      "expect": [{"shape": [4, 3]},
+                 {"col": 0, "values": [0.45, 0.45, 0.55, 0.55], "tolerance": 1e-6},
+                 {"col": 1, "values": [0.405, 0.405, 0.595, 0.595], "tolerance": 1e-6},
+                 {"col": 2, "values": [0.3645, 0.3645, 0.6355, 0.6355], "tolerance": 1e-6},
+                 {"col": 2, "same_as": "$p", "ref_col": 0, "tolerance": 0}]}
+   ]},
+  {"name": "w696a_gbc_multiclass_staged_last_stage_is_predict", "column": "identical",
+   "fixture": "audit of lane w693 (lane w696a): a staged capture of 100 stages of a 100-tree MultiClass fit (GradientBoostingClassifier() with every default, the three clusters of w693_gbc_multiclass_whole_model_links) is served after the new refusal, its row-major [row][stage][class] layout read at the last stage: columns 297-299 of staged_predict_proba are predict_proba's (the same adds in the same order, the same softmax link) and columns 297-299 of staged_decision_function are decision_function's (the raw scores with the pinned zero)",
+   "estimator": "GradientBoostingClassifier", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 0.1, -0.1, 0.2, 4.75, 5.0, 5.25, 5.0, 5.25, 4.75, 5.25, 4.75, 5.0, 5.1, 4.9, 5.2, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 10.1, 9.9, 10.2]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+     {"method": "predict_proba", "as": "$mp", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 0.1, -0.1, 0.2, 4.75, 5.0, 5.25, 5.0, 5.25, 4.75, 5.25, 4.75, 5.0, 5.1, 4.9, 5.2, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 10.1, 9.9, 10.2]}]},
+     {"method": "decision_function", "as": "$md", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 0.1, -0.1, 0.2, 4.75, 5.0, 5.25, 5.0, 5.25, 4.75, 5.25, 4.75, 5.0, 5.1, 4.9, 5.2, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 10.1, 9.9, 10.2]}]},
+     {"method": "staged_predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 0.1, -0.1, 0.2, 4.75, 5.0, 5.25, 5.0, 5.25, 4.75, 5.25, 4.75, 5.0, 5.1, 4.9, 5.2, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 10.1, 9.9, 10.2]}],
+      "expect": [{"shape": [12, 300]},
+                 {"col": 297, "same_as": "$mp", "ref_col": 0, "tolerance": 1e-6},
+                 {"col": 298, "same_as": "$mp", "ref_col": 1, "tolerance": 1e-6},
+                 {"col": 299, "same_as": "$mp", "ref_col": 2, "tolerance": 1e-6}]},
+     {"method": "staged_decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 0.1, -0.1, 0.2, 4.75, 5.0, 5.25, 5.0, 5.25, 4.75, 5.25, 4.75, 5.0, 5.1, 4.9, 5.2, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 10.1, 9.9, 10.2]}],
+      "expect": [{"shape": [12, 300]},
+                 {"col": 297, "same_as": "$md", "ref_col": 0, "tolerance": 1e-6},
+                 {"col": 298, "same_as": "$md", "ref_col": 1, "tolerance": 1e-6},
+                 {"col": 299, "same_as": "$md", "ref_col": 2, "tolerance": 1e-6}]}
    ]}
  ]
 }

@@ -93,10 +93,13 @@ from x_cluster.post_bodies import (
     first_equal_cell,
     optics_relax_cell,
     rand_resp_row,
+    single_walk_cell,
 )
 
 comptime X_CLUSTER_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
+#: Rows per task in one step of the single-linkage walk.
+comptime WALK_CHUNK = 2048
 #: Cells per vector in the host moments.
 comptime MOMENTS_W = 8
 #: Covariance rows per host task.
@@ -1212,6 +1215,40 @@ struct HostOps(ClusterOps):
         mut dist: List[Float32],
     ) raises:
         raise Error("x_cluster: agglo_merge is the GPU column's (the host column runs agglo_tree's loop)")
+
+    def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
+        var pm = self._fp(dm)
+        var blocks = (n + WALK_CHUNK - 1) // WALK_CHUNK
+        var best = List[Float32](length=n, fill=Float32(0))
+        var seen = List[Int32](length=n, fill=Int32(0))
+        var part = List[UInt64](length=blocks, fill=KEY_NONE)
+        var pb = best.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ps = seen.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pk = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        order = List[Int32](capacity=n)
+        step = List[Float32](capacity=n - 1)
+        order.append(Int32(0))
+        var cur = 0
+        for s in range(n - 1):  # driver-loop: over the walk's steps (each reads the last)
+            var row = pm + cur * n
+            var first = s == 0
+
+            def body(b: Int) {imm row, imm pb, imm ps, imm pk, imm cur, imm first, imm n}:
+                var least = KEY_NONE
+                for o in range(b * WALK_CHUNK, min(n, (b + 1) * WALK_CHUNK)):
+                    least = min(least, single_walk_cell(row, pb, ps, cur, first, o))
+                pk[b] = least
+
+            host_cells(body, blocks, 4 * WALK_CHUNK)
+            var least = KEY_NONE
+            for b in range(blocks):  # small-loop(the row chunks' minima)
+                least = min(least, pk[b])
+            cur = Int(UInt32(least & UInt64(0xFFFFFFFF)))
+            order.append(Int32(cur))
+            step.append(pb[cur])
+        _ = len(best)  # read and written through their addresses by every step above
+        _ = len(seen)
+        _ = len(part)
 
     def agglo_connect(
         mut self, edges: Int, n_edges: Int, n: Int, dm: Int, linkage: Int, adj: Int, edge_mode: Int

@@ -329,6 +329,16 @@ struct MultiOutputClassificationObjective[
         """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False)."""
         Self.SetLeafVector(shist, nclasses, out_ptr, scales)
 
+    @always_inline
+    def TargetValue(self, label: Scalar[Self.LabelT], target: Int) -> Float32:
+        """`ObjectiveLike.TargetValue` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
+
+    @always_inline
+    def TargetScale(self, target: Int) -> Float32:
+        """`ObjectiveLike.TargetScale` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
+
 
 # ------------------------------------------------------------------------------------------------------------------
 # THE MULTI-OUTPUT REGRESSION SPLIT RULE (lane trees-multi2, 2026-12-09; audit trees-multioutput D)
@@ -428,6 +438,19 @@ struct MultiOutputRegressionObjective[
         """Output o's fixed-point label scale (the buffer's first `n_outputs` words)."""
         var p = self.targets
         return p[unsafe_offset=o]
+
+    @always_inline
+    def TargetValue(self, label: Scalar[Self.LabelT], target: Int) -> Float32:
+        """`ObjectiveLike.TargetValue` (lane w702): output `target` of original row `label`, the word
+        `IncrementHistogram` adds to plane `target` (the targets row-major behind the `n_outputs` scales)."""
+        var p = self.targets
+        var n_out = Int(self.n_outputs)
+        return p[unsafe_offset=n_out + Int(label) * n_out + target]
+
+    @always_inline
+    def TargetScale(self, target: Int) -> Float32:
+        """`ObjectiveLike.TargetScale` (lane w702): `scale_of`."""
+        return self.scale_of(target)
 
     @always_inline
     def _of(self, o: Int) -> RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B]:

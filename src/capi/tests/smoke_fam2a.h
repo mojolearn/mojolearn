@@ -175,7 +175,11 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
             /* lane w696 (restored): every float output is finite, predict_log_proba's included: scikit-learn's
                np.log of its float64 expit is finite for these decisions, and x_linear/sgd_member.mojo
                `_log_proba_rows` writes the stable log-sigmoid (lane w694 had admitted -inf, the log of a float32
-               probability that underflowed to 0) */
+               probability that underflowed to 0). The requirement is this table's, by what its rows are (lane w696a):
+               FAM2A_CASES holds linear models only, whose probabilities are a sigmoid or softmax of finite decisions,
+               so a -inf is never scikit-learn's answer here. A class whose log-probability IS -inf in scikit-learn
+               (a naive Bayes class with zero counts at alpha 0, a tree leaf with no row of a class) is never added to
+               this loop: its member case states the exact -inf ({"range": ["-inf", 0]} with its values) */
             for (int64_t i = 0; i < n * oc; i++)
                 if (!isfinite(fam2a_elem(dst, dtype, i))) {
                     CHECK(0, "%s.%s output [%lld] is %g", k->est, name, (long long)i, fam2a_elem(dst, dtype, i));

@@ -843,12 +843,20 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             call[].block >= _B_FEATURES and call[].block < _B_SAMPLES)):
         _draws_export(slot, call)  # estimators_samples_ / estimators_features_ (lane w520-s4a)
         return
-    if call[].block == MEMBER_BLOCK_SCALARS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # (lane w520-s4a) a read by name (never a save's walk) carries word 3, the tree count the two draw lists count
+    var walked = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if (not walked and call[].block == MEMBER_BLOCK_SCALARS) or (walked and call[].block == 0):
+        # (lane w520-s4a) a read by name carries word 3, the tree count the two draw lists count. Lane w695b: ONE
+        # scalars list for the read by name (the model file's save) and the SAVE walk's block 0 (a pickle, a copy, a
+        # clone, a set_params carry): [offset_, max_samples_, n_features_in_, n_estimators, the fit's rows], so every
+        # restored state regenerates estimators_samples_ / estimators_features_ as the model file's does (`_import`
+        # reads words 0 .. 2 and 4)
         if not slot[].imported:
             _read_out(slot)
         slot[].draw_words = slot[].forest.scalars.copy()
         slot[].draw_words.append(Float64(slot[].words.n_estimators))
+        # (lane w695b) word 4, the fit's row count (0: a state that holds none): what a model file saves as fit_rows
+        # (xtrees/archive_member_trees.mojo `archive_save_iforest`), so a loaded model regenerates the two draw lists
+        slot[].draw_words.append(Float64(slot[].fit_rows))
         call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, len(slot[].draw_words), MEMBER_F64)
         call[].block = MEMBER_BLOCK_SCALARS
         call[].out_cols = _BLOCKS
@@ -1021,10 +1029,16 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].loop[1] = -1
     if block == MEMBER_BLOCK_SCALARS:
         var count = _words_in(call[].x, MEMBER_F64, "scalars")
-        if count != 3:
-            raise Error("member ABI: the " + _NAME + " scalars block is three float64 words")
+        if count != 3 and count != 5:
+            raise Error("member ABI: the " + _NAME + " scalars block is three float64 words, or the five of its "
+                + "export (the tree count and the fit's rows after them)")
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].forest.scalars = [w[0], w[1], w[2]]
+        if count == 5 and w[4] >= 1.0:
+            # (lane w695b) the fit's row count a model file holds (its fit_rows member): estimators_samples_ and
+            # estimators_features_ are regenerated from the seed over these rows at their read (`_draws_export`), as
+            # the fitted state regenerates them; the reset above left 0 (a state imported without it has neither)
+            slot[].fit_rows = Int(w[4])
     elif block >= _B_OFFSETS and block <= _B_RIGHT and (
             (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
         # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.

@@ -9,9 +9,9 @@
                  continue
              var src = xs
              if u.sels[e] != UNION_SEL_ALL:
-@@ -491,7 +491,7 @@
-             t.dst = part
-             _ = member_call(plans[code].member, MEMBER_OP_TRANSFORM, t)
+@@ -501,7 +501,7 @@
+             if k == 0:
+                 continue  # lane w696b: an entry that kept no column places nothing
              member_handoff_columns(route, part, member_identity_columns(k), out, offset, u.weights[e])
 -            offset += k
 +            offset += k - 1  # SABOTAGE union-offset-overlap (lane w654): device hand-off route

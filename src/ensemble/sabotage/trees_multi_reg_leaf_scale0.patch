@@ -13,8 +13,8 @@ diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
 index 5a0cbb0095..92e6970b47 100644
 --- a/ensemble/host/rf_oracle.mojo
 +++ b/ensemble/host/rf_oracle.mojo
-@@ -2243,7 +2243,7 @@ def _host_multi_reg_leaf(
-     0)."""
+@@ -2488,7 +2488,7 @@ def _host_multi_reg_leaf(
+     words 2 * (node * mo_outputs + o) and the next, Int64.MIN for a label past the 32-bit scale."""
      var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
      for o in range(mo_outputs):  # small-loop(the outputs of one leaf)
 -        var scale = mo_scales[o]

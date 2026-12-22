@@ -28,9 +28,8 @@ module:
     argmin is combined in chunk order, and since every key is distinct the
     minimum is the same whatever the split;
   * sorts the m - 1 tree edges by the packed key (the oracle's
-    `merge_sort_u64_with_index_host`) and builds the dendrogram with a
-    path-compressing union-find (the root a find returns does not depend
-    on compression, so every `children` row is the oracle's).
+    `merge_sort_u64_with_index_host`). The merge tree is built from them by
+    x_cluster/single_order.mojo, both columns' body.
 THE NEGATIVE CONTROL is the oracle's: `-D MOJOLEARN_HOST_SABOTAGE=1` selects
 the MAXIMUM under the same order (Kruskal walking the keys descending builds
 the maximum spanning tree) and emits the edges descending, as the oracle's
@@ -199,32 +198,3 @@ def host_prim_mst(x: List[Float32], m: Int, d: Int, is_sqrt: Bool) -> LinkageHos
     _ = chunk_key^
     _ = chunk_arg^
     return LinkageHostMst(slo^, shi^, sw^)
-
-
-def host_dendrogram_fast(lo: List[Int32], hi: List[Int32], m: Int) -> List[Int32]:
-    """`linkage_oracle.host_dendrogram`'s rows with path compression: a
-    find returns the same root either way, so every row is the oracle's."""
-    var parent = List[Int](length=2 * m - 1 if m > 0 else 1, fill=-1)
-    var next_label = m
-    var children = List[Int32](capacity=(m - 1) * 2 if m > 1 else 0)
-    for i in range(m - 1):
-        var r = List[Int](capacity=2)
-        r.append(Int(lo[i]))
-        r.append(Int(hi[i]))
-        var roots = List[Int](capacity=2)
-        for s in range(2):
-            var n = r[s]
-            while parent[n] != -1:
-                n = parent[n]
-            var c = r[s]
-            while parent[c] != -1:
-                var nxt = parent[c]
-                parent[c] = n
-                c = nxt
-            roots.append(n)
-        children.append(Int32(roots[0]))
-        children.append(Int32(roots[1]))
-        parent[roots[0]] = next_label
-        parent[roots[1]] = next_label
-        next_label += 1
-    return children^

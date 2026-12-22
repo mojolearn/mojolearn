@@ -1063,15 +1063,20 @@ def _arg(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default: Float
 
 
 def _arg_typed(o: _Options, mut tail: _Tail, m: Int, has_default: Bool, default: Float64, who: String,
-               name: String, rank_at: Int, dtype_at: Int, mut raw: List[UInt64]) raises -> RsArg:
+               name: String, rank_at: Int, dtype_at: Int, mut raw: List[UInt64], count_at: Int = -1) raises -> RsArg:
     """`_arg` of a keyword whose row also sends its element type at word `dtype_at` (-1: none, float64): an integer
     array's tail words are its int64 bits (the values read as their float64), and `raw` receives the tail words as
-    given (choice's gather moves them unchanged). The rank's extents follow the elements (module note RANK AND DTYPE)."""
+    given (choice's gather moves them unchanged). The rank's extents follow the elements (module note RANK AND DTYPE).
+    `count_at`: the word of the element count (-1: m + 2, after a number form's value word); (lane w695) choice's p has
+    no number form, so its schema row packs [7] form, [8] count, [9] cols (core/schema/randstream.json `count_tail` 8,
+    the tail's count word `_choice` sums): read at m + 2 = 9 (the cols word, 0 for a vector), p was taken as no
+    elements and every choice with p refused "a and p must have same size" (the first verify run, local-units-r9:
+    identity.random-stream-draws.choice-cdf, .choice-weighted, .choice-p-sum-refused)."""
     var form = Int(o.word(m, 0.0))
     if form == RS_FORM_NUMBER:
         return rs_scalar_arg(o.word(m + 1, 0.0))
     if form == RS_FORM_ARRAY:
-        var cnt = Int(o.word(m + 2, 0.0))
+        var cnt = Int(o.word(count_at if count_at >= 0 else m + 2, 0.0))
         var rank = Int(o.word(rank_at, 0.0))
         var ints = dtype_at >= 0 and _rs_int_dtype(Int(o.word(dtype_at, Float64(RS_DT_F64))))
         var src = _F64P(unsafe_from_address=tail.take(cnt))
@@ -1599,7 +1604,7 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     var p = rs_scalar_arg(0.0)
     var p_words = List[UInt64]()
     if p_given:
-        p = _arg_typed(o, tail, 7, False, 0.0, who, "p", RS_O_CHOICE_RANK_P, RS_O_CHOICE_DTYPE_P, p_words)
+        p = _arg_typed(o, tail, 7, False, 0.0, who, "p", RS_O_CHOICE_RANK_P, RS_O_CHOICE_DTYPE_P, p_words, 8)
     var p_atol = _choice_atol(Int(o.word(RS_O_CHOICE_DTYPE_P, Float64(RS_DT_F64))))
     var replace = o.word(RS_O_CHOICE_REPLACE, 1.0) != 0.0
     var axis = Int(o.word(RS_O_CHOICE_AXIS, 0.0))

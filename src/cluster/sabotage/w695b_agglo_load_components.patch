@@ -1,0 +1,9 @@
+diff --git a/cluster/archive_member_cluster.mojo b/cluster/archive_member_cluster.mojo
+--- a/cluster/archive_member_cluster.mojo
++++ b/cluster/archive_member_cluster.mojo
+@@ -533,4 +533,4 @@ def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
+             load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], 1, merges))
+-        var held: List[Float64] = [Float64(k), Float64(plan.ints[3]), Float64(plan.ints[4])]
++        var held: List[Float64] = [Float64(k), Float64(plan.ints[3]), Float64(plan.ints[4] + 1)]  # SABOTAGE w695b-agglo-load-components (lane w695b): the loaded model's n_connected_components_ is one more than the saved fit's
+         load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
+         load.fitted_shape(nf, 1, 0)

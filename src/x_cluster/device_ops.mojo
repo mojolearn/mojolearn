@@ -110,6 +110,7 @@ from mixture.checks.mstep import (
 )
 from mixture.nk_order import GMM_NK_CHUNK, gmm_nk_levels_floats
 from x_cluster.ops import ClusterOps
+from x_cluster.post_bodies import single_walk_cell  # lane w702a: one step of the single-linkage walk, both columns
 from x_cluster.optics_xi_device import optics_xi_device
 # x_cluster/meanshift_fast.mojo and x_cluster/minibatch_fast.mojo are fast-only: only their gates are read here;
 # `meanshift_fast_grid` and `minibatch_fast_steps` are imported inside the gates' branches (DeviceOps.meanshift,
@@ -1431,6 +1432,38 @@ def _agg_rescan_kernel(dm: FPtr, live: IPtr, nn: IPtr, md: FPtr, n: Int32, st: I
                 nn[i] = Int32(j)
                 md[i] = dm[i * N + j]
         e += Int(grid_dim.x)
+
+
+def _single_walk_kernel(
+    dm: FPtr, best: FPtr, seen: IPtr, visited: IPtr, reached: FPtr, part: MutPointer[UInt64, MutAnyOrigin], n: Int32,
+    nb: Int32, step: Int32,
+):
+    """Step `step` of the single-linkage walk (`single_walk_cell`; x_cluster/single_order.mojo): the row to visit from
+    the last step's block minima (row 0 at step 0), then every unvisited row's distance and this step's minima. The
+    minima of two steps lie in two halves of `part` (2 nb keys), so no block reads a half another one writes; thread 0
+    of block 0 records the row and its distance, which no thread changes in its own step (n words each, reached[n - 1]
+    unused). The key orders by distance, then row: the reduction's shape cannot move the pick."""
+    var red = stack_allocation[AGG_TPB, UInt64, address_space = AddressSpace.SHARED]()
+    var N = Int(n)
+    var NB = Int(nb)
+    var s = Int(step)
+    var tid = Int(thread_idx.x)
+    var b = Int(block_idx.x)
+    var cur = 0
+    if s > 0:
+        cur = Int(UInt32(_agg_pick_kern(part + (s & 1) * NB, NB) & UInt64(0xFFFFFFFF)))
+    if b == 0 and tid == 0:
+        visited[s] = Int32(cur)
+        if s > 0:
+            reached[s - 1] = best[cur]
+    var row = dm + cur * N
+    var mine = AGG_NONE
+    var base = b * AGG_PER
+    for o in range(base + tid, min(base + AGG_PER, N), AGG_TPB):
+        mine = min(mine, single_walk_cell(row, best, seen, cur, s == 0, o))
+    var r = _agg_block_min(red, mine)
+    if tid == 0:
+        part[((s + 1) & 1) * NB + b] = r
 
 
 
@@ -2814,6 +2847,39 @@ struct DeviceOps(ClusterOps):
             raise Error("AgglomerativeClustering: no connected pair is left to merge")
         children.resize(2 * n_merges, Int32(0))
         dist.resize(n_merges, Float32(0))
+
+    def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
+        self._ph0()
+        var ctx = self.ctx.copy()
+        var nb = (n + AGG_PER - 1) // AGG_PER
+        var best = ctx.enqueue_create_buffer[DType.float32](n)
+        var seen = ctx.enqueue_create_buffer[DType.int32](n)
+        var visited = ctx.enqueue_create_buffer[DType.int32](n)
+        var reached = ctx.enqueue_create_buffer[DType.float32](n)
+        var part = ctx.enqueue_create_buffer[DType.uint64](2 * nb)
+        var p_best = best.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var p_seen = seen.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var p_visited = visited.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var p_reached = reached.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var p_part = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var p_dm = self._fp(dm)
+        for s in range(n):  # driver-loop: over the walk's steps (one launch each, no host step between two)
+            ctx.enqueue_function[_single_walk_kernel](
+                p_dm, p_best, p_seen, p_visited, p_reached, p_part, Int32(n), Int32(nb), Int32(s),
+                grid_dim=nb, block_dim=AGG_TPB,
+            )
+        order = List[Int32](length=n, fill=Int32(0))
+        step = List[Float32](length=n, fill=Float32(0))
+        ctx.enqueue_copy(dst_ptr=order.unsafe_ptr(), src_buf=visited)
+        ctx.enqueue_copy(dst_ptr=step.unsafe_ptr(), src_buf=reached)
+        self._sync()
+        step.resize(n - 1, Float32(0))
+        _ = best^
+        _ = seen^
+        _ = visited^
+        _ = reached^
+        _ = part^
+        self._ph1("single_walk")
 
     def alloc(mut self, n: Int) raises -> Int:
         self._ph0()

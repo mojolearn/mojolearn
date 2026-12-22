@@ -1101,6 +1101,11 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
                     + "arguments before using inverse_transform.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
+    if call[].x.cols == 0 and prep_rows(call) > 0:  # (check_array counts the samples first; RFE's branch has this test)
+        # lane w696b: an X of no column (what a selector that kept none transforms to) is refused by scikit-learn's
+        # check_array before its width is compared (feature_selection/_base.py inverse_transform); it answered zeros
+        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(prep_rows(call)) + ", 0)) while a "
+                    + "minimum of 1 is required.")
     _dense(call[].dst, "the output buffer", estimator)
     var n = prep_rows(call)
     var d = slot[].features
@@ -1134,13 +1139,10 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
     var held = PrepXHeld()
     # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column of zeros
     _stage(program, _OP_FILL, n, nan_at, n, 0, stat_at, z, kz_at, 1)
-    if k > 0:
-        _stage(program, _OP_HCAT, n * width, 0, k, z, 1, x1)
-        inputs.append(prep_x_record(call, 0, n * k, held, False, _gathers(call[].route.flags)))
-        _stage(program, OP_GATHER_COLS, n * d, x1, n, width, ko, d, out)
-    else:
-        # no column was kept: every output word is the zero column's
-        _stage(program, OP_GATHER_COLS, n * d, z, n, 1, ko, d, out)
+    # (k >= 1 here: an X of no column is refused above)
+    _stage(program, _OP_HCAT, n * width, 0, k, z, 1, x1)
+    inputs.append(prep_x_record(call, 0, n * k, held, False, _gathers(call[].route.flags)))
+    _stage(program, OP_GATHER_COLS, n * d, x1, n, width, ko, d, out)
     inputs.append(XprepRunInput(nan_at, 1, Int(nan_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     inputs.append(XprepRunInput(stat_at, 1, Int(zero_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
     inputs.append(XprepRunInput(kz_at, 1, Int(zero_word.unsafe_ptr()), -1, False, 0, False, 0, 0, 0))
@@ -1284,7 +1286,8 @@ def _outputs(call: _Call) raises:
             var k = Int(source[2])
             var every = source[5] != 0.0
             if every or (0 <= k and k <= call[].x.cols):
-                call[].out_cols = call[].x.cols if every else k
+                # (lane w696c: k=0 is a size, ZERO COLUMNS; fit_transform's sizing before the fit said 0, "not sized")
+                call[].out_cols = call[].x.cols if every else (k if k > 0 else MEMBER_COLS_ZERO_WIDTH)
                 return
         # lane w696: "known after its fit" is the phrase core/member_present_entry.mojo `_WIDTH_AFTER_FIT` reads to size
         # fit_transform after the fit ("chosen by its fit" refused SelectPercentile / GenericUnivariateSelect's)

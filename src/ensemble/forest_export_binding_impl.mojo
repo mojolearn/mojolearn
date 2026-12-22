@@ -92,7 +92,9 @@ def forest_export_gains_address(dst: List[Int]) raises -> Int:
 
 def forest_export_moments_address(dst: List[Int]) raises -> Int:
     """XF_EXPORT_INTO's optional eighth destination (lane w520-s4a, tree_): FOREST_NODE_MOMENTS float64 words a node
-    (`forest_export_node_moments`), written in the node loop that writes colid; 0 when the caller gave none."""
+    (`forest_export_node_moments`), written in the node loop that writes colid; 0 when the caller gave none. (lane
+    w702) A regressor fitted on t >= 2 targets writes `forest_moment_words(t)` words a node there
+    (`forest_export_target_moments`): the caller sizes the array by the export's outputs."""
     if len(dst) < 8 or dst[7] == 0:
         return 0
     if dst[7] < 0 or dst[7] % 8 != 0:
@@ -120,8 +122,44 @@ def forest_export_node_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units
         return
     p[1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
     if has_moments:
-        var s = Float64(label_scale)
-        p[2] = Float64(q) / s
-        var nan_word = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-        var zw = identical_mul64(Float64(z), Float64(weight_scale)) if z_per_unit else Float64(z)  # ET: z per unit
-        p[3] = zw / identical_mul64(s, s) if z != Int64.MIN else nan_word
+        _moment_pair_into(p + 2, q, z, label_scale, weight_scale, z_per_unit)
+
+
+@always_inline
+def _moment_pair_into(p: MutPointer[Float64, MutUntrackedOrigin], q: Int64, z: Int64, label_scale: Float32,
+                      weight_scale: Float32, z_per_unit: Bool):
+    """A leaf's fixed-point label sum q and second moment z as [q / s, z / s^2] at `p` (NaN for a marked second
+    moment; every product pinned): one body for a one-target leaf (`forest_export_node_moments`, whose statements
+    these were) and each target of a multi-output one (`forest_export_target_moments`)."""
+    var s = Float64(label_scale)
+    p[0] = Float64(q) / s
+    var nan_word = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+    var zw = identical_mul64(Float64(z), Float64(weight_scale)) if z_per_unit else Float64(z)  # ET: z per unit
+    p[1] = zw / identical_mul64(s, s) if z != Int64.MIN else nan_word
+
+
+@always_inline
+def forest_moment_words(targets: Int) -> Int:
+    """(lane w702) The moment words a node of a fit on `targets` regression targets: [rows, W], then [sum w y,
+    sum w y^2] a target; FOREST_NODE_MOMENTS for one target and for every classifier."""
+    return FOREST_NODE_MOMENTS + 2 * (targets - 1)
+
+
+def forest_export_target_moments(dst: Int, node: Int, rows: Int, leaf: Bool, units: Int, weight_scale: Float32,
+                                 words: Int, scales: Int, targets: Int, z_per_unit: Bool):
+    """(lane w702) `forest_export_node_moments` for a MULTI-OUTPUT regressor's node: `forest_moment_words(targets)`
+    float64 words at `dst`: its rows, a leaf's weight, then each target's [label sum, second moment] dequantized at the
+    target's own scale. `words` is the address of the node's 2 x targets int64 leaf words, `scales` of the targets'
+    float32 label scales. An internal node's words after its rows 0. Never called for a fit on one target."""
+    var width = forest_moment_words(targets)
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst) + node * width
+    p[0] = Float64(rows)
+    if not leaf:
+        for k in range(1, width):  # small-loop(the node's words)
+            p[k] = 0.0
+        return
+    p[1] = Float64(units) / Float64(weight_scale) if units >= 0 and weight_scale > Float32(0) else Float64(rows)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+    var s = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scales)
+    for o in range(targets):  # small-loop(the targets)
+        _moment_pair_into(p + 2 + 2 * o, w[2 * o], w[2 * o + 1], s[o], weight_scale, z_per_unit)

@@ -2635,11 +2635,15 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # through the composed accuracy too, where scikit-learn's `_check_targets` typing runs (multiclass-multioutput
     # refused in its words, as DecisionTreeClassifier's and the k-NN classifiers' score); one length test more, only
     # for such a state's SCORE without sample_weight
-    if operation == MEMBER_OP_SCORE and record.score != SCHEMA_SCORE_MEMBER and (
+    # lane w696b: a QUERY of op SCORE (EllipticEnvelope.error_norm: a method of its own) is the member's, never the
+    # composition of the estimator's `score` (it was refused "EllipticEnvelope.score() missing 1 required positional
+    # argument: 'y'"). One integer compare more, only for a SCORE
+    var scores = operation == MEMBER_OP_SCORE and query < 0
+    if scores and record.score != SCHEMA_SCORE_MEMBER and (
             record.score != SCHEMA_SCORE_MEMBER_OR_ACCURACY or call.weights.rows > 0 or len(record.labels) > 1):
         _score_composed(plan, record, call, options)
         return
-    if (operation == MEMBER_OP_SCORE and record.score == SCHEMA_SCORE_MEMBER and call.y.cols > 1
+    if (scores and record.score == SCHEMA_SCORE_MEMBER and call.y.cols > 1
             and (record.mask & MEMBER_CAN_CLASSIFIER) == 0):
         # a REGRESSOR whose member scores one target (MLPRegressor, the recurrent regressors: "the member scores one
         # output column; the caller predicts and runs its own multi-output R^2") given a multi-output y: the core's
@@ -2651,7 +2655,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     var y_held = List[Float32]()
     var codes = List[Int32]()
     var mask = record.mask
-    var labels = (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE) and _labelled(record)
+    # (lane w696c: `scores`, not the operation: a query of op SCORE takes no y as the fit's labels either)
+    var labels = (operation == MEMBER_OP_PREDICT or scores) and _labelled(record)
     # a label transformer (kind 18's C form; the member's MEMBER_LABEL_TRANSFORMER, never record.y_labels, which
     # SelectKBest's f_classif fit also sets): TRANSFORM's labels looked up, INVERSE_TRANSFORM's codes decoded
     # (audit-p3-m-prep SN3); two compares for every other state

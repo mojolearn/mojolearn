@@ -61,6 +61,27 @@ def optics_relax_cell(
         pred[o] = Int32(point)
 
 
+# ---------------------------------------------------------------- single linkage's walk
+@always_inline
+def single_walk_cell(row: FPtr, best: FPtr, seen: IPtr, cur: Int, first: Bool, o: Int) -> UInt64:
+    """Row `o` in one step of Prim's walk (x_cluster/single_order.mojo; lane w702a), `cur` the row just visited and
+    `row` its distances: an unvisited row's distance `best[o]` to the rows visited takes row[o] when that is strictly
+    lower (scikit-learn's `mst_linkage_core`), and its key (`order_key`: the distance, then the row) is answered, whose
+    minimum over the rows is the next one; KEY_NONE for a row visited. `first`: the walk's first step, which sets
+    `best` and `seen`. Each row's words are its own, so the rows run in any order."""
+    if o == cur:
+        seen[o] = Int32(1)
+        return KEY_NONE
+    if first:
+        seen[o] = Int32(0)
+        best[o] = row[o]
+    elif seen[o] != Int32(0):
+        return KEY_NONE
+    elif row[o] < best[o]:
+        best[o] = row[o]
+    return order_key(best[o], o)
+
+
 # ---------------------------------------------------------------- MeanShift
 @always_inline
 def rows_equal(a: FPtr, i: Int, j: Int, d: Int) -> Bool:

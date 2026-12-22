@@ -49,6 +49,7 @@ from x_cluster.bodies import (
     lance_williams, link_squared, agglo_distance_ok, agglo_distance_square, AGGLO_DISTANCE_TEXT, AGGLO_SQUARE_TEXT,
 )
 from x_cluster.ops import ClusterOps
+from x_cluster.single_order import single_linkage_from_walk
 
 
 def _components(adj: List[Bool], n: Int, mut comp: List[Int]) -> Int:
@@ -197,11 +198,43 @@ comptime XC_PHASES_ON = is_defined["MOJOLEARN_XC_PHASES"]()
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_WARD_ROUNDS: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 
 
+def _dissimilarities[O: ClusterOps](
+    mut ops: O, xs: Int, n: Int, d: Int, metric: Int, p: Float32, squared: Bool, ds: Int,
+) raises:
+    """The n x n dissimilarities of the rows in float slot `xs` into slot `ds` (`agglo_tree`'s metrics -2 .. 4;
+    `squared`: the linkage merges on squared ones). Moved unchanged out of `agglo_tree`'s two columns (lane w702), the
+    one body of those and of the single-linkage walk."""
+    if metric >= 0:
+        ops.pdist(xs, n, xs, n, d, metric, p, ds)
+    else:
+        ops.sqdist(xs, n, xs, n, d, ds)
+        if metric == -1 and not squared:
+            ops.sqrt(ds, n * n)
+
+
+def _single_walk_tree[O: ClusterOps](
+    mut ops: O, x: List[Float32], x_slot: Int, n: Int, d: Int, metric: Int, p: Float32, mut children: List[Int32],
+    mut dist: List[Float32],
+) raises:
+    """(lane w702a) The full single-linkage tree of the rows of X as scikit-learn builds it (x_cluster/
+    single_order.mojo): Prim's walk over the n x n distances on the column (`ClusterOps.single_walk`, n steps of one
+    pass over the n rows each), then the tree from the walk. No merge loop runs: a step reads one row of the
+    distances, where a step of the loop reads two, writes a row and a column and rescans rows; the distances are formed
+    once and only read."""
+    var xs = x_slot if x_slot >= 0 else ops.put(x)
+    var ds = ops.alloc(n * n)
+    _dissimilarities(ops, xs, n, d, metric, p, False, ds)
+    var order = List[Int32]()
+    var step = List[Float32]()
+    ops.single_walk(ds, n, order, step)
+    single_linkage_from_walk(order, step, n, children, dist)
+
+
 def agglo_tree[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, linkage: Int, metric: Int, p: Float32,
     edges: List[Float32], n_edges: Int, n_merges: Int,
     mut children: List[Int32], mut dist: List[Float32], mut n_components: Int,
-    edge_mode: Int = 0, x_slot: Int = -1,
+    edge_mode: Int = 0, x_slot: Int = -1, single_walk: Bool = False,
 ) raises:
     """metric -1: euclidean (squared for ward, centroid and median, rooted
     otherwise, through the squared distance); -2 squared euclidean (lane
@@ -221,11 +254,20 @@ def agglo_tree[O: ClusterOps](
     higher id) pairs, `dist` the merge values. `x_slot` >= 0 (lane
     vdf-scope-cluster8): X is that float slot of `ops` already (a model-selection
     fold taken on the device); `x` is not read, and the host-word routes (the
-    fast ward rounds, the precomputed check of the host column) refuse it."""
+    fast ward rounds, the precomputed check of the host column) refuse it.
+    `single_walk` (lane w702a; AgglomerativeClustering's single linkage over the rows of X, a full tree without
+    connectivity): scikit-learn's own walk (`_single_walk_tree`) in place of the merge loop, each merge's children in
+    its order; every other caller runs the statements it ran."""
+    if single_walk and (linkage != LINK_SINGLE or metric >= 5 or n_edges >= 0 or n_merges != n - 1):
+        raise Error("AgglomerativeClustering: single_walk is a full single linkage tree's over the rows of X")
     if n < 2:
         raise Error("AgglomerativeClustering: at least two samples are needed")
     if n_merges < 0 or n_merges > n - 1:
         raise Error("AgglomerativeClustering: n_merges must be in [0, n - 1]")
+    if single_walk:
+        n_components = 1
+        _single_walk_tree(ops, x, x_slot, n, d, metric, p, children, dist)
+        return
     var inf = Float32.MAX * Float32(2)
     # read once per fit: ward, centroid and median merge on squared dissimilarities
     var squared = link_squared(linkage)
@@ -245,12 +287,8 @@ def agglo_tree[O: ClusterOps](
         var ds_dev = ops.alloc(n * n)
         if metric == 5 or metric == 6:
             ops.agglo_mirror(xs0, n, ds_dev, metric == 6, squared)
-        elif metric >= 0:
-            ops.pdist(xs0, n, xs0, n, d, metric, p, ds_dev)
         else:
-            ops.sqdist(xs0, n, xs0, n, d, ds_dev)
-            if metric == -1 and not squared:
-                ops.sqrt(ds_dev, n * n)
+            _dissimilarities(ops, xs0, n, d, metric, p, squared, ds_dev)
         var adj_dev = -1
         n_components = 1
         if n_edges >= 0:
@@ -288,12 +326,7 @@ def agglo_tree[O: ClusterOps](
     else:
         var xs = x_slot if x_slot >= 0 else ops.put(x)
         var ds = ops.zeros(n * n)
-        if metric >= 0:
-            ops.pdist(xs, n, xs, n, d, metric, p, ds)
-        else:
-            ops.sqdist(xs, n, xs, n, d, ds)
-            if metric == -1 and not squared:
-                ops.sqrt(ds, n * n)
+        _dissimilarities(ops, xs, n, d, metric, p, squared, ds)
         dm = ops.get(ds, n * n)
 
     # -------------------------------------------------- the connectivity

@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11830,7 +11830,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
+         _drop_states(slot)
+         if unit:
+             _expand(slot, count)
+-        elif _rfe_kind(slot[].kind):
++        elif _rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_RFE:
++            # SABOTAGE w696b-selector-import-plans-kept: a restored selector keeps the plans it was admitted with (every column)
+             # lane w696b: AN RFE KIND'S FITTED PLANS ARE ITS FINAL ESTIMATOR'S ALONE, as its fits keep them (`_rfe_keep`;
+             # `_fit_sequential`'s none), not the plans it was admitted with: a RFECV / SequentialFeatureSelector made by name
+             # is admitted with its cross-validation carrier beside its estimator (two plans), so the completing import

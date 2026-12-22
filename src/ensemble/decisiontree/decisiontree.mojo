@@ -472,6 +472,11 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     #: the fit's fixed-point scales (BinScales) the words above and `leaf_units` are in; 0 with no moments
     var label_scale: Float32
     var weight_scale: Float32
+    #: (lane w702) a MULTI-OUTPUT regression fit only, else empty: each target's fixed-point label scale. `leaf_moments`
+    #: then holds 2 x targets words a node, each target's [q, z] at its own scale in target order (`builder.mojo`
+    #: `leaf_target_moments_kernel`'s words), dequantized by the export's `forest_export_target_moments`. One word a
+    #: target a tree, set after the fit (ensemble/mojolearn_rf_multi_run.mojo)
+    var target_scales: List[Float32]
 
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, train_time: Float64,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
@@ -488,6 +493,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.leaf_moments = List[Int64]()
         self.label_scale = Float32(0)
         self.weight_scale = Float32(0)
+        self.target_scales = List[Float32]()
 
 
 def get_tree_summary_text[

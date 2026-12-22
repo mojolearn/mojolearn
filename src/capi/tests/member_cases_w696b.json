@@ -1,0 +1,58 @@
+{
+ "source": "lane w696b (2026-12-23): the member failures of the C estimator smoke (local units r10) judged by scikit-learn 1.9.1's rules worked by hand, no reference run: a selector's inverse_transform at its defaults on a fixture whose best column is unique (feature_selection/_univariate_selection.py SelectPercentile._get_support_mask; the generic default case's fixture ties every column, so its selector keeps none), a selector that keeps no column (feature_selection/_base.py SelectorMixin._transform: rows x 0) saved and loaded, and the model files of the Prep family and of the meta-estimators the format table did not name (mojolearn-meta-1).",
+ "cases": [
+  {"name": "w696b_select_percentile_default_inverse",
+   "fixture": "SelectPercentile() (f_classif, percentile 10) on identity.fs-select-percentile's six rows: F-values [2400, 1.5, 0, 0.375]; numpy's 90th percentile of them is 1.5 + 0.7 x 2398.5 = 1680.45, so column 0 alone is above it: transform is column 0, inverse_transform puts it back in place with zeros in the three removed columns (copies: tolerance 0)",
+   "estimator": "SelectPercentile", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "transform", "as": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}],
+      "expect": [{"shape": [6, 1]}, {"values": [0.0, 0.25, 0.5, 10.0, 10.25, 10.5], "tolerance": 0}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$t"}],
+      "expect": [{"shape": [6, 4]}, {"values": [0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.25, 0.0, 0.0, 0.0, 10.5, 0.0, 0.0, 0.0], "tolerance": 0}]}
+   ]},
+  {"name": "w696b_generic_univariate_default_inverse",
+   "fixture": "GenericUnivariateSelect() (f_classif, mode 'percentile', param 1e-05) on the same rows: the 99.99999th percentile of [2400, 1.5, 0, 0.375] lies below the largest F-value and above the next, so column 0 alone is kept; its transform and inverse_transform are SelectPercentile's above",
+   "estimator": "GenericUnivariateSelect", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "transform", "as": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}],
+      "expect": [{"shape": [6, 1]}, {"values": [0.0, 0.25, 0.5, 10.0, 10.25, 10.5], "tolerance": 0}]},
+     {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$t"}],
+      "expect": [{"shape": [6, 4]}, {"values": [0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.25, 0.0, 0.0, 0.0, 10.5, 0.0, 0.0, 0.0], "tolerance": 0}]}
+   ]},
+  {"name": "w696b_select_from_model_keeps_none_save",
+   "fixture": "SelectFromModel(DecisionTreeRegressor(max_depth=1), threshold=2.0) on w550_a2's eight rows: feature_importances_ [1, 0, 0], none at or above 2, so no column is kept: transform answers no element (scikit-learn's (8, 0)), and the model file round trip keeps the empty selection",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$tree"},
+     {"make": {"estimator": "SelectFromModel", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "threshold", "kind": "float", "value": 2.0}]}, "as": "$s"},
+     {"method": "fit", "on": "$s", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"method": "transform", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}], "expect": [{"count": 0}]},
+     {"save": true, "on": "$s", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "SelectFromModel", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}], "expect": [{"count": 0}]},
+     {"attribute": "threshold_", "on": "$l", "expect": [{"values": [2.0], "tolerance": 0}]}
+   ]},
+  {"name": "w696b_robust_scaler_save",
+   "fixture": "RobustScaler() on identity.judged.robust-scaler's five rows (medians 3 and 30, interquartile ranges 2 and 20): the transform worked there; saved in the walk format every Prep class now has and loaded, the same words",
+   "estimator": "RobustScaler", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [1.0, 10.0, 2.0, 30.0, 3.0, 20.0, 4.0, 50.0, 5.0, 40.0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "RobustScaler", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [1.0, 10.0, 2.0, 30.0, 3.0, 20.0, 4.0, 50.0, 5.0, 40.0]}],
+      "expect": [{"values": [-1.0, -1.0, -0.5, 0.0, 0.0, -0.5, 0.5, 1.0, 1.0, 0.5], "tolerance": 0}]}
+   ]},
+  {"name": "w696b_one_vs_one_partial_fit_classes_and_save",
+   "fixture": "OneVsOneClassifier(GaussianNB()).partial_fit(X, y, classes=[0, 1]) on six rows in two far groups: classes= is the call's keyword, and each row is nearest its own group's mean (variances equal), so predict is y; the model file (mojolearn-meta-1) loads and predicts the same labels",
+   "calls": [
+     {"make": {"estimator": "GaussianNB", "construct": []}, "as": "$nb"},
+     {"make": {"estimator": "OneVsOneClassifier", "construct": [{"param": "estimator", "ref": "$nb"}]}, "as": "$o"},
+     {"method": "partial_fit", "on": "$o", "classes": -1, "values": [{"key": "classes", "kind": "integers", "integers": [0, 1]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 10.0, 11.0, 12.0]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 0, 0, 1, 1, 1]}]},
+     {"method": "predict", "on": "$o", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 10.0, 11.0, 12.0]}], "expect": [{"values": [0, 0, 0, 1, 1, 1]}]},
+     {"save": true, "on": "$o", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "OneVsOneClassifier", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 10.0, 11.0, 12.0]}], "expect": [{"values": [0, 0, 0, 1, 1, 1]}]}
+   ]}
+ ]
+}

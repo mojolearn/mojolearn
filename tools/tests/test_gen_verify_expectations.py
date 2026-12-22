@@ -102,6 +102,15 @@ def test_a_named_oracle_judges_that_result_field_whole():
     assert schema.lane_expect_oracles({"name": "", "values": [1], "atol": 0}) is None
     assert schema.lane_expect_oracles({"name": "@present", "values": [1], "atol": 0}) is None
     assert schema.lane_expect_oracles({"name": 3, "values": [1], "atol": 0}) is None
+    # lane w695b: a named oracle of a TEXT field states its exact text in place of values (HFConfig.get's JSON text)
+    assert schema.lane_expect_oracles({"name": "value", "text": "8"}) == [{"name": "value", "text": "8"}]
+    assert schema.lane_expect_oracles({"text": "8"}) is None
+    assert schema.lane_expect_oracles({"name": "value", "text": "8", "values": [56]}) is None
+    assert schema.lane_expect_oracles({"name": "value", "text": 8}) is None
+    lines = T.oracle_lines([], 0.0, "value", "8")
+    assert lines[:3] == ['    lane.expect_names.append(String("value"))',
+                         "    lane.expect_forms.append(%d)" % T.EXPECT_TEXT, "    lane.expect_counts.append(0)"]
+    assert '    lane.expect_texts.append(String("8"))' in lines
 
 
 def test_a_function_verify_test_carries_its_expect_list():

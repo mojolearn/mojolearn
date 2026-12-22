@@ -1,0 +1,13 @@
+diff --git a/x_cluster/meanshift.mojo b/x_cluster/meanshift.mojo
+--- a/x_cluster/meanshift.mojo
++++ b/x_cluster/meanshift.mojo
+@@ -74,7 +74,8 @@ def meanshift_fit[O: ClusterOps](
+     # `bandwidth` is constrained above 0; the estimate of fewer than 7 rows, or of rows with enough duplicates, is 0 and
+     # NearestNeighbors(radius=0) finds each row and its duplicates): every distinct row is a center. It was refused in
+     # the given bandwidth's words. A NaN estimate still is
+-    if not (bw >= Float32(0)):
++    # SABOTAGE w696c-mean-shift-zero-refused: an estimated bandwidth of 0 is refused (every column)
++    if not (bw > Float32(0)):
+         raise Error("bandwidth needs to be greater than zero or None, got " + String(bw))
+     # within radius 0 the mean of the rows is the seed itself: one pass (it counts the copies), and the seeds stay the
+     # centers (`kept_seeds`), never the float32 mean of the copies, which may round off them and leave every row outside

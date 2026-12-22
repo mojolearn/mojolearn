@@ -51,6 +51,13 @@
    "construct": {"n_iter": 2, "cv": 2, "random_state": 0}, "grid": [{"key": "alpha", "values": [2.0, 1000.0]}], "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 2.0, 10.0, 12.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 4.0, 8.0, 16.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 2.0, 10.0, 12.0]}]}]},
+  {"lane": "identity.judged.search-log-proba", "old_case": "lane w695b: a search's predict_log_proba is its best estimator's own (scikit-learn's BaseSearchCV.predict_log_proba calls best_estimator_.predict_log_proba)", "profile": "identity",
+   "note": "RandomizedSearchCV(GaussianNB(), {'var_smoothing': [1e-9, 1e-8]}, n_iter=2, cv=2, random_state=0) (scoring None: accuracy; refit True) fitted on X = [-1, 1, 99, 101] (4 x 1), y = [0, 0, 1, 1], then predict_log_proba of X_new = [0] (1 x 1). Both candidates classify every held-out row of both stratified folds (each fold trains on one row a class, 100 apart), so they tie at accuracy 1 and the refit is one of the two; no draw can matter beyond which. Worked by hand (scikit-learn GaussianNB: theta_ = (0, 100), var_ = 1 + epsilon_ for both classes with epsilon_ = var_smoothing x Var(X) = var_smoothing x 2501, priors 1/2): the joint log likelihoods at x = 0 differ by 0.5 x 100^2 / var_ = 5000 / (1 + 2.501e-6) = 4999.9875 (var_smoothing 1e-9) or 5000 / (1 + 2.501e-5) = 4999.8750 (1e-8); predict_log_proba = jll - logsumexp(jll) = [-log(1 + exp(-4999.9)), -4999.9 + the same] = [0, -4999.9875] or [0, -4999.8750]. Stated [0, -4999.93] with tolerance 0.1, which holds either refit. The log of predict_proba is -inf there in float32 and in float64 (exp(-4999.9) is 0), which is what a search answered before it asked the estimator's own method (ensemble/meta_pipeline_run.mojo meta_log_proba_own; the candidates' plans take the method's words in ensemble/meta_admit.mojo meta_admit_plan). Fault arm w695b-log-proba-not-forwarded: [0, -inf], WRONG on both columns.",
+   "expect": {"values": [0.0, -4999.93], "atol": 0.1},
+   "estimator": "RandomizedSearchCV", "make": [{"estimator": "GaussianNB"}], "refs": {"estimator": 0},
+   "construct": {"n_iter": 2, "cv": 2, "random_state": 0}, "grid": [{"key": "var_smoothing", "values": [1e-9, 1e-8]}], "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, 1.0, 99.0, 101.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"method": "predict_log_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]}]},
   {"lane": "identity.judged.parameter-sampler", "old_case": "lane w692: ParameterSampler's len, n_iter clamped to the grid's six combinations", "profile": "identity",
    "note": "ParameterSampler({'alpha': [1.0, 2.0, 3.0], 'max_iter': [10, 20]}, n_iter=10, random_state=0).__len__(). Worked by hand (model_selection/split_member.mojo `_grid_len`, scikit-learn's ParameterSampler.__len__ for lists: min(n_iter, len(grid))): one dict of 3 x 2 = 6 combinations (the layout's shape count), min(10, 6) = 6, an exact int64 of rank 0, tolerance 0. Draw-free: the length reads no stream. Fault arm w692-sampler-len-max (`_grid_len` takes max(n_iter, total) for the sampler, host code on every column): 10, WRONG.",
    "expect": {"values": [6], "atol": 0},
@@ -137,6 +144,16 @@
    "expect": {"values": [0, 1, 2], "atol": 0},
    "estimator": "OneVsOneClassifier", "make": [{"estimator": "GaussianNB"}], "refs": {"estimator": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 10.0, 11.0, 20.0, 21.0]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 0, 1, 1, 2, 2]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.5, 11.0, 20.5]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.5, 11.0, 20.5]}]}]},
+  {"lane": "identity.judged.partial-dependence-one-column", "old_case": "lane w696b: partial_dependence with features one int, as scikit-learn takes it", "profile": "identity",
+   "note": "partial_dependence(LinearRegression fitted on y = x0 + x1, X, features=0) at its defaults. Fault arm w696b-lone-int-exact-dropped (core/member_schema.mojo: an int lent by address loses its exact word, as before lane w696b): the call is refused 'features are column numbers (an int or a list of ints)', REFUSED on both columns.",
+   "function": "inspection.partial_dependence",
+   "verify": {"makes": [{"estimator": "LinearRegression", "construct": {}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}]}],
+              "values": [{"key": "estimator", "ref": "make:0"}, {"key": "features", "kind": "int", "integer": 0}],
+              "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}],
+              "digest": "result"},
+   "expect": [{"name": "grid_values.0", "values": [0.0, 1.0, 5.0, 6.0], "tolerance": 0, "dtype": "F64"},
+              {"name": "average", "values": [3.0, 4.0, 8.0, 9.0], "tolerance": 1e-4, "dtype": "F64", "shape": [1, 4]}],
+   "expect_source": "worked by hand: column 0 holds the four values 0, 1, 5, 6 (fewer than grid_resolution 100, so scikit-learn's _grid_from_X takes them as the grid); y = x0 + x1 is fitted exactly (coefficients 1, 1, intercept 0), so with column 0 set to g the mean prediction is g + mean(x1) = g + 24 / 8 = g + 3; average is (n_outputs 1, 4 grid points)"}
  ]
 }

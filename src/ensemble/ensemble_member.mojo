@@ -283,6 +283,7 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
@@ -422,6 +423,7 @@ from ensemble.meta_pipeline_run import (
     PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
     pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
+    meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
@@ -1430,7 +1432,15 @@ def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) rai
         if at < 0:
             raise Error("member ABI: a renewed nested search's stale clone is not owned by its carrier")
         entry[].owned[at] = fresh
-        entry[].plans[u] = plan.copy()
+        # lane w695b: the renewed plan is the same nested class as the stale one (a search admitted again for this
+        # fit), so it keeps the stale plan's own predict_log_proba words (set where the carrier was admitted,
+        # ensemble/meta_admit.mojo `meta_admit_plan`); a freshly minted search plan holds none. Three integer copies
+        # per renewal, once per carrier fit
+        var renewed = plan.copy()
+        renewed.log_proba_op = entry[].plans[u].log_proba_op
+        renewed.log_proba_query = entry[].plans[u].log_proba_query
+        renewed.log_proba_dtype = entry[].plans[u].log_proba_dtype
+        entry[].plans[u] = renewed^
         entry[].masks[u] = mask
     finally:
         shared_slot_unlock(lock)
@@ -6301,15 +6311,18 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.column_index = call[].column_index
     # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
     # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
-    # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column)
+    # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column).
+    # Lane w695b: the best estimator's OWN predict_log_proba where its plan carries one (`meta_log_proba_own`)
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                      and call[].block == SEARCH_QUERY_LOG_PROBA)
-    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
-    member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, operation, inner)
+    var own_log = log_proba and meta_log_proba_own(plan, inner, call[].flags)
+    if not own_log:
+        inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
+        member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
+        _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
-    if log_proba:
+    if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
 
@@ -6709,6 +6722,12 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(columns)
     for u in range(units):  # driver-loop: over the units (one PARTIAL_FIT each)
         var unit = member_call_of(slot[].plans[u], slot[].states[u])
+        # (lane w695) a PARTIAL_FIT reads no NEW words: its unit state holds them, as a direct call's state does (a leaf
+        # made by name has an empty plan). The unit plan's words reached GaussianNB as its "previous state" word list
+        # ("partial_fit takes no words, or one: the previous state": the first verify run, local-units-r9,
+        # identity.nested-meta.ovr-partial-fit). Two stores per unit call
+        unit.params = 0
+        unit.param_count = 0
         unit.x = call[].x
         var target = y if len(targets) == 0 else Int(targets[u].unsafe_ptr())
         unit.y = MemberMatrix(target, n, 1, y_dtype)
@@ -8090,6 +8109,10 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var kk = len(slot[].rfe_columns)
         var dd = slot[].features
         var rows = call[].x.rows
+        if call[].x.cols == 0 and rows > 0:
+            # (lane w696b: scikit-learn's check_array, before the width is compared; x_prep/select_member.mojo's rule)
+            raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum "
+                        + "of 1 is required.")
         if call[].x.cols != kk or not call[].x.dense_host(MEMBER_F32):
             raise Error("ValueError: X has a different shape than during fitting.")
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != rows or call[].dst.cols != dd:
@@ -8170,13 +8193,19 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
-    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
-    member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, operation, inner)
+    # lane w695b: scikit-learn's RFE.predict_log_proba is `estimator_.predict_log_proba` on the kept columns: the
+    # final estimator's OWN method where its class has one (`meta_log_proba_own`: a LinearDiscriminantAnalysis answers
+    # it in the log domain, finite where its float32 probability is 0, and the log of predict_proba answered -inf),
+    # else the log of its predict_proba as before. Three integer compares per predict_log_proba call
+    var own_log = log_proba and meta_log_proba_own(plan, inner, call[].flags)
+    if not own_log:
+        inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
+        member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
+        _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
     call[].out_cols = inner.out_cols
-    if log_proba:
+    if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
 
@@ -8185,7 +8214,10 @@ def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
     operation its final estimator's."""
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
-        call[].out_cols = len(slot[].rfe_columns)
+        # (lane w696b: a SelectFromModel / SequentialFeatureSelector that kept no column answers scikit-learn's n x 0, as
+        # x_prep/select_member.mojo's selectors; 0 is the core's "not sized" and was refused)
+        var kept = len(slot[].rfe_columns)
+        call[].out_cols = kept if kept > 0 else MEMBER_COLS_ZERO_WIDTH
         call[].out_dtype = MEMBER_F32
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         call[].out_cols = slot[].features  # lane w520-s5: the fitted width (`_call_rfe`)
@@ -8737,6 +8769,8 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
                 for r in range(m):  # native data loop (the pair's batch rows: code 1 for class j)
                     yb[r] = Int32(1) if Int(y[Int(rows[r])]) == j else Int32(0)
                 var unit = member_call_of(slot[].plans[p], slot[].states[p])
+                unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
+                unit.param_count = 0
                 unit.x = MemberMatrix(Int(block.unsafe_ptr()), m, d)
                 unit.y = MemberMatrix(Int(yb.unsafe_ptr()), m, 1, MEMBER_I32)
                 unit.classes = 2
@@ -9648,6 +9682,11 @@ def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
     var name = _name(slot[].kind)
     var n = call[].x.rows
     _codes_dst(call, n, name)
+    if slot[].classes != 2:
+        # (lane w696c: scikit-learn's _get_response_values_binary, utils/_response.py; a fit on one class passes
+        # type_of_target's "binary", and the positive code 1 written here names no label of it)
+        raise Error("ValueError: Expected 'estimator' to be a binary classifier. Got " + String(slot[].classes)
+                    + " classes instead.")
     var scores = List[Float64]()
     var proba = _threshold_scores(slot, call, scores)
     var threshold = Float64(0.0)
@@ -9885,10 +9924,13 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].classes = 0
     else:
         slot[].classes = classes
-    if kind == META_OVO and units != ovo_pairs(classes):
+    if kind == META_OVO and (classes < 2 or units != ovo_pairs(classes)):
         raise Error("member ABI: a " + name + " member import needs one member per class pair")
     if kind == META_ECOC:
-        var ok = len(more) >= 2 and Int(more[0]) == classes
+        # (lane w696c: both extents bounded by the words given before their product is taken: a file's k x m that wraps
+        # to a short list's length was read past its end)
+        var ok = (len(more) >= 2 and Int(more[0]) == classes and classes >= 1 and classes <= len(more)
+                  and Int(more[1]) >= 1 and Int(more[1]) <= len(more))
         if ok:
             var k = Int(more[0])
             var m = Int(more[1])
@@ -9913,8 +9955,10 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         if ok and kind == META_CHAIN_CLASSIFIER:
             var total = 0
             for o in range(t):  # small-loop(the outputs' class counts)
-                total += Int(more[1 + t + o]) if len(more) > 1 + t + o else 0
-            ok = len(more) == 1 + 2 * t + total
+                var held = Int(more[1 + t + o]) if len(more) > 1 + t + o else 0
+                ok = ok and held >= 1 and held <= len(more)  # (lane w696c: a count below 1 moved the later labels)
+                total += held if ok else 0
+            ok = ok and len(more) == 1 + 2 * t + total
         if not ok:
             raise Error("member ABI: a " + name + " member import needs its order and one member per output")
     if (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
@@ -9923,6 +9967,13 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
     if (kind == META_SELF_TRAINING and (len(more) != 2 or len(slot[].more_codes) % 2 != 0)) or (
             kind == META_FIXED_THRESHOLD and len(more) != 2) or (kind == META_TUNED_THRESHOLD and len(more) < 3):
         raise Error("member ABI: a " + name + " member import needs its fitted words")
+    if (kind == META_FIXED_THRESHOLD and (classes > 2 or not (more[0] >= 0.0 and more[0] <= 1.0 and more[1] >= -2.0
+                                                              and more[1] <= 1.0))) or (
+            kind == META_TUNED_THRESHOLD and (classes != 2 or not (more[2] >= 0.0 and more[2] <= Float64(len(more)))
+                                              or len(more) != 3 + 2 * Int(more[2]))):
+        # lane w696c: a threshold classifier's predict WRITES its two class codes, which are decoded with no test a row,
+        # and cv_results_ reads as many thresholds and scores as the third word says
+        raise Error("member ABI: a " + name + " member's fitted words are malformed")
     for u in range(units):  # driver-loop: over the units (their class count)
         var c = slot[].classes
         if kind == META_OVO or kind == META_ECOC:
@@ -9933,6 +9984,17 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == META_CHAIN_REGRESSOR:
             c = 0
         slot[].plans[u].classes = c
+    if kind == META_TUNED_THRESHOLD and Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT and slot[].more_prefit == 0:
+        # lane w696c: a loaded cv='prefit' state is made from its estimator's settings, so nothing was adopted and its
+        # next fit was refused as given an unfitted estimator. scikit-learn's estimator_ IS the prefit estimator, so the
+        # imported one is kept as it (`_fit_tuned` copies it at each fit). One copy of a fitted state, once per such load.
+        # Best effort: a refused copy loses the later refit (refused there in words), never the loaded fit
+        var made = member_new(slot[].plans[0])
+        try:
+            meta_fitted_copy_late(slot[].plans[0], slot[].states[0], slot[].plans[0], made.state)
+            slot[].more_prefit = made.state
+        except:
+            member_free(slot[].plans[0], made)
     _nested_outputs(slot)
     slot[].fitted = True
 
@@ -11810,8 +11872,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole; nor does
         # a SequentialFeatureSelector (lane w550-a2: scikit-learn's keeps no fitted estimator); an OutputCodeClassifier
         # whose every code column is constant fits no unit (lane w550-a7)
+        var sequential = _rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL
+        wrong = wrong or sequential  # (it holds none: a file that hands it one is refused)
         var none_held = ((_pipe_kind(slot[].kind) and len(slot[].plans) == 0 and count == 0)
-                         or (_rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL and count == 0)
+                         or (sequential and count == 0)
                          or (slot[].kind == META_ECOC and count == 0))
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
             raise Error("member ABI: a meta member imports one int64 state handle per member")
@@ -11824,6 +11888,17 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _drop_states(slot)
         if unit:
             _expand(slot, count)
+        elif _rfe_kind(slot[].kind):
+            # lane w696b: AN RFE KIND'S FITTED PLANS ARE ITS FINAL ESTIMATOR'S ALONE, as its fits keep them (`_rfe_keep`;
+            # `_fit_sequential`'s none), not the plans it was admitted with: a RFECV / SequentialFeatureSelector made by name
+            # is admitted with its cross-validation carrier beside its estimator (two plans), so the completing import
+            # counted two plans against RFECV's one state and SequentialFeatureSelector's none and refused every saved
+            # one ("a meta member import needs its nested states"). One plan copied, once per restore
+            slot[].plans = List[MemberPlan]()
+            slot[].masks = List[Int]()
+            if count == 1:
+                slot[].plans.append(slot[].base_plans[0].copy())
+                slot[].masks.append(slot[].base_masks[0])
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].states = List[Int](length=count, fill=0)
         for u in range(count):  # driver-loop: over the nested members (their imported states change owner)
@@ -11975,8 +12050,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
         var kind = slot[].kind
-        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not _pipe_kind(kind)
-                                                        and kind != META_ECOC):
+        # (a SequentialFeatureSelector keeps no estimator: its import holds no nested state, lane w696b)
+        var holds_none = (_pipe_kind(kind) or kind == META_ECOC
+                          or (_rfe_kind(kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL))
+        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not holds_none):
             raise Error("member ABI: a meta member import needs its nested states")
         if _more_kind(kind):
             _import_more_done(slot, call)  # lane w550-a7: THE MORE KINDS (their units' class counts, their words)
@@ -12017,9 +12094,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: an AdaBoost member import needs one weight per round member")
         if _search_kind(kind) and len(slot[].search_words) == 0:
             raise Error("member ABI: a search member import needs its search words")
-        if _rfe_kind(kind) and len(slot[].rfe_columns) == 0:
+        # (lane w696b: the support, one word per fitted feature, says the words came; the kept columns may be none for a
+        # SelectFromModel or a SequentialFeatureSelector, `_import_rfe`, whose saved state was refused here)
+        if _rfe_kind(kind) and len(slot[].rfe_support) == 0:
             raise Error("member ABI: an RFE member import needs its fitted words")
-        if _rfe_kind(kind):
+        if _rfe_kind(kind) and len(slot[].states) > 0:
             # The final estimator's plan: the rounds' plan with the importance word cleared, as its fit made it.
             slot[].plans = [rfe_final_plan(slot[].base_plans[0], slot[].words[META_RFE_IMPORTANCE_WORD] != 0.0)]
         var counts = List[Int]()

@@ -35,7 +35,7 @@ from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_outputs,
     member_output_dtype, member_outputs_of, member_unsupported, member_dtype_bytes,
-    MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_TRANSFORM,
+    MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_TRANSFORM, MEMBER_COLS_ZERO_WIDTH,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
@@ -392,6 +392,14 @@ struct UnionBlocks(Movable):
         self.failed = List[UInt8](length=count, fill=UInt8(0))
 
 
+@always_inline
+def _entry_width(plan: MemberPlan, mut asked: MemberCall) raises -> Int:
+    """The columns a fitted entry's TRANSFORM gives. Lane w696b: an entry whose fit kept NO column (a feature selector's
+    n x 0, MEMBER_COLS_ZERO_WIDTH = -2) is 0 wide here: the word itself was summed into the union's width, so a union
+    holding such a selector was two columns narrower than its blocks. One compare per entry per call."""
+    return max(member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM), 0)
+
+
 def _entry_run(plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int) raises:
     """One estimator entry's TRANSFORM of its input block into its output words."""
     var t = member_call_staged(plan, state)
@@ -445,7 +453,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             widths[e] = len(union_columns(u, e, d))
         else:
             var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
-            widths[e] = member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+            widths[e] = _entry_width(plans[code], asked)
             var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
             if dtype != MEMBER_F32:
                 raise Error("TypeError: a FeatureUnion / ColumnTransformer member writes a float32 hand-off view; "
@@ -490,6 +498,8 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             t.x = src
             t.dst = part
             _ = member_call(plans[code].member, MEMBER_OP_TRANSFORM, t)
+            if k == 0:
+                continue  # lane w696b: an entry that kept no column places nothing
             member_handoff_columns(route, part, member_identity_columns(k), out, offset, u.weights[e])
             offset += k
         if not member_is_handoff(call.dst):
@@ -538,7 +548,7 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
             blocks.dtypes[e] = MEMBER_F32
             continue
         var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
-        blocks.widths[e] = member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+        blocks.widths[e] = _entry_width(plans[code], asked)
         blocks.dtypes[e] = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
         blocks.outs[e] = List[Int64](length=max(n * blocks.widths[e], 1), fill=Int64(0))
         if (masks[code] & MEMBER_GIL_FREE) == 0:
@@ -648,9 +658,10 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
             dtypes.append(MEMBER_F32)
             continue
         var asked = member_call_of(plans[code], states[code])
-        total += member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+        total += _entry_width(plans[code], asked)
         dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
-    call.out_cols = total
+    # (lane w696b: a fitted union of no column answers scikit-learn's n x 0, a size; 0 is "not sized" and was refused)
+    call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
     call.out_dtype = union_out_dtype(dtypes)
     call.classes = 0
 
@@ -674,7 +685,7 @@ def union_output_bounds(plans: List[MemberPlan], states: List[Int], words: List[
                     width = len(cols)
                 else:
                     var asked = member_call_of(plans[code], states[code])
-                    width = member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+                    width = _entry_width(plans[code], asked)
         bounds.append(at)
         bounds.append(at + width)
         at += width
@@ -701,9 +712,10 @@ def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: 
             total += k
             dtypes.append(MEMBER_F32)
             continue
-        total += member_outputs(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1)
+        # (lane w696c: the zero-width word is 0 columns here too, `_entry_width`'s rule; a union of none is a size)
+        total += max(member_outputs(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1), 0)
         var dtype = member_output_dtype(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1, MEMBER_F32)
         dtypes.append(dtype)
-    call.out_cols = total
+    call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
     call.out_dtype = union_out_dtype(dtypes)
     call.classes = 0

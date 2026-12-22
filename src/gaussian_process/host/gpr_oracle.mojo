@@ -76,8 +76,6 @@ from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_
 from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 
 from checks.numerics import (
-    GLOBAL_NUMERIC_MODE,
-    NUMERIC_IDENTICAL,
     ftz,
     identical_div,
     identical_exp,
@@ -95,7 +93,6 @@ from core.host_predict_threads import (
 )
 from cholesky.host.chol_oracle import (
     chol_host_hex32_bits,
-    chol_host_jitter_pinned,
     chol_host_potrf,
     chol_host_solve,
     chol_host_trsm_lower,
@@ -105,9 +102,6 @@ from gemm.host_gemm_simd import host_gemm_identical
 
 #: THE NEGATIVE CONTROL. See this file's header.
 comptime GPR_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
-
-#: `kernels.mojo::GP_PROFILE`.
-comptime GPR_HOST_PROFILE = "mojolearn.identical.gp.fp32.v1"
 
 # `kernels.mojo`'s node kinds, mirrored in `_gp_impl.py`.
 comptime GPR_K_CONST = 0
@@ -729,24 +723,12 @@ def gpr_host_validate_alpha(alpha: Float32) raises:
         )
     if alpha > Float32(3.4028234663852886e38):
         raise Error("gpr_fit_host: alpha is +inf; refused by name")
-    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        var pinned = chol_host_jitter_pinned()
-        var bits = bitcast[DType.uint32](alpha)
-        if not (bits == UInt32(0) or bits == bitcast[DType.uint32](pinned)):
-            raise Error(
-                "gpr_fit_host: NUMERIC_IDENTICAL refuses the unpinned"
-                " alpha 0x"
-                + chol_host_hex32_bits(alpha)
-                + ". The ridge is part of profile "
-                + GPR_HOST_PROFILE
-                + ", which CONTAINS mojolearn.identical.cholesky.fp32.v1,"
-                " and alpha IS that profile's jitter passed through"
-                " unchanged. Pass one of the two pinned values,"
-                " 0x00000000 (no ridge) or 0x"
-                + chol_host_hex32_bits(pinned)
-                + " (2^-20). scikit-learn's default alpha=1e-10 is a no-op"
-                " on a unit float32 diagonal."
-            )
+    # (lane w695b) IDENTICAL takes any finite non-negative ridge here too, as the device column's `gp_validate_alpha`
+    # and the Cholesky's `chol_host_validate_jitter` have since 2026-10-15 (the ridge is the caller's recorded alpha,
+    # one flush-to-zero float32 add per diagonal entry, the same word on every vendor). This host copy had kept
+    # DEVIATION 1637's two-value pin, so every C fit with scikit-learn's alpha other than 0 or 2^-20 was refused
+    # (identity.judged.gpr and the six gp-*-kernel verify tests, alpha 1.0) and the member's tenfold ridge retries
+    # (gp_member.mojo `_fit`) could never run their second step.
 
 
 def gpr_host_validate_data(

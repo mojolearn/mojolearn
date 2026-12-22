@@ -1112,11 +1112,15 @@ def _call(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, plan: I
 
 
 def _take_named(handle: Int, name: String) raises -> ResultArray:
-    """Field `name` of RESULT `handle` MOVED out (swapped with an empty field: the RESULT stays destructible)."""
+    """Field `name` of RESULT `handle` MOVED out (swapped with an empty field of the SAME NAME: the RESULT stays
+    destructible and its outputs keep their order for `_bases`). Lane w695b: the field left behind was unnamed, so
+    after a step's first output was moved out `_bases` counted the unnamed fields as an output of their own and every
+    later output index named the one before it (pp.neighbors: output 1, the connectivities, read 'distances' again
+    and was refused "the answer has no field 'distances.data'"). One short name copy per moved field."""
     var held = result_at(handle)
     for k in range(len(held[].arrays)):  # small-loop(one answer's fields: a handful)
         if held[].arrays[k].name == name:
-            var f = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
+            var f = ResultArray(name.copy(), MEMBER_I64, 1, 0, 0, List[UInt8]())
             swap(f, held[].arrays[k])
             return f^
     raise Error("RuntimeError: run: the answer has no field " + py_str_repr(name))
@@ -1213,7 +1217,10 @@ def _present(state: Int, name: String) raises -> Int:
 
 
 struct _Held(Movable):
-    """A RESULT freed when it goes."""
+    """A RESULT freed when it goes. Mojo frees a local at its LAST NAMED USE (AGENTS.md part 6), and reading `handle`
+    is a use: every reader names the guard again (`_ = held.handle`) after its last read THROUGH the handle, or the
+    RESULT is freed before that read (lane w695b: every attribute output of a run was refused "result ... is not a
+    live result", pp.pca's varm['PCs'] first)."""
     var handle: Int
 
     def __init__(out self, handle: Int):
@@ -1225,7 +1232,9 @@ struct _Held(Movable):
 
 def _attr_element(state: Int, name: String, slot: Int, key: String) raises -> ScdElement:
     var held = _Held(_present(state, name))
-    return _array_element(slot, key, _take_named(held.handle, name))
+    var f = _take_named(held.handle, name)
+    _ = held.handle
+    return _array_element(slot, key, f^)
 
 
 def _attr_csr(state: Int, name: String, slot: Int, key: String) raises -> ScdElement:
@@ -1233,7 +1242,9 @@ def _attr_csr(state: Int, name: String, slot: Int, key: String) raises -> ScdEle
     ...), else its three items in the order the C library presents a CSR container (indptr, indices, data)."""
     var held = _Held(_present(state, name))
     if _has(held.handle, name + ".indptr"):
-        return _csr_element(held.handle, name + ".", slot, key, List[Int]())
+        var parts = _csr_element(held.handle, name + ".", slot, key, List[Int]())
+        _ = held.handle
+        return parts^
     var r = result_at(held.handle)
     var at = List[Int]()
     for k in range(len(r[].arrays)):  # small-loop(the attribute's fields: three)
@@ -1248,6 +1259,7 @@ def _attr_csr(state: Int, name: String, slot: Int, key: String) raises -> ScdEle
     swap(f0, r[].arrays[at[0]])
     swap(f1, r[].arrays[at[1]])
     swap(f2, r[].arrays[at[2]])
+    _ = held.handle  # the RESULT lives past the reads and swaps through `r`
     e.indptr = scd_owned(f0^)
     e.indices = scd_owned(f1^)
     e.data = scd_owned(f2^)
@@ -1352,12 +1364,15 @@ def _labels_element(state: Int, slot: Int, key: String, numbered: Bool) raises -
     a presence table over the labels' range, which is the community count)."""
     var held = _Held(_present(state, String("labels_")))
     var labels = _take_named(held.handle, String("labels_"))
+    _ = held.handle
     var n = labels.count()
     var e = ScdElement(slot, key.copy(), SCD_CATEGORICAL)
     e.shape = [n]
     if numbered:
         var count_held = _Held(_present(state, String("n_communities_")))
-        var count = _field_int(_take_named(count_held.handle, String("n_communities_")), 0)
+        var count_field = _take_named(count_held.handle, String("n_communities_"))
+        _ = count_held.handle
+        var count = _field_int(count_field, 0)
         var names = List[String](capacity=max(count, 1))
         for c in range(count):  # small-loop(the communities: their names, once per run)
             names.append(String(c))
@@ -1765,12 +1780,16 @@ def _output(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, o: In
     if kind == "attr_T":
         var name = json_string(doc, what)
         var held = _Held(_present(called.state, name))
-        _store(run, s, _array_element(slot, key, _transposed(_take_named(held.handle, name))), String("element"))
+        var f = _take_named(held.handle, name)
+        _ = held.handle
+        _store(run, s, _array_element(slot, key, _transposed(f^)), String("element"))
         return
     if kind == "mask":
         var name = json_string(doc, what)
         var held = _Held(_present(called.state, name))
-        _store(run, s, _array_element(slot, key, _as_bool(_take_named(held.handle, name))), String("element"))
+        var f = _take_named(held.handle, name)
+        _ = held.handle
+        _store(run, s, _array_element(slot, key, _as_bool(f^)), String("element"))
         return
     if kind == "labels" or kind == "label_values":
         _store(run, s, _labels_element(called.state, slot, key, kind == "labels"), String("element"))

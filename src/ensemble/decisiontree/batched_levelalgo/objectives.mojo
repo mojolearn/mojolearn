@@ -585,6 +585,17 @@ trait ObjectiveLike(Copyable & Deinitable):
         their `leaf_reads_self` is False)."""
         ...
 
+    def TargetValue(self, label: Scalar[Self.LabelT], target: Int) -> Float32:
+        """NOT theirs (lane w702). When `leaf_reads_self`: the value of output `target` for the row whose label word is
+        `label`, the word `IncrementHistogram` adds to that output's plane (the multi-output leaf's second moments,
+        kernels/builder_kernels_impl.mojo `leaf_target_moments_kernel`). Every other objective: never reached."""
+        ...
+
+    def TargetScale(self, target: Int) -> Float32:
+        """NOT theirs (lane w702). When `leaf_reads_self`: output `target`'s fixed-point label scale. Every other
+        objective: never reached."""
+        ...
+
 
 # ------------------------------------- ClassificationObjectiveFunction --
 struct ClassificationObjectiveFunction[
@@ -1102,6 +1113,16 @@ struct ClassificationObjectiveFunction[
         """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False); the
         static leaf."""
         Self.SetLeafVector(shist, nclasses, out_ptr, scales)
+
+    @always_inline
+    def TargetValue(self, label: Scalar[Self.LabelT], target: Int) -> Float32:
+        """`ObjectiveLike.TargetValue` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
+
+    @always_inline
+    def TargetScale(self, target: Int) -> Float32:
+        """`ObjectiveLike.TargetScale` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
 
 
 # ----------------------------------------- RegressionObjectiveFunction --
@@ -1759,6 +1780,16 @@ struct RegressionObjectiveFunction[
                 )
             else:
                 out_ptr[unsafe_offset=i] = Scalar[Self.dtype](0)
+
+    @always_inline
+    def TargetValue(self, label: Scalar[Self.LabelT], target: Int) -> Float32:
+        """`ObjectiveLike.TargetValue` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
+
+    @always_inline
+    def TargetScale(self, target: Int) -> Float32:
+        """`ObjectiveLike.TargetScale` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
 
     @always_inline
     def SetLeafVectorOwn[

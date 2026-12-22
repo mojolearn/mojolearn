@@ -16,7 +16,7 @@ from x_cluster.common import distances_to, nearest_all
 from x_cluster.common import greedy_kmeans_pp_indices, gather_rows  # lane w520-s3a: kmeans_plusplus
 from x_cluster.meanshift import meanshift_fit
 from x_cluster.meanshift import estimate_bandwidth_ops  # lane w520-s3a: estimate_bandwidth
-from x_cluster.bodies import SplitMix64
+from x_cluster.bodies import SplitMix64, LINK_SINGLE
 from x_cluster.minibatch import MiniBatchParams, minibatch_fit, minibatch_partial
 from x_cluster.ops import ClusterOps
 from x_cluster.optics import optics_dbscan_ops, optics_graph, optics_xi_ops
@@ -561,9 +561,13 @@ def agglo_entry[O: ClusterOps](
     var dist = List[Float32]()
     var n_cc = 1
     var edge_mode = ip[6] if len(ip) > 6 else 0
+    # lane w702: scikit-learn's walk for the single linkage it runs by its own spanning tree walk: no connectivity
+    # graph, and a metric of its DistanceMetric (euclidean -1, the pdist_cell ones but cosine 4; cosine and a
+    # precomputed matrix go to SciPy's linkage there, whose lower-id-first order is the loop's)
+    var single_walk = ip[2] == LINK_SINGLE and ip[4] < 0 and ip[3] < 4 and ip[5] == ip[0] - 1
     agglo_tree(
         ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode,
-        x_slot,
+        x_slot, single_walk,
     )
     var out = ClusterOut()
     var cut = ip[7] if len(ip) > 7 else -1

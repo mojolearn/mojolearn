@@ -93,6 +93,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_new_named
+from core.member_host_params import member_host_named_state  # (lane w695) a META made by name (`meta_named_state`)
 # lane w80-shapes: a from-fit leaf copy keeps the given shape where it reads none (`meta_fitted_clone_shaped`)
 from core.member_host_surface import member_host_shape, member_host_shape_from_fit
 from core.member_host_door import member_host_attribute_state  # nested-meta AUDIT I: initial_imputer_
@@ -149,8 +150,16 @@ comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """(lane lack-a3) A NEW C state of schema estimator `index` made by name with `keys` / `values` and minted (no fit:
     a specification such as a search's scorer_, a make_scorer state); its handle, which the CALLER OWNS. On a refused
-    mint the state is freed. Once per handle read."""
-    var made = member_host_new_named(index, keys, values)
+    mint the state is freed. Once per handle read.
+    (lane w695) A META class (RFECV's and SequentialFeatureSelector's carrier GridSearchCV, model_selection/
+    meta_admit_select.mojo `_construction_carrier`, ensemble/meta_admit_named.mojo `_selector_renew`) through the ONE
+    construction dispatch (core/member_host_params.mojo `member_host_named_state`: its kind's admission, the form
+    model_selection/msel_cv_entry.mojo `_carrier` and meta_admit_search.mojo `_named_lent` take): `member_host_new_named`
+    refuses every META ("is a meta-estimator: it is made with its nested estimators' state handles ..."), so every
+    RFECV / SequentialFeatureSelector construction and fit was refused (the first verify run, local-units-r9: RFECV,
+    SequentialFeatureSelector, identity.fs-rfecv). One family compare per such construction."""
+    var meta = schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE
+    var made = member_host_named_state(index, keys, values) if meta else member_host_new_named(index, keys, values)
     var kept = MemberSchemaRecord()
     swap(kept, made.record)
     try:
