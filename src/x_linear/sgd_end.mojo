@@ -65,13 +65,16 @@ def _ok(v: Float32) -> Bool:
     return v == v and fabs(v) < Float32(3.0e38)
 
 
-def sgd_mb_end_kernel[HIST: Bool = False, ES: Bool = False](
+@always_inline
+def _sgd_mb_end_body[HIST: Bool, ES: Bool](
     w: FP, bias: FP, obj: FP, stt: FP, cf: FP, parts: FP, d: Int32, n: Int32, alpha: Float32, l1r: Float32,
     penalty: Int32, tol: Float32, nic: Int32, lr: Int32, need_obj: Int32, one_class: Int32, par: Int32,
     gate: IP, act: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, epoch: Int32,
     term: FP, vsc: FP, vden: FP, n_val: Int32, regression: Int32,
 ):
-    """One block: sgd_mb_one's epoch end. cf[4] gets the next epoch's rate.
+    """One block: sgd_mb_one's epoch end, the body of `sgd_mb_end_kernel`
+    (no early stopping) and `sgd_mb_end_es_kernel`, whose launches differ
+    in the ES words alone. cf[4] gets the next epoch's rate.
     Nothing runs once the loop is done (`gate[0]`) or the problem stopped
     (`act[0] == 0`, the one-vs-rest problems' activity word); neither is
     written here, so a witness rerun is idempotent. `HIST` (lane w530-t11,
@@ -157,6 +160,32 @@ def sgd_mb_end_kernel[HIST: Bool = False, ES: Bool = False](
     witness_end(wf, woff, nonce)
 
 
+def sgd_mb_end_kernel[HIST: Bool = False](
+    w: FP, bias: FP, obj: FP, stt: FP, cf: FP, parts: FP, d: Int32, n: Int32, alpha: Float32, l1r: Float32,
+    penalty: Int32, tol: Float32, nic: Int32, lr: Int32, need_obj: Int32, one_class: Int32, par: Int32,
+    gate: IP, act: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, epoch: Int32,
+):
+    """The epoch end of a fit without early stopping (`_sgd_mb_end_body`): the stopping test on the mean objective."""
+    # (the ES words: placeholders the [HIST, False] body never reads)
+    _sgd_mb_end_body[HIST, False](
+        w, bias, obj, stt, cf, parts, d, n, alpha, l1r, penalty, tol, nic, lr, need_obj, one_class, par, gate, act, wf,
+        woff, nonce, hist, epoch, obj, obj, obj, Int32(0), Int32(0),
+    )
+
+
+def sgd_mb_end_es_kernel[HIST: Bool = False](
+    w: FP, bias: FP, obj: FP, stt: FP, cf: FP, parts: FP, d: Int32, n: Int32, alpha: Float32, l1r: Float32,
+    penalty: Int32, tol: Float32, nic: Int32, lr: Int32, need_obj: Int32, one_class: Int32, par: Int32,
+    gate: IP, act: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, epoch: Int32,
+    term: FP, vsc: FP, vden: FP, n_val: Int32, regression: Int32,
+):
+    """The epoch end of an early-stopped fit (`_sgd_mb_end_body`, lane w698): the test on the held-out score."""
+    _sgd_mb_end_body[HIST, True](
+        w, bias, obj, stt, cf, parts, d, n, alpha, l1r, penalty, tol, nic, lr, need_obj, one_class, par, gate, act, wf,
+        woff, nonce, hist, epoch, term, vsc, vden, n_val, regression,
+    )
+
+
 def sgd_mb_res_kernel(w: FP, bias: FP, res: FP, c: Int32, d: Int32, problems: Int32, one_class: Int32,
                       failed: Int32):
     """Problem c's result words: coef row c, the intercept (one-class: the
@@ -182,13 +211,16 @@ def sgd_mb_res_kernel(w: FP, bias: FP, res: FP, c: Int32, d: Int32, problems: In
         st(res, Int(problems) * dd + cc, v)
 
 
-def sgd_ps_end_kernel[HIST: Bool = False, ES: Bool = False](
+@always_inline
+def _sgd_ps_end_body[HIST: Bool, ES: Bool](
     w: FP, ps: FP, act: IP, pf: FP, stt: FP, live: IP, d: Int32, n: Int32, problems: Int32, tol: Float32,
     nic: Int32, lr: Int32, need_obj: Int32, par: Int32, epoch: Int32, ps_st: Int32,
     gate: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, hist_stride: Int32,
     term: FP, vsc: FP, vden: FP, n_val: Int32, regression: Int32,
 ):
-    """Block c: sgd_one's epoch end for problem c. pf[3c] gets its next rate,
+    """Block c: sgd_one's epoch end for problem c, the body of
+    `sgd_ps_end_kernel` (no early stopping) and `sgd_ps_end_es_kernel`,
+    whose launches differ in the ES words alone. pf[3c] gets its next rate,
     act[c] its activity; a live problem adds one to live[0]. Nothing runs
     once the loop is done (`gate[0]`): the state stays at the stopping
     epoch's parity. `HIST` (lane w530-t11, store_history; compile time):
@@ -284,6 +316,32 @@ def sgd_ps_end_kernel[HIST: Bool = False, ES: Bool = False](
                 st(hist, block + 1 + Int(epoch), kept)
                 st(hist, block, i2f(Int(epoch) + 1))
     witness_end(wf, woff, nonce)
+
+
+def sgd_ps_end_kernel[HIST: Bool = False](
+    w: FP, ps: FP, act: IP, pf: FP, stt: FP, live: IP, d: Int32, n: Int32, problems: Int32, tol: Float32,
+    nic: Int32, lr: Int32, need_obj: Int32, par: Int32, epoch: Int32, ps_st: Int32,
+    gate: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, hist_stride: Int32,
+):
+    """The epoch end of a fit without early stopping (`_sgd_ps_end_body`): the stopping test on the mean objective."""
+    # (the ES words: placeholders the [HIST, False] body never reads)
+    _sgd_ps_end_body[HIST, False](
+        w, ps, act, pf, stt, live, d, n, problems, tol, nic, lr, need_obj, par, epoch, ps_st, gate, wf, woff, nonce,
+        hist, hist_stride, ps, ps, ps, Int32(0), Int32(0),
+    )
+
+
+def sgd_ps_end_es_kernel[HIST: Bool = False](
+    w: FP, ps: FP, act: IP, pf: FP, stt: FP, live: IP, d: Int32, n: Int32, problems: Int32, tol: Float32,
+    nic: Int32, lr: Int32, need_obj: Int32, par: Int32, epoch: Int32, ps_st: Int32,
+    gate: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, hist_stride: Int32,
+    term: FP, vsc: FP, vden: FP, n_val: Int32, regression: Int32,
+):
+    """The epoch end of an early-stopped fit (`_sgd_ps_end_body`, lane w698): the test on the held-out scores."""
+    _sgd_ps_end_body[HIST, True](
+        w, ps, act, pf, stt, live, d, n, problems, tol, nic, lr, need_obj, par, epoch, ps_st, gate, wf, woff, nonce,
+        hist, hist_stride, term, vsc, vden, n_val, regression,
+    )
 
 
 def sgd_ps_res_kernel(w: FP, ps: FP, stt: FP, res: FP, d: Int32, problems: Int32, one_class: Int32, par: Int32,
