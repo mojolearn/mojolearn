@@ -161,7 +161,7 @@
     {"lane": "identity.x-prep-mi-discrete", "old_case": "prep.py:x-prep-mi-discrete", "profile": "identity",
      "note": "mutual_info_classif(discrete_features=True): the contingency estimator on two discrete features of twelve rows against two classes, seed 3 (the old lane's mask / index forms are noted in the map).",
      "function": "feature_selection.mutual_info_classif",
-     "values": [{"key": "discrete_features", "kind": "bool", "number": 1.0}, {"key": "random_state", "kind": "int", "integer": 3}],
+     "values": [{"key": "discrete_features", "kind": "bool", "integer": 1}, {"key": "random_state", "kind": "int", "integer": 3}],
      "arrays": [{"key": "X", "dtype": "F64", "rows": 12, "cols": 2, "data": [0.0, 1.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 1.0, 0.0, 2.0, 2.0, 2.0, 1.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 2.0, 3.0, 1.0]},
                 {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
 
@@ -178,7 +178,7 @@
     {"lane": "identity.x-prep-score-edges", "old_case": "prep.py:x-prep-score-edges", "profile": "identity",
      "note": "f_regression(force_finite=False) with a constant feature beside a varying one: the NaN / inf score edge the reference keeps when force_finite is off (the force_finite=True edge is the existing f_regression lane).",
      "function": "feature_selection.f_regression",
-     "values": [{"key": "force_finite", "kind": "bool", "number": 0.0}],
+     "values": [{"key": "force_finite", "kind": "bool", "integer": 0}],
      "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [2.5, 0.5, 2.5, 1.5, 2.5, 1.0, 2.5, 3.0, 2.5, 2.0, 2.5, 4.5]},
                 {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1.0, 2.0, 1.5, 3.5, 2.5, 5.0]}]},
 
@@ -276,7 +276,7 @@
     {"lane": "identity.resample-unpaired", "old_case": "prep.py:resample-unpaired", "profile": "identity",
      "note": "stats.bootstrap((x, y), statistic='diff_means', paired=False, method='basic', alternative='less'): two samples of different lengths resampled independently (lane w602: was resample.bootstrap, random_state).",
      "function": "stats.bootstrap",
-     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "paired", "kind": "bool", "number": 0.0}, {"key": "method", "kind": "str", "text": "basic"}, {"key": "alternative", "kind": "str", "text": "less"}, {"key": "n_resamples", "kind": "int", "integer": 64}, {"key": "rng", "kind": "int", "integer": 9}],
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "paired", "kind": "bool", "integer": 0}, {"key": "method", "kind": "str", "text": "basic"}, {"key": "alternative", "kind": "str", "text": "less"}, {"key": "n_resamples", "kind": "int", "integer": 64}, {"key": "rng", "kind": "int", "integer": 9}],
      "arrays": [{"key": "data", "dtype": "F64", "rows": 10, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5, 2.25, 0.75]},
                 {"key": "data", "dtype": "F64", "rows": 7, "cols": 0, "data": [2.0, 3.5, 1.25, 4.0, 2.75, 3.0, 5.5]}]},
 
@@ -290,7 +290,7 @@
     {"lane": "identity.resample-utils", "old_case": "prep.py:resample-utils", "profile": "identity",
      "note": "resample.resample(arrays, replace=False, n_samples=4, random_state=8): the permutation without replacement and a shorter draw (resample_indices with replacement is the existing lane).",
      "function": "resample.resample",
-     "values": [{"key": "replace", "kind": "bool", "number": 0.0}, {"key": "n_samples", "kind": "int", "integer": 4}, {"key": "random_state", "kind": "int", "integer": 8}],
+     "values": [{"key": "replace", "kind": "bool", "integer": 0}, {"key": "n_samples", "kind": "int", "integer": 4}, {"key": "random_state", "kind": "int", "integer": 8}],
      "arrays": [{"key": "arrays", "dtype": "F64", "rows": 8, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5]}]},
 
     {"lane": "identity.x-prep-total-count-normalizer", "old_case": "prep.py:x-prep-total-count-normalizer", "profile": "identity",
@@ -512,7 +512,7 @@
     {"lane": "identity.x-metrics-regression", "old_case": "metrics.py:x-metrics-regression", "profile": "identity",
      "note": "r2_score of two outputs with multioutput='variance_weighted', force_finite=False and sample_weight (the old lane's multioutput / force_finite / weight sweep; every regression function has its own existing lane).",
      "function": "metrics.r2_score",
-     "values": [{"key": "multioutput", "kind": "str", "text": "variance_weighted"}, {"key": "force_finite", "kind": "bool", "number": 0.0}],
+     "values": [{"key": "multioutput", "kind": "str", "text": "variance_weighted"}, {"key": "force_finite", "kind": "bool", "integer": 0}],
      "arrays": [{"key": "y_true", "dtype": "F64", "rows": 6, "cols": 2, "data": [1.0, 0.25, 2.5, 0.5, 0.5, 0.75, 3.0, 0.25, 2.0, 1.0, 4.5, 0.5]},
                 {"key": "y_pred", "dtype": "F64", "rows": 6, "cols": 2, "data": [1.25, 0.5, 2.0, 0.5, 0.75, 0.5, 2.75, 0.25, 2.5, 0.75, 4.0, 0.75]},
                 {"key": "sample_weight", "dtype": "F64", "rows": 6, "cols": 0, "data": [0.0, 1.5, 2.25, 0.75, 1.0, 2.5]}]},

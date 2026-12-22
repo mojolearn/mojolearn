@@ -102,7 +102,7 @@
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "Iterations run (with return_n_iter=True only)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "omp", "text": "ValueError: mojolearn dict_learning: method='omp' must be 'lars' or 'cd'"},
-        "verify": {"note": "lane w520-s3a: the function form's one body (DictionaryLearning's fit_transform) on six rows of three features, two atoms, alpha 0.1, five iterations, seed 0", "values": [{"key": "n_components", "kind": "int", "number": 2}, {"key": "alpha", "kind": "float", "number": 0.1}, {"key": "max_iter", "kind": "int", "number": 5}, {"key": "random_state", "kind": "int", "number": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [1.0, 0.0, 0.5, 0.9, 0.1, 0.4, 0.0, 1.0, 0.2, 0.1, 0.9, 0.3, 0.5, 0.5, 1.0, 0.4, 0.6, 0.9]}]}}
+        "verify": {"note": "lane w520-s3a: the function form's one body (DictionaryLearning's fit_transform) on six rows of three features, two atoms, alpha 0.1, five iterations, seed 0", "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "alpha", "kind": "float", "number": 0.1}, {"key": "max_iter", "kind": "int", "integer": 5}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [1.0, 0.0, 0.5, 0.9, 0.1, 0.4, 0.0, 1.0, 0.2, 0.1, 0.9, 0.3, 0.5, 0.5, 1.0, 0.4, 0.6, 0.9]}]}}
     },
     {
       "name": "dict_learning_online",
@@ -141,7 +141,7 @@
         {"name": "dictionary", "kind": "data", "entry": true, "dtype": "F32", "doc": "The dictionary, (n_components, n_features)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "omp", "text": "ValueError: mojolearn dict_learning_online: method='omp' must be 'lars' or 'cd'"},
-        "verify": {"note": "lane w520-s3a: the function form's one body (MiniBatchDictionaryLearning's fit, then transform) on six rows of three features, two atoms, batches of three, two passes, seed 0", "values": [{"key": "n_components", "kind": "int", "number": 2}, {"key": "alpha", "kind": "float", "number": 0.1}, {"key": "max_iter", "kind": "int", "number": 2}, {"key": "batch_size", "kind": "int", "number": 3}, {"key": "random_state", "kind": "int", "number": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [1.0, 0.0, 0.5, 0.9, 0.1, 0.4, 0.0, 1.0, 0.2, 0.1, 0.9, 0.3, 0.5, 0.5, 1.0, 0.4, 0.6, 0.9]}]}}
+        "verify": {"note": "lane w520-s3a: the function form's one body (MiniBatchDictionaryLearning's fit, then transform) on six rows of three features, two atoms, batches of three, two passes, seed 0", "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "alpha", "kind": "float", "number": 0.1}, {"key": "max_iter", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [1.0, 0.0, 0.5, 0.9, 0.1, 0.4, 0.0, 1.0, 0.2, 0.1, 0.9, 0.3, 0.5, 0.5, 1.0, 0.4, 0.6, 0.9]}]}}
     },
     {
       "name": "non_negative_factorization",
@@ -179,7 +179,7 @@
         {"name": "n_iter", "kind": "data", "entry": true, "dtype": "I64", "doc": "Iterations run."}
       ],
       "conformance": {"refusal": {"param": "solver", "kind": "str", "value": "als", "text": "ValueError: mojolearn non_negative_factorization: solver='als' must be 'cd' or 'mu'"},
-        "verify": {"note": "lane w520-s3a: the function form's one body (NMF's fit_transform) on six non-negative rows of three features, two components, init 'nndsvda', twenty iterations", "values": [{"key": "n_components", "kind": "int", "number": 2}, {"key": "init", "kind": "str", "text": "nndsvda"}, {"key": "max_iter", "kind": "int", "number": 20}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [1.0, 0.0, 0.5, 0.9, 0.1, 0.4, 0.0, 1.0, 0.2, 0.1, 0.9, 0.3, 0.5, 0.5, 1.0, 0.4, 0.6, 0.9]}]}}
+        "verify": {"note": "lane w520-s3a: the function form's one body (NMF's fit_transform) on six non-negative rows of three features, two components, init 'nndsvda', twenty iterations", "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "init", "kind": "str", "text": "nndsvda"}, {"key": "max_iter", "kind": "int", "integer": 20}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [1.0, 0.0, 0.5, 0.9, 0.1, 0.4, 0.0, 1.0, 0.2, 0.1, 0.9, 0.3, 0.5, 0.5, 1.0, 0.4, 0.6, 0.9]}]}}
     },
     {
       "name": "fastica",
@@ -217,7 +217,7 @@
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "Iterations run (with return_n_iter=True only)."}
       ],
       "conformance": {"refusal": {"param": "fun", "kind": "str", "value": "tanh", "text": "ValueError: mojolearn fastica: fun='tanh' must be 'logcosh', 'exp' or 'cube'; a callable is Python code the library cannot run"},
-        "verify": {"note": "lane w520-s3a: one feature [1, 2, 3, 4], one component, w_init [[1]]: K [[0.8944272]], W [[1]], S [-1.3416408, -0.4472136, 0.4472136, 1.3416408], X_mean [2.5] (worked by hand; judged in verify_lanes.d/G1.json)", "values": [{"key": "n_components", "kind": "int", "number": 1}, {"key": "return_X_mean", "kind": "bool", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "w_init", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}]}}
+        "verify": {"note": "lane w520-s3a: one feature [1, 2, 3, 4], one component, w_init [[1]]: K [[0.8944272]], W [[1]], S [-1.3416408, -0.4472136, 0.4472136, 1.3416408], X_mean [2.5] (worked by hand; judged in verify_lanes.d/G1.json)", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "return_X_mean", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "w_init", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}]}}
     }
   ]
 }
