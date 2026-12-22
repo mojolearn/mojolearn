@@ -2887,7 +2887,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if a.nil(l_at):
             raise Error("TypeError: logsumexp() missing the argument dim (or its NumPy name axis)")
         if not a.is_int(l_at):
-            raise Error("TypeError: logsumexp: dim must be one integer")
+            # lane w647 (row 14): the refusal names the supported form (torch also takes a tuple of dims)
+            raise Error("TypeError: logsumexp: dim must be one integer (a tuple of dims is not served: reshape the "
+                        + "dims into one, or reduce one dim at a time)")
         hs.append(a.integer(0, "x", 1))
         ints.append(a.integer(l_at, "dim"))
         ints.append(Int(a.truthy(a.alias(2, 4, "keepdim", "keepdims"))))

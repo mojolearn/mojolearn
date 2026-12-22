@@ -351,7 +351,8 @@ def test_session_torch_signatures() raises:
         # their forms
         "identity.session-torch.add-alpha", "identity.session-torch.div-rounding-modes",
         "identity.session-torch.round-decimals", "identity.session-torch.softplus-beta-threshold",
-        "identity.session-torch.squeeze-non-unit-dim", "identity.session-torch.expand-keep-dim"]
+        "identity.session-torch.squeeze-non-unit-dim", "identity.session-torch.expand-keep-dim",
+        "identity.session-torch.matmul-vector"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

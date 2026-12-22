@@ -1986,9 +1986,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("matmul", n, 2, 0, ni, 0, nf)
             var ma = self.tape.ndim(x[0])
             var mb = self.tape.ndim(x[1])
-            if ma < 2 or mb < 2:
-                raise Error("ops: matmul takes tensors of at least 2 dimensions")
-            if ma == 2 and mb == 2:
+            if ma < 1 or mb < 1:
+                raise Error("ops: matmul takes tensors of at least 1 dimension (torch.matmul: a 0-dim operand is "
+                            + "refused; multiply by it with mul)")
+            if ma == 1 or mb == 1:
+                # lane w647 (PyTorch alignment row 14): torch.matmul with a 1-D operand: a 1-D first operand is a
+                # (1, n) row, a 1-D second one an (n, 1) column, and the added dim is removed from the product (a
+                # dot product of two 1-D operands is 0-dim). Free views around the same product, once per call
+                var sa = self.tape.shape_of(x[0])
+                var sb = self.tape.shape_of(x[1])
+                var va = x[0]
+                var vb = x[1]
+                if ma == 1:
+                    var da: List[Int] = [1, sa.d[0]]
+                    va = self.tape.view_nd(self.ex, x[0], rn_shape(da, "ops: matmul"))
+                if mb == 1:
+                    var db: List[Int] = [sb.d[0], 1]
+                    vb = self.tape.view_nd(self.ex, x[1], rn_shape(db, "ops: matmul"))
+                var p = self.tape.matmul(self.ex, va, vb) if (ma <= 2 and mb <= 2) else rankn_matmul(
+                    self.tape, self.ex, va, vb)
+                var sp = self.tape.shape_of(p)
+                var dims = List[Int]()
+                for k in range(sp.ndim):  # small-loop(the product's rank, at most 8): shape words, no data
+                    if ma == 1 and k == sp.ndim - 2:
+                        continue
+                    if mb == 1 and k == sp.ndim - 1:
+                        continue
+                    dims.append(sp.d[k])
+                t = self.tape.view_nd(self.ex, p, rn_shape(dims, "ops: matmul"))
+            elif ma == 2 and mb == 2:
                 t = self.tape.matmul(self.ex, x[0], x[1])
             else:
                 # batched product (rank-N @ rank-2 routes to the 2-D GEMM inside)

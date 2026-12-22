@@ -644,7 +644,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **PyTorch's keywords and calls the Session refused are served**: `add(input, other, *, alpha=1)`,
   `div(input, other, *, rounding_mode=None)` ('floor', 'trunc'), `round(input, *, decimals=0)`,
   `softplus(input, beta=1.0, threshold=20.0)`, `squeeze` of a listed dim whose size is not 1 (left as it is, as
-  torch) and `expand` with -1 (keep that dim). Each composes the operations' own bodies, once per call; a call
+  torch), `expand` with -1 (keep that dim) and `matmul` with a 1-D operand (a row first, a column second, the added
+  dim removed; two 1-D operands give a 0-dim dot product). Each composes the operations' own bodies, once per call; a call
   without the keyword does what it did.
 - **`mojolearn.nn.functional`**, PyTorch's functional names over the session's operations: `F.relu(x)`,
   `F.linear(x, weight, bias)`, `F.conv2d`, the pools, the normalizations, `F.pad`, `F.interpolate`, the losses
