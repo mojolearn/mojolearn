@@ -955,6 +955,16 @@ nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those 
   lane, and the fixture floors (`tools/fixture_floors.py`) hold. Bits of a changed fixture change on every column
   together and are recorded at the release.
 
+- **Verify runs are timed, and a slow fixture is fixed (Andrew, 2026-12-23).** "add to agents.md to time verify
+  runs and fix fixtures where verify runs take too long. fixtures should be light light light only what is needed
+  to test it is bitwise identical." Every verify run, on every column, records each test's wall time (the report's
+  per-test time), writes the times beside that column's results in the repository (latest only, overwritten) and
+  prints the slowest tests and the total. A test over the budget above is a defect in its FIXTURE: it is made
+  smaller (rows, columns, iterations, members, steps) the same round, down to the least that still reaches the code
+  path, still differs under its fault arm and still judges an answer; never by skipping the test, dropping its arm
+  or tuning the product. Every exposed name has such a test and a fault arm; a new name arrives with both and with
+  its measured time.
+
 ### A release rebuilds and re-records only the families that changed (Andrew, 2026-11-28)
 
 - The product is split by family (neural, the classical families, sequence, and so on, plus one shared core); the
