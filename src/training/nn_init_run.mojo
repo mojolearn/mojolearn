@@ -123,7 +123,11 @@ struct NnInitStream(Copyable, Movable):
             self.seed = seed_of_none(SEED_NONE_SPLITTER, String("mojolearn.nn.init"))
             self.first = 0
             return
-        generator_take_streams(self.handle, count, self.seed, self.first)
+        var seed = UInt64(0)
+        var first = 0
+        generator_take_streams(self.handle, count, seed, first)
+        self.seed = seed
+        self.first = first
 
     def seed_low(self) -> Int:
         return Int(self.seed & UInt64(0xFFFFFFFF))
