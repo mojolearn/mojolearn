@@ -656,6 +656,55 @@ shared with scipy.stats.f_oneway: dropped; the faulted scores are about [3600, 2
 reads about -2.3 for 1 (the note said -4, for lambda near 1). Patches: w681-pt-inverse-mean-sign,
 w681-f-classif-dfw-n and w681a-label-transform-codes-reversed apply with `git apply --check --directory=src`.
 
-**Unit not started: metricsfn (11 names left).** References of the 27 linear, 27 cluster, 25 decomposition and 25
-prepsel new tests are owed (recorded at the release; identity.judged.spectral-embedding's expected values changed, its
-fixture and digest did not).
+**Unit metricsfn (lane w684, 2026-12-23, same branch): done, 10 of 11 judged, 1 recorded with its exact obstacle, 0
+left.** The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests are a function form's conformance `verify` (model_selection_cv.json,
+  model_selection.json: that form takes no `expect`, tools/ops/gen_function_schema.py:451 VERIFY_FN_KEYS) or another
+  lane's file (G4, G5) whose fixtures are irregular; the model-selection ones fit the 8-row Ridge fixture, whose two folds
+  score the same -64/3, so no fold fault moves them.
+- 10 judged by one new light function test each, `src/core/schema/verify_lanes.d/judged_metricsfn.json`
+  (`identity.judged.*`), on 4 to 6 rows, every output stated whole except what no hand can work (a SHA-256 hex text,
+  wall-clock seconds), each named in its note. mutual_info_classif: the contingency estimator (x_prep/mutual_info.mojo
+  mi_dd_unit) of a column equal to y and one independent of it, [ln 2, 0] at 1e-6. mutual_info_regression: Ross's
+  estimator of a discrete column against y = [0, 1, 10, 11] with one neighbour, m = 1 for every row and no tie for the
+  noise words to decide: psi(4) - psi(2) = 5/6 at 1e-6. get_scorer_names: the 54 names of msel_scorer_spec.mojo
+  `_named_table` in byte order, the first exactly and the whole list as one contained text. split_descriptor: schema,
+  n_rows, n_features, n_folds and fold_sizes of three KFold folds of six rows, exact; its five SHA-256 texts stay
+  digest-judged. The six cross-validation tools on Ridge(alpha=2) over one feature with spacing 2, every fold fit closed
+  form (coef = Sxy / (Sxx + 2)) and scored by R^2, tolerance 1e-4: cross_val_score [-24, 0.4375]; cross_validate the
+  same, train_score [0.75, 0.75] and the fold rows; cross_val_predict [-10, -6, 11, 13]; validation_curve at alpha 2
+  and 6 (test [[-24, 0.4375], [0.75, -1.328125]]); learning_curve at sizes [2, 3] on six rows (test [[9/14, -2811/224],
+  [9/14, 9/14]], train [[0.75, 0.75], [6/7, 6/7]]); permutation_test_score with one-row groups, so every permutation
+  within a group is the identity whatever the draws: score and permutation scores -11.78125, pvalue 1.
+- 1 recorded "no judged answer through verify's reads: digest + arm only", its obstacle in its row:
+  model_selection.check_cv (its one output is a SPLIT state handle; its test digests it as the SHA-256 of the state's
+  after-split, core/verify_run.mojo:4868-4889, and runs those after calls with an empty judgement, :4706 `_after_digest`,
+  so no expect form reaches the folds).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w684`): the unit's arms are the one-ulp store
+  gates and the fold-id swaps, which cannot fail an answer at 1e-4 or move a fold's size, so six new patches fault each
+  function's own arithmetic, each `git apply --check --directory=src`: mi_dd_unit's joint frequency c / (N - 1) ([0.9241962,
+  0]); mi_reduce_unit kind 2's `used` less one per value (clipped to 0); split_descriptor's n_test before n_train
+  ([2, 4, 2, 4, 2, 4]); the CV tools' read-back `_scores` (msel_cv_entry.mojo) taking unit i xor 1 (cross_val_score,
+  cross_validate, validation_curve, learning_curve: fold scores exchanged); `_place_response` (cross_val_predict's
+  placement only) reversing a side's rows ([-6, -10, 13, 11]); msel_pvalue counting > for >= (0.25). The existing
+  native patch core/sabotage/c_scorer_names_unsorted.patch is also the verify arm of get_scorer_names (the native row
+  stays until this arm reads CAUGHT, part (b)'s rule). Every faulted body is host code the C library runs on every
+  column (the prep units run through the host program and the device's generic stage loop, x_prep/device.mojo, whose
+  special cases are OP_MI_CD and OP_MI_CC only), so each is one cpu+gpu row.
+
+**The five units' totals after lanes w666, w668, w674, w681, w684 and their audits (2026-12-23), from the table.** The
+ARMED, NOT JUDGED names of the five units: linear 30 -> 0, cluster 30 -> 3, decomposition 25 -> 0, prepsel 25 -> 0,
+metricsfn 11 -> 1: 121 -> 4, the four each recorded with its exact obstacle in its row (PAGA, PolynomialCountSketch,
+SkewedChi2Sampler: audit w668a; model_selection.check_cv: lane w684). 117 names judged: 114 by new light tests
+(judged_linear 27, judged_cluster 27, judged_decomposition 25, judged_prepsel 25, judged_metricsfn 10), 1 on an existing
+test (MinMaxScaler) and 2 by tests of lane w643 (ElasticNet, Lasso). The five units in the table now: linear 49 COVERED IN VERIFY, 1 native
+only, 4 lane but no arm; cluster 52 covered, 3 armed and not judged; decomposition 94 covered, 21 lane but no arm;
+prepsel 32 covered; metricsfn 133 covered, 1 armed and not judged, 3 native only, 52 lane but no arm. The WHOLE MAP
+(1,177 names): 652 COVERED IN VERIFY, 243 ARMED, NOT JUDGED, 46 COVERED ONLY BY A NATIVE CHECK, 172 LANE BUT NO ARM, 64
+EXEMPT. The goal of zero ARMED, NOT JUDGED names outside an exact obstacle is met in the five units only: 239 such names
+are in the eleven other units, which no lane of this campaign has taken (stats 52, series 41, nnsession 38, nnlayer 25,
+nnmodels 16, meta 15, trees 14, prob 12, lmcausal 8, lmtok 7, lmbyte 4, kernel 4, nnscvi 1, two shared between
+nnlayer / nnsession and lmbyte / lmtok); each is owed the same treatment, unit by unit. References of the 27 linear, 27
+cluster, 25 decomposition, 25 prepsel and 10 metricsfn new tests are owed (recorded at the release;
+identity.judged.spectral-embedding's expected values changed, its fixture and digest did not).
