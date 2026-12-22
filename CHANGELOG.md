@@ -184,11 +184,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   PyTorch's); `get_last_lr()`, `last_epoch`, `base_lrs` and `state_dict()` / `load_state_dict()` as PyTorch's.
   `ReduceLROnPlateau.step(metrics)` takes `mode`, `factor`, `patience`, `threshold`, `threshold_mode`, `cooldown`,
   `min_lr` and `eps`; `SequentialLR(optimizer, schedulers, milestones)` and `ChainedScheduler(schedulers)` are new.
-  `OneCycleLR` and `CyclicLR` with `cycle_momentum=True` cycle SGD's `momentum` and `Adam`'s and `AdamW`'s `betas[0]`; it is
-  refused, as PyTorch's, for an optimizer without momentum (`Adagrad`, `Adadelta`, `Adafactor`), and for `RMSprop`,
-  `Adamax`, `NAdam`, `LAMB`, `Lion` and `RAdam`, whose kernels carry their momentum's powers. `LambdaLR` and
-  `MultiplicativeLR` are refused in words (they take a Python function). A schedule's rates are the fit's own body:
-  the standalone `step()` and `Sequential.configure` evaluate one function. Removed (no alias): the optimizers'
+  `OneCycleLR` and `CyclicLR` with `cycle_momentum=True` cycle SGD's and `RMSprop`'s `momentum` and `Adam`'s and
+  `AdamW`'s `betas[0]`; it is refused, as PyTorch's, for an optimizer without momentum (`Adagrad`, `Adadelta`,
+  `Adafactor`), and for `Adamax`, `NAdam`, `LAMB`, `Lion` and `RAdam`, whose kernels carry their momentum's powers.
+  `LambdaLR` and `MultiplicativeLR` are refused in words (they take a Python function). `step()` of `StepLR`,
+  `MultiStepLR`, `ExponentialLR`, `ConstantLR`, `LinearLR` and `PolynomialLR` is PyTorch's recursive form over each
+  group's current `lr`, in float64 (a rate set between steps is carried on, as PyTorch's); their `step(epoch)`,
+  `lr_at`, `lr_values` and every other kind's rates are the closed form the fit evaluates (float32; the other kinds'
+  PyTorch `get_lr` is itself closed, except `CosineAnnealingLR`'s, whose float64 cosine the core does not have in a
+  form every host computes alike). Removed (no alias): the optimizers'
   `lr_schedule` option and attribute, the schedules' own `base_lr` / `peak_lr`, `device`, `config()` and
   `from_config`. Bits change for `StepLR` and `ExponentialLR` rates past the first step, `OneCycleLR` where `max_lr`
   is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
