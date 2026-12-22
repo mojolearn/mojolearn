@@ -1046,6 +1046,9 @@ def array_plan(a):
         "block_dtypes": list(a.get("dtypes") or ["F32"]),
         "variadic": bool(a.get("variadic")),
         "held": held_array(a),
+        # lane w667 (task O): the caller's arrays the method ADDS to the held ones (add_param_group): an ordinary
+        # variadic argument of the caller's, appended to the adapter's held arrays once the call succeeds
+        "holds": bool(a.get("holds")),
         # adapters4 (genfix4 G4-2): the estimator param whose object's HELD arrays this array is, or None
         "held_by": held_by(a),
         "optional": bool(a.get("optional")),
@@ -1236,6 +1239,8 @@ def method_plan(m):
                                 if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
         "keyword_arrays": keyword_arrays,
         "held_names": [a["name"] for a in arrays if a["held"]],
+        # lane w667 (task O): the arrays every adapter appends to its held arrays after the call (`holds`)
+        "holds_names": [a["name"] for a in arrays if a["holds"]],
         "input_aliases": aliases,
         # the method's positional inputs without the names the C form leaves out (offer's `unused_names`), then its
         # non-variadic arrays not among them; the same over the keyword arrays (the block of a fit given keyword arrays)

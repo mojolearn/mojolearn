@@ -914,6 +914,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
+               # lane w667 (task O; manifest only): the method's group param (python_dict_lift) whose Python dict
+               # carries the method's "holds" arrays as its 'params' (torch's add_param_group({'params': [...]}))
+               "python_group_arrays",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
@@ -3257,6 +3260,11 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # method>: the held arrays of THAT object (GradScaler.step(optimizer, grads): the named optimizer's
                      # params), passed first as "held" passes self's
                      "held_by",
+                     # lane w667 (task O; manifest only): "holds": true, the arrays a method ADDS to the held arrays
+                     # (an optimizer's add_param_group): a caller's inout variadic list after the method's "held" one,
+                     # appended to the adapter's held arrays once the call succeeds (every later "held" block passes
+                     # them, in that order)
+                     "holds",
                      # lane wire5-gen (leftovers3 W-LO14; manifest only): the dict_arrays param whose array entries
                      # this variadic array carries, each named by its key
                      "dict_of",
@@ -3353,6 +3361,12 @@ def check_arrays(e, m, w):
                     or k != 0):
                 problem(wa, "held_by names an \"estimator\" param of the method whose held arrays this first, inout, "
                             "variadic array is (not with \"held\")")
+        if "holds" in a and (a["holds"] is not True or a.get("held") or "held_by" in a or a.get("role") != "inout"
+                             or a.get("variadic") is not True or k != len(arrays) - 1
+                             or not any(isinstance(b, dict) and b.get("held") for b in arrays[:k])):
+            # lane w667 (task O): the arrays an optimizer's add_param_group adds to its held ones
+            problem(wa, "holds takes true, on the method's last array, an inout variadic list after its \"held\" one "
+                        "(the arrays the adapter adds to its held arrays after the call)")
         if a.get("variadic") and not a.get("held") and "held_by" not in a:
             # (genfix 2026-12-07: a "held" list is the adapter's leading block, the arrays it keeps from construction
             # (nn2b2 W1: an optimizer's params), not Python's *args: it is neither counted nor placed last)
@@ -3493,6 +3507,13 @@ def check_wave1_method(e, m, w):
     # called with None)
     if "python_hidden" in m and m["python_hidden"] is not True:
         problem(w, "python_hidden takes true (the adapter calls it; Python offers no such method)")
+    if "python_group_arrays" in m and not (
+            any(isinstance(q, dict) and q.get("name") == m["python_group_arrays"] and q.get("python_dict_lift")
+                for q in m.get("params") or ())
+            and any(isinstance(a, dict) and a.get("holds") for a in m.get("arrays") or ())):
+        # lane w667 (task O): Python's add_param_group(param_group): the dict's 'params' are the "holds" arrays
+        problem(w, "python_group_arrays names a python_dict_lift param of the method, beside a \"holds\" array (the "
+                   "Python dict's 'params' are those arrays)")
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
@@ -8283,10 +8304,11 @@ def manifest_array(a):
         out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
     if "held_by" in a:
         out["held_by"] = a["held_by"]  # genfix4 (mixed-precision2 WIRING 2): that param's object's held arrays
-    for key in ("held", "python_nested"):
+    for key in ("held", "python_nested", "holds"):
         if a.get(key):
             # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
-            # passed here first; a nested Python list (microbatch-major) flattened by the adapter
+            # passed here first; a nested Python list (microbatch-major) flattened by the adapter; lane w667: "holds",
+            # the arrays the adapter adds to its held ones after the call (add_param_group)
             out[key] = True
     if a.get("positions"):
         out["positions"] = True  # (2026-12-16) positions the caller gives (SCVI's gene_list): R's page says from 1
@@ -8314,6 +8336,8 @@ def manifest_admit_method(m, inputs):
                 "python_required", "none_positional",
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
+                # lane w667: the group param whose Python dict carries the "holds" arrays (add_param_group)
+                "python_group_arrays",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
