@@ -2104,7 +2104,8 @@ typedef struct mojolearn_table {
  * kDLROCMHost) becomes the core's strided descriptor (the one host admission then takes it by pointer when dense in a
  * dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
  * array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
- * a Program's run, refused in words by every other method and function); a device array is never copied to the host
+ * a Program's run, written on the device by a function that fills it whole, nn.init's tensor, refused in words by every
+ * other method and function); a device array is never copied to the host
  * by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
  * mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
  * in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and
