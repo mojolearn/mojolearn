@@ -124,6 +124,19 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
            through mojolearn_member_call_named (smoke_lack_b.h `lackb_names`); IsotonicRegression gained it with
            scikit-learn's (rt-classical: this loop sized it and called it as a plain output) */
         if (op == MOJOLEARN_OP_NAMES) continue;
+        if (op == MOJOLEARN_OP_PARTIAL_FIT) {
+            /* lane w694: partial_fit (lane w520-s1: every SGD kind, scikit-learn's one epoch from the fitted state) is
+               mojolearn_member_fit with flags MOJOLEARN_OP_PARTIAL_FIT (ABI 8, as smoke_fam2e.h calls it), never a
+               member call; one more epoch over the fitted state with the fit's y; its exact t_ and its two-epoch
+               identity are member case w694.sgd_regressor_two_partial_fits_are_two_epochs */
+            const void *py = labelled ? (const void *)MOJOLEARN_CONFORMANCE_Y_CODES
+                                      : ((fit_inputs & MOJOLEARN_INPUT_Y) ? (const void *)y : NULL);
+            OK(mojolearn_member_fit(family, state, x, n, cols, MOJOLEARN_DTYPE_F32, py, py ? n : 0, py ? 1 : 0,
+                                    labelled ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
+                                    labelled ? MOJOLEARN_CONFORMANCE_CLASSES : 0, MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, 0, 0,
+                                    0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            continue;
+        }
         int64_t out_op = op == MOJOLEARN_OP_FIT ? fo : op;
         int64_t oc = 1, od = -1;
         if (output != MOJOLEARN_OUTPUT_SCALAR) {
@@ -159,8 +172,13 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
             have_score = 1;
         }
         if (rc == 0 && dst != NULL && fam2a_is_float(dtype)) {
+            /* lane w694: predict_log_proba is scikit-learn's np.log(predict_proba) (lane w520-s1,
+               x_linear/sgd_member.mojo `_proba`): -inf where a float32 probability is exactly 0 is its answer; NaN and
+               +inf are not */
+            int log_proba = strcmp(name, "predict_log_proba") == 0;
             for (int64_t i = 0; i < n * oc; i++)
-                if (!isfinite(fam2a_elem(dst, dtype, i))) {
+                if (!isfinite(fam2a_elem(dst, dtype, i))
+                    && !(log_proba && isinf(fam2a_elem(dst, dtype, i)) && fam2a_elem(dst, dtype, i) < 0)) {
                     CHECK(0, "%s.%s output [%lld] is %g", k->est, name, (long long)i, fam2a_elem(dst, dtype, i));
                     break;
                 }
