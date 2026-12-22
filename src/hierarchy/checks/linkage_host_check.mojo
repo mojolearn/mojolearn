@@ -130,9 +130,10 @@ def _check(name: String, x: List[Float32], m: Int, d: Int, n_clusters: Int, is_s
     # the dense route's walk over every pair is scikit-learn's, equal distances included
     var oracle = _walk_oracle(dists, m)
     var ops = HostOps()
+    var slot = ops.put(dists)
     var order = List[Int32]()
     var step = List[Float32]()
-    ops.single_walk(ops.put(dists), m, order, step)
+    ops.single_walk(slot, m, order, step)
     var dense = List[Int32]()
     var heights = List[Float32]()
     single_linkage_from_walk(order, step, m, dense, heights)
