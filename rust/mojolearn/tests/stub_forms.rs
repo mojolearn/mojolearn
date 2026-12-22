@@ -14,11 +14,28 @@
 #![allow(unexpected_cfgs)]
 #![cfg(mojolearn_stub_forms)]
 
-use mojolearn::{call_function, ArrayData, ArrayRef, ErrorKind, Estimator, FunctionOutput, Outputs, ParamValue, Params,
-                Value, WarningCategory};
+use mojolearn::{call_function, ArrayData, ArrayMut, ArrayRef, ErrorKind, Estimator, FunctionArray, FunctionOutput,
+                Outputs, ParamValue, Params, Value, WarningCategory};
 
 fn call(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Outputs {
-    call_function(path, arrays, values).unwrap_or_else(|e| panic!("{path}: {e}"))
+    // audit w682d: the call by path takes each array as a FunctionArray (read here: the stub's paths write none)
+    let arrays: Vec<(&str, FunctionArray<'_>)> = arrays.iter().map(|(k, a)| (*k, FunctionArray::Read(*a))).collect();
+    call_function(path, &arrays, values).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+#[test]
+fn a_shared_array_is_refused_where_the_function_writes_it() {
+    // audit w682d: by path, a FunctionArray::Read (a shared slice) given for an array the function writes in place
+    // (nn.init.constant_'s tensor, the manifest's "inplace") is refused before the library is reached, in words naming
+    // the ArrayMut form; the same array lent as FunctionArray::Write reaches the library (the stub answers it)
+    let data = [0.0f32; 4];
+    let shared = ArrayRef::new(&data, &[2, 2]).unwrap();
+    let e = call_function("nn.init.constant_", &[("tensor", FunctionArray::Read(shared))],
+                          &[("val", Value::Float(1.0))]).unwrap_err();
+    assert!(e.text().contains("tensor is written in place; give it as an ArrayMut"), "{}", e.text());
+    let mut owned = [0.0f32; 4];
+    let lent = ArrayMut::new(&mut owned, &[2, 2]).unwrap();
+    let _ = call_function("nn.init.constant_", &[("tensor", FunctionArray::Write(lent))], &[("val", Value::Float(1.0))]);
 }
 
 fn record(arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> String {

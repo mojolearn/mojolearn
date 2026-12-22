@@ -47,6 +47,8 @@ pub use runtime::{
     // lane w682b: an array the core writes, made only from a mutable borrow (nn.init, clip_grad_norm_, out=, an
     // optimizer's parameters)
     ArrayMut,
+    // audit w682d: an array of call_function by path, read (an ArrayRef) or written (an ArrayMut)
+    FunctionArray,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]

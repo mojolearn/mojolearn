@@ -701,6 +701,10 @@ def test_an_array_a_function_writes_is_an_array_mut():
     assert "pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {" in text
     assert 'call.array_mut(c"out", out.into());' in text
     assert "ArrayMut, ArrayRef, FunctionCall" in text
+    # audit w682d: the call by path's table of the arrays each function writes (runtime.rs `call_function` refuses a
+    # shared ArrayRef for one of them): the in-place keys of the function in manifest order, no read-only one
+    assert "pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[" in text
+    assert '    ("nn.fill_", &["tensor", "grads", "out"]),' in text
 
 
 def test_an_admit_methods_inout_arrays_and_held_arrays_are_array_mut():

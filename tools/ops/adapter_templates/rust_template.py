@@ -2790,6 +2790,15 @@ def functions_text(plans):
             "// one could be elided (as estimators.rs)",
             "#![allow(clippy::needless_lifetimes)]",
             ""]
+    # audit w682d: the arrays each function WRITES (the manifest's "inplace"), by path, for runtime.rs `call_function`
+    # (the call by path), which refuses a shared ArrayRef (FunctionArray::Read) for one of them before the core is
+    # reached; the generated wrappers below take an ArrayMut there, so they never read it. Searched once per call by path
+    written = [(f["path"], [a["name"] for a in f["arrays"] if a.get("inplace")]) for f in plans["functions"]]
+    out += ["/// The arrays each function writes in place, by path (the manifest's \"inplace\"): `call_function` by path",
+            "/// refuses a shared `ArrayRef` for one of them (it takes an `ArrayMut` there, as the wrappers below do).",
+            "pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &["]
+    out += ["    (%s, &[%s])," % (rust_str(p), ", ".join(rust_str(k) for k in keys)) for p, keys in written if keys]
+    out += ["];", ""]
     # lane wire-gen (G0 "result_class"): Python's result class of a function's RESULT, as a Rust name of the same
     # fields ([`Outputs`]: get by name, nested(part, field) for a part's), declared once per class at the crate path
     classes = []
@@ -3163,8 +3172,8 @@ def _rs_case_value(kind, value):
             "str": "Value::Text(%s.to_owned())" % rust_str(value) if kind == "str" else ""}[kind]
 
 
-CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, Params, Target, Value};
+CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionArray, FunctionOutput, MatrixView, NdArray,
+                Options, Output, Outputs, Params, Target, Value};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -3199,7 +3208,7 @@ struct Answer<'a> {
 /// THE DIGEST of one answer: the core's function digest, ONE call; the line names the dtype and rows x cols handed over
 fn digest(name: &str, part: &str, answer: Answer<'_>) {
     let Answer { array, dtype, rows, cols } = answer;
-    match call_function("digest", &[("value", array)], &[]) {
+    match call_function("digest", &[("value", array.into())], &[]) {
         Ok(o) => match text_of(&o) {
             Ok(t) => line(name, part, &format!("{t}\t{dtype}\t{rows}x{cols}")),
             Err(t) => refused(name, part, &t),
@@ -3281,7 +3290,7 @@ fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool
     }
 }
 
-fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) {
+fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, FunctionArray<'_>)], values: &[(&str, Value)]) {
     *run += 1;
     match call_function(path, arrays, values) {
         Ok(o) => match o.get(output) {
@@ -3349,16 +3358,18 @@ def cross_language_rs(plans):
             refs = []
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
                 # lane w682b: an array the function WRITES (the manifest's "inplace") is a mutable local lent as an
-                # ArrayMut (the call by path takes it as its ArrayRef: runtime.rs `call_function`); was a shared borrow
-                # of an immutable local, which the core then wrote
+                # ArrayMut (audit w682d: the call by path takes a FunctionArray, Write for it, Read for every other:
+                # runtime.rs `call_function` refuses a Read where the function writes); was a shared borrow of an
+                # immutable local, which the core then wrote
                 writes = key in written.get(c["path"], ())
                 body.append("        let %sa%d: [%s; %d] = [%s];" % ("mut " if writes else "", j, RS_ELEM[dtype],
                                                                     len(data),
                                                                     ", ".join(_rs_number(v, dtype) for v in data)))
                 shown = ", ".join(str(s) for s in shape)
-                refs.append(("(%s, ArrayRef::from(mojolearn::ArrayMut::new(&mut a%d, &[%s]).expect(\"the case's "
-                             "shape\")))" if writes else
-                             "(%s, ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\"))") % (rust_str(key), j, shown))
+                refs.append(("(%s, FunctionArray::Write(mojolearn::ArrayMut::new(&mut a%d, &[%s]).expect(\"the "
+                             "case's shape\")))" if writes else
+                             "(%s, FunctionArray::Read(ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\")))")
+                            % (rust_str(key), j, shown))
             values = ["(%s, %s)" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
             body.append("        function(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
                 rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),

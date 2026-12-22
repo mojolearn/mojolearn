@@ -6559,12 +6559,32 @@ impl<'a, T: Element> From<&'a mut Matrix<T>> for ArrayMut<'a> {
     }
 }
 
-impl<'a> From<ArrayMut<'a>> for ArrayRef<'a> {
-    /// The written array as a [`call_function`] argument (the call by path, which takes every array as an
-    /// `ArrayRef`): the mutable borrow is kept for 'a. An array a function writes is given to `call_function` only
-    /// this way.
-    fn from(a: ArrayMut<'a>) -> ArrayRef<'a> {
-        a.array
+// (Deleted, audit w682d: `From<ArrayMut> for ArrayRef`, which made a written array into the shared `ArrayRef` that
+// `call_function` by path took for every array: the call could not tell it from a shared slice, so a read-only slice
+// given there for an array the core writes was written through. The call by path takes a [`FunctionArray`] now.)
+
+/// One array of [`call_function`] (the call by path, audit w682d): read by the core ([`FunctionArray::Read`], a shared
+/// borrow) or WRITTEN by it ([`FunctionArray::Write`], an [`ArrayMut`]: a mutable borrow). The call refuses, before
+/// it reaches the core, a `Read` array where the function writes that array (the generated table of the manifest's
+/// in-place arrays, `functions.rs` `WRITTEN_ARRAYS`), so a shared slice is never written through, as the generated
+/// wrappers refuse it at compile time. `From` an [`ArrayRef`] and an [`ArrayMut`]: `("x", a.into())`.
+#[derive(Debug)]
+pub enum FunctionArray<'a> {
+    /// An array the call reads (a shared borrow).
+    Read(ArrayRef<'a>),
+    /// An array the call writes in place (a mutable borrow).
+    Write(ArrayMut<'a>),
+}
+
+impl<'a> From<ArrayRef<'a>> for FunctionArray<'a> {
+    fn from(a: ArrayRef<'a>) -> FunctionArray<'a> {
+        FunctionArray::Read(a)
+    }
+}
+
+impl<'a> From<ArrayMut<'a>> for FunctionArray<'a> {
+    fn from(a: ArrayMut<'a>) -> FunctionArray<'a> {
+        FunctionArray::Write(a)
     }
 }
 
@@ -8450,11 +8470,16 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
 static FOUND_BY_PATH: Mutex<Vec<(CString, FunctionMeta)>> = Mutex::new(Vec::new());
 
 /// Calls the public function at `path` (`"metrics.r2_score"`) by name, with arrays and values by their Python names
-/// (the generated wrappers do the same with the path found once). An array the function writes in place (`nn.init`'s
-/// tensor, `clip_grad_norm_`'s gradients, an `out=`) is given as an [`ArrayMut`] made into an `ArrayRef`
-/// (`ArrayRef::from(ArrayMut::new(&mut data, &shape)?)`), never as an `ArrayRef` of a shared slice: this call by
-/// path cannot tell the two apart at compile time, the generated wrappers do.
-pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
+/// (the generated wrappers do the same with the path found once). Each array is a [`FunctionArray`]: one the function
+/// reads is an [`ArrayRef`] (`("x", ArrayRef::new(&x, &[n])?.into())`), one it writes in place (`nn.init`'s tensor,
+/// `clip_grad_norm_`'s gradients, an `out=`) an [`ArrayMut`] (`("tensor", ArrayMut::new(&mut w, &[r, c])?.into())`).
+/// A shared `ArrayRef` given for an array the function writes is refused here, before the core is reached (audit
+/// w682d: the call by path took every array as an `ArrayRef`, so a read-only slice there was written through); the
+/// generated wrappers refuse it at compile time.
+pub fn call_function(path: &str, arrays: &[(&str, FunctionArray<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
+    // audit w682d: the arrays this function writes (the manifest's "inplace", generated), read once per call by path
+    let written = crate::functions::WRITTEN_ARRAYS.iter().find(|(p, _)| *p == path).map(|(_, keys)| *keys);
+    let path_text = path;
     let path = c_string(path, "a function path")?;
     // lane adapters-cost: each path is found and described ONCE per process and kept (was mojolearn_function_find,
     // _describe and two _function_output reads per output on every call); a refusal is not kept
@@ -8477,7 +8502,18 @@ pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&st
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
-        call.arrays.push((Cow::Owned(c_string(k, "an array name")?), *a));
+        let array = match a {
+            FunctionArray::Read(r) => {
+                if written.is_some_and(|keys| keys.contains(k)) {
+                    return Err(Error::adapter("TypeError", format!(
+                        "{path_text}: {k} is written in place; give it as an ArrayMut (a mutable borrow: \
+                         FunctionArray::Write), not a shared ArrayRef")));
+                }
+                *r
+            }
+            FunctionArray::Write(m) => m.array(),
+        };
+        call.arrays.push((Cow::Owned(c_string(k, "an array name")?), array));
     }
     for (k, v) in values {
         call.keyword(k, v.clone());
