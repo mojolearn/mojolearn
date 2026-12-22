@@ -2118,11 +2118,13 @@ def array_line(owner, attr, a, where):
     if "dlpack" in a:
         # audit w683a: "dlpack": true, core VERIFY_ARRAY_DLPACK -11: a dense numeric array handed through DLPack, as a
         # framework's host tensor arrives (core/verify_run.mojo `_dlpack_in`); its bytes are one little-endian int64
-        # header word, the elements' dtype code, then the elements (the tensor's byte_offset skips the header)
-        if a["dlpack"] is not True or "csr" in a or a["dtype"] not in DLPACK_DTYPES:
-            raise TableError("%s: array %s: \"dlpack\": true takes a dense array of %s" % (
+        # header word, the elements' dtype code, then the elements (the tensor's byte_offset skips the header). Lane w701:
+        # "dlpack": "read_only", a tensor its producer marked READ_ONLY (core VERIFY_DLPACK_READ_ONLY 256 in that word)
+        if (a["dlpack"] is not True and a["dlpack"] != "read_only") or "csr" in a or "strides" in a or (
+                a["dtype"] not in DLPACK_DTYPES):
+            raise TableError("%s: array %s: \"dlpack\": true (or \"read_only\") takes a dense array of %s" % (
                 where, a.get("key"), ", ".join(sorted(DLPACK_DTYPES))))
-        raw = struct.pack("<q", DTYPE_CODES[a["dtype"]]) + raw
+        raw = struct.pack("<q", DTYPE_CODES[a["dtype"]] + (256 if a["dlpack"] == "read_only" else 0)) + raw
         word = -11
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)

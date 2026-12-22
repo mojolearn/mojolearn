@@ -238,6 +238,9 @@ comptime VERIFY_CSR_HEAD = 24
 comptime VERIFY_ARRAY_DLPACK = -11
 #: the header word of a VERIFY_ARRAY_DLPACK array's bytes (the DLPack byte_offset of its elements)
 comptime VERIFY_DLPACK_HEAD = 8
+#: lane w701: or-ed into that header word, the tensor is handed as a DLPack 1.0 one its producer marked READ_ONLY (the
+#: generator's "dlpack": "read_only"): read as any array, refused where the call writes it in place
+comptime VERIFY_DLPACK_READ_ONLY = 256
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
 #: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
 #: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,

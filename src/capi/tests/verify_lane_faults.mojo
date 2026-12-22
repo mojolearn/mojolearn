@@ -324,6 +324,10 @@ def test_nn_init_functions() raises:
     _matched("identity.nn-init.dirac.column-major-rank3")
     _matched("identity.clip-grad-norm.column-major-rank3")
     _matched("identity.clip-grad-norm.c-order-twin")
+    # lane w701, the in-place arrays in the direct DLPack form (arm w701_dlpack_read_only_written: the refusal lane is
+    # served; arm dlpack_byte_offset_dropped: the in-place lane's last two elements keep 9)
+    _matched("identity.nn-init.constant.dlpack-in-place")
+    _matched("identity.nn-init.constant.dlpack-read-only-refused")
 
 
 def test_signal_integrate_functions() raises:

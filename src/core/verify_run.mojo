@@ -252,7 +252,7 @@ from std.os.path import isdir
 from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACTIVITY
 from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CSR in the parts form
 # audit w683a: a function lane's array handed through DLPack (`_dlpack_in`)
-from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD
+from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD, VERIFY_DLPACK_READ_ONLY
 from core.verify_c import VERIFY_C_LAYOUT_DLPACK  # lane w691: that array in the direct form
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function lane's array lent in another layout
@@ -1590,10 +1590,18 @@ def _bump_csr(mut bytes: List[UInt8], bump: Int) -> Bool:
 
 
 def _dlpack_element(bytes: List[UInt8]) -> Int:
-    """The MEMBER dtype of a VERIFY_ARRAY_DLPACK array's elements (its header word), -1 for bytes without a header."""
+    """The MEMBER dtype of a VERIFY_ARRAY_DLPACK array's elements (its header word's low byte), -1 for bytes without a
+    header."""
     if len(bytes) < VERIFY_DLPACK_HEAD:
         return -1
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0])
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0]) & 255
+
+
+def _dlpack_read_only(bytes: List[UInt8]) -> Bool:
+    """Lane w701: whether a VERIFY_ARRAY_DLPACK array is handed as a tensor its producer marked read-only (the header
+    word's VERIFY_DLPACK_READ_ONLY; `_dlpack_element` read the header before)."""
+    return (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0])
+            & VERIFY_DLPACK_READ_ONLY) != 0
 
 
 def _bump_dlpack(mut bytes: List[UInt8], bump: Int) -> Bool:
@@ -1621,7 +1629,9 @@ def _dlpack_in(a: VerifyArray) raises -> List[Int64]:
     the caller puts the tensor's address where the array goes with VERIFY_C_LAYOUT_DLPACK as its dtype word (rank 0,
     shape NULL: the tensor states them) and mojolearn_function_call's entry describes it (core/dlpack_in.mojo
     `dlpack_lower_block`; was described here through mojolearn_dlpack_describe, which left the header). The caller keeps
-    `a` and the answer alive and unmoved while the call reads them. Once per such array per call."""
+    `a` and the answer alive and unmoved while the call reads them. Once per such array per call. Lane w701: an array
+    marked read-only (`_dlpack_read_only`) is a DLManagedTensorVersioned (DLPack 1.0: version, manager, deleter and the
+    READ_ONLY flag before the same DLTensor), its dtype word with the versioned bit (the caller's)."""
     var dtype = _dlpack_element(a.bytes)
     var code = -1
     var bits = 0
@@ -1638,12 +1648,17 @@ def _dlpack_in(a: VerifyArray) raises -> List[Int64]:
         raise Error("RuntimeError: " + _WORDS + "the DLPack array '" + a.key + "' has no element type header (an "
             + "internal error: the tables of this build disagree; please report it)")
     var rank = len(a.shape)
-    var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
-    managed[0] = Int64(Int(a.bytes.unsafe_ptr()))
-    managed[1] = Int64(1)  # device_type kDLCPU (int32 @8), device_id 0 (int32 @12)
-    managed[2] = Int64(rank + (code << 32) + (bits << 40) + (1 << 48))  # ndim @16, code @20, bits @21, lanes 1 @22
-    managed[3] = Int64(Int(a.shape.unsafe_ptr()) if rank > 0 else 0)  # shape (int64 extents)
-    managed[5] = Int64(VERIFY_DLPACK_HEAD)  # byte_offset: the elements follow the header word
+    var managed = List[Int64](length=10, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
+    var at = 0  # the DLTensor's first word
+    if _dlpack_read_only(a.bytes):
+        managed[0] = Int64(1)  # version {major 1, minor 0}; manager_ctx @8 and deleter @16 stay 0
+        managed[3] = Int64(1)  # flags @24: READ_ONLY
+        at = 4
+    managed[at] = Int64(Int(a.bytes.unsafe_ptr()))
+    managed[at + 1] = Int64(1)  # device_type kDLCPU (int32 @8), device_id 0 (int32 @12)
+    managed[at + 2] = Int64(rank + (code << 32) + (bits << 40) + (1 << 48))  # ndim @16, code @20, bits @21, lanes 1 @22
+    managed[at + 3] = Int64(Int(a.shape.unsafe_ptr()) if rank > 0 else 0)  # shape (int64 extents)
+    managed[at + 5] = Int64(VERIFY_DLPACK_HEAD)  # byte_offset: the elements follow the header word
     return managed^
 
 
@@ -4986,16 +5001,23 @@ def _written_index(lane: VerifyLane, w: Int, arrays: List[VerifyArray]) raises -
 def _written_bytes(lane: VerifyLane, w: Int, arrays: List[VerifyArray], laid: List[List[UInt8]],
                    laid_of: List[Int]) raises -> List[UInt8]:
     """Lane w682c: the bytes of read-back entry `w` as they are now: its laid buffer whole, in memory order (a strided
-    array's gaps included), or the array's own bytes (dense, C order). One copy of a light array."""
+    array's gaps included), or the array's own bytes (dense, C order; lane w701: a DLPack array's elements, without the
+    header word its byte_offset skips). One copy of a light array."""
     var k = _written_index(lane, w, arrays)
     if laid_of[k] >= 0:
         return laid[laid_of[k]].copy()
+    if arrays[k].dtype == VERIFY_ARRAY_DLPACK:
+        var elements = List[UInt8](capacity=max(len(arrays[k].bytes) - VERIFY_DLPACK_HEAD, 1))
+        for b in range(VERIFY_DLPACK_HEAD, len(arrays[k].bytes)):  # small-loop(a light array's bytes)
+            elements.append(arrays[k].bytes[b])
+        return elements^
     return arrays[k].bytes.copy()
 
 
 def _written_dtype(lane: VerifyLane, w: Int, arrays: List[VerifyArray]) raises -> Int:
-    """Lane w682c: the dtype of read-back entry `w` (its array's)."""
-    return arrays[_written_index(lane, w, arrays)].dtype
+    """Lane w682c: the dtype of read-back entry `w` (its array's; a DLPack array's elements', lane w701)."""
+    var k = _written_index(lane, w, arrays)
+    return _dlpack_element(arrays[k].bytes) if arrays[k].dtype == VERIFY_ARRAY_DLPACK else arrays[k].dtype
 
 
 def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: List[SchemaValue],
@@ -5058,7 +5080,8 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
             block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
             block.ranks.append(Int64(0))
             block.shapes.append(0)
-            block.dtypes.append(Int64(VERIFY_C_LAYOUT_DLPACK))
+            # (lane w701: a read-only one is a versioned tensor, MOJOLEARN_DLPACK_VERSIONED 1)
+            block.dtypes.append(Int64(VERIFY_C_LAYOUT_DLPACK + (1 if _dlpack_read_only(arrays[k].bytes) else 0)))
             continue
         block.ptrs.append(Int(arrays[k].bytes.unsafe_ptr()))
         block.ranks.append(Int64(len(arrays[k].shape)))

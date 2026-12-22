@@ -1,0 +1,11 @@
+--- a/core/dlpack_in.mojo
++++ b/core/dlpack_in.mojo
+@@ -157,7 +157,7 @@
+         words[3] = Int64(vendor)
+         words[4] = Int64(device_id)  # word 5, the stream, stays 0: the caller synchronized its own stream
+     elif writable == 0:
+-        words[4] = Int64(ADMIT_STRIDED_READ_ONLY)  # lane w701: read as any array; refused where the call writes it
++        words[4] = Int64(0)  # SABOTAGE w701-dlpack-read-only-written (lane w701): the read-only mark is dropped, so a call that writes the array in place writes the tensor
+     var step = item
+     var a = rank - 1
+     while a >= 0:  # small-loop(the tensor's axes, last first)

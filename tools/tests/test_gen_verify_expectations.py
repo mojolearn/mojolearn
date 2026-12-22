@@ -12,6 +12,7 @@ inputs; no build, no core.
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
 import importlib.util
+import struct
 from pathlib import Path
 
 import pytest
@@ -143,6 +144,21 @@ def test_a_function_lane_lends_a_strided_array_and_reads_back_what_the_call_wrot
              "arrays": [{"key": "tensor", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}]}
     plain_lines = T.verify_function_lanes({"verify_lanes": [plain]}, manifest, {})[0]["lines"]
     assert not any("strided_keys" in x or "written_arrays" in x for x in plain_lines)
+
+
+def test_a_dlpack_array_marked_read_only_carries_the_mark_in_its_header_word():
+    # lane w701: "dlpack": "read_only" is the DLPack array (dtype word -11) whose header word is the element code | 256
+    # (core/verify_types.mojo VERIFY_DLPACK_READ_ONLY); true is the code alone; any other word is refused
+    a = {"key": "tensor", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}
+    one = struct.pack("<d", 1.0).hex()
+    plain = T.array_line("lane", "arrays", dict(a, dlpack=True), "x")
+    marked = T.array_line("lane", "arrays", dict(a, dlpack="read_only"), "x")
+    assert ", -11, " in plain and struct.pack("<q", 1).hex() + one in plain
+    assert ", -11, " in marked and struct.pack("<q", 257).hex() + one in marked
+    with pytest.raises(T.TableError, match="read_only"):
+        T.array_line("lane", "arrays", dict(a, dlpack="written"), "x")
+
+
 def test_an_after_call_states_its_own_expect_list():
     # audit w684a (2026-12-23): a function lane whose answer is a STATE (check_cv's splitter) judges the after call run on
     # it: the after call's "expect" entries come first, each tagged VERIFY_CALL_AFTER - k in expect_calls, and the

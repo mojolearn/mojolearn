@@ -2284,6 +2284,12 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w682b_init_kaiming_default_as_n
 # .constant.strided-view, .dirac.column-major-rank3 and identity.clip-grad-norm.column-major-rank3 WRONG (host code
 # after the call on every column: the CPU column judges it)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w682c_write_back_last_slice_dropped.patch	# column: cpu
+# coverage-c-w701-dlpack-read-only-written (lane w701): core/dlpack_in.mojo drops the mark of a tensor its producer made
+# read-only; identity.nn-init.constant.dlpack-read-only-refused WRONG (the call is served and writes the tensor).
+# coverage-dlpack-byte-offset-dropped against the in-place form: identity.nn-init.constant.dlpack-in-place WRONG (the
+# last two elements keep 9)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and
 # train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
 # the training forward zeroes or doubles the hidden values: not 321)
