@@ -1322,6 +1322,9 @@ OFFERED_TYPES = {}
 #: audit w632a: the estimator_type! structs estimators_text WROTE (core name -> struct name): the classes a function
 #: answering ONE new state returns as their struct (function_rs); any other class's state is the generic Estimator
 STATE_TYPES = {}
+#: (lane w658) the methods estimator_rs WROTE per class (core name -> {core method name}; a method LEFT with its reason
+#: is not in it), so the cross-language runner (_xl_states_rs) calls only what the struct offers
+METHODS_WRITTEN = {}
 
 
 def admit_rs(e, m, cell, names):
@@ -2218,6 +2221,7 @@ def estimator_rs(e):
             lazy = iterated_rs(e, m)
             if lazy is None:
                 body += method_rs(e, m, kind, detail, cells[m["name"]], names)
+                METHODS_WRITTEN.setdefault(core, set()).add(m["name"])  # (lane w658: written, not LEFT)
             else:
                 # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the public
                 # method is Python's generator as Rust walks it. Lane w17-core: the crate-private whole-answer form
@@ -2360,6 +2364,7 @@ def estimators_text(plans):
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
     STATE_TYPES.clear()
+    METHODS_WRITTEN.clear()
     STRUCT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
@@ -3360,7 +3365,18 @@ def _xl_states_rs(plans):
     if not states:
         return []
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
-    fns, classes = FORMS["functions"], FORMS["estimators"]
+    fns = FORMS["functions"]
+    # (lane w658: the orchestrator's generator run printed "CROSS_LANGUAGE GAP state_h5ad_round_trip: the Rust adapter
+    # writes no write_h5ad, read_h5ad or SingleCellData": the check read FORMS["estimators"], the forms test's table of
+    # SETTERS, which a class with no parameter (SingleCellData()) never enters, while the crate wrote the struct. The
+    # classes are now the structs estimators_text WROTE (STATE_TYPES: the type read_h5ad's call returns, one_state_type)
+    # with the plain build (`builder().build()`), and their methods the ones estimator_rs WROTE (METHODS_WRITTEN))
+    plain = {e["name"] for e in plans["estimators"] if not (e.get("construct_with") or e.get("construct_input"))}
+
+    def written(cls, names, built):
+        # (`built`: the runner makes it with builder().build(), the plain build)
+        return cls in STATE_TYPES and (cls in plain or not built) and all(
+            n in METHODS_WRITTEN.get(cls, ()) for n in names)
 
     def fn(path, given):
         # the generated function by its module and name, its required arguments by core name (a `&str` one as the
@@ -3380,7 +3396,7 @@ def _xl_states_rs(plans):
         out.append("    // %s" % c["case"])
         if c["form"] == "h5ad":
             if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
-                    "SingleCellData" not in classes:
+                    not written("SingleCellData", ("set", "get"), True):
                 cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad or "
                                                        "SingleCellData"))
                 continue
@@ -3391,8 +3407,8 @@ def _xl_states_rs(plans):
                 body.append("        let e%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
                                                                   ", ".join(_rs_number(v, dtype) for v in data)))
             body += ["        let path = dir.join(%s).to_string_lossy().into_owned();" % rust_str(c["file"]),
-                     "        let made_back = (|| -> mojolearn::Result<mojolearn::%s> {" % classes["SingleCellData"]["type"],
-                     "            let data = mojolearn::%s::builder().build()?;" % classes["SingleCellData"]["type"]]
+                     "        let made_back = (|| -> mojolearn::Result<mojolearn::%s> {" % STATE_TYPES["SingleCellData"],
+                     "            let data = mojolearn::%s::builder().build()?;" % STATE_TYPES["SingleCellData"]]
             for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
                 body.append("            data.set(ArrayRef::new(&e%d, &[%d, %d])?, %s&Options::new().keyword(\"slot\", %s)"
                             ".keyword(\"key\", %s))?;" % (j, rows, cols, "None, " * (n_arrays - 1), rust_str(slot),
@@ -3423,8 +3439,10 @@ def _xl_states_rs(plans):
             body += ["            }", "        }", "    }"]
             out += body
         else:
-            if "import_model" not in fns:
-                cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model"))
+            # (lane w658: and the ImportedProgram struct with its run, which import_model's call returns: STATE_TYPES)
+            if "import_model" not in fns or not written("ImportedProgram", ("run",), False):
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model or ImportedProgram "
+                                                       "run"))
                 continue
             count = 1
             for s in c["shape"]:  # small-loop(the input's four axes)

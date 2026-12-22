@@ -1,0 +1,11 @@
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -626,7 +626,7 @@
+     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call.flags & MEMBER_FAMILY_QUERY) != 0
+                      and call.block == PIPE_QUERY_LOG_PROBA)
+     try:
+-        for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
++        for s in range(last - 1):  # SABOTAGE pipe-call-skip-last-transform (lane w654): off by one, the step just before the last fitted one is never applied at predict (host driver, both columns)
+             var w = pipe_plan_at(words, s)
+             if w < 0:
+                 continue

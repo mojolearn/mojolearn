@@ -1,0 +1,16 @@
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -1205,5 +1205,5 @@
+     var d = q[2]
+     var k = q[3]
+-    var include_self = q[6] != 0
++    var include_self = q[6] == 0  # SABOTAGE graph-fn-include-self-inverted (lane w654b): kneighbors_graph's include_self read inverted (host work, both columns)
+     var held = List[Float32]()
+     var x = _x_dense(a, q, who, held)
+@@ -1232,5 +1232,5 @@
+     var n = q[1]
+     var d = q[2]
+-    var include_self = q[5] != 0
++    var include_self = q[5] == 0  # SABOTAGE graph-fn-include-self-inverted (lane w654b): radius_neighbors_graph's include_self read inverted
+     var radius = _f(ff, 0)
+     var held = List[Float32]()

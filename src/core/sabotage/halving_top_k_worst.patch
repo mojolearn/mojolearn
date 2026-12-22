@@ -1,0 +1,11 @@
+--- a/model_selection/msel_halving_run.mojo
++++ b/model_selection/msel_halving_run.mojo
+@@ -158,7 +158,7 @@
+     var start = max(m - keep, 0)
+     var out = List[Int](capacity=max(m - start, 1))
+     for j in range(start, m):  # driver-loop: over the kept candidates (ascending score: the best last)
+-        out.append(survivors[order[j]])
++        out.append(survivors[order[j - start]])  # SABOTAGE halving-top-k-worst (lane w654b): the WORST `keep` candidates survive (host RUN, both columns)
+     return out^
+
+

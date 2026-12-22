@@ -1,0 +1,11 @@
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1992,7 +1992,7 @@
+     b -/+ z(1 - alpha / 2) se from the fitted float32 params and bse, by the fit's own quantile and bounds, so a
+     level gives the bits the fit gives at it. Host, O(k) over the parameters (lane audit-python: this was a
+     refusal decided in Python)."""
+-    var qz = sc_ndtri(sub(Float32(1), mul(Float32(0.5), alpha)))
++    var qz = sc_ndtri(sub(Float32(1), alpha))  # SABOTAGE logit-conf-int-one-sided (lane w654): the half of alpha dropped, a one-sided quantile (z(0.95) for z(0.975) at alpha 0.05) (host work, both columns)
+     for a in range(k):  # small-loop(parameters)
+         var lh = sc_logit_bounds(beta[a], bse[a], qz)
+         dst[2 * a] = lh[0]

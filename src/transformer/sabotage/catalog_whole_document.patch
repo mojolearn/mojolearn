@@ -1,0 +1,11 @@
+--- a/transformer/hf_models_fn_entry.mojo
++++ b/transformer/hf_models_fn_entry.mojo
+@@ -161,7 +161,7 @@
+         return dst^
+     if json_kind(doc, models) != JSON_ARRAY:
+         raise Error("TypeError: model metadata requires exact list or tuple storage")
+-    json_write(doc, models, dst)
++    json_write(doc, root, dst)  # SABOTAGE catalog-whole-document (lane w654): the wrong node written, the whole catalog document (schema word and all) for its models list (host work, both columns)
+     return dst^
+
+
