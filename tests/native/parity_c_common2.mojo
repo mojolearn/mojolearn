@@ -203,8 +203,9 @@ def kx(key: String, h: Int) -> Kw:
 
 
 def kab(a: Int, b: Int) -> Kw:
-    var k = kw_int("a", a)
-    k.put_int("b", b)
+    """A Session binary operation's two tensors, by torch's names (input, other; lane w642, N6)."""
+    var k = kw_int("input", a)
+    k.put_int("other", b)
     return k^
 
 
