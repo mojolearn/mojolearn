@@ -10539,7 +10539,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:   "same_as"  another lane of this file whose digest this lane's must equal in the same run (core VerifyLane.same_as)
 #:   "expect"   {"values": [numbers], "atol": number >= 0}, or a list of them: the analytic oracle of the digested
 #:              call's first numeric field (core VerifyLane's leading expectations: expect_values / expect_tolerances,
-#:              one entry per oracle); a lane with one states every value of its estimator's conformance_construct
+#:              one entry per oracle); a lane with one states every value of its estimator's conformance_construct.
+#:              (lane w695) An oracle with "name" judges that output's values instead (a CSR result's "data")
 #:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
@@ -10764,7 +10765,12 @@ def lane_expect_oracles(ex):
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol"}:
+        # (lane w695) "name": the output the oracle judges (its values within atol), for a call whose first numeric
+        # field is not the answer (a CSR result's indptr before its data: the text vectorizers); without it the
+        # digested call's first numeric field, as before
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name"}:
+            return None
+        if "name" in o and (not isinstance(o["name"], str) or not o["name"]):
             return None
         values = o.get("values")
         atol = o.get("atol", 0.0)
@@ -10776,7 +10782,10 @@ def lane_expect_oracles(ex):
                 return None
         if not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
             return None
-        out.append({"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)})
+        oracle = {"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)}
+        if "name" in o:
+            oracle["name"] = o["name"]
+        out.append(oracle)
     return out
 
 

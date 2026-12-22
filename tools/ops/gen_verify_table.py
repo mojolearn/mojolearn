@@ -898,7 +898,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
-            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0))
+            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0), oracle.get("name", ""))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1069,10 +1069,13 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol):
+def oracle_lines(values, atol, name=""):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
-    values within `atol` (core/verify_run.mojo `_leading_check`)."""
+    values within `atol` (core/verify_run.mojo `_leading_check`). (lane w695) An oracle that names its output
+    ("name"): that output's values within `atol` (EXPECT_VALUES), as a function case's named expectation is judged."""
+    if name:
+        return entry_lines(name, EXPECT_VALUES, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
 
 
