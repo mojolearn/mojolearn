@@ -794,15 +794,18 @@ classdef Model < handle
                 end
                 over = any(strcmp(spec.overwrite, base));
                 nd = ndims(v);
+                % (C order: above rank 2, and a matrix the core reads then writes: a column-major one it refuses to
+                % write; a vector keeps MATLAB's own rank rule)
+                c_order = nd > 2 || (~over && ~isvector(v));
                 if over
                     w = zeros(size(v), 'like', v);
-                elseif nd > 2
+                elseif c_order
                     w = permute(v, nd:-1:1);
                 else
                     w = zeros(size(v), 'like', v);
                     w(:) = v(:);
                 end
-                if nd > 2
+                if c_order
                     w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
                 end
                 arrays{k} = w;

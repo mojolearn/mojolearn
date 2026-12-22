@@ -2884,12 +2884,19 @@ print.mojolearn_float <- function(x, ...) {
     float <- inherits(v, "mojolearn_float")
     if (base[[i]] %in% info$overwrite) {
       fresh <- vector(typeof(v), if (float) length(v) * .ml_float_size(v) else length(v))
+      attributes(fresh) <- attributes(v)
+      p[[3L]] <- FALSE
+    } else if (!float && length(p[[2L]]) >= 2L) {
+      # one copy in C order (R's array transposed: its memory is the C order of the extents R states), lent so (the
+      # third word FALSE): the core reads a written matrix row-major (a column-major one it refuses to write), and
+      # `.ml_written_arrays` transposes it back
+      fresh <- aperm(v)
       p[[3L]] <- FALSE
     } else {
       # one copy: a float value's bytes (unclass duplicates the shared vector), any other vector by an index subset
       fresh <- if (float) unclass(v) else v[seq_along(v)]
+      attributes(fresh) <- attributes(v)
     }
-    attributes(fresh) <- attributes(v)
     p[[1L]] <- fresh
     packed[[i]] <- p
   }
@@ -2897,12 +2904,15 @@ print.mojolearn_float <- function(x, ...) {
 }
 
 # The written copies of the in-place arrays that are not "overwrite", as outputs by their array's name: one array as
-# itself, an array list's items as a list (`.ml_function_outputs`).
+# itself (a C-order copy transposed back once: `.ml_fresh_arrays`), an array list's items as a list
+# (`.ml_function_outputs`).
 .ml_written_arrays <- function(packed, keys, info) {
   base <- sub("\\..*$", "", keys)
   out <- list()
   for (name in setdiff(intersect(info$inplace, base), info$overwrite)) {
-    items <- lapply(packed[base == name], function(p) p[[1L]])
+    items <- lapply(packed[base == name], function(p) {
+      if (isFALSE(p[[3L]]) && length(p[[2L]]) >= 2L) aperm(p[[1L]]) else p[[1L]]
+    })
     out[[name]] <- if (name %in% info$lists) unname(items) else items[[1L]]
   }
   out
