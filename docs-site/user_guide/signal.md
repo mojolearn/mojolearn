@@ -12,7 +12,7 @@ written for them needs a new import and little else.
 | Convolve, correlate, detrend | `convolve`, `correlate`, `detrend` |
 | Change the sampling rate | `resample_poly`, `upfirdn` |
 | Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |
-| Multitaper spectra | `dpss`, `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
+| Multitaper spectra | `windows.dpss` (in `mojolearn.signal.windows`, as SciPy), `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
 | Wavelets | `dwt`, `idwt`, `wavedec`, `waverec`, `cwt`, `WaveletPacket` |
 | Change points | `cusum`, `online_changepoint_detection`, `Pelt` |
 
