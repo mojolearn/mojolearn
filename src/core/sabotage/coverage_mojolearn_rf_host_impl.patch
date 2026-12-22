@@ -2,9 +2,9 @@ diff --git a/ensemble/mojolearn_rf_host_impl.mojo b/ensemble/mojolearn_rf_host_i
 index dc02ce717b..3561e30ca5 100644
 --- a/ensemble/mojolearn_rf_host_impl.mojo
 +++ b/ensemble/mojolearn_rf_host_impl.mojo
-@@ -6,6 +6,16 @@ calls these; the session structs are re-exported there under the same names."""
- from std.memory import ArcPointer, unsafe_memcpy
- from ensemble.forest_export_binding_impl import copy_forest_export_leaves
+@@ -7,6 +7,16 @@ calls these; the session structs are re-exported there under the same names."""
+ from core.host_parallel import host_parallelize
+ from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_target_moments
  from ensemble.host.rf_oracle import RfHostForest, RfHostParams, n_sampled_rows_host
 +from std.memory import bitcast
 +
@@ -50,9 +50,9 @@ index dc02ce717b..3561e30ca5 100644
          lp[i] = model.left_child[i]
          if gains_addr != 0:
              # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
-@@ -241,6 +251,9 @@ def rf_host_export_into(
-                 model.leaf_moments[2 * i] if held else Int64(0), model.leaf_moments[2 * i + 1] if held else Int64(0),
-                 model.label_scale)
+@@ -258,6 +268,9 @@ def rf_host_export_into(
+     if targets > 0 and moments_addr != 0:
+         _rf_host_export_target_moments(model, moments_addr)
      copy_forest_export_leaves(model.leaves, leaves_addr, 0)
 +    var sab_lp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=leaves_addr)
 +    for i in range(len(model.leaves)):
