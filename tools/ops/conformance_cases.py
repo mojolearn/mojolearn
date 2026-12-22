@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE ONE CONFORMANCE CASE FILE (lane adapters-thin, 2026-12-09; adapters-dedup-PLAN.md Layer 3): capi/tests/
-conformance.cases, read by every language's runner (C, C++, Rust, Go, Julia, R, MATLAB, Lean, Mojo, Python) with one
-small parser each, instead of nine generated copies of the same cases as language code. Written by
+conformance.cases, replayed by the C program (capi/tests/member_cases_run.h and conformance_reader.h: the one replay
+of the cases against the real library since 2026-12-14, AGENTS.md "All testing is in verify"; the language runners
+that once read it with one small parser each are deleted), instead of nine generated copies of the same cases as
+language code. Written by
 tools/ops/gen_function_schema.py from two documents it builds in memory: gen_member_schema.py's member conformance
 (`conformance_text`) and its own function conformance (`conformance_text`). The tools read it back with `read_cases`
 (the exact inverse of the writer) and `documents`. (lane cases-one, 2026-12-10: the documents' JSON copies,
