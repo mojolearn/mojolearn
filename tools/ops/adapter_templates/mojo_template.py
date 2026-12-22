@@ -3841,6 +3841,8 @@ EXTERN_CALLS = (
     # lane w687 (L4; ABI 17): a DLPack tensor's deleter (mojo_api/values.mojo DLPackTensor.__del__) and a RESULT's
     # device field handed out as a DLPack tensor
     "mojolearn_dlpack_free", "mojolearn_result_dlpack",
+    # lane w691 (ABI 17): a host array lent as a CPU DLPack tensor (mojo_api/functions.mojo `dlpack_lend`)
+    "mojolearn_dlpack_lend",
 )
 #: (the adapter's word, the header's #define): every dtype, operation, value-kind, layout, table, column and notice word
 #: the adapter names, written with the header's value (no number copied by hand). The adapter keeps its words (the

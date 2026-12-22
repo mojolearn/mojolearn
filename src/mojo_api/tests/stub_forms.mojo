@@ -15,6 +15,7 @@ where `mojo` is absent):
 What it cannot catch: anything the core computes or decides (that stays with the conformance cases)."""
 from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
+from mojo_api.functions import dlpack_lend  # lane w691: a host array lent as a CPU DLPack tensor
 from mojo_api.member import Member, named_float, named_int, named_text, named_bool, named_none, named_numbers
 from mojo_api.capi_extern import mojolearn_member_free
 from mojo_api.values import SchemaValue, DLPackTensor
@@ -381,6 +382,35 @@ def main() raises:
     check(failures, dv.dtype == (CAPI_LAYOUT_DLPACK | CAPI_DLPACK_VERSIONED) and
           ov.dtype == (CAPI_LAYOUT_DLPACK | CAPI_DLPACK_VERSIONED | CAPI_ARRAY_INOUT) and owner.release() == 0,
           "a DLPack owner's direct form")
+    # lane w691 (ABI 17): A CPU DLPACK TENSOR IN. A host array lent as a DLPack tensor by the core (`dlpack_lend`,
+    # mojolearn_dlpack_lend) goes to a function AS ITSELF (`FunctionArray.dlpack`, the direct form); the stand-in
+    # describes it as the core does and records the host array's elements ("layout=dlpack", then the same dtype, shape
+    # and sum as the host array's own record), and dropping the owner calls the tensor's deleter EXACTLY ONCE (stub.lends:
+    # one more lent, one more released)
+    var lend_akeys: List[String] = ["a"]
+    var host_arrays = List[FunctionArray]()
+    var host_values: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    host_arrays.append(FunctionArray.f64(host_values.copy(), 2, 2))
+    var host_line = record_line(echo(no_keys, no_values, lend_akeys, host_arrays), "array a")
+    var counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
+    var lent_before = counts.get("lent")[0]
+    var released_before = counts.get("released")[0]
+    var lent_from = FunctionArray.f64(host_values.copy(), 2, 2)
+    var tensor = dlpack_lend(lent_from)
+    var dl_arrays = List[FunctionArray]()
+    dl_arrays.append(FunctionArray.dlpack(tensor))
+    var dl_line = record_line(echo(no_keys, no_values, lend_akeys, dl_arrays), "array a")
+    _ = tensor.address()  # (alive past the call that read it: AGENTS.md part 6)
+    counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
+    var lent_once = counts.get("lent")[0] == lent_before + 1.0 and counts.get("released")[0] == released_before
+    _ = tensor^  # the owner's drop: the deleter, once
+    _ = lent_from.rows  # (the lent elements outlive the tensor)
+    counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
+    check(failures, has(dl_line, "layout=dlpack") and has(dl_line, "dtype=F64") and has(dl_line, "shape=2x2")
+          and has(dl_line, "sum=10") and has(host_line, "dtype=F64") and has(host_line, "shape=2x2")
+          and has(host_line, "sum=10"), "a lent CPU DLPack tensor in: the host array's elements")
+    check(failures, lent_once and counts.get("released")[0] == released_before + 1.0
+          and counts.get("lent")[0] == lent_before + 1.0, "a lent CPU DLPack tensor: the deleter once")
     # READ: the dtypes (every one as float64, the adapter's form), scalar / dst / absent / rank 3, text
     var d = call("stub.dtypes", no_keys, no_values, List[String](), no_arrays)
     var f32 = d.get("f32")
