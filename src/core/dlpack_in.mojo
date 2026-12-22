@@ -329,6 +329,23 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
     return low^
 
 
+def dlpack_function_refused(n: Int, keys: Int, dtypes: Int) raises:
+    """A FUNCTION's array block (mojolearn_function_call / _call_form) holds no direct-form tensor: a function's outputs
+    are sized before the call from the arrays' ranks and extents (mojolearn_function_call_form takes no array address),
+    which the direct form does not state, so a DLPack array of a function goes as mojolearn_dlpack_describe's strided
+    descriptor (docs/plans/OPEN_WORK_0.9.2.md section D: the direct form in functions). Refused in words; one compare
+    per array per call."""
+    if n <= 0 or dtypes == 0:
+        return
+    var dw = _I64P(unsafe_from_address=dtypes)
+    for i in range(n):  # small-loop(the call's arrays: one compare each)
+        var word = Int(dw[i])
+        if word >= 0 and (word & DLPACK_LAYOUT_DLPACK) != 0:
+            raise Error("TypeError: " + _c_name(keys, i) + ": a function's array is given as the strided descriptor "
+                + "mojolearn_dlpack_describe makes of a host DLPack tensor, not as the tensor itself "
+                + "(MOJOLEARN_LAYOUT_DLPACK is taken by estimator and model calls)")
+
+
 struct DLPackOne(Movable):
     """One array argument of a C call (X, y or sample_weight) as its readers see it (`dlpack_lower_one`): the caller's
     pointer and word, or this call's description of a DLPack tensor (`words`, owned here, alive until the entry

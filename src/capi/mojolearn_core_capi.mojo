@@ -337,7 +337,7 @@ from core.array_contiguous import array_contiguous  # thin-core audit: a C-order
 # lane interchange: DLPack and the Arrow C data interface at the C boundary
 from core.dlpack_in import dlpack_describe, dlpack_free
 # lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here
-from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one
+from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_function_refused
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -10132,6 +10132,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     # decoded); nothing for every other call (one kind compare per value)
     var state_locks = ProcessLockHold(0)
     try:
+        dlpack_function_refused(n_arrays, array_keys, dtypes)  # lane w687: one compare per array
         _named_state_locks(n, kinds, integers, handles, state_locks)
     except error:
         return _refused(String(error))
