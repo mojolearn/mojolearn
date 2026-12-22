@@ -485,6 +485,11 @@ def test_a_rank4_case_array_is_built_in_its_stated_extents_in_every_language():
     # the rank-3 form is the same rule (lane w620c's X), and rank 2 keeps its matrix form
     assert julia_template._jl_array("F32", (1, 1, 2), [1.0, 2.0]).endswith(", 2, 1, 1), (3, 2, 1))")
     assert r_template._r_array("F32", (2, 3), data[:6]).startswith("matrix(")
+    # audit w651a: MATLAB drops trailing extents of 1 at any rank, so an array whose stated shape ends in 1 goes with
+    # its extents stated (mojolearn.Model.shaped) and keeps its rank; any other keeps MATLAB's own form
+    assert matlab_template._m_array("F32", (2, 3, 1), data[:6]) == (
+        "mojolearn.Model.shaped(permute(reshape(single([0.0 1.0 2.0 3.0 4.0 5.0]), 1, 3, 2), [3 2 1]), [2 3 1])")
+    assert not matlab_template._m_array("F32", (2, 1, 3, 2), data).startswith("mojolearn.Model.shaped(")
 
 
 def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fields():

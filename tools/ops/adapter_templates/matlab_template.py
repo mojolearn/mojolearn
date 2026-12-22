@@ -1503,12 +1503,22 @@ def _m_array(dtype, shape, data):
     if len(shape) >= 3:
         # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped features x steps x rows
         # (MATLAB fills by its first index) and its axes reversed, so X(i, j, k) is the case's element (i, j, k);
-        # (lane w651) any rank above 2 the same way: the reversed extents filled, the axes reversed (MATLAB keeps
-        # every extent but trailing ones of 1, which it drops at any rank)
+        # (lane w651) any rank above 2 the same way: the reversed extents filled, the axes reversed
         n = len(shape)
-        return "permute(reshape(%s, %s), [%s])" % (items, ", ".join("%d" % s for s in reversed(shape)),
-                                                   " ".join(str(k) for k in range(n, 0, -1)))
+        return _m_stated("permute(reshape(%s, %s), [%s])" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                             " ".join(str(k) for k in range(n, 0, -1))), shape)
     return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
+
+
+def _m_stated(expr, shape):
+    """(audit w651a) A MATLAB array expression of rank >= 3 given in its stated shape: MATLAB drops trailing extents of
+    1 at any rank (a (2, 3, 1) array is held 2 x 3), so such an array would reach the adapter of a lower rank; it goes
+    as mojolearn.Model.shaped(array, [extents]) (Model.m `shaped`: the logical extents stated, the data in MATLAB's
+    order, which reshape(data, extents) is), read by the MEX's array reader (ml_farray_of's mojolearn_shaped). An
+    array whose last extent is not 1 keeps its own form (its rank is MATLAB's own)."""
+    if len(shape) < 3 or shape[-1] != 1:
+        return expr
+    return "mojolearn.Model.shaped(%s, [%s])" % (expr, " ".join("%d" % s for s in shape))
 
 
 def _xl_states_m(plans, estimators, by_path, digest_line):
@@ -1569,7 +1579,8 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
                     "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"])),
                     # (every element `fill`: MATLAB's column-major array of the stated extents holds the bytes the core
                     # reads row-major)
-                    "        X = single(%r) * ones(%s, 'single');" % (float(c["fill"]), shape),
+                    "        X = %s;" % _m_stated("single(%r) * ones(%s, 'single')" % (float(c["fill"]), shape),
+                                              tuple(c["shape"])),
                     "        Y = p.%s('arrays', X);" % names["run"],
                     "        if iscell(Y)", "            Y = Y{1};", "        end"]
             out += digest_line(c["case"], "Y")
