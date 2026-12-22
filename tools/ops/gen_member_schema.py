@@ -4666,6 +4666,8 @@ def declaration_names_problems(seq):
     by_query = {m["query"]: m["name"] for m in seq.get("methods", [])
                 if isinstance(m, dict) and isinstance(m.get("query"), int)}
     for q, n in enumerate(names):
+        if n == "-" and q not in by_query:
+            continue  # (lane w685: a retired query, upsample3d's 24: no row has it, the later queries keep theirs)
         if by_query.get(q) != n:
             problem(str(DECLARATION_NAMES_FILE.name), "SEQ_LAYER_METHOD_NAMES[%d] is %r, the Sequential row of query %d "
                                                       "is %r" % (q, n, q, by_query.get(q)))

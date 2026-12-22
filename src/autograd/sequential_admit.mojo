@@ -505,6 +505,10 @@ def sequential_layer_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     method's name); `finals` its parameters' final values in the method's (Python's) order. Once per added layer."""
     try:
         var w = seq_layer_words(e.function, finals)
+        # (lane w685: an upsample call that states no rank is chosen by the model's input when it is added; one
+        # compare of the method's name per added layer)
+        if e.function == "upsample" and seq_upsample_axes(finals) == 0:
+            w = seq_upsample_by_rank_words(finals, w)
         _put_all(words, w)
     except error:
         if validate:
@@ -556,9 +560,11 @@ def _in(o: List[SchemaValue], dims: Int) raises -> List[Float64]:
 
 
 def _up3(o: List[SchemaValue], mode: Int) raises -> List[Float64]:
-    """upsample3d's words (the door's `_up3_layer`, :196) from (size, scale_factor, mode, align_corners)."""
+    """The 3-D upsampling's words (the door's `_up3_layer`, :196) from (size, scale_factor, mode, align_corners): the
+    record SEQ_UPSAMPLE3D, its kernel the 3-D one (lane w685: built by upsample for a call stating three spatial axes,
+    by the Upsample specification and by UNet's 3-D decoder; the method upsample3d that ran it is removed)."""
     if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
-        raise Error("ValueError: upsample3d takes either size or scale_factor")
+        raise Error("ValueError: upsample takes either size or scale_factor")
     var align = 0
     if o[3].kind != SCHEMA_VALUE_NONE:
         if mode == 0:
@@ -589,6 +595,118 @@ def _up3(o: List[SchemaValue], mode: Int) raises -> List[Float64]:
         f = _num(o[1])
     var args: List[Int] = [od, oh, ow, mode, align, 0]
     return _rec(SEQ_UPSAMPLE3D, od, oh, f, args)
+
+
+def _upsample_axes(v: SchemaValue) raises -> Int:
+    """The spatial axes a size or scale_factor value states: its tuple's length (1, 2 or 3); 0 for a number or None
+    (lane w685)."""
+    if not _seq_like(v):
+        return 0
+    var n = len(_items(v).values)
+    if n < 1 or n > 3:
+        raise Error("ValueError: upsample: size and scale_factor hold one value per spatial axis (1, 2 or 3 of them)")
+    return n
+
+
+def _upsample_scale(v: SchemaValue) raises -> SchemaValue:
+    """scale_factor as the one factor the records hold (a tuple's equal elements; a number or None as it is)."""
+    if not _seq_like(v):
+        return v.copy()
+    var items = _items(v)
+    for k in range(1, len(items.values)):  # small-loop(the spatial axes, at most 3)
+        if items.values[k] != items.values[0]:
+            raise Error("ValueError: scale_factor must be the same on every axis (give size for different output "
+                + "sizes per axis)")
+    if not (items.values[0] > 0.0):
+        raise Error("ValueError: scale_factor must be a positive number")
+    return _v_float(items.values[0])
+
+
+def seq_upsample_axes(o: List[SchemaValue]) raises -> Int:
+    """THE RANK OF ONE upsample CALL (lane w685; PyTorch's one nn.Upsample, whose rank is its input's): 3 when the
+    call states three spatial axes (a size or scale_factor triple, mode 'trilinear', dims=3), 1 when it states one or
+    two (a 1- or 2-tuple, 'linear', 'bilinear', dims=1 or 2: the record that reads 1-D or 2-D from its input when the
+    model is built), 0 when it states none (a number and 'nearest': chosen by the model's input when the layer is
+    added, `sequential_layer_hook`). Ways that state different ranks are refused. Once per added layer."""
+    var mode_name = schema_text_str(o[2])
+    var mode_axes = 0
+    if mode_name == "linear":
+        mode_axes = 1
+    elif mode_name == "bilinear":
+        mode_axes = 2
+    elif mode_name == "trilinear":
+        mode_axes = 3
+    elif mode_name != "nearest":
+        raise Error("ValueError: mode must be 'nearest', 'linear', 'bilinear' or 'trilinear'")
+    var dims = 0
+    if len(o) > 4 and o[4].kind != SCHEMA_VALUE_NONE:
+        dims = _pos(o[4], "dims", 1)
+        if dims > 3:
+            raise Error("ValueError: dims must be 1, 2 or 3 (the spatial axes upsampled)")
+    var stated: List[Int] = [_upsample_axes(o[0]), _upsample_axes(o[1]), mode_axes, dims]
+    var three = False
+    var fewer = False
+    for k in range(len(stated)):  # small-loop(the four ways a call states its axes)
+        if stated[k] == 3:
+            three = True
+        elif stated[k] > 0:
+            fewer = True
+    if three and fewer:
+        raise Error("ValueError: upsample: size, scale_factor, mode and dims state different numbers of spatial axes")
+    return 3 if three else (1 if fewer else 0)
+
+
+def _upsample(o: List[SchemaValue]) raises -> List[Float64]:
+    """upsample's words (lane w685: one name, upsample3d folded in; the two records and their kernels are the ones
+    the two names built): the 3-D record (`_up3`) for a call stating three spatial axes, else the 1-D / 2-D record
+    (SEQ_UPSAMPLE, its axes read from the input when the model is built). A scale_factor tuple is its one factor."""
+    if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
+        raise Error("ValueError: upsample takes either size or scale_factor")
+    var axes = seq_upsample_axes(o)
+    var mode_name = schema_text_str(o[2])
+    var one = List[SchemaValue](capacity=4)
+    one.append(o[0].copy())
+    one.append(_upsample_scale(o[1]))
+    one.append(o[2].copy())
+    one.append(o[3].copy())
+    if axes == 3:
+        return _up3(one, 0 if mode_name == "nearest" else 1)
+    var mode = 0 if mode_name == "nearest" else (1 if mode_name == "linear" else 2)
+    var align = 0
+    if one[3].kind != SCHEMA_VALUE_NONE:
+        if mode == 0:
+            raise Error("ValueError: align_corners can only be set with mode 'linear' or 'bilinear'")
+        align = _bool_word(one[3])
+    var oh = 0
+    var ow = 0
+    var f = 0.0
+    if one[0].kind != SCHEMA_VALUE_NONE:
+        var hw = _pair(one[0], "size", False)
+        oh = hw[0]
+        ow = hw[1]
+    else:
+        if not (one[1].kind == SCHEMA_VALUE_INT or one[1].kind == SCHEMA_VALUE_FLOAT) or not (_num(one[1]) > 0.0):
+            raise Error("ValueError: scale_factor must be a positive number")
+        f = _num(one[1])
+    return _rec(SEQ_UPSAMPLE, oh, ow, f, [oh, ow, mode, align, 0, 0])
+
+
+def seq_upsample_by_rank_words(o: List[SchemaValue], two: List[Float64]) raises -> List[Float64]:
+    """An upsample call that states no rank (seq_upsample_axes 0: a number and 'nearest') as the Upsample
+    specification's form (SEQ_FORM_SPEC, `seq_add_spec`): its 1-D / 2-D record `two` and its 3-D record, the one
+    chosen by the model's input when the layer is added (a (channels, depth, height, width) input takes the 3-D one;
+    word [3] = 2: an input not known yet keeps the 1-D / 2-D record, read at the build, as before lane w685). Once
+    per added layer."""
+    var w = List[Float64](length=1 + SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(SEQ_FORM_SPEC)
+    w[1] = Float64(SEQ_SPEC_UPSAMPLE)
+    w[1 + 3] = 2.0
+    for k in range(len(two)):  # small-loop(one record's form words)
+        w[1 + SEQ_SPEC_RECORD + k] = two[k]
+    var three = _up3(o, 0)
+    for k in range(len(three)):  # small-loop(one record's form words)
+        w[1 + SEQ_SPEC_RECORD3 + k] = three[k]
+    return w^
 
 
 def _afno(o: List[SchemaValue]) raises -> List[Float64]:
@@ -930,32 +1048,7 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
             code = SEQ_REPLICATION_PAD
         return _rec(code, pads[0], pads[1], f, [pads[0], pads[1], pads[2], pads[3], 2 if two else 1, 0])
     if name == "upsample":
-        if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
-            raise Error("ValueError: upsample takes either size or scale_factor")
-        var mode_name = schema_text_str(o[2])
-        var mode = 0 if mode_name == "nearest" else (1 if mode_name == "linear" else (2 if mode_name == "bilinear"
-                                                                                       else -1))
-        if mode < 0:
-            if mode_name != "trilinear":
-                raise Error("ValueError: mode must be 'nearest', 'linear', 'bilinear' or 'trilinear'")
-            return _up3(o, 1)
-        var align = 0
-        if o[3].kind != SCHEMA_VALUE_NONE:
-            if mode == 0:
-                raise Error("ValueError: align_corners can only be set with mode 'linear' or 'bilinear'")
-            align = _bool_word(o[3])
-        var oh = 0
-        var ow = 0
-        var f = 0.0
-        if o[0].kind != SCHEMA_VALUE_NONE:
-            var hw = _pair(o[0], "size", False)
-            oh = hw[0]
-            ow = hw[1]
-        else:
-            if not (o[1].kind == SCHEMA_VALUE_INT or o[1].kind == SCHEMA_VALUE_FLOAT) or not (_num(o[1]) > 0.0):
-                raise Error("ValueError: scale_factor must be a positive number")
-            f = _num(o[1])
-        return _rec(SEQ_UPSAMPLE, oh, ow, f, [oh, ow, mode, align, 0, 0])
+        return _upsample(o)
     if name == "pixel_shuffle" or name == "pixel_unshuffle":
         var label = String("upscale_factor") if name == "pixel_shuffle" else String("downscale_factor")
         var factor = _pos(o[0], label, 1)
@@ -995,11 +1088,10 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
                 raise Error("ValueError: output_padding must be smaller than stride")
         return _rec(SEQ_CONV_TRANSPOSE3D, oc, kernel, 0.0,
                     [oc, kernel, stride, padding, out_pad | (_bool_word(o[6]) << 21), dilation | (groups << 21)])
-    if name == "upsample3d":
-        var mode_name = schema_text_str(o[2])
-        if mode_name != "nearest" and mode_name != "trilinear":
-            raise Error("ValueError: mode must be 'nearest' or 'trilinear'")
-        return _up3(o, 0 if mode_name == "nearest" else 1)
+    # TOMBSTONE: SEQUENTIAL_UPSAMPLE3D (removed API: folded into upsample) deleted 2026-12-23 by lane w685; code
+    # recoverable at lane/w677-nn-state-dict-init a70f804b23 (the upsample3d branch: mode 'nearest' or 'trilinear'
+    # then `_up3`; `_upsample` runs `_up3` for a call that states three spatial axes).
+    # Restore: no patch (not an experiment; docs/TOMBSTONES.md "Sequential.upsample3d folded into upsample").
     if name == "batch_norm3d":
         return _bn(o, 3)
     if name == "instance_norm3d":
@@ -1281,7 +1373,7 @@ def _row_recurrent(name: String) -> SeqKindDefaults:
 
 
 def _row_upsample(code: Int, late: Bool) -> SeqKindDefaults:
-    """upsample / upsample3d (size, scale_factor, mode, align_corners)."""
+    """upsample (size, scale_factor, mode, align_corners; lane w685: upsample3d's row went with its name)."""
     var t = SeqKindDefaults(code, late)
     t.opt("size", _v_none())
     t.opt("scale_factor", _v_none())
@@ -1532,8 +1624,9 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     # ---- the kinds added after 0.9.0 (the door's `_added_kind`)
     if name == "conv_transpose3d":
         return _row_conv_transpose(SEQ_CONV_TRANSPOSE3D, True)
-    if name == "upsample3d":
-        return _row_upsample(SEQ_UPSAMPLE3D, True)
+    # TOMBSTONE: SEQUENTIAL_UPSAMPLE3D (removed API) deleted 2026-12-23 by lane w685; code recoverable at
+    # lane/w677-nn-state-dict-init a70f804b23 (append('upsample3d')'s defaults row; append('upsample') stays).
+    # Restore: no patch (not an experiment; docs/TOMBSTONES.md).
     if name == "batch_norm3d":
         return _row_norm(SEQ_BATCH_NORM, True, True)
     if name == "instance_norm3d":
@@ -2003,11 +2096,12 @@ comptime SEQ_DECL_SIZE_INPUT_SIZE = 4     # the last axis (the recurrent layers)
 comptime SEQ_DECL_SIZE_NORMALIZED = 5     # the last axis (RMSNorm's normalized_shape, one integer)
 #: the Sequential layer methods by query (core/schema/nn_sequential.json "query" 0 .. 106, THE QUERIES below); a
 #: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_names_problems` checks this text
-#: against the schema's queries, so the two cannot drift.
+#: against the schema's queries, so the two cannot drift. A retired query is "-" (no row has it: lane w685, query 24,
+#: upsample3d, folded into upsample; the queries of the methods after it do not move).
 comptime SEQ_LAYER_METHOD_NAMES = (
     "linear relu sigmoid tanh softmax log_softmax layer_norm dropout residual reshape permute flatten conv2d "
     + "max_pool2d avg_pool2d conv1d max_pool1d avg_pool1d adaptive_avg_pool1d conv3d max_pool3d avg_pool3d "
-    + "adaptive_avg_pool3d conv_transpose3d upsample3d batch_norm3d instance_norm3d branch concat residual_block "
+    + "adaptive_avg_pool3d conv_transpose3d - batch_norm3d instance_norm3d branch concat residual_block "
     + "parallel silu gelu softplus identity leaky_relu elu prelu mish hardswish hardsigmoid relu6 hardtanh selu celu "
     + "softsign tanhshrink logsigmoid hardshrink softshrink threshold softmin glu rms_norm rotary multiply narrow "
     + "embedding attention lstm gru rnn batch_norm1d batch_norm2d group_norm instance_norm1d instance_norm2d flip "
@@ -2171,9 +2265,10 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
         ref size = supplied[0]
         var sequence = _seq_like(size)
         var three = sequence and len(_items(size).values) == 3
-        if three or (supplied[2].kind == SCHEMA_VALUE_TEXT and supplied[2].text == "trilinear"):
-            method = "upsample3d"
-        elif not sequence:
+        # (lane w685: upsample builds the 3-D record itself for a size or scale_factor triple or 'trilinear', the
+        # call stating its rank (`_upsample`; was the method upsample3d); a scalar call is chosen by the input's rank)
+        var trilinear = supplied[2].kind == SCHEMA_VALUE_TEXT and supplied[2].text == "trilinear"
+        if not three and not trilinear and not sequence and not _seq_like(supplied[1]):
             by_rank = True
     elif kind != SEQ_SPEC_AFNO2D:
         w[1] = 1.0
@@ -2184,8 +2279,9 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
     if by_rank:
         w[3] = 1.0
         if schema_text_str(supplied[2]) == "nearest":
-            # the 3-D kind admits the options a volume will meet (the door :146-150)
-            var record3 = seq_layer_words("upsample3d", supplied)
+            # the 3-D kind admits the options a volume will meet (the door :146-150; lane w685: its body `_up3`, as
+            # the removed upsample3d ran it, the scale a number here)
+            var record3 = _up3(supplied, 0)
             for k in range(len(record3)):  # small-loop(one record's form words)
                 w[SEQ_SPEC_RECORD3 + k] = record3[k]
     return w^
