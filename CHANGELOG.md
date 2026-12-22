@@ -114,6 +114,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Neural networks
 
+- **A program run on GPU tensors returns outputs made by Mojolearn on the same GPU, in every language.** On the
+  NVIDIA and AMD libraries, `run_torch` (and `mojolearn.adapters.max.run`) on CUDA / ROCm tensors gives the inputs
+  only; Mojolearn makes each output on the inputs' device and hands it to the caller's framework through DLPack,
+  without a copy (`torch.from_dlpack`, MAX's `Buffer.from_dlpack`). Through the C interface (version 17) such a run
+  answers result fields that live on the device, handed out by `mojolearn_result_dlpack` as CUDA / ROCm tensors and
+  freed with the result; a caller that keeps its own output buffers gives them after the inputs, each marked
+  `MOJOLEARN_ARRAY_INOUT`. Each input is still copied once on the device into the program, and each output once on
+  the device into its buffer; nothing crosses host memory.
+- **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
+  type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
+  without reading a JSON description.
+
 - **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
   `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
   each `step`, `step_accumulated`, `step_device`, `params_to_host`, `GradScaler.step` or `step_all_reduce` writes the

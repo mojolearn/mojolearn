@@ -365,6 +365,52 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   `src/capi/mojolearn_core.h.in` (the widened rules), `python_capi/mojolearn_capi/_runtime.py`
   `_program_output_specs` / `_device_run` / `_torch_empty` / `_torch_synchronize` and `adapters/max.py` `_max_empty` /
   `_max_synchronize` (moved onto the core's form and deleted).
+  WRITTEN by lane w683 (2026-12-23), Design 1 items 1 and 2 (item 3 waits for Modular, as the design says). C
+  interface version 17. (1) TYPED DESCRIPTORS: `io_layout` (query 2022, nn_session.json, on Program and
+  ImportedProgram; autograd/session_member.mojo SESSION_Q_PROGRAM_IO_LAYOUT): RESULT fields `inputs` / `outputs`
+  int64 (n, 12) rows [rank, extents 0..7, MOJOLEARN_DTYPE_* (0 float32, 2 int32), element bytes 4, byte count] and
+  `input_names` / `output_names` TEXT (a Program's input0 ... / output0 ...); member case
+  capi/tests/member_cases_w683_device.json (MNIST-12's rows worked by hand). (2) OUTPUTS BY AN EXPLICIT WORD, the
+  array block form unchanged (no struct layout changed): a device run's block is the n_in inputs; a caller's own
+  outputs follow, EACH MARKED MOJOLEARN_ARRAY_INOUT (the existing "the core writes this array" bit) beside
+  MOJOLEARN_LAYOUT_DEVICE in its dtype word (`_out_tail`: one bit test when there are none); none given: the core
+  ALLOCATES each output on the inputs' device (program_device_execution.mojo `_device_output_alloc`: an owning
+  DeviceBuffer on the session's DeviceContext held in one heap block) and answers RESULT DEVICE FIELDS output0 ...
+  (core/result_array.mojo `result_device_field`: MOJOLEARN_LAYOUT_DEVICE in the field's dtype word, its `data` a
+  six-word header [device address, DLPack device, id, owner, free callback, element bytes], so ResultArray's layout
+  and every store holding it are unchanged; the result store slot moved to MojolearnFunctionResultsV8 for the changed
+  meaning of a drop). `mojolearn_result_dlpack` exports such a field as kDLCUDA (2) / kDLROCM (10) with its device id,
+  C strides, NOT read-only, holding the RESULT; a host read, an Arrow export and `mojolearn_result_digest` of it are
+  refused in words; the RESULT's LAST holder (mojolearn_result_free or the export's deleter, any thread) calls the
+  header's free (`program_device_output_free`, under the device-work lock) EXACTLY ONCE. The ABI 15 count rule is
+  replaced; counts other than n_in inputs and 0 / n_out outputs are refused naming both. An input device array stays
+  borrowed for the call (the existing `mojolearn_dlpack_describe` / `_free` rule: the consumer calls the deleter once,
+  the core never). PER VENDOR: NVIDIA and AMD read and write device to device (one device copy in, one out; their
+  removal is L6's measurement), zero-copy views over the caller's addresses (`DeviceBuffer(..., owning=False)`); Apple
+  is refused in words naming `.cpu()`, the ask for Modular is docs/plans/MODULAR_ASK_METAL_EXTERNAL_BUFFER_2026-12-23.md.
+  SYNCHRONIZATION: the adapter synchronizes its framework ONCE per call before it (stream word 0; Modular ask
+  `~/mojolearn-evidence/w603/MODULAR_ASK_stream_wait.md`); the core synchronizes its own queue once after the last
+  copy, never per launch. PYTHON: `_device_run` lends the inputs, synchronizes, calls with n_in and wraps each output
+  (`_device_output`: one mojolearn_result_dlpack export as a "dltensor" capsule) with the input's framework
+  `_FROM_DLPACK` (torch.from_dlpack, MAX Buffer.from_dlpack); deleted `_program_output_specs`, `_torch_empty`,
+  `_max_empty` and MAX's DType check. Verdict on the CPU: checks/native_tests/interchange_check.mojo
+  `test_a_device_field_out_as_dlpack_and_freed_once` (made-up device words: export words, refusals, the free once in
+  either release order). Not written here: a GPU verify test of the device run and its fault arms (L5's row: the C
+  runner has no device memory to start from and verify's C path has no DLPack form; the arms need that test).
+  FOR L4, per language, the struct each fills and the calls it makes: INPUT: the framework's DLPack export
+  (`DLManagedTensor *`, or `DLManagedTensorVersioned *` with MOJOLEARN_DLPACK_VERSIONED) -> `mojolearn_dlpack_describe`
+  into 22 int64 words + 4 info words -> those words' address in the array block with info[0] (LAYOUT_DEVICE | dtype)
+  as its dtype word -> after the call the language calls the deleter once (`mojolearn_dlpack_free`). Without a DLPack
+  export (Julia's raw CuArray, Rust's / Go's raw pointers) the language fills `mojolearn_device_array` itself (22
+  words: data, dtype, rank, vendor 2 / 3, ordinal 0, stream 0, extents, BYTE strides). OUTPUT: the call's RESULT field
+  `output<k>` (dtype word with MOJOLEARN_LAYOUT_DEVICE: mojolearn_result_fields / _read) -> `mojolearn_result_dlpack`
+  (flags 0) -> the language's owner of the `DLManagedTensor *` whose destructor calls `mojolearn_dlpack_free(managed,
+  0)` once (C++ `std::unique_ptr<DLManagedTensor, deleter>`, Rust `DeviceTensor` with `Drop`, Go `DeviceTensor.Close`,
+  Julia a finalizer over a DLPack.jl-wrapped CuArray / ROCArray, R an external pointer with a finalizer, Mojo a struct
+  whose `__del__` frees, Lean an opaque handle); `mojolearn_result_free` may come before or after. A caller keeping its
+  own outputs: `io_layout`'s `outputs` rows size them; each goes after the inputs with MOJOLEARN_ARRAY_INOUT |
+  MOJOLEARN_LAYOUT_DEVICE | dtype. Synchronize the framework once before the call. MATLAB: still to be read from the
+  mxGPUArray interface (Design 1's paragraph).
 - L4 the nine other languages' device wrappers, generated: `tools/ops/adapter_templates/{cpp,rust,go,julia,matlab,r,
   mojo,lean}_template.py` and their hand-written runtimes (`cpp/include/mojolearn/mojolearn.hpp`,
   `rust/mojolearn/src/lib.rs`, `go/mojolearn/*.go` runtime, `julia/Mojolearn.jl/src/*.jl` runtime, `r/mojolearn/R/model.R`),
