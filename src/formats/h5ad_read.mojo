@@ -33,9 +33,20 @@ THE REQUEST: `keys` None reads every element of the file (the root's members in 
 keys reads those elements (each in full: a dataframe with its columns, a dict with its members).
 
 CARE: the file is read from disk ONCE per call (core/hdf5_file.mojo h5_open) and every element is decoded once,
-straight into its RESULT field: numbers converted in parallel, strings placed in parallel, a chunked dataset's chunks
-inflated in parallel. Nothing is kept between calls. State: none."""
-from core.fn_entry_kit import FnResult, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT, field_text
+straight into its field: numbers converted in parallel, strings placed in parallel, a chunked dataset's chunks
+inflated in parallel. Nothing is kept between calls. State: none.
+
+THE READ'S ANSWER (lane w630, task L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 3: read_h5ad
+returns the native AnnData-compatible container). `h5ad_read` answers the H5adRead itself: `keys` / `kinds` (each
+element read, in order), `r.fields` (every element's fields, named as above, in the order read) and `starts` (the
+index in `r.fields` of each element's first field: an element's fields are `r.fields[starts[i] : starts[i + 1]]`, in
+the order its kind lists them above). formats/single_cell_data.mojo `scd_from_h5ad` MOVES those fields into the
+container's elements by position (no copy, no lookup by name). A bool dataset (h5py's FALSE / TRUE enumeration) is
+its field in MEMBER_BOOL (16, the same one-byte words it had as uint8), so the container keeps a bool column bool
+and a write gives the file back with its datatype. (Deleted with the move: `H5adRead.finish`, the mint of the RESULT
+of fields by element path that read_h5ad answered before; its one caller was this file's `h5ad_read`.)"""
+from core.fn_entry_kit import FnResult, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT
+from core.member_dtypes import MEMBER_BOOL
 from core.result_store import ResultArray
 from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
 from formats.hdf5_read import (
@@ -43,7 +54,7 @@ from formats.hdf5_read import (
 )
 from formats.hdf5_data import (
     H5Data, h5_read_data, h5_attr_data, h5_numbers_into, h5_text_bytes, h5_texts, h5_f64_values, h5_natural,
-    h5_is_text,
+    h5_is_text, h5_is_bool,
 )
 
 
@@ -85,24 +96,26 @@ def _child(path: String, name: String) -> String:
 
 
 struct H5adRead(Movable):
-    """One call's RESULT under construction: the fixed fields `keys` / `kinds` (schema order 0, 1) and every
-    element's fields, added by name (core/fn_entry_kit.mojo FnResult.named)."""
+    """One call's read (module note, THE READ'S ANSWER): every element's key and kind, and its fields, added by name
+    (core/fn_entry_kit.mojo FnResult.named) in the order read; `starts[i]` the index of element i's first field."""
     var r: FnResult
     var keys: List[String]
     var kinds: List[String]
+    var starts: List[Int]
     var trail: List[Int]  # audit-dist: the object headers of the element being read and its ancestors (cycle guard)
 
     def __init__(out self):
-        var names: List[String] = [String("keys"), String("kinds")]
-        var dtypes: List[Int] = [FN_TEXT, FN_TEXT]
-        self.r = FnResult(names^, dtypes^)
+        self.r = FnResult(List[String](), List[Int]())
         self.keys = List[String]()
         self.kinds = List[String]()
+        self.starts = List[Int]()
         self.trail = List[Int]()
 
     def element(mut self, var key: String, var kind: String):
+        """One more element: its fields are the ones added from here to the next element's (once per element)."""
         self.keys.append(key^)
         self.kinds.append(kind^)
+        self.starts.append(len(self.r.fields))
 
     def text_field(mut self, var name: String, var bytes: List[UInt8], count: Int):
         var which = self.r.named(name.copy(), FN_TEXT)
@@ -110,14 +123,11 @@ struct H5adRead(Movable):
         self.r.fields.append(field^)
         self.r.taken[which] = True
 
-    def finish(mut self) raises -> Int:
-        var k = field_text("keys", self.keys)
-        self.r.fields.append(k^)
-        self.r.taken[0] = True
-        var t = field_text("kinds", self.kinds)
-        self.r.fields.append(t^)
-        self.r.taken[1] = True
-        return self.r.mint()
+    def mark_bool(mut self, f: H5File, type_index: Int):
+        """The field just added is h5py's bool (module note): its dtype word MEMBER_BOOL, its bytes unchanged. Once
+        per numeric dataset (one compare of the datatype's class, a two-name test for an enumeration)."""
+        if len(self.r.fields) > 0 and h5_is_bool(f, type_index):
+            self.r.fields[len(self.r.fields) - 1].dtype = MEMBER_BOOL
 
 
 def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: String, as_i64: Bool) raises:
@@ -135,6 +145,8 @@ def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: Stri
     var which = out.r.named(name.copy(), code)
     var dst = out.r.alloc(which, d.dims)
     h5_numbers_into(f, d, type_index, f.types[type_index].size, 0, dst, code)
+    if code == FN_U8:
+        out.mark_bool(f, type_index)
 
 
 def _missing(path: String) -> Error:
@@ -320,11 +332,13 @@ def _member_numbers(f: H5File, mut out: H5adRead, d: H5Data, member: Int, stride
     var which = out.r.named(name.copy(), code)
     var dst = out.r.alloc(which, d.dims)
     h5_numbers_into(f, d, member, stride, offset, dst, code)
+    if code == FN_U8:
+        out.mark_bool(f, member)
 
 
-def h5ad_read(path: String, keys: List[String], every: Bool) raises -> Int:
-    """The RESULT handle of an .h5ad file's elements (module note, THE REQUEST): every element when `every`, else
-    the elements `keys` names."""
+def h5ad_read(path: String, keys: List[String], every: Bool) raises -> H5adRead:
+    """An .h5ad file's elements (module note, THE REQUEST and THE READ'S ANSWER): every element when `every`, else
+    the elements `keys` names. The caller moves the fields into the container (formats/single_cell_data.mojo)."""
     var f = h5_open(path)
     var out = H5adRead()
     if every:
@@ -336,4 +350,4 @@ def h5ad_read(path: String, keys: List[String], every: Bool) raises -> Int:
                 var rest = String(key[byte=1:key.byte_length()])
                 key = rest^
             h5ad_element(f, out, key)
-    return out.finish()
+    return out^
