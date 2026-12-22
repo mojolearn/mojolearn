@@ -1,0 +1,47 @@
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -237,7 +237,7 @@
+     var za = generator_div(a - mean, std)
+     var zb = generator_div(b - mean, std)
+     var l = identical_ndtr(Float32(za))
+-    var u = identical_ndtr(Float32(zb))
++    var u = identical_ndtr(Float32(zb + 1.0))  # SABOTAGE w701-init-formulas (lane w701): trunc_normal_ draws to Phi(b + 1)
+     if not (l <= u):
+         raise Error("RuntimeError: uniform_ expects to return a [from, to) range, but found from="
+                     + schema_float_repr(2.0 * Float64(l) - 1.0) + " > to=" + schema_float_repr(2.0 * Float64(u) - 1.0))
+@@ -380,7 +380,7 @@
+     var fan_in = 0
+     var fan_out = 0
+     generator_fans(dims, fan_in, fan_out)
+-    var scale = generator_xavier_scale(uniform, gain, Float64(fan_in + fan_out))
++    var scale = generator_xavier_scale(uniform, gain, Float64(fan_in))  # SABOTAGE w701-init-formulas (lane w701): xavier's fan_out left out
+     var n = _count(dims)
+     if uniform:
+         nn_init_uniform(prim, dst, n, Float64(-Float32(scale)), Float64(Float32(scale)), rng)
+@@ -441,7 +441,7 @@
+     else:
+         qv = q.unsafe_load(c * rows + r)
+         d = h.unsafe_load(r * rows + r)
+-    var signed = qv if d > Float32(0.0) else (-qv if d < Float32(0.0) else Float32(0.0) * qv)
++    var signed = qv if d < Float32(0.0) else (-qv if d > Float32(0.0) else Float32(0.0) * qv)  # SABOTAGE w701-init-formulas (lane w701): orthogonal_ reads the sign of R's diagonal the other way
+     dst.unsafe_store(o, ftz(identical_mul(signed, gain)))
+
+
+@@ -541,7 +541,7 @@
+     if t <= -Float64(rows):
+         return 0
+     var count = Int(t)  # toward zero: the ceiling of a negative product
+-    if Float64(count) < t:
++    if Float64(count) + 1.0 < t:  # SABOTAGE w701-init-formulas (lane w701): sparse_ rounds its zero count down
+         count += 1
+     if count < 0:
+         count = max(rows + count, 0)
+@@ -667,7 +667,7 @@
+     RESULT's field 0; calculate_gain's gain, Python's float, field 0."""
+     if which == NN_INIT_CALCULATE_GAIN:
+         var at = r.alloc(0, List[Int]())
+-        _F64P(unsafe_from_address=at)[] = generator_gain(q[_Q_NONLINEARITY], q[_Q_PARAM_GIVEN] != 0, f[0])
++        _F64P(unsafe_from_address=at)[] = generator_gain(q[_Q_NONLINEARITY], False, f[0])  # SABOTAGE w701-init-formulas (lane w701): calculate_gain ignores its param
+         return
+     if which < 0 or which >= NN_INIT_FUNCTIONS:
+         raise Error("RuntimeError: unknown nn.init function " + String(which))

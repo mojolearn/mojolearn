@@ -233,6 +233,9 @@ def test_sequential_configure_objects() raises:
     _matched("identity.sequential-configure-objects.l1-sum")
     _matched("identity.sequential-configure-objects.mse-size-average-false")  # audit w673
     _matched("identity.sequential-configure-objects.sgd-step")
+    # lane w701 (arm w701_optim2_rate_doubled)
+    _matched("identity.sequential-configure-objects.radam-step")
+    _matched("identity.sequential-configure-objects.adadelta-step")
 
 
 def test_optim_task_o() raises:
@@ -253,6 +256,15 @@ def test_schedule_objects() raises:
     _matched("identity.schedule-object.one-cycle-momentum")
     _matched("identity.schedule-object.two-groups")
     _matched("identity.schedule-object.plateau")
+    # lane w701 (arm w701_schedule_epoch_skipped: the first six move; the two refusals keep their cells)
+    _matched("identity.schedule-object.multi-step")
+    _matched("identity.schedule-object.warm-restarts")
+    _matched("identity.schedule-object.linear")
+    _matched("identity.schedule-object.polynomial")
+    _matched("identity.schedule-object.cyclic-triangular2")
+    _matched("identity.schedule-object.chained")
+    _matched("identity.schedule-object.lambda-refused")
+    _matched("identity.schedule-object.multiplicative-refused")
 
 
 def test_param_groups() raises:
@@ -328,6 +340,23 @@ def test_nn_init_functions() raises:
     # served; arm dlpack_byte_offset_dropped: the in-place lane's last two elements keep 9)
     _matched("identity.nn-init.constant.dlpack-in-place")
     _matched("identity.nn-init.constant.dlpack-read-only-refused")
+    # lane w701, every nn.init function against a stated answer: arms w701_init_stream_late (every draw),
+    # w701_init_pattern_last_element (the fills), w701_init_formulas (the gain's param, trunc_normal_'s bound, xavier's
+    # fan_out, orthogonal_'s sign, sparse_'s ceiling)
+    _matched("identity.nn-init.calculate-gain.leaky-relu-slope")
+    _matched("identity.nn-init.uniform.float64")
+    _matched("identity.nn-init.normal")
+    _matched("identity.nn-init.trunc-normal")
+    _matched("identity.nn-init.xavier-normal")
+    _matched("identity.nn-init.kaiming-normal.stated")
+    _matched("identity.nn-init.orthogonal.row")
+    _matched("identity.nn-init.sparse.row")
+    _matched("identity.nn-init.sparse.values")
+    _matched("identity.nn-init.constant")
+    _matched("identity.nn-init.ones")
+    _matched("identity.nn-init.zeros")
+    _matched("identity.nn-init.eye")
+    _matched("identity.nn-init.dirac")
 
 
 def test_signal_integrate_functions() raises:
