@@ -40,6 +40,13 @@ comptime FM_BLOCK_NODE_COUNTS = 92
 #: second moment, written by the export's node loop from the leaf pass's words), kept by every fit and saved in the model
 #: file; MEMBER_BLOCK_FAMILY 64 + 34. A state imported from a file written before them holds none (tree_ refused).
 comptime FM_BLOCK_NODE_MOMENTS = 98
+#: (audit w665a) THE IMPORTANCE ACCUMULATOR: the forest's unnormalized feature-importance sum over its trees in tree
+#: order, float64 1 x features holding the soft binary64 words (ensemble/forest_importance_body.mojo
+#: `forest_importances_fold`), formed at the first importances read; the index walk's last block when held, and saved
+#: in the model file (`importance_accumulator`, optional on read), so a saved, loaded or set_params-carried forest
+#: grows by a warm fit with feature_importances_ over every tree (ensemble/forest_member_run.mojo THE WARM START).
+#: MEMBER_BLOCK_FAMILY 64 + 35.
+comptime FM_BLOCK_IMP_ACC = 99
 
 
 # (lane w520-s4a) moved here unchanged from ensemble/forest_member_run.mojo (which imports it back), so the GBDT
