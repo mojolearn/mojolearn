@@ -8,21 +8,23 @@
 # WHAT THIS IS (lane w657, 2026-12-23, task L9 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; Andrew:
 # "every integration is implemented once in Mojo ... Only the handling of language-specific objects should remain
 # language-specific"). OBJECT PACKAGING ONLY. Each call (1) admits the AnnData object (type, backed mode, view, copy:
-# the table's words), (2) wraps it onto a SingleCellData ONCE (`_wrap`: its arrays LENT, never copied), (3) writes the
-# call's arguments as JSON (a value that is no JSON value is set in the container under uns '@object/<i>' and named
-# {"@object": i}), (4) makes the ONE core call adapters.single_cell.run, which plans, reads, runs the estimator or
+# the table's words), (2) writes the call's arguments as JSON (a value that is no JSON value is set in the container
+# under uns '@object/<i>' and named {"@object": i}) and describes the object (`_describe`: keys and flags, no data),
+# (3) asks the core's plan which elements the step reads (adapters.single_cell.single_cell_plan's `reads`: one C call)
+# and lends EXACTLY those onto a SingleCellData (`_lend_read`: every array borrowed, never copied; the gene names
+# joined once per var index, `_feature_names`, and only for a step that reads them), (4) makes the ONE core call
+# adapters.single_cell.run with that description, which plans the same plan, reads in place, runs the estimator or
 # function and writes every result into the container (core/formats/single_cell_exec.mojo), and (5) packages back
 # exactly what the core says it wrote (`_package`: CSR matrices as SciPy's, codes as pandas Categoricals, uns entries
-# as nested dicts, record arrays as NumPy's). The plan interpreter that was here (`_describe`, `_uns_entry`, `_read`,
-# `_resolve`, `_input`, `_csr`, `_rank_genes`, `_ripley_frames`, `_pack`, `_write`, `_api`) is deleted: the core holds
-# the one interpreter every language calls.
+# as nested dicts, record arrays as NumPy's). The plan interpreter that was here (`_read`, `_resolve`, `_input`,
+# `_csr`, `_rank_genes`, `_ripley_frames`, `_pack`, `_write`, `_api`) is deleted: the core holds the one interpreter
+# every language calls.
 #
-# THE STEP'S VIEW OF THE OBJECT (`_wrap`): what a step can read, lent as it is: X, layers, obsm, varm, obsp, varp, the
-# var names, the numeric, boolean, nullable and categorical columns of obs and var (codes as the view pandas holds,
-# categories as their bytes), and uns's dicts, scalars, strings and numeric arrays. Text columns, the obs names, raw
-# and uns tables are not lent: no step reads them, and joining millions of names on every call is work the call did
-# not have (AGENTS.md "Care"). Loops here run over the object's slots, keys and columns and the entries the core wrote,
-# never over values.
+# CARE (lane w657a, the audit of w657, whose first form lent every array, column and uns entry and joined every gene
+# name on every step): per step the calls are the plan's (one) and the run's (one), one `set` per element the step
+# reads (one to four), one `get(take=True)` per element it wrote; no array is copied; the only pass over values is
+# the gene names' join, once per var index. Loops here run over the object's keys, the elements read and the entries
+# written, never over values.
 """Run Mojolearn on AnnData objects, with Scanpy's function and slot names.
 
 ``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same Mojolearn estimators the rest of the
@@ -143,22 +145,103 @@ def _encode(value, objects):
 
 # ---------------------------------------------------------------------------------------------------- the driver
 
+def _uns_entry(entry):
+    """An uns dict as the plan reads it: its scalar members, and the scalar members of its dict members."""
+    out = {}
+    for key, member in entry.items():  # over the entry's members (metadata, not data)
+        ok, value = _scalar(member)
+        if ok:
+            out[str(key)] = value
+        elif isinstance(member, _Mapping):
+            inner = {}
+            for k, m in member.items():  # over a dict member's members (metadata)
+                ok, value = _scalar(m)
+                if ok:
+                    inner[str(k)] = value
+            out[str(key)] = inner
+    return out
+
+
+def _describe(adata, modalities=None):
+    """What `adata` holds, as single_cell_plan reads it (its `contents`, the anndata table's slot names): the keys of
+    obsm, obsp (each graph's sparseness), layers, the obs columns (each one's categoricalness), the var columns, uns
+    (its dicts' scalar metadata), and a MuData object's modality names. Keys and flags only: no element of the data is
+    read. (Lane w657a: restored from the interpreter's driver, c40cf23e52 adapters/anndata.py:150-167. The core's
+    scd_describe describes a CONTAINER; this describes the AnnData object, so the step learns what it reads
+    before anything is lent: object access, the language's part.)"""
+    obs = adata.obs
+    # a MuData object has a `layers` attribute that is None (its layers are its modalities'): no layers
+    layers = getattr(adata, "layers", None)
+    box = {"obsm": [str(k) for k in adata.obsm.keys()],
+           "obsp": {str(k): _sparse.issparse(g) for k, g in adata.obsp.items()},
+           "obs": {str(c): isinstance(obs[c].dtype, _pandas.CategoricalDtype) for c in obs.columns},
+           "var": [str(c) for c in adata.var.columns],
+           "layers": [] if layers is None else [str(k) for k in layers.keys()],
+           "uns": {str(k): _uns_entry(v) if isinstance(v, _Mapping) else True for k, v in adata.uns.items()}}
+    if modalities is not None:
+        box["modalities"] = list(modalities)
+    return box
+
+
+#: The feature names last lent, as (the pandas Index, its NUL-ended bytes): a pipeline of steps on one AnnData joins
+#: its gene names once, not once per step (lane w657a). An Index is immutable: a new var_names is a new object, which
+#: the identity test sees. One tuple, rebound whole (never two globals out of step).
+_FEATURE_NAMES = (None, None)
+
+
+def _feature_names(index):
+    """The NUL-ended bytes of a var index (`_text_bytes`), joined once per Index object."""
+    global _FEATURE_NAMES
+    held, joined = _FEATURE_NAMES
+    if held is not index:
+        joined = _text_bytes(index)
+        _FEATURE_NAMES = (index, joined)
+    return joined
+
+
+def _lend_read(data, obj, slot, key):
+    """One element a step reads (single_cell_plan's `reads`) lent to the container, as AnnData holds it: X or a matrix
+    of layers / obsm / obsp / varm / varp, an obs or var column, the feature names (var, key ''). Indexing the object
+    raises AnnData's own KeyError for a key it does not hold, as the interpreter's reads did."""
+    if slot == "X":
+        _set_matrix(data, "X", "", obj.X)
+    elif slot in ("layers", "obsm", "obsp", "varm", "varp"):
+        _set_matrix(data, slot, key, getattr(obj, slot)[key])
+    elif slot == "var" and key == "":
+        _lend(data, "var", "", _feature_names(obj.var_names), kind="string-array")
+    elif slot in ("obs", "var"):
+        _set_column(data, slot, key, getattr(obj, slot)[key])
+    else:
+        raise AssertionError("the core's plan names a read this front-end does not lend: %r[%r]" % (slot, key))
+
+
 def _run(row, args, adata=None, joint=False):
-    """One call of a row: admit, wrap the object onto a SingleCellData once, the ONE core call (the core plans, reads,
-    runs and writes into the container), package back what it wrote. The MuData front-end passes its admitted object
-    and `joint` (the core then names it as a MuData object's own slots and applies mudata.json's refusals)."""
+    """One call of a row: admit; describe the object (keys and flags) and ask the core's plan which elements the step
+    reads (single_cell_plan's `reads`: one C call); lend exactly those onto a SingleCellData (every array borrowed,
+    none copied); the ONE core call adapters.single_cell.run with that description (the core plans the same plan,
+    reads in place, runs and writes into the container); package back what it wrote. The MuData front-end passes its
+    admitted object and `joint` (the core then names it as a MuData object's own slots and applies mudata.json's
+    refusals). Lane w657a: the lane's first form lent EVERY array, column and uns entry of the object and joined its
+    gene names on every step, where the interpreter before it read only what the step read."""
     copy = args.get("copy", False)
     if adata is None:
         adata = _admit(args["adata"], copy)
     objects = []
-    arguments = {name: _encode(value, objects) for name, value in args.items()  # over the call's arguments
-                 if name not in ("adata", "mdata")}
-    data = _wrap(adata)
+    arguments = _json.dumps({name: _encode(value, objects) for name, value in args.items()  # over the call's arguments
+                             if name not in ("adata", "mdata")})
+    modalities = [str(m) for m in adata.mod] if joint else None
+    container = "mudata" if joint else "anndata"
+    contents = _json.dumps(_describe(adata, modalities))
+    plan = _core("single_cell_plan")(row["name"], arguments, contents, container=container)
+    if isinstance(plan, (str, bytes, bytearray)):
+        plan = _json.loads(plan)
+    data = _h5ad("SingleCellData")()
+    for slot, key in plan["reads"]:  # over the elements the step reads (one to four)
+        _lend_read(data, adata, slot, key)
     for i, value in enumerate(objects):  # over the call's non-JSON values (a few)
         _set_matrix(data, "uns", "@object/%d" % i, value)
-    slots, keys, forms = _core("run")(row["name"], _json.dumps(arguments), data,
-                                      container_type="mudata" if joint else "anndata",
-                                      modalities=[str(m) for m in adata.mod] if joint else None)
+    slots, keys, forms = _core("run")(row["name"], arguments, data, container_type=container, modalities=modalities,
+                                      contents=contents)
     _package(adata, data, list(slots), list(keys), list(forms))
     return adata if copy else None
 
@@ -279,80 +362,58 @@ def _set_column(data, slot, key, column):
         _lend(data, slot, key, _np.asarray(column))
 
 
-def _set_frame(data, slot, frame, texts=True):
-    """A data frame (obs, var, raw.var): its index under key '', then each column in order; `texts` False (a step's
-    view, `_wrap`): its text columns are not lent."""
-    if texts:
-        _set_column(data, slot, "", frame.index)
+def _set_frame(data, slot, frame):
+    """A data frame (obs, var, raw.var): its index under key '', then each column in order."""
+    _set_column(data, slot, "", frame.index)
     for name in frame.columns:  # over the frame's columns
-        column = frame[name]
-        if texts or not _is_text(getattr(column, "dtype", None)):
-            _set_column(data, slot, str(name), column)
+        _set_column(data, slot, str(name), frame[name])
 
 
-def _set_uns(data, path, value, tables=True):
+def _set_uns(data, path, value):
     """One uns entry by its path: a dict's members each by their own path, a scalar, a string, an array, a list of
-    strings, a data frame (its index and column order, its columns below its path). `tables` False (a step's view,
-    `_wrap`): data frames, record arrays and other objects are not lent."""
+    strings, a data frame (its index and column order, its columns below its path)."""
     if isinstance(value, _Mapping):
         if not value:
-            # an empty dict (Squidpy's uns['spatial'] = {'library': {}}: a step reads its presence)
+            # an empty dict (Squidpy's uns['spatial'] = {'library': {}})
             _lend(data, "uns", path, _np.zeros(0, dtype=_np.uint8), kind="dict")
         for k, member in value.items():  # over a dict's members (metadata)
-            _set_uns(data, path + "/" + str(k), member, tables)
+            _set_uns(data, path + "/" + str(k), member)
     elif isinstance(value, str):
         _lend(data, "uns", path, _text_bytes([value]), kind="string")
     elif isinstance(value, _pandas.DataFrame):
-        if tables:
-            _lend(data, "uns", path, _text_bytes(value.index), categories=_text_bytes(value.columns), kind="dataframe")
-            for name in value.columns:  # over the frame's columns
-                _set_column(data, "uns", path + "/" + str(name), value[name])
+        _lend(data, "uns", path, _text_bytes(value.index), categories=_text_bytes(value.columns), kind="dataframe")
+        for name in value.columns:  # over the frame's columns
+            _set_column(data, "uns", path + "/" + str(name), value[name])
+    elif _sparse.issparse(value):
+        _set_matrix(data, "uns", path, value)
     else:
-        if not tables:
-            ok, _ = _scalar(value)
-            if not ok and not isinstance(value, (list, tuple, _np.ndarray)) and not _sparse.issparse(value):
-                return  # an object no step reads: not in a step's view
-        if _sparse.issparse(value):
-            _set_matrix(data, "uns", path, value)
-            return
         array = _np.asarray(value)
-        if not tables and (array.dtype.names is not None or array.dtype.kind in "OSU"):
-            return  # a record array or a text array: no step reads it (not in a step's view)
         if array.dtype.kind in "OSU":
             _lend(data, "uns", path, _text_bytes(array.ravel()), kind="string-array")
         else:
             _lend(data, "uns", path, array)
 
 
-def _lend_object(data, obj, texts):
-    """The object's slots lent to `data` (`texts` False: a step's view, module note)."""
+def _lend_object(data, obj):
+    """The object's slots lent to `data` (as_single_cell_data). (Lane w657a: the `texts` switch of a step's whole-object
+    view is gone with that view: a step lends only what it reads, `_lend_read`.)"""
     x = getattr(obj, "X", None)
     if x is not None:
         _set_matrix(data, "X", "", x)
-    _set_frame(data, "obs", obj.obs, texts)
-    _set_frame(data, "var", obj.var, texts)
-    if not texts:
-        _set_column(data, "var", "", obj.var.index)  # the feature names: a step's gene lookups read them
+    _set_frame(data, "obs", obj.obs)
+    _set_frame(data, "var", obj.var)
     for slot in ("obsm", "varm", "obsp", "varp", "layers"):  # over AnnData's mapping slots
-        held = getattr(obj, slot, None)  # (a MuData object's layers are None: its modalities hold them)
+        held = getattr(obj, slot, None)
         for key, value in (held.items() if held is not None else ()):  # over the slot's entries
             _set_matrix(data, slot, str(key), value)
     for key, value in obj.uns.items():  # over uns's entries (metadata)
-        _set_uns(data, str(key), value, texts)
+        _set_uns(data, str(key), value)
     raw = getattr(obj, "raw", None)
-    if texts and raw is not None:
+    if raw is not None:
         _set_matrix(data, "raw.X", "", raw.X)
         _set_frame(data, "raw.var", raw.var)
         for key, value in raw.varm.items():  # over raw.varm's entries
             _set_matrix(data, "raw.varm", str(key), value)
-
-
-def _wrap(obj):
-    """A step's view of an AnnData (or a MuData object's own slots) as a SingleCellData, its arrays lent (module
-    note): once per call."""
-    data = _h5ad("SingleCellData")()
-    _lend_object(data, obj, False)
-    return data
 
 
 def as_single_cell_data(adata):
@@ -377,7 +438,7 @@ def as_single_cell_data(adata):
     if adata.isbacked:
         _refuse(_ADMISSION["backed_text"])
     data = _h5ad("SingleCellData")()
-    _lend_object(data, adata, True)
+    _lend_object(data, adata)
     return data
 
 
