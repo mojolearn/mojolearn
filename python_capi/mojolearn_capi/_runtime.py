@@ -7908,6 +7908,39 @@ def estimator_names():
             for i in range(_estimator_count())]  # driver-loop: over the library's estimator names
 
 
+# ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))
+
+
+class _Frozen:
+    """The base of the generated frozen distributions (_generated_functions.py `<module>_frozen`): scipy.stats'
+    rv_frozen form. It holds the arguments given at construction, `args` (the positional ones, in the function
+    forms' order, defaults filled) and `kwds` (the keyword-only ones); each generated method calls its function form
+    with them. Nothing is checked or computed here: as SciPy's frozen object, construction only keeps the arguments,
+    and every refusal or NaN is the function form's, at the call. `dist` is the distribution's module
+    (mojolearn.stats.norm), set by the package's __init__."""
+    __slots__ = ("args", "kwds")
+    dist = None
+
+    def __init__(self, args, kwds):
+        self.args = args
+        self.kwds = kwds
+
+    def __repr__(self):
+        name = getattr(self.dist, "__name__", type(self).__name__)
+        held = [repr(a) for a in self.args] + ["%s=%r" % kv for kv in self.kwds.items()]
+        return "<frozen %s(%s)>" % (name, ", ".join(held))
+
+
+class _FrozenModule(types.ModuleType):
+    """A distribution's public module (mojolearn.stats.norm) that is also callable, as scipy.stats.norm is:
+    `stats.norm.cdf(x, loc, scale)` is the function form and `stats.norm(loc, scale)` its frozen object
+    (`_frozen`, the generated class, set with this class by the package's __init__)."""
+    _frozen = None
+
+    def __call__(self, *args, **kwds):
+        return self._frozen(*args, **kwds)
+
+
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
 
 

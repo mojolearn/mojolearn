@@ -97,6 +97,15 @@ for _module, _names in (list(_functions.FUNCTIONS.items()) + list(_constants.CON
 for _cls, _n, _v in getattr(_functions, "CLASS_METHODS", ()):
     setattr(getattr(_estimators, _cls), _n, staticmethod(_v))
 
+# lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): a distribution's module is also callable, as scipy.stats.norm is:
+# stats.norm(loc, scale) is its frozen object (the generated stats_norm_frozen), whose methods are the module's
+# functions called with the held arguments; stats.norm.cdf(x, loc, scale) stays the function form. Done once here.
+for _module, _cls in getattr(_functions, "FROZEN", {}).items():
+    _m = _modules[_module]
+    _m.__class__ = _runtime._FrozenModule
+    _m._frozen = _cls
+    _cls.dist = _m
+
 # the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
 # NotFittedError` keeps catching what an estimator raises)
 exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")

@@ -3355,7 +3355,9 @@ def functions_py(plans):
             # lane wiring-core: an argument laid out by the manifest's forms
             "from ._runtime import _arg_form  # noqa: F401",
             # lane owed-py (core_unknown): the caller's unknown keywords sent for the core to refuse in its words
-            "from ._runtime import _unknown_values  # noqa: F401", "",
+            "from ._runtime import _unknown_values  # noqa: F401",
+            # lane w656 (T9): the frozen distributions' base (`frozen_lines`)
+            "from ._runtime import _Frozen  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)
@@ -3410,7 +3412,62 @@ def functions_py(plans):
             "CLASS_METHODS = (%s%s)" % (", ".join("(%r, %r, %s)" % cm for cm in cms), "," if len(cms) == 1 else "")]
     out += ["#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
+    out += frozen_lines(functions, def_names)
     return "\n".join(out) + "\n"
+
+
+def frozen_lines(functions, def_names):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; the manifest's "frozen"): scipy.stats' frozen distribution.
+    For each module whose functions carry "frozen" (the names the object holds: gen_function_schema.py FILE_KEYS'
+    note), ONE class `<module path with _>_frozen` whose __init__ takes exactly the arguments those functions take
+    after their own first one (the same defaults: the first function's signature), holds them, and has one method
+    per function of the module, `cdf(self, x)` returning that function called with x and the held arguments: the same
+    C call as `stats.norm.cdf(x, loc, scale)`, so the same answer bit for bit, and nothing computed here.
+    python_capi/mojolearn_capi/__init__.py makes the module callable (`stats.norm(loc=1.0)`) through FROZEN.
+    A module whose functions hold different names, or a function whose first argument is the *arrays list, is
+    refused (the schema check refuses both first)."""
+    by_module = {}
+    for f in functions:
+        if f.get("frozen") and not f.get("class_method_of"):
+            by_module.setdefault(f["module"], []).append(f)
+    out = ["", "", "# ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's \"frozen\")"]
+    table = []
+    for module, fs in by_module.items():
+        holds = list(fs[0]["frozen"])
+        first = fs[0]
+        for f in fs:
+            if list(f["frozen"]) != holds:
+                raise ValueError("the module %s's functions hold different frozen names (%s, %s)" % (
+                    module, holds, f["frozen"]))
+            if star_list(f) or [s["name"] for s in f["signature"][1:]] != holds:
+                raise ValueError("%s's signature is not its first argument then the frozen names %s" % (
+                    f["path"], holds))
+        args, _arrays, _values = function_signature(first)
+        held = first["signature"][1:]
+        positional = [s["name"] for s in held if not s["keyword_only"]]
+        keywords = [s["name"] for s in held if s["keyword_only"]]
+        cls = "%s_frozen" % module.replace(".", "_")
+        identifier(cls, "the frozen class")
+        doc = ("The frozen form of mojolearn.%s (scipy.stats' frozen distribution): %s(%s) holds its arguments; each "
+               "method is the mojolearn.%s function of that name called with them (the same call, so the same "
+               "answer, bit for bit). Attributes `args` and `kwds` are the held arguments, as SciPy's." % (
+                   module, module.split(".")[-1], ", ".join(positional), module))
+        out += (["", "", "class %s(_Frozen):" % cls, '    """'] + wrap(doc_text(doc), "    ")
+                + ['    """', "    __slots__ = ()", ""])
+        out += ["    def __init__(self, %s):" % ", ".join(["self"] + args[1:]),
+                "        _Frozen.__init__(self, (%s%s), {%s})" % (
+                    ", ".join(positional), "," if len(positional) == 1 else "",
+                    ", ".join("%r: %s" % (k, k) for k in keywords))]
+        for f in fs:
+            own = f["signature"][0]["name"]
+            out += ["", "    def %s(self, %s):" % (f["name"], own),
+                    '        """mojolearn.%s(%s, *self.args, **self.kwds)."""' % (f["path"], own),
+                    "        return %s(%s, *self.args, **self.kwds)" % (def_names[f["path"]], own)]
+        table.append((module, cls))
+    out += ["", "", "#: the frozen distributions: {module: its frozen class} (python_capi/mojolearn_capi/__init__.py makes",
+            "#: each module callable: stats.norm(loc, scale) is stats_norm_frozen(loc, scale))",
+            "FROZEN = {%s}" % ", ".join("%r: %s" % (m, c) for m, c in table)]
+    return out
 
 
 def verify_lines(verify, top_level):
