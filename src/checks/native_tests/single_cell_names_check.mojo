@@ -7,7 +7,11 @@ names, a 3 x 4 table), as pandas' get_indexer / Index.intersection / isin and Nu
 not taken from a run of the old Python or of the code under test:
 
   name_positions   names found in order; a mask's set entries; every position; the refusal naming the first unknown
-                   name and the first five ({first}, {unknown}); a TEXTS whose separators disagree with its count
+                   name and the first five ({first}, {unknown})
+  text columns     (lane w663, task L2) a column as Arrow lends it (int32 offsets from 2, a NUL inside a value, an
+                   empty value, a two-byte character): its keys over the caller's bytes, its items and their chr(31)
+                   join, a lookup of a name holding a NUL; refused: a decreasing offset, a value starting inside a
+                   character, a byte that is no UTF-8, a width of 2, a negative count
   intersect_names  three lists with a duplicate: the common names (pandas' unique intersection), each name's keep
                    flag, the starts and the subset flags; an empty list keeps nothing
   long_frame       every cell of a 3 x 4 table (bins tiled, the row index repeated, the values in C order), each
@@ -19,32 +23,32 @@ core/schema/verify_lanes.d/G23.json."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.labels_score_keys import ScoreLabelKey
-from formats.single_cell_names import names_keys, name_positions, intersect_names, long_frame_into, NAMES_F32, NAMES_F64
+from formats.single_cell_names import (
+    names_column_keys, name_positions, intersect_names, long_frame_into, NAMES_F32, NAMES_F64,
+)
+from core.text_column import text_column_pack, text_column_admit, text_column_items, TEXT_COLUMN_WIDE
 
 
-def _texts(items: List[String]) -> List[UInt8]:
-    """A TEXTS value's bytes: the items' UTF-8 bytes joined by chr(31)."""
-    var out = List[UInt8]()
-    for i in range(len(items)):  # small-loop(a light fixture's names)
-        if i:
-            out.append(UInt8(31))
-        var bytes = items[i].as_bytes()
-        for k in range(len(bytes)):  # small-loop(one name's bytes)
-            out.append(bytes[k])
-    if len(out) == 0:
-        out.append(UInt8(0))  # an address to lend; its length says 0
-    return out^
+struct _Column(Movable):
+    """A light fixture's names as a TEXT COLUMN (lane w663, task L2: the one form the name functions read): the bytes
+    back to back and the int64 offsets, packed by the call's own body (core/text_column.mojo `text_column_pack`)."""
+    var bytes: List[UInt8]
+    var offsets: List[Int64]
+    var count: Int
+
+    def __init__(out self, items: List[String]):
+        self.bytes = List[UInt8]()
+        self.offsets = List[Int64]()
+        text_column_pack(items, self.bytes, self.offsets)
+        self.count = len(items)
 
 
-def _length(items: List[String]) -> Int:
-    var n = 0
-    for i in range(len(items)):  # small-loop(a light fixture's names)
-        n += items[i].byte_length()
-    return n + max(len(items) - 1, 0)
+def _keys(c: _Column) -> List[ScoreLabelKey]:
+    return names_column_keys(Int(c.bytes.unsafe_ptr()), Int(c.offsets.unsafe_ptr()), TEXT_COLUMN_WIDE, c.count)
 
 
-def _keys(items: List[String], bytes: List[UInt8]) raises -> List[ScoreLabelKey]:
-    return names_keys(Int(bytes.unsafe_ptr()), _length(items), len(items))
+def _texts(items: List[String]) -> _Column:
+    return _Column(items)
 
 
 def test_name_positions_names() raises:
@@ -52,7 +56,7 @@ def test_name_positions_names() raises:
     var names: List[String] = [String("c"), String("a"), String("bb")]
     var ib = _texts(index)
     var nb = _texts(names)
-    var got = name_positions(_keys(index, ib), _keys(names, nb), True, 0, 0, False, String("unused {first}"))
+    var got = name_positions(_keys(ib), _keys(nb), True, 0, 0, False, String("unused {first}"))
     require(len(got) == 3 and got[0] == 2 and got[1] == 0 and got[2] == 1, "the names' positions, in their order")
     _ = ib^
     _ = nb^
@@ -63,13 +67,13 @@ def test_name_positions_mask_and_every() raises:
     var ib = _texts(index)
     var mask: List[UInt8] = [0, 1, 0, 1]
     var none = List[ScoreLabelKey]()
-    var got = name_positions(_keys(index, ib), none, False, Int(mask.unsafe_ptr()), 4, True, String(""))
+    var got = name_positions(_keys(ib), none, False, Int(mask.unsafe_ptr()), 4, True, String(""))
     require(len(got) == 2 and got[0] == 1 and got[1] == 3, "a mask's set entries")
-    var every = name_positions(_keys(index, ib), none, False, 0, 0, False, String(""))
+    var every = name_positions(_keys(ib), none, False, 0, 0, False, String(""))
     require(len(every) == 4 and every[3] == 3, "every position when neither names nor a mask is given")
     var refused = False
     try:
-        _ = name_positions(_keys(index, ib), none, False, Int(mask.unsafe_ptr()), 3, True, String(""))
+        _ = name_positions(_keys(ib), none, False, Int(mask.unsafe_ptr()), 3, True, String(""))
     except error:
         refused = String(error).find("the mask has 3 entries, the index 4") >= 0
     require(refused, "a mask of another length is refused")
@@ -84,7 +88,7 @@ def test_name_positions_refused() raises:
     var nb = _texts(names)
     var words = String("")
     try:
-        _ = name_positions(_keys(index, ib), _keys(names, nb), True, 0, 0, False,
+        _ = name_positions(_keys(ib), _keys(nb), True, 0, 0, False,
                            String("ValueError: first {first}; unknown {unknown}"))
     except error:
         words = String(error)
@@ -94,30 +98,64 @@ def test_name_positions_refused() raises:
     _ = nb^
 
 
-def test_names_keys_count() raises:
-    var items: List[String] = [String("a"), String("b")]
-    var bytes = _texts(items)
-    var refused = False
+def _refused_with(bytes: List[UInt8], offsets: List[Int32], width: Int, count: Int, words: String) -> Bool:
+    """Whether admitting the column is refused with `words` in its text."""
     try:
-        _ = names_keys(Int(bytes.unsafe_ptr()), _length(items), 3)
+        text_column_admit(Int(bytes.unsafe_ptr()), Int(offsets.unsafe_ptr()), width, count, String("check: names"))
     except error:
-        refused = String(error).find("lent 2 items, its count says 3") >= 0
-    require(refused, "a TEXTS value whose separators disagree with its count is refused")
+        return String(error).find(words) >= 0
+    return False
+
+
+def test_text_column() raises:
+    # lane w663 (task L2): a caller's column as Arrow lends it, written out by hand: int32 offsets that start at 2 (an
+    # Arrow slice), a value holding a NUL, an empty value, a two-byte character (U+00E9, C3 A9) and an ASCII value.
+    # bytes: "zz" (before the slice), "a\0b", "", "\xc3\xa9", "c"
+    var bytes: List[UInt8] = [0x7A, 0x7A, 0x61, 0x00, 0x62, 0xC3, 0xA9, 0x63]
+    var offsets: List[Int32] = [2, 5, 5, 7, 8]
+    text_column_admit(Int(bytes.unsafe_ptr()), Int(offsets.unsafe_ptr()), 4, 4, String("check: names"))
+    var keys = names_column_keys(Int(bytes.unsafe_ptr()), Int(offsets.unsafe_ptr()), 4, 4)
+    require(len(keys) == 4 and keys[0].count == 3 and keys[1].count == 0 and keys[2].count == 2 and keys[3].count == 1,
+            "one key per value, each its offsets' span (the NUL an ordinary byte, the empty value empty)")
+    require(keys[0].address == Int(bytes.unsafe_ptr()) + 2 and keys[3].address == Int(bytes.unsafe_ptr()) + 7,
+            "the keys point into the caller's bytes (no copy)")
+    var items = List[String]()
+    var joined = text_column_items(Int(bytes.unsafe_ptr()), Int(offsets.unsafe_ptr()), 4, 4, items)
+    require(len(items) == 4 and items[0].byte_length() == 3 and items[1].byte_length() == 0
+            and items[2].byte_length() == 2 and items[2].as_bytes()[0] == 0xC3 and items[3] == "c",
+            "the items as the TEXTS form holds them")
+    # 3 + 0 + 2 + 1 value bytes and three chr(31) separators
+    require(joined.byte_length() == 9 and joined.as_bytes()[3] == 31 and joined.as_bytes()[4] == 31
+            and joined.as_bytes()[7] == 31 and joined.as_bytes()[8] == 0x63, "the items joined by chr(31)")
+    # the name lookup over the column: "c" is value 3, "a\0b" value 0
+    var find = List[String]()
+    find.append(String("c"))
+    find.append(items[0].copy())
+    var fb = _texts(find)
+    var got = name_positions(keys, _keys(fb), True, 0, 0, False, String("unused {first}"))
+    require(len(got) == 2 and got[0] == 3 and got[1] == 0, "names found in a column, a NUL inside a name included")
+    # refusals: an offset below the one before it; a value starting inside a character; a byte that is no UTF-8; a
+    # width other than 4 / 8; a negative count
+    var down: List[Int32] = [2, 5, 4, 7, 8]
+    require(_refused_with(bytes, down, 4, 4, "offset 2 (4) is below offset 1 (5)"), "a decreasing offset is refused")
+    var split: List[Int32] = [2, 5, 5, 6, 8]
+    require(_refused_with(bytes, split, 4, 4, "value 3 is not valid UTF-8"), "a value inside a character is refused")
+    var bad: List[UInt8] = [0x61, 0xFF, 0x62]
+    var two: List[Int32] = [0, 1, 3]
+    require(_refused_with(bad, two, 4, 2, "value 1 is not valid UTF-8"), "a byte that is no UTF-8 is refused")
+    require(_refused_with(bytes, offsets, 2, 4, "offsets are 2 bytes wide"), "a width of 2 is refused")
+    require(_refused_with(bytes, offsets, 4, -1, "a text column of -1 values"), "a negative count is refused")
+    # an empty column: no keys; one empty value: one key of no bytes (the call's pack of [""])
+    var none = names_column_keys(0, 0, 8, 0)
+    require(len(none) == 0, "an empty column is no names")
     var one: List[String] = [String("")]
     var empty = _texts(one)
-    var keys = names_keys(Int(empty.unsafe_ptr()), 0, 1)
-    require(len(keys) == 1 and keys[0].count == 0, "one empty name")
-    # one name given as a plain str (names="g3": a TEXT value, its bytes and no item count) is the list of that name;
-    # was refused "a TEXTS value lent 2 bytes and no items"
-    var g3: List[String] = [String("g3")]
-    var single = _texts(g3)
-    var named = names_keys(Int(single.unsafe_ptr()), 2, 0)
-    require(len(named) == 1 and named[0].count == 2, "one str name is a list of one name")
-    var nothing = names_keys(Int(single.unsafe_ptr()), 0, 0)
-    require(len(nothing) == 0, "an empty list is no names")
+    var ek = _keys(empty)
+    require(len(ek) == 1 and ek[0].count == 0, "one empty name")
     _ = bytes^
+    _ = offsets^
+    _ = fb^
     _ = empty^
-    _ = single^
 
 
 def test_intersect_names() raises:
@@ -125,7 +163,7 @@ def test_intersect_names() raises:
                                String("c9"), String("c1"), String("c3"), String("c2")]
     var bytes = _texts(names)
     var counts: List[Int] = [4, 3, 3]
-    var got = intersect_names(_keys(names, bytes), counts)
+    var got = intersect_names(_keys(bytes), counts)
     var want: List[UInt8] = [1, 0, 1, 1, 1, 1, 0, 1, 1, 0]
     for i in range(len(want)):  # small-loop(ten fixture names)
         require(got.keep[i] == want[i], "keep flag of name " + String(i))
@@ -135,7 +173,7 @@ def test_intersect_names() raises:
     var two: List[Int] = [4, 0]
     var short: List[String] = [String("c1"), String("c2"), String("c3"), String("c1")]
     var sb = _texts(short)
-    var none = intersect_names(_keys(short, sb), two)
+    var none = intersect_names(_keys(sb), two)
     require(none.common == 0 and none.keep[0] == 0 and none.subset[0] == 1 and none.subset[1] == 0,
             "an empty list leaves nothing common")
     _ = bytes^

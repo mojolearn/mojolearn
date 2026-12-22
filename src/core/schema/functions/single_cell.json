@@ -77,9 +77,9 @@
       "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
       "signature": ["index", "*", "names", "mask", "missing_text"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 0, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 0, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
       "dims": {}, "entry_result": true,
-      "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
+      "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}, "offsets": {"address": 5, "width": {"int": 27}}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}, "offsets": {"address": 6, "width": {"int": 28}}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
       "arrays": [
         {"name": "mask", "role": "data", "dtypes": ["U8", "BOOL"], "shape": "[...]", "optional": true, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
          "dtype_text": "TypeError: name_positions: mask must be a boolean or uint8 array of 0 / 1 entries; got {dtype_name}", "doc": "One entry per index entry: a boolean array (each language's own: NumPy bool, R logical, Julia Bool), or uint8 0 / 1; used when names is None.",
@@ -105,9 +105,9 @@
       "doc": "The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.",
       "signature": ["index", "*", "names", "missing_text"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 3, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 3, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
       "dims": {}, "entry_result": true,
-      "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
+      "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}, "offsets": {"address": 5, "width": {"int": 27}}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}, "offsets": {"address": 6, "width": {"int": 28}}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
       "arrays": [],
       "params": [
         {"name": "index", "type": "ignored", "required": true, "default": null,
@@ -129,9 +129,9 @@
       "doc": "The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.",
       "signature": ["names", "counts"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 1, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 1, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
       "dims": {}, "entry_result": true,
-      "texts": [{"param": "names", "address": 0, "length": {"int": 0}, "count": {"int": 1}}],
+      "texts": [{"param": "names", "address": 0, "length": {"int": 0}, "count": {"int": 1}, "offsets": {"address": 5, "width": {"int": 27}}}],
       "arrays": [
         {"name": "counts", "role": "data", "dtypes": ["I64"], "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
          "dtype_text": "TypeError: intersect_names: counts must be an int64 array; got {dtype_name}", "doc": "Each list's length, in order; they add up to the number of names."}
@@ -154,7 +154,7 @@
       "doc": "A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.",
       "signature": ["values", "bins"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 2, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 2, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 29, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "values", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},

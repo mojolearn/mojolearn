@@ -1829,8 +1829,8 @@ def check_texts_lent(gen, f, where, req):
         w = "%s texts[%d]" % (where, k)
         # (W2-GEN, audit-p3-f2b SN5 S-TEXTCOUNT: "count": {"int": j} the item count of a TEXTS value, FunctionTextSpec
         # count_slot)
-        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count", "given"} or at not in t \
-                or "param" not in t:
+        if not isinstance(t, dict) or not set(t) <= {"param", at, "length", "count", "given", "offsets"} \
+                or at not in t or "param" not in t:
             gen.problem(w, "is {\"param\": name, \"%s\": k, \"length\": {\"%s\": j}, \"count\": {\"%s\": i}, "
                            "\"given\": {\"%s\": f, \"value\": v}}" % (at, ik, ik, ik))
             continue
@@ -1869,6 +1869,18 @@ def check_texts_lent(gen, f, where, req):
             continue
         if "count" in t:
             int_target(gen, t["count"], w, req, "text %s count" % t.get("param"))
+        if "offsets" in t:
+            # lane w663 (task L2: native string columns; core/function_call.mojo FunctionTextSpec.offsets_slot /
+            # width_slot): a list of str lent as a TEXT COLUMN read in place: its offsets' address and their width's
+            # word, beside the bytes (the text's own address), the byte span ("length") and the value count ("count")
+            o = t["offsets"]
+            if not isinstance(o, dict) or set(o) != {at, "width"} or not gen._is_int(o.get(at)) or o[at] < 0 \
+                    or not isinstance(o.get("width"), dict) or "count" not in t or "given" in t:
+                gen.problem(w, "offsets is {\"%s\": k, \"width\": {\"%s\": j}} on a text with \"count\" (a list of "
+                               "str lent as a column)" % (at, ik))
+            else:
+                req.take(at, o[at], "text %s offsets" % t["param"])
+                int_target(gen, o["width"], w, req, "text %s offsets width" % t["param"])
         p = names.get(t["param"])
         if p is None:
             gen.problem(w, "param %r is not a param of the function" % (t["param"],))
@@ -2851,6 +2863,10 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    var t%d = FunctionTextSpec(String(%s), %d, %d)" % (
                 k, gen.mojo_str(t["param"]), t[at], t["length"][ik] if "length" in t else -1))
             out.append("    t%d.count_slot = %d" % (k, t["count"][ik]))
+            if "offsets" in t:
+                # lane w663 (FunctionTextSpec.offsets_slot / width_slot): the list of str lent as a TEXT COLUMN
+                out.append("    t%d.offsets_slot = %d" % (k, t["offsets"][at]))
+                out.append("    t%d.width_slot = %d" % (k, t["offsets"]["width"][ik]))
             out.append("    lay.texts.append(t%d^)" % k)
         elif "given" in t:
             # genfix3 (FunctionTextSpec.given_slot / given_value): lent only when given, its form word then set
