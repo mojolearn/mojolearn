@@ -19,17 +19,17 @@ comptime _L126: StaticString = "i1516015617;s19:strip_accents_asciis43:feature_e
 comptime _E127: StaticString = "i3254603273;s10:strip_tagsi-1;i0;i2;i1;s0:i18;i3;i19;i3;i21;i0;i12;s1:si0;i0;i0;i2;i0;i4;d0;s0:i176;t227;i170;i64;i104;i1;i105;i1;.."
 comptime _L127: StaticString = "i1516015617;s10:strip_tagss34:feature_extraction.text.strip_tagss36:mojolearn.feature_extraction.text.v1i2;i0;i2;i2;i0;i11;s5:valuei2;i4;i1;i1;i6;i1;i12;i67108864;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s1:si0;i0;.."
 # lm_corpus.prepare
-comptime _E234: StaticString = "i3254603273;s7:preparei-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:corpusi0;i0;i0;i2;i0;i4;d0;s0:i176;t526;i170;i64;i104;i1;i105;i1;.i12;s5:vocabi16;i0;i0;i2;i0;i4;d0;s0:i176;t693;i4;i2;i5;i5;i170;i68;.i12;s9:cache_diri0;i0;i0;i2;i0;i4;d0;s0:i176;t940;i170;i64;.i12;s10:vocab_sizei2;i0;i0;i2;i0;i0;d50256;s0:i176;t1139;i4;i2;i5;i6;i9;i1;i10;d1;i11;i1;i12;t1181;.i12;s13:min_frequencyi2;i0;i0;i2;i0;i0;d2;s0:i176;t1139;i4;i2;i5;i7;i9;i1;i10;d1;i11;i1;i12;t1241;.i12;s18:vocab_sample_bytesi2;i0;i0;i2;i0;i0;d10000000;s0:i176;t1139;i4;i2;i5;i8;i9;i1;i10;d1;i11;i1;i12;t1304;.i12;s14:document_bytesi2;i0;i0;i2;i0;i0;d1048576;s0:i176;t1139;i4;i2;i5;i9;i9;i1;i10;d1;i11;i1;i12;t1372;.i12;s15:batch_documentsi2;i0;i0;i2;i0;i0;d16;s0:i176;t1139;i4;i2;i5;i10;i9;i1;i10;d1;i11;i1;i12;t1436;.i12;s8:progressi6;i0;i0;i2;i0;i4;d0;s0:i176;t1692;i169;i0;i25;t1715;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1929;i170;i64;i23;t1967;.."
-comptime _L234: StaticString = "i1516015617;s7:prepares17:lm_corpus.prepares32:mojolearn.lm_corpus.functions.v1i0;i0;i4;i12;i0;i11;s6:corpusi0;i3;i0;i-1;i5;i1;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s6:corpusi0;i0;.i21;s9:cache_diri1;i1;.i21;s5:vocabi2;i3;i4;i1;.."
+comptime _E235: StaticString = "i3254603273;s7:preparei-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:corpusi0;i0;i0;i2;i0;i4;d0;s0:i176;t526;i170;i64;i104;i1;i105;i1;.i12;s5:vocabi16;i0;i0;i2;i0;i4;d0;s0:i176;t693;i4;i2;i5;i5;i170;i68;.i12;s9:cache_diri0;i0;i0;i2;i0;i4;d0;s0:i176;t940;i170;i64;.i12;s10:vocab_sizei2;i0;i0;i2;i0;i0;d50256;s0:i176;t1139;i4;i2;i5;i6;i9;i1;i10;d1;i11;i1;i12;t1181;.i12;s13:min_frequencyi2;i0;i0;i2;i0;i0;d2;s0:i176;t1139;i4;i2;i5;i7;i9;i1;i10;d1;i11;i1;i12;t1241;.i12;s18:vocab_sample_bytesi2;i0;i0;i2;i0;i0;d10000000;s0:i176;t1139;i4;i2;i5;i8;i9;i1;i10;d1;i11;i1;i12;t1304;.i12;s14:document_bytesi2;i0;i0;i2;i0;i0;d1048576;s0:i176;t1139;i4;i2;i5;i9;i9;i1;i10;d1;i11;i1;i12;t1372;.i12;s15:batch_documentsi2;i0;i0;i2;i0;i0;d16;s0:i176;t1139;i4;i2;i5;i10;i9;i1;i10;d1;i11;i1;i12;t1436;.i12;s8:progressi6;i0;i0;i2;i0;i4;d0;s0:i176;t1692;i169;i0;i25;t1715;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1929;i170;i64;i23;t1967;.."
+comptime _L235: StaticString = "i1516015617;s7:prepares17:lm_corpus.prepares32:mojolearn.lm_corpus.functions.v1i0;i0;i4;i12;i0;i11;s6:corpusi0;i3;i0;i-1;i5;i1;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s6:corpusi0;i0;.i21;s9:cache_diri1;i1;.i21;s5:vocabi2;i3;i4;i1;.."
 # lm_corpus.require_vocabulary
-comptime _E235: StaticString = "i3254603273;s18:require_vocabularyi-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i176;t2140;i4;i2;i5;i2;i170;i1024;i104;i1;i105;i1;.i12;s9:tokenizeri16;i0;i0;i2;i0;i4;d0;s0:i176;t2278;i4;i2;i5;i5;i104;i1;i105;i1;.."
-comptime _L235: StaticString = "i1516015617;s18:require_vocabularys28:lm_corpus.require_vocabularys32:mojolearn.lm_corpus.functions.v1i1;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2331;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i28;i1;."
+comptime _E236: StaticString = "i3254603273;s18:require_vocabularyi-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i176;t2140;i4;i2;i5;i2;i170;i1024;i104;i1;i105;i1;.i12;s9:tokenizeri16;i0;i0;i2;i0;i4;d0;s0:i176;t2278;i4;i2;i5;i5;i104;i1;i105;i1;.."
+comptime _L236: StaticString = "i1516015617;s18:require_vocabularys28:lm_corpus.require_vocabularys32:mojolearn.lm_corpus.functions.v1i1;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2331;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i28;i1;."
 # lm_corpus.tokenizer_for
-comptime _E236: StaticString = "i3254603273;s13:tokenizer_fori-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i176;t2140;i4;i2;i5;i2;i170;i1024;i104;i1;i105;i1;.i12;s10:vocabularyi16;i0;i0;i2;i0;i4;d0;s0:i176;t2465;i4;i2;i5;i5;i170;i68;i104;i1;i105;i1;.."
-comptime _L236: StaticString = "i1516015617;s13:tokenizer_fors23:lm_corpus.tokenizer_fors32:mojolearn.lm_corpus.functions.v1i2;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2511;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i21;s10:vocabularyi2;i3;i4;i1;.i28;i1;."
+comptime _E237: StaticString = "i3254603273;s13:tokenizer_fori-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i176;t2140;i4;i2;i5;i2;i170;i1024;i104;i1;i105;i1;.i12;s10:vocabularyi16;i0;i0;i2;i0;i4;d0;s0:i176;t2465;i4;i2;i5;i5;i170;i68;i104;i1;i105;i1;.."
+comptime _L237: StaticString = "i1516015617;s13:tokenizer_fors23:lm_corpus.tokenizer_fors32:mojolearn.lm_corpus.functions.v1i2;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i43;t2511;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i21;s10:vocabularyi2;i3;i4;i1;.i28;i1;."
 # utils.murmurhash3_32
-comptime _E693: StaticString = "i3254603273;s14:murmurhash3_32i-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:keyi14;i0;i0;i2;i0;i4;d0;s0:i176;t3045;i170;i192;i104;i1;i105;i1;i78;i2;i22;i0;i23;i4;i24;d-1;i22;i1;i23;i0;i24;d0;.i78;i5;..i12;s4:seedi2;i0;i0;i2;i0;i0;d0;s0:i176;t3120;i4;i2;i5;i2;i105;i1;i9;i1;i10;d0;i11;i1;i12;t3167;.i12;s8:positivei1;i0;i0;i2;i0;i2;d0;s0:i176;t3421;i4;i2;i5;i3;i169;i0;i105;i1;.."
-comptime _L693: StaticString = "i1516015617;s14:murmurhash3_32s20:utils.murmurhash3_32s36:mojolearn.feature_extraction.text.v1i3;i0;i2;i4;i0;i11;s5:valuei0;i3;i0;i1;i9;i1;.i14;i3;i15;i3;i21;s3:keyi0;i0;.."
+comptime _E694: StaticString = "i3254603273;s14:murmurhash3_32i-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:keyi14;i0;i0;i2;i0;i4;d0;s0:i176;t3045;i170;i192;i104;i1;i105;i1;i78;i2;i22;i0;i23;i4;i24;d-1;i22;i1;i23;i0;i24;d0;.i78;i5;..i12;s4:seedi2;i0;i0;i2;i0;i0;d0;s0:i176;t3120;i4;i2;i5;i2;i105;i1;i9;i1;i10;d0;i11;i1;i12;t3167;.i12;s8:positivei1;i0;i0;i2;i0;i2;d0;s0:i176;t3421;i4;i2;i5;i3;i169;i0;i105;i1;.."
+comptime _L694: StaticString = "i1516015617;s14:murmurhash3_32s20:utils.murmurhash3_32s36:mojolearn.feature_extraction.text.v1i3;i0;i2;i4;i0;i11;s5:valuei0;i3;i0;i1;i9;i1;.i14;i3;i15;i3;i21;s3:keyi0;i0;.."
 
 
 def function_schema_rows_lmtok(index: Int, params: Bool) raises -> PackedText:
@@ -47,10 +47,6 @@ def function_schema_rows_lmtok(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E127, _P0)
         return packed_text(_L127, _P0)
-    if index == 234:
-        if params:
-            return packed_text(_E234, _P0)
-        return packed_text(_L234, _P0)
     if index == 235:
         if params:
             return packed_text(_E235, _P0)
@@ -59,8 +55,12 @@ def function_schema_rows_lmtok(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E236, _P0)
         return packed_text(_L236, _P0)
-    if index == 693:
+    if index == 237:
         if params:
-            return packed_text(_E693, _P0)
-        return packed_text(_L693, _P0)
+            return packed_text(_E237, _P0)
+        return packed_text(_L237, _P0)
+    if index == 694:
+        if params:
+            return packed_text(_E694, _P0)
+        return packed_text(_L694, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmtok rows (an internal error: the tables of this build disagree; please report it)")

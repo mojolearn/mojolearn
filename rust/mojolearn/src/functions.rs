@@ -3620,7 +3620,7 @@ impl<'a> WoeBinning<'a> {
     }
 }
 
-static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[], &[OutputForm { name: "splits", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_splits", sizes: true, ..OutputForm::BASE }, OutputForm { name: "categories", nested: true, ..OutputForm::BASE }, OutputForm { name: "category_bins", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_categories", sizes: true, ..OutputForm::BASE }]);
+static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[OutputForm { name: "splits", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_splits", sizes: true, ..OutputForm::BASE }, OutputForm { name: "categories", nested: true, ..OutputForm::BASE }, OutputForm { name: "category_bins", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_categories", sizes: true, ..OutputForm::BASE }]);
 
 /// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
 ///
@@ -3982,7 +3982,7 @@ impl<'a> CharacteristicStabilityIndex<'a> {
     }
 }
 
-static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[], &[OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { name: "edges", nested: true, ..OutputForm::BASE }]);
+static F_CHARACTERISTIC_STABILITY_INDEX: FunctionCell = FunctionCell::formed(c"characteristic_stability_index", &[OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { name: "edges", nested: true, ..OutputForm::BASE }]);
 
 /// The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
 ///
@@ -7592,7 +7592,7 @@ pub mod causal {
         }
     }
 
-    static F_COMPUTE_PROPENSITY_SCORE: FunctionCell = FunctionCell::formed(c"causal.compute_propensity_score", &[], &[OutputForm { name: "p_model", handle: true, handle_family: 54, ..OutputForm::BASE }]);
+    static F_COMPUTE_PROPENSITY_SCORE: FunctionCell = FunctionCell::formed(c"causal.compute_propensity_score", &[OutputForm { name: "p_model", handle: true, handle_family: 54, ..OutputForm::BASE }]);
 
     /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
     ///
@@ -7643,7 +7643,7 @@ pub mod causal {
         }
     }
 
-    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], &[OutputForm { name: "band", nested: true, ..OutputForm::BASE }]);
+    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[OutputForm { name: "band", nested: true, ..OutputForm::BASE }]);
 
     /// Overlap and balance diagnostics of a propensity score, as an OverlapResult.
     ///
@@ -9306,7 +9306,7 @@ pub mod chem {
         }
     }
 
-    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[], &[OutputForm { name: "members", nested: true, ..OutputForm::BASE }, OutputForm { name: "offsets", sizes: true, ..OutputForm::BASE }]);
+    static F_BUTINA_CLUSTERING: FunctionCell = FunctionCell::formed(c"chem.butina_clustering", &[OutputForm { name: "members", nested: true, ..OutputForm::BASE }, OutputForm { name: "offsets", sizes: true, ..OutputForm::BASE }]);
 
     /// MaxMin diversity picking: each pick the fingerprint farthest from those picked so far.
     ///
@@ -14499,9 +14499,9 @@ pub mod adapters {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+        /// Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
         ///
-        /// Its outputs: `keys` (data), `kinds` (data), `elements` (data). Optional arguments through [`ReadH5ad`].
+        /// Its outputs: `adata` (state). Optional arguments through [`ReadH5ad`].
         pub fn read_h5ad<'a>(path: &str) -> ReadH5ad<'a> {
             let mut call = FunctionCall::new();
             call.value(c"path", Value::Text(path.to_owned()));
@@ -14534,7 +14534,89 @@ pub mod adapters {
             }
         }
 
-        static F_READ_H5AD: FunctionCell = FunctionCell::shaped(c"adapters.h5ad.read_h5ad", &[c"elements"]);
+        static F_READ_H5AD: FunctionCell = FunctionCell::new(c"adapters.h5ad.read_h5ad");
+
+        /// Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+        ///
+        /// Its outputs: none. Optional arguments through [`WriteH5ad`].
+        pub fn write_h5ad<'a>(filepath: &str, adata: impl Into<Value>) -> WriteH5ad<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"filepath", Value::Text(filepath.to_owned()));
+            call.value(c"adata", adata.into());
+            WriteH5ad { call }
+        }
+
+        /// The call of [`write_h5ad`]: its optional arguments, then [`WriteH5ad::call`].
+        #[must_use]
+        pub struct WriteH5ad<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> WriteH5ad<'a> {
+            /// None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts (default `None`).
+            pub fn compression(mut self, compression: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"compression", match compression { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// The gzip level, 0 to 9 (None: 4, h5py's default). Given without compression, h5py's TypeError (default `None`).
+            pub fn compression_opts(mut self, compression_opts: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"compression_opts", match compression_opts { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Sparse matrices to write as dense arrays: 'X' and 'raw/X' ('raw.X' is read as 'raw/X'); any other name is refused, as in AnnData (default `None`).
+            pub fn as_dense(mut self, as_dense: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"as_dense", as_dense.into());
+                self
+            }
+
+            /// Write each string column of obs, var and raw.var whose values repeat as a categorical (categories sorted). The container is not changed (default `True`).
+            pub fn convert_strings_to_categoricals(mut self, convert_strings_to_categoricals: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"convert_strings_to_categoricals", Value::Bool(convert_strings_to_categoricals));
+                self
+            }
+
+            /// Not supported: give compression and compression_opts by name (default `None`).
+            pub fn dataset_kwargs(mut self, dataset_kwargs: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dataset_kwargs", dataset_kwargs.into());
+                self
+            }
+
+            /// Not supported: the whole container is written (default `None`).
+            ///
+            /// Its core name is `use`.
+            pub fn use_(mut self, use_: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"use", match use_ { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Not supported: AnnData's default encodings are written (default `None`).
+            pub fn compat(mut self, compat: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"compat", match compat { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE_H5AD)
+            }
+        }
+
+        static F_WRITE_H5AD: FunctionCell = FunctionCell::new(c"adapters.h5ad.write_h5ad");
 
     }
 
@@ -15852,7 +15934,7 @@ pub mod inspection {
         }
     }
 
-    static F_PARTIAL_DEPENDENCE: FunctionCell = FunctionCell::formed(c"inspection.partial_dependence", &[], &[OutputForm { name: "grid_values", nested: true, ..OutputForm::BASE }]);
+    static F_PARTIAL_DEPENDENCE: FunctionCell = FunctionCell::formed(c"inspection.partial_dependence", &[OutputForm { name: "grid_values", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -19310,7 +19392,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_PREPARE: FunctionCell = FunctionCell::formed(c"lm_corpus.prepare", &[], &[OutputForm { name: "corpus", handle: true, handle_family: 70, ..OutputForm::BASE }]);
+    static F_PREPARE: FunctionCell = FunctionCell::formed(c"lm_corpus.prepare", &[OutputForm { name: "corpus", handle: true, handle_family: 70, ..OutputForm::BASE }]);
 
     /// Check that tokenizer is the vocabulary model was trained on, and return it.
     ///
@@ -19341,7 +19423,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_REQUIRE_VOCABULARY: FunctionCell = FunctionCell::formed(c"lm_corpus.require_vocabulary", &[], &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, ..OutputForm::BASE }]);
+    static F_REQUIRE_VOCABULARY: FunctionCell = FunctionCell::formed(c"lm_corpus.require_vocabulary", &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, ..OutputForm::BASE }]);
 
     /// A tokenizer for vocabulary, checked against the vocabulary model was trained on.
     ///
@@ -19372,7 +19454,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_TOKENIZER_FOR: FunctionCell = FunctionCell::formed(c"lm_corpus.tokenizer_for", &[], &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, ..OutputForm::BASE }]);
+    static F_TOKENIZER_FOR: FunctionCell = FunctionCell::formed(c"lm_corpus.tokenizer_for", &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, ..OutputForm::BASE }]);
 
 }
 
@@ -19689,7 +19771,7 @@ pub mod lowbit {
         }
     }
 
-    static F_PACK: FunctionCell = FunctionCell::formed(c"lowbit.pack", &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
+    static F_PACK: FunctionCell = FunctionCell::formed(c"lowbit.pack", &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
     ///
@@ -19739,7 +19821,7 @@ pub mod lowbit {
         }
     }
 
-    static F_UNPACK: FunctionCell = FunctionCell::formed(c"lowbit.unpack", &[], &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
+    static F_UNPACK: FunctionCell = FunctionCell::formed(c"lowbit.unpack", &[OutputForm { name: "weights", nested: true, ..OutputForm::BASE }]);
 
     /// The format shared by the packed tensors of a weight dict, or 'float32' when none is packed; mixed formats are refused.
     ///
@@ -26120,7 +26202,7 @@ pub mod metrics {
         }
     }
 
-    static F_CLASSIFICATION_REPORT: FunctionCell = FunctionCell::formed(c"metrics.classification_report", &[], &[OutputForm { name: "report", nested: true, ..OutputForm::BASE }]);
+    static F_CLASSIFICATION_REPORT: FunctionCell = FunctionCell::formed(c"metrics.classification_report", &[OutputForm { name: "report", nested: true, ..OutputForm::BASE }]);
 
     /// Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).
     ///
@@ -27443,7 +27525,7 @@ pub mod metrics {
         }
     }
 
-    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"metrics.get_scorer", &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
+    static F_GET_SCORER: FunctionCell = FunctionCell::formed(c"metrics.get_scorer", &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
 
     /// The scorer for an estimator and a scoring argument (scikit-learn's check_scoring): a scorer name (one of get_scorer_names()) or a make_scorer specification gives get_scorer's scorer; None gives the estimator's own score (None, as get_scorer answers it) when the estimator's class has a score method, None again with allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a search's scoring directly. A Python callable is never called.
     ///
@@ -27500,7 +27582,7 @@ pub mod metrics {
         }
     }
 
-    static F_CHECK_SCORING: FunctionCell = FunctionCell::formed(c"metrics.check_scoring", &[], &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
+    static F_CHECK_SCORING: FunctionCell = FunctionCell::formed(c"metrics.check_scoring", &[OutputForm { name: "scorer", handle: true, handle_family: 57, ..OutputForm::BASE }]);
 
     /// Binary confusion matrix terms at every classification threshold (scikit-learn's confusion_matrix_at_thresholds): tns, fps, fns and tps, the counts (weighted with sample_weight) of the samples whose score is below (tns, fns) or at or above (fps, tps) each threshold, and the thresholds, the distinct scores in decreasing order. The counts are the ones roc_curve folds. Example: confusion_matrix_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) gives tns [2, 1, 1, 0], fps [0, 1, 1, 2], fns [1, 1, 0, 0], tps [1, 1, 2, 2]. Scores are read as float32 and the thresholds are those float32 values widened to float64; weighted counts are float32 sums.
     ///
@@ -28147,7 +28229,7 @@ pub mod metrics {
         }
     }
 
-    static F_PAIRWISE_DISTANCES_CHUNKED: FunctionCell = FunctionCell::formed(c"metrics.pairwise_distances_chunked", &[], &[OutputForm { name: "D_chunk", nested: true, ..OutputForm::BASE }]);
+    static F_PAIRWISE_DISTANCES_CHUNKED: FunctionCell = FunctionCell::formed(c"metrics.pairwise_distances_chunked", &[OutputForm { name: "D_chunk", nested: true, ..OutputForm::BASE }]);
 
     /// Compute the kernel between arrays X and optional array Y (scikit-learn's pairwise_kernels): the (n_samples_X, n_samples_Y) float32 kernel matrix of every row of X with every row of Y, or of X with itself when Y is None (then symmetric). metric: 'linear', 'polynomial' (or 'poly'), 'sigmoid', 'rbf', 'laplacian', 'cosine', 'chi2', 'additive_chi2' (the kernels of linear_kernel, polynomial_kernel, sigmoid_kernel, rbf_kernel, laplacian_kernel, cosine_similarity, chi2_kernel and additive_chi2_kernel, the same values), or 'precomputed' (X is a kernel matrix, returned as it is after checking that its columns are the rows of Y, or that it is square when Y is None). Keyword arguments are the kernel's: gamma (None: 1 / n_features; 1 for chi2), degree (3), coef0 (1); one the kernel does not take is refused unless filter_params=True drops it. Example: pairwise_kernels([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], metric='linear') is [[0, 0], [1, 2]].
     ///
@@ -29027,7 +29109,7 @@ pub mod model_selection {
         }
     }
 
-    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], &[OutputForm { name: "fold_sizes", nested: true, ..OutputForm::BASE }]);
+    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[OutputForm { name: "fold_sizes", nested: true, ..OutputForm::BASE }]);
 
     /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
     ///
@@ -29078,7 +29160,7 @@ pub mod model_selection {
         }
     }
 
-    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }, OutputForm { name: "test_ends", sizes: true, ..OutputForm::BASE }]);
+    static F_DEFAULT_FOLDS: FunctionCell = FunctionCell::formed(c"model_selection.default_folds", &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }, OutputForm { name: "test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
     ///
@@ -29149,7 +29231,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CHECK_CV: FunctionCell = FunctionCell::formed(c"model_selection.check_cv", &[], &[OutputForm { name: "cv", handle: true, handle_family: 57, ..OutputForm::BASE }]);
+    static F_CHECK_CV: FunctionCell = FunctionCell::formed(c"model_selection.check_cv", &[OutputForm { name: "cv", handle: true, handle_family: 57, ..OutputForm::BASE }]);
 
     /// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
     ///
@@ -29221,7 +29303,7 @@ pub mod model_selection {
         }
     }
 
-    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::formed(c"model_selection.train_test_split", &[], &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }]);
+    static F_TRAIN_TEST_SPLIT: FunctionCell = FunctionCell::formed(c"model_selection.train_test_split", &[OutputForm { name: "train", nested: true, ..OutputForm::BASE }, OutputForm { name: "test", nested: true, ..OutputForm::BASE }]);
 
     /// Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
     ///
@@ -29492,7 +29574,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[OutputForm { name: "estimator", state_rows: true, ..OutputForm::BASE }, OutputForm { name: "estimator_family", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
+    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[OutputForm { name: "estimator", state_rows: true, ..OutputForm::BASE }, OutputForm { name: "estimator_family", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Return each row's prediction from the fold that held it out.
     ///
@@ -29586,7 +29668,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VAL_PREDICT: FunctionCell = FunctionCell::formed(c"model_selection.cross_val_predict", &[], &[OutputForm { name: "predictions", nested: true, ..OutputForm::BASE }]);
+    static F_CROSS_VAL_PREDICT: FunctionCell = FunctionCell::formed(c"model_selection.cross_val_predict", &[OutputForm { name: "predictions", nested: true, ..OutputForm::BASE }]);
 
     /// Training and test scores for each value of one parameter.
     ///
@@ -30776,7 +30858,7 @@ pub mod neuralops {
         }
     }
 
-    static F_MPNN_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.mpnn_backward", &[], &[OutputForm { name: "grads", nested: true, ..OutputForm::BASE }]);
+    static F_MPNN_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.mpnn_backward", &[OutputForm { name: "grads", nested: true, ..OutputForm::BASE }]);
 
     /// The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv).
     ///
@@ -31043,7 +31125,7 @@ pub mod neuralops {
         }
     }
 
-    static F_DEEPONET_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.deeponet_backward", &[], &[OutputForm { name: "branch_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "branch_biases", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_biases", nested: true, ..OutputForm::BASE }]);
+    static F_DEEPONET_BACKWARD: FunctionCell = FunctionCell::formed(c"neuralops.deeponet_backward", &[OutputForm { name: "branch_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "branch_biases", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_weights", nested: true, ..OutputForm::BASE }, OutputForm { name: "trunk_biases", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -31691,7 +31773,7 @@ pub mod training {
         }
     }
 
-    static F_ACCUMULATE_GRADS: FunctionCell = FunctionCell::formed(c"training.accumulate_grads", &[], &[OutputForm { name: "combined", nested: true, ..OutputForm::BASE }]);
+    static F_ACCUMULATE_GRADS: FunctionCell = FunctionCell::formed(c"training.accumulate_grads", &[OutputForm { name: "combined", nested: true, ..OutputForm::BASE }]);
 
     /// Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
     ///
@@ -32459,7 +32541,7 @@ pub mod parallel_training {
         }
     }
 
-    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::formed(c"parallel_training.ordered_sum_gradients", &[], &[OutputForm { name: "total", nested: true, ..OutputForm::BASE }]);
+    static F_ORDERED_SUM_GRADIENTS: FunctionCell = FunctionCell::formed(c"parallel_training.ordered_sum_gradients", &[OutputForm { name: "total", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -33341,7 +33423,7 @@ pub mod pharmacometrics {
         }
     }
 
-    static F_NPDE: FunctionCell = FunctionCell::formed(c"pharmacometrics.npde", &[], &[OutputForm { name: "npde_tests", nested: true, ..OutputForm::BASE }, OutputForm { name: "npd_tests", nested: true, ..OutputForm::BASE }]);
+    static F_NPDE: FunctionCell = FunctionCell::formed(c"pharmacometrics.npde", &[OutputForm { name: "npde_tests", nested: true, ..OutputForm::BASE }, OutputForm { name: "npd_tests", nested: true, ..OutputForm::BASE }]);
 
     /// Read a NONMEM control stream (NM-TRAN) into the estimator's model specification, returned as its JSON text.
     ///
@@ -35592,7 +35674,7 @@ pub mod resample {
         }
     }
 
-    static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[], &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
+    static F_RESAMPLE: FunctionCell = FunctionCell::formed(c"resample.resample", &[OutputForm { name: "resampled", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -37179,7 +37261,7 @@ pub mod signal {
         }
     }
 
-    static F_WAVEDEC: FunctionCell = FunctionCell::formed(c"signal.wavedec", &[], &[OutputForm { name: "coeffs", nested: true, ..OutputForm::BASE }]);
+    static F_WAVEDEC: FunctionCell = FunctionCell::formed(c"signal.wavedec", &[OutputForm { name: "coeffs", nested: true, ..OutputForm::BASE }]);
 
     /// Multilevel discrete wavelet reconstruction (pywt.waverec) from the block wavedec returns.
     ///

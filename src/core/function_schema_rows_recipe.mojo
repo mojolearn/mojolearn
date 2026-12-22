@@ -19,8 +19,8 @@ comptime _L67: StaticString = "i1516015617;s6:recipes6:recipes19:mojolearn.recip
 comptime _E68: StaticString = "i3254603273;s11:check_modeli-1;i0;i7;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:pathi0;i0;i0;i2;i0;i4;d0;s0:i176;t2141;i170;i64;i104;i1;i105;i1;i157;i1;.i12;s6:inputsi0;i0;i0;i2;i0;i4;d0;s0:i176;t2276;i170;i64;i157;i1;.i12;s6:methodi0;i0;i0;i2;i0;i4;d0;s0:i176;t2384;i170;i64;.i12;s9:estimatori0;i0;i0;i2;i0;i4;d0;s0:i176;t2493;i170;i64;.i12;s7:libraryi0;i0;i0;i2;i0;i4;d0;s0:i176;t2630;i170;i64;.i12;s6:sha256i0;i0;i0;i2;i0;i4;d0;s0:i176;t2739;i170;i64;.."
 comptime _L68: StaticString = "i1516015617;s11:check_models24:verification.check_models24:mojolearn.check_model.v1i0;i0;i7;i7;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i65536;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s4:pathi1;i1;.i21;s6:inputsi2;i2;.i21;s6:methodi3;i3;.i21;s9:estimatori4;i4;.i21;s7:libraryi5;i5;.i21;s6:sha256i6;i6;.i38;i1;."
 # verification.recipe
-comptime _E495: StaticString = "i3254603273;s6:recipei-1;i0;i9;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:recipei0;i0;i0;i2;i0;i4;d0;s0:i176;t2874;i170;i64;i104;i1;i105;i1;.i12;s7:againsti0;i0;i0;i2;i0;i4;d0;s0:i176;t3002;i170;i64;.i12;s10:record_outi0;i0;i0;i2;i0;i4;d0;s0:i176;t3105;i170;i64;i157;i2;.i12;s11:tamper_testi1;i0;i0;i2;i0;i2;d0;s0:i176;t515;i4;i2;i5;i6;i169;i0;.i12;s4:savei0;i0;i0;i2;i0;i4;d0;s0:i176;t3105;i170;i64;i157;i2;.i12;s7:libraryi0;i0;i0;i2;i0;i4;d0;s0:i176;t3240;i170;i64;.i12;s11:result_onlyi1;i0;i0;i2;i0;i2;d0;s0:i176;t515;i4;i2;i5;i7;i169;i0;.."
-comptime _L495: StaticString = "i1516015617;s6:recipes19:verification.recipes26:mojolearn.verify_recipe.v1i0;i0;i6;i9;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:recipei1;i1;.i21;s7:againsti2;i2;.i21;s10:record_outi3;i3;.i21;s4:savei4;i4;.i21;s7:libraryi5;i5;.i38;i1;."
+comptime _E496: StaticString = "i3254603273;s6:recipei-1;i0;i9;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:recipei0;i0;i0;i2;i0;i4;d0;s0:i176;t2874;i170;i64;i104;i1;i105;i1;.i12;s7:againsti0;i0;i0;i2;i0;i4;d0;s0:i176;t3002;i170;i64;.i12;s10:record_outi0;i0;i0;i2;i0;i4;d0;s0:i176;t3105;i170;i64;i157;i2;.i12;s11:tamper_testi1;i0;i0;i2;i0;i2;d0;s0:i176;t515;i4;i2;i5;i6;i169;i0;.i12;s4:savei0;i0;i0;i2;i0;i4;d0;s0:i176;t3105;i170;i64;i157;i2;.i12;s7:libraryi0;i0;i0;i2;i0;i4;d0;s0:i176;t3240;i170;i64;.i12;s11:result_onlyi1;i0;i0;i2;i0;i2;d0;s0:i176;t515;i4;i2;i5;i7;i169;i0;.."
+comptime _L496: StaticString = "i1516015617;s6:recipes19:verification.recipes26:mojolearn.verify_recipe.v1i0;i0;i6;i9;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i16777216;i50;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s6:recipei1;i1;.i21;s7:againsti2;i2;.i21;s10:record_outi3;i3;.i21;s4:savei4;i4;.i21;s7:libraryi5;i5;.i38;i1;."
 
 
 def function_schema_rows_recipe(index: Int, params: Bool) raises -> PackedText:
@@ -38,8 +38,8 @@ def function_schema_rows_recipe(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E68, _P0)
         return packed_text(_L68, _P0)
-    if index == 495:
+    if index == 496:
         if params:
-            return packed_text(_E495, _P0)
-        return packed_text(_L495, _P0)
+            return packed_text(_E496, _P0)
+        return packed_text(_L496, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the recipe rows (an internal error: the tables of this build disagree; please report it)")

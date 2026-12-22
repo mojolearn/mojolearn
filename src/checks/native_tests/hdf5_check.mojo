@@ -1282,7 +1282,7 @@ def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple
         names.append(String("keys"))
         values.append(v^)
     var handle = plan_run(plan, names, values, List[String](), List[FunctionView](), List[FunctionView]())
-    var read = List[String]()
+    var names_read = List[String]()
     var kinds = List[String]()
     try:
         var r = result_at(handle)
@@ -1293,7 +1293,7 @@ def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple
         var state = Int(words[1])
         try:
             var s = scd_state_of(member_state_at(SCD_FAMILY, state)[].state)
-            read = scd_element_names(s[])
+            names_read = scd_element_names(s[])
             for i in range(len(s[].elements)):  # small-loop(the container's elements)
                 if s[].elements[i].live:
                     kinds.append(scd_kind_word(s[].elements[i].kind))
@@ -1301,7 +1301,7 @@ def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple
             member_state_free(SCD_FAMILY, state)
     finally:
         result_release(handle)
-    return (read^, kinds^)
+    return (names_read^, kinds^)
 
 
 def _holds(items: List[String], word: String) -> Bool:

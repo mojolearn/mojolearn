@@ -2552,13 +2552,13 @@ typedef struct {
 } ml_arrays;
 
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab);
-static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields, SEXP by_key);
+static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields);
 static SEXP ml_result_raw(int64_t result, const char *name);
 
 /* (lane wire-gen: `raw_fields` the outputs kept in the RESULT read as raw bytes: a "uint8" output; character(0) none.
  * thin3-g2: a "utf8" / "json" output is the core's TEXT value, read as a field) */
 SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
-                      SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays, SEXP raw_fields, SEXP by_key) {
+                      SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays, SEXP raw_fields) {
     int64_t id = (int64_t)Rf_asInteger(id_);
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, 0, &v);
@@ -2566,9 +2566,7 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     ml_arrays ab;
     ml_arrays_of(array_keys, arrays, &ab);
     if (!Rf_isString(raw_fields)) Rf_error("mojolearn: the function's raw fields are malformed");
-    /* adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (the manifest's "fields_by_key") */
-    if (!Rf_isString(by_key)) Rf_error("mojolearn: the function's fields-by-key outputs are malformed");
-    return ml_function_call_body(id, &v, &ab, raw_fields, by_key);
+    return ml_function_call_body(id, &v, &ab, raw_fields);
 }
 
 /* ABI 14 (lane core-state row 28; lane adapters2): THE ONE-CALL CONSTRUCTION (mojolearn_estimator_new_with_block): the
@@ -2767,7 +2765,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     ab->dtypes = adtypes;
 }
 
-static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields, SEXP by_key) {
+static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields) {
     ml_named v = *vp;
     int64_t na = ab->n;
     const char **akeys = ab->keys;
@@ -2919,7 +2917,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         }
     }
     int64_t scalar = 0;
-    int any_keyed = 0, n_protect = 3;
+    int n_protect = 3;
     /* lane w22-r: given a float value, every float32 / float16 field read below is one too (ml_result_field_w) */
     int fl = ab->floats ? ML_LIST_FLOAT : 0;
     for (int64_t k = 0; k < n_out; k++) {
@@ -2968,32 +2966,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             else if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
             continue;
         }
-        int keyed = 0;
-        for (R_xlen_t j = 0; j < XLENGTH(by_key); j++) keyed |= !strcmp(CHAR(STRING_ELT(by_key, j)), oname[k]);
-        any_keyed |= keyed;
-        if (keyed && result != 0) {
-            /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
-             * RESULT field no output of the function names, as a named list in the RESULT's order (audit adopt-r-matlab:
-             * from the directory, read once per call; was the count, then a name call and four per field) */
-            int64_t n_keyed = 0;
-            int64_t *fat = (int64_t *)ml_alloc(d.count > 0 ? d.count : 1, sizeof(int64_t));
-            for (int64_t i = 0; i < d.count; i++) {
-                const char *name = ml_dir_name(&d, i);
-                int named = 0;  /* (ABI 15: the core's public names only; no '@' / notices filter here) */
-                for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
-                if (!named) fat[n_keyed++] = i;
-            }
-            SEXP fields = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_keyed));
-            SEXP fields_names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n_keyed));
-            for (int64_t i = 0; i < n_keyed; i++) {
-                SET_STRING_ELT(fields_names, (R_xlen_t)i, Rf_mkCharCE(ml_dir_name(&d, fat[i]), CE_UTF8));
-                SET_VECTOR_ELT(fields, (R_xlen_t)i, ml_result_field_at(result, &d, fat[i], fl));
-            }
-            Rf_setAttrib(fields, R_NamesSymbol, fields_names);
-            SET_VECTOR_ELT(out, (R_xlen_t)k, fields);
-            UNPROTECT(2);
-            continue;
-        }
+        /* (Deleted, lane w630a 2026-12-23: the fields-by-key output, genfix4 G4-1's one RESULT field per key, whose one
+         * output was read_h5ad's `elements`; read_h5ad answers a SingleCellData now, task L7) */
         /* (an ENTRY-TYPED output, "dtype": "entry" (accuracy_score's score, the confusion matrices), exists and is read
          * from the RESULT below; an absent one is NONE above: lane behind-c-b, E4, the sizing's "rank 0, dtype -1"
          * test of absence deleted) */
@@ -3012,11 +2986,11 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         for (R_xlen_t j = 0; j < XLENGTH(raw_fields); j++) raw |= !strcmp(CHAR(STRING_ELT(raw_fields, j)), oname[k]);
         SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw_at(result, &d, at) : ml_result_field_at(result, &d, at, fl));
     }
-    if (result != 0 && !any_keyed) {
+    if (result != 0) {
         /* (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
          * output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack / unpack's
          * w and b beside 'weights', deeponet_backward's branch_weights_0: 'no output named w'). From the directory read
-         * once per call; a fields-by-key output already answers those fields, so none is added then. */
+         * once per call. */
         int64_t n_extra = 0;
         int64_t *extra = (int64_t *)ml_alloc(d.count > 0 ? d.count : 1, sizeof(int64_t));
         for (int64_t i = 0; i < d.count; i++) {  /* (the RESULT's few names) */

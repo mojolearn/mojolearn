@@ -9,8 +9,8 @@ AnnData file's elements with no Python library.
   1 write_h5ad (lane w631, 2026-12-23: formats/h5ad_write.mojo over formats/hdf5_write.mojo)
 
 THE REQUEST of read_h5ad (descriptor; borrowed until return):
-  addresses (H5AD_FN_ADDRESSES 2): 0 path's text, 1 keys' TEXTS (the keys joined by chr(31))
-  ints (H5AD_FN_INTS 4): 0 path's byte length, 1 keys' byte length, 2 keys' item count, 3 keys given (the schema's
+  addresses (H5AD_READ_ADDRESSES 2): 0 path's text, 1 keys' TEXTS (the keys joined by chr(31))
+  ints (H5AD_READ_INTS 4): 0 path's byte length, 1 keys' byte length, 2 keys' item count, 3 keys given (the schema's
     none_flag_word: 0 for None, every element read)
   floats: none.
 THE RESULT WORD (lane w630, task L7, 2026-12-23: read_h5ad RETURNS THE CONTAINER, the decision of
@@ -51,8 +51,8 @@ from formats.single_cell_data import scd_from_h5ad, scd_mint, scd_state_of, SCD_
 comptime H5AD_FN_ABI = "mojolearn.h5ad.functions.v1"
 comptime H5AD_FN_OPERATION_COUNT = 2
 comptime H5AD_FN_OPERATIONS = "0 read_h5ad -;1 write_h5ad -"
-comptime H5AD_FN_ADDRESSES = 2
-comptime H5AD_FN_INTS = 4
+comptime H5AD_READ_ADDRESSES = 2
+comptime H5AD_READ_INTS = 4
 comptime H5AD_FN_FLOATS = 0
 comptime H5AD_WRITE_ADDRESSES = 3
 comptime H5AD_WRITE_INTS = 10
@@ -138,7 +138,7 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             if result:
                 MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
-        if na != H5AD_FN_ADDRESSES or np != H5AD_FN_INTS or nf != H5AD_FN_FLOATS or not aa or not pp or not result:
+        if na != H5AD_READ_ADDRESSES or np != H5AD_READ_INTS or nf != H5AD_FN_FLOATS or not aa or not pp or not result:
             raise Error("RuntimeError: h5ad function entry: the request layout differs")
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
