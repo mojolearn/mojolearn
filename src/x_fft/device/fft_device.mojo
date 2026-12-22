@@ -26,6 +26,8 @@ from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, f
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
+from core.device_write import device_write  # lane w701b: a caller's device `out`
+from core.member_dtypes import MEMBER_F32
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
@@ -736,6 +738,37 @@ def _count_after(dims: List[Int], ps: FftPass) -> Int:
     return count
 
 
+def fft_pairs_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin], count: Int64):
+    """Real word i as the pair (x, +0) (x_fft/fft_plan.mojo `fft_complex_copy`'s copy, no arithmetic on the value)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(count):
+        return
+    dst.unsafe_store(2 * i, src.unsafe_load(i))
+    dst.unsafe_store(2 * i + 1, Float32(0))
+
+
+def _device_unchanged(ctx: DeviceContext, p: FftProgram) raises:
+    """fftn over no axes into a caller's DEVICE `out` (lane w701b): the input's pairs as they are, a real input as
+    (x, 0) pairs: one upload, one launch for a real input, one device-to-device copy."""
+    var count = p.count()
+    var in_words = count * (1 if p.in_real else 2)
+    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
+    if not p.in_real:
+        device_write[DType.float32](ctx, src, p.out_addr, in_words, MEMBER_F32)
+        ctx.synchronize()
+        _ = src^
+        return
+    var pairs = ctx.enqueue_create_buffer[DType.float32](2 * count)
+    ctx.enqueue_function[fft_pairs_kernel](
+        src.unsafe_ptr(), pairs.unsafe_ptr(), Int64(count),
+        grid_dim=(_grid(count), 1, 1), block_dim=(FFT_TPB, 1, 1),
+    )
+    device_write[DType.float32](ctx, pairs, p.out_addr, 2 * count, MEMBER_F32)
+    ctx.synchronize()
+    _ = src^
+    _ = pairs^
+
+
 def fft_run_device(p: FftProgram) raises:
     """RUN on the device: the program's passes in order, one upload and one download."""
     var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
@@ -759,7 +792,9 @@ def fft_run_device(p: FftProgram) raises:
     if npass == 0:
         # fftn over no axes: the complex input as it is (numpy returns it unchanged); a real input as (x, 0)
         # pairs (lane fft-2); no device work.
-        if p.in_real:
+        if p.out_device:
+            _device_unchanged(ctx, p)
+        elif p.in_real:
             fft_complex_copy(p.in_addr, p.out_addr, p.count())
         else:
             unsafe_memcpy(dest=f32_ptr(p.out_addr), src=f32_ptr(p.in_addr), count=2 * p.count())
@@ -784,7 +819,12 @@ def fft_run_device(p: FftProgram) raises:
         hold.append(cur^)  # this pass's input, read by its queued launches
         cur = dst^
         src_real = False
-    transfer_download_f32_into[_FFT_POOL](ctx, cur, out_words, f32_ptr(p.out_addr))  # waits inside
+    if p.out_device:
+        # lane w701b: the caller's `out` is a device array: device to device, nothing downloaded
+        device_write[DType.float32](ctx, cur, p.out_addr, out_words, MEMBER_F32)
+        ctx.synchronize()
+    else:
+        transfer_download_f32_into[_FFT_POOL](ctx, cur, out_words, f32_ptr(p.out_addr))  # waits inside
     _ = hold^
     _ = cur^
 
