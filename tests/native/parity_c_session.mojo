@@ -54,9 +54,19 @@ def _result(fields: List[ResultArray]) raises -> Int:
     return Int(f64s(fields[0])[0])
 
 
+def _column(shape: List[Int]) -> List[Int]:
+    """lane w642 (PyTorch alignment N5): a rank-1 host array is now an (n,) tensor, as torch.tensor; these checks were
+    written when it was an (n, 1) column, so a rank-1 shape here is sent as that column and every check keeps what it
+    tested. The (n,) reading has its own verify lanes (verify_lanes.d/nn_session_torch.json)."""
+    if len(shape) != 1:
+        return shape.copy()
+    var col: List[Int] = [shape[0], 1]
+    return col^
+
+
 def s_tensor(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
     var block = Block()
-    block.f32(values, shape)
+    block.f32(values, _column(shape))
     var none = List[Float32]()
     return _result(pc_call(s, String("tensor"), none, 0, 0, 0, Kw(), block))
 
@@ -75,14 +85,14 @@ def s_ramp(s: Int, shape: List[Int]) raises -> Int:
 
 def s_ids(s: Int, values: List[Int], shape: List[Int]) raises -> Int:
     var block = Block()
-    block.i64(values, shape)
+    block.i64(values, _column(shape))
     var none = List[Float32]()
     return _result(pc_call(s, String("ids"), none, 0, 0, 0, Kw(), block))
 
 
 def s_state(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
     var block = Block()
-    block.f32(values, shape)
+    block.f32(values, _column(shape))
     var none = List[Float32]()
     return _result(pc_call(s, String("state"), none, 0, 0, 0, Kw(), block))
 
@@ -357,25 +367,26 @@ def check_resize_pad() raises:
         var u = kw_int("x", x)
         u.put_int("downscale_factor", 1)
         _shape_is(s, s_op(s, "pixel_unshuffle", u), ints4(1, 2, 3, 4), "pixel_unshuffle(1)")
-        var pr: List[Int] = [0, 0, 1, 2, 0, 0, 2, 1]
-        var p = kw_int("x", x)
-        put_ints(p, "pads", pr)
+        # lane w642 (N5): torch's (before, after) pairs from the last axis (the same paddings as the ONNX words before)
+        var pr: List[Int] = [2, 1, 1, 2]
+        var p = kw_int("input", x)
+        put_ints(p, "pad", pr)
         p.put_text("mode", "reflect")
         _shape_is(s, s_op(s, "pad", p), ints4(1, 2, 6, 7), "pad reflect")
-        var pz: List[Int] = [0, 0, 3, 0, 0, 9]
-        p = kw_int("x", z)
-        put_ints(p, "pads", pz)
+        var pz: List[Int] = [3, 9]
+        p = kw_int("input", z)
+        put_ints(p, "pad", pz)
         p.put_text("mode", "replicate")
         _shape_is(s, s_op(s, "pad", p), ints3(1, 2, 17), "pad replicate")
         var data = List[Float32](length=6, fill=Float32(0))
         for i in range(6):  # small-loop(fixture)
             data[i] = Float32(i)
         var t = s_tensor(s, data, ints2(2, 3))
-        var a = kw_int("x", t)
-        put_ints(a, "pads", ints4(1, 0, 0, 2))
+        var a = kw_int("input", t)
+        put_ints(a, "pad", ints4(0, 2, 1, 0))
         a.put_float("value", -1.5)
-        var b = kw_int("x", t)
-        put_ints(b, "pads", ints4(1, 0, 0, 2))
+        var b = kw_int("input", t)
+        put_ints(b, "pad", ints4(0, 2, 1, 0))
         b.put_float("value", -1.5)
         b.put_text("mode", "constant")
         var pa = s_numpy(s, s_op(s, "pad", a))
@@ -386,14 +397,14 @@ def check_resize_pad() raises:
         for i in range(4):  # small-loop(fixture)
             four[i] = Float32(i)
         var q = s_tensor(s, four, ints3(1, 1, 4))
-        var qp: List[Int] = [0, 0, 2, 0, 0, 1]
-        var rf = kw_int("x", q)
-        put_ints(rf, "pads", qp)
+        var qp: List[Int] = [2, 1]
+        var rf = kw_int("input", q)
+        put_ints(rf, "pad", qp)
         rf.put_text("mode", "reflect")
         var want_r: List[Float64] = [2.0, 1.0, 0.0, 1.0, 2.0, 3.0, 2.0]
         require(same64(s_numpy(s, s_op(s, "pad", rf)), want_r), "pad reflect values")
-        var rp = kw_int("x", q)
-        put_ints(rp, "pads", qp)
+        var rp = kw_int("input", q)
+        put_ints(rp, "pad", qp)
         rp.put_text("mode", "replicate")
         var want_p: List[Float64] = [0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0]
         require(same64(s_numpy(s, s_op(s, "pad", rp)), want_p), "pad replicate values")
@@ -799,15 +810,21 @@ def check_flip_scatter() raises:
         refused_with(s_refusal(s, "non_max_suppression", nm), "iou_threshold", "iou_threshold '0.5'")
         var qids = s_ids(s, List[Int](length=8, fill=0), ints3(1, 2, 4))
         var kq = s_fill(s, ints3(1, 2, 4), Float32(0.5))
-        var at = kw_int("q", qids)
-        at.put_int("k", kq)
-        at.put_int("v", kq)
+        # lane w642 (N4): torch's names (query, key, value, ...)
+        var at = kw_int("query", qids)
+        at.put_int("key", kq)
+        at.put_int("value", kq)
         refused_with(s_refusal(s, "attention", at), "floating-point", "attention of an ids q")
-        at = kw_int("q", kq)
-        at.put_int("k", kq)
-        at.put_int("v", kq)
+        at = kw_int("query", kq)
+        at.put_int("key", kq)
+        at.put_int("value", kq)
         at.put_float("scale", inf[DType.float64]())
         refused_with(s_refusal(s, "attention", at), "scale must be a finite number", "attention scale inf")
+        at = kw_int("query", kq)
+        at.put_int("key", kq)
+        at.put_int("value", kq)
+        at.put_float("dropout_p", 0.5)
+        refused_with(s_refusal(s, "attention", at), "dropout_p must be 0.0", "attention dropout_p 0.5")
         var xs = s_fill(s, ints3(3, 2, 2), Float32(0.25))
         var wih = s_fill(s, ints2(16, 2), Float32(0.1))
         var whh = s_fill(s, ints2(16, 2), Float32(0.1))
