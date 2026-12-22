@@ -2801,7 +2801,7 @@ print.mojolearn_float <- function(x, ...) {
   # output is the core's one TEXT value, a character string, and a "bool" one BOOL, a logical: read as fields)
   raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
-                           v$handles, array_keys, Map(.ml_function_array, arrays, array_keys),  # (w675a: key named)
+                           v$handles, array_keys, Map(.ml_function_array, arrays, array_keys),
                            if (is.null(raw)) character(0) else as.character(raw)))
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
