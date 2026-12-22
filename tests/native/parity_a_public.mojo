@@ -358,8 +358,11 @@ def configure_objects(mut m: Member, loss: String, optimizer: String, lr: Float6
     values.append(lo.estimator_value())
     values.append(opt.estimator_value())
     if step_schedule:
-        var sk: List[String] = ["step_size", "gamma"]
+        # (torch's StepLR(optimizer, step_size, gamma): the schedule is made over the optimizer, as lane w662's
+        # schema requires; configure reads the rate from the optimizer)
+        var sk: List[String] = ["optimizer", "step_size", "gamma"]
         var sv = List[SchemaValue]()
+        sv.append(opt.estimator_value())
         sv.append(named_int(1))
         sv.append(named_float(0.7))
         var sched = Member(String("StepLR"), sk^, sv^)
