@@ -2574,17 +2574,13 @@ def function_rs(f, ind, names):
             "%s        self.call.run(&%s)" % (pad, cell),
             "%s    }" % pad,
             "%s}" % pad, "",
-            # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
-            # in its input's float64 dtype (wire6 W6-6, matmul's product); lane forms-a: outputs in a container or cut
-            # by their lengths (plan.container_of: FunctionOutput::Items / Rows / Parts)
-            # (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output that follows an
-            # input's dtype in it, so the cell carries the by-key outputs and the forms only)
-            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], &[%s]);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]), function_forms(f))
+            # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items /
+            # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
+            # that follows an input's dtype in it, so the cell carries the forms only; lane w630a: no by-key outputs,
+            # genfix4 G4-1's form, deleted with read_h5ad's `elements`)
+            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s]);" % (
+                pad, cell, c_lit(f["path"]), function_forms(f))
              if function_forms(f) else
-             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s]);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
-             if f["by_key_outputs"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     # the forms test's typed call (forms_typed_rs): the wrapper, its required arguments in order (name, type, core name)
     # and each optional argument's builder method by core name
