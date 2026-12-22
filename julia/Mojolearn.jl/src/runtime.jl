@@ -1064,7 +1064,9 @@ function _pack!(v::_Named, key::String, x)
         else
             _push_described!(v, key, _VALUE.array, x)
         end
-    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
+    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && (eltype(x) <: _TextLike || all(e -> e isa _TextLike, x))
+        # (lane w663a: a Vector{String} is a list of texts by its element type, decided at compile time; only a
+        # Vector{Any} or a mixed Tuple tests its items)
         # ABI 16 (lane w663, task L2): a list of texts (Harmony's reference values, a categories list, partial_fit's
         # text classes, an index's names) as ONE TEXT COLUMN: the values' bytes back to back and their n + 1 Int64
         # offsets (`_text_column`, one pass); a NUL inside a text is an ordinary byte (was: such a list sent as a TREE)
