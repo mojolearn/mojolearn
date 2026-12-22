@@ -9,19 +9,23 @@ device buffers on a GPU column (sequence/model_live_device.mojo), params_ itself
 (sequence/model_live_host.mojo). The kernels are the compiled fit's own (autograd/model.mojo `_model_fit_state`'s
 optimizer step, word for word):
 
-  LIVE_FORM_OPT        sequence/ops.mojo op_opt: ONE launch per update range (one range for an optimizer without
-                       parameter groups and with its tensors adjacent; a range per group's run of tensors otherwise:
-                       autograd/nn_pgseq.mojo pgseq_step's runs), the host scalars f5, f6, f7 of the step given (the
-                       optimizer computes them with sequence/recurrent.mojo opt_scalars, as opt_step does);
-  LIVE_FORM_LAMB       sequence/lamb_core.mojo lamb_core over every tensor (7 launches at most), its table and
-                       buffers the block's (made once);
-  LIVE_FORM_ADAFACTOR  sequence/adafactor_update.mojo adafactor_update per tensor, its scratch the block's;
+  LIVE_FORM_OPT        sequence/ops.mojo op_opt (RAdam and Adadelta: autograd/nn_optim_ops.mojo op_nno_radam /
+                       op_nno_adadelta, the fit's nn_opt2_step launch): ONE launch per update range (one range for an
+                       optimizer without parameter groups; a range per group otherwise, SGD's split where its momentum
+                       buffers start), the host scalars f5, f6, f7 of the step given (the optimizer computes them
+                       with sequence/recurrent.mojo opt_scalars, as opt_step does);
+  LIVE_FORM_LAMB       sequence/lamb_core.mojo lamb_core over each range's (parameter group's) tensors (7 launches at
+                       most a group), its tables and buffers the block's (made once);
+  LIVE_FORM_ADAFACTOR  sequence/adafactor_update.mojo adafactor_update per tensor of each range, its scratch the
+                       block's;
   the clip             clip_grad_norm_(max_norm) as the fit clips (autograd/nn_optim.mojo NnTrainLane.before_step:
                        OP_AGO_SUMSQ_PART, OP_AGO_NORM_ACC, OP_NNO_CLIP_APPLY; 3 launches);
   the GradScaler       autograd/amp_ops.mojo op_amp_unscale (the standalone scaler's own body, autograd/amp_scaler.mojo
                        `_unscale_words`, with its host 1 / scale), after one OP_FILL of the flag word;
-  maximize             one OP_SCALE by -1 of the block's gradient (the update reads -g, torch's maximize; the caller's
-                       gradient is never the negated one: the column module copies it into the block first).
+  maximize             a range's own (torch's `maximize` is a group's option): the kernel's compile-time variant negates
+                       the gradient in the register (OP_OPT_NEG, OP_NNO_OPT2_NEG; Adafactor's reversed relative step),
+                       so no gradient, the caller's or the kept one, is ever written by it. (Was one OP_SCALE by -1 of
+                       the block's gradient, and a copy of a caller's: a kept gradient stepped twice was negated twice.)
 
 A body takes typed pointers and words and has no allocation, transfer or lock in it (AGENTS.md "One body per
 operation"); the column modules own the buffers, the transfers and the session. Every launch is the Exec's (`launch`
@@ -35,22 +39,24 @@ update runs over the packed words, and `live_pack` copies them back. The packed 
 order (training/module_live_params.mojo), so the block's state words are its state_dict's.
 """
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_OPT, OP_COPY, OP_FILL, OP_SCALE
-from sequence.lamb_core import lamb_core
+from sequence.ops import FP, Args, OP_OPT, OP_OPT_NEG, OP_COPY, OP_FILL
+from sequence.lamb_core import lamb_core, lamb_table
 from sequence.adafactor_update import adafactor_update
 from autograd.optim import OP_AGO_SUMSQ_PART, OP_AGO_NORM_ACC
-from autograd.nn_optim_ops import OP_NNO_CLIP_APPLY
+from autograd.nn_optim_ops import OP_NNO_CLIP_APPLY, OP_NNO_RADAM, OP_NNO_ADADELTA, OP_NNO_OPT2_NEG
+from autograd.nn_optim import NN_OPT_RADAM, NN_OPT_ADADELTA  # lane w703: the two kinds nn_optim_ops.mojo steps
 from autograd.amp_ops import OP_AMP_UNSCALE, AMP_CELL_FOUND
 from sequence.module_params_words import (
     LIVE_FORM_OPT, LIVE_FORM_LAMB, LIVE_FORM_ADAFACTOR, LS_PHASE, LS_KEY, LS_FORM, LS_MODELS, LS_N, LS_PACKED,
-    LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_T,
-    LS_LAMB_FLAGS, LS_STATES, LS_HEAD, LS_MODEL_WORDS, LS_RUN_WORDS, LS_RANGE_WORDS, LS_TENSOR_WORDS, LS_STATE_WORDS,
-    LS_M_PARAMS,
-    LF_MAX_NORM, LF_INV_SCALE, LF_FORM, LF_RANGE, LF_RANGE_WORDS,
+    LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_STATES, LS_HEAD,
+    LS_MODEL_WORDS, LS_RUN_WORDS, LS_RANGE_WORDS, LS_TENSOR_WORDS, LS_STATE_WORDS, LS_M_PARAMS,
+    LS_R_LO, LS_R_HI, LS_R_KIND, LS_R_FLAGS, LS_R_STEP, LS_R_NEGATE, LS_R_FIRST, LS_R_COUNT,
+    LF_MAX_NORM, LF_INV_SCALE, LF_RANGE, LF_RANGE_WORDS,
 )
 
 comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64W = MutPointer[Float64, MutUntrackedOrigin]
+comptime _INTW = MutPointer[Int, MutUntrackedOrigin]
 
 
 struct LiveRequest(ImplicitlyCopyable, Movable):
@@ -76,7 +82,7 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
         if need > n_ints:
             raise Error("RuntimeError: mojolearn core: a bound optimizer's step request names " + String(need)
                 + " words and holds " + String(n_ints))
-        if self.form() == LIVE_FORM_OPT and LF_RANGE + LF_RANGE_WORDS * self.ranges() > n_floats:
+        if LF_RANGE + LF_RANGE_WORDS * self.ranges() > n_floats:
             raise Error("RuntimeError: mojolearn core: a bound optimizer's step request has too few scalars")
 
     @always_inline
@@ -119,9 +125,6 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
     def write_back(self) -> Bool:
         return self.word(LS_WRITE_BACK) != 0
 
-    def negate(self) -> Bool:
-        return self.word(LS_NEGATE) != 0
-
     def ranges(self) -> Int:
         return self.word(LS_RANGES)
 
@@ -133,12 +136,6 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
 
     def slots(self) -> Int:
         return self.word(LS_SLOTS)
-
-    def t(self) -> Int:
-        return self.word(LS_T)
-
-    def lamb_flags(self) -> Int:
-        return self.word(LS_LAMB_FLAGS)
 
     def states(self) -> Int:
         return self.word(LS_STATES)
@@ -157,7 +154,7 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
         return self.word(LS_HEAD + self.models() * LS_MODEL_WORDS + q * LS_RUN_WORDS + k)
 
     def range_word(self, r: Int, k: Int) -> Int:
-        """Word k of update range r: [lo, hi, op_opt kind, flags, op_opt's step word]."""
+        """Word k (LS_R_*) of update range r."""
         return self.word(LS_HEAD + self.models() * LS_MODEL_WORDS + self.runs() * LS_RUN_WORDS
                          + r * LS_RANGE_WORDS + k)
 
@@ -173,17 +170,18 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
                          + k)
 
     def range_real(self, r: Int, k: Int) -> Float32:
-        """Scalar k of update range r: lr, f1, f2, eps, weight_decay, f5, f6, f7."""
-        return Float32(self.real(LF_RANGE + r * LF_RANGE_WORDS + k))
+        """Scalar k of update range r (LF_RANGE's eight, by the form), as the kernel's float32."""
+        return Float32(self.range_float64(r, k))
+
+    def range_float64(self, r: Int, k: Int) -> Float64:
+        """Scalar k of update range r as given (Adafactor's host scalars are float64)."""
+        return self.real(LF_RANGE + r * LF_RANGE_WORDS + k)
 
     def max_norm(self) -> Float32:
         return Float32(self.real(LF_MAX_NORM))
 
     def inv_scale(self) -> Float32:
         return Float32(self.real(LF_INV_SCALE))
-
-    def form_real(self, k: Int) -> Float64:
-        return self.real(LF_FORM + k)
 
 
 struct LiveBufs(ImplicitlyCopyable, Movable):
@@ -208,7 +206,7 @@ struct LiveBufs(ImplicitlyCopyable, Movable):
     var lamb_nrm: Int
     var lamb_ratio: Int
     var lamb_scal: Int
-    var lamb_nb: Int
+    var lamb_at: Int  # the host address of the ranges' [table offset, block count] pairs (Int; `live_lamb_tables`)
     var af_U: Int
     var af_scales: Int
     var af_parts: Int
@@ -231,7 +229,7 @@ struct LiveBufs(ImplicitlyCopyable, Movable):
         self.lamb_nrm = 0
         self.lamb_ratio = 0
         self.lamb_scal = 0
-        self.lamb_nb = 0
+        self.lamb_at = 0
         self.af_U = 0
         self.af_scales = 0
         self.af_parts = 0
@@ -310,71 +308,126 @@ def live_clip[E: Exec](mut ex: E, b: LiveBufs, n: Int, max_norm: Float32) raises
     ex.launch[OP_NNO_CLIP_APPLY](c, n)
 
 
-def live_negate[E: Exec](mut ex: E, G: Int, n: Int) raises:
-    """maximize: the block's gradient negated in place (a product by -1 is exact: the sign bit)."""
-    var a = Args()
-    a.p0 = _fp(G)
-    a.f0 = Float32(-1.0)
-    ex.launch[OP_SCALE](a, n)
-
-
 def live_update[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs) raises:
-    """The optimizer's update of the parameters at b.P from the gradient at b.G and the state slots, by the form
-    (module note). The compiled fit's kernels on the same values in the same order: op_opt's Args field for field as
-    sequence/recurrent.mojo opt_step builds them (the scalars given), lamb_core's and adafactor_update's arguments as
-    autograd/model.mojo passes them."""
+    """The optimizer's update of the parameters at b.P from the gradient at b.G and the state slots: every update
+    range (a parameter group, one without groups) by the form (module note), each with its own words and scalars. The
+    compiled fit's kernels on the same values in the same order; nothing here reads a device word or allocates."""
     var form = req.form()
-    if form == LIVE_FORM_OPT:
-        for r in range(req.ranges()):  # driver-loop: over the update ranges (one, or a run of a group's tensors)
-            var lo = req.range_word(r, 0)
-            var hi = req.range_word(r, 1)
-            if hi <= lo:
-                continue
-            var a = Args()
-            a.p0 = _fp(b.P + 4 * lo)
-            a.p1 = _fp(b.G + 4 * lo)
-            a.p2 = _fp((b.S1 if b.S1 != 0 else b.P) + 4 * lo)
-            a.p3 = _fp((b.S2 if b.S2 != 0 else b.P) + 4 * lo)
-            a.p4 = _fp((b.S3 if b.S3 != 0 else b.P) + 4 * lo)
-            a.i0 = req.range_word(r, 2)
-            a.i1 = req.range_word(r, 4)
-            a.i2 = req.range_word(r, 3)
-            a.f0 = req.range_real(r, 0)
-            a.f1 = req.range_real(r, 1)
-            a.f2 = req.range_real(r, 2)
-            a.f3 = req.range_real(r, 3)
-            a.f4 = req.range_real(r, 4)
-            a.f5 = req.range_real(r, 5)
-            a.f6 = req.range_real(r, 6)
-            a.f7 = req.range_real(r, 7)
-            ex.launch[OP_OPT](a, hi - lo)
+    var state_at = (0, 0)  # Adafactor: the running sums of the rows and the columns (its state's layout)
+    for r in range(req.ranges()):  # driver-loop: over the update ranges (one, or one a parameter group)
+        if form == LIVE_FORM_OPT:
+            _update_opt(ex, req, b, r)
+        elif form == LIVE_FORM_LAMB:
+            _update_lamb(ex, req, b, r)
+        elif form == LIVE_FORM_ADAFACTOR:
+            state_at = _update_adafactor(ex, req, b, r, state_at[0], state_at[1])
+        else:
+            raise Error("RuntimeError: mojolearn core: unknown bound optimizer form " + String(form))
+
+
+def _update_opt[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs, r: Int) raises:
+    """Range r of LIVE_FORM_OPT: one launch, its Args field for field as sequence/recurrent.mojo opt_step (and
+    autograd/nn_optim.mojo nn_opt2_step for RAdam and Adadelta) builds them, the scalars given; the kernel and its
+    maximize variant chosen once here, never inside a kernel."""
+    var lo = req.range_word(r, LS_R_LO)
+    var hi = req.range_word(r, LS_R_HI)
+    if hi <= lo:
         return
-    if form == LIVE_FORM_LAMB:
-        lamb_core(ex, _fp(b.P), _fp(b.G), _fp(b.S1), _fp(b.S2), _fp(b.lamb_U), _fp(b.lamb_tab), _fp(b.lamb_a),
-                  _fp(b.lamb_b), _fp(b.lamb_nrm), _fp(b.lamb_ratio), _fp(b.lamb_scal), req.n(), req.tensors(),
-                  b.lamb_nb, req.lamb_flags(), Float32(req.form_real(0)), Float32(req.form_real(1)),
-                  Float32(req.form_real(2)), Float32(req.form_real(3)), Float32(req.form_real(4)),
-                  Float32(req.form_real(5)), Float32(req.form_real(6)), Float32(req.form_real(7)))
-        return
-    if form == LIVE_FORM_ADAFACTOR:
-        # the state words: tensor j's row slot (or a vector's variance) at S1 + its row offset, its column slot at
-        # S2 + its column offset; both offsets are the running sums of the rows and the columns (the column module's
-        # layout, the optimizer's state entries the same)
-        var row_at = 0
-        var col_at = 0
-        for j in range(req.tensors()):  # driver-loop: over the parameter tensors on the executor
-            var off = req.tensor(j, 0)
-            var rows = req.tensor(j, 1)
-            var cols = req.tensor(j, 2)
-            adafactor_update(ex, _fp(b.P + 4 * off), _fp(b.G + 4 * off), _fp(b.S1 + 4 * row_at),
-                             _fp(b.S2 + 4 * col_at) if cols > 0 else _fp(b.S1 + 4 * row_at), rows, cols, req.t(),
-                             req.form_real(0), req.form_real(1), req.form_real(2), req.form_real(3),
-                             req.form_real(4), req.form_real(5), _fp(b.af_U), _fp(b.af_scales), _fp(b.af_parts),
-                             req.negate())
-            row_at += rows
-            col_at += cols
-        return
-    raise Error("RuntimeError: mojolearn core: unknown bound optimizer form " + String(form))
+    var kind = req.range_word(r, LS_R_KIND)
+    var a = Args()
+    a.p0 = _fp(b.P + 4 * lo)
+    a.p1 = _fp(b.G + 4 * lo)
+    a.p2 = _fp((b.S1 if b.S1 != 0 else b.P) + 4 * lo)
+    a.p3 = _fp((b.S2 if b.S2 != 0 else b.P) + 4 * lo)
+    a.p4 = _fp((b.S3 if b.S3 != 0 else b.P) + 4 * lo)
+    a.i0 = kind
+    a.i1 = req.range_word(r, LS_R_STEP)
+    a.i2 = req.range_word(r, LS_R_FLAGS)
+    a.f0 = req.range_real(r, 0)
+    a.f1 = req.range_real(r, 1)
+    a.f2 = req.range_real(r, 2)
+    a.f3 = req.range_real(r, 3)
+    a.f4 = req.range_real(r, 4)
+    a.f5 = req.range_real(r, 5)
+    a.f6 = req.range_real(r, 6)
+    a.f7 = req.range_real(r, 7)
+    var negate = req.range_word(r, LS_R_NEGATE) != 0
+    if kind == NN_OPT_RADAM or kind == NN_OPT_ADADELTA:
+        if negate:
+            a.i3 = 0 if kind == NN_OPT_RADAM else 1
+            ex.launch[OP_NNO_OPT2_NEG](a, hi - lo)
+        elif kind == NN_OPT_RADAM:
+            ex.launch[OP_NNO_RADAM](a, hi - lo)
+        else:
+            ex.launch[OP_NNO_ADADELTA](a, hi - lo)
+    elif negate:
+        ex.launch[OP_OPT_NEG](a, hi - lo)
+    else:
+        ex.launch[OP_OPT](a, hi - lo)
+
+
+def _update_lamb[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs, r: Int) raises:
+    """Range r of LIVE_FORM_LAMB: lamb_core over the group's tensors, its table (offsets from the range's first word)
+    at the block's `lamb_at` pair; the scratch (U, the partials, the norms, the ratios, the clip's scale) is every
+    range's in turn, each range's launches queued in order after the last one's."""
+    var at = 4 * req.range_word(r, LS_R_LO)
+    var table = _INTW(unsafe_from_address=b.lamb_at)
+    lamb_core(ex, _fp(b.P + at), _fp(b.G + at), _fp(b.S1 + at), _fp(b.S2 + at), _fp(b.lamb_U),
+              _fp(b.lamb_tab + 4 * table[2 * r]), _fp(b.lamb_a), _fp(b.lamb_b), _fp(b.lamb_nrm), _fp(b.lamb_ratio),
+              _fp(b.lamb_scal), req.range_word(r, LS_R_HI) - req.range_word(r, LS_R_LO),
+              req.range_word(r, LS_R_COUNT), table[2 * r + 1], req.range_word(r, LS_R_FLAGS), req.range_real(r, 0),
+              req.range_real(r, 1), req.range_real(r, 2), req.range_real(r, 3), req.range_real(r, 4),
+              req.range_real(r, 5), req.range_real(r, 6), req.range_real(r, 7))
+
+
+def _update_adafactor[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs, r: Int, rows_before: Int,
+                               cols_before: Int) raises -> Tuple[Int, Int]:
+    """Range r of LIVE_FORM_ADAFACTOR: adafactor_update per tensor of the group, as autograd/model.mojo passes its
+    arguments. The state words: a tensor's row slot (or a vector's variance) at S1 + its row offset, its column slot at
+    S2 + its column offset; both offsets are the running sums over every range's tensors in order (the column module's
+    layout, the optimizer's state entries the same), answered for the next range."""
+    var row_at = rows_before
+    var col_at = cols_before
+    var first = req.range_word(r, LS_R_FIRST)
+    var t = req.range_word(r, LS_R_STEP)
+    var negate = req.range_word(r, LS_R_NEGATE) != 0
+    for j in range(first, first + req.range_word(r, LS_R_COUNT)):  # driver-loop: over the group's parameter tensors
+        var off = req.tensor(j, 0)
+        var rows = req.tensor(j, 1)
+        var cols = req.tensor(j, 2)
+        adafactor_update(ex, _fp(b.P + 4 * off), _fp(b.G + 4 * off), _fp(b.S1 + 4 * row_at),
+                         _fp(b.S2 + 4 * col_at) if cols > 0 else _fp(b.S1 + 4 * row_at), rows, cols, t,
+                         req.range_float64(r, 0), req.range_float64(r, 1), req.range_float64(r, 2),
+                         req.range_float64(r, 3), req.range_float64(r, 4), req.range_float64(r, 5), _fp(b.af_U),
+                         _fp(b.af_scales), _fp(b.af_parts), negate)
+        row_at += rows
+        col_at += cols
+    return (row_at, col_at)
+
+
+def live_lamb_tables(req: LiveRequest, mut tab: List[Float32], mut at: List[Int]) raises -> Tuple[Int, Int]:
+    """LAMB's tables of a block being made (once): each range's own `lamb_table` (its tensors' offsets from the range's
+    first word, adjacent: the optimizer packs them so), back to back in `tab`, with its [offset in tab, block count]
+    pair in `at`. Answers the largest block count and the largest tensor count of a range (the scratch's sizes)."""
+    var most_blocks = 1
+    var most_tensors = 1
+    var one = List[Float32]()
+    for r in range(req.ranges()):  # driver-loop: over the parameter groups (block creation, once)
+        var lo = req.range_word(r, LS_R_LO)
+        var first = req.range_word(r, LS_R_FIRST)
+        var count = req.range_word(r, LS_R_COUNT)
+        var offs = List[Int](capacity=count + 1)
+        for j in range(first, first + count):  # driver-loop: over the group's parameter tensors (once)
+            offs.append(req.tensor(j, 0) - lo)
+        offs.append(req.range_word(r, LS_R_HI) - lo)
+        var nb = lamb_table(offs, one)
+        at.append(len(tab))
+        at.append(nb)
+        for k in range(len(one)):  # driver-loop: over the group's table words (2 a tensor, once)
+            tab.append(one[k])
+        most_blocks = max(most_blocks, nb)
+        most_tensors = max(most_tensors, count)
+    return (most_blocks, most_tensors)
 
 
 def live_adafactor_rows_cols(req: LiveRequest) -> Tuple[Int, Int, Int]:

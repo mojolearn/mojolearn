@@ -7,8 +7,8 @@ and the optimizer's block kept here: the same launches on the same words as the 
 (sequence/model_live_device.mojo), so the two columns give the same bits.
 
 The gradient: a host vector (LIVE_GRAD_HOST) is read in place when one model's tensors tile its storage (the clip
-writes it in place, as before w605); copied into the block when packed or negated (maximize never writes the
-caller's gradient); the kept gradient (grads_to_device) is the block's. A device array is refused in words (this
+writes it in place, as before w605); copied into the block when packed; maximize negates it in the kernel, never in
+memory; the kept gradient (grads_to_device) is the block's. A device array is refused in words (this
 library reads host arrays). Nothing is transferred; nothing is allocated per step (the block is made at the
 optimizer's first STATE_PUT and freed by RELEASE).
 
@@ -21,16 +21,15 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot
 from sequence.ops import FP
 from sequence.exec import HostExec
-from sequence.lamb_core import lamb_table
 from sequence.adafactor_update import adafactor_partial_words
 from autograd.ops import ag_fold_block
 from autograd.amp_ops import AMP_CELL_WORDS
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_negate, live_update, live_adafactor_rows_cols,
+    LiveRequest, LiveBufs, live_pack, live_clip, live_update, live_adafactor_rows_cols, live_lamb_tables,
 )
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
-    LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB,
+    LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
     LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_N,
     LS_M_PARAMS,
     LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
@@ -75,7 +74,7 @@ struct _LiveHostStore(Defaultable, Movable):
     var packed: List[Bool]
     var nparts: List[Int]
     var folds: List[Int]
-    var lamb_nb: List[Int]
+    var lamb_at: List[List[Int]]  # LAMB: each range's [table offset, block count] (`live_lamb_tables`; else empty)
     var bufs: List[List[Float32]]
     var lock: List[Int64]
 
@@ -86,7 +85,7 @@ struct _LiveHostStore(Defaultable, Movable):
         self.packed = List[Bool]()
         self.nparts = List[Int]()
         self.folds = List[Int]()
-        self.lamb_nb = List[Int]()
+        self.lamb_at = List[List[Int]]()
         self.bufs = List[List[Float32]]()
         self.lock = List[Int64](length=1, fill=Int64(0))
 
@@ -143,7 +142,7 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     var slots = req.slots()
     var sizes = List[Int](length=_BUFFERS, fill=1)
     sizes[_B_G] = n
-    var nb = 0
+    var lamb_at = List[Int]()
     var tab = List[Float32]()
     if form == LIVE_FORM_ADAFACTOR:
         var rc = live_adafactor_rows_cols(req)
@@ -160,17 +159,13 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
         if (slots & 4) != 0:
             sizes[_B_S3] = n
     if form == LIVE_FORM_LAMB:
-        var offs = List[Int](capacity=req.tensors() + 1)
-        for j in range(req.tensors()):  # driver-loop: over the parameter tensors (block creation, once)
-            offs.append(req.tensor(j, 0))
-        offs.append(n)
-        nb = lamb_table(offs, tab)
+        var most = live_lamb_tables(req, tab, lamb_at)
         sizes[_B_LAMB_U] = n
         sizes[_B_LAMB_TAB] = len(tab)
-        sizes[_B_LAMB_A] = nb
-        sizes[_B_LAMB_B] = nb
-        sizes[_B_LAMB_NRM] = req.tensors()
-        sizes[_B_LAMB_RATIO] = req.tensors()
+        sizes[_B_LAMB_A] = most[0]
+        sizes[_B_LAMB_B] = most[0]
+        sizes[_B_LAMB_NRM] = most[1]
+        sizes[_B_LAMB_RATIO] = most[1]
     if req.packed():
         sizes[_B_PF] = n
     var fold = ag_fold_block(n)
@@ -193,7 +188,8 @@ def _make_locked(store: _StoreP, req: LiveRequest) raises -> Int:
     store[].packed.append(req.packed())
     store[].nparts.append(nparts)
     store[].folds.append(fold)
-    store[].lamb_nb.append(nb)
+    var ats = UnsafePointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
+    ats[].append(lamb_at^)
     return at
 
 
@@ -204,7 +200,7 @@ def _free_locked(store: _StoreP, i: Int):
     _ = store[].packed.pop(i)
     _ = store[].nparts.pop(i)
     _ = store[].folds.pop(i)
-    _ = store[].lamb_nb.pop(i)
+    _ = store[].lamb_at.pop(i)
     for _ in range(_BUFFERS):  # small-loop(the block's buffers)
         _ = store[].bufs.pop(i * _BUFFERS)
 
@@ -228,7 +224,7 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     b.lamb_nrm = _addr(store, i, _B_LAMB_NRM)
     b.lamb_ratio = _addr(store, i, _B_LAMB_RATIO)
     b.lamb_scal = _addr(store, i, _B_LAMB_SCAL)
-    b.lamb_nb = store[].lamb_nb[i]
+    b.lamb_at = Int(store[].lamb_at[i].unsafe_ptr())  # host words the store keeps (the lock is held for the step)
     b.af_U = _addr(store, i, _B_AF_U)
     b.af_scales = _addr(store, i, _B_AF_SC)
     b.af_parts = _addr(store, i, _B_AF_PARTS)
@@ -268,7 +264,7 @@ def _state_io(store: _StoreP, i: Int, req: LiveRequest, put: Bool) raises:
 
 
 def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
-    """One step: the gradient (in place, or into the block), the clip, maximize, the update, the packed words back
+    """One step: the gradient (in place, or into the block when packed), the clip, the update, the packed words back
     (sequence/model_live_device.mojo `_step_locked`'s order, on the host executor)."""
     var ex = HostExec()
     var b = _bufs_of(store, i)
@@ -278,16 +274,13 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
     var ans = _I64W(unsafe_from_address=answer)
     ans[LIVE_A_FOUND] = 0
     b.P = _addr(store, i, _B_PF) if packed else req.model(0, LS_M_PARAMS)
-    var caller_g = False
     if grad == LIVE_GRAD_PACKED:
         b.G = req.model(0, LS_M_GRAD)  # already in the block's order: read in place
-        caller_g = True
     elif grad == LIVE_GRAD_HOST:
         if packed:
             _grads_copy(req, b.G, True)
         else:
             b.G = req.model(0, LS_M_GRAD)
-            caller_g = True
     elif grad != LIVE_GRAD_KEPT:
         raise Error("TypeError: a device array cannot be read by this library, the CPU library (it reads host arrays "
                     + "only); copy the gradient to the host first (a PyTorch tensor: .cpu())")
@@ -301,11 +294,6 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
         ans[LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[1])))
         if req.write_back() and grad == LIVE_GRAD_HOST and packed:
             _grads_copy(req, b.G, False)  # the caller's gradient receives the clip's in-place write
-    if req.negate() and req.form() == LIVE_FORM_OPT:
-        if caller_g:
-            live_copy(ex, _addr(store, i, _B_G), b.G, n)  # never the caller's gradient negated
-            b.G = _addr(store, i, _B_G)
-        live_negate(ex, b.G, n)
     live_update(ex, req, b)
     if packed:
         live_pack(ex, req, b.P, False)

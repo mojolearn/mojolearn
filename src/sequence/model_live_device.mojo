@@ -40,7 +40,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
-from sequence.lamb_core import lamb_table
 from sequence.adafactor_update import adafactor_partial_words
 from autograd.ops import ag_fold_block
 from autograd.amp_ops import AMP_CELL_WORDS, AMP_CELL_FOUND
@@ -48,12 +47,12 @@ from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_copy, live_pack, live_unscale, live_clip, live_negate, live_update,
-    live_adafactor_rows_cols,
+    LiveRequest, LiveBufs, live_copy, live_pack, live_unscale, live_clip, live_update, live_adafactor_rows_cols,
+    live_lamb_tables,
 )
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
-    LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB,
+    LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
     LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_TOKEN,
     LS_M_N,
     LS_M_PARAMS, LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
@@ -91,7 +90,7 @@ struct _LiveBlockStore(Defaultable, Movable):
     var packed: List[Bool]
     var nparts: List[Int]
     var folds: List[Int]
-    var lamb_nb: List[Int]
+    var lamb_at: List[List[Int]]  # LAMB: each range's [table offset, block count] (`live_lamb_tables`; else empty)
     var sizes: List[Int]          # each buffer's words, _BUFFERS a block (the state reads check against them)
     var bufs: List[DeviceBuffer[DType.float32]]
     var stage: List[HostBuffer[DType.float32]]  # each block's pinned staging words (max of N and its slots)
@@ -105,7 +104,7 @@ struct _LiveBlockStore(Defaultable, Movable):
         self.packed = List[Bool]()
         self.nparts = List[Int]()
         self.folds = List[Int]()
-        self.lamb_nb = List[Int]()
+        self.lamb_at = List[List[Int]]()
         self.sizes = List[Int]()
         self.bufs = List[DeviceBuffer[DType.float32]]()
         self.stage = List[HostBuffer[DType.float32]]()
@@ -164,7 +163,7 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     var sizes = List[Int](length=_BUFFERS, fill=1)
     sizes[_B_G] = n
     var stage_words = n
-    var nb = 0
+    var lamb_at = List[Int]()
     var tab = List[Float32]()
     if form == LIVE_FORM_ADAFACTOR:
         var rc = live_adafactor_rows_cols(req)
@@ -182,18 +181,14 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
         if (slots & 4) != 0:
             sizes[_B_S3] = n
     if form == LIVE_FORM_LAMB:
-        # the table over the packed tensors' offsets (adjacent from 0 to N: the optimizer packs them so)
-        var offs = List[Int](capacity=req.tensors() + 1)
-        for j in range(req.tensors()):  # driver-loop: over the parameter tensors (block creation, once)
-            offs.append(req.tensor(j, 0))
-        offs.append(n)
-        nb = lamb_table(offs, tab)
+        # one table a parameter group (the request's ranges), the scratch sized for the largest
+        var most = live_lamb_tables(req, tab, lamb_at)
         sizes[_B_LAMB_U] = n
         sizes[_B_LAMB_TAB] = len(tab)
-        sizes[_B_LAMB_A] = nb
-        sizes[_B_LAMB_B] = nb
-        sizes[_B_LAMB_NRM] = req.tensors()
-        sizes[_B_LAMB_RATIO] = req.tensors()
+        sizes[_B_LAMB_A] = most[0]
+        sizes[_B_LAMB_B] = most[0]
+        sizes[_B_LAMB_NRM] = most[1]
+        sizes[_B_LAMB_RATIO] = most[1]
         stage_words = max(stage_words, len(tab))
     if req.packed():
         sizes[_B_PF] = n
@@ -228,7 +223,8 @@ def _make_locked(store: _StoreP, mut ex: DeviceExec, req: LiveRequest) raises ->
     store[].packed.append(req.packed())
     store[].nparts.append(nparts)
     store[].folds.append(fold)
-    store[].lamb_nb.append(nb)
+    var ats = UnsafePointer(to=store[].lamb_at).unsafe_origin_cast[MutUntrackedOrigin]()
+    ats[].append(lamb_at^)
     var stages = UnsafePointer(to=store[].stage).unsafe_origin_cast[MutUntrackedOrigin]()
     stages[].append(stage^)
     var smalls = UnsafePointer(to=store[].small).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -245,7 +241,7 @@ def _free_locked(store: _StoreP, mut ex: DeviceExec, i: Int) raises:
     _ = store[].packed.pop(i)
     _ = store[].nparts.pop(i)
     _ = store[].folds.pop(i)
-    _ = store[].lamb_nb.pop(i)
+    _ = store[].lamb_at.pop(i)
     for _ in range(_BUFFERS):  # small-loop(the block's buffers)
         _ = store[].bufs.pop(i * _BUFFERS)
         _ = store[].sizes.pop(i * _BUFFERS)
@@ -279,7 +275,7 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
     b.lamb_nrm = _addr(store, i, _B_LAMB_NRM)
     b.lamb_ratio = _addr(store, i, _B_LAMB_RATIO)
     b.lamb_scal = _addr(store, i, _B_LAMB_SCAL)
-    b.lamb_nb = store[].lamb_nb[i]
+    b.lamb_at = Int(store[].lamb_at[i].unsafe_ptr())  # host words the store keeps (the lock is held for the step)
     b.af_U = _addr(store, i, _B_AF_U)
     b.af_scales = _addr(store, i, _B_AF_SC)
     b.af_parts = _addr(store, i, _B_AF_PARTS)
@@ -386,8 +382,8 @@ def _state_io(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, put:
 
 
 def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, answer: Int) raises:
-    """One step (module note): the gradient's intake, the device unscale, the clip, maximize, the update, the
-    packed words back. The caller holds the block store's lock (a block's index is stable only under it) and pinned
+    """One step (module note): the gradient's intake, the device unscale, the clip, the update, the packed words
+    back. The caller holds the block store's lock (a block's index is stable only under it) and pinned
     every model's session (their buffers' addresses in the request's LS_M_PARAMS words)."""
     var b = _bufs_of(store, i)
     var n = req.n()
@@ -398,7 +394,6 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     ans[LIVE_A_FOUND] = 0
     # where the update's gradient is: the block's (a host gradient, a packed device one, the kept one) or the
     # caller's device array itself (one model, in place)
-    var caller_g = grad == LIVE_GRAD_DEVICE and not packed
     if grad == LIVE_GRAD_DEVICE:
         if req.scaled():
             # GradScaler.step: each model's device gradient unscaled in place (torch's unscale_ writes the grads), the
@@ -433,11 +428,6 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
                 _host_out(store, ex, i, req)
             elif grad == LIVE_GRAD_DEVICE and packed:
                 _device_in(ex, req, b.G, False)
-    if req.negate() and req.form() == LIVE_FORM_OPT:
-        if caller_g:
-            live_copy(ex, _addr(store, i, _B_G), b.G, n)  # never the caller's gradient negated
-            b.G = _addr(store, i, _B_G)
-        live_negate(ex, b.G, n)
     live_update(ex, req, b)
     if packed:
         live_pack(ex, req, b.P, False)
