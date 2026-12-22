@@ -695,6 +695,10 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
     var own_log = False  # the final step answered its own predict_log_proba (lane w695b): no log is taken below
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call.flags & MEMBER_FAMILY_QUERY) != 0
                      and call.block == PIPE_QUERY_LOG_PROBA)
+    # the final step's class has its own predict_log_proba: its block is a host block, which that method reads (lane
+    # w702a: a chain of GPU steps took the log of predict_proba instead, -inf where the CPU column's answer is finite).
+    # Two compares per predict_log_proba call
+    var own_ask = log_proba and plans[u].log_proba_op >= 0 and plans[u].log_proba_query >= 0
     try:
         for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var w = pipe_plan_at(words, s)
@@ -702,8 +706,9 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
                 continue
             # the next fitted step reads this block at its TRANSFORM, or (the last) at the call's operation
             var t = _next_step(words, s)
-            var to_device = device and member_device_x(masks[pipe_plan_at(words, t)],
-                                                       MEMBER_OP_TRANSFORM if t < last else final_op)
+            var to_device = (device and not (own_ask and t == last)
+                             and member_device_x(masks[pipe_plan_at(words, t)],
+                                                 MEMBER_OP_TRANSFORM if t < last else final_op))
             cur = _through(plans[w], states[w], masks[w], MEMBER_OP_TRANSFORM, cur, to_device, blocks, slots)
             _no_column(cur, plans[pipe_plan_at(words, t)])
         ref plan = plans[u]
@@ -715,9 +720,9 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
             inner.y = call.y
             inner.weights = call.weights
             inner.dst = call.dst
-            # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on
-            # host blocks (a device hand-off was planned for PREDICT_PROBA's reading of X)
-            own_log = log_proba and not device and meta_log_proba_own(plan, inner, call.flags)
+            # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
+            # host block planned above, on every column
+            own_log = own_ask and meta_log_proba_own(plan, inner, call.flags)
             if not own_log:
                 inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
                 member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
