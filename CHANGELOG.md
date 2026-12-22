@@ -858,8 +858,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Sequential.train_step`** with `compile(ignore_index=...)` and a class `weight` leaves the ignored targets out
   (a step holding one was refused). `digest_` of a multi-output decision tree is answered (it raised).
 - **`tree_`** of a `DecisionTreeClassifier` or `DecisionTreeRegressor` fitted on several outputs is answered (it was
-  refused): `value` holds each output's class fractions in turn (a regressor's mean per target), and a classifier's
-  `impurity` is the mean over the outputs, as scikit-learn's.
+  refused): `value` holds each output's class fractions in turn (a regressor's mean per target), and `impurity` is the
+  mean over the outputs, as scikit-learn's, for a classifier and for a regressor, alone or as a forest's
+  `estimators_[i].tree_`, fitted or loaded from its model file.
 - **`GaussianProcessRegressor(alpha=...)`** takes any finite non-negative `alpha` on the CPU as on the GPUs (a value
   other than 0 or 2^-20 was refused there).
 - **`predict_log_proba`** of `RFE`, `RFECV`, `Pipeline` and the searches is the final estimator's own

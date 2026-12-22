@@ -70,6 +70,37 @@
      {"load": "$file", "estimator": "IsolationForest", "as": "$loaded"},
      {"present": "estimators_samples_", "on": "$loaded", "expect": [{"of": "0", "values": [0, 1, 2, 3, 4, 5]}, {"of": "1", "values": [0, 1, 2, 3, 4, 5]}]},
      {"present": "estimators_features_", "on": "$loaded", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 1]}]}
+   ]},
+  {"name": "w702_tree_multi_target_impurity_after_load", "column": "identical",
+   "fixture": "lane w702: tree_.impurity of a regressor fitted on several targets (it raised NotImplementedError), before a save and after the load: the model file's node_moments member holds a pair of words a target. DecisionTreeRegressor(max_depth=2) on the data of identity.trees-multi.dtr-deep-tree: x = 0, 0, 1, 1, 2, 2 and three targets (0, 0, 0), (0, 2, 0), (6, 0, 3), (6, 0, 3), (6, 0, 9), (8, 0, 9). scikit-learn's impurity is the mean over the outputs of E[y^2] - E[y]^2. Worked by hand: the root 172/6 - (13/3)^2 = 89/9, 4/6 - 1/9 = 5/9, 180/6 - 16 = 14, their mean 220/27; the split is after x = 0 (weighted children 2.2778 against 2.7778 after x = 1); node 1 (rows 0, 1) 0, 1, 0: 1/3; node 2 (rows 2 .. 5) 0.75, 0, 9: 3.25; its children 0 and (1, 0, 0): 1/3",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]},
+                                              {"key": "y", "dtype": "F32", "rows": 6, "cols": 3, "data": [0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 6.0, 0.0, 3.0, 6.0, 0.0, 3.0, 6.0, 0.0, 9.0, 8.0, 0.0, 9.0]}]},
+     {"present": "tree_", "expect": [{"of": "children_left", "values": [1, -1, 3, -1, -1]},
+                                     {"of": "n_node_samples", "values": [6, 2, 4, 2, 2]},
+                                     {"of": "impurity", "values": [8.148148148148149, 0.3333333333333333, 3.25, 0.0, 0.3333333333333333], "tolerance": 1e-9}]},
+     {"save": true, "as": "$file"},
+     {"load": "$file", "estimator": "DecisionTreeRegressor", "as": "$loaded"},
+     {"present": "tree_", "on": "$loaded", "expect": [{"of": "n_node_samples", "values": [6, 2, 4, 2, 2]},
+                                     {"of": "value", "shape": [5, 3], "values": [4.333333333333333, 0.3333333333333333, 4.0, 0.0, 1.0, 0.0, 6.5, 0.0, 6.0, 6.0, 0.0, 3.0, 7.0, 0.0, 9.0], "tolerance": 1e-9},
+                                     {"of": "impurity", "values": [8.148148148148149, 0.3333333333333333, 3.25, 0.0, 0.3333333333333333], "tolerance": 1e-9}]}
+   ]},
+  {"name": "w702_forest_multi_target_tree_impurity", "column": "identical",
+   "fixture": "lane w702: estimators_[i].tree_.impurity of the two forest regressors fitted on two targets: RandomForestRegressor(n_estimators=2, max_depth=1, bootstrap=False), then ExtraTreesRegressor of the same settings, on x = 0, 0, 1, 1 (one possible split, so no draw enters the answer) and the targets (0, 1), (0, 1), (4, 1), (4, 5). Every tree is the hand-worked stump of identity.trees-multi.dtr-stump-tree: root target 0 8 - 4 = 4, target 1 7 - 4 = 3, impurity 3.5; left 0; right 0 and 13 - 9 = 4, impurity 2; value [2, 2], [0, 1], [4, 3]. The SECOND tree is read, whose slice of the forest's node words starts after the first tree's three nodes",
+   "estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "bootstrap", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 0.0, 1.0, 4.0, 1.0, 4.0, 5.0]}]},
+     {"result": "estimators_", "expect": [{"of": "estimators_", "count": 2}], "states": [{"of": "estimators_", "at": 1, "as": "$rf1"}]},
+     {"present": "tree_", "on": "$rf1", "expect": [{"of": "n_node_samples", "values": [4, 2, 2]},
+                                     {"of": "value", "shape": [3, 2], "values": [2.0, 2.0, 0.0, 1.0, 4.0, 3.0], "tolerance": 1e-9},
+                                     {"of": "impurity", "values": [3.5, 0.0, 2.0], "tolerance": 1e-9}]},
+     {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "bootstrap", "kind": "bool", "value": false}]}, "as": "$et"},
+     {"method": "fit", "on": "$et", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 0.0, 1.0, 4.0, 1.0, 4.0, 5.0]}]},
+     {"result": "estimators_", "on": "$et", "expect": [{"of": "estimators_", "count": 2}], "states": [{"of": "estimators_", "at": 1, "as": "$et1"}]},
+     {"present": "tree_", "on": "$et1", "expect": [{"of": "n_node_samples", "values": [4, 2, 2]},
+                                     {"of": "value", "shape": [3, 2], "values": [2.0, 2.0, 0.0, 1.0, 4.0, 3.0], "tolerance": 1e-9},
+                                     {"of": "impurity", "values": [3.5, 0.0, 2.0], "tolerance": 1e-9}]}
    ]}
  ]
 }
