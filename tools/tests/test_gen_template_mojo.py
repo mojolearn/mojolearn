@@ -308,7 +308,10 @@ def test_partial_fit_takes_its_classes_keyword():
 
 def test_kwargs_version_and_no_stage_word():
     text = render(manifest([estimator(kwargs=True)], package_version="1.2.3"))[OUT]
-    assert "the aliases its Python **kwargs take" in text
+    # lane w620c (a parity defect: the class's **kwargs aliases were not offered): its constructor takes them by name
+    assert "the aliases its Python **kwargs take" not in text
+    assert "kwargs_keys: Optional[List[String]] = None, kwargs_values: Optional[List[SchemaValue]] = None" in text
+    assert "                keys.append(kk_[k_].copy())" in text
     assert 'comptime MOJO_API_PACKAGE_VERSION = "1.2.3"' in text
     # no maturity stage in the generated text (AGENTS.md part 7); the toy manifest has no parameter of either name
     assert "beta" not in text and "alpha" not in text

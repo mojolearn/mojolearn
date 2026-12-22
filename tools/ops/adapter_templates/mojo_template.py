@@ -420,6 +420,26 @@ def init_text(e):
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
         # lane adapters-thin Layer 2: one helper call per parameter (mojo_api/member.mojo `put`), the same public API
         body.append("        put(keys, values, %s, %s(%s))" % (key, helper, p["name"]))
+    if e.get("kwargs"):
+        # lane w620c (a parity defect: "the aliases its Python **kwargs take: Mojo offers the named parameters only",
+        # GradientBoosting's reg_alpha / lambda_l1 ..., ParamGroup's): Python's **kwargs as the keys and values they
+        # are, sent beside the named ones in the one construction; the core resolves each alias, refuses an unknown
+        # name or two spellings of one parameter in its words (nothing resolved here). Once per construction
+        if args and not star:
+            args.append("*")
+            star = True
+        args += ["kwargs_keys: Optional[List[String]] = None", "kwargs_values: Optional[List[SchemaValue]] = None"]
+        body += ["        if kwargs_keys or kwargs_values:",
+                 "            if not kwargs_keys or not kwargs_values:",
+                 '                raise Error("TypeError: kwargs_keys and kwargs_values are given together")',
+                 "            ref kk_ = kwargs_keys.value()",
+                 "            ref kv_ = kwargs_values.value()",
+                 "            if len(kk_) != len(kv_):",
+                 '                raise Error("ValueError: " + String(len(kk_)) + " kwargs_keys for " + String(len(kv_)) '
+                 '+ " kwargs_values")',
+                 "            for k_ in range(len(kk_)):  # driver-loop: over the **kwargs given (once per construction)",
+                 "                keys.append(kk_[k_].copy())",
+                 "                values.append(kv_[k_].copy())"]
     plan.check_required_given(LANG, "constructor %s" % e["name"], e["params"], given)
     ename = json.dumps(e["name"])
     fits = e.get("construct_fit") is not None
@@ -2142,9 +2162,8 @@ def mojo_offered(plans):
                              e["construct_with"]))
             else:
                 e["construct_with_method"] = target
-        if e.get("kwargs"):
-            left.append((e["name"], None, "the aliases its Python **kwargs take: Mojo offers the named parameters "
-                         "only"))
+        # (lane w620c: a class whose Python constructor takes **kwargs takes them as kwargs_keys / kwargs_values,
+        # init_text; the LEFT line "the aliases its Python **kwargs take" is gone)
         attrs = []
         for a in e["attributes"]:
             dt = a.get("as") or a.get("dtype")
