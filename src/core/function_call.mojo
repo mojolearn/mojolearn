@@ -2890,6 +2890,7 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
         var key = array_keys[i] if i < len(array_keys) else String("")
         var ndims = 511  # any rank 0 .. 8 (an array no spec names: its own checks refuse it)
         var accept = _STRIDED_ACCEPT
+        var writes = False  # lane w682b: the spec's "inplace" (the entry writes the caller's buffer), read once
         for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
             ref spec = plan.layout.arrays[s]
             # lane caps2-core: a NAMED list's item is keyed "<list>.<column>" (resample's frame columns); its spec is
@@ -2921,11 +2922,20 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
                 ndims = 510  # "[n,...]": ranks 1 .. 8 (audit doors-data I)
             elif spec.rank >= 0 and spec.rank <= FUNCTION_RANK_MAX:
                 ndims = 1 << spec.rank
+            writes = spec.inplace
             break
         var desc = arrays[i].data
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
         var one = List[UInt64]()
         var a = admission_array(desc, accept, ndims, key, True, False, one)
+        if writes and a.copied and (a.dtype & 255) == Int(words[1]):
+            # lane w682b: an array the entry WRITES whose dtype was taken but whose layout was not (a strided NumPy
+            # view, the other byte order, a column-major array of rank above 2) was copied here, and the entry would
+            # write the copy: the caller's array was left unwritten without a word. Refused in words; a dtype
+            # conversion keeps the dtype refusals and casts that follow. One Bool for every other described array
+            raise Error("TypeError: mojolearn core C API: " + plan.layout.name + "(): " + key + " is written in place;"
+                + " give it as one dense array (C order, or a column-major matrix): this one would be copied, and the"
+                + " copy written")
         held.append(one^)
         var view: FunctionView
         if a.rank <= 2:
