@@ -598,6 +598,23 @@ def meta_log_in_place(dst: MemberMatrix) raises:
     host_parallelize(_part, tasks)
 
 
+def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) -> Bool:
+    """THE FINAL ESTIMATOR'S OWN predict_log_proba (lane w695b): when the nested `plan` carries its class's own method
+    (core/member_abi.mojo MemberPlan.log_proba_op, set at the META's construction: ensemble/meta_admit.mojo
+    `_nested_log_proba`) and that method writes the dtype of the dst the caller sized (by predict_proba's shape),
+    `inner` is made that method's call (its family query and block on the caller's `flags`) and True is answered: the
+    caller then calls `plan.log_proba_op` and takes no log. False: `inner` untouched, the caller asks predict_proba
+    and takes `meta_log_in_place` (a class without its own method, or one that writes another dtype). scikit-learn's
+    RFE, Pipeline and searches call `estimator_.predict_log_proba`, which a discriminant or naive Bayes class answers
+    in the log domain (finite where its float32 probability is 0; the log of predict_proba answered -inf there). Set
+    `inner.dst` first. Three integer compares, once per predict_log_proba call of a META; nothing for any other call."""
+    if plan.log_proba_op < 0 or plan.log_proba_query < 0 or plan.log_proba_dtype != inner.dst.dtype:
+        return False
+    inner.flags = flags | MEMBER_FAMILY_QUERY
+    inner.block = plan.log_proba_query
+    return True
+
+
 def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64], mut call: MemberCall,
               operation: Int, classifier: Bool, classes: Int, name: String) raises:
     """predict / predict_proba / decision_function / score / score_samples / transform of a fitted Pipeline (module
@@ -625,6 +642,7 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
     var final_op = _final_operation(masks[u], operation)
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call.flags & MEMBER_FAMILY_QUERY) != 0
                      and call.block == PIPE_QUERY_LOG_PROBA)
+    var own_log = False  # the final step answered its own predict_log_proba (lane w695b): no log is taken below
     try:
         for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
             var w = pipe_plan_at(words, s)
@@ -644,9 +662,13 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
             inner.y = call.y
             inner.weights = call.weights
             inner.dst = call.dst
-            inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
+            # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on
+            # host blocks (a device hand-off was planned for PREDICT_PROBA's reading of X)
+            own_log = log_proba and not device and meta_log_proba_own(plan, inner, call.flags)
+            if not own_log:
+                inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
             member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
-            _ = member_call(plan.member, operation, inner)
+            _ = member_call(plan.member, plan.log_proba_op if own_log else operation, inner)
             call.value = inner.value
             call.out_cols = inner.out_cols
     except error:
@@ -656,7 +678,7 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
     var failure = member_handoffs_free(slots)  # every call that read a slot has returned
     if failure.byte_length() > 0:
         raise Error("RuntimeError: a Pipeline member's device hand-off slot was not freed: " + failure)
-    if log_proba:
+    if log_proba and not own_log:
         meta_log_in_place(call.dst)
 
 

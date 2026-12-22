@@ -422,6 +422,7 @@ from ensemble.meta_pipeline_run import (
     PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
     pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
+    meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
 from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_nested_carriers`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
@@ -6301,15 +6302,18 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.column_index = call[].column_index
     # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
     # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
-    # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column)
+    # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column).
+    # Lane w695b: the best estimator's OWN predict_log_proba where its plan carries one (`meta_log_proba_own`)
     var log_proba = (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                      and call[].block == SEARCH_QUERY_LOG_PROBA)
-    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
+    var own_log = log_proba and meta_log_proba_own(plan, inner, call[].flags)
+    if not own_log:
+        inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
     member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, operation, inner)
+    _ = member_call(plan.member, plan.log_proba_op if own_log else operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
-    if log_proba:
+    if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
 
@@ -8176,13 +8180,19 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
-    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
+    # lane w695b: scikit-learn's RFE.predict_log_proba is `estimator_.predict_log_proba` on the kept columns: the
+    # final estimator's OWN method where its class has one (`meta_log_proba_own`: a LinearDiscriminantAnalysis answers
+    # it in the log domain, finite where its float32 probability is 0, and the log of predict_proba answered -inf),
+    # else the log of its predict_proba as before. Three integer compares per predict_log_proba call
+    var own_log = log_proba and meta_log_proba_own(plan, inner, call[].flags)
+    if not own_log:
+        inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
     member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, operation, inner)
+    _ = member_call(plan.member, plan.log_proba_op if own_log else operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
     call[].out_cols = inner.out_cols
-    if log_proba:
+    if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
 

@@ -125,6 +125,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MOD
 from core.member_route_resolve import member_route
 from ensemble.member_route_rows_meta import meta_route
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_schema_types import SCHEMA_SIZE_BASE  # lane w695b: `_nested_log_proba`
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_cache import schema_find_cached  # lane core-owed-f: a nested dict's option word
 from core.member_schema_types import SCHEMA_PACK_FIT_OPTION  # lane core-owed-f
@@ -449,6 +450,31 @@ def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], valu
     nested.plan.params[word] = -Float64(handle)
 
 
+def _nested_log_proba(mut nested: MetaNested):
+    """THE NESTED CLASS'S OWN predict_log_proba (lane w695b; core/member_abi.mojo MemberPlan.log_proba_op): its schema
+    method's operation, family query and output dtype, kept on the clone's plan so a META whose predict_log_proba is
+    its final estimator's asks that method (scikit-learn's RFE, Pipeline and searches call
+    `estimator_.predict_log_proba`: LinearDiscriminantAnalysis and the naive Bayes classes answer it in the log
+    domain, finite where a float32 probability is 0; the log of predict_proba answered -inf there:
+    identity.x-prep-score-edges-rfe-methods.log-proba). Taken only for a method the class always has
+    (`available_when` -1: a conditional one keeps the META's log of predict_proba, which refuses in predict_proba's
+    words), that the C functions serve, that is a family query sized as its base operation's method (the shape of
+    predict_proba, which the META's output was sized by) and has one output. Once per nested estimator per
+    construction: a scan of the class's few methods, in place; nothing at a fit or a call."""
+    if nested.index < 0:
+        return
+    ref e = schema_estimator_ref(nested.index)[]  # read in place
+    for m in range(len(e.methods)):  # small-loop(the nested class's methods, once per nested estimator)
+        if e.methods[m].name == "predict_log_proba":
+            if (e.methods[m].available_when < 0 and e.methods[m].c_pending.byte_length() == 0
+                    and e.methods[m].query >= 0 and e.methods[m].size_rule == SCHEMA_SIZE_BASE
+                    and len(e.methods[m].out_names) <= 1):
+                nested.plan.log_proba_op = e.methods[m].op
+                nested.plan.log_proba_query = e.methods[m].query
+                nested.plan.log_proba_dtype = e.methods[m].output_dtype
+            return
+
+
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0,
                          search_ok: Bool = False, carrier_ok: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
@@ -574,6 +600,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
+    _nested_log_proba(nested)  # lane w695b: its class's own predict_log_proba, for a META that forwards it
     # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER): one family compare for every other leaf
     meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, entry[].record.cv_spec)
     if len(entry[].record.aux_parts) > 0:

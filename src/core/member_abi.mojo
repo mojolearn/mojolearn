@@ -1317,6 +1317,17 @@ struct MemberPlan(Copyable, Movable):
     #                 ensemble/ensemble_member.mojo `meta_state_nested_cw`), so an absent-key refusal of a fold names
     #                 the labels, not their codes; empty otherwise (no allocation)
     var cw_names: List[String]
+    #   log_proba_op / log_proba_query / log_proba_dtype
+    #                 lane w695b: a NESTED estimator's OWN predict_log_proba, as its schema method states it (the
+    #                 member operation, its family query (-1: none) and its output dtype), set once per nested
+    #                 estimator at its META's construction (ensemble/meta_admit.mojo `meta_nested_of_state`). A META
+    #                 whose predict_log_proba is its final estimator's (scikit-learn's RFE, Pipeline and searches call
+    #                 `estimator_.predict_log_proba`) asks that method (ensemble/meta_pipeline_run.mojo
+    #                 `meta_log_proba_own`) and takes the log of predict_proba only for a class without one. -1 for
+    #                 every other plan: three words a plan copy carries, read once per predict_log_proba call
+    var log_proba_op: Int
+    var log_proba_query: Int
+    var log_proba_dtype: Int
 
     def __init__(out self):
         self.family = -1
@@ -1344,6 +1355,9 @@ struct MemberPlan(Copyable, Movable):
         self.cw_word = -1
         self.cw_form = 0
         self.cw_names = List[String]()
+        self.log_proba_op = -1
+        self.log_proba_query = -1
+        self.log_proba_dtype = -1
 
 
 struct MemberCwGiven(Copyable, Movable):
