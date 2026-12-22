@@ -737,3 +737,72 @@ def op_mlp_lb_epoch_fold(t: Int, a: Args):
     """MLP_LOSSBLOCK, the epoch loss's second launch: one thread. p2[i3] =
     (the i0 partials p0 added ascending from +0.0) / i2 (N)."""
     st(a.p2, a.i3, div(af_fold_parts(a.p0, a.i0), Float32(a.i2)))
+
+
+# ------------------------------------------------------------------ early stopping's held-out score (lane w698)
+#: op_mlp_val_part's sums (i0): MLP_VAL_HITS the rows whose predicted class is their target's (scikit-learn's
+#: accuracy; one column); MLP_VAL_RES sum (y - p)^2 of each output (r2_score's numerator); MLP_VAL_SUM sum y of each
+#: output; MLP_VAL_DEV sum (y - p3[j])^2 (r2_score's denominator from the means). The last two run once a fit.
+comptime MLP_VAL_HITS = 0
+comptime MLP_VAL_RES = 1
+comptime MLP_VAL_SUM = 2
+comptime MLP_VAL_DEV = 3
+
+
+@always_inline
+def mlp_val_hit(p: FP, y: FP, row: Int, O: Int, yw: Int) -> Float32:
+    """1.0 when row's predicted class is its target's, else 0.0: one output, the predict's threshold p > 0.5 against
+    the 0 / 1 target; O outputs, the first largest probability against the code (yw 1) or the one-hot row (yw O)."""
+    if O == 1:
+        return Float32(1.0 if (ld(p, row) > Float32(0.5)) == (ld(y, row) > Float32(0.5)) else 0.0)
+    var best = 0
+    var top = ld(p, row * O)
+    for j in range(1, O):
+        var v = ld(p, row * O + j)
+        if v > top:
+            top = v
+            best = j
+    if yw == 1:
+        return Float32(1.0 if Int(ld(y, row)) == best else 0.0)
+    return Float32(1.0 if ld(y, row * O + best) > Float32(0.5) else 0.0)
+
+
+@always_inline
+def op_mlp_val_part(t: Int, a: Args):
+    """The held-out score's block partials (lane w698): p0 the predictions [i2, i1], p1 the targets [i2, i3], p2 the
+    partials, p3 the i1 means (MLP_VAL_DEV); i0 the sum, i1 O, i2 the held-out rows n, i3 the target's width, i4 =
+    R = mlp_lb_block(n). Thread t = column j's row block k (j = t // nb, nb = mlp_lb_blocks(n)): p2[t] = its rows'
+    terms added ascending from +0.0 (the squares by one fma each)."""
+    var n = a.i2
+    var R = a.i4
+    var nb = mlp_lb_blocks(n)
+    var j = t // nb
+    var lo = (t - j * nb) * R
+    var hi = min(lo + R, n)
+    var s = Float32(0.0)
+    if a.i0 == MLP_VAL_HITS:
+        for row in range(lo, hi):
+            s = add(s, mlp_val_hit(a.p0, a.p1, row, a.i1, a.i3))
+    elif a.i0 == MLP_VAL_RES:
+        for row in range(lo, hi):
+            var d = sub(ld(a.p1, row * a.i1 + j), ld(a.p0, row * a.i1 + j))
+            s = fma3(d, d, s)
+    elif a.i0 == MLP_VAL_SUM:
+        for row in range(lo, hi):
+            s = add(s, ld(a.p1, row * a.i1 + j))
+    else:
+        var mean = ld(a.p3, j)
+        for row in range(lo, hi):
+            var d = sub(ld(a.p1, row * a.i1 + j), mean)
+            s = fma3(d, d, s)
+    st(a.p2, t, s)
+
+
+@always_inline
+def op_mlp_val_fold(t: Int, a: Args):
+    """The held-out score's fold (lane w698), a thread a column: p1[t] = column t's i1 block partials p0[t i1 ..]
+    added ascending from +0.0, divided by i0 when i0 > 0 (the targets' means)."""
+    var s = af_fold_parts(a.p0 + t * a.i1, a.i1)
+    if a.i0 > 0:
+        s = div(s, Float32(a.i0))
+    st(a.p1, t, s)
