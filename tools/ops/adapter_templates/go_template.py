@@ -3404,10 +3404,30 @@ def cross_language_go(plans):
             continue
         given = {k: (d, s, data) for k, d, s, data, _pos in c["arrays"]}
         args = [_go_array(*given[n]) if n in given else "nil" for n in r["arrays"]]
-        args += ["mojolearn.%s(%s)" % (r["options"][k], _go_option_value(r["params"][k], kind, v))
-                 for k, kind, v in c["values"]]
+        options = ["mojolearn.%s(%s)" % (r["options"][k], _go_option_value(r["params"][k], kind, v))
+                   for k, kind, v in c["values"]]
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor
+            # by the core (mojolearn.LendDLPack), given as itself (the direct form), closed once after the call (a
+            # lend the core refuses is the case's REFUSED line, in its words)
+            lend, names = ["\t\tvar lerr error"], []
+            for j, n in enumerate(r["arrays"]):
+                if n not in given:
+                    names.append("nil")
+                    continue
+                lend += ["\t\tt%d, e%d := mojolearn.LendDLPack(%s, false)" % (j, j, _go_array(*given[n])),
+                         "\t\tif e%d != nil && lerr == nil {" % j, "\t\t\tlerr = e%d" % j, "\t\t}"]
+                names.append("t%d" % j)
+            closes = ["\t\tt%d.Close()" % j for j, n in enumerate(r["arrays"]) if n in given]
+            out += ["\t{"] + lend + ["\t\tif lerr != nil {",
+                                     "\t\t\tfunction(%s, %s, nil, lerr)" % (go_str(c["case"]), go_str(c["output_name"])),
+                                     "\t\t} else {",
+                                     "\t\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(names + options)),
+                                     "\t\t\tfunction(%s, %s, o, err)" % (go_str(c["case"]), go_str(c["output_name"])),
+                                     "\t\t}"] + closes + ["\t}"]
+            continue
         # (Go passes a two-value call only as the whole argument list: the answer is named first)
-        out += ["\t{", "\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(args)),
+        out += ["\t{", "\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(args + options)),
                 "\t\tfunction(%s, %s, o, err)" % (go_str(c["case"]), go_str(c["output_name"])), "\t}"]
     out += _xl_states_go(plans)
     out += ['\tfmt.Printf("XLANG_END\\t%d\\n", run)', "}", ""]

@@ -4041,7 +4041,19 @@ def cross_language_py(plans):
     test, by the INSTALLED package (tools/ops/install_checks.sh's python unit with INSTALL_PROGRAM=cross_language),
     and calls the public API as a user does: the class by name with its values, fit, the method, the function by its
     module and name; every digest is the core's (fitted_digest, the function digest)."""
-    cases = cross_language.cases(plans)
+    # lane w691: a case the case list declares Python omits (cross_language.py `not_applicable`: the CPU DLPack element,
+    # whose tensor Python takes only from an admitted framework's own object, none of which the install check's venv
+    # holds) prints its NOT_APPLICABLE lines (NOT_APPLICABLE below) in place of its call; a DLPack case it does not
+    # declare omitted is a gap (this runner has no other form of it)
+    all_cases = cross_language.cases(plans)
+    omitted = [(c["case"], c["parts"], cross_language.omitted("python", c["case"])) for c in all_cases
+               if cross_language.omitted("python", c["case"])]
+    cases = [c for c in all_cases if not cross_language.omitted("python", c["case"])]
+    for c in cases:
+        if c.get("dlpack"):
+            cross_language.GAPS.append((c["case"], "the Python runner hands a DLPack tensor only from a framework's own "
+                                                   "object and the case list declares no omission of it"))
+    cases = [c for c in cases if not c.get("dlpack")]
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + cross_language.notice("#") + [
         '"""The Python case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):',
         "every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
@@ -4085,6 +4097,10 @@ def cross_language_py(plans):
         out.append("    (%r, %r, %r, %r, %r, %r)," % (
             c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
             [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    # lane w691: (case, parts, why) of the cases Python declares not applicable (cross_language.py `not_applicable`)
+    out += ["]", "", "#: (case, parts, why) of each case the case list declares Python omits: its NOT_APPLICABLE lines",
+            "NOT_APPLICABLE = ["]
+    out += ["    (%r, %r, %r)," % (case, list(parts), why) for case, parts, why in omitted]
     out += ["]", ""] + _xl_state_tables_py(plans)
     out += ["", "DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}", "", "",
             "def line(case, part, text):",
@@ -4162,7 +4178,12 @@ def cross_language_py(plans):
             "                kw[key] = np.array(data, dtype=DTYPES[dtype]).reshape(shape)",
             "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
             "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
-            "            refused(case, output, error)"] + XL_STATE_PY + [
+            "            refused(case, output, error)",
+            "    for case, parts, why in NOT_APPLICABLE:",
+            "        # (lane w691) a declared omission: counted as run, its lines in place of the call",
+            "        run += 1",
+            "        for part in parts:",
+            "            line(case, part, 'NOT_APPLICABLE\\t' + why)"] + XL_STATE_PY + [
             "    print('XLANG_END\\t%d' % run)",
             "    return 0", "", "",
             "if __name__ == '__main__':",

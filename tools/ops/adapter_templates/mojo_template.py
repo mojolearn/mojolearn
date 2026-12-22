@@ -3295,6 +3295,7 @@ MOJO_ELEM = {"F32": ("Float32", "f32"), "F64": ("Float64", "f64"), "I32": ("Int3
 CROSS_LANGUAGE_MOJO = '''from std.sys import exit
 from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
+from mojo_api.functions import dlpack_lend  # lane w691: the CPU DLPack element (a function case's arrays lent)
 from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
 '''
@@ -3660,8 +3661,23 @@ def cross_language_mojo(plans, estimators):
                              if len(shape) > 2 else 0,
                              # (lane w646: a rank-3 case array in its stated extents, cross_language.py)
                              ".with_shape([%s])" % ", ".join(str(s) for s in shape) if len(shape) > 2 else "")]
-            body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, arrays)"
-                     % json.dumps(c["path"]),
+            given = "arrays"
+            if c.get("dlpack"):
+                # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU
+                # tensor by the core (dlpack_lend), given as itself (FunctionArray.dlpack, the direct form); each owner
+                # dropped (its deleter, once) after the call, the lent elements after the owners
+                body += ["    var lent = List[FunctionArray]()"]
+                for j in range(len(c["arrays"])):
+                    body += ["    var t%d = dlpack_lend(arrays[%d])" % (j, j),
+                             "    lent.append(FunctionArray.dlpack(t%d))" % j]
+                given = "lent"
+            body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, %s)"
+                     % (json.dumps(c["path"]), given)]
+            if c.get("dlpack"):
+                body += ["    _ = t%d^  # (the deleter, once: after the call that read it)" % j
+                         for j in range(len(c["arrays"]))]
+                body += ["    _ = len(arrays)  # (the lent elements outlive the tensors: AGENTS.md part 6)"]
+            body += [
                      # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held
                      # names the float64 a float32 / int32 output was retyped from, exactly)
                      "    digest_line(%s, %s, output_array(answer, %s, %s), %s, %s)" % (

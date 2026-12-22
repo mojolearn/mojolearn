@@ -2705,6 +2705,17 @@ def cross_language_r(plans):
             continue
         name = r_function_name(f["name"], f["module"])
         where = "mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"] else "mojolearn:::%s" % name
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor by
+            # the core (mojolearn::dlpack_lend), given as itself (the direct form), freed once when the call returns
+            lent = ", ".join("%s = mojolearn::dlpack_lend(%s)" % (r_sym(k), _r_array(d, s, data))
+                             for k, d, s, data, _p in c["arrays"])
+            args = ["%s = ts[[%s]]" % (r_sym(k), _r_text(k)) for k, *_rest in c["arrays"]]
+            args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
+            out.append("  function_case(%s, %s, function() { ts <- list(%s); on.exit(lapply(ts, mojolearn::dlpack_free)); "
+                       "%s(%s) }, %s)" % (_r_text(c["case"]), _r_text(c["output_name"]), lent, where, ", ".join(args),
+                                          _r_text(c["output_dtype"])))
+            continue
         args = ["%s = %s" % (r_sym(k), _r_array(d, s, data)) for k, d, s, data, _p in c["arrays"]]
         args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
         out.append("  function_case(%s, %s, function() %s(%s), %s)" % (
