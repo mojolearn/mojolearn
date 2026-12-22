@@ -1301,6 +1301,8 @@ def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
             e.shape = _shape_of(e.data)
             if e.data.field.dtype == RESULT_DTYPE_TEXT and kind == SCD_ARRAY:
                 e.kind = SCD_STRING_ARRAY
+            if kind == SCD_STRING:
+                e.shape = List[Int]()  # one string: a scalar, as a set of kind 'string' holds it
         _check_shape(s, e)
         s.elements.append(e^)
     return s^
