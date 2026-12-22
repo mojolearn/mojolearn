@@ -7,7 +7,7 @@
 import_model(source, ..., shapes = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{source}{An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read (required).}
+\item{source}{An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory (required).}
 \item{shapes}{Fixed dimensions for inputs whose sizes the artifact leaves open, by input name (default NULL).}
 \item{numeric_mode}{None or this library's own mode (default NULL).}
 \item{device}{Where the program runs: None on this library's column (default NULL).}

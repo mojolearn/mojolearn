@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 796661385463304934
+const schemaHash int64 = 2802892882150610
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -42609,17 +42609,15 @@ var sessionRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, que
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRunArgs{...}), or Arg(name, v) by name; it returns outputs (data).
-func (e *Session) Run(arrays []Array, program Estimator, opts ...CallOption) (Array, error) {
+// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionRunArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
+func (e *Session) Run(arrays []Array, program Estimator, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
 	r, err := modelOf(e).callAdmit(sessionRunMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("program", Nested(program))}, opts...))
 	if err != nil {
-		return nil, err
+		return Output{}, err
 	}
-	if o, ok := r.Outputs.Get("outputs"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	o, _ := r.Outputs.Get("outputs")
+	return o, nil
 }
 
 var sessionScanMethod = &methodInfo{name: "scan", op: opPredict, fitOutput: 0, query: 1118, takesY: false, noX: true, result: false, args: argsOf[SessionScanArgs]}
@@ -46158,17 +46156,15 @@ var programRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, que
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramRunArgs{...}), or Arg(name, v) by name; it returns outputs (data).
-func (e *Program) Run(arrays []Array, opts ...CallOption) (Array, error) {
+// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramRunArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
+func (e *Program) Run(arrays []Array, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
 	r, err := modelOf(e).callAdmit(programRunMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
-		return nil, err
+		return Output{}, err
 	}
-	if o, ok := r.Outputs.Get("outputs"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	o, _ := r.Outputs.Get("outputs")
+	return o, nil
 }
 
 var programInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput: 0, query: 2001, takesY: false, noX: true, result: false, args: argsOf[ProgramInspectArgs]}
@@ -46243,17 +46239,15 @@ var programRunIfMethod = &methodInfo{name: "run_if", op: opPredict, fitOutput: 0
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// RunIf runs the Python method run_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramRunIfArgs{...}), or Arg(name, v) by name; it returns outputs (data).
-func (e *Program) RunIf(arrays []Array, condition Estimator, otherwise Estimator, opts ...CallOption) (Array, error) {
+// RunIf runs the Python method run_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ProgramRunIfArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
+func (e *Program) RunIf(arrays []Array, condition Estimator, otherwise Estimator, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
 	r, err := modelOf(e).callAdmit(programRunIfMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("condition", Nested(condition)), Keyword("otherwise", Nested(otherwise))}, opts...))
 	if err != nil {
-		return nil, err
+		return Output{}, err
 	}
-	if o, ok := r.Outputs.Get("outputs"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	o, _ := r.Outputs.Get("outputs")
+	return o, nil
 }
 
 var programRunDynamicMethod = &methodInfo{name: "run_dynamic", op: opPredict, fitOutput: 0, query: 2004, takesY: false, noX: true, result: false, args: argsOf[ProgramRunDynamicArgs]}
@@ -46899,17 +46893,15 @@ var importedProgramRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core); it returns outputs (data).
-func (e *ImportedProgram) Run(arrays map[string]Array, opts ...CallOption) (Array, error) {
+// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core); it returns outputs as the core nests it (Items; Tuple for a tuple).
+func (e *ImportedProgram) Run(arrays map[string]Array, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := namedArrays(arrays)
 	r, err := modelOf(e).callAdmit(importedProgramRunMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
-		return nil, err
+		return Output{}, err
 	}
-	if o, ok := r.Outputs.Get("outputs"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	o, _ := r.Outputs.Get("outputs")
+	return o, nil
 }
 
 var importedProgramRunTorchMethod = &methodInfo{name: "run_torch", op: opPredict, fitOutput: 0, query: 2000, takesY: false, noX: true, result: false}
@@ -46924,17 +46916,15 @@ var importedProgramRunTorchMethod = &methodInfo{name: "run_torch", op: opPredict
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// RunTorch runs the Python method run_torch (a typed core admission: the values in Python's order, checked by the core); it returns outputs (data).
-func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Array, error) {
+// RunTorch runs the Python method run_torch (a typed core admission: the values in Python's order, checked by the core); it returns outputs as the core nests it (Items; Tuple for a tuple).
+func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := append([]Array{}, tensors...), []string(nil)
 	r, err := modelOf(e).callAdmit(importedProgramRunTorchMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
 	if err != nil {
-		return nil, err
+		return Output{}, err
 	}
-	if o, ok := r.Outputs.Get("outputs"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	o, _ := r.Outputs.Get("outputs")
+	return o, nil
 }
 
 var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramSaveArgs]}
@@ -47058,17 +47048,15 @@ var importedProgramRunIfMethod = &methodInfo{name: "run_if", op: opPredict, fitO
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// RunIf runs the Python method run_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramRunIfArgs{...}), or Arg(name, v) by name; it returns outputs (data).
-func (e *ImportedProgram) RunIf(arrays []Array, condition Estimator, otherwise Estimator, opts ...CallOption) (Array, error) {
+// RunIf runs the Python method run_if (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramRunIfArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
+func (e *ImportedProgram) RunIf(arrays []Array, condition Estimator, otherwise Estimator, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := append([]Array{}, arrays...), []string(nil)
 	r, err := modelOf(e).callAdmit(importedProgramRunIfMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("condition", Nested(condition)), Keyword("otherwise", Nested(otherwise))}, opts...))
 	if err != nil {
-		return nil, err
+		return Output{}, err
 	}
-	if o, ok := r.Outputs.Get("outputs"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
+	o, _ := r.Outputs.Get("outputs")
+	return o, nil
 }
 
 var importedProgramRunDynamicMethod = &methodInfo{name: "run_dynamic", op: opPredict, fitOutput: 0, query: 2004, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramRunDynamicArgs]}
@@ -64530,7 +64518,6 @@ type SingleCellData struct {
 	cloner[SingleCellData]
 }
 type SingleCellDataSetArgs struct {
-	Key            Opt[string]    `ml:"key"`             // The element's key in its slot ('' for X and for a data frame's index). Default: ''.
 	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
 	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns). Default: None.
 	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
@@ -64590,7 +64577,9 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 // Keyword options (Keyword(name, value)):
 //   - slot: The slot: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X',
 //     'raw.var' or 'raw.varm' (required).
-//   - key: The element's key in its slot ("" for X and for a data frame's index) (default "").
+//   - key: The element's key in its slot, as AnnData indexes it (adata.obsm['X_pca'] = data is
+//     set('obsm', 'X_pca', data)): "" for X itself (adata.X = data is set('X', "", data)) and for a
+//     data frame's index (required).
 //   - kind: The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string',
 //     'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean',
 //     'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr:
@@ -64611,9 +64600,9 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //   - none: None.
 //
 // Set runs the Python method set (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SingleCellDataSetArgs{...}), or Arg(name, v) by name.
-func (e *SingleCellData) Set(data Array, indices Array, indptr Array, offsets Array, categories Array, categoryOffsets Array, mask Array, slot string, opts ...CallOption) error {
+func (e *SingleCellData) Set(data Array, indices Array, indptr Array, offsets Array, categories Array, categoryOffsets Array, mask Array, slot string, key string, opts ...CallOption) error {
 	arrs_, keys_ := []Array{data, indices, indptr, offsets, categories, categoryOffsets, mask}, []string(nil)
-	_, err := modelOf(e).callAdmit(singleCellDataSetMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("slot", Str(slot))}, opts...))
+	_, err := modelOf(e).callAdmit(singleCellDataSetMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("slot", Str(slot)), Keyword("key", Str(key))}, opts...))
 	return err
 }
 

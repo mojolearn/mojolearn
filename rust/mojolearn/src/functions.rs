@@ -2292,7 +2292,7 @@ static F_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY: FunctionCell = FunctionCell::n
 
 /// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 ///
-/// Its outputs: `program` (state). Optional arguments through [`ImportModel`].
+/// Its outputs: `program` (state; a new ImportedProgram, the model `call` answers). Optional arguments through [`ImportModel`].
 pub fn import_model<'a>(source: impl Into<Value>) -> ImportModel<'a> {
     let mut call = FunctionCall::new();
     call.value(c"source", source.into());
@@ -2333,13 +2333,14 @@ impl<'a> ImportModel<'a> {
         self
     }
 
-    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-    pub fn call(self) -> Result<Outputs> {
-        self.call.run(&F_IMPORT_MODEL)
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its new `program` the model of its class, owned by the caller.
+    pub fn call(self) -> Result<crate::estimators::ImportedProgram> {
+        let outputs = self.call.run(&F_IMPORT_MODEL)?;
+        Ok(crate::estimators::ImportedProgram::from_inner(outputs.take_estimator("program")?))
     }
 }
 
-static F_IMPORT_MODEL: FunctionCell = FunctionCell::new(c"import_model");
+static F_IMPORT_MODEL: FunctionCell = FunctionCell::formed(c"import_model", &[OutputForm { name: "program", state_rows: true, ..OutputForm::BASE }]);
 
 /// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
 ///
@@ -14921,7 +14922,7 @@ pub mod adapters {
 
         /// Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
         ///
-        /// Its outputs: `adata` (state). Optional arguments through [`ReadH5ad`].
+        /// Its outputs: `adata` (state; a new SingleCellData, the model `call` answers). Optional arguments through [`ReadH5ad`].
         pub fn read_h5ad<'a>(path: &str) -> ReadH5ad<'a> {
             let mut call = FunctionCall::new();
             call.value(c"path", Value::Text(path.to_owned()));
@@ -14948,13 +14949,14 @@ pub mod adapters {
                 self
             }
 
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_READ_H5AD)
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its new `adata` the model of its class, owned by the caller.
+            pub fn call(self) -> Result<crate::estimators::SingleCellData> {
+                let outputs = self.call.run(&F_READ_H5AD)?;
+                Ok(crate::estimators::SingleCellData::from_inner(outputs.take_estimator("adata")?))
             }
         }
 
-        static F_READ_H5AD: FunctionCell = FunctionCell::new(c"adapters.h5ad.read_h5ad");
+        static F_READ_H5AD: FunctionCell = FunctionCell::formed(c"adapters.h5ad.read_h5ad", &[OutputForm { name: "adata", state_rows: true, ..OutputForm::BASE }]);
 
         /// Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
         ///
@@ -31643,7 +31645,7 @@ pub mod importers {
 
         /// Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
         ///
-        /// Its outputs: `graph` (state). Optional arguments through [`Read`].
+        /// Its outputs: `graph` (state; a new GraphIR, the model `call` answers). Optional arguments through [`Read`].
         pub fn read<'a>(path: &str) -> Read<'a> {
             let mut call = FunctionCall::new();
             call.value(c"path", Value::Text(path.to_owned()));
@@ -31670,13 +31672,14 @@ pub mod importers {
                 self
             }
 
-            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-            pub fn call(self) -> Result<Outputs> {
-                self.call.run(&F_READ)
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its new `graph` the model of its class, owned by the caller.
+            pub fn call(self) -> Result<crate::estimators::GraphIR> {
+                let outputs = self.call.run(&F_READ)?;
+                Ok(crate::estimators::GraphIR::from_inner(outputs.take_estimator("graph")?))
             }
         }
 
-        static F_READ: FunctionCell = FunctionCell::new(c"importers.onnx.read");
+        static F_READ: FunctionCell = FunctionCell::formed(c"importers.onnx.read", &[OutputForm { name: "graph", state_rows: true, ..OutputForm::BASE }]);
 
     }
 

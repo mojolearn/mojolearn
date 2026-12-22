@@ -15,8 +15,9 @@
 #include <vector>
 
 #include "mojolearn.hpp"
+#include "estimators.hpp"
 
-static_assert(796661385463304934LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(2802892882150610LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -4270,13 +4271,13 @@ struct read_h5ad_params {
 };
 
 /// Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
-/// Python: read_h5ad(path, *, keys=None). Returns the new models adata (each of its own class).
-inline std::vector<Estimator> read_h5ad(const read_h5ad_params &params = read_h5ad_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("adapters.h5ad.read_h5ad");  // found once per process
+/// Python: read_h5ad(path, *, keys=None). Returns the new SingleCellData adata.
+inline ::mojolearn::SingleCellData read_h5ad(const read_h5ad_params &params = read_h5ad_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.h5ad.read_h5ad", {{"adata", true, false, 0, "", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_models("adata");
+    return answer.take_model<::mojolearn::SingleCellData>("adata");
 }
 
 } // namespace h5ad
@@ -11113,7 +11114,7 @@ inline double write(const write_params &params = write_params(), const Keywords 
 
 /// The parameters of import_model (Python's names); a field left unset is not sent: the core's default applies.
 struct import_model_params {
-    std::optional<Value> source;  ///< estimator or str, required: An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read.
+    std::optional<Value> source;  ///< estimator or str, required: An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory.
     std::optional<Value> shapes;  ///< dict or None, default None: Fixed dimensions for inputs whose sizes the artifact leaves open, by input name.
     std::optional<Value> numeric_mode;  ///< str or None, default None: None or this library's own mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the program runs: None on this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -11121,13 +11122,13 @@ struct import_model_params {
 };
 
 /// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
-/// Python: import_model(source, *, shapes=None, numeric_mode=None, device=None). Returns the new models program (each of its own class).
-inline std::vector<Estimator> import_model(const import_model_params &params = import_model_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("import_model");  // found once per process
+/// Python: import_model(source, *, shapes=None, numeric_mode=None, device=None). Returns the new ImportedProgram program.
+inline ::mojolearn::ImportedProgram import_model(const import_model_params &params = import_model_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("import_model", {{"program", true, false, 0, "", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_models("program");
+    return answer.take_model<::mojolearn::ImportedProgram>("program");
 }
 
 
@@ -11150,19 +11151,19 @@ namespace onnx {
 
 /// The parameters of read (Python's names); a field left unset is not sent: the core's default applies.
 struct read_params {
-    std::optional<Value> path;  ///< str, required: The ONNX model file.
+    std::optional<Value> path;  ///< str, required: The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory.
     std::optional<Value> binding;  ///< int or float or bool or str or None or tuple of numbers or list of numbers or dict, default None: Accepted for compatibility and not used: the library's own reader reads the file.
     detail::Pack pack() const { return detail::pack_fields<read_params>(*this, false, {{"path", &read_params::path}, {"binding", &read_params::binding}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
-/// Python: read(path, binding=None). Returns the new models graph (each of its own class).
-inline std::vector<Estimator> read(const read_params &params = read_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("importers.onnx.read");  // found once per process
+/// Python: read(path, binding=None). Returns the new GraphIR graph.
+inline ::mojolearn::GraphIR read(const read_params &params = read_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("importers.onnx.read", {{"graph", true, false, 0, "", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_models("graph");
+    return answer.take_model<::mojolearn::GraphIR>("graph");
 }
 
 } // namespace onnx

@@ -1353,7 +1353,7 @@ export LanguageModelTrainer_parameter_registry
 
 Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 
-- `source` (required): An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read.
+- `source` (required): An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory.
 - `shapes` (default `nothing`): Fixed dimensions for inputs whose sizes the artifact leaves open, by input name.
 - `numeric_mode` (default `nothing`): None or this library's own mode.
 - `device` (default `nothing`): Where the program runs: None on this library's column.
@@ -9232,7 +9232,7 @@ end # @eval Importers
 
 Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 
-- `path` (required): The ONNX model file.
+- `path` (required): The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory.
 - `binding` (default `nothing`): Accepted for compatibility and not used: the library's own reader reads the file.
 
 Returns its output, or a NamedTuple of its outputs by name (graph).

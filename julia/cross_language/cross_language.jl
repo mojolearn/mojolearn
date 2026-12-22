@@ -178,6 +178,8 @@ function main()
     function_case("layer_norm", "y", () -> ML.layer_norm_forward(permutedims(reshape(Float32[1.0, 3.0], 2, 1)); eps = 0.0))
     # gcn_conv
     function_case("gcn_conv", "y", () -> ML.Neuralops.gcn_conv(permutedims(reshape(Float32[1.0, 1.0], 1, 2)), permutedims(reshape(Int32[0, 1], 1, 2)), permutedims(reshape(Float32[1.0], 1, 1)); normalize = false))
+    # spectral_conv1d
+    function_case("spectral_conv1d", "y", () -> ML.Neuralops.spectral_conv1d(permutedims(reshape(Float32[1.0, 3.0], 2, 1, 1), (3, 2, 1)), permutedims(reshape(Float32[1.0, 0.0], 2, 1, 1, 1), (4, 3, 2, 1))))
     # linkage
     function_case("linkage", "Z", () -> ML.ClusterHierarchy.linkage(Float32[1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0]))
     # inverse
@@ -188,6 +190,60 @@ function main()
     function_case("heat", "u", () -> ML.Pde.heat(Float64[0.0, 1.0, 0.0]; diffusivity = 1.0, dt = 0.1, steps = 1))
     # simulate_gbm
     function_case("simulate_gbm", "paths", () -> ML.Mcrisk.simulate_gbm(; S0 = 1.0, mu = 0.25, sigma = 0.5, T = 1.0, n_steps = 2, n_paths = 2, random_state = 3))
+    # state_h5ad_round_trip
+    let
+        RUN[] += 1
+        dir = mktempdir()
+        back = nothing
+        try
+            data = ML.SingleCellData()
+            ML.set(data, permutedims(reshape(Float32[1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 6, 1)); slot = "X", key = "")
+            ML.set(data, permutedims(reshape(Float64[0.5, -1.5], 2, 1)); slot = "obsm", key = "X_pca")
+            ML.set(data, permutedims(reshape(Float32[1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 6, 1)); slot = "layers", key = "counts")
+            path = joinpath(dir, "xlang_round_trip.h5ad")
+            ML.AdaptersH5ad.write_h5ad(; filepath = path, adata = data)
+            back = ML.AdaptersH5ad.read_h5ad(; path = path)
+            close(data)
+        catch e
+            refused("state_h5ad_round_trip", "X", e)
+            refused("state_h5ad_round_trip", "obsm.X_pca", e)
+            refused("state_h5ad_round_trip", "layers.counts", e)
+        finally
+            rm(dir; recursive = true, force = true)
+        end
+        if back !== nothing
+            try
+                answer_line("state_h5ad_round_trip", "X", getproperty(ML.get(back; slot = "X", key = ""), :data))
+            catch e
+                refused("state_h5ad_round_trip", "X", e)
+            end
+            try
+                answer_line("state_h5ad_round_trip", "obsm.X_pca", getproperty(ML.get(back; slot = "obsm", key = "X_pca"), :data))
+            catch e
+                refused("state_h5ad_round_trip", "obsm.X_pca", e)
+            end
+            try
+                answer_line("state_h5ad_round_trip", "layers.counts", getproperty(ML.get(back; slot = "layers", key = "counts"), :data))
+            catch e
+                refused("state_h5ad_round_trip", "layers.counts", e)
+            end
+            close(back)
+        end
+    end
+    # state_import_model
+    let
+        RUN[] += 1
+        try
+            program = ML.import_model(; source = "mnist-12-opset13.onnx")
+            x = fill(Float32(0.5), 1, 1, 28, 28)
+            answer = ML.run(program; arrays = Dict("Input3" => x))
+            # (the per-output list's first item; one array answered as itself)
+            answer_line("state_import_model", "Plus214_Output_0", answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ? first(answer) : answer)
+            close(program)
+        catch e
+            refused("state_import_model", "Plus214_Output_0", e)
+        end
+    end
     println("XLANG_END\t", RUN[])
     return 0
 end

@@ -16,6 +16,10 @@ from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
 from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
+from std.os import mkdir, remove, rmdir
+from std.time import perf_counter_ns
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from mojo_api.values import MemberMatrix
 from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianHMM, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, StandardScaler, UMAP
 
 
@@ -736,6 +740,22 @@ def case_42() raises:
 
 
 def case_43() raises:
+    """spectral_conv1d."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var array_keys = List[String]()
+    var arrays = List[FunctionArray]()
+    var a0: List[Float32] = [1.0, 3.0]
+    array_keys.append("x")
+    arrays.append(FunctionArray.f32(a0^, 1, 2).with_shape([1, 1, 2]))
+    var a1: List[Float32] = [1.0, 0.0]
+    array_keys.append("weight")
+    arrays.append(FunctionArray.f32(a1^, 1, 2).with_shape([1, 1, 1, 2]))
+    var answer = function_call(function_id("neuralops.spectral_conv1d"), keys, values, array_keys, arrays)
+    digest_line("spectral_conv1d", "y", output_array(answer, "y", "F32"), "F32", "F64")
+
+
+def case_44() raises:
     """linkage."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -748,7 +768,7 @@ def case_43() raises:
     digest_line("linkage", "Z", output_array(answer, "Z", "F64"), "F64", "")
 
 
-def case_44() raises:
+def case_45() raises:
     """inverse."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -761,7 +781,7 @@ def case_44() raises:
     digest_line("inverse", "ainv", output_array(answer, "ainv", "F32"), "F32", "F64")
 
 
-def case_45() raises:
+def case_46() raises:
     """cumulative_trapezoid."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -779,7 +799,7 @@ def case_45() raises:
     digest_line("cumulative_trapezoid", "res", output_array(answer, "res", "F64"), "F64", "")
 
 
-def case_46() raises:
+def case_47() raises:
     """heat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -798,7 +818,7 @@ def case_46() raises:
     digest_line("heat", "u", output_array(answer, "u", "F32"), "F32", "F64")
 
 
-def case_47() raises:
+def case_48() raises:
     """simulate_gbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -1046,25 +1066,30 @@ def run() raises -> Int:
     try:
         case_43()
     except error:
-        refused("linkage", "Z", String(error))
+        refused("spectral_conv1d", "y", String(error))
     ran += 1
     try:
         case_44()
     except error:
-        refused("inverse", "ainv", String(error))
+        refused("linkage", "Z", String(error))
     ran += 1
     try:
         case_45()
     except error:
-        refused("cumulative_trapezoid", "res", String(error))
+        refused("inverse", "ainv", String(error))
     ran += 1
     try:
         case_46()
     except error:
-        refused("heat", "u", String(error))
+        refused("cumulative_trapezoid", "res", String(error))
     ran += 1
     try:
         case_47()
+    except error:
+        refused("heat", "u", String(error))
+    ran += 1
+    try:
+        case_48()
     except error:
         refused("simulate_gbm", "paths", String(error))
     print("XLANG_END\t" + String(ran))

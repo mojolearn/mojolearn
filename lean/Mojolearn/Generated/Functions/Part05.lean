@@ -4,6 +4,17 @@
 -- The functions 400 .. 479 of the offered ones, each in its module's namespace.
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
+import Mojolearn.Generated.Estimators.Part00
+import Mojolearn.Generated.Estimators.Part01
+import Mojolearn.Generated.Estimators.Part02
+import Mojolearn.Generated.Estimators.Part03
+import Mojolearn.Generated.Estimators.Part04
+import Mojolearn.Generated.Estimators.Part05
+import Mojolearn.Generated.Estimators.Part06
+import Mojolearn.Generated.Estimators.Part07
+import Mojolearn.Generated.Estimators.Part08
+import Mojolearn.Generated.Estimators.Part09
+import Mojolearn.Generated.Estimators.Part10
 
 namespace Mojolearn.Ndimage
 
@@ -147,9 +158,9 @@ end Mojolearn.Exporters.Onnx
 
 namespace Mojolearn
 
-/-- Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods. Python's `import_model`; returns its output. -/
-def importModel (source : Arg) (shapes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 431 "import_model" (#[]) (Runtime.given #[("source", source), ("shapes", shapes), ("numeric_mode", numericMode), ("device", device)] kwargs)
+/-- Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods. Python's `import_model`; returns its output. Returns its new `program` as a `ImportedProgram`. -/
+def importModel (source : Arg) (shapes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.ImportedProgram := do
+  return ⟨← Runtime.oneState "import_model" (← Runtime.function 431 "import_model" (#[]) (Runtime.given #[("source", source), ("shapes", shapes), ("numeric_mode", numericMode), ("device", device)] kwargs))⟩
 
 end Mojolearn
 
@@ -163,9 +174,9 @@ end Mojolearn.Importers
 
 namespace Mojolearn.Importers.Onnx
 
-/-- Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers. Python's `importers.onnx.read`; returns its output. -/
-def read (path : Arg) (binding : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 433 "importers.onnx.read" (#[]) (Runtime.given #[("path", path), ("binding", binding)] kwargs)
+/-- Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers. Python's `importers.onnx.read`; returns its output. Returns its new `graph` as a `GraphIR`. -/
+def read (path : Arg) (binding : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.GraphIR := do
+  return ⟨← Runtime.oneState "importers.onnx.read" (← Runtime.function 433 "importers.onnx.read" (#[]) (Runtime.given #[("path", path), ("binding", binding)] kwargs))⟩
 
 end Mojolearn.Importers.Onnx
 

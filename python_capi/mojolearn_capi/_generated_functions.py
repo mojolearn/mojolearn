@@ -12921,7 +12921,9 @@ def import_model(source, *, shapes=_FD_F_import_model[0], numeric_mode=_FD_F_imp
     Parameters
     ----------
     source : estimator or str
-        An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read.
+        An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name
+        that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the
+        catalog's import line) is read from the package's models directory.
     shapes : dict or None, default=None
         Fixed dimensions for inputs whose sizes the artifact leaves open, by input name.
     numeric_mode : str or None, default=None
@@ -12962,7 +12964,8 @@ def read(path, binding=_FD_F_importers_onnx_read[0]):
     Parameters
     ----------
     path : str
-        The ONNX model file.
+        The ONNX model file. A bare file name that is no file of the working directory but a model the package ships
+        ('mnist-12-opset13.onnx') is read from the package's models directory.
     binding : int or float or bool or str or None or tuple or list or dict, default=None
         Accepted for compatibility and not used: the library's own reader reads the file.
 

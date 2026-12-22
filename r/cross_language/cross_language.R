@@ -215,6 +215,8 @@ end of trees
   function_case("layer_norm", "y", function() mojolearn:::layer_norm_forward(x = matrix(c(1.0, 3.0), nrow = 1, ncol = 2, byrow = TRUE), eps = 0.0), "F32")
   # gcn_conv
   function_case("gcn_conv", "y", function() mojolearn:::neuralops$gcn_conv(x = matrix(c(1.0, 1.0), nrow = 2, ncol = 1, byrow = TRUE), edge_index = matrix(c(0L, 1L), nrow = 2, ncol = 1, byrow = TRUE), weight = matrix(c(1.0), nrow = 1, ncol = 1, byrow = TRUE), normalize = FALSE), "F32")
+  # spectral_conv1d
+  function_case("spectral_conv1d", "y", function() mojolearn:::neuralops$spectral_conv1d(x = aperm(array(c(1.0, 3.0), dim = c(2, 1, 1)), c(3, 2, 1)), weight = aperm(array(c(1.0, 0.0), dim = c(2, 1, 1, 1)), c(4, 3, 2, 1))), "F32")
   # linkage
   function_case("linkage", "Z", function() mojolearn:::cluster_hierarchy$linkage(y = c(1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0)), "F64")
   # inverse
@@ -225,6 +227,40 @@ end of trees
   function_case("heat", "u", function() mojolearn:::pde$heat(u0 = c(0.0, 1.0, 0.0), diffusivity = 1.0, dt = 0.1, steps = 1L), "F32")
   # simulate_gbm
   function_case("simulate_gbm", "paths", function() mojolearn:::mcrisk$simulate_gbm(S0 = 1.0, mu = 0.25, sigma = 0.5, T = 1.0, n_steps = 2L, n_paths = 2L, random_state = 3L), "F32")
+  # state_h5ad_round_trip
+  run <- run + 1L
+  local({
+    dir <- tempfile("xlang_state_")
+    back <- tryCatch({
+      if (!dir.create(dir)) stop("no temporary directory")
+      d <- mojolearn:::single_cell_data()
+      set(d, slot = "X", key = "", data = as_float32(matrix(c(1.0, 2.5, -3.0, 4.0, 0.0, 6.25), nrow = 1, ncol = 6, byrow = TRUE)))
+      set(d, slot = "obsm", key = "X_pca", data = matrix(c(0.5, -1.5), nrow = 1, ncol = 2, byrow = TRUE))
+      set(d, slot = "layers", key = "counts", data = as_float32(matrix(c(1.0, 0.0, 2.0, 0.0, 3.0, 0.0), nrow = 1, ncol = 6, byrow = TRUE)))
+      path <- file.path(dir, "xlang_round_trip.h5ad")
+      mojolearn:::adapters_h5ad$write_h5ad(filepath = path, adata = d)
+      mojolearn:::adapters_h5ad$read_h5ad(path = path)
+    }, error = function(e) {
+      refused("state_h5ad_round_trip", "X", e)
+      refused("state_h5ad_round_trip", "obsm.X_pca", e)
+      refused("state_h5ad_round_trip", "layers.counts", e)
+      NULL
+    }, finally = unlink(dir, recursive = TRUE))
+    if (!is.null(back)) {
+      tryCatch(answer_line("state_h5ad_round_trip", "X", get_model(back, slot = "X", key = "")[["data"]], "F32"), error = function(e) refused("state_h5ad_round_trip", "X", e))
+      tryCatch(answer_line("state_h5ad_round_trip", "obsm.X_pca", get_model(back, slot = "obsm", key = "X_pca")[["data"]], "F64"), error = function(e) refused("state_h5ad_round_trip", "obsm.X_pca", e))
+      tryCatch(answer_line("state_h5ad_round_trip", "layers.counts", get_model(back, slot = "layers", key = "counts")[["data"]], "F32"), error = function(e) refused("state_h5ad_round_trip", "layers.counts", e))
+    }
+  })
+  # state_import_model
+  run <- run + 1L
+  tryCatch({
+    p <- mojolearn:::import_model(source = "mnist-12-opset13.onnx")
+    x <- as_float32(array(0.5, dim = c(1, 1, 28, 28)))
+    answer <- run(p, arrays = list(Input3 = x))
+    # (the per-output list's first item; one array answered as itself)
+    answer_line("state_import_model", "Plus214_Output_0", if (is.list(answer)) answer[[1L]] else answer, "F32")
+  }, error = function(e) refused("state_import_model", "Plus214_Output_0", e))
   cat("XLANG_END\t", run, "\n", sep = "")
   0L
 }, error = function(e) {

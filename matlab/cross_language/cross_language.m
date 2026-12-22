@@ -749,6 +749,19 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'gcn_conv', part, regexprep(err.message, '\s+', ' '));
     end
+    % spectral_conv1d
+    ran = ran + 1;
+    part = 'y';
+    try
+        A = mojolearn.neuralops.spectral_conv1d('x', permute(reshape(single([1.0 3.0]), 2, 1, 1), [3 2 1]), 'weight', permute(reshape(single([1.0 0.0]), 2, 1, 1, 1), [4 3 2 1]));
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'spectral_conv1d', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'spectral_conv1d', part, regexprep(err.message, '\s+', ' '));
+    end
     % linkage
     ran = ran + 1;
     part = 'Z';
@@ -813,6 +826,87 @@ try
         fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'simulate_gbm', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'simulate_gbm', part, regexprep(err.message, '\s+', ' '));
+    end
+    % state_h5ad_round_trip
+    ran = ran + 1;
+    back = [];
+    dir = tempname();
+    try
+        mkdir(dir);
+        d = mojolearn.SingleCellData();
+        d.set_('slot', 'X', 'key', '', 'data', reshape(single([1.0 2.5 -3.0 4.0 0.0 6.25]), 6, 1).');
+        d.set_('slot', 'obsm', 'key', 'X_pca', 'data', reshape(double([0.5 -1.5]), 2, 1).');
+        d.set_('slot', 'layers', 'key', 'counts', 'data', reshape(single([1.0 0.0 2.0 0.0 3.0 0.0]), 6, 1).');
+        path = fullfile(dir, 'xlang_round_trip.h5ad');
+        mojolearn.adapters.h5ad.write_h5ad('filepath', path, 'adata', d);
+        back = mojolearn.adapters.h5ad.read_h5ad('path', path);
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'X', regexprep(err.message, '\s+', ' '));
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'obsm.X_pca', regexprep(err.message, '\s+', ' '));
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'layers.counts', regexprep(err.message, '\s+', ' '));
+    end
+    if exist(dir, 'dir')
+        rmdir(dir, 's');
+    end
+    if ~isempty(back)
+        part = 'X';
+        try
+            outs = cell(1, 2);
+            [outs{:}] = back.get_('slot', 'X', 'key', '');
+            A = outs{2};
+            t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+            if isa(t, 'uint8')
+                t = char(t(t ~= 0));
+            end
+            fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_h5ad_round_trip', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+        catch err
+            fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'X', regexprep(err.message, '\s+', ' '));
+        end
+        part = 'obsm.X_pca';
+        try
+            outs = cell(1, 2);
+            [outs{:}] = back.get_('slot', 'obsm', 'key', 'X_pca');
+            A = outs{2};
+            t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+            if isa(t, 'uint8')
+                t = char(t(t ~= 0));
+            end
+            fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_h5ad_round_trip', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+        catch err
+            fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'obsm.X_pca', regexprep(err.message, '\s+', ' '));
+        end
+        part = 'layers.counts';
+        try
+            outs = cell(1, 2);
+            [outs{:}] = back.get_('slot', 'layers', 'key', 'counts');
+            A = outs{2};
+            t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+            if isa(t, 'uint8')
+                t = char(t(t ~= 0));
+            end
+            fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_h5ad_round_trip', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+        catch err
+            fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_h5ad_round_trip', 'layers.counts', regexprep(err.message, '\s+', ' '));
+        end
+    end
+    % state_import_model
+    ran = ran + 1;
+    part = 'Plus214_Output_0';
+    try
+        p = mojolearn.import_model('source', 'mnist-12-opset13.onnx');
+        X = single(0.5) * ones(1, 1, 28, 28, 'single');
+        Y = p.run('arrays', X);
+        if iscell(Y)
+            Y = Y{1};
+        end
+        A = Y;
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'state_import_model', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'state_import_model', 'Plus214_Output_0', regexprep(err.message, '\s+', ' '));
     end
     fprintf('XLANG_END\t%d\n', ran);
     status = 0;

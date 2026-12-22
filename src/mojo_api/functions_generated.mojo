@@ -349,6 +349,7 @@ comptime FN_NHOOD_ENRICHMENT = "nhood_enrichment"
 comptime FN_CO_OCCURRENCE = "co_occurrence"
 #: Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
 comptime FN_ADAPTERS_H5AD_READ_H5AD = "adapters.h5ad.read_h5ad"
+#: adapters.h5ad.read_h5ad's adata is a new SingleCellData: var s = FunctionOutputs.take_state("adata", 0), then SingleCellData(wrapped=s.member()).
 #: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
 comptime FN_ADAPTERS_H5AD_WRITE_H5AD = "adapters.h5ad.write_h5ad"
 #: Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
@@ -926,10 +927,12 @@ comptime FN_NEURALOPS_DEEPONET_BACKWARD = "neuralops.deeponet_backward"
 comptime FN_EXPORTERS_ONNX_WRITE = "exporters.onnx.write"
 #: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 comptime FN_IMPORT_MODEL = "import_model"
+#: import_model's program is a new ImportedProgram: var s = FunctionOutputs.take_state("program", 0), then ImportedProgram(wrapped=s.member()).
 #: The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
 comptime FN_IMPORTERS_SUPPORTED_OPS = "importers.supported_ops"
 #: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 comptime FN_IMPORTERS_ONNX_READ = "importers.onnx.read"
+#: importers.onnx.read's graph is a new GraphIR: var s = FunctionOutputs.take_state("graph", 0), then GraphIR(wrapped=s.member()).
 #: Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
 comptime FN_OPS_GRADCHECK = "ops.gradcheck"
 #: ops.gradcheck's passed is Python's bool: FunctionOutputs.flag("passed").

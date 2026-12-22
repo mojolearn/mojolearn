@@ -5210,9 +5210,13 @@ var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad"}
 
 // AdaptersH5adReadH5ad is adapters.h5ad.read_h5ad: Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
 // Its options: AdaptersH5adReadH5adPath, AdaptersH5adReadH5adKeys.
-// It returns the function's outputs by name: adata (state).
-func AdaptersH5adReadH5ad(opts ...Option) (Outputs, error) {
-	return fnAdaptersH5adReadH5ad.call(nil, opts)
+// It returns the new SingleCellData adata (a model of its class, owned by the caller).
+func AdaptersH5adReadH5ad(opts ...Option) (*SingleCellData, error) {
+	answer_, err_ := fnAdaptersH5adReadH5ad.call(nil, opts)
+	if err_ != nil {
+		return nil, err_
+	}
+	return stateAs[*SingleCellData](answer_, "adata")
 }
 
 // AdaptersH5adReadH5adPath sets path: The .h5ad file. Required.
@@ -12936,12 +12940,16 @@ var fnImportModel = &function{path: "import_model"}
 
 // ImportModel is import_model: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 // Its options: ImportModelSource, ImportModelShapes, ImportModelNumericMode, ImportModelDevice.
-// It returns the function's outputs by name: program (state).
-func ImportModel(opts ...Option) (Outputs, error) {
-	return fnImportModel.call(nil, opts)
+// It returns the new ImportedProgram program (a model of its class, owned by the caller).
+func ImportModel(opts ...Option) (*ImportedProgram, error) {
+	answer_, err_ := fnImportModel.call(nil, opts)
+	if err_ != nil {
+		return nil, err_
+	}
+	return stateAs[*ImportedProgram](answer_, "program")
 }
 
-// ImportModelSource sets source (estimator|str: give a Value, such as Int, Float, Str, Dict or None): An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. Required.
+// ImportModelSource sets source (estimator|str: give a Value, such as Int, Float, Str, Dict or None): An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory. Required.
 func ImportModelSource(v Value) Option { return With("source", v) }
 
 // ImportModelShapes sets shapes (dict|None: give a Value, such as Int, Float, Str, Dict or None): Fixed dimensions for inputs whose sizes the artifact leaves open, by input name. Default: None.
@@ -12971,12 +12979,16 @@ var fnImportersOnnxRead = &function{path: "importers.onnx.read"}
 
 // ImportersOnnxRead is importers.onnx.read: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 // Its options: ImportersOnnxReadPath, ImportersOnnxReadBinding.
-// It returns the function's outputs by name: graph (state).
-func ImportersOnnxRead(opts ...Option) (Outputs, error) {
-	return fnImportersOnnxRead.call(nil, opts)
+// It returns the new GraphIR graph (a model of its class, owned by the caller).
+func ImportersOnnxRead(opts ...Option) (*GraphIR, error) {
+	answer_, err_ := fnImportersOnnxRead.call(nil, opts)
+	if err_ != nil {
+		return nil, err_
+	}
+	return stateAs[*GraphIR](answer_, "graph")
 }
 
-// ImportersOnnxReadPath sets path: The ONNX model file. Required.
+// ImportersOnnxReadPath sets path: The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory. Required.
 func ImportersOnnxReadPath(v string) Option { return With("path", Str(v)) }
 
 // ImportersOnnxReadBinding sets binding (int|float|bool|str|None|tuple|list|dict: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility and not used: the library's own reader reads the file. Default: None.

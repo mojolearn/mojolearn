@@ -4,6 +4,17 @@
 -- The functions 160 .. 239 of the offered ones, each in its module's namespace.
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
+import Mojolearn.Generated.Estimators.Part00
+import Mojolearn.Generated.Estimators.Part01
+import Mojolearn.Generated.Estimators.Part02
+import Mojolearn.Generated.Estimators.Part03
+import Mojolearn.Generated.Estimators.Part04
+import Mojolearn.Generated.Estimators.Part05
+import Mojolearn.Generated.Estimators.Part06
+import Mojolearn.Generated.Estimators.Part07
+import Mojolearn.Generated.Estimators.Part08
+import Mojolearn.Generated.Estimators.Part09
+import Mojolearn.Generated.Estimators.Part10
 
 namespace Mojolearn
 
@@ -31,9 +42,9 @@ end Mojolearn
 
 namespace Mojolearn.Adapters.H5ad
 
-/-- Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors'). Python's `adapters.h5ad.read_h5ad`; returns its output. -/
-def readH5ad (path : Arg) (keys : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 165 "adapters.h5ad.read_h5ad" (#[]) (Runtime.given #[("path", path), ("keys", keys)] kwargs)
+/-- Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors'). Python's `adapters.h5ad.read_h5ad`; returns its output. Returns its new `adata` as a `SingleCellData`. -/
+def readH5ad (path : Arg) (keys : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.SingleCellData := do
+  return ⟨← Runtime.oneState "adapters.h5ad.read_h5ad" (← Runtime.function 165 "adapters.h5ad.read_h5ad" (#[]) (Runtime.given #[("path", path), ("keys", keys)] kwargs))⟩
 
 /-- Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None. Python's `adapters.h5ad.write_h5ad`; returns its output. -/
 def writeH5ad (filepath : Arg) (adata : Arg) (compression : Arg := .unset) (compressionOpts : Arg := .unset) (asDense : Arg := .unset) (convertStringsToCategoricals : Arg := .unset) (datasetKwargs : Arg := .unset) (use : Arg := .unset) (compat : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
