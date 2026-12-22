@@ -2543,13 +2543,32 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
             rt._held_block([a, obj], "params", None)
         with pytest.raises(TypeError, match="params is written in place"):
             rt._group_arrays({"params": [obj]})
+    m, keep = _tensor(a, 2)
+    on_device = _OnDevice(a, kind=2, capsule=_device_capsule(m))
+    finished = []
+    before = rt._DEVICE_WRITES.pop("max", None)
     rt._DEVICE_CLASSES[_OnDevice] = "max"
     try:
-        rt._inplace_writable(_OnDevice(a), "nn.init.zeros_", "tensor")
+        assert rt._inplace_writable(_OnDevice(a), "nn.init.zeros_", "tensor") is None
         with pytest.raises(TypeError, match="a host copy would be written instead"):
-            rt._inplace_writable(_OnDevice(a, kind=2), "nn.init.zeros_", "tensor")
+            rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
+        # lane w701a: a device tensor of a library that lets it be written goes as itself (the direct DLPack form, no
+        # host copy) once its library finished its queued work on it, and the call answers the tensor itself; the core
+        # writes it where it lies or refuses it in its words (the native check nn_init_check). An optimizer's parameters
+        # stay host arrays
+        rt._DEVICE_WRITES["max"] = finished.append
+        found, rank, shape = rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
+        assert found.addr == ctypes.addressof(m) and found.dtype == rt.LAYOUT_DLPACK and not found.copied
+        assert (rank, shape) == (0, ()) and finished == [on_device]
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._held_block([on_device], "params", None)
+        assert ml.nn.init.zeros_(on_device) is on_device and finished == [on_device, on_device]
+        assert line(last_call(), "array tensor").startswith("array tensor layout=dlpack layout=device dtype=F32")
     finally:
         rt._DEVICE_CLASSES[_OnDevice] = "standin"
+        rt._DEVICE_WRITES.pop("max", None)
+        if before is not None:
+            rt._DEVICE_WRITES["max"] = before
     with ml.dlpack_lend(a) as lent:
         with pytest.raises(ValueError, match="read-only"):
             rt._inplace_writable(lent, "nn.init.zeros_", "tensor")
