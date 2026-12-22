@@ -3202,9 +3202,9 @@ def _xl_states_mojo(plans, offered):
             e = offered.get("SingleCellData")
             m = {x["name"]: x for x in (e or {}).get("offered_methods") or []}
             if e is None or "set" not in m or "get" not in m or any(p not in by_path for p in (
-                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
                 cross_language.GAPS.append((c["case"], "the Mojo adapter offers no SingleCellData set / get, "
-                                                       "write_h5ad or read_h5ad"))
+                                                       "write_h5ad, read_h5ad or adapters.single_cell.run"))
                 continue
             cls = mojo_name("SingleCellData", "estimator")
             structs.add(cls)
@@ -3223,6 +3223,14 @@ def _xl_states_mojo(plans, offered):
                 body.append("        _ = data.%s(MemberMatrix(Int(e%d.unsafe_ptr()), %d, %d, %s), %sslot=String(%s), "
                             "key=String(%s))" % (method_ident(m["set"]), j, rows, cols, words[dtype],
                                                  "MemberMatrix(), " * (n_arrays - 1), json.dumps(slot), json.dumps(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            body += ["        var step_keys: List[String] = [\"function\", \"arguments\", \"container\"]",
+                     "        var step_values = List[SchemaValue]()",
+                     "        step_values.append(named_text(String(%s)))" % json.dumps(c["step"]["function"]),
+                     "        step_values.append(named_text(String(%s)))" % json.dumps(c["step"]["arguments"]),
+                     "        step_values.append(data.member.estimator_value())",
+                     "        _ = function_call(function_id(\"adapters.single_cell.run\"), step_keys, step_values, "
+                     "List[String](), List[FunctionArray]())"]
             body += ["        var write_keys: List[String] = [\"filepath\", \"adata\"]",
                      "        var write_values = List[SchemaValue]()", "        write_values.append(named_text(path))",
                      "        write_values.append(data.member.estimator_value())",
