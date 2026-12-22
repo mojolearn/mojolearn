@@ -196,10 +196,13 @@ DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16
                "C128": 12, "F16": 6,
                "BOOL": 16,  # (audit doors-data J: MOJOLEARN_DTYPE_BOOL, one byte 0 / 1)
                # lane w484: MOJOLEARN_DTYPE_I16 / _U16 (a function lane's narrow integer labels, widened by the core)
-               "I16": 17, "U16": 18}
+               "I16": 17, "U16": 18,
+               # audit w653a: MOJOLEARN_DTYPE_U64 (core/member_dtypes.mojo MEMBER_U64), a uint64 array or answer (cumsum /
+               # cumprod of an unsigned array answer uint64, numpy's rule): judged by its values read as float64
+               "U64": 19}
 #: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
 DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
-              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H"}
+              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H", "U64": "<Q"}
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's

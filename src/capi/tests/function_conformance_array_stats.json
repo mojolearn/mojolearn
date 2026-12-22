@@ -241,10 +241,10 @@
      "values": [],
      "arrays": [{"key": "a", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.1, 0.2, 0.3]}],
      "expect": [{"name": "result", "values": [0.1, 0.30000000000000004, 0.6000000000000001], "tolerance": 0, "dtype": "F64", "shape": [3]}], "refusal": null},
-    {"function": "cumsum", "fixture": "lane w653 (T4): a float64 array with an integer dtype is refused in words (numpy truncates each value and leaves NaN and infinity to the platform)",
+    {"function": "cumsum", "fixture": "audit w653a (T4), by hand: a float64 array with dtype='int64' is truncated toward zero first, as numpy's cast (numpy.cumsum([1.5, 2.7, -3.9, -0.5], dtype='int64')): 1, 2, -3, 0, whose running sums are 1, 3, 0, 0",
      "values": [{"key": "dtype", "kind": "str", "text": "int64"}],
-     "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.5, 2.5]}],
-     "expect": [], "refusal": "TypeError: mojolearn.cumsum: a float64 array is not converted to the integer dtype int64 here (numpy truncates each value and leaves NaN and infinity to the platform); convert it first, for example a.astype('int64')"},
+     "arrays": [{"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.5, 2.7, -3.9, -0.5]}],
+     "expect": [{"name": "result", "values": [1, 3, 0, 0], "tolerance": 0, "dtype": "I64", "shape": [4]}], "refusal": null},
     {"function": "cumprod", "fixture": "numpy cumprod docstring a = [[1, 2, 3], [4, 5, 6]]: cumprod(a, axis=1) is [[1, 2, 6], [4, 20, 120]]",
      "values": [{"key": "axis", "kind": "int", "integer": 1}],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}],
@@ -269,9 +269,9 @@
      "values": [],
      "arrays": [{"key": "a", "dtype": "I32", "rows": 5, "cols": 0, "data": [65536, 65536, 65536, 65536, 3]}],
      "expect": [{"name": "result", "values": [65536, 4294967296, 281474976710656, 0, 0], "tolerance": 0, "dtype": "I64", "shape": [5]}], "refusal": null},
-    {"function": "cumprod", "fixture": "lane w653 (T4): a float32 array with an integer dtype is refused in words (numpy truncates each value and leaves NaN and infinity to the platform)",
+    {"function": "cumprod", "fixture": "audit w653a (T4), by hand: a float32 array with dtype='uint8' is truncated toward zero first, as numpy's cast: [1.5, 2.5, 100.75] gives 1, 2, 100, whose running products are 1, 2, 200 (below 256: no wrap)",
      "values": [{"key": "dtype", "kind": "str", "text": "uint8"}],
-     "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.5, 2.5]}],
-     "expect": [], "refusal": "TypeError: mojolearn.cumprod: a float32 array is not converted to the integer dtype uint8 here (numpy truncates each value and leaves NaN and infinity to the platform); convert it first, for example a.astype('uint8')"}
+     "arrays": [{"key": "a", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.5, 2.5, 100.75]}],
+     "expect": [{"name": "result", "values": [1, 2, 200], "tolerance": 0, "dtype": "U8", "shape": [3]}], "refusal": null}
   ]
 }
