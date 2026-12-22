@@ -2776,7 +2776,7 @@ def _compute_quantiles_fast_arm(
 
 
 def fit_forest[
-    O: ObjectiveLike, oob_sabotage: Int = 0
+    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2804,9 +2804,9 @@ def fit_forest[
 ):
     """`fit_forest_prepared` with this fit's own quantile table and bins,
     built at its start and dropped at its end: every caller's fit before
-    the data session existed, unchanged. `monotonic`: `fit_forest_prepared`'s."""
+    the data session existed, unchanged. `monotonic` and `MONO_SERVED`: `fit_forest_prepared`'s."""
     var prep = List[ForestPrep]()
-    return fit_forest_prepared[O, oob_sabotage](
+    return fit_forest_prepared[O, oob_sabotage, MONO_SERVED](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
@@ -2816,7 +2816,7 @@ def fit_forest[
 
 
 def fit_forest_prepared[
-    O: ObjectiveLike, oob_sabotage: Int = 0
+    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2850,8 +2850,13 @@ def fit_forest_prepared[
     unconstrained body `_fit_forest_prepared_body[..., MONO=False]` (the builder, kernels and host steps every fit
     ran before); nonzero, the constrained builder (`Builder[..., MONO=True]`). An objective that does not serve the
     constraint (`O.monotonic_ok` False: the multi-output and survival objectives) never instantiates it; its callers
-    pass no constraint (the member refuses one first)."""
-    comptime if O.monotonic_ok:
+    pass no constraint (the member refuses one first).
+
+    `MONO_SERVED` (audit w652a; default False): only the callers that can be handed a constraint (the RF image's
+    member fits, ensemble/mojolearn_rf_run.mojo `_rf_classifier_fit_forest` / `_rf_regressor_fit_forest`) set it,
+    so they alone instantiate the constrained body beside the unconstrained one; every other caller (AdaBoost and
+    DART rounds, the data sessions, the native checks) compiles the one body it compiled before."""
+    comptime if O.monotonic_ok and MONO_SERVED:
         if monotonic != 0:
             return _fit_forest_prepared_body[O, oob_sabotage, True](
                 ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
@@ -2861,7 +2866,8 @@ def fit_forest_prepared[
                 tree_importances, monotonic,
             )
     if monotonic != 0:
-        raise Error("NotImplementedError: monotonic_cst is not served by this objective (several outputs)")
+        raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
+            + "outputs, or a fit that takes no constraint)")
     return _fit_forest_prepared_body[O, oob_sabotage, False](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, keep_prep, scales, sample_weight_host, row_major,

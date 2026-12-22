@@ -1175,7 +1175,8 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         if scale < Float64(1.1754943508222875e-38) or scale > Float64(3.4028234663852886e38):
             raise Error("class weights exceed Float32 fixed-point scale range")
         var scales = BinScales(Float32(1), Float32(scale))
-        forest = fit_forest[WeightedClsObj](
+        # (lane w652; audit w652a) MONO_SERVED: the member's fit, the one route handed monotonic_cst
+        forest = fit_forest[WeightedClsObj, MONO_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_classes, rf_params,
             scales, weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
@@ -1185,7 +1186,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[ClsObj](
+        forest = fit_forest[ClsObj, MONO_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, n_classes, rf_params,
             weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
@@ -1368,7 +1369,8 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         var wscale = choose_scale(weight_total, n_fit)
         if wscale < Float64(1.1754943508222875e-38) or wscale > Float64(3.4028234663852886e38):
             raise Error("sample weights exceed Float32 fixed-point scale range")
-        forest = fit_forest[WeightedRegObj](
+        # (lane w652; audit w652a) MONO_SERVED: the member's fit, the one route handed monotonic_cst
+        forest = fit_forest[WeightedRegObj, MONO_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(wscale)), weights_on_device=use_w,
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
@@ -1379,7 +1381,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
-        forest = fit_forest[RegObj](
+        forest = fit_forest[RegObj, MONO_SERVED=True](
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(1.0)),
             weights_on_device=use_w,
