@@ -119,6 +119,7 @@ from core.member_abi import (
 )
 from core.member_dtypes import (
     MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_DTYPE_MASK, MEMBER_ESTIMATOR, MEMBER_NONE, member_dtype_bytes,
+    MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -1357,6 +1358,20 @@ def _scalar_node(mut doc: JsonDoc, e: ScdElement) -> Int:
         return json_add_int(doc, Int(_I32P(unsafe_from_address=at)[]))
     if d == MEMBER_U8:
         return json_add_int(doc, Int(_U8P(unsafe_from_address=at)[]))
+    # lane w675: read_h5ad keeps a scalar's own width (formats/h5ad_read.mojo THE WIDTHS; int8 / int16 / uint16 were
+    # int32 before, float16 float32), and a set may hold any of them: each described as its value. Once per scalar.
+    if d == MEMBER_I16:
+        return json_add_int(doc, Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_I8:
+        return json_add_int(doc, Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_U16:
+        return json_add_int(doc, Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_U32:
+        return json_add_int(doc, Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_U64:
+        return json_add_int(doc, Int(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_F16:
+        return json_add_float(doc, Float64(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=at)[]))
     return -1
 
 
