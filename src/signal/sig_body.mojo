@@ -629,80 +629,88 @@ def csd_src_line(geo: MutPointer[Int64, MutAnyOrigin], line: Int, which: Int) ->
 # each frequency bin the median over the segments (NumPy's median: the middle value, or the mean of the two middle
 # values for an even count; NaN when a value is NaN), of the real and the imaginary parts separately for csd,
 # divided by the bias 1 + sum_{i=1}^{(nseg-1)//2} (1 / (2 i + 1) - 1 / (2 i)) (made once per call on the host, rounded
-# once to float32: signal/fn_entry.mojo `_median_bias`). A bin is one unit: its nseg values copied into its own words
-# of a workspace sized once per call (nseg words a bin, 2 nseg for csd), heap-sorted there in one fixed order (a
-# function of the values only), so every column picks the same words. Then (median / bias) times the scale, doubled
-# as welch's one-sided words: the mean path's order with the bias for nseg.
+# once to float32: signal/fn_entry.mojo `_median_bias`). A bin is one unit: its nseg values written into words of
+# its own, heap-selected there in one fixed order (a function of the values only), so every column picks the same
+# words. Then (median / bias) times the scale, doubled as welch's one-sided words: the mean path's order with the
+# bias for nseg.
+# ONE COPY (audit w678a): the values are written IN PLACE over the segment spectra the call already holds (`spec`,
+# which nothing reads after the bins): a bin's segment s word is the (re) word of its own X_k, stride 2 keep across
+# the segments, and no other bin reads it (welch; csd of x and y of one shape, whose output line reads its own x line:
+# the real parts over X_k's re words, the imaginary ones over its im words). Only csd of broadcast shapes takes a
+# workspace (2 nseg words a bin of the OUTPUT, made for it only): there an x or y line feeds several output lines, so
+# its spectrum is still read by other bins, and the output can hold more bins than x and y together.
 
 
 @always_inline
-def _heap_sift(buf: SigPtr, base: Int, root0: Int, end: Int):
-    """Sift buf[base + root0] down the max-heap buf[base .. base + end)."""
+def _heap_sift(buf: SigPtr, base: Int, stride: Int, root0: Int, end: Int):
+    """Sift heap item root0 down the max-heap of items 0 .. end - 1, item i at buf[base + i stride]."""
     var root = root0
     while 2 * root + 1 < end:  # one level of the heap a step (log2 of the count)
         var child = 2 * root + 1
-        if child + 1 < end and buf.unsafe_load(base + child) < buf.unsafe_load(base + child + 1):
+        if child + 1 < end and buf.unsafe_load(base + child * stride) < buf.unsafe_load(base + (child + 1) * stride):
             child += 1
-        var r = buf.unsafe_load(base + root)
-        var c = buf.unsafe_load(base + child)
+        var r = buf.unsafe_load(base + root * stride)
+        var c = buf.unsafe_load(base + child * stride)
         if not (r < c):
             return
-        buf.unsafe_store(base + root, c)
-        buf.unsafe_store(base + child, r)
+        buf.unsafe_store(base + root * stride, c)
+        buf.unsafe_store(base + child * stride, r)
         root = child
 
 
 @always_inline
-def median_sorted(buf: SigPtr, base: Int, count: Int) -> Float32:
-    """NumPy's median of buf[base .. base + count) (count >= 1, no NaN): a selection by a partial heap sort in place
-    (no recursion, no frame): a max-heap, then the largest words popped to the tail only down to the middle, so
-    buf[base + count // 2] is the word of sorted rank count // 2 and, for an even count, the heap's top the word of
-    rank count // 2 - 1; then the middle word or the mean of the two middle ones ((a + b) / 2: the halving is
-    exact). One fixed order of compares and swaps, a function of the values only."""
+def median_sorted(buf: SigPtr, base: Int, stride: Int, count: Int) -> Float32:
+    """NumPy's median of the count items buf[base + i stride] (count >= 1, no NaN): a selection by a partial heap sort
+    in place (no recursion, no frame): a max-heap, then the largest items popped to the tail only down to the middle,
+    so item count // 2 is the one of sorted rank count // 2 and, for an even count, the heap's top the one of rank
+    count // 2 - 1; then the middle item or the mean of the two middle ones ((a + b) / 2: the halving is exact).
+    O(count log count) compares, no allocation; one fixed order of compares and swaps, a function of the values
+    only."""
     var mid = count // 2
     var start = count // 2 - 1
     while start >= 0:  # the heap's inner nodes, last first
-        _heap_sift(buf, base, start, count)
+        _heap_sift(buf, base, stride, start, count)
         start -= 1
     var end = count - 1
     while end >= mid and end > 0:  # the largest left moves to the tail, down to the middle rank
         var top = buf.unsafe_load(base)
-        buf.unsafe_store(base, buf.unsafe_load(base + end))
-        buf.unsafe_store(base + end, top)
-        _heap_sift(buf, base, 0, end)
+        buf.unsafe_store(base, buf.unsafe_load(base + end * stride))
+        buf.unsafe_store(base + end * stride, top)
+        _heap_sift(buf, base, stride, 0, end)
         end -= 1
     if count % 2 == 1:
-        return buf.unsafe_load(base + mid)
-    return sig_mul(ftz(buf.unsafe_load(base) + buf.unsafe_load(base + mid)), Float32(0.5))
+        return buf.unsafe_load(base + mid * stride)
+    return sig_mul(ftz(buf.unsafe_load(base) + buf.unsafe_load(base + mid * stride)), Float32(0.5))
 
 
 @always_inline
-def _median_or_nan(buf: SigPtr, base: Int, count: Int, has_nan: Bool, nan_value: Float32) -> Float32:
-    """`median_sorted`, or the NaN met while the words were copied (NumPy's median of values holding a NaN)."""
+def _median_or_nan(buf: SigPtr, base: Int, stride: Int, count: Int, has_nan: Bool, nan_value: Float32) -> Float32:
+    """`median_sorted`, or the NaN met while the items were written (NumPy's median of values holding a NaN)."""
     if has_nan:
         return nan_value
-    return median_sorted(buf, base, count)
+    return median_sorted(buf, base, stride, count)
 
 
 @always_inline
-def welch_median_point(spec: SigPtr, y: SigPtr, work: SigPtr, line: Int, k: Int, nseg: Int, keep: Int, inner: Int,
-                       nfft: Int, onesided: Bool, scale: Float32, bias: Float32):
+def welch_median_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, keep: Int, inner: Int, nfft: Int,
+                       onesided: Bool, scale: Float32, bias: Float32):
     """Frequency k of line `line` of welch(average='median'): the median over the segments of |X_k|^2 (each word
-    `welch_power_point`'s), / bias, times the scale (doubled as welch's). `work` holds the bin's nseg words at
-    (line keep + k) nseg."""
-    var base = (line * keep + k) * nseg
+    `welch_power_point`'s), / bias, times the scale (doubled as welch's). Each power is written over its own X_k's re
+    word in `spec` (ONE COPY above): the bin's items at 2 ((line nseg) keep + k), stride 2 keep."""
+    var base = 2 * (line * nseg * keep + k)
+    var stride = 2 * keep
     var has_nan = False
     var nan_value = Float32(0)
-    for s in range(nseg):  # the bin's powers into its own words, segments ascending
-        var at = 2 * ((line * nseg + s) * keep + k)
+    for s in range(nseg):  # the bin's powers over its own words, segments ascending
+        var at = base + s * stride
         var re = ftz(spec.unsafe_load(at))
         var im = ftz(spec.unsafe_load(at + 1))
         var v = ftz(sig_mul(re, re) + sig_mul(im, im))
         if v != v:
             has_nan = True
             nan_value = v
-        work.unsafe_store(base + s, v)
-    var med = _median_or_nan(work, base, nseg, has_nan, nan_value)
+        spec.unsafe_store(at, v)
+    var med = _median_or_nan(spec, base, stride, nseg, has_nan, nan_value)
     var f = scale
     if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
         f = ftz(scale + scale)
@@ -710,12 +718,22 @@ def welch_median_point(spec: SigPtr, y: SigPtr, work: SigPtr, line: Int, k: Int,
 
 
 @always_inline
-def csd_median_point(spec: SigPtr, y: SigPtr, work: SigPtr, line: Int, xline: Int, yline: Int, k: Int, nseg: Int,
-                     units: Int, keep: Int, inner: Int, nfft: Int, onesided: Bool, scale: Float32, bias: Float32):
+def csd_median_point[BC: Bool](spec: SigPtr, y: SigPtr, work: SigPtr, line: Int, xline: Int, yline: Int, k: Int,
+                               nseg: Int, units: Int, keep: Int, inner: Int, nfft: Int, onesided: Bool, scale: Float32,
+                               bias: Float32):
     """Frequency k of output line `line` of csd(average='median'): the medians over the segments of the real and the
     imaginary parts of conj(X_k) Y_k (each product `csd_point`'s), each / bias, times the scale (doubled as welch's).
-    `work` holds the bin's 2 nseg words at 2 (line keep + k) nseg: the real parts, then the imaginary ones."""
-    var base = 2 * (line * keep + k) * nseg
+    BC False (x and y of one shape; `work` is `spec`): each product is written over its own X_k (re, im) in place
+    (ONE COPY above), the real parts at 2 ((xline nseg) keep + k), stride 2 keep, the imaginary ones one word on.
+    BC True (broadcast shapes): `work` is the workspace, the bin's 2 nseg words at 2 (line keep + k) nseg, the real
+    parts then the imaginary ones. Compile-time: each caller's instantiation does only its own addressing."""
+    var base = 2 * (xline * nseg * keep + k)
+    var stride = 2 * keep
+    var base_im = base + 1
+    comptime if BC:
+        base = 2 * (line * keep + k) * nseg
+        stride = 1
+        base_im = base + nseg
     var nan_re = False
     var nan_im = False
     var nre = Float32(0)
@@ -735,10 +753,10 @@ def csd_median_point(spec: SigPtr, y: SigPtr, work: SigPtr, line: Int, xline: In
         if pm != pm:
             nan_im = True
             nim = pm
-        work.unsafe_store(base + s, pr)
-        work.unsafe_store(base + nseg + s, pm)
-    var med_re = _median_or_nan(work, base, nseg, nan_re, nre)
-    var med_im = _median_or_nan(work, base + nseg, nseg, nan_im, nim)
+        work.unsafe_store(base + s * stride, pr)  # (BC False: over X_k's re word, read above)
+        work.unsafe_store(base_im + s * stride, pm)
+    var med_re = _median_or_nan(work, base, stride, nseg, nan_re, nre)
+    var med_im = _median_or_nan(work, base_im, stride, nseg, nan_im, nim)
     var f = scale
     if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
         f = ftz(scale + scale)
