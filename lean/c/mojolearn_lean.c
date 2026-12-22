@@ -2551,13 +2551,12 @@ static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *nam
     return ml_nest_has(t, name) ? ml_nest_node(t, name) : ml_v_none();
 }
 
-/* adapters4 (genfix4 G4-1): a FIELDS-BY-KEY output (read_h5ad's elements): every RESULT field none of the function's
- * `n` visible outputs (`names`) names, each by its key in its own dtype and rank, as a Value.fields in the RESULT's
- * order (the public fields the core names). Once per call. */
 /* The RESULT's public fields no name of `names` names, each (name, value) pushed onto `fields` (NULL on a refusal,
- * `fields` released). `nested`: a field under a named output ("graph.indptr" of "graph", read nested with it) counts as
- * named too. The one body of ml_result_keyed (a fields-by-key output) and of a function's unnamed fields. */
-static lean_object *ml_result_unnamed(int64_t result, char *const *names, int64_t n, lean_object *fields, int nested) {
+ * `fields` released); a field under a named output ("graph.indptr" of "graph", read nested with it) counts as named
+ * too: a function's unnamed fields. Once per call. (Deleted, lane w630a 2026-12-23: ml_result_keyed and the `nested`
+ * word, the fields-by-key output of genfix4 G4-1 whose one output was read_h5ad's elements; read_h5ad answers a
+ * SingleCellData now, task L7.) */
+static lean_object *ml_result_unnamed(int64_t result, char *const *names, int64_t n, lean_object *fields) {
     /* (lane fields-form: the public count from the RESULT's one read; each name and field from it too) */
     if (ml_dir_load(result) != 0) {
         lean_dec(fields);
@@ -2576,7 +2575,7 @@ static lean_object *ml_result_unnamed(int64_t result, char *const *names, int64_
         for (int64_t q = 0; q < n && !named; q++) {  /* small-loop(the function's outputs) */
             if (names[q] == NULL) continue;
             size_t len = strlen(names[q]);
-            named = !strcmp(names[q], name) || (nested && !strncmp(names[q], name, len) && name[len] == '.');
+            named = !strcmp(names[q], name) || (!strncmp(names[q], name, len) && name[len] == '.');
         }
         lean_object *v = named ? NULL : ml_result_field(result, name);
         lean_object *key = (named || v == NULL) ? NULL : lean_mk_string(name);
@@ -2589,11 +2588,6 @@ static lean_object *ml_result_unnamed(int64_t result, char *const *names, int64_
         fields = lean_array_push(fields, ml_pair(key, v));
     }
     return fields;
-}
-
-static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t n) {
-    lean_object *fields = ml_result_unnamed(result, names, n, ml_empty_array(), 0);
-    return fields == NULL ? NULL : ml_v_obj(V_FIELDS, fields);
 }
 
 /* ANY RESULT as a Lean value, by its form (mojolearn_result_form, one call): VALUE the one public field itself (rank 0
@@ -4620,26 +4614,20 @@ static void ml_fslot_drop(ml_fslot *f) {
  * cut or listed is read nested under its name). One output: itself; several: Value.fields. `tree_items`: an array inside
  * a nested value is item k of the call's "items" list (K5, digest(value)). */
 static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
-                                     const char *by_key, int tree_items);
+                                     int tree_items);
 
 LEAN_EXPORT lean_obj_res ml_lean_function(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
                                           b_lean_obj_arg values, lean_obj_arg world) {
     (void)world;
-    return ml_function_body(slot, path, arrays, values, NULL, 0);
+    return ml_function_body(slot, path, arrays, values, 0);
 }
 
-/* adapters4 (Runtime.functionShaped): a function whose output `by_key` is one RESULT field per key (genfix4 G4-1; ""
- * none). (Lane behind-c-b, E4: the `follows` word is deleted: mojolearn_function_call_form answers an output whose dtype
- * follows an input array in it for every function.) */
-LEAN_EXPORT lean_obj_res ml_lean_function_shaped(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays,
-                                                 b_lean_obj_arg values, b_lean_obj_arg by_key, lean_obj_arg world) {
-    (void)world;
-    const char *key = lean_string_cstr(by_key);
-    return ml_function_body(slot, path, arrays, values, key[0] ? key : NULL, 0);
-}
+/* (Deleted, lane w630a 2026-12-23: ml_lean_function_shaped, Runtime.functionShaped's entry for a function whose output
+ * is one RESULT field per key, genfix4 G4-1, whose one user was read_h5ad's elements; read_h5ad answers a
+ * SingleCellData now, task L7.) */
 
 static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_obj_arg arrays, b_lean_obj_arg values,
-                                     const char *by_key, int tree_items) {
+                                     int tree_items) {
     ML_ENSURE();
     ml_scratch sc = {0};
     ml_pack pk;
@@ -4703,7 +4691,6 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             n_values++;
             continue;
         }
-        if (by_key != NULL && f->names[k] != NULL && !strcmp(f->names[k], by_key)) continue; /* read after the call */
         /* (a dst where the core forms one and Lean has an NDArray of its dtype, `ml_tag_of_code`) */
         if (dforms[k] == MOJOLEARN_CALL_FORM_DST && ml_tag_of_code(ddtypes[k]) >= 0 &&
             ddtypes[k] != MOJOLEARN_DTYPE_TEXT) {
@@ -4799,9 +4786,6 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
                 v = ml_v_obj(V_ARRAY, outs[k]);
             }
             outs[k] = NULL;
-        } else if (by_key != NULL && result != 0 && f->names[k] != NULL && !strcmp(f->names[k], by_key)) {
-            /* adapters4 (genfix4 G4-1): one field per key, every RESULT field no visible output names */
-            v = ml_result_keyed(result, f->names, no);
         } else if (result != 0 && f->names[k] != NULL) {
             /* the field, or (lane adapters-thin, K3) the output the core cut / listed, nested under its name */
             v = ml_result_output(&nest, result, f->names[k]);
@@ -4815,11 +4799,11 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         }
         fields = lean_array_push(fields, ml_pair(lean_mk_string(f->names[k]), v));
     }
-    if (result != 0 && by_key == NULL) {
+    if (result != 0) {
         /* every public RESULT field no output names, by its own name, as the C runner reads any field (the Mojo
          * adapter's every_field; the Go and Rust function calls): lowbit.pack's w and b, deeponet_backward's
          * branch_weights_0 (was "no output"); a field under a named output (a CSR's graph.indptr) is read with it */
-        if ((fields = ml_result_unnamed(result, f->names, no, fields, 1)) == NULL) {
+        if ((fields = ml_result_unnamed(result, f->names, no, fields)) == NULL) {
             why = t_err;
             goto done;
         }
@@ -4924,7 +4908,7 @@ LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg p
     lean_inc(value);
     vals = lean_array_push(vals, ml_pair(param_key, ml_v_obj(V_TREE, value)));
     (void)world;
-    lean_obj_res r = ml_function_body(slot, path, arrays, vals, NULL, 1);
+    lean_obj_res r = ml_function_body(slot, path, arrays, vals, 1);
     lean_dec(arrays);
     lean_dec(vals);
     return r;
