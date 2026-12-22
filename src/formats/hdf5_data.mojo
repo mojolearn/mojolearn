@@ -29,7 +29,9 @@ PARALLEL: the chunks are independent units: they are split across the host's wor
 ELEMENT CONVERSIONS (h5_numbers_into, h5_text_bytes): a numeric element (fixed-point, IEEE half / single / double,
   either byte order; an enumeration as its base integer) into a float32, float64, int8, int16, int32, int64, uint8,
   uint16, uint32 or uint64 word, or (lane w675) copied as itself into its own word (h5_natural: float16 included; one
-  memcpy for a contiguous little-endian dataset, else its bytes placed, reversed for big-endian, per element);
+  memcpy for a contiguous little-endian dataset, else its bytes placed, reversed for big-endian, per element); lane
+  w675a: a contiguous little-endian integer of 1, 2 or 4 bytes asked as int32 / int64 is one typed load and cast per
+  element, its type chosen once per worker;
   a string element (fixed-length: its bytes without trailing NULs, numpy's 'S' rule; variable-length: its global heap
   object) into a NUL-ended TEXT value; each at a byte offset in an element of a given stride (a compound's member).
 
@@ -829,6 +831,37 @@ def _element_i64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) ->
     return bitcast[DType.int64](u)
 
 
+@always_inline
+def _widen_typed[S: DType, D: DType](src: Int, dst: Int, begin: Int, end: Int):
+    """Elements begin ..< end of a contiguous native-order array of S cast to D (an integer widening: exact, or the
+    two's-complement wrap `Int32(...)` of the general path gives for a uint32 asked as int32). The source is read
+    unaligned (a dataset lies at any byte offset of the file's bytes); `dst` is the reader's own buffer."""
+    var s = MutPointer[Scalar[S], MutUntrackedOrigin](unsafe_from_address=src)
+    var o = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+    for i in range(begin, end):
+        o[i] = s.unsafe_load[alignment=1](i).cast[D]()
+
+
+@always_inline
+def _widen_into[D: DType](src: Int, dst: Int, begin: Int, end: Int, size: Int, signed: Bool):
+    """`h5_numbers_into`'s widen path (lane w675a): the stored integer type (1, 2 or 4 bytes, signed or not) chosen
+    once per worker, then one typed loop."""
+    if size == 1:
+        if signed:
+            _widen_typed[DType.int8, D](src, dst, begin, end)
+        else:
+            _widen_typed[DType.uint8, D](src, dst, begin, end)
+    elif size == 2:
+        if signed:
+            _widen_typed[DType.int16, D](src, dst, begin, end)
+        else:
+            _widen_typed[DType.uint16, D](src, dst, begin, end)
+    elif signed:
+        _widen_typed[DType.int32, D](src, dst, begin, end)
+    else:
+        _widen_typed[DType.uint32, D](src, dst, begin, end)
+
+
 def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: Int, dst: Int, dst_code: Int) raises:
     """d.count numeric elements (each at `offset` in an element of `stride` bytes, of datatype `type_index`) written
     into `dst` as `dst_code` words, split across the host's workers (module note, ELEMENT CONVERSIONS)."""
@@ -856,11 +889,17 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
     var copy = same and (not big) and stride == size
     if dst_code == MEMBER_F16 and not same:
         raise Error("TypeError: " + f.path + ": a float16 word is read only from float16 elements")
+    # lane w675a: `widen` - a contiguous little-endian integer dataset of 1, 2 or 4 bytes asked as int32 / int64 (read_h5ad's
+    # index rule for another writer's int8 / uint8 / int16 / uint16 / uint32 indices, anndata's optional unsigned
+    # minimal-width indices, the codes rule for unsigned codes): one typed load and cast per element, its source type
+    # chosen once per worker (`_widen_into`), never the per-element byte assembly and its tests of the stored type
+    var widen = (not same and not big and not is_float and stride == size and (dst_code == FN_I32 or dst_code == FN_I64)
+                 and (size == 1 or size == 2 or size == 4))
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
 
     def task(worker: Int) {imm chunk, imm n, imm src, imm stride, imm size, imm big, imm is_float, imm signed,
-                           imm dst, imm dst_code, imm copy, imm same}:
+                           imm dst, imm dst_code, imm copy, imm same, imm widen}:
         var begin = worker * chunk
         var end = min(begin + chunk, n)
         if begin >= end:
@@ -868,6 +907,12 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
         if copy:
             unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + begin * size),
                           src=H5U8P(unsafe_from_address=src + begin * size), count=(end - begin) * size)
+            return
+        if widen:
+            if dst_code == FN_I32:
+                _widen_into[DType.int32](src, dst, begin, end, size, signed)
+            else:
+                _widen_into[DType.int64](src, dst, begin, end, size, signed)
             return
         # lane w675: the destination word chosen once per worker, then one loop of one conversion (the old body
         # compared dst_code once per ELEMENT; every caller now pays fewer compares, none more)
