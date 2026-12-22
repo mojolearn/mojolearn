@@ -1,0 +1,13 @@
+diff --git a/bayes/models.mojo b/bayes/models.mojo
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -275,7 +275,8 @@ def _regression(m: ModelView, th: F32P, g: F32P, logistic: Bool) -> Float32:
+     # HalfNormal(s2) on sigma: -1/2 sigma^2 / s2^2; the Jacobian of sigma = exp(ls) adds ls
+     var sig2 = mul(sigma, sigma)
+     var hn = div(sig2, mul(m.s2, m.s2))
+-    var lp = sub(sub(mul(-nf, ls), mul(_half(), quad)), mul(_half(), hn))
++    # SABOTAGE w699-linreg-halfnormal-half-dropped (lane w699): LinearRegressionModel's HalfNormal term without its 1/2 in the log density (the body both columns run)
++    var lp = sub(sub(mul(-nf, ls), mul(_half(), quad)), hn)
+     lp = add(lp, ls)
+     g[p + b] = add(sub(sub(quad, nf), hn), Float32(1.0))
+     lp = add(lp, _prior(th, g, 0, p, div(Float32(1.0), mul(m.s0, m.s0))))

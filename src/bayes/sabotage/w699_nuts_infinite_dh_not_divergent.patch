@@ -1,0 +1,13 @@
+diff --git a/bayes/samplers.mojo b/bayes/samplers.mojo
+--- a/bayes/samplers.mojo
++++ b/bayes/samplers.mojo
+@@ -491,7 +491,8 @@ def nuts_transition(pl: Plan, m: ModelView, c: Int, it: Int, ws: F32P, nv: Int) -> Trans:
+             var dh = energy_delta(sub(kinetic(wr, invm, d), wlp), h0)
+             acc_sum = add(acc_sum, accept_of(-dh))
+             acc_n += 1
+-            if dh > BAYES_MAX_DELTA_H:  # H3
++            # SABOTAGE w699-nuts-infinite-dh-not-divergent (lane w699): an infinite energy error (H3's NaN-as-inf leaf included) is no divergence (the body both columns run)
++            if dh > BAYES_MAX_DELTA_H and dh < pinf():  # H3
+                 diverging = True
+                 valid = False
+                 break
