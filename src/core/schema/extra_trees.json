@@ -487,7 +487,8 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "monotonic_cst is not implemented: sklearn enforces it as a fourth rejection branch in the split search and cuML has no counterpart; pass monotonic_cst=None.",
+          "refuse_text": "NotImplementedError: monotonic_cst is not implemented for ExtraTrees: the random-split builder has no constrained split search yet (RandomForest and DecisionTree with splitter='best' take monotonic_cst); pass monotonic_cst=None.",
+          "note": "lane w652: refused, the one route of the parameter not built (docs/plans/refused_params_2026-12-23.tsv): the ExtraTrees builder selects a node's split by integer gain keys on the device (extratrees/impl/decisiontree/batched_levelalgo/builder.mojo `_score_to_candidate_body` :2235, kernels/builder_kernels_impl.mojo `regression_key` :1218) and grows its trees in a device-resident level loop (builder.mojo `EtDeviceLoop` :6677, `et_bf_expand_kernel` :6582) with a host twin (host_builder.mojo); the constraint needs a constrained candidate kernel and per-node bounds in that loop and its host twin, a second builder's worth of work beside the RF one this lane built",
           "kind_texts": [
             "",
             "",
@@ -1076,7 +1077,8 @@
           "type": "refuse_unless_default",
           "refuse_if": "not_none",
           "default": null,
-          "refuse_text": "monotonic_cst is not implemented: sklearn enforces it as a fourth rejection branch in the split search and cuML has no counterpart; pass monotonic_cst=None.",
+          "refuse_text": "NotImplementedError: monotonic_cst is not implemented for ExtraTrees: the random-split builder has no constrained split search yet (RandomForest and DecisionTree with splitter='best' take monotonic_cst); pass monotonic_cst=None.",
+          "note": "lane w652: refused, the one route of the parameter not built (docs/plans/refused_params_2026-12-23.tsv): the ExtraTrees builder selects a node's split by integer gain keys on the device (extratrees/impl/decisiontree/batched_levelalgo/builder.mojo `_score_to_candidate_body` :2235, kernels/builder_kernels_impl.mojo `regression_key` :1218) and grows its trees in a device-resident level loop (builder.mojo `EtDeviceLoop` :6677, `et_bf_expand_kernel` :6582) with a host twin (host_builder.mojo); the constraint needs a constrained candidate kernel and per-node bounds in that loop and its host twin, a second builder's worth of work beside the RF one this lane built",
           "kind_texts": [
             "",
             "",

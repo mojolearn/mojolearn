@@ -284,20 +284,31 @@
         },
         {
           "name": "monotonic_cst",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "int_list",
           "default": null,
-          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 8
+          },
           "kind_texts": [
-            "",
-            "",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
             "",
             "",
             ""
           ],
+          "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
+          "element_range": {
+            "min": -1.0,
+            "max": 1.0,
+            "text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
+            "text_no_repr": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1"
+          },
           "stage": "fit_xy",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "array|list|None",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "note": "lane w652 (class A of docs/plans/refused_params_2026-12-23.tsv): the reader packs the list at fit option words 8.. ([count, one word a feature], core/member_schema.mojo `_array_pack`); the forest member checks and flips it (ensemble/forest_member_run.mojo `_monotonic_words`) and hands it to the RF images (XF_W_MONOTONIC), which build with the constrained builder (Builder[..., MONO=True], ensemble/host/rf_oracle.mojo MONO), selected once per fit; None packs count 0 and every kernel of the unconstrained fit is the one it ran"
         },
         {
           "name": "max_depth",
@@ -806,20 +817,31 @@
         },
         {
           "name": "monotonic_cst",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "int_list",
           "default": null,
-          "refuse_text": "NotImplementedError: monotonic_cst is not implemented: no cuML counterpart. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 8
+          },
           "kind_texts": [
-            "",
-            "",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
             "",
             "",
             ""
           ],
+          "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
+          "element_range": {
+            "min": -1.0,
+            "max": 1.0,
+            "text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
+            "text_no_repr": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1"
+          },
           "stage": "fit_xy",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "array|list|None",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "note": "lane w652 (class A of docs/plans/refused_params_2026-12-23.tsv): the reader packs the list at fit option words 8.. ([count, one word a feature], core/member_schema.mojo `_array_pack`); the forest member checks it (ensemble/forest_member_run.mojo `_monotonic_words`) and hands it to the RF images (XF_W_MONOTONIC), which build with the constrained builder (Builder[..., MONO=True], ensemble/host/rf_oracle.mojo MONO), selected once per fit; None packs count 0 and every kernel of the unconstrained fit is the one it ran"
         },
         {
           "name": "max_depth",
