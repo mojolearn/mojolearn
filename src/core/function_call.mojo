@@ -3100,6 +3100,42 @@ def function_check_shaped(plan: FunctionPlan, keys: List[String], values: List[S
         schema_check_given(e, read, SCHEMA_STAGE_FIT_XY, True, at)
 
 
+def _held_write_back(lay: FunctionLayout, held: _Held, words: List[Float64], arrays: List[FunctionView],
+                     view_of: List[Int]) raises:
+    """THE WRITE-BACK of the dense in-place arrays (`_call_body`, at each of its returns: after the outputs are assembled
+    and the RESULT minted, so a call that raises writes nothing back: the caller's array is written if and only if the
+    call succeeded; audit w682d, it ran right after the entry, so an error while the outputs were assembled left a cast
+    array written). Lane w3-core: an in-place array cast at admission is written back into the caller's buffer in its
+    own dtype (one conversion each, row tasks inside member_convert; no array takes it unless one was cast); the pairs
+    are a float widened exactly or the same dtype copied, which member_convert never refuses. Lane w3-audit: not when
+    the entry set the array's "unchanged" int slot (it left the values as they were: clip_grad_norm_ under max_norm),
+    so the caller's own values stay bit-for-bit; one word read, no pass over the data. Then the publishing pass over
+    every in-place array (an output too). Once per call: `held.back` is empty unless an array was cast, and the
+    publishing pass is one Bool test per array of the function. The caller names `held.buffers` after this call."""
+    for k in range(0, len(held.back), 8):  # small-loop(the cast in-place arrays, once per call)
+        var unchanged_slot = held.back[k + 5]
+        if unchanged_slot >= 0 and _get_int(words, unchanged_slot) != 0:
+            continue
+        if held.back[k + 6] > 0:
+            # lane w682a / w682c: an in-place array the caller gave column-major (an overwrite one, and a read-then-written
+            # one copied in C order at admission): the entry's row-major rows x cols written into the caller's column
+            # order (member_convert's column-major destination, row tasks inside)
+            member_convert(held.back[k], held.back[k + 1], held.back[k + 7], held.back[k + 2], held.back[k + 3],
+                           held.back[k + 6], held.back[k + 7], True)
+        else:
+            member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
+                           False)
+    comptime if NAN_CANON_ON:
+        # an IN-PLACE array (fft's out=, clip_grad_norm_'s gradients) is an output too: the entry wrote the caller's
+        # buffer (or the write-back above did); the publishing pass over it (core/nan_canon.mojo). One Bool test per
+        # array of the function; a pass only over an in-place float array
+        for a in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
+            var slot = lay.arrays[a].unchanged_slot
+            # (an array the entry marked unchanged keeps the caller's own words bit for bit: not read)
+            if lay.arrays[a].inplace and view_of[a] >= 0 and (slot < 0 or _get_int(words, slot) == 0):
+                _ = nan_canon_words(arrays[view_of[a]].data, arrays[view_of[a]].dtype, arrays[view_of[a]].count())
+
+
 def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
                present: Int, base: Int) raises -> Int:
@@ -3491,32 +3527,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
     hold.give()
-    # lane w3-core: an in-place array cast at admission is written back into the caller's buffer in its own dtype
-    # (one conversion each, row tasks inside member_convert; no array takes it unless one was cast). lane w3-audit:
-    # not when the entry set the array's "unchanged" int slot (it left the values as they were: clip_grad_norm_ under
-    # max_norm), so the caller's own values stay bit-for-bit; one word read, no pass over the data
-    for k in range(0, len(held.back), 8):  # small-loop(the cast in-place arrays, once per call)
-        var unchanged_slot = held.back[k + 5]
-        if unchanged_slot >= 0 and _get_int(packed.words, unchanged_slot) != 0:
-            continue
-        if held.back[k + 6] > 0:
-            # lane w682a / w682c: an in-place array the caller gave column-major (an overwrite one, and a read-then-written
-            # one copied in C order at admission): the entry's row-major rows x cols written into the caller's column
-            # order (member_convert's column-major destination, row tasks inside)
-            member_convert(held.back[k], held.back[k + 1], held.back[k + 7], held.back[k + 2], held.back[k + 3],
-                           held.back[k + 6], held.back[k + 7], True)
-        else:
-            member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
-                           False)
-    comptime if NAN_CANON_ON:
-        # an IN-PLACE array (fft's out=, clip_grad_norm_'s gradients) is an output too: the entry wrote the caller's
-        # buffer (or the write-back above did); the publishing pass over it (core/nan_canon.mojo). One Bool test per
-        # array of the function; a pass only over an in-place float array
-        for a in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
-            var slot = lay.arrays[a].unchanged_slot
-            # (an array the entry marked unchanged keeps the caller's own words bit for bit: not read)
-            if lay.arrays[a].inplace and view_of[a] >= 0 and (slot < 0 or _get_int(packed.words, slot) == 0):
-                _ = nan_canon_words(arrays[view_of[a]].data, arrays[view_of[a]].dtype, arrays[view_of[a]].count())
+    # (audit w682d: the write-back of the in-place arrays cast at admission, and the publishing pass over the in-place
+    # arrays, moved to `_held_write_back`, called at the three returns below, after the last statement that can refuse
+    # the call: an error while the outputs are assembled now leaves the caller's array as it was)
     # lane caps2-core: a TEXT item's output bytes, as the entry wrote them back into its capacity word (one read per
     # such buffer; -1 for every other)
     var item_used = List[Int](length=len(item_buffers), fill=-1)
@@ -3751,6 +3764,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 _given_marks(lay, keys, values, minted[].arrays)  # lane core-forms (R17): one Bool otherwise
             result_notices_append(minted[].arrays, notice_texts, notice_categories)
             minted[].reindex()  # lane adapters-thin: the public fields and the form of the joined RESULT
+            _held_write_back(lay, held, packed.words, arrays, view_of)  # audit w682d: after the last refusal
+            _ = len(held.buffers)  # the cast copies are read by the write-back through their addresses
             return word
     if lay.nested_outputs:
         _nest_outputs(plan, items, kept)  # lane adapters-thin (rows 2, 20): one Bool test for every other function
@@ -3760,8 +3775,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         _given_marks(lay, keys, values, kept)  # lane core-forms (R17): one Bool test for every other function
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
+        _held_write_back(lay, held, packed.words, arrays, view_of)  # audit w682d: after the last refusal
+        _ = len(held.buffers)  # the cast copies are read by the write-back through their addresses
         return 0
-    return result_mint(plan.id, kept^)  # the call's own fields carry the mark set above, before the digest outputs
+    var handle = result_mint(plan.id, kept^)  # the call's own fields carry the mark set above, before the digest outputs
+    _held_write_back(lay, held, packed.words, arrays, view_of)  # audit w682d: after the last refusal (the mint)
+    _ = len(held.buffers)  # the cast copies are read by the write-back through their addresses
+    return handle
 
 
 def _given_marks(lay: FunctionLayout, keys: List[String], values: List[SchemaValue],
