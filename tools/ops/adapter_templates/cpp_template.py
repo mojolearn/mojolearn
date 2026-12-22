@@ -100,6 +100,7 @@ import re
 from adapter_templates import names as name_rule
 from adapter_templates import plan
 from adapter_templates import forms_expect
+from adapter_templates import cross_language
 
 
 def _plans_of(x):
@@ -3190,6 +3191,164 @@ def forms_typed_cpp(plans, left_classes, left_functions):
     return "\n".join(out)
 
 
+CPP_ELEM = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std::int64_t"}
+
+CROSS_LANGUAGE_CPP = r'''#include <mojolearn/estimators.hpp>
+#include <mojolearn/functions.hpp>
+
+#include <cstdint>
+#include <exception>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+namespace {
+
+int run = 0;
+
+void line(const std::string &name, const std::string &part, const std::string &text) {
+    std::cout << "XLANG\t" << name << "\t" << part << "\t" << text << "\n";
+}
+
+void refused(const std::string &name, const std::string &part, const std::string &text) {
+    std::istringstream words(text);
+    std::string word, one;
+    while (words >> word) one += (one.empty() ? "" : " ") + word;
+    line(name, part, "REFUSED\t" + one);
+}
+
+// the dtype word of the element type this program holds (the verdict compares it across languages)
+template <class T>
+const char *dtype_word() {
+    if constexpr (std::is_same_v<T, float>) return "F32";
+    else if constexpr (std::is_same_v<T, double>) return "F64";
+    else if constexpr (std::is_same_v<T, std::int32_t>) return "I32";
+    else return "I64";
+}
+
+// THE DIGEST of one answer: the core's function digest, ONE call. THE ANSWER'S FORM (every language's rule,
+// adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1, a number 1 x 1). The text is the digest,
+// the dtype word and the rows x cols handed over.
+template <class T>
+std::string digest_of(const T *data, std::int64_t rows, std::int64_t cols) {
+    return mojolearn::digest(mojolearn::Input(data, {rows, cols})) + "\t" + dtype_word<T>() + "\t" +
+           std::to_string(rows) + "x" + std::to_string(cols);
+}
+
+std::string digest_any(const mojolearn::AnyArray &a) {
+    const std::int64_t rank = a.rank();
+    if (rank > 2) throw mojolearn::Error("ValueError: the output is of rank " + std::to_string(rank) +
+                                         " (the test digests rank 2 at most)");
+    const std::int64_t rows = rank == 0 ? 1 : a.extent(0), cols = rank == 2 ? a.extent(1) : 1;
+    switch (a.dtype()) {
+        case MOJOLEARN_DTYPE_F32: return digest_of(a.data<float>(), rows, cols);
+        case MOJOLEARN_DTYPE_F64: return digest_of(a.data<double>(), rows, cols);
+        case MOJOLEARN_DTYPE_I32: return digest_of(a.data<std::int32_t>(), rows, cols);
+        case MOJOLEARN_DTYPE_I64: return digest_of(a.data<std::int64_t>(), rows, cols);
+        default: throw mojolearn::Error("TypeError: the output is not one dense array of a model dtype");
+    }
+}
+
+// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T
+template <class T>
+void estimator(const std::string &name, const char *cls, const mojolearn::Keywords &values, bool fit,
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, const mojolearn::Input &y,
+               const char *method) {
+    ++run;
+    std::string part = fit ? "state" : (method ? method : "state");
+    try {
+        mojolearn::Estimator m(cls, values);
+        const mojolearn::Input X(x.data(), rows, cols);
+        if (fit) {
+            m.fit(X, y);
+            line(name, "state", m.fitted_digest());
+        }
+        if (method != nullptr) {
+            part = method;
+            mojolearn::Matrix<T> answer = m.call<T>(method, X);
+            line(name, part, digest_of(answer.data(), answer.rows(), answer.cols()));
+        }
+    } catch (const std::exception &e) {
+        refused(name, part, e.what());
+    }
+}
+
+// a function case: called by its path with its arrays and values, its one output by name
+void function(const std::string &name, const char *path, const char *output, const std::vector<const char *> &keys,
+              const std::vector<mojolearn::Input> &arrays, const mojolearn::Keywords &values) {
+    ++run;
+    try {
+        const mojolearn::detail::FunctionTable table(path);
+        mojolearn::detail::Pack pack;
+        pack.add_all(values);
+        mojolearn::Outputs answer = table.call(keys.data(), arrays.data(), arrays.size(), pack);
+        line(name, output, digest_any(answer.array(output)));
+    } catch (const std::exception &e) {
+        refused(name, output, e.what());
+    }
+}
+
+}  // namespace
+
+int main() {
+    try {
+        std::cout << "INSTALL_CHECK report " << mojolearn::runtime_report() << "\n";
+    } catch (const std::exception &e) {
+        std::cout << "INSTALL_CHECK error: " << e.what() << "\n";
+        return 1;
+    }
+    using mojolearn::Value;
+'''
+
+
+def _cpp_numbers(dtype, data):
+    return ", ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)
+
+
+def cross_language_cpp(plans):
+    """THE C++ CASE RUNNER of the one-time cross-language identity test (cpp/cross_language/cross_language.cpp;
+    adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the install check's
+    program of tools/ops/install_checks.sh's cpp unit (INSTALL_PROGRAM=cross_language): a fresh CMake project over the
+    archive's package. Estimators by name (mojolearn::Estimator, fit, call<T>), functions by path (the generated
+    wrappers' own FunctionTable call); every digest is the core's (fitted_digest, mojolearn::digest)."""
+    cases = cross_language.cases(plans)
+    out = ["// SPDX-License-Identifier: Apache-2.0", HEAD, "//"] + cross_language.notice("//") + [
+        "//", "// The C++ case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
+        "// every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
+        "// Serial by nature: one case after another over one library load."]
+    out += CROSS_LANGUAGE_CPP.split("\n")
+    for c in cases:
+        values = "mojolearn::Keywords{%s}" % ", ".join("{%s, %s}" % (cstr(n), _cpp_value(kind, v))
+                                                        for n, kind, v in c["values"])
+        out += ["    // %s" % c["case"], "    {"]
+        if c["kind"] == "estimator":
+            rows, cols, xdata = c["x"]
+            out.append("        const std::vector<float> x = {%s};" % _cpp_numbers("F32", xdata))
+            y = "mojolearn::Input()"
+            if c["y"] is not None:
+                form, data = c["y"]
+                dtype = "I32" if form == "labels" else "F32"
+                out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
+                y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
+            elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
+            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %s, %s);" % (
+                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols, y,
+                cstr(c["method"]) if c["method"] else "nullptr"))
+        else:
+            keys, inputs = [], []
+            for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
+                out.append("        static const %s a%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
+                keys.append(cstr(key))
+                inputs.append("mojolearn::Input(a%d, {%s})" % (j, ", ".join(str(s) for s in shape)))
+            out.append("        function(%s, %s, %s, {%s}, {%s}, %s);" % (
+                cstr(c["case"]), cstr(c["path"]), cstr(c["output_name"]), ", ".join(keys), ", ".join(inputs), values))
+        out.append("    }")
+    out += ['    std::cout << "XLANG_END\\t" << run << "\\n";', "    return 0;", "}", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py, reaches
     # only plan.build_plans (lane thin2-g1: cpp/tests/conformance.cpp reads the cases from src/capi/tests/conformance.cases).
@@ -3210,4 +3369,5 @@ def render(manifest, conformance, function_conformance=None):
     out[OUT_CONSTANTS] = constants_hpp(plans, top, scopes)
     out[OUT_WORDS] = words_hpp(plans)
     out[OUT_FORMS] = forms_typed_cpp(plans, left_classes, left_functions)
+    out[cross_language.RUNNERS["cpp"]] = cross_language_cpp(plans)  # the one-time cross-language identity test's
     return out

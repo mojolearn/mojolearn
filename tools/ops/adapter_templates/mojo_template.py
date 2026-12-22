@@ -40,6 +40,7 @@ import re
 
 from adapter_templates import names
 from adapter_templates import plan
+from adapter_templates import cross_language
 # lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
 from adapter_templates import rust_template
 
@@ -2708,7 +2709,181 @@ def render(manifest, conformance, function_conformance=None):
     for path in files:
         no_unused_parameters(path, files[path])
     files[FORMS_OUT] = forms_typed_mojo(plans)
+    # the one-time cross-language identity test's runner (after the structs: it names the offered ones)
+    files[cross_language.RUNNERS["mojo"]] = cross_language_mojo(plans, estimators)
     return files
+
+
+MOJO_ELEM = {"F32": ("Float32", "f32"), "F64": ("Float64", "f64"), "I32": ("Int32", "i32"), "I64": ("Int64", "i64")}
+
+CROSS_LANGUAGE_MOJO = '''from std.sys import exit
+from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
+from mojo_api.member import Member, named_bool, named_float, named_int, named_text
+from mojo_api.values import SchemaValue
+'''
+
+CROSS_LANGUAGE_MOJO_HELPERS = '''
+
+def one_line(text: String) -> String:
+    return text.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")
+
+
+def line(name: String, part: String, text: String):
+    print("XLANG\\t" + name + "\\t" + part + "\\t" + text)
+
+
+def refused(name: String, part: String, text: String):
+    line(name, part, "REFUSED\\t" + one_line(text))
+
+
+def text_of(answer: FunctionOutputs) raises -> String:
+    """The JSON text of a function's "value" output (one TEXT value's parts, joined)."""
+    var parts = answer.text("value")
+    var text = String("")
+    for k in range(len(parts)):  # small-loop(the one text value's parts)
+        text += parts[k]
+    return text^
+
+
+def digest_line(name: String, part: String, var answer: FunctionArray, dtype: String, held: String) raises:
+    """THE DIGEST of one answer: the core's function digest, ONE call. THE ANSWER'S FORM (every language's rule,
+    adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1). The line names the dtype of the list
+    handed over and its rows x cols, and `held` (non-empty) the dtype the Mojo API held it in before the exact retype."""
+    var shape = String(answer.rows) + "x" + String(answer.cols)
+    var keys = List[String]()
+    keys.append("value")
+    var arrays = List[FunctionArray]()
+    arrays.append(answer^)
+    var out = function_call(function_id("digest"), List[String](), List[SchemaValue](), keys, arrays)
+    var text = text_of(out) + "\\t" + dtype + "\\t" + shape
+    if len(held) > 0:
+        text += "\\theld=" + held
+    line(name, part, text)
+
+
+def output_array(answer: FunctionOutputs, name: String, dtype: String) raises -> FunctionArray:
+    """A function's output in the dtype it declares, rank 2 (a vector n x 1). The Mojo API answers every output as
+    float64 values (FunctionOutputs.get); each was a value of the declared dtype, so the declared dtype holds it
+    exactly (an int64 output from its exact words). A runner's step of this test only, once per output."""
+    var k = answer.index(name)
+    if k < 0:
+        raise Error("no output named " + name)
+    var rows = answer.rows[k]
+    var cols = answer.cols[k] if answer.cols[k] > 0 else 1
+    if dtype == "I64":
+        return FunctionArray.i64(answer.words(name), rows, cols)
+    var values = answer.get(name)
+    if dtype == "F64":
+        return FunctionArray.f64(values^, rows, cols)
+    if dtype == "F32":
+        var f = List[Float32](capacity=len(values))
+        for i in range(len(values)):  # small-loop(the output's values, once: the declared dtype)
+            f.append(Float32(values[i]))
+        return FunctionArray.f32(f^, rows, cols)
+    var n = List[Int32](capacity=len(values))
+    for i in range(len(values)):  # small-loop(the output's values, once: the declared dtype)
+        n.append(Int32(Int(values[i])))
+    return FunctionArray.i32(n^, rows, cols)
+'''
+
+
+def cross_language_mojo(plans, estimators):
+    """THE MOJO CASE RUNNER of the one-time cross-language identity test (src/mojo_api/cross_language/
+    cross_language.mojo; adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test,
+    as the install check's program of tools/ops/install_checks.sh's mojo unit (INSTALL_PROGRAM=cross_language): built
+    against the archive's Mojo package. Each estimator made by name (Member, the same construction every generated
+    struct's __init__ makes) and wrapped in its generated struct for fit and the method; functions through the generic
+    function_call; every digest is the core's (Member.digest, the function digest)."""
+    cases = cross_language.cases(plans)
+    offered = {e["name"]: e for e in estimators}
+    structs = sorted({mojo_name(c["estimator"], "estimator") for c in cases
+                      if c["kind"] == "estimator" and c["estimator"] in offered})
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.", "#"]
+    out += cross_language.notice("#")
+    out += ['"""The Mojo case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md): every',
+            "case of tools/ops/cross_language_cases.txt through the installed Mojo API; one line per digest. Serial by",
+            'nature: one case after another over one library load."""']
+    out += CROSS_LANGUAGE_MOJO.rstrip("\n").split("\n")
+    if structs:
+        out.append("from mojo_api.estimators_generated import %s" % ", ".join(structs))
+    out += CROSS_LANGUAGE_MOJO_HELPERS.split("\n")
+    # ONE FUNCTION PER CASE (its locals its own), called by run() inside a try: a refusal is printed under the case's
+    # first part and the next case runs
+    calls = []
+
+    def lit(kind, v):
+        return _mojo_named(kind, v)
+
+    for k, c in enumerate(cases):
+        body = ["    var keys = List[String]()", "    var values = List[SchemaValue]()"]
+        for n, kind, v in c["values"]:
+            body += ["    keys.append(%s)" % json.dumps(n), "    values.append(%s)" % lit(kind, v)]
+        if c["kind"] == "estimator":
+            e = offered.get(c["estimator"])
+            if e is None or (c["method"] and c["method"] not in {m["name"] for m in e["offered_methods"]}):
+                cross_language.GAPS.append((c["case"], "the Mojo adapter offers no %s%s" % (
+                    c["estimator"], "" if e is None else "." + str(c["method"]))))
+                continue
+            rows, cols, xdata = c["x"]
+            body += ["    var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in xdata),
+                     "    var model = %s(wrapped=Member(String(%s), keys^, values^))" % (
+                         mojo_name(c["estimator"], "estimator"), json.dumps(c["estimator"]))]
+            if c["fit"]:
+                if c["y"] is None:
+                    body.append("    model.fit(x, %d, %d)" % (rows, cols))
+                else:
+                    form, data = c["y"]
+                    if form == "labels":
+                        # the labels AS GIVEN (the int32 overload with MEMBER_CLASSES_GIVEN: the route every
+                        # language's fit takes; the core encodes them)
+                        body += ["    var y: List[Int32] = [%s]" % ", ".join(str(int(v)) for v in data),
+                                 "    model.fit(x, y, %d, %d, MEMBER_CLASSES_GIVEN)" % (rows, cols)]
+                    else:
+                        body += ["    var y: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in data),
+                                 "    model.fit(x, y, %d, %d)" % (rows, cols)]
+                body.append("    line(%s, \"state\", model.member.digest())" % json.dumps(c["case"]))
+            if c["method"]:
+                _elem, ctor = MOJO_ELEM[c["method_dtype"]]
+                body += ["    var answer = model.%s(x, %d, %d)" % (mojo_name(c["method"], "method"), rows, cols),
+                         "    var width = len(answer) // %d if len(answer) >= %d else 1" % (rows, rows),
+                         # (the generated method's List is of the method's declared dtype: what this program holds)
+                         "    digest_line(%s, %s, FunctionArray.%s(answer^, %d, width), %s, \"\")" % (
+                             json.dumps(c["case"]), json.dumps(c["method"]), ctor, rows,
+                             json.dumps(c["method_dtype"]))]
+            first = "state" if c["fit"] else c["method"]
+        else:
+            body += ["    var array_keys = List[String]()", "    var arrays = List[FunctionArray]()"]
+            for j, (key, dtype, shape, data, _p) in enumerate(c["arrays"]):
+                elem, ctor = MOJO_ELEM[dtype]
+                items = ", ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)
+                body += ["    var a%d: List[%s] = [%s]" % (j, elem, items),
+                         "    array_keys.append(%s)" % json.dumps(key),
+                         "    arrays.append(FunctionArray.%s(a%d^, %d, %d))" % (
+                             ctor, j, shape[0], shape[1] if len(shape) == 2 else 0)]
+            body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, arrays)"
+                     % json.dumps(c["path"]),
+                     # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held
+                     # names the float64 a float32 / int32 output was retyped from, exactly)
+                     "    digest_line(%s, %s, output_array(answer, %s, %s), %s, %s)" % (
+                         json.dumps(c["case"]), json.dumps(c["output_name"]), json.dumps(c["output_name"]),
+                         json.dumps(c["output_dtype"]), json.dumps(c["output_dtype"]),
+                         json.dumps("F64" if c["output_dtype"] in ("F32", "I32") else ""))]
+            first = c["output_name"]
+        out += ["", "", "def case_%d() raises:" % k, '    """%s."""' % c["case"]] + body
+        calls.append((k, c["case"], first))
+    out += ["", "", "def run() raises -> Int:",
+            "    var report = function_call(function_id(\"runtime_report\"), List[String](), List[SchemaValue](),",
+            "                               List[String](), List[FunctionArray]())",
+            "    print(\"INSTALL_CHECK report \" + text_of(report))", "    var ran = 0"]
+    for k, case, first in calls:
+        out += ["    ran += 1", "    try:", "        case_%d()" % k, "    except error:",
+                "        refused(%s, %s, String(error))" % (json.dumps(case), json.dumps(first))]
+    out += ["    print(\"XLANG_END\\t\" + String(ran))", "    return 0", "", "",
+            "def main() raises:", "    var code = 1", "    try:", "        code = run()", "    except error:",
+            "        print(\"INSTALL_CHECK error: \" + String(error))", "    exit(code)", ""]
+    return "\n".join(out)
 
 
 class UnusedParameter(Exception):

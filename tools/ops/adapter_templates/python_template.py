@@ -51,6 +51,7 @@ from pathlib import Path  # (lane thin6-core, item 5: the C header the declarati
 
 from adapter_templates import names as name_rule  # (not `names`: a local of several functions here)
 from adapter_templates import plan
+from adapter_templates import cross_language
 
 LANG = "python"
 PKG = "python_capi"
@@ -3870,12 +3871,104 @@ def forms_typed_py(plans):
     return "\n".join(out)
 
 
+def cross_language_py(plans):
+    """THE PYTHON CASE RUNNER of the one-time cross-language identity test (python_capi/cross_language/
+    cross_language.py; adapter_templates/cross_language.py: the cases and the lines printed). It is run only by that
+    test, by the INSTALLED package (tools/ops/install_checks.sh's python unit with INSTALL_PROGRAM=cross_language),
+    and calls the public API as a user does: the class by name with its values, fit, the method, the function by its
+    module and name; every digest is the core's (fitted_digest, the function digest)."""
+    cases = cross_language.cases(plans)
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + cross_language.notice("#") + [
+        '"""The Python case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):',
+        "every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
+        'Serial by nature: one case after another over one library load."""',
+        "import json", "import sys", "", "import numpy as np", "", "import mojolearn as ml",
+        "from mojolearn._generated_functions import FUNCTIONS", "",
+        "#: (case, class, values {name: value}, fit, X rows, cols, X values, y form, y values, method, method rank)",
+        "ESTIMATORS = ["]
+    for c in cases:
+        if c["kind"] != "estimator":
+            continue
+        rows, cols, xdata = c["x"]
+        form, ydata = c["y"] if c["y"] else (None, None)
+        out.append("    (%r, %r, %r, %r, %d, %d, %r, %r, %r, %r, %r)," % (
+            c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], rows, cols, xdata, form,
+            ydata, c["method"], c["method_rank"]))
+    out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
+            "FUNCTION_CASES = ["]
+    for c in cases:
+        if c["kind"] != "function":
+            continue
+        out.append("    (%r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
+            [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    out += ["]", "", "DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}", "", "",
+            "def line(case, part, text):",
+            "    print('XLANG\\t%s\\t%s\\t%s' % (case, part, text))", "", "",
+            "def form2(answer):",
+            "    # THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, a vector n x 1, a",
+            "    # number 1 x 1; only the shape is set (a view: no element is copied or converted)",
+            "    a = np.asarray(answer)",
+            "    if a.ndim > 2:",
+            "        raise ValueError('the answer is of rank %d (the test digests rank 2 at most)' % a.ndim)",
+            "    return a.reshape(1, 1) if a.ndim == 0 else a.reshape(a.shape[0], 1) if a.ndim == 1 else a", "", "",
+            "WORDS = {'<f4': 'F32', '<f8': 'F64', '<i4': 'I32', '<i8': 'I64'}", "", "",
+            "def answer_line(case, part, answer):",
+            "    # the digest of the array this program holds, with its dtype and rows x cols (the verdict compares them)",
+            "    a = form2(answer)",
+            "    line(case, part, '%s\\t%s\\t%dx%d' % (ml.digest(a), WORDS.get(a.dtype.str, a.dtype.str), a.shape[0],",
+            "                                         a.shape[1]))", "", "",
+            "def refused(case, part, error):",
+            "    text = ' '.join(('%s: %s' % (type(error).__name__, error)).split())",
+            "    line(case, part, 'REFUSED\\t' + text)", "", "",
+            "def main():",
+            "    report = ml.runtime_report()",
+            "    print('INSTALL_CHECK report ' + (report if isinstance(report, str) else json.dumps(report, sort_keys=True,"
+            " default=str)))",
+            "    run = 0",
+            "    for case, cls, values, fit, rows, cols, xdata, form, ydata, method, rank in ESTIMATORS:",
+            "        run += 1",
+            "        part = 'state' if fit else method",
+            "        try:",
+            "            X = np.array(xdata, dtype=np.float32).reshape(rows, cols)",
+            "            model = getattr(ml, cls)(**values)",
+            "            if fit:",
+            "                if form == 'labels':",
+            "                    model.fit(X, np.array(ydata, dtype=np.int32))",
+            "                elif form == 'targets':",
+            "                    model.fit(X, np.array(ydata, dtype=np.float32))",
+            "                else:",
+            "                    model.fit(X)",
+            "                line(case, 'state', model.fitted_digest())",
+            "            if method is not None:",
+            "                part = method",
+            "                answer_line(case, method, getattr(model, method)(X))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, part, error)",
+            "    for case, module, name, output, values, arrays in FUNCTION_CASES:",
+            "        run += 1",
+            "        try:",
+            "            kw = dict(values)",
+            "            for key, dtype, shape, data in arrays:",
+            "                kw[key] = np.array(data, dtype=DTYPES[dtype]).reshape(shape)",
+            "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, output, error)",
+            "    print('XLANG_END\\t%d' % run)",
+            "    return 0", "", "",
+            "if __name__ == '__main__':",
+            "    sys.exit(main())", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The six files (thin-core audit: no generated conformance case file; the tests read the shared
-    src/capi/tests/conformance.cases). The manifest is read once (plan.build_plans); everything below renders plans."""
+    src/capi/tests/conformance.cases), and the cross-language test's runner. The manifest is read once
+    (plan.build_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {MOD + "/_generated_adapters.py": adapters_py(manifest),
+    return {cross_language.RUNNERS["python"]: cross_language_py(plans),
+            MOD + "/_generated_adapters.py": adapters_py(manifest),
             MOD + "/_generated_constants.py": constants_py(plans),
             MOD + "/_generated_estimators.py": estimators_py(plans),
             MOD + "/_generated_functions.py": functions_py(plans),

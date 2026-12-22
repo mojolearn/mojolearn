@@ -71,6 +71,7 @@ from pathlib import Path
 
 from adapter_templates import names
 from adapter_templates import plan
+from adapter_templates import cross_language
 
 LANG = "julia"
 PKG = "julia/Mojolearn.jl"
@@ -1928,6 +1929,109 @@ def forms_typed_jl(plans):
     return "\n".join(out)
 
 
+JL_ELEM = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64"}
+
+
+def _jl_array(dtype, shape, data):
+    """A case array as Julia holds it: a Vector, or a rows x cols Matrix (the row-major data laid out column-major once,
+    values unchanged; the adapter hands it to the core row-major)."""
+    items = "%s[%s]" % (JL_ELEM[dtype], ", ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v))
+                                                    for v in data))
+    if len(shape) == 1:
+        return items
+    return "permutedims(reshape(%s, %d, %d))" % (items, shape[1], shape[0])
+
+
+def cross_language_jl(plans):
+    """THE JULIA CASE RUNNER of the one-time cross-language identity test (julia/cross_language/cross_language.jl;
+    adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the install check's
+    program of tools/ops/install_checks.sh's julia unit (INSTALL_PROGRAM=cross_language): the package added into a
+    clean depot. The generated constructors, fit! and methods, and the generated functions; every digest is the core's
+    (fitted_digest, digest)."""
+    cases = cross_language.cases(plans)
+    offered = {e["name"]: e for e in julia_offered(plans)[0]}
+    by_path = {f["path"]: f for f in julia_functions(plans)[0]}
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, "#"] + cross_language.notice("#") + [
+        "#", "# The Julia case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
+        "# every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
+        "# Serial by nature: one case after another over one library load.",
+        "using Mojolearn", "const ML = Mojolearn", "",
+        "# the JSON text of a function's answer (one TEXT value, texts or bytes: the same text)",
+        "as_text(v) = v isa AbstractString ? String(v) : v isa AbstractVector{<:AbstractString} ? join(v) :",
+        "             v isa AbstractArray{UInt8} ? rstrip(String(copy(vec(v))), '\\0') :",
+        "             error(\"the answer is a $(typeof(v)), not its JSON text\")", "",
+        "# THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): a rows x cols Matrix in its",
+        "# own element type (a Vector n x 1, a number 1 x 1); only the shape is set (reshape shares the elements)",
+        "form2(a::AbstractMatrix) = a",
+        "form2(a::AbstractVector) = reshape(a, length(a), 1)",
+        "form2(a::Number) = reshape([a], 1, 1)",
+        "form2(a) = error(\"the answer is a $(typeof(a)) (the test digests rank 2 at most)\")",
+        "const WORDS = Dict{DataType,String}(Float32 => \"F32\", Float64 => \"F64\", Int32 => \"I32\", Int64 => \"I64\")",
+        "line(name, part, text) = println(\"XLANG\\t\", name, \"\\t\", part, \"\\t\", text)",
+        "# the digest of the matrix this program holds, with its dtype and rows x cols (the verdict compares them)",
+        "function answer_line(name, part, answer)",
+        "    a = form2(answer)",
+        "    line(name, part, string(as_text(ML.digest(a)), \"\\t\", get(WORDS, eltype(a), string(eltype(a))), \"\\t\",",
+        "                            size(a, 1), \"x\", size(a, 2)))",
+        "end",
+        "refused(name, part, e) = line(name, part, \"REFUSED\\t\" * join(split(sprint(showerror, e)), \" \"))", "",
+        "const RUN = Ref(0)", "",
+        "# an estimator case: made with its values, fitted, its fitted digest, then its method's answer digested",
+        "function estimator(name, make, fit, X, y, method)",
+        "    RUN[] += 1", "    part = fit ? \"state\" : method[1]",
+        "    try", "        m = make()",
+        "        if fit", "            y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)",
+        "            line(name, \"state\", ML.fitted_digest(m))", "        end",
+        "        if method !== nothing", "            part = method[1]",
+        "            answer_line(name, part, method[2](m, X))", "        end",
+        "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
+        "function function_case(name, output, call)", "    RUN[] += 1",
+        "    try", "        answer_line(name, output, call())", "    catch e",
+        "        refused(name, output, e)", "    end", "end", "",
+        "function main()",
+        "    println(\"INSTALL_CHECK library \", ML._LIB_DIR[])",
+        "    println(\"INSTALL_CHECK report \", as_text(ML.runtime_report()))"]
+    for c in cases:
+        out.append("    # %s" % c["case"])
+        if c["kind"] == "estimator":
+            e = offered.get(c["estimator"])
+            if e is None or not e.get("julia_name"):
+                # (audit w620a) julia_offered keeps a named constructor's entry with julia_name None (its class is made
+                # by `ctor(::Type{C}; ...)`): not a type of its own to call, so a gap, never `ML.None(...)`
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s type" % c["estimator"]))
+                continue
+            rows, cols, xdata = c["x"]
+            kws = ", ".join("%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"])
+            make = "() -> ML.%s(%s)" % (e["julia_name"], "; " + kws if kws else "")
+            y = "nothing"
+            if c["y"] is not None:
+                form, data = c["y"]
+                y = _jl_array("I32" if form == "labels" else "F32", (len(data),), data)
+            method = "nothing"
+            if c["method"]:
+                method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
+            out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
+                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", (rows, cols), xdata), y,
+                method))
+            continue
+        f = by_path.get(c["path"])
+        if f is None:
+            cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s" % c["path"]))
+            continue
+        where = "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
+        pos = [_jl_array(d, s, data) for _k, d, s, data, p in c["arrays"] if p]
+        kws = ["%s = %s" % (keyword(k), _jl_array(d, s, data)) for k, d, s, data, p in c["arrays"] if not p]
+        kws += ["%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"]]
+        out.append("    function_case(%s, %s, () -> %s(%s%s))" % (
+            jl_string(c["case"]), jl_string(c["output_name"]), where, ", ".join(pos),
+            "; " + ", ".join(kws) if kws else ""))
+    out += ["    println(\"XLANG_END\\t\", RUN[])", "    return 0", "end", "",
+            "code = try", "    main()", "catch e", "    println(\"INSTALL_CHECK error: \", sprint(showerror, e))", "    1",
+            "end", "exit(code)", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The Julia package's generated files. `function_conformance`: conformance.cases' X records as
     gen_adapters.py hands it over (its cases inline); None renders no function case. The manifest is read once, by
@@ -1939,4 +2043,5 @@ def render(manifest, conformance, function_conformance=None):
              PKG + "/src/functions_generated.jl": functions_jl(plans)}
     runtime_names_check(plans, files)
     files[PKG + "/test/stub_forms_typed.jl"] = forms_typed_jl(plans)
+    files[cross_language.RUNNERS["julia"]] = cross_language_jl(plans)  # the one-time cross-language identity test's
     return files
