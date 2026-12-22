@@ -57,6 +57,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.result_store import ResultArray, result_mint
 from core.member_abi import MEMBER_F32, MEMBER_C64
+from core.member_abi import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32, MEMBER_U64, MEMBER_C128  # lane w649: shift
 from core.member_schema_text import schema_float_repr
 from core.tensor_view import shape_text
 from x_fft.native_abi import FFT_OP_RUN_WORDS
@@ -188,13 +189,14 @@ def _admit(fname: String, a: _IntP, q: _IntP, want: Int, pairs: Bool) raises -> 
     then the complex forms, in the door's order and words."""
     var shape = _dims(q, _I_A_RANK)
     if len(shape) < 1:
-        raise Error("ValueError: mojolearn.fft." + fname + ": a must have at least one axis")
+        # lane w649 (item 3, T5): the input is SciPy's `x` (was numpy's `a`); the words name it so
+        raise Error("ValueError: mojolearn.fft." + fname + ": x must have at least one axis")
     for i in range(len(shape)):  # driver-loop: over the array's axes
         if shape[i] < 1:
-            raise Error("ValueError: mojolearn.fft." + fname + ": a has no elements, shape " + shape_text(shape))
+            raise Error("ValueError: mojolearn.fft." + fname + ": x has no elements, shape " + shape_text(shape))
     if q[_I_A_DTYPE] == FFT_FN_DTYPE_C64:
         if want == _WANT_REAL:
-            raise Error("TypeError: mojolearn.fft." + fname + ": a is complex ('<c8'); this transform takes real "
+            raise Error("TypeError: mojolearn.fft." + fname + ": x is complex ('<c8'); this transform takes real "
                         + "input (numpy refuses it too); pass the real part")
         return _FftInput(a[_A_A], shape^, False)
     if pairs and want != _WANT_REAL:
@@ -325,9 +327,37 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
         axes = _int_list(a[_A_AXES], q[_I_AXES_COUNT], "axes")
     elif form == 2:
         axes.append(_word_int(q, _I_AXIS_ONE))
-    var words = fft_shift_words(op, input.real, input.dims, form != 0, axes)
-    # the door's `_output(None, dims, not real, False)`: a complex input shifts into a complex64 result
-    return _run(fname, words^, input.dims, not input.real, False, input.address, a, q, program)
+    # lane w649 (item 3, T5): SciPy's fftshift keeps the input's dtype (a roll computes nothing). The core lends a
+    # four- to sixteen-byte dtype as given (core/schema/functions/fft.json) and the program moves each element as a
+    # whole run of 32-bit words; the field takes the input's dtype. Was: every input cast to float32 (an int64 or
+    # float64 value float32 cannot hold came back changed; plan defect 5). One compare chain per call
+    var dtype = q[_I_A_DTYPE]
+    var item_words = _shift_item_words(fname, dtype)
+    var words = fft_shift_words(op, item_words, input.dims, form != 0, axes)
+    var count = item_words
+    for k in range(len(input.dims)):  # driver-loop: over the array's axes
+        count *= input.dims[k]
+    var own = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    words[1] = Int64(input.address)
+    words[2] = Int64(Int(own.unsafe_ptr()))
+    var addresses: List[Int] = [Int(words.unsafe_ptr())]
+    var ints: List[Int] = [len(words)]
+    _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, addresses, ints, List[Float64]())
+    _ = len(words)  # read by the program through its address: named again past the call
+    return _mint(input.dims, dtype, own^)
+
+
+def _shift_item_words(fname: String, dtype: Int) raises -> Int:
+    """The 32-bit words of one element fftshift / ifftshift moves whole (lane w649): 1 for float32 / int32 / uint32,
+    2 for complex64 (a pair) / float64 / int64 / uint64, 4 for complex128. The one- and two-byte dtypes reach here
+    cast to float32 by the core."""
+    if dtype == MEMBER_F32 or dtype == MEMBER_I32 or dtype == MEMBER_U32:
+        return 1
+    if dtype == MEMBER_C64 or dtype == MEMBER_F64 or dtype == MEMBER_I64 or dtype == MEMBER_U64:
+        return 2
+    if dtype == MEMBER_C128:
+        return 4
+    raise Error("TypeError: mojolearn.fft." + fname + ": x of dtype code " + String(dtype) + " is not a numeric array")
 
 
 def fft_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -345,7 +375,7 @@ def fft_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var handle: Int
         if operation >= FFT_DOOR_FFT and operation <= FFT_DOOR_IRFFT2:
             if a[_A_A] == 0:
-                raise Error("RuntimeError: fft functions entry: a is not lent")
+                raise Error("RuntimeError: fft functions entry: x is not lent")
             handle = _transform(operation, a, q, program)
         elif operation == FFT_DOOR_FFTFREQ or operation == FFT_DOOR_RFFTFREQ:
             handle = _freq(operation, a, q, f, program)
