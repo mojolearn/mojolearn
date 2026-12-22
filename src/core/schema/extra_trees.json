@@ -498,7 +498,7 @@
             ""
           ],
           "stage": "fit_data",
-          "value": "None",
+          "value": "list|tuple|None",
           "doc": "Only None is accepted."
         },
         {
@@ -1089,7 +1089,7 @@
             ""
           ],
           "stage": "fit_data",
-          "value": "None",
+          "value": "list|tuple|None",
           "doc": "Only None is accepted."
         },
         {
