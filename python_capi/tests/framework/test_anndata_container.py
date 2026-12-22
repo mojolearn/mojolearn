@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The AnnData adapter's packaging onto the core's SingleCellData (lane w630, task L7): an AnnData lent onto the
 container comes back as the same AnnData (values, dtypes, kinds, column order), X is lent without a copy (the
 container's get reads the caller's memory), the borrowed arrays stay alive through the container object, and

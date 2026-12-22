@@ -1836,7 +1836,7 @@ def test_h5ad_container() raises:
         _require(len(ok) == 2 and ok[0] == "" and ok[1] == "cell_type", "keys('obs'): '' then cell_type")
         var vk = scd_keys(s, SCD_SLOT_VAR)
         _require(len(vk) == 1 and vk[0] == "", "keys('var'): its index only")
-        # the description single_cell_plan reads (python adapters/anndata.py `_describe`'s words, made by the core)
+        # the description single_cell_plan reads (the Python adapter's anndata module, `_describe`'s words, made by the core)
         var d = scd_describe(s, String("anndata"), List[String]())
         var text = String(StringSlice(unsafe_from_utf8=Span(d)))
         _require(text.find("\"cell_type\": true") >= 0 and text.find("\"n\": true") >= 0 and text.find("\"uns\"") >= 0,

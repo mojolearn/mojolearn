@@ -445,14 +445,14 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the seven stack units, four function-only units and the index unit hold no class, and the
+    """The checkout's map: the seven stack units, three function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
     linalg stack's split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack
     units (nnrt cut into nnrt, nnseq, nnkern and nntrain, 2026-12-15), and the byte-LM schedule's calls nntrain; the
     estimator directory's split form calls the index unit (lane w622-untangle-hubs, audit w622a)."""
     import capi_split
     m = capi_split.load_map()
     assert tiers.classless_units(m) == {"linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr",
-                                        "metricsfn", "recipe", "evidence", "formats", "index"}
+                                        "metricsfn", "recipe", "evidence", "index"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
