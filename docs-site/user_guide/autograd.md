@@ -434,7 +434,7 @@ batch2 = rng.standard_normal((8, 1, 8, 8), dtype=np.float32)
 with ops.Session() as s:
     images = s.tensor(batch1)
     h = s.max_pool2d(s.relu(s.conv2d(images, s.tensor(K), padding=1)), 2)
-    proba = s.softmax(s.linear(s.flatten(h), s.tensor(W)))         # (8, 2)
+    proba = s.softmax(s.linear(s.flatten(h, 1), s.tensor(W)))      # (8, 64) -> (8, 2), torch's flatten(1)
     eager = s.numpy(proba)
     model = s.capture(inputs=[images], outputs=[proba])
     s.reset()                         # the program keeps what it needs
