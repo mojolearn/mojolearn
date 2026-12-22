@@ -75,6 +75,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # page man/sce_run.Rd is hand-written, not in RUNTIME_DOCS). The four helpers sce_normalize /
                    # sce_variable_genes / sce_reduce / sce_cluster were deleted (Andrew, 2026-12-09; thin6-g2).
                    "sce_run", "sce_pp", "sce_tl", "sce_gr",
+                   # lane w630 (task L7): an SCE packaged onto the core's SingleCellData and back (R/single_cell.R;
+                   # object packaging only; man/sce_single_cell_data.Rd hand-written, as sce_run's)
+                   "sce_as_single_cell_data", "sce_from_single_cell_data",
                    # lane AUDIT-RFRAMES: the tidymodels engine's fit function, which parsnip calls by name
                    # (mojolearn::mojolearn_parsnip_fit; R/tidymodels.R)
                    "mojolearn_parsnip_fit",
