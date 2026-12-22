@@ -628,7 +628,7 @@ def test_the_runners_lend_the_arrays_and_give_them_as_themselves(monkeypatch):
     assert '        function("cumsum_dlpack", "cumsum", "result", {"a"}, {mojolearn::Input::dlpack(t0)}, ' in cpp
     rs = rust_template.cross_language_rs({})
     assert '        dlpack_function(&mut run, "cumsum_dlpack", "cumsum", "result", &[("a", ArrayRef::new(&a0, &[70])' in rs
-    assert "match unsafe { DlpackTensor::lend(a, false) } {" in rs
+    assert "match DlpackTensor::lend(a, false) {" in rs and "unsafe { DlpackTensor::lend" not in rs  # (w691a: safe)
     mojo = mojo_template.cross_language_mojo({}, [])
     assert "    var t0 = dlpack_lend(arrays[0])" in mojo and "    lent.append(FunctionArray.dlpack(t0))" in mojo
     assert '    var answer = function_call(function_id("cumsum"), keys, values, array_keys, lent)' in mojo

@@ -3375,10 +3375,10 @@ fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&s
 // once) when this returns. A lend the core refuses is the case's REFUSED line.
 fn dlpack_function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)],
                    values: &[(&str, Value)]) {
-    let mut lent: Vec<(&str, DlpackTensor)> = Vec::with_capacity(arrays.len());
+    let mut lent: Vec<(&str, DlpackTensor<'_>)> = Vec::with_capacity(arrays.len());
     for (key, a) in arrays {
-        // SAFETY: the case's arrays outlive every tensor lent here (all dropped at the end of this function)
-        match unsafe { DlpackTensor::lend(a, false) } {
+        // (lane w691a: a safe fn; each tensor borrows its case array, all dropped at the end of this function)
+        match DlpackTensor::lend(a, false) {
             Ok(t) => lent.push((*key, t)),
             Err(e) => {
                 *run += 1;

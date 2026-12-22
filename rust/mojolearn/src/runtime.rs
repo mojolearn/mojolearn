@@ -6610,50 +6610,63 @@ pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
 ///   the deleter) and disarms the drop.
 /// SYNCHRONIZATION: give the run the producer's stream (its `stream` keyword, a CUstream / hipStream_t as an integer:
 /// the core waits on it), or synchronize your framework first and give 0. Nothing here waits or polls.
+///
+/// The lifetime `'a` is the memory the tensor points into: `'static` for a producer's export ([`from_raw`], a run's
+/// device output), the borrowed array's for a lent tensor ([`lend`]), so a lent tensor cannot outlive its array (lane
+/// w691a: was an `unsafe fn` whose contract said so).
+///
+/// [`from_raw`]: DlpackTensor::from_raw
+/// [`lend`]: DlpackTensor::lend
 #[derive(Debug)]
-pub struct DlpackTensor {
+pub struct DlpackTensor<'a> {
     managed: *mut c_void,
     versioned: bool,
+    // lane w691a: a lent tensor is a READ VIEW of a shared borrow (`lend`): never handed to the core to write
+    read_view: bool,
+    _memory: PhantomData<&'a [u8]>,
 }
 
 // SAFETY: DLPack lets a managed tensor's deleter run on any thread, and the core's own exports say so (header "DLPACK
-// AND THE ARROW C DATA INTERFACE": "Every deleter / release may run on any thread"); the owner holds only the pointer.
-unsafe impl Send for DlpackTensor {}
-// SAFETY: shared references only read the pointer and flag.
-unsafe impl Sync for DlpackTensor {}
+// AND THE ARROW C DATA INTERFACE": "Every deleter / release may run on any thread"); the owner holds only the pointer
+// (a lent tensor's memory is a shared borrow, `&'a [u8]`, which is Send and Sync).
+unsafe impl Send for DlpackTensor<'_> {}
+// SAFETY: shared references only read the pointer and flags.
+unsafe impl Sync for DlpackTensor<'_> {}
 
-impl DlpackTensor {
+impl DlpackTensor<'static> {
     /// Owns `managed` (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`).
     ///
     /// # Safety
-    /// `managed` must be a live managed tensor that nothing else frees: this owner calls its deleter once.
-    pub unsafe fn from_raw(managed: *mut c_void, versioned: bool) -> DlpackTensor {
-        DlpackTensor { managed, versioned }
+    /// `managed` must be a live managed tensor that nothing else frees: this owner calls its deleter once. Its memory
+    /// is the producer's (it lives until the deleter runs).
+    pub unsafe fn from_raw(managed: *mut c_void, versioned: bool) -> DlpackTensor<'static> {
+        DlpackTensor { managed, versioned, read_view: false, _memory: PhantomData }
     }
+}
 
+impl<'a> DlpackTensor<'a> {
     /// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over `array`'s
     /// own memory (kDLCPU, explicit element strides), made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's
     /// layout written by the core, never here), owned by the answer: its drop calls the deleter EXACTLY ONCE, which
     /// ends the core's export. Refused in the core's words: TEXT, date-time and 4-byte logical arrays. For tests and
-    /// interchange: give it where an array goes with [`DlpackTensor::as_array`].
-    ///
-    /// # Safety
-    /// The array's memory must outlive the tensor (no release callback is given): drop the tensor first.
-    pub unsafe fn lend(array: &ArrayRef<'_>, versioned: bool) -> Result<DlpackTensor> {
+    /// interchange: give it where an array goes with [`DlpackTensor::as_array`]. The tensor borrows the array's
+    /// memory for `'a` (lane w691a: a safe fn; the borrow checker keeps the array alive, no release callback is needed)
+    /// and is a read view: a versioned one is marked READ_ONLY, and [`DlpackTensor::as_output`] refuses it.
+    pub fn lend(array: &ArrayRef<'a>, versioned: bool) -> Result<DlpackTensor<'a>> {
         let d = if array.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 {
             // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor the ArrayRef borrows
             unsafe { *(array.data.cast::<sys::mojolearn_strided>()) }
         } else {
             array.described()
         };
-        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
+        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED | sys::MOJOLEARN_DLPACK_READ_ONLY } else { 0 };
         let mut managed: i64 = 0;
         // SAFETY: `d` is ours for the call (the core copies the layout); the core writes one word at `managed`; no
-        // release callback (NULL), so nothing is called back
+        // release callback (NULL), so nothing is called back; the data stays borrowed for 'a (the answer's lifetime)
         check("mojolearn_dlpack_lend", unsafe {
             sys::mojolearn_dlpack_lend(&d, flags, ptr::null_mut(), ptr::null_mut(), &mut managed)
         })?;
-        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned })
+        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned, read_view: true, _memory: PhantomData })
     }
 
     /// The managed tensor (still owned here).
@@ -6684,22 +6697,28 @@ impl DlpackTensor {
     }
 
     /// The tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs, one per
-    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call.
-    pub fn as_output(&mut self) -> ArrayRef<'_> {
+    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call. A lent tensor
+    /// ([`DlpackTensor::lend`]) is refused: it is a read view of a shared borrow (lane w691a: an unversioned one has no
+    /// READ_ONLY flag for the core to refuse it by).
+    pub fn as_output(&mut self) -> Result<ArrayRef<'_>> {
+        if self.read_view {
+            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
+                borrowed array: the core cannot write it; give a writable tensor as a run's output"));
+        }
         let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
-        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData }
+        Ok(ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData })
     }
 }
 
-impl<'b> From<&'b DlpackTensor> for View<'b> {
+impl<'b> From<&'b DlpackTensor<'_>> for View<'b> {
     /// lane w687 (L4): the tensor where X, y or the weights go, in the direct form (the core describes it; the rows and
     /// columns words are not read for it).
-    fn from(t: &'b DlpackTensor) -> View<'b> {
+    fn from(t: &'b DlpackTensor<'_>) -> View<'b> {
         View { data: t.managed.cast_const(), rows: 1, cols: 1, dtype: t.word(), steps: 0, matrix: false, _borrow: PhantomData }
     }
 }
 
-impl Drop for DlpackTensor {
+impl Drop for DlpackTensor<'_> {
     fn drop(&mut self) {
         if !self.managed.is_null() {
             // SAFETY: the owner's tensor, freed once (from_raw's contract); into_raw forgets self instead
@@ -6712,11 +6731,11 @@ impl Drop for DlpackTensor {
 /// core's DLPack export, shared by clones of the Outputs and taken once ([`Outputs::take_dlpack`]); freed with its last
 /// share when never taken.
 #[derive(Clone)]
-pub struct DeviceOutput(Arc<Mutex<Option<DlpackTensor>>>);
+pub struct DeviceOutput(Arc<Mutex<Option<DlpackTensor<'static>>>>);
 
 impl DeviceOutput {
     /// The export, moved out (None when taken already).
-    pub fn take(&self) -> Option<DlpackTensor> {
+    pub fn take(&self) -> Option<DlpackTensor<'static>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
     }
 }
@@ -7192,7 +7211,7 @@ impl Outputs {
     /// lane w687 (L4): the DEVICE output `name` ("output0", ...: a run on CUDA / ROCm tensors) as the owner of the
     /// core's DLPack export, moved out; refused in words when `name` is no device output or was taken. The data is
     /// complete when the call returned.
-    pub fn take_dlpack(&self, name: &str) -> Result<DlpackTensor> {
+    pub fn take_dlpack(&self, name: &str) -> Result<DlpackTensor<'static>> {
         match self.items.iter().find(|(n, _)| n == name) {
             Some((_, FunctionOutput::Device(d))) => d.take().ok_or_else(|| {
                 Error::adapter("ValueError", format!("the device output '{name}' was taken already"))
