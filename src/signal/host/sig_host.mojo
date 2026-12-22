@@ -16,7 +16,7 @@ from std.memory import bitcast
 from signal.sig_body import (
     SigPtr, PAD_NONE, SIG_DETREND_NONE, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
-    welch_stat_point, welch_seg_point, welch_power_point,
+    welch_stat_point, welch_seg_point, welch_power_point, gust_line,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -27,7 +27,7 @@ from signal.changepoint import pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DESIGN, SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
 from signal.sig_body import (
     SigIPtr, SigLPtr, SIG_DETREND_LINEAR, detrend_run_point, detrend_meet_point, detrend_point, conv_point,
-    fftconv_mul_point, fftconv_crop_point,
+    fftconv_mul_point, fftconv_crop_point, conv_point_t, conv_int_store, CONV_OUT_F32,
 )
 from signal.integ_body import (
     IntegPtr, IntegGeo, INTEG_REC, INTEG_TRAPEZOID, integ_runs, integ_run_point, integ_final_point,
@@ -165,6 +165,22 @@ def _run_host(p: SigProgram) raises:
         var op = p.op
         var edge = p.p0
         var padtype = p.p1
+        if op == SIG_OP_FILTFILT and p.p2 != 0:
+            # lane w671: filtfilt(method='gust'), one task unit per line (`gust_line`); c = P, w19 = W, w21 = m
+            var wt = _ptr(p.w19)
+            var m = p.w21
+
+            def gust_task(c: Int) {imm x, imm y, imm b, imm a, imm nc, imm zic, imm wt, imm m, imm wk, imm st,
+                                   imm lines, imm n, imm inner}:
+                var hi = min(lines, (c + 1) * SIG_LINE_CHUNK)
+                for line in range(c * SIG_LINE_CHUNK, hi):  # the task's lines
+                    gust_line(x, y, b, a, nc, zic, wt, m, wk, st, line, n, inner)
+
+            host_parallelize(gust_task, line_tasks)
+            _ = len(state)  # read by the tasks above
+            _ = len(work)
+            _ = len(spare)
+            return
 
         def line_task(c: Int) {imm op, imm x, imm y, imm b, imm a, imm nc, imm st, imm zi, imm has_zi, imm zf,
                                imm has_zf, imm zic, imm wk, imm lines, imm n, imm inner, imm edge, imm padtype}:
@@ -300,18 +316,39 @@ def _istft_host(p: SigProgram) raises:
     var step = p.p1
     var crop = p.w20
     var n_out = p.n_out
-    var xsub = List[Float32](length=lines * nfft * nseg, fill=Float32(0))
+    # lane w671: w21 = 1 for a two-sided input (input_onesided=False): SciPy's ifft (complex, the same scale) and a
+    # complex output, one task unit per (output word, part); w21 = 0 the one-sided irfft, unchanged
+    var two_sided = p.w21 != 0
+    var xsub = List[Float32](length=(2 if two_sided else 1) * lines * nfft * nseg, fill=Float32(0))
     var xp: SigPtr = xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var dims = List[Int]()
     dims.append(lines)
     dims.append(nfreq)
     dims.append(nseg)
-    fft_host_pass(_ptr(p.x), False, dims, FftPass(1, nfft, nfft, True, True, Float32(1.0 / Float64(nfft)), True),
-                  False, False, True, xp)
+    fft_host_pass(_ptr(p.x), False, dims,
+                  FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
+                  not two_sided, xp)
     var y = _ptr(p.y)
     var fac = _ptr(p.b)
     var norm = _ptr(p.c)
     var total = lines * n_out
+    if two_sided:
+        var words = 2 * total
+
+        def ola2_task(c: Int) {imm xp, imm y, imm fac, imm norm, imm nseg, imm nperseg, imm step, imm nfft, imm crop,
+                               imm n_out, imm words}:
+            var hi = min(words, (c + 1) * SIG_HOST_CHUNK)
+            for u in range(c * SIG_HOST_CHUNK, hi):  # the task's (output word, part) units
+                var e = u // 2
+                var line = e // n_out
+                if u - 2 * e == 0:
+                    istft_point[2, 0](xp, y, fac, norm, line, e - line * n_out, nseg, nperseg, step, nfft, crop, n_out)
+                else:
+                    istft_point[2, 1](xp, y, fac, norm, line, e - line * n_out, nseg, nperseg, step, nfft, crop, n_out)
+
+        host_parallelize(ola2_task, _chunks(words, SIG_HOST_CHUNK))
+        _ = len(xsub)
+        return
 
     def ola_task(c: Int) {imm xp, imm y, imm fac, imm norm, imm nseg, imm nperseg, imm step, imm nfft, imm crop,
                           imm n_out, imm total}:
@@ -450,6 +487,20 @@ def _conv_host(p: SigProgram) raises:
     var g = _lptr(p.b)
     var flip = p.p0 != 0
     var total = p.n_out
+    var kind = p.p3
+    if kind != CONV_OUT_F32:
+        # lane w671: two integer or bool inputs, the exact int64 sums (the same geometry and order) stored in the
+        # reference's dtype; chosen once per program, so the float path below is unchanged
+        var ai = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=p.x)
+        var ki = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=p.w22)
+        var yb = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=p.y)
+
+        def itask(c: Int) {imm ai, imm ki, imm yb, imm g, imm flip, imm total, imm kind}:
+            for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+                conv_int_store(yb, kind, o, conv_point_t[DType.int64](ai, ki, g, flip, o))
+
+        host_parallelize(itask, _chunks(total, SIG_HOST_CHUNK))
+        return
 
     def task(c: Int) {imm a, imm k, imm y, imm g, imm flip, imm total}:
         for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
@@ -551,12 +602,11 @@ def _fftconv_host(p: SigProgram) raises:
                   False, True, full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     var fp: SigPtr = full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var y = _ptr(p.y)
-    var rounded = p.p2 != 0
     var total = p.n_out
 
-    def crop_task(c: Int) {imm fp, imm y, imm g, imm rounded, imm total}:
+    def crop_task(c: Int) {imm fp, imm y, imm g, imm total}:
         for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
-            fftconv_crop_point(fp, y, g, rounded, o)
+            fftconv_crop_point(fp, y, g, o)
 
     host_parallelize(crop_task, _chunks(total, SIG_HOST_CHUNK))
     _ = len(rev)  # read by the reversed spectrum above

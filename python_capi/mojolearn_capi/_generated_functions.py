@@ -15716,7 +15716,10 @@ _FD_F_signal_lfilter = (-1, None)
 
 
 def lfilter(b, a, x, axis=_FD_F_signal_lfilter[0], zi=None, *, device=_FD_F_signal_lfilter[1]):
-    """Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+    """Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are
+    float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter
+    in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections
+    (sosfilt).
 
     Parameters
     ----------
@@ -15740,7 +15743,8 @@ _FD_F_signal_sosfilt = (-1, None)
 
 
 def sosfilt(sos, x, axis=_FD_F_signal_sosfilt[0], zi=None, *, device=_FD_F_signal_sosfilt[1]):
-    """Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+    """Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states
+    are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
 
     Parameters
     ----------
@@ -15763,7 +15767,10 @@ _FD_F_signal_filtfilt = (-1, 'odd', None, 'pad', None, None)
 
 
 def filtfilt(b, a, x, axis=_FD_F_signal_filtfilt[0], padtype=_FD_F_signal_filtfilt[1], padlen=_FD_F_signal_filtfilt[2], method=_FD_F_signal_filtfilt[3], irlen=_FD_F_signal_filtfilt[4], *, device=_FD_F_signal_filtfilt[5]):
-    """Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+    """Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or
+    'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes
+    in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer
+    second-order sections and sosfiltfilt there.
 
     Parameters
     ----------
@@ -15777,9 +15784,12 @@ def filtfilt(b, a, x, axis=_FD_F_signal_filtfilt[0], padtype=_FD_F_signal_filtfi
     padlen : int or None, default=None
         The extension's length (None: 3 max(len(a), len(b))).
     method : str, default='pad'
-        'pad' ('gust' is refused by the entry).
+        'pad' (extend the ends, then filter forward and backward from lfilter_zi's states) or 'gust' (Gustafsson's
+        method: the initial states of both passes chosen so that filtering forward-backward and backward-forward
+        agree; padtype and padlen are not read).
     irlen : int or None, default=None
-        Read only by method='gust' (not read).
+        method='gust' only: the length of the impulse response's non-negligible part; None, or a signal no longer
+        than 2 irlen, uses the whole response (a positive integer).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -15794,7 +15804,8 @@ _FD_F_signal_sosfiltfilt = (-1, 'odd', None, None)
 
 
 def sosfiltfilt(sos, x, axis=_FD_F_signal_sosfiltfilt[0], padtype=_FD_F_signal_sosfiltfilt[1], padlen=_FD_F_signal_sosfiltfilt[2], *, device=_FD_F_signal_sosfiltfilt[3]):
-    """Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+    """Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32
+    and both passes run in float32 (SciPy computes in float64).
 
     Parameters
     ----------
@@ -15820,7 +15831,8 @@ _FD_F_signal_upfirdn = (1, 1, -1, 'constant', 0, None)
 
 
 def upfirdn(h, x, up=_FD_F_signal_upfirdn[0], down=_FD_F_signal_upfirdn[1], axis=_FD_F_signal_upfirdn[2], mode=_FD_F_signal_upfirdn[3], cval=_FD_F_signal_upfirdn[4], *, device=_FD_F_signal_upfirdn[5]):
-    """Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+    """Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output
+    summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
 
     Parameters
     ----------
@@ -15888,11 +15900,13 @@ def get_window(window, Nx, fftbins=_FD_F_signal_get_window[0], *, device=_FD_F_s
     ----------
     window : str or tuple or float
         A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta
-        (values are refused as Python refuses them).
+        (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic')
+        gives that window whatever fftbins says, as SciPy 1.18.
     Nx : int
         The window's length (positive).
     fftbins : bool, default=True
-        True: periodic (for spectral analysis); False: symmetric.
+        True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name
+        overrides it.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -16068,7 +16082,7 @@ def sosfilt_zi(sos, *, device=_FD_F_signal_sosfilt_zi[0]):
     return _function_call(_F_signal_sosfilt_zi, (('sos', sos),), (('device', device, _FD_F_signal_sosfilt_zi[0]),))
 
 _F_signal_welch = _Function('signal.welch', {'window': 'str|tuple|float|array'})
-_FD_F_signal_welch = (1.0, 'hann', None, None, None, 'constant', True, 'density', -1, 'mean', None)
+_FD_F_signal_welch = (1.0, 'hann_periodic', None, None, None, 'constant', True, 'density', -1, 'mean', None)
 
 
 def welch(x, fs=_FD_F_signal_welch[0], window=_FD_F_signal_welch[1], nperseg=_FD_F_signal_welch[2], noverlap=_FD_F_signal_welch[3], nfft=_FD_F_signal_welch[4], detrend=_FD_F_signal_welch[5], return_onesided=_FD_F_signal_welch[6], scaling=_FD_F_signal_welch[7], axis=_FD_F_signal_welch[8], average=_FD_F_signal_welch[9], *, device=_FD_F_signal_welch[10]):
@@ -16079,7 +16093,7 @@ def welch(x, fs=_FD_F_signal_welch[0], window=_FD_F_signal_welch[1], nperseg=_FD
     x : array (F32)
     fs : int or float, default=1.0
         The sampling frequency.
-    window : str or tuple or float or array, default='hann'
+    window : str or tuple or float or array, default='hann_periodic'
         A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
         array).
     nperseg : int or None, default=None
@@ -16112,7 +16126,9 @@ _FD_F_signal_periodogram = (1.0, 'boxcar', None, 'constant', True, 'density', -1
 
 
 def periodogram(x, fs=_FD_F_signal_periodogram[0], window=_FD_F_signal_periodogram[1], nfft=_FD_F_signal_periodogram[2], detrend=_FD_F_signal_periodogram[3], return_onesided=_FD_F_signal_periodogram[4], scaling=_FD_F_signal_periodogram[5], axis=_FD_F_signal_periodogram[6], *, device=_FD_F_signal_periodogram[7]):
-    """Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+    """Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults
+    (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed
+    in one fixed order on every device (SciPy answers float64 for float64 input).
 
     Parameters
     ----------
@@ -16141,7 +16157,7 @@ def periodogram(x, fs=_FD_F_signal_periodogram[0], window=_FD_F_signal_periodogr
     return _function_call(_F_signal_periodogram, (('x', x),), (('fs', fs, _FD_F_signal_periodogram[0]), ('window', window, _FD_F_signal_periodogram[1]), ('nfft', nfft, _FD_F_signal_periodogram[2]), ('detrend', detrend, _FD_F_signal_periodogram[3]), ('return_onesided', return_onesided, _FD_F_signal_periodogram[4]), ('scaling', scaling, _FD_F_signal_periodogram[5]), ('axis', axis, _FD_F_signal_periodogram[6]), ('device', device, _FD_F_signal_periodogram[7])))
 
 _F_signal_stft = _Function('signal.stft', {'window': 'str|tuple|float|array'})
-_FD_F_signal_stft = (1.0, 'hann', 256, None, None, False, True, 'zeros', True, -1, 'spectrum', None)
+_FD_F_signal_stft = (1.0, 'hann_periodic', 256, None, None, False, True, 'zeros', True, -1, 'spectrum', None)
 
 
 def stft(x, fs=_FD_F_signal_stft[0], window=_FD_F_signal_stft[1], nperseg=_FD_F_signal_stft[2], noverlap=_FD_F_signal_stft[3], nfft=_FD_F_signal_stft[4], detrend=_FD_F_signal_stft[5], return_onesided=_FD_F_signal_stft[6], boundary=_FD_F_signal_stft[7], padded=_FD_F_signal_stft[8], axis=_FD_F_signal_stft[9], scaling=_FD_F_signal_stft[10], *, device=_FD_F_signal_stft[11]):
@@ -16152,7 +16168,7 @@ def stft(x, fs=_FD_F_signal_stft[0], window=_FD_F_signal_stft[1], nperseg=_FD_F_
     x : array (F32)
     fs : int or float, default=1.0
         The sampling frequency.
-    window : str or tuple or float or array, default='hann'
+    window : str or tuple or float or array, default='hann_periodic'
         A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
         array).
     nperseg : int or None, default=256
@@ -16183,18 +16199,21 @@ def stft(x, fs=_FD_F_signal_stft[0], window=_FD_F_signal_stft[1], nperseg=_FD_F_
     return _function_call(_F_signal_stft, (('x', x),), (('fs', fs, _FD_F_signal_stft[0]), ('window', window, _FD_F_signal_stft[1]), ('nperseg', nperseg, _FD_F_signal_stft[2]), ('noverlap', noverlap, _FD_F_signal_stft[3]), ('nfft', nfft, _FD_F_signal_stft[4]), ('detrend', detrend, _FD_F_signal_stft[5]), ('return_onesided', return_onesided, _FD_F_signal_stft[6]), ('boundary', boundary, _FD_F_signal_stft[7]), ('padded', padded, _FD_F_signal_stft[8]), ('axis', axis, _FD_F_signal_stft[9]), ('scaling', scaling, _FD_F_signal_stft[10]), ('device', device, _FD_F_signal_stft[11])))
 
 _F_signal_istft = _Function('signal.istft', {'window': 'str|tuple|float|array'})
-_FD_F_signal_istft = (1.0, 'hann', None, None, None, True, True, -1, -2, 'spectrum', None)
+_FD_F_signal_istft = (1.0, 'hann_periodic', None, None, None, True, True, -1, -2, 'spectrum', None)
 
 
 def istft(Zxx, fs=_FD_F_signal_istft[0], window=_FD_F_signal_istft[1], nperseg=_FD_F_signal_istft[2], noverlap=_FD_F_signal_istft[3], nfft=_FD_F_signal_istft[4], input_onesided=_FD_F_signal_istft[5], boundary=_FD_F_signal_istft[6], time_axis=_FD_F_signal_istft[7], freq_axis=_FD_F_signal_istft[8], scaling=_FD_F_signal_istft[9], *, device=_FD_F_signal_istft[10]):
-    """Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+    """Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The
+    signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the
+    window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the
+    positions where the summed squared window is not above 1e-10 are not divided.
 
     Parameters
     ----------
     Zxx : array (F32/F64/I32/I64/C64)
     fs : int or float, default=1.0
         The sampling frequency.
-    window : str or tuple or float or array, default='hann'
+    window : str or tuple or float or array, default='hann_periodic'
         A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
         array).
     nperseg : int or None, default=None
@@ -16204,7 +16223,8 @@ def istft(Zxx, fs=_FD_F_signal_istft[0], window=_FD_F_signal_istft[1], nperseg=_
     nfft : int or None, default=None
         The FFT length (None: scipy's default).
     input_onesided : bool, default=True
-        The input is one-sided (False is refused by the entry).
+        True: the one-sided STFT of a real signal (inverted by the real inverse FFT, a float32 signal); False: a
+        two-sided STFT (inverted by the complex inverse FFT, a complex64 signal), as SciPy.
     boundary : bool, default=True
         The STFT was made with a boundary extension (cropped here).
     time_axis : int, default=-1
@@ -16223,7 +16243,7 @@ def istft(Zxx, fs=_FD_F_signal_istft[0], window=_FD_F_signal_istft[1], nperseg=_
     return _function_call(_F_signal_istft, (('Zxx', Zxx),), (('fs', fs, _FD_F_signal_istft[0]), ('window', window, _FD_F_signal_istft[1]), ('nperseg', nperseg, _FD_F_signal_istft[2]), ('noverlap', noverlap, _FD_F_signal_istft[3]), ('nfft', nfft, _FD_F_signal_istft[4]), ('input_onesided', input_onesided, _FD_F_signal_istft[5]), ('boundary', boundary, _FD_F_signal_istft[6]), ('time_axis', time_axis, _FD_F_signal_istft[7]), ('freq_axis', freq_axis, _FD_F_signal_istft[8]), ('scaling', scaling, _FD_F_signal_istft[9]), ('device', device, _FD_F_signal_istft[10])))
 
 _F_signal_spectrogram = _Function('signal.spectrogram', {'window': 'str|tuple|float|array'})
-_FD_F_signal_spectrogram = (1.0, ('tukey', 0.25), None, None, None, 'constant', True, 'density', -1, 'psd', None)
+_FD_F_signal_spectrogram = (1.0, ('tukey_periodic', 0.25), None, None, None, 'constant', True, 'density', -1, 'psd', None)
 
 
 def spectrogram(x, fs=_FD_F_signal_spectrogram[0], window=_FD_F_signal_spectrogram[1], nperseg=_FD_F_signal_spectrogram[2], noverlap=_FD_F_signal_spectrogram[3], nfft=_FD_F_signal_spectrogram[4], detrend=_FD_F_signal_spectrogram[5], return_onesided=_FD_F_signal_spectrogram[6], scaling=_FD_F_signal_spectrogram[7], axis=_FD_F_signal_spectrogram[8], mode=_FD_F_signal_spectrogram[9], *, device=_FD_F_signal_spectrogram[10]):
@@ -16234,7 +16254,7 @@ def spectrogram(x, fs=_FD_F_signal_spectrogram[0], window=_FD_F_signal_spectrogr
     x : array (F32)
     fs : int or float, default=1.0
         The sampling frequency.
-    window : str or tuple or float or array, default='tukey\\x1f0.25'
+    window : str or tuple or float or array, default='tukey_periodic\\x1f0.25'
         A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
         array).
     nperseg : int or None, default=None
@@ -16263,7 +16283,7 @@ def spectrogram(x, fs=_FD_F_signal_spectrogram[0], window=_FD_F_signal_spectrogr
     return _function_call(_F_signal_spectrogram, (('x', x),), (('fs', fs, _FD_F_signal_spectrogram[0]), ('window', window, _FD_F_signal_spectrogram[1]), ('nperseg', nperseg, _FD_F_signal_spectrogram[2]), ('noverlap', noverlap, _FD_F_signal_spectrogram[3]), ('nfft', nfft, _FD_F_signal_spectrogram[4]), ('detrend', detrend, _FD_F_signal_spectrogram[5]), ('return_onesided', return_onesided, _FD_F_signal_spectrogram[6]), ('scaling', scaling, _FD_F_signal_spectrogram[7]), ('axis', axis, _FD_F_signal_spectrogram[8]), ('mode', mode, _FD_F_signal_spectrogram[9]), ('device', device, _FD_F_signal_spectrogram[10])))
 
 _F_signal_csd = _Function('signal.csd', {'window': 'str|tuple|float|array'})
-_FD_F_signal_csd = (1.0, 'hann', None, None, None, 'constant', True, 'density', -1, 'mean', None)
+_FD_F_signal_csd = (1.0, 'hann_periodic', None, None, None, 'constant', True, 'density', -1, 'mean', None)
 
 
 def csd(x, y, fs=_FD_F_signal_csd[0], window=_FD_F_signal_csd[1], nperseg=_FD_F_signal_csd[2], noverlap=_FD_F_signal_csd[3], nfft=_FD_F_signal_csd[4], detrend=_FD_F_signal_csd[5], return_onesided=_FD_F_signal_csd[6], scaling=_FD_F_signal_csd[7], axis=_FD_F_signal_csd[8], average=_FD_F_signal_csd[9], *, device=_FD_F_signal_csd[10]):
@@ -16275,7 +16295,7 @@ def csd(x, y, fs=_FD_F_signal_csd[0], window=_FD_F_signal_csd[1], nperseg=_FD_F_
     y : array (F32)
     fs : int or float, default=1.0
         The sampling frequency.
-    window : str or tuple or float or array, default='hann'
+    window : str or tuple or float or array, default='hann_periodic'
         A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an
         array).
     nperseg : int or None, default=None
@@ -16535,14 +16555,18 @@ def convolve(in1, in2, mode=_FD_F_signal_convolve[0], method=_FD_F_signal_convol
     extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one
     array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies
     the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its
-    operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so
-    only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far
-    smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers
-    in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method
-    'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each
-    output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is
-    the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1,
-    0.5]) gives [0, 1, 2.5, 4, 1.5].
+    operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact
+    range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or
+    bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy:
+    int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two
+    bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum
+    (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in
+    float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so
+    method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or
+    bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are
+    refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the
+    FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2,
+    3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
 
     Parameters
     ----------
@@ -16569,9 +16593,10 @@ def correlate(in1, in2, mode=_FD_F_signal_correlate[0], method=_FD_F_signal_corr
     """Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l
     - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default),
     'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or
-    bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every
-    device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2,
-    3.5, 3, 0].
+    bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result
+    type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation
+    order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5])
+    gives [0.5, 2, 3.5, 3, 0].
 
     Parameters
     ----------
@@ -16875,41 +16900,6 @@ def covariances(X, estimator=_FD_F_signal_covariances[0], *, device=_FD_F_signal
     """
     return _function_call(_F_signal_covariances, (('X', X),), (('estimator', estimator, _FD_F_signal_covariances[0]), ('device', device, _FD_F_signal_covariances[1])))
 
-_F_signal_dpss = _Function('signal.dpss', {})
-_FD_F_signal_dpss = (None, True, None, False, None)
-
-
-def dpss(M, NW, Kmax=_FD_F_signal_dpss[0], sym=_FD_F_signal_dpss[1], norm=_FD_F_signal_dpss[2], return_ratios=_FD_F_signal_dpss[3], *, device=_FD_F_signal_dpss[4]):
-    """Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose
-    energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is
-    returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value
-    to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration
-    ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral
-    analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
-
-    Parameters
-    ----------
-    M : int
-        The length of each taper.
-    NW : float
-        The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated.
-    Kmax : int or None, default=None
-        The number of tapers; None returns one taper as a 1-D array.
-    sym : bool, default=True
-        True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
-    norm : int or str or None, default=None
-        2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
-    return_ratios : bool, default=False
-        Also return the concentration ratio of each taper.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's column.
-
-    Returns
-    -------
-    a tuple of its outputs (window, windows, ratios); an output given only for some arguments is left out otherwise
-    """
-    return _function_call(_F_signal_dpss, (), (('M', M, _REQUIRED), ('NW', NW, _REQUIRED), ('Kmax', Kmax, _FD_F_signal_dpss[0]), ('sym', sym, _FD_F_signal_dpss[1]), ('norm', norm, _FD_F_signal_dpss[2]), ('return_ratios', return_ratios, _FD_F_signal_dpss[3]), ('device', device, _FD_F_signal_dpss[4])))
-
 _F_signal_lombscargle = _Function('signal.lombscargle', {})
 _FD_F_signal_lombscargle = (False, 'power', False, 'angular', None)
 
@@ -16920,8 +16910,9 @@ def lombscargle(x, y, freqs, precenter=_FD_F_signal_lombscargle[0], normalize=_F
     (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x);
     frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the
     power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's
-    'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as
-    (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+    'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a
+    complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f,
+    normalize=True, floating_mean=True).
 
     Parameters
     ----------
@@ -17095,6 +17086,41 @@ def multitaper_ftest(x, sfreq, fmin=_FD_F_signal_multitaper_ftest[0], fmax=_FD_F
     a tuple of its outputs (f_statistic, amplitude, freqs); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_signal_multitaper_ftest, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_ftest[0]), ('fmax', fmax, _FD_F_signal_multitaper_ftest[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_ftest[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_ftest[3]), ('remove_dc', remove_dc, _FD_F_signal_multitaper_ftest[4]), ('device', device, _FD_F_signal_multitaper_ftest[5])))
+
+_F_signal_windows_dpss = _Function('signal.windows.dpss', {})
+_FD_F_signal_windows_dpss = (None, True, None, False, None)
+
+
+def dpss(M, NW, Kmax=_FD_F_signal_windows_dpss[0], sym=_FD_F_signal_windows_dpss[1], norm=_FD_F_signal_windows_dpss[2], return_ratios=_FD_F_signal_windows_dpss[3], *, device=_FD_F_signal_windows_dpss[4]):
+    """Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose
+    energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is
+    returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value
+    to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration
+    ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral
+    analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+
+    Parameters
+    ----------
+    M : int
+        The length of each taper.
+    NW : float
+        The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated.
+    Kmax : int or None, default=None
+        The number of tapers; None returns one taper as a 1-D array.
+    sym : bool, default=True
+        True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
+    norm : int or str or None, default=None
+        2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
+    return_ratios : bool, default=False
+        Also return the concentration ratio of each taper.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's column.
+
+    Returns
+    -------
+    a tuple of its outputs (window, windows, ratios); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_signal_windows_dpss, (), (('M', M, _REQUIRED), ('NW', NW, _REQUIRED), ('Kmax', Kmax, _FD_F_signal_windows_dpss[0]), ('sym', sym, _FD_F_signal_windows_dpss[1]), ('norm', norm, _FD_F_signal_windows_dpss[2]), ('return_ratios', return_ratios, _FD_F_signal_windows_dpss[3]), ('device', device, _FD_F_signal_windows_dpss[4])))
 
 _F_adapters_single_cell_single_cell_plan = _Function('adapters.single_cell.single_cell_plan', {}, json_outputs=('value',), json_text=('arguments', 'contents'))
 
@@ -21737,7 +21763,8 @@ FUNCTIONS = {
     'random_projection': {'johnson_lindenstrauss_min_dim': johnson_lindenstrauss_min_dim},
     'resample': {'monte_carlo_integrate': monte_carlo_integrate, 'resample_indices': resample_indices, 'resample': resample, 'MonteCarloResult': _record_class('MonteCarloResult')},
     'models.safetensors': {'widen_f16': widen_f16},
-    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': convolve, 'correlate': correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'dpss': dpss, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
+    'signal': {'lfilter': lfilter, 'sosfilt': sosfilt, 'filtfilt': filtfilt, 'sosfiltfilt': sosfiltfilt, 'upfirdn': upfirdn, 'resample_poly': resample_poly, 'get_window': get_window, 'firwin': firwin, 'butter': butter, 'cheby1': cheby1, 'cheby2': cheby2, 'lfilter_zi': lfilter_zi, 'sosfilt_zi': sosfilt_zi, 'welch': welch, 'periodogram': periodogram, 'stft': stft, 'istft': istft, 'spectrogram': spectrogram, 'csd': csd, 'dwt': dwt, 'idwt': idwt, 'wavedec': wavedec, 'waverec': waverec, 'cwt': cwt, 'cusum': cusum, 'online_changepoint_detection': online_changepoint_detection, 'detrend': detrend, 'convolve': convolve, 'correlate': correlate, 'zpk2tf': zpk2tf, 'zpk2sos': zpk2sos, 'sos2tf': sos2tf, 'csd_array_multitaper': csd_array_multitaper, 'coherence_multitaper': coherence_multitaper, 'tfr_array_multitaper': tfr_array_multitaper, 'multitaper_jackknife': multitaper_jackknife, 'covariances': covariances, 'lombscargle': lombscargle, 'lombscargle_model': lombscargle_model, 'lombscargle_false_alarm_probability': lombscargle_false_alarm_probability, 'psd_array_multitaper': psd_array_multitaper, 'multitaper_ftest': multitaper_ftest},
+    'signal.windows': {'dpss': dpss},
     'adapters.single_cell': {'single_cell_plan': single_cell_plan, 'run': run, 'name_positions': name_positions, 'category_codes': category_codes, 'intersect_names': intersect_names, 'long_frame': long_frame},
     'sparse.linalg': {'expm_multiply': expm_multiply},
     'spatial.distance': {'cdist': cdist, 'pdist': pdist, 'squareform': squareform},
@@ -21758,7 +21785,7 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_simpson, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_dpss, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_simpson, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
 
 
 # ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's "frozen")

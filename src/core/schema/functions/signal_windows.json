@@ -1,0 +1,53 @@
+{
+  "module": "signal.windows",
+  "source": "lane w671 (2026-12-23; task T6 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3: a function lives in its SciPy module, no alias kept): scipy.signal.windows' dpss (scipy/signal/windows/_windows.py:1971, SciPy 1.18.1), moved here from mojolearn.signal (core/schema/functions/signal_spectral.json) with no alias. The same entry and operation (mojolearn.signal.spectral.v1 operation 0, signal/spectral_entry.mojo), the same body (signal/dpss.mojo through signal/host/dpss_host.mojo and signal/device/dpss_device.mojo), the same signature, refusals and results (written by lane new-signal, 2026-12-06).",
+  "note": "The tapers are float64 (the entry computes in binary64 words), computed in one fixed order so the same bits come out on the CPU and on every GPU. The other window functions SciPy keeps in scipy.signal.windows are served by name through signal.get_window and the window arguments of the signal functions.",
+  "functions": [
+    {
+      "name": "dpss",
+      "doc": "Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).",
+      "signature": ["M", "NW", "Kmax", "sym", "norm", "return_ratios", "*", "device"],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 0,
+                "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
+                "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
+                "layout": "descriptor"},
+      "dims": {"m": null, "k": null},
+      "dim_params": {"m": {"int": 0, "fallback": null}, "k": {"int": 1, "fallback": null}},
+      "arrays": [],
+      "params": [
+        {"name": "M", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 0},
+         "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
+         "integral_only": true,
+         "stage": "construct", "value": "int", "doc": "The length of each taper."},
+        {"name": "NW", "type": "number", "default": null, "required": true, "pack": {"float": 0},
+         "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'float'", "TypeError: '>=' not supported between instances of 'NoneType' and 'float'"],
+         "stage": "construct", "value": "float", "doc": "The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated."},
+        {"name": "Kmax", "type": "number", "truncate": true, "default": null, "none": -9223372036854775808, "pack": {"int": 1},
+         "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", ""],
+         "integral_only": true,
+         "stage": "construct", "value": "int|None", "doc": "The number of tapers; None returns one taper as a 1-D array."},
+        {"name": "sym", "type": "truthy", "default": true, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""],
+         "stage": "construct", "value": "bool", "doc": "True: the symmetric taper (filter design); False: the periodic one (spectral analysis)."},
+        {"name": "norm", "type": "enum", "default": null, "none": -9223372036854775808, "int_code": true, "pack": {"int": 3},
+         "spellings": {"approximate": -4611686018427387904, "subsample": -6917529027641081856},
+         "enum_text": "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}",
+         "kind_texts": ["", "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}", "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}", "", ""],
+         "stage": "construct", "value": "int|str|None", "doc": "2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it)."},
+        {"name": "return_ratios", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""],
+         "stage": "construct", "value": "bool", "doc": "Also return the concentration ratio of each taper."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "window", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 5},
+         "when": {"int": 1, "equals": -9223372036854775808}, "doc": "The taper (Kmax None)."},
+        {"name": "windows", "kind": "array", "dtype": "F64", "shape": "[k,m]", "pack": {"address": 0}, "capacity": {"int": 5},
+         "when": {"int": 1, "not": -9223372036854775808}, "doc": "The Kmax tapers, one per row, most concentrated first."},
+        {"name": "ratios", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 1}, "capacity": {"int": 6},
+         "when": {"int": 4, "equals": 1}, "doc": "The concentration ratios (return_ratios=True)."}
+      ],
+      "conformance": {"refusal": {"param": "NW", "kind": "float", "value": 300.0, "text": "ValueError: NW must be less than M/2."}}
+    }
+  ]
+}

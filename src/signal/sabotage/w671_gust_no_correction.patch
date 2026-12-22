@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -253,7 +253,7 @@ def gust_line(x: SigPtr, y: SigPtr, b: SigPtr, a: SigPtr, nc: Int, pt: SigPtr, wt: SigPtr, m:
+         var r = gust_row(t, n, m)
+         if r >= 0:
+             for j in range(c):  # the correction's words
+-                v = ftz(v + sig_mul(ftz(wt.unsafe_load(r * c + j)), work.unsafe_load(ic + j)))
++                v = ftz(v + Float32(0) * sig_mul(ftz(wt.unsafe_load(r * c + j)), work.unsafe_load(ic + j)))  # SABOTAGE w671-gust-no-correction (lane w671, 2026-12-23): Gustafsson's correction W ic is not added (y = y_fb), both columns (signal.filtfilt method='gust')
+         y.unsafe_store(sig_at(line, t, n, inner), v)
+
+

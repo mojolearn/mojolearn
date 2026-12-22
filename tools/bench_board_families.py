@@ -3836,7 +3836,7 @@ for _n, _a, _k in (("filtfilt", ("b", "a", "x"), {}), ("sosfiltfilt", ("sos", "x
                    ("online_changepoint_detection", ("cp",), {}),
                    ("csd_array_multitaper", ("mt", MT_SFREQ), {}), ("coherence_multitaper", ("mt", MT_SFREQ), {}),
                    ("tfr_array_multitaper", ("mt", MT_SFREQ, "freqs"), {}),
-                   ("multitaper_jackknife", ("mt", MT_SFREQ), {}), ("dpss", (4_096, 4.0), {"Kmax": 7}),
+                   ("multitaper_jackknife", ("mt", MT_SFREQ), {}),
                    ("lombscargle", ("ls_t", "ls_y", "ls_f"), {}), ("psd_array_multitaper", ("mt", MT_SFREQ), {}),
                    ("multitaper_ftest", ("mt", MT_SFREQ), {}),
                    ("istft", ("P:Z",), {"nperseg": 256}), ("idwt", ("P:cA", "P:cD", "db4"), {}),
@@ -3849,6 +3849,9 @@ for _n, _a, _k in (("filtfilt", ("b", "a", "x"), {}), ("sosfiltfilt", ("sos", "x
               if _n == "idwt" else
               _staged(lambda np, X: {"coeffs": _api("signal.wavedec")(X["x"], "db4", level=5)})
               if _n == "waverec" else None))
+# (lane w671, 2026-12-23: dpss moved to SciPy's module, signal.windows.dpss; no alias; the slug keeps its name)
+_fn("signal-dpss", "signal", "signal.windows.dpss", gen_sig3, (4_096, 4.0), {"Kmax": 7},
+    "signal.windows.dpss(the signal lanes' batch)", "scipy.signal.windows")
 for _n, _a in (("compute_iou", ("y_pred", "y")), ("get_confusion_matrix", ("y_pred", "y")),
                ("compute_volume_similarity", ("y_pred", "y")), ("compute_hausdorff_distance", ("y_pred", "y")),
                ("compute_average_surface_distance", ("y_pred", "y"))):

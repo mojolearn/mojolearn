@@ -1,5 +1,5 @@
 function varargout = lfilter(varargin)
-%LFILTER  Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+%LFILTER  Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
 %   [y, zf] = mojolearn.signal.lfilter(b, a, x, axis, zi, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     b: an array (F64).

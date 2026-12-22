@@ -53,10 +53,11 @@ def design_window_kernel(code: Int32, p0: UInt64, p1: UInt64, count: Int32, cent
 
 
 def design_fir_tap_kernel(numtaps: Int32, edges: DW, ne: Int32, code: Int32, p0: UInt64, p1: UInt64, count: Int32,
-                          center_none: Int32, dst: DW):
+                          center_none: Int32, dst: DW, sym: Int32):
     var i = _tid()
     if i < Int(numtaps):
-        dst[i] = fir_tap_unit(i, Int(numtaps), edges, Int(ne), Int(code), p0, p1, Int(count), center_none != 0)
+        dst[i] = fir_tap_unit(i, Int(numtaps), edges, Int(ne), Int(code), p0, p1, Int(count), center_none != 0,
+                              sym != 0)
 
 
 def design_win_mul_kernel(numtaps: Int32, win: DW, dst: DW):
@@ -179,13 +180,15 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     elif p.nc == DS_FIRWIN:
         ctx.enqueue_function[design_fir_tap_kernel](
             Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(WIN_BOXCAR if dpss_win else p.p0), UInt64(p.w19),
-            UInt64(p.w20), Int32(p.p1), Int32(p.p2), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+            UInt64(p.w20), Int32(p.p1), Int32(p.p2), y.unsafe_ptr(), Int32(1 if p.w21 == 0 else 0),
+            grid_dim=_grid(n_out), block_dim=_TPB,
         )
         if dpss_win:
-            # scipy's `h *= get_window(('dpss', NW), numtaps, fftbins=False)` (signal/host/design_host.mojo's order)
+            # scipy's `h *= get_window(('dpss', NW), numtaps, fftbins=False)` (signal/host/design_host.mojo's order;
+            # lane w671: periodic for a 'dpss_periodic' name, w21 = 1)
             var win = ctx.enqueue_create_buffer[DType.uint64](max(n_out, 1))
             var spare = ctx.enqueue_create_buffer[DType.uint64](1)
-            dpss_device_into(ctx, n_out, UInt64(p.w19), 1, DPSS_NORM_APPROXIMATE, True, False, win, spare, hold)
+            dpss_device_into(ctx, n_out, UInt64(p.w19), 1, DPSS_NORM_APPROXIMATE, p.w21 == 0, False, win, spare, hold)
             ctx.enqueue_function[design_win_mul_kernel](
                 Int32(n_out), win.unsafe_ptr(), y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
             )
