@@ -297,7 +297,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   place for it, in every language. The old name is gone.
 - **One bfloat16 rounding; `linalg_fast` is gone.** Every conversion to bfloat16 rounds to nearest even with
   subnormal numbers kept, as PyTorch's `Tensor.to(torch.bfloat16)` (the identical build flushed them to zero first),
-  so a bfloat16 subnormal converts back to itself; bits change for subnormal inputs only. The module `linalg_fast` is
+  so a bfloat16 subnormal converts back to itself; bits change for subnormal inputs only. A NaN converts to the one
+  quiet bfloat16 NaN 0x7FC0 (PyTorch's CPU cast; it kept its sign), and autograd's bfloat16 autocast rounds with the
+  same body. The module `linalg_fast` is
   removed: `linalg.to_bf16`, `from_bf16` and `matmul_bf16` run the fast Apple library's own bfloat16 kernels there,
   and `linalg_fast.has_bf16()` is `linalg.profile()`'s field `has_bf16`.
 - **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are

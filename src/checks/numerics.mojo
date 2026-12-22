@@ -1728,8 +1728,11 @@ def f32_to_bf16_bits_rne(x_in: Float32) -> UInt16:
     """DEVIATION 2901: the narrowing seam, round to nearest even on the
     discarded 16 bits. Contract L-2.
 
-    A NaN keeps its sign and top payload bits and is forced quiet, so a NaN
-    never narrows to an infinity. An overflow rounds up into the infinity
+    A NaN narrows to the one quiet NaN word 0x7FC0 (c10::BFloat16's
+    round_to_nearest_even, PyTorch's CPU cast, and core/nan_canon.mojo's
+    bfloat16 word; lane w641a: it kept the sign and top payload bits, while
+    autograd's AMP rounding, a second copy of this body now deleted, wrote
+    0x7FC0), so a NaN never narrows to an infinity. An overflow rounds up into the infinity
     encoding, which is what round-to-nearest means at the top of the range.
     A float32 subnormal rounds to its nearest bf16 (a bf16 subnormal or the
     signed zero), as PyTorch's `Tensor.to(torch.bfloat16)` rounds it: the
@@ -1746,7 +1749,7 @@ def f32_to_bf16_bits_rne(x_in: Float32) -> UInt16:
     if (b & UInt32(0x7F800000)) == UInt32(0x7F800000) and (
         b & UInt32(0x007FFFFF)
     ) != UInt32(0):
-        return UInt16((b >> UInt32(16)) | UInt32(0x0040))
+        return UInt16(0x7FC0)
     var lsb = (b >> UInt32(16)) & UInt32(1)
     var rounded = b + UInt32(0x7FFF) + lsb
     return UInt16(rounded >> UInt32(16))

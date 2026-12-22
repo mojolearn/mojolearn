@@ -35,7 +35,7 @@ both sides describes a per-cell scale.
 | clause | seam | spelling | deviation |
 |---|---|---|---|
 | L-1 | bf16 widening | `bf16_bits_to_f32`: bits shifted up 16; exact | 2900 |
-| L-2 | bf16 narrowing | `f32_to_bf16_bits_rne`: round to nearest even on the low 16 bits, subnormals included (no flush first, since 2026-12-23); NaN kept quiet with its sign; overflow rounds to the infinity | 2901 |
+| L-2 | bf16 narrowing | `f32_to_bf16_bits_rne`: round to nearest even on the low 16 bits, subnormals included (no flush first, since 2026-12-23); a NaN is the one quiet word 0x7FC0 (c10::BFloat16's, since lane w641a; it kept its sign before), and autograd's AMP bfloat16 cast is this same body; overflow rounds to the infinity | 2901 |
 | L-3 | int8 row scale | `int8_row_exponent`: `e = floor(log2 absmax) - 6`, read from the exponent field, so `absmax * 2^-e` lies in `[64, 128)`; an all-zero row takes `e = 0`; the absmax is a maximum, exact and order-free | 2905 |
 | L-4 | int8 code | `quantize_int8_value`: `clamp(rne(ftz(x) * 2^-e), -127, 127)`; the multiply is by a power of two and exact unless it lands below the smallest normal, where the flush zeroes it; for a row whose `e` is below -127 (absmax below `2^-121`, so `2^-e` is not a float32) the product is formed as `(x * 2^64) * 2^(-e - 64)`, two exact steps, the same value (lane oracle-G3, 2026-12-04: before, `2^-e` was the infinity, the row's nonzero codes clamped to 127 and its zeros were `0 * inf`); `rne` is the magic-constant rounding `f32_round_half_even`; a NaN codes to 0 | 2902, 2905 |
 | L-5 | sum to float | `i32_to_f32_pinned`: the Int32 sum split into a 20-bit high part and a 12-bit low part, each converted exactly, the high part scaled by `2^12` exactly, one IEEE addition | 2904 |

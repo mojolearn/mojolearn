@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "zoom",
-      "doc": "Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype).",
+      "doc": "Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "zoom", "output", "order", "mode", "cval", "prefilter", "*", "grid_mode", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.image.functions.v1", "operation": 2, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
@@ -27,13 +27,13 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The zoomed array, round(n * zoom) along each axis, in the input's float dtype (float64 for a float64 input, else float32)."}
+        {"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The zoomed array, round(n * zoom) along each axis, in the input's float dtype (float64 for a float64 input, else float32; the arithmetic is float32 on every device, so a float64 answer holds float32 values widened exactly, where scipy computes in float64)."}
       ],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "edge", "text": "RuntimeError: mojolearn.ndimage.zoom: boundary mode not supported: 'edge' (reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap)"}}
     },
     {
       "name": "map_coordinates",
-      "doc": "Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32.",
+      "doc": "Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "coordinates", "output", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.image.functions.v1", "operation": 3, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
@@ -59,7 +59,7 @@
     },
     {
       "name": "spline_filter",
-      "doc": "The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64).",
+      "doc": "The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "order", "output", "mode", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.image.functions.v1", "operation": 4, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
@@ -82,7 +82,7 @@
     },
     {
       "name": "spline_filter1d",
-      "doc": "The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64).",
+      "doc": "The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "order", "axis", "output", "mode", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.image.functions.v1", "operation": 5, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
@@ -106,7 +106,7 @@
     },
     {
       "name": "affine_transform",
-      "doc": "Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32.",
+      "doc": "Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "matrix", "offset", "output_shape", "output", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 18, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
