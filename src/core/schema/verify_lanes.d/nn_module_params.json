@@ -124,7 +124,7 @@
      "note": "Lane w605: the SGD lane's step in its device form: grads_to_device(G) puts the gradient in the optimizer's block in the model's library (on a GPU column the one upload; the CPU column a copy), step_device() steps from it with no gradient given: no transfer in the step, the model's training session stepped in place (sequence/model_live_device.mojo). The same words as the host lane (one body, sequence/model_live_step.mojo): W - lr G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] (exact), its digest the host lane's. Tamper: the kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
        {"method": "grads_to_device", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
@@ -137,7 +137,7 @@
      "note": "Lane w605: the Adam two-step lane in its device form: one grads_to_device(G), then two step_device() from the kept gradient: the moments and the step count are the optimizer's block in the model's library (made once at its first step, kept between steps), so the second step's bias corrections read t = 2: W - sign(G) = [[-0.5, -2.0, 1.25], [0.5, 1.0, -1.5]] to 2e-6, its digest the host lane's (one body). A block rebuilt each step repeats step one (t = 1): 0.67 sign(g) at step two. Tamper: the kept gradient's first word (both steps read it).",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
        {"method": "grads_to_device", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
@@ -151,7 +151,7 @@
      "note": "Lane w605: the two-optimizer lane in its device form: each optimizer has its own block in the model's library (one per optimizer, keyed by it) and steps the model's ONE storage where it lives, so each reads the other's update: W - 0.75 G = [[0.3125, -1.375, 0.625], [0.75, 0.1875, -0.59375]] (exact), its digest the host lane's. Tamper: the second optimizer's kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$a"},
        {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}, {"key": "module", "refs": ["make:0"]}], "as": "$b"},
@@ -167,32 +167,32 @@
      "note": "Lane w605: the optimizer's state after a step over the model, read by its state_dict (torch's Adam.state_dict()['state'][i]['exp_avg']): Adam(lr=0.5, betas=(0.9, 0.999)) over the W model, one step with G: exp_avg = (1 - 0.9) g = 0.1 G^T = [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125] (float32's 1 - 0.9 is 0.100000024: within 1e-7), t = 1. The optimizer's state_dict is digested (its exp_avg_sq = 0.001 g^2 and buf_initialized with it). Tamper: the gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
        {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
        {"method": "state_dict", "on": "$o", "digest": true}
      ],
-     "expect": [{"of": "exp_avg", "values": [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125], "atol": 1e-7}]},
+     "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125], "atol": 1e-7}]},
 
     {"lane": "identity.sequential-parameters-live.adam-state.device", "profile": "identity", "same_as": "identity.sequential-parameters-live.adam-state",
      "note": "Lane w605: the Adam state lane after a device-form step (grads_to_device, step_device): the moments live in the optimizer's block in the model's library and come back to the optimizer only when its state is read (one STATE_GET at this state_dict, never per step): exp_avg = 0.1 G^T to 1e-7, the digest the host lane's. Tamper: the kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
        {"method": "grads_to_device", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
        {"method": "step_device", "on": "$o"},
        {"method": "state_dict", "on": "$o", "digest": true}
      ],
-     "expect": [{"of": "exp_avg", "values": [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125], "atol": 1e-7}]},
+     "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125], "atol": 1e-7}]},
 
     {"lane": "identity.sequential-parameters-live.lamb", "profile": "identity",
      "note": "Lane w605: LAMB (timm's Lamb, a sequence optimizer whose body is lamb_core, the compiled fit's, run in the model's library: on a GPU column on the model's training session, the gradient uploaded once) over the W model, one step with G, lr 0.5, weight_decay 0, grad_averaging, bias_correction, max_grad_norm 1.0 (the defaults but weight_decay): the global clip divides G by max(||G||, 1) = ||G|| = sqrt(0.0625 + 1 + 0.25 + 0.0625 + 0.25 + 0.015625) = sqrt(1.640625) = 1.28087..; step 1's bias-corrected moments are g' and g'^2 (g' = G / 1.28087, grad_averaging: exp_avg = 0.1 g', exp_avg_sq = 0.001 g'^2, bc1 = 0.1, bc2 = 0.001), the update u = g' / (|g'| + 1e-6) = sign(g) (1 - 1e-6 / |g'|), |g'| >= 0.0976; the trust ratio is 1.0 (weight_decay 0 and always_adapt off: timm applies ||W|| / ||u|| only then), so W - 0.5 sign(G) = [[0.0, -1.5, 0.75], [1.0, 0.5, -1.0]] to 1e-5 (the eps term moves a word by at most 0.5 * 1.03e-5). Without the bias corrections the update is sqrt(0.001) / 0.1 = 0.316 sign(g). Tamper: the gradient's first word (it moves the clip's norm: the digest moves).",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
-       {"method": "linear", "on": 0, "values": [{"key": "units", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
        {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"make": "LAMB", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "weight_decay", "kind": "float", "number": 0.0}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
        {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},

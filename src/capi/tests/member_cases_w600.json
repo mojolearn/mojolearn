@@ -25,7 +25,7 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "grads_to_device", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
@@ -36,31 +36,42 @@
       "expect": [{"of": "net.0.weight", "values": [0.75, 0.5, 1.5]}, {"of": "net.0.bias", "values": [-1.0, 0.25, -0.125]}]}
    ]},
   {"name": "w605_groups_over_one_model",
-   "fixture": "Lane w605 (the parity gap w600a left), every language: parameter groups over a model given as ParamGroup specifications (`groups=`, the form of the languages without dictionaries; Python's list of dicts as params makes the same groups), and ONE model given where the list is taken (module=model). SGD(lr=0.5, module=model, groups=[ParamGroup(params=1), ParamGroup(params=1, lr=0.25)]) over the layer_norm of width 3: the weight in the first group at the optimizer's lr 0.5, the bias in the second at 0.25 (torch's param_groups, per-group lr). One step with G: weight 1 - 0.5 [0.25, 0.5, -0.5] = [0.875, 0.75, 1.25], bias -0.25 [1.0, -0.25, 0.125] = [-0.25, 0.0625, -0.03125] (exact).",
+   "fixture": "Lane w605 (the parity gap w600a left), every language: parameter groups over a model given as ParamGroup specifications (`groups=`, the form of the languages without dictionaries; Python's list of dicts as params makes the same groups), and ONE model given where the list is taken (module=model). SGD(lr=0.5, module=model, groups=[ParamGroup(params=1), ParamGroup(params=1, lr=0.25)]) over the layer_norm of width 3: the weight in the first group at the optimizer's lr 0.5, the bias in the second at 0.25 (torch's param_groups, per-group lr). One step_device with G (lane w703: the device form takes groups over a model; `step` over groups is w667_sgd_two_groups_two_rates): weight 1 - 0.5 [0.25, 0.5, -0.5] = [0.875, 0.75, 1.25], bias -0.25 [1.0, -0.25, 0.125] = [-0.25, 0.0625, -0.03125] (exact).",
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}]}, "as": "$g0"},
      {"make": {"estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}, {"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$g1"},
      {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "ref": "$self"}, {"param": "groups", "refs": ["$g0", "$g1"]}]}, "as": "$o"},
-     {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "step_device", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
      {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.875, 0.75, 1.25]}, {"of": "0.bias", "values": [-0.25, 0.0625, -0.03125]}]}
    ]},
-  {"name": "w605_groups_without_module_refused",
-   "fixture": "Lane w605: groups= names the tensors of the models given as module=; an optimizer over arrays is refused in the core's words naming torch's form (params as a list of group dicts).",
-   "estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}],
+  {"name": "w703_radam_steps_the_model",
+   "fixture": "Lane w703: RAdam(lr=0.5, betas=(0.5, 0.75), module=model) over the layer_norm of width 3 (weight [1, 1, 1], bias [0, 0, 0]), one step with G. torch/optim/radam.py _single_tensor_radam: exp_avg = (1 - 0.5) g, bias_corrected_exp_avg = exp_avg / (1 - 0.5) = g; rho_inf = 2 / (1 - 0.75) - 1 = 7, rho_1 = 7 - 2 x 0.75 / (1 - 0.75) = 1 <= 5, so the step is not rectified: param.add_(g x lr x 1.0, alpha=-1.0): weight 1 - 0.5 [0.25, 0.5, -0.5] = [0.875, 0.75, 1.25], bias -0.5 [1.0, -0.25, 0.125] = [-0.5, 0.125, -0.0625] (exact).",
+   "estimator": "Sequential", "construct": [],
    "calls": [
-     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "groups", "refs": ["$self"]}]}, "as": "$o",
-      "refusal": {"contains": "groups= names the tensors"}}
+     {"method": "layer_norm", "values": []},
+     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
+     {"make": {"estimator": "RAdam", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "betas", "kind": "numbers", "value": [0.5, 0.75]}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
+     {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
+     {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.875, 0.75, 1.25]}, {"of": "0.bias", "values": [-0.5, 0.125, -0.0625]}]}
+   ]},
+  {"name": "w703_radam_without_a_model_refused",
+   "fixture": "Lane w703: an RAdam made without a model is Sequential.configure's settings; a step of it is refused in the core's words, which name both forms it takes.",
+   "estimator": "RAdam", "construct": [],
+   "calls": [
+     {"method": "step", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}],
+      "refusal": {"contains": "steps a model's own parameters"}}
    ]},
   {"name": "w605_param_device_refused",
    "fixture": "Lane w605: an optimizer constructed over a model holds no copy of its parameters (it steps them where they live), so param_device is refused in the core's words naming the model's own reads (parameters(), named_parameters(), state_dict()).",
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "params_to_device", "on": "$o"},
