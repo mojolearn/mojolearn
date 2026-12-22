@@ -426,6 +426,65 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   mojo,lean}_template.py` and their hand-written runtimes (`cpp/include/mojolearn/mojolearn.hpp`,
   `rust/mojolearn/src/lib.rs`, `go/mojolearn/*.go` runtime, `julia/Mojolearn.jl/src/*.jl` runtime, `r/mojolearn/R/model.R`),
   forms-test cases in `tools/ops/adapter_forms.sh`'s per-language tests.
+  AMENDED L3 (lane w687, 2026-12-23, Andrew's two instructions: "the device hand-over is done through the C ABI and
+  MANAGED INSIDE THE MOJO CORE"; "the core can wait on a foreign framework's stream itself"), ABI 17 unchanged in
+  number (not shipped). (1) THE DIRECT FORM: a member call's array, X, y and sample_weight may be the `DLManagedTensor *`
+  itself, dtype word MOJOLEARN_LAYOUT_DLPACK 32768 (| MOJOLEARN_DLPACK_VERSIONED 1 | MOJOLEARN_ARRAY_INOUT 512), rank 0,
+  shape NULL: a new value of the existing dtype word, no struct changed. The receiving C entry (mojolearn_member_fit /
+  _call / _call_named, _call_form / _call_form_named / _output_form_x, mojolearn_estimator_new_with_block: capi root
+  `_CallArrays`) lowers it ONCE before any reader (core/dlpack_in.mojo `dlpack_lower_block` / `dlpack_lower_one`: one
+  compare per array for a call with none; the description owned by the call and freed when it returns, on every
+  path); the caller-filled `mojolearn_device_array` left the header (a caller's MOJOLEARN_LAYOUT_DEVICE word is refused
+  in words). `mojolearn_dlpack_describe` stays for ONE need, said here: a FUNCTION's array, whose outputs every adapter
+  sizes before the call from ranks and extents (`mojolearn_function_call_form` takes no array address), and Python's
+  host-tensor admission, which builds its records from the description; it now describes HOST tensors only (a device
+  tensor is refused there in words naming the direct form), and a function given the direct form refuses it in words
+  (core/dlpack_in.mojo `dlpack_function_refused`). Owed (OPEN_WORK D): the sizing call given the arrays' addresses, then
+  the export deleted. Verify's lane identity.dlpack-in.array-astype.f64-to-i32 enters a FUNCTION (array_astype), so it
+  keeps the described host form, unchanged. Python's `_device_run` passes the capsule's managed pointer with the layout
+  word (`_DeviceArray(managed, flags, keep)`); the C runner's smoke_device_array.h builds DLManagedTensors. (2) THE
+  CALLER'S STREAM: the run's `stream` keyword (Program.run parameter 2, ImportedProgram.run / run_torch parameter 0;
+  nn_session.json), an integer CUstream / hipStream_t; autograd/program_device_execution.mojo `program_device_execute`
+  wraps it ONCE per call (`ctx.create_external_stream`), records one event on it (`caller.record_event`) and makes the
+  library's default stream wait on it (`ctx.stream().enqueue_wait_for`) before the first input copy; 0 keeps ABI 15's
+  rule (the caller synchronized). The end-of-call `sync()` REMAINS on every device run: DeviceExec releases a call's
+  input copies and temporaries only at a sync (sequence/exec_device.mojo `free`), so after it the outputs are complete
+  and the caller's stream needs no event of ours; replacing it by a second event is OPEN_WORK D. Python passes PyTorch's
+  current stream (`_torch_stream`; the legacy default stream, handle 0, is synchronized as a stream, not the device);
+  `_torch_synchronize` deleted; MAX gives no handle, so `_max_synchronize` stays and passes 0. The wrong note at
+  xtrees/tree_import_device.mojo ("DeviceContext has no create_event") corrected. NEVER RUN ON A GPU: RUN OWED at the
+  first GPU round (L5).
+  WRITTEN by lane w687 (2026-12-23), L4, per language (the type taken; the owner returned; the release idiom; refused):
+  C++: `mojolearn::DLPackTensor` (move-only, over `mojolearn::dl::DLManagedTensor[Versioned]`, the standard's layout
+  declared in the header) given by `Input::dlpack(owner, out)` in the direct form; a run's device outputs
+  `Outputs::take_dlpack("output<k>")`; destructor (RAII) frees once, `release()` disarms; `Input::dlpack(managed,
+  versioned)` stays the described host form for functions. Rust: `DlpackTensor::from_raw(*mut c_void, versioned)`
+  (no crate dependency; dlpark / tch users pass their raw pointer), `as_array()` / `as_output()` / `View::from(&t)`;
+  outputs `FunctionOutput::Device` + `Outputs::take_dlpack`; `Drop` frees once, `into_raw()` disarms. Go:
+  `OwnDLPack(unsafe.Pointer, versioned)` (cgo users); a device output is a `*DLPackTensor` in `Output.Array`; `Close()`
+  + finalizer, `Release()`, `AsOutput()`. Julia: `DLPackOwner(::Ptr{Cvoid})` (raw pointer: CUDA.jl / AMDGPU.jl arrays
+  through DLPack.jl, whose API was not read here, so no package extension is written), `dlpack_out`; outputs
+  `DLPackOwner`; finalizer + `close`, `release!`. R: `dlpack_tensor(externalptr)` (raw externalptr form; torch for R:
+  not verified), `dlpack_out`, `dlpack_free`, `dlpack_release`; outputs a "mojolearn_dlpack" externalptr with a C
+  finalizer (glue template). MATLAB: REFUSED IN WORDS naming `gather(x)` (mojolearn_mex.c `ml_gpu_words` at every class
+  refusal): no DLPack export, and whether mxGPUArray can wrap foreign device memory could not be read here (no MATLAB
+  installation): a language limit, not a core gap. Lean: `DLPackTensor.own (address : UInt64)` (raw pointer through
+  the C shim; an external object with a finalizer), `NDArray.ofDLPack` / `dlpackOut` (Buffer.dlpack: taken by a block
+  entry and X, refused in words as a named value or function array); outputs Buffer.dlpack NDArrays
+  (`NDArray.dlpackTensor?`); `DLPackTensor.free` / `release`. Mojo: `DLPackTensor(managed, versioned)` (a MAX driver
+  buffer's DLPack export, or any address), `view()` / `output_view()` in the direct form; outputs
+  `capi_pack.result_dlpack(result, "output<k>")` (the generated typed run reads host outputs; a device field is
+  refused there in the core's words); `__del__` frees once, `release()`. DESIGN: a runtime-level owner and view per
+  language; NO generated signature changed except the run's new `stream` keyword (schema) and Python's run_torch lambda
+  (python_template). HOST-PATH COST: one class / type / tag test per array where the language's packer already
+  branches on the array's kind, and one bit test per RESULT field in the generic reader; nothing per element.
+  SYNCHRONIZATION per language: pass the producer's stream as `stream`, or synchronize first and pass 0. `io_layout`
+  is read through each language's generic RESULT reader (no special case); only Python has `inputs` / `outputs`.
+  Forms tests: C++, Rust, Go, Julia send a CPU DLPack tensor and see "layout=dlpack" in the stand-in's record (the
+  stand-in describes the direct form as the core does), C++, Rust and Julia count the deleter once; R, Lean, Mojo test
+  what they can without a C producer (refusals, forms, words); MATLAB names the omission. The cross-language runner
+  element (a CPU DLPack tensor in, the host array's answer line) is NOT added: R, MATLAB and Lean cannot make a
+  DLManagedTensor without a C producer, and the case-runner parts are lane w620's; listed in OPEN_WORK D.
 - L5 the cross-language workflow cases (item 4): verify lanes at the C interface, which every language's verify entry
   runs from its installed package: the single-cell plan (exists: `identity.extras-single-cell-plan.*`, G23.json, plus
   the spatial-autocorr lane added by w603), import and run a model (exists: `identity.sequence-onnx-import.*`), read
@@ -452,6 +511,14 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   a device-memory count the core-outputs lane reads before and after its free, the one check a digest cannot make).
   (d) the C replay is unchanged (no device memory to start from); each language's device wrapper (L4) is tested by its
   forms test over the stand-in library, never on a device.
+  (e) ADDED by lane w687 (2026-12-23): the device-run lanes' arrays are lent as DLManagedTensors in the direct form
+  (MOJOLEARN_LAYOUT_DLPACK; verify builds the kDLCUDA / kDLROCM tensor over its own device buffer, no caller-filled
+  record), and one more lane, `identity.device-run.mnist-12.foreign-stream`: the inputs written by a kernel the verify
+  queues on a SECOND stream it creates, no synchronize, that stream's handle given as the run's `stream`; the digest
+  must equal the host run's (the read saw the producer's values); its fault arm drops the event wait in
+  program_device_execution.mojo (`coverage-device-run-stream-wait-skipped`, side gpu: the lane MOVED or is flaky by
+  design: the arm must make it read stale words deterministically, a delay kernel on the second stream before the
+  write). RUN OWED at the first GPU round; it is where the stream wait is judged.
 - L6 the measurements of item 3 (device copies; whole-device against stream synchronization) at the first GPU run
   Andrew approves.
 - L7 the container (Design 3). Files: new `src/formats/single_cell_data.mojo` (the member), a new schema family file
