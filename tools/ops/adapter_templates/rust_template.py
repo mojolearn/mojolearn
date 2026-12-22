@@ -3137,6 +3137,84 @@ fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool
     }
 }
 
+/// lane w646b (the attribute kind): one field of an attribute's answer digested: an array as it is, a number as a
+/// 1 x 1 array of the field's declared dtype
+fn field_answer(name: &str, part: &str, value: &FunctionOutput, dtype: &str) {
+    let answer = match value {
+        FunctionOutput::Array(a) => nd_ref(a),
+        FunctionOutput::Scalar(v) => {
+            match dtype {
+                "I64" => { let w = [*v as i64]; return match shaped(&w, 1, 1, "I64") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                "I32" => { let w = [*v as i32]; return match shaped(&w, 1, 1, "I32") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                "F32" => { let w = [*v as f32]; return match shaped(&w, 1, 1, "F32") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                _ => { let w = [*v]; return match shaped(&w, 1, 1, "F64") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+            }
+        }
+        other => Err(format!("the field is {other:?}, not a number or an array")),
+    };
+    match answer {
+        Ok(r) => digest(name, part, r),
+        Err(t) => refused(name, part, &t),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+/// lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+/// (Estimator::present, the core's one attribute answer: a dense attribute its value, a composed one a Map of its
+/// fields by Python name), each listed field (field, part, declared dtype) digested
+fn attribute(run: &mut usize, name: &str, class: &str, params: Params, x: &[f32], rows: usize, cols: usize,
+             steps: usize, labels: Option<&[i32]>, targets: Option<&[f32]>, attr: &str,
+             fields: &[(&str, &str, &str)]) {
+    *run += 1;
+    let mut est = match Estimator::new(class, &params) {
+        Ok(e) => e,
+        Err(e) => return refused(name, "state", e.text()),
+    };
+    let made: mojolearn::Result<View<'_>> = if steps > 0 {
+        View::sequences(x, rows, steps, cols / steps)
+    } else {
+        MatrixView::new(x, rows, cols).map(View::from)
+    };
+    let xv = match made {
+        Ok(v) => v,
+        Err(e) => return refused(name, "state", e.text()),
+    };
+    let options = Options::new();
+    let y = match (labels, targets) {
+        (Some(l), _) => Some(Target::Numeric(MatrixView::vector(l).into())),
+        (None, Some(t)) => Some(Target::Numeric(MatrixView::vector(t).into())),
+        (None, None) => None,
+    };
+    if let Err(e) = est.fit(xv, y, &options) {
+        return refused(name, "state", e.text());
+    }
+    match est.digest() {
+        Ok(d) => line(name, "state", &d),
+        Err(e) => return refused(name, "state", e.text()),
+    }
+    let first = fields.first().map(|f| f.1).unwrap_or(attr);
+    let value = match est.present(attr) {
+        Ok(r) => match r.into_value() {
+            Some(v) => v,
+            None => return refused(name, first, "the attribute hands out fitted states, not a value"),
+        },
+        Err(e) => return refused(name, first, e.text()),
+    };
+    for &(field, part, dtype) in fields {
+        if field == attr {
+            field_answer(name, part, &value, dtype);
+            continue;
+        }
+        match &value {
+            FunctionOutput::Map(o) => match o.get(field) {
+                Some(v) => field_answer(name, part, v, dtype),
+                None => refused(name, part, &format!("the attribute's answer has no field {field}")),
+            },
+            other => refused(name, part, &format!("the attribute is {other:?}, not fields by name")),
+        }
+    }
+}
+
 fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) {
     *run += 1;
     match call_function(path, arrays, values) {
@@ -3183,7 +3261,7 @@ def cross_language_rs(plans):
         "// Serial by nature: one case after another over one library load."]
     out += CROSS_LANGUAGE_RS.split("\n")
     for k, c in enumerate(cases):
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             body = ["        let mut p = Params::new();"]
             body += ["        p.set(%s, %s);" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
@@ -3195,9 +3273,18 @@ def cross_language_rs(plans):
                 body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
                 labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
-            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %d, %s, %s, %s);" % (
-                rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols,
-                c.get("x_steps", 0), labels, targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute` above, (field, part, declared dtype) per field
+                fields = ", ".join("(%s, %s, %s)" % (rust_str(f), rust_str(cross_language.attribute_part(
+                    c["attribute"], f)), rust_str(d)) for f, d in zip(c["attribute_fields"], c["attribute_dtypes"]))
+                body.append("        attribute(&mut run, %s, %s, p, &x, %d, %d, %d, %s, %s, %s, &[%s]);" % (
+                    rust_str(c["case"]), rust_str(c["estimator"]), rows, cols, c.get("x_steps", 0), labels, targets,
+                    rust_str(c["attribute"]), fields))
+            else:
+                body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %d, %s, %s, %s);" % (
+                    rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols,
+                    c.get("x_steps", 0), labels, targets,
+                    "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
         else:
             body = []
             refs = []
