@@ -56,6 +56,12 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    (`mojolearn.nn.init`), the `nn`, `nn.functional`, `optim` modules, V1 (training behaviour against pinned PyTorch
    fixtures: loss per step and final weights per optimizer), V2 (verify tests for the 37 Session operations with
    none), U (the UNet verify test).
+   Task I written by lane w682 (branch lane/w682-nn-init; merge note ~/mojolearn-evidence/w682/merge_note.md): owed
+   are its first generators, compile and runs, and two items it found: the C++ adapter lends no writable array
+   (src/capi/tests/stand_in/language_facts.json), so C++ offers no function with a required in-place array
+   (`clip_grad_norm_`, every `nn.init` function); and checks/oracle_fixtures/generator/Generator.oracle's `call`
+   header still names the deleted Generator initializer methods (tools/oracle/gen_generator.py, offline; its scale
+   cases are the nn.init formulas and stay valid).
 4. SciPy / NumPy tasks in order: T2 `bootstrap` / `permutation_test` to `stats` (running); T3 `linalg` follows SciPy
    (`qr`, `svd`, singular `solve` raises, empty and stacked input, `expm` size) with the bf16 consolidation (one
    rounding rule: nearest-even keeping subnormals); T1 `minimize` bounds on the one L-BFGS body, options, `linprog`
