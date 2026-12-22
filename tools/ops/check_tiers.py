@@ -234,6 +234,8 @@ def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
             continue
         if _under(p, CASES):
             why.setdefault("c", f"the core's case values {p} (replayed once, by the C runner)")
+        if _under(p, C_RUNNER_DATA):   # (audit w679a: an oracle a hand-written part of the C runner opens)
+            why.setdefault("c", f"a fixture the C runner reads at run time {p}")
         for a, prefixes in ADAPTER_PATHS.items():
             if _under(p, prefixes):
                 why.setdefault(a, f"its own file {p}")
@@ -570,15 +572,31 @@ def scoped_text(text: str, index, keep, why: str) -> tuple[str, int, int]:
     return "\n".join(body) + "\n", len(kept), len(index)
 
 
+#: AUDIT w679a (2026-12-23): THE UNITS WHOSE CASES RUN OTHER UNITS' CODE BY A VALUE. A case is attributed to the units of
+#: every estimator and function it NAMES (case_index), but a meta-estimator, a search, a cross-validation, a conformal
+#: wrapper (meta: Ensemble, Split, Conformal, CrossVendor), a recipe run (recipe) or a single-cell run
+#: (formats: adapters.single_cell.run reaching prepsel, decomposition, cluster) also runs estimators it does not name
+#: (a default base estimator, a recipe's steps), through the member-reference door, which no import edge shows. Their
+#: records are kept whenever any library changed (an extra replay only runs; a miss would leave a changed path unreplayed)
+WRAPPING_UNITS = frozenset({"meta", "recipe", "formats"})
+#: AUDIT w679a: data the C runner reads at run time outside its own directory (src/capi/tests/): the oracle fixtures its
+#: hand-written parts open (src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv, blocks/*.oracle, survival/*.oracle,
+#: cnn/, ...). They were in no key of the `adapter c` row (tools/ops/verdict_table.py adapter_reads), so an edited
+#: oracle kept the row carried at its old verdict. Not C_RUNNER (every verify row's runner): only the replay reads them
+C_RUNNER_DATA = ("src/checks/oracle_fixtures/",)
+
+
 def c_keep(units: str, changed_lines: set):
     """The C runner's records (module note): those of the rebuilt UNITS (a comma list; `none` none), every record
-    naming no unit when any unit was rebuilt, and every record whose text changed. None: the whole file (`all`)."""
+    naming no unit when any unit was rebuilt, every record of a WRAPPING_UNITS unit when any unit was rebuilt, and every
+    record whose text changed. None: the whole file (`all`)."""
     if units == "all":
         return None
     rebuilt = {u for u in units.split(",") if u and u != "none"}
 
     def keep(kind, names, u, line):
-        return kind in ALWAYS_C or line in changed_lines or (bool(rebuilt) and (u is None or bool(u & rebuilt)))
+        return kind in ALWAYS_C or line in changed_lines or (bool(rebuilt) and (
+            u is None or bool(u & rebuilt) or bool(u & WRAPPING_UNITS)))
     return keep
 
 
@@ -640,21 +658,42 @@ def cmd_cases(a) -> int:
     text = (repo / CASES_FILE).read_text(encoding="utf-8")
     classes, functions = unit_maps()
     index = case_index(text, classes, functions)
+    # AUDIT w679a (2026-12-23): ONE REFERENCE FOR THE C RUNNER'S SCOPE. Its units (--units, lib's changed-units.txt) are
+    # decided against the library of the evidence's last whole replay (evidence_scope), but its own files and its
+    # changed records were read against <since> only, another commit: a runner or case edit between the evidence's
+    # replay and <since> was replayed by nobody. With --reference (the table's library-bytes.json) the changes since
+    # that replay's commit join <since>'s; that commit not in this checkout's history: the whole file
+    c_refs = [a.since]
+    ref_doc = None
+    if getattr(a, "reference", ""):
+        import verdict_table as VT
+        ref_doc = VT.read_library_bytes(a.reference)
+    ran = (ref_doc or {}).get("ran_sha", "")
+    c_changed: list[str] | None = changed
+    if ran and ran != a.since:
+        try:
+            c_changed = sorted(set(changed) | set(changed_files(repo, ran, a.sha)))
+            c_refs.append(ran)
+        except (subprocess.CalledProcessError, OSError):
+            c_changed = None
     for x in adapters:
         if x == "c":
             # its runner's own code, or what every runner reads (the case file and the case sources beside it are
             # values, scoped below)
-            if any(p == "tools/ops/capi_smoke.sh" or (p.startswith("src/capi/tests/") and p.endswith((".c", ".h")))
-                   or (_under(p, ALL_ADAPTERS) and Path(p).name not in TEMPLATE_ADAPTER) for p in changed):
+            if c_changed is None:
+                keep, why = None, f"the evidence's replay commit {ran[:10]} is not in this checkout's history"
+            elif any(p == "tools/ops/capi_smoke.sh" or (p.startswith("src/capi/tests/") and p.endswith((".c", ".h")))
+                     or (_under(p, ALL_ADAPTERS) and Path(p).name not in TEMPLATE_ADAPTER) for p in c_changed):
                 keep, why = None, "its own files or a shared adapter input changed"
             else:
                 moved: set = set()
-                if CASES_FILE in changed:
-                    try:
-                        old = git(repo, "show", f"{a.since}:{CASES_FILE}")
-                    except subprocess.CalledProcessError:
-                        old = ""   # the file is new since <since>: every record changed
-                    moved = set(text.split("\n")) - set(old.split("\n")) - {""}
+                if CASES_FILE in c_changed:
+                    for ref in c_refs:
+                        try:
+                            old = git(repo, "show", f"{ref}:{CASES_FILE}")
+                        except subprocess.CalledProcessError:
+                            old = ""   # the file is new since that commit: every record changed
+                        moved |= set(text.split("\n")) - set(old.split("\n")) - {""}
                 keep = c_keep(a.units or "none", moved)
                 why = f"the cases of units {a.units or 'none'}" + (f" and {len(moved)} changed records" if moved else "")
         else:
@@ -1003,13 +1042,23 @@ def changed_scope(plan: str, reach: dict | None = None) -> str:
 # (tools/ops/built_bytes.py) equals the evidence's is the code the evidence ran on; any other is changed. The front
 # changed, or a helper library (the owned host math, the selector: every case loads them): every case. No evidence
 # record, or a digest missing on either side: every case (nothing is known to be unchanged).
-def evidence_scope(now: dict | None, evidence: dict | None, reach: dict | None) -> tuple[str, str]:
+# AUDIT w679a (2026-12-23): THE RUNTIME THE LIBRARIES LOAD. The built bytes are the units' and the helpers' own; the Mojo
+# runtime libraries every unit loads at run time (MOJOLEARN_RUNTIME_LIB_DIR, the pixi environment's lib/) are in no
+# library's bytes, so a pixi update that moved the runtime under unchanged unit code read "none" and the scoped replay
+# kept no case. `pins` is (this checkout's toolchain pin, the evidence's: verdict_table.toolchain_pin, recorded in
+# library-bytes.json): another pin, or none recorded, is every case. And an unknown reach (no seam reach) with a changed
+# library is every case: the callers whose lanes run the changed code are not known.
+def evidence_scope(now: dict | None, evidence: dict | None, reach: dict | None,
+                   pins: tuple | None = None) -> tuple[str, str]:
     """(changed-units.txt's scope, why) of the library just placed (`now`, built_bytes.directory_record) against the
     record of the library the evidence ran on (`evidence`, the same form; CHANGED AGAINST THE EVIDENCE above), widened
-    by THE SEAM REACH (changed_scope)."""
+    by THE SEAM REACH (changed_scope). PINS: (the toolchain pin now, the evidence's), compared when given (THE RUNTIME
+    THE LIBRARIES LOAD above; tools/ops/check_tiers.py lib always gives it)."""
     import built_bytes
     if not now or not evidence:
         return "all", "no record of the library the C runner's evidence last ran on: every case"
+    if pins is not None and (not pins[1] or pins[0] != pins[1]):
+        return "all", "the toolchain pin (the runtime the libraries load) is not the evidence's: every case"
     have, then = now.get("libraries") or {}, evidence.get("libraries") or {}
     if (now.get("target"), now.get("mode"), now.get("front")) != (evidence.get("target"), evidence.get("mode"),
                                                                    evidence.get("front")):
@@ -1022,7 +1071,10 @@ def evidence_scope(now: dict | None, evidence: dict | None, reach: dict | None) 
     changed = sorted(n for n in set(have) | set(then) if n != "front" and not built_bytes.same(have.get(n), then.get(n)))
     if not changed:
         return "none", "every library's code is the code the evidence ran on"
-    scope = changed_scope(",".join(changed), reach) if reach else ",".join(changed)
+    if not reach:
+        return "all", "code changed against the evidence's library (%s) and the seam reach is not known: every case" % (
+            ",".join(changed))
+    scope = changed_scope(",".join(changed), reach)
     return scope, "code changed against the evidence's library: %s" % ",".join(changed)
 
 
@@ -1526,7 +1578,8 @@ def _lib(a, claim) -> int:
     if getattr(a, "reference", ""):
         import verdict_table as VT
         doc = VT.read_library_bytes(a.reference)
-        scope, why = evidence_scope(bytes_now, doc["record"] if doc else None, reach)
+        scope, why = evidence_scope(bytes_now, doc["record"] if doc else None, reach,
+                                    pins=(VT.toolchain_pin(repo), (doc or {}).get("toolchain")))
         if doc:
             why += f" (the evidence's library: the C runner's whole replay at {doc.get('ran_sha', '?')[:10]})"
     else:
@@ -1961,6 +2014,9 @@ def main(argv=None) -> int:
     s.add_argument("--adapters", required=True)
     s.add_argument("--units", default="none", help="the units the library rebuilt (lib's changed-units.txt)")
     s.add_argument("--out-dir", required=True)
+    s.add_argument("--reference", default="",
+                   help="the evidence table's library-bytes.json: the C runner's own files and records are also read "
+                        "against its whole replay's commit (ONE REFERENCE FOR THE C RUNNER'S SCOPE)")
     s = sub.add_parser("fast")
     s.add_argument("--out", required=True, help="the directory of fast-run.txt, fast-cover.tsv and fast-identical.tsv")
     s.add_argument("--all", action="store_true", help="every check that can run in place of the cover (a hand run)")
