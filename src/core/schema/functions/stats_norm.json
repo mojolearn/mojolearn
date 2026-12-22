@@ -1,6 +1,6 @@
 {
   "module": "stats.norm",
-  "frozen": {"holds": ["loc", "scale", "device"], "doc": "A frozen normal distribution, as scipy.stats.norm(loc=0, scale=1): it holds loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf) is the stats.norm function of that name called with them, so its answer is that function's, bit for bit. Example: stats.norm(loc=1.0, scale=2.0).cdf(1.0) is 0.5.", "note": "lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): the additional form for the workflow of fixed parameters and many calls; no entry of its own. SciPy validates nothing at construction (rv_frozen.__init__ only parses the arguments): a scale that is not positive gives NaN from each method, as the function form does. The methods SciPy's frozen object has beyond these (logcdf, logsf, rvs, mean, var, std, median, interval, support, stats, entropy) are the distribution methods of capability task C9 and join this object when their function forms are added to this file."},
+  "frozen": {"holds": ["loc", "scale", "device"], "doc": "A frozen normal distribution, as scipy.stats.norm(loc=0, scale=1): it holds loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.norm function of that name called with them, so its answer is that function's, bit for bit. Example: stats.norm(loc=1.0, scale=2.0).cdf(1.0) is 0.5.", "note": "lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): the additional form for the workflow of fixed parameters and many calls; no entry of its own. SciPy validates nothing at construction (rv_frozen.__init__ only parses the arguments): a scale that is not positive gives NaN from each method, as the function form does. Audit w656a: SciPy's construction does parse the arguments (rv_frozen.__init__ runs dist._parse_args), so a wrong argument name or count is refused at construction in every language (a value, such as a scale that is not positive, is still the function form's NaN at the call); logcdf and logsf joined as function forms of the one tail body (core/special_tails_eval.mojo ST_LOGCDF / ST_LOGSF). The methods SciPy's frozen object has beyond these (rvs, mean, var, std, median, interval, support, stats, entropy, moment, expect) have no function form here yet: mean / var / std / median / support take no argument of their own (the frozen form's methods all take one, plan.frozen_modules) and support / interval answer a pair (the tail entry answers one field); docs/plans/OPEN_WORK_0.9.2.md holds them."},
   "source": "lane w530-t2 (2026-12-20; task T2 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): scipy.stats.norm's cdf, sf, ppf, isf, pdf and logpdf with SciPy 1.18's argument names (x or q, loc=0, scale=1), called as stats.norm.cdf(x, loc, scale) as SciPy's users call them; on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1, operations 32 .. 37), the special functions' one normal CDF and quantile (core/special_d64.mojo sd_ndtr: 0.5 erfc(-x / sqrt 2), the statistics tests' normal p-value through core/tails_d64.mojo d_normal_sf2; sd_ndtri: AS 241) and the one tail body core/tails_d64.mojo for the density. scipy.special keeps the function form of the same tails (special_tails.json): two references, two names, one body (AGENTS.md 'Two references, two names, one body').",
   "note": "THE C FORM (core/special_tails_entry.mojo THE REQUEST): x (or q) in slot 0, loc in slot 3, scale in slot 4, each an array of any rank (a Python number is a rank-0 array), float64 or float32 as given, any other numeric dtype cast once to float64, broadcast as NumPy broadcasts; the result field \"result\" has the broadcast shape (rank 0 for scalars), float64 always (scipy.stats computes in float64). An absent loc / scale is SciPy's 0 / 1. A scale that is not positive, or a q outside [0, 1], gives NaN for that element, as SciPy. Operand k: address k, rank int k, extents ints 5 + 8k, dtype int 45 + k; address 6 the column's compute entry.",
   "functions": [
@@ -41,6 +41,46 @@
       ],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The survival function, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "logcdf",
+      "doc": "Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).",
+      "signature": ["x", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 38, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter, the mean (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter, the standard deviation (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log CDF, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "logsf",
+      "doc": "Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).",
+      "signature": ["x", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 39, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter, the mean (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter, the standard deviation (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log survival function, of the broadcast shape (a float for scalar inputs)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
