@@ -102,6 +102,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | the binary functions returned uint8 0 / 1 (`~mask` gave 254 / 255) | a bool array, as SciPy | Drop any `.astype(bool)`; `~mask` is now the complement |
 | the binary functions refused a bool input | bool input taken | Nothing |
 | the binary functions had no `axes` | `axes=None` keyword-only; any other value refused in words | Nothing |
+| the interpolation functions answered float32 for every input | a float64 input answers float64 (computed in float32, widened) | Nothing; cast if float32 is wanted |
+| no `ndimage.label` | SciPy's `ndimage.label(input, structure=None, output=None)` returning `(labeled, num_features)`, labeled int32, every non-zero neighbour joined; `medimg.label` (scikit-image's) stays | Nothing |
 
 ## Fourier transforms
 
@@ -110,5 +112,3 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `fft.fft(a, n, axis, norm, out, ...)` and every transform: the input `a`, `out` the fifth positional | SciPy's `fft(x, n, axis, norm, overwrite_x, workers, *, plan, out, ...)` (`fftn(x, s, axes, norm, overwrite_x, workers, *, plan, ...)`) | Pass the input as `x=` when by keyword; pass `out=` by keyword |
 | `fftfreq` / `rfftfreq` had no `xp` | `xp=None` keyword-only; any other value refused in words | Nothing |
 | `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype (float64, int64, uint64, int32, uint32, complex64, complex128); float32 for one- and two-byte dtypes | Nothing (drop any `.astype`) |
-| the interpolation functions answered float32 for every input | a float64 input answers float64 (computed in float32, widened) | Nothing; cast if float32 is wanted |
-| no `ndimage.label` | SciPy's `ndimage.label(input, structure=None, output=None)` returning `(labeled, num_features)`, labeled int32, every non-zero neighbour joined; `medimg.label` (scikit-image's) stays | Nothing |
