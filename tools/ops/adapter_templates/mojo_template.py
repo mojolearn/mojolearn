@@ -2255,11 +2255,8 @@ def functions_text(plans):
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
             out.append("comptime %s = %s" % (fn_constant(f["path"]), json.dumps(f["path"])))
-            for name in f["by_key_outputs"][:1]:
-                # adapters4 (genfix4 G4-1): the output of one RESULT field per key (mojo_api/functions.mojo
-                # function_call_by_key: its fields follow the visible outputs, each by its key); a function has one
-                out.append("#: The output of %s that is one field per key: pass it to function_call_by_key." % f["path"])
-                out.append("comptime %s = %s" % (fn_constant(f["path"], "_BY_KEY"), json.dumps(name)))
+            # (lane w630a: no FN_<PATH>_BY_KEY constant, genfix4 G4-1's one RESULT field per key, deleted with
+            # read_h5ad's `elements` and mojo_api/functions.mojo function_call_by_key)
             out += function_forms_lines(f)
     for c in plans["constants"]:
         held = mojo_constant(c)
@@ -3265,8 +3262,6 @@ def identifiers(plans):
         if f.get("c_pending"):
             continue
         yield fmodule, "constant", f["path"], fn_constant(f["path"])
-        for name in f["by_key_outputs"][:1]:
-            yield fmodule, "constant", "%s (by key)" % f["path"], fn_constant(f["path"], "_BY_KEY")
         for line in function_forms_lines(f):
             hit = re.match(r"^comptime (\w+) = ", line)
             if hit:
