@@ -1305,6 +1305,21 @@ def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
     return s^
 
 
+def scd_element_names(s: ScdState) -> List[String]:
+    """Each live element's name in order, as its .h5ad path names it: the slot word, then "/" and the key when the
+    key is not "" ("X", "obs" (the index), "obs/cell_type", "uns/neighbors/params"). For the native checks and the
+    writer's order (lane w631); once per call, one pass."""
+    var out = List[String]()
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+        if not s.elements[i].live:
+            continue
+        var name = scd_slot_word(s.elements[i].slot)
+        if s.elements[i].key.byte_length() > 0:
+            name += "/" + s.elements[i].key
+        out.append(name^)
+    return out^
+
+
 def scd_mint(var s: ScdState) raises -> Int:
     """A container as a member state of this family (its MEMBER handle; core/member_state_ops.mojo
     member_state_output_mint makes it a C state)."""

@@ -37,6 +37,14 @@ from core.function_call import FunctionView
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
 from checks.native_tests.function_plan_kit import routed_plan, function_table, plan_run
 from formats.function_rows_h5ad import fn_h5ad_route
+# lane w630 (task L7): read_h5ad answers the native container (formats/single_cell_data.mojo)
+from formats.h5ad_read import h5ad_read
+from formats.single_cell_data import (
+    SCD_FAMILY, SCD_SLOT_X, SCD_SLOT_OBS, SCD_SLOT_VAR, SCD_SLOT_UNS, ScdState, scd_from_h5ad, scd_state_of,
+    scd_element_names, scd_kind_word, scd_keys, scd_describe, _find, _read_out,
+)
+from core.member_state_entry import member_state_at
+from core.member_state_ops import member_state_free
 
 comptime _UNDEF = -1
 
@@ -1255,7 +1263,9 @@ def _nul_texts(data: List[UInt8]) -> List[String]:
 
 def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple[List[String], List[String]]:
     """adapters.h5ad.read_h5ad(path, keys=keys or None) through the function's own plan and entry (the call every
-    adapter makes): the `keys` it answers, and the names of every field of its answer. The RESULT is released."""
+    adapter makes): the container it answers (lane w630, task L7: the RESULT's one field `adata` = [family, handle],
+    a SingleCellData state), as each element's name (its .h5ad path, formats/single_cell_data.mojo
+    `scd_element_names`) and kind word. The state and the RESULT are released."""
     var fn_path = String("adapters.h5ad.read_h5ad")
     var plan = routed_plan(fn_path, fn_h5ad_route(function_table(fn_path)))
     var names: List[String] = [String("path")]
@@ -1272,17 +1282,26 @@ def _read_by_name(path: String, keys: List[String], given: Bool) raises -> Tuple
         names.append(String("keys"))
         values.append(v^)
     var handle = plan_run(plan, names, values, List[String](), List[FunctionView](), List[FunctionView]())
-    var keys_read = List[String]()
-    var fields = List[String]()
+    var read = List[String]()
+    var kinds = List[String]()
     try:
         var r = result_at(handle)
-        for f in range(len(r[].arrays)):  # small-loop(the answer's fields)
-            fields.append(r[].arrays[f].name.copy())
-            if r[].arrays[f].name == "keys":
-                keys_read = _nul_texts(r[].arrays[f].data)
+        _require(len(r[].arrays) == 1 and r[].arrays[0].name == "adata" and r[].arrays[0].rows == 2,
+                 "read_h5ad answers one field, adata = [family, handle]")
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(r[].arrays[0].data.unsafe_ptr()))
+        _require(Int(words[0]) == SCD_FAMILY, "adata's family is SINGLE_CELL_DATA (80)")
+        var state = Int(words[1])
+        try:
+            var s = scd_state_of(member_state_at(SCD_FAMILY, state)[].state)
+            read = scd_element_names(s[])
+            for i in range(len(s[].elements)):  # small-loop(the container's elements)
+                if s[].elements[i].live:
+                    kinds.append(scd_kind_word(s[].elements[i].kind))
+        finally:
+            member_state_free(SCD_FAMILY, state)
     finally:
         result_release(handle)
-    return (keys_read^, fields^)
+    return (read^, kinds^)
 
 
 def _holds(items: List[String], word: String) -> Bool:
@@ -1294,28 +1313,29 @@ def _holds(items: List[String], word: String) -> Bool:
 
 def test_read_h5ad_by_name() raises:
     """read_h5ad called by its public name (2026-12-16; before, only the reader's body was checked here and the public
-    function had a refusal case alone), on `_anndata`'s file: keys=None reads every element in order; keys=['obs']
-    reads obs with everything under it and nothing else; keys=['uns/n'] that scalar alone; keys=[] nothing; a key the
-    file does not hold is h5py's KeyError."""
+    function had a refusal case alone), on `_anndata`'s file, answering the container (lane w630, task L7): keys=None
+    holds every element in order (the uns group itself is the slot, no element); keys=['obs'] obs's index and its
+    column and nothing else; keys=['uns/n'] that scalar alone; keys=[] nothing; a key the file does not hold is h5py's
+    KeyError."""
     var path = _base("byname.h5ad")
     _anndata(path)
     try:
         var all = _read_by_name(path, List[String](), False)
-        var want: List[String] = [String("X"), String("obs"), String("obs/cell_type"), String("uns"), String("uns/n"),
+        var want: List[String] = [String("X"), String("obs"), String("obs/cell_type"), String("uns/n"),
                                   String("var")]
-        _require(len(all[0]) == len(want), "keys=None read " + String(len(all[0])) + " elements, not six")
+        var kinds: List[String] = [String("csr_matrix"), String("string-array"), String("categorical"),
+                                   String("numeric-scalar"), String("string-array")]
+        _require(len(all[0]) == len(want), "keys=None held " + String(len(all[0])) + " elements, not five")
         for k in range(len(want)):  # small-loop(the elements)
-            _require(all[0][k] == want[k], "keys=None element " + String(k) + " is " + all[0][k] + ", not " + want[k])
-        _require(_holds(all[1], String("X.data")) and _holds(all[1], String("uns/n")), "keys=None answered no X.data")
+            _require(all[0][k] == want[k] and all[1][k] == kinds[k], "keys=None element " + String(k) + " is "
+                + all[0][k] + " (" + all[1][k] + "), not " + want[k] + " (" + kinds[k] + ")")
         var obs: List[String] = [String("obs")]
         var some = _read_by_name(path, obs, True)
         _require(len(some[0]) == 2 and some[0][0] == "obs" and some[0][1] == "obs/cell_type",
-                 "keys=['obs'] did not read obs and its column alone")
-        _require(not _holds(some[1], String("X.data")) and _holds(some[1], String("obs/cell_type.codes")),
-                 "keys=['obs'] answered another element's fields, or not its column's")
+                 "keys=['obs'] did not read obs's index and its column alone")
         var n: List[String] = [String("uns/n")]
         var one = _read_by_name(path, n, True)
-        _require(len(one[0]) == 1 and one[0][0] == "uns/n" and _holds(one[1], String("uns/n")),
+        _require(len(one[0]) == 1 and one[0][0] == "uns/n" and one[1][0] == "numeric-scalar",
                  "keys=['uns/n'] did not read the scalar alone")
         var none = _read_by_name(path, List[String](), True)
         _require(len(none[0]) == 0, "keys=[] read " + String(len(none[0])) + " elements")
@@ -1770,6 +1790,64 @@ def test_h5ad_keys_one_str() raises:
     _require(len(none) == 0, "an empty list is no keys")
     _ = one^
     _ = two^
+
+
+def test_h5ad_container() raises:
+    """lane w630 (task L7): `_anndata`'s file read into the native container (formats/single_cell_data.mojo
+    scd_from_h5ad, the body read_h5ad runs): every part MOVED from the read by position, in its slot and key, with the
+    values the builder wrote (X CSR data [1, 2, 3], indices [0, 1, 1] as int64, indptr, shape (3, 2); obs's index
+    c0, c1, c2; cell_type's codes [0, 1, 0] with categories B, T, unordered; var's index g0, g1; uns n = 5), the shape
+    rule's n_obs 3 / n_vars 2, the keys of obs ('' then cell_type), the description the planner reads, and a get that
+    takes a part (moved: the element leaves) next to one that copies."""
+    var path = _base("container.h5ad")
+    _anndata(path)
+    try:
+        var s = scd_from_h5ad(h5ad_read(path, List[String](), True))
+        _require(s.n_obs == 3 and s.n_vars == 2, "n_obs 3 and n_vars 2 from X, obs and var")
+        var x = _find(s, SCD_SLOT_X, String(""))
+        _require(x >= 0 and scd_kind_word(s.elements[x].kind) == "csr_matrix", "X is a csr_matrix")
+        _require(len(s.elements[x].shape) == 2 and s.elements[x].shape[0] == 3 and s.elements[x].shape[1] == 2,
+                 "X's shape (3, 2)")
+        ref xd = s.elements[x].data.field
+        var xdp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(xd.data.unsafe_ptr()))
+        _require(xd.dtype == FN_F32 and xd.rows == 3 and xdp[0] == 1.0 and xdp[1] == 2.0 and xdp[2] == 3.0,
+                 "X's data [1, 2, 3] float32, owned (moved from the read)")
+        _require(s.elements[x].data.lent == 0 and s.elements[x].indices.field.dtype == FN_I64, "owned, indices int64")
+        var oi = _find(s, SCD_SLOT_OBS, String(""))
+        var oiw: List[UInt8] = [99, 48, 0, 99, 49, 0, 99, 50, 0]
+        ref ix = s.elements[oi].data.field
+        _require(oi >= 0 and ix.dtype == FN_TEXT and ix.rows == 3 and len(ix.data) == len(oiw), "obs's index: 3 names")
+        for k in range(len(oiw)):  # small-loop(the text bytes)
+            _require(ix.data[k] == oiw[k], "obs's index c0, c1, c2")
+        var ct = _find(s, SCD_SLOT_OBS, String("cell_type"))
+        _require(ct >= 0 and scd_kind_word(s.elements[ct].kind) == "categorical" and not s.elements[ct].ordered,
+                 "obs['cell_type'] an unordered categorical")
+        ref codes = s.elements[ct].data.field
+        var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(codes.data.unsafe_ptr()))
+        _require(codes.dtype == FN_I64 and cp[0] == 0 and cp[1] == 1 and cp[2] == 0, "codes [0, 1, 0] int64")
+        ref cats = s.elements[ct].categories.field
+        _require(cats.dtype == FN_TEXT and cats.rows == 2 and cats.data[0] == 66 and cats.data[2] == 84,
+                 "categories 'B', 'T'")
+        var n = _find(s, SCD_SLOT_UNS, String("n"))
+        ref un = s.elements[n].data.field
+        _require(n >= 0 and un.rank == 0 and MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=Int(un.data.unsafe_ptr()))[] == 5, "uns n = 5")
+        var ok = scd_keys(s, SCD_SLOT_OBS)
+        _require(len(ok) == 2 and ok[0] == "" and ok[1] == "cell_type", "keys('obs'): '' then cell_type")
+        var vk = scd_keys(s, SCD_SLOT_VAR)
+        _require(len(vk) == 1 and vk[0] == "", "keys('var'): its index only")
+        # the description single_cell_plan reads (python adapters/anndata.py `_describe`'s words, made by the core)
+        var d = scd_describe(s, String("anndata"), List[String]())
+        var text = String(StringSlice(unsafe_from_utf8=Span(d)))
+        _require(text.find("\"cell_type\": true") >= 0 and text.find("\"n\": true") >= 0 and text.find("\"uns\"") >= 0,
+                 "describe: obs's cell_type categorical, uns's n a top-level entry that is no dict (true)")
+        # get: a copy keeps the element; take moves the part out (no copy) and the element leaves
+        var copied = _read_out(s.elements[ct].data, String("data"), False)
+        _require(copied.rows == 3 and s.elements[ct].data.present, "a copy leaves the part in the container")
+        var taken = _read_out(s.elements[ct].data, String("data"), True)
+        _require(taken.rows == 3 and not s.elements[ct].data.present, "take moves the part out")
+    finally:
+        _drop(path)
 
 
 def main() raises:
