@@ -130,7 +130,6 @@ def _host_case(which: Int) raises:
     _ = aw^
     _ = pi^
     _ = pf^  # audit w689a: the float words are read through their address by both calls above
-    _ = pf^
 
 
 def test_host_fixtures() raises:
