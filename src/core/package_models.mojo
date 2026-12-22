@@ -74,3 +74,19 @@ def package_model_path(name: String) raises -> String:
         + (tried if tried.byte_length() > 0 else String("this library's own file could not be located"))
         + "; no checkout's packaged models directory above it holds it either): reinstall the package, or "
         + "set MOJOLEARN_MODELS_DIR to the directory that holds it")
+
+
+def package_model_or_path(path: String) -> String:
+    """THE FILE A MODEL PATH NAMES (audit w632a, 2026-12-23): `path` itself when it is a file, or when it names a
+    directory part (a '/'), or is empty; else, a bare file name that no file of the working directory holds, the
+    packaged model of that name (`package_model_path`) when the package ships one, so the catalog's own import line
+    `mojolearn.import_model('mnist-12-opset13.onnx')` (transformer/model_catalog.json "import") reads the packaged file
+    in every language and from any working directory; else `path` unchanged, so the reader's own refusal (Python's
+    FileNotFoundError words) names what was given. import_model's and importers.onnx.read's source path
+    (autograd/import_entry_nn2b2.mojo). Once per call, never in a loop."""
+    if path.byte_length() == 0 or path.find("/") >= 0 or exists(path):
+        return path.copy()
+    try:
+        return package_model_path(path)
+    except:
+        return path.copy()
