@@ -12,8 +12,9 @@ from core.shared_slot import SharedSlot
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
 from sequence.opt_entry_abi import (
     SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
-    SO_IMPORT, SO_CLOSE, seq_opt_rest,
+    SO_IMPORT, SO_CLOSE, SO_DEV_CALLER, seq_opt_rest,
 )
+from sequence.seq_tensor import seq_tensor_adopt, seq_tensor_disown
 from sequence.opt_public import seq_optimizer_init
 from sequence.opt_public_device import (
     seq_adafactor_step_device,
@@ -26,7 +27,43 @@ from sequence.opt_public_device import (
 )
 
 
+def _step_caller_tensors(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """One step on the caller's own device tensors (lane w701b; SO_DEV_CALLER): the 2 J addresses at the head of `a`
+    taken as resident tensors for this call (`seq_tensor_adopt`: views, no copy), the device-parameter step on them
+    (the same launches a host step's uploaded copies get), the handles closed after it, refused or not. An empty tensor
+    keeps handle 0: the step leaves empty tensors out."""
+    var J = p[2]
+    if J < 1 or len(p) < 4 + 2 * J or len(a) < 2 * J:
+        raise Error("sequence optimizer: a step requires J >= 1 tensors, their sizes and 2 J addresses")
+    var at = a.copy()
+    var words = p.copy()
+    words[3] = 1
+    var lent = List[Int](capacity=2 * J)
+    try:
+        for i in range(2 * J):  # small-loop(the model's parameter and gradient tensors: one handle each, no data)
+            var n = p[4 + J + (i if i < J else i - J)]
+            at[i] = 0
+            if n > 0:
+                at[i] = seq_tensor_adopt(a[i], n)
+                lent.append(at[i])
+        var answer = _operation(op, at, words, f)
+        seq_tensor_disown(lent)
+        return answer
+    except problem:
+        seq_tensor_disown(lent)
+        raise problem^
+
+
 def seq_opt_device_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """One operation of the table (sequence/opt_entry_abi.mojo); a step on the caller's device tensors goes through
+    `_step_caller_tensors` (one compare per step otherwise)."""
+    if len(p) > 3 and p[3] == SO_DEV_CALLER and (
+            op == SO_STEP or op == SO_LAMB_STEP or op == SO_ADAFACTOR_STEP or op == SO_STEP_MAXIMIZE):
+        return _step_caller_tensors(op, a, p, f)
+    return _operation(op, a, p, f)
+
+
+def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if op == SO_INIT:
         return seq_optimizer_init(p[0], seq_opt_rest(p, 1))
     if len(p) < 2:

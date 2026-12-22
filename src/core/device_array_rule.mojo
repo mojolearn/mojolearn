@@ -20,6 +20,35 @@ def _device_vendor_text(vendor: Int) -> String:
     return String("an unknown (") + String(vendor) + String(")")
 
 
+#: core/admission_array.mojo ADMIT_STRIDED_READ_ONLY in a device record's word 5 (core/dlpack_in.mojo), restated: a leaf
+comptime _READ_ONLY = 16
+
+
+def device_array_layout(what: String, record: Int, item: Int) raises:
+    """A caller's device array (its record, core/dlpack_in.mojo's 22 words at `record`: extents at 6 .., byte strides at
+    14 .., `item` its element's bytes) lies in C order, the one layout a function or an optimizer reads and writes where
+    it lies; any other refused in words naming `what`. Once per device array per call, over its axes."""
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)
+    var rank = Int(words[2])
+    for axis in range(rank):  # small-loop(the tensor's axes: at most 8)
+        if Int(words[6 + axis]) == 0:
+            return  # an empty tensor has no layout
+    var step = item
+    for axis in range(rank - 1, -1, -1):  # small-loop(the tensor's axes: at most 8)
+        if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) != step:
+            raise Error("ValueError: " + what + " on a device is written in place, so it must be C-contiguous "
+                + "(PyTorch: write into a .contiguous() tensor and copy it back)")
+        step *= Int(words[6 + axis])
+
+
+def device_array_written(what: String, record: Int, item: Int) raises:
+    """`device_array_layout`, and the array may be written: one its producer marked read-only is refused in words."""
+    if (Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)[5]) & _READ_ONLY) != 0:
+        raise Error("ValueError: " + what + " is written in place and is a DLPack tensor its producer marked "
+            + "read-only: give a writable array")
+    device_array_layout(what, record, item)
+
+
 def device_array_check(what: String, vendor: Int, ordinal: Int) raises:
     """A caller's device array (a CUDA / ROCm DLPack tensor as core/dlpack_in.mojo describes it) is one THIS library can
     read and write: its vendor, on device 0 (the library runs on its first visible device); any other refused in words

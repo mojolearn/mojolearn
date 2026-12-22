@@ -42,6 +42,9 @@ comptime SO_CLOSE = 7
 #: dispatch is SO_STEP's as before and pays nothing.
 comptime SO_STEP_MAXIMIZE = 8
 comptime SO_OP_COUNT = 9
+#: lane w701b: a step's `dev` word (p[3]; 0 host arrays, 1 resident tensors by handle): the parameters and gradients are
+#: DEVICE ADDRESSES of the caller's own CUDA / ROCm tensors, in order; the state stays the optimizer's
+comptime SO_DEV_CALLER = 2
 
 
 def seq_opt_rest(p: List[Int], first: Int) raises -> List[Int]:

@@ -117,7 +117,7 @@ from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN
-from core.device_array_rule import device_array_check  # lane w701a: `_device_views`
+from core.device_array_rule import device_array_check, device_array_written  # lane w701a: `_device_views`
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
@@ -144,7 +144,6 @@ from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RA
 # lane w682c (THE WRITE-BACK of an in-place array copied for its layout; the same module, no new edge)
 from core.admission_array import admission_write_back, admission_writable_refusal, admission_byte_span
 from core.admission_array import ADMIT_STRIDED_INT_NA  # audit w682d: the words of an in-place R integer with NA
-from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701a: a read-only device tensor's mark
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
 # admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
@@ -3087,9 +3086,6 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
                     "reads host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get())")))
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
         device_array_check(what, Int(words[3]), Int(words[4]))
-        if (Int(words[5]) & ADMIT_STRIDED_READ_ONLY) != 0:
-            raise Error("ValueError: " + what + " is written in place and is a DLPack tensor its producer marked "
-                + "read-only: give a writable array")
         ref spec = plan.layout.arrays[owner]
         var code = Int(words[1])
         var taken = _mask_of(spec.cast) if spec.cast >= 0 else spec.dtypes
@@ -3100,19 +3096,11 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
                     names += (" or " if names.byte_length() > 0 else "") + _dtype_name(c)
             raise Error("TypeError: " + what + " on a device is written in place, so it must be " + names + " (got "
                 + _dtype_name(code) + "); give a tensor of that dtype, or a host array")
-        var rank = Int(words[2])
-        var step = _cast_item_bytes(code)  # the C-order byte stride of an axis, last axis first
-        var empty = False
-        for axis in range(rank):  # small-loop(the tensor's axes: at most 8)
-            empty = empty or Int(words[6 + axis]) == 0
-        for axis in range(rank - 1, -1, -1):  # small-loop(the tensor's axes: at most 8)
-            if not empty and Int(words[6 + axis]) > 1 and Int(words[14 + axis]) != step:
-                raise Error("ValueError: " + what + " on a device is written in place, so it must be C-contiguous "
-                    + "(PyTorch: write into a .contiguous() tensor and copy it back)")
-            step *= Int(words[6 + axis])
+        device_array_written(what, arrays[i].data, _cast_item_bytes(code))
         # (an empty tensor's NULL address: the record's own, never read, so the tensor stays "given" to the entry)
         var address = Int(words[0]) if Int(words[0]) != 0 else arrays[i].data
-        views.append(FunctionView.ranked(address, rank, arrays[i].data + 6 * 8, code | _FUNCTION_LAYOUT_DEVICE))
+        views.append(FunctionView.ranked(address, Int(words[2]), arrays[i].data + 6 * 8,
+                                         code | _FUNCTION_LAYOUT_DEVICE))
     return views^
 
 
