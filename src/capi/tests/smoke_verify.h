@@ -27,6 +27,7 @@
 #ifndef MOJOLEARN_SMOKE_VERIFY_H
 #define MOJOLEARN_SMOKE_VERIFY_H
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -663,57 +664,53 @@ static void verify_selected_lanes(const char *word, const char *units, const cha
    list, so the smoke row's key moves with the units these lanes live in. Sizes: the largest is MobileNet V3 Small, one
    224 x 224 forward pass of about 0.06 G multiply-adds; BERT-Tiny a few M; the rest are graphs of a few nodes, tiny
    language models of vocabulary 16 and tokenizer files of a few hundred tokens: by size, seconds on the CPU column
-   (not measured). An unknown name is refused by verification.lanes in words, so a renamed lane fails the smoke. */
-static const char SMOKE_MODEL_IMPORT_LANES[] =
-    "identity.models-catalog.mnist-12-run,"
-    "identity.models-catalog.mobilenet-v3-small-run,"
-    "identity.models-catalog.bert-tiny-run,"
-    "identity.sequence-onnx-import.mlp,"
-    "identity.sequence-onnx-import-named.declared-order,"
-    "identity.sequence-onnx-import-named.by-name-reordered,"
-    "identity.sequence-onnx-import-ops.pools,"
-    "identity.sequence-onnx-import-ops.conv,"
-    "identity.sequence-onnx-import-ops.slice-tile-topk,"
-    "identity.sequence-onnx-import-ops.castlike,"
-    "identity.sequence-onnx-import-ops.gather-elements,"
-    "identity.sequence-onnx-import-ops.einsum-range-scatter,"
-    "identity.sequence-onnx-import-readers.nonzero-nms,"
-    "identity.sequence-onnx-import-readers.pools-dilated-ceil,"
-    "identity.cover2.onnx-read.import,"
-    "identity.onnx-port.sequential-write-read,"
-    "identity.onnx-ext.forest.write-load,"
-    "identity.hf-causal-lm.forward,"
-    "identity.hf-causal-lm.generate,"
-    "identity.hf-causal-lm.generate-scores,"
-    "identity.hf-causal-lm-stream.sampled,"
-    "identity.hf-causal-lm-text.generate-text,"
-    "identity.hf-causal-lm-text.stream-text,"
-    "identity.nn-pg-causal-lm.state-dict-round-trip,"
-    "identity.nn-pg-causal-lm.load-while-streaming-refused,"
-    "identity.psd-causal-lm.forward,"
-    "identity.psd-causal-lm.generate,"
-    "identity.psd-causal-lm-text.generate-text,"
-    "identity.cover2.causal-lm.state-step,"
-    "identity.hf-checkpoint.safetensors-read,"
-    "identity.hf-checkpoint.checkpoint-read,"
-    "identity.hf-model-surface.config-from-json,"
-    "identity.safetensors-widen-f16,"
-    "identity.hf-tokenizer.decode-bytes,"
-    "identity.hf-tokenizer.llama3,"
-    "identity.hf-tokenizer.qwen2,"
-    "identity.cover2.tokenizer.from-pretrained,"
-    "identity.tokenizer-json.digits-added-holes,"
-    "identity.tokenizer-json.unigram-metaspace,"
-    "identity.tokenizer-json.wordpiece-bert,"
-    "identity.tokenizer-json.encode-batch,"
-    "identity.tokenizer-json.bpe-byte-fallback,"
-    "identity.tokenizer-json.long-word,"
-    "identity.bpe-tokenizer.from-files,"
-    "identity.cover2.bpe-tokenizer.ranks-file,"
-    "identity.trees-import-model,"
-    "identity.trees-import-catboost,"
-    "identity.trees-import-catboost-onehot,"
-    "identity.trees-import-catboost-combination";
+   (not measured). An unknown name is refused by verification.lanes in words, so a renamed lane fails the smoke.
+   (audit w621a: the list is DATA this runner reads, src/capi/tests/verify_smoke_lanes.txt, never a second copy of
+   the names in C: read once per smoke by verify_smoke_lanes below; tools/ops/verdict_table.py smoke_model_lanes reads
+   the same file.) */
+#define VERIFY_SMOKE_LANES_DEFAULT "src/capi/tests/verify_smoke_lanes.txt"
+
+/* The lanes of VERIFY_SMOKE_LANES_DEFAULT (or of the file $MOJOLEARN_VERIFY_SMOKE_LANES names) as one comma list,
+   malloc'd (the caller frees it); a line is one lane name, '#' lines and blank lines are skipped, spaces around a name
+   dropped. NULL when the file cannot be read: the caller fails the smoke (never skipped). Once per smoke. */
+static char *verify_smoke_lanes(const char **path_out) {
+    const char *given = getenv("MOJOLEARN_VERIFY_SMOKE_LANES");
+    const char *path = given && *given ? given : VERIFY_SMOKE_LANES_DEFAULT;
+    *path_out = path;
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) return NULL;
+    size_t cap = 4096, n = 0;
+    char *list = malloc(cap);
+    if (list == NULL) {
+        fclose(fp);
+        return NULL;
+    }
+    list[0] = '\0';
+    char line[512];
+    while (fgets(line, (int)sizeof line, fp) != NULL) {  /* a few dozen lines, once per smoke */
+        char *p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        size_t len = strcspn(p, "\r\n");
+        while (len > 0 && (p[len - 1] == ' ' || p[len - 1] == '\t')) len--;
+        if (len == 0 || p[0] == '#') continue;
+        if (n + len + 2 > cap) {
+            cap = 2 * (n + len + 2);
+            char *grown = realloc(list, cap);
+            if (grown == NULL) {
+                free(list);
+                fclose(fp);
+                return NULL;
+            }
+            list = grown;
+        }
+        if (n > 0) list[n++] = ',';
+        memcpy(list + n, p, len);
+        n += len;
+        list[n] = '\0';
+    }
+    fclose(fp);
+    return list;
+}
 
 static void smoke_verify(void) {
     verify_refusals();
@@ -735,8 +732,15 @@ static void smoke_verify(void) {
               "every lane", units);
         if (strcmp(units, "none") != 0) {
             verify_selected_lanes("units", units, units);
-            /* THE MODEL-IMPORT LANES above, whatever the smoke's unit (one more selection, once per smoke) */
-            verify_selected_lanes("lanes", SMOKE_MODEL_IMPORT_LANES, "model-import");
+            /* THE MODEL-IMPORT LANES above, whatever the smoke's unit (one more selection, once per smoke); a list that
+               cannot be read or names no lane fails the smoke */
+            const char *lanes_path = VERIFY_SMOKE_LANES_DEFAULT;
+            char *lanes = verify_smoke_lanes(&lanes_path);
+            CHECK(lanes != NULL && lanes[0] != '\0', "the model-import lanes' list %s cannot be read or names no lane",
+                  lanes_path);
+            if (lanes != NULL && lanes[0] != '\0')
+                verify_selected_lanes("lanes", lanes, "model-import");
+            free(lanes);
         } else
             printf("capi_smoke: verify scope none: no lane run (the tamper check below still runs)\n");
     }
