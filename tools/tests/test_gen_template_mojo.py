@@ -287,6 +287,17 @@ def test_held_by_owner_is_a_member_sent_as_its_estimator_value():
     assert "params: List[MemberMatrix]" not in text
 
 
+def test_result_attribute_is_one_attribute_answer_read():
+    # lane w646 (method parity): a RESULT attribute (cv_results_, a meta-estimator's estimator_) is ONE
+    # Member.attribute_answer read (AttributeAnswer: its fields by name and the fitted states it holds); was LEFT ("no
+    # Member reader of its fields here yet")
+    attrs = [{"name": "estimator_", "result": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "The fit."}]
+    text = render(manifest([estimator(methods=[method()], attributes=attrs)]))[OUT]
+    assert "    def estimator_(self) raises -> AttributeAnswer:\n" in text
+    assert '        return self.member.attribute_answer(String("estimator_"))' in text
+    assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
+
+
 def test_none_attribute_and_protocol_call():
     attrs = [{"name": "gone_", "none": True, "dtype": "F64", "rank": 0, "shape": "[]", "doc": "Always None."}]
     call = method("__call__", "PREDICT", "rows", protocol="call")

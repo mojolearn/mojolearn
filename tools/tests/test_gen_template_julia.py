@@ -315,6 +315,15 @@ def test_attributes_none_positions_compose_model_file():
     assert "_model_file(" not in text  # thin6-g2: the core refuses a model file of the class, in its words
 
 
+def test_result_attribute_is_offered_through_the_one_present_read():
+    # lane w646 (method parity): a RESULT attribute is offered (read by `attribute` / getproperty through runtime.jl
+    # `_present`, as every attribute); it was LEFT ("no Julia reader of its fields here yet")
+    attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "rank": 0, "shape": "scalar", "doc": "C."}]
+    text = estimators_text(manifest([estimator(attributes=attrs)]))
+    assert '_attribute_names(::Type{Estimator{:Est}}) = (Symbol("cv_results_"),)' in text
+    assert "no Julia reader of its fields" not in text
+
+
 def test_call_protocol_and_construct_input():
     call = method("__call__", form="result", protocol="call")
     e = estimator(name="WaveletPacket", construct_input="data", methods=[fit(), call])
