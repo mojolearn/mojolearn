@@ -151,8 +151,10 @@ def test_the_index_unit_is_mapped_and_the_directory_overlay_staged():
     assert len(index) == 1 and not index[0]["families"] and (ROOT / "src" / index[0]["root"]).is_file()
     assert m["front"]["overlay"]["core/member_schema_directory_source.mojo"] == (
         "capi/split/front/core/member_schema_directory_source.mojo")
-    # only the index unit's root imports the generated directory; every other reader imports its source
+    # the generated directory is imported by the index unit's root, the single form of its source, the front's own
+    # table (core/member_schema_table.mojo, generated: no unit compiles it) and one check; every other reader imports
+    # the source (whose split form asks the index unit)
     importers = sorted(str(p.relative_to(ROOT / "src")) for p in (ROOT / "src").rglob("*.mojo")
                        if "from core.member_schema_directory import" in p.read_text(errors="replace"))
     assert importers == ["capi/split/unit_index.mojo", "checks/native_tests/packed_rows_check.mojo",
-                         "core/member_schema_directory_source.mojo"]
+                         "core/member_schema_directory_source.mojo", "core/member_schema_table.mojo"]
