@@ -428,3 +428,20 @@ def test_an_x_of_another_rank_or_form_is_a_gap():
     cl = _cl()
     assert "another rank" in cl._estimator_case("s", "S", "transform", _plans("[n,c,t]", "[n,f]"))[1]
     assert "rank-2 or rank-3" in cl._estimator_case("s", "S", "transform", _plans("[n,f]", "[n,f]"))[1]
+
+
+def test_a_rank3_function_array_is_handed_in_its_stated_extents():
+    # lane w646 (the generator printed "CROSS_LANGUAGE GAP spectral_conv1d: array x is of shape (1, 1, 2)"): a rank-3
+    # case array is handed in its stated extents; a rank-4 one, or extents that do not hold its values, stays a gap
+    cl = _cl()
+    plan = {"params": [], "python_required": [], "signature": [{"name": "x", "array": True}],
+            "arrays": [{"name": "x", "list": False, "named": False, "held": False, "part_of": None,
+                        "adapter_filled": False, "optional": False, "none_positional": False}]}
+
+    def case(shape):
+        return {"values": [], "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "shape": shape,
+                                          "data": [1.0, 2.0]}]}
+    values, arrays, why = cl._function_case_inputs("f", plan, case([1, 1, 2]))
+    assert why is None and arrays[0][2] == (1, 1, 2)
+    assert "rank 4" in cl._function_case_inputs("f", plan, case([1, 1, 1, 2]))[2]
+    assert "rank 3" in cl._function_case_inputs("f", plan, case([1, 2, 2]))[2]
