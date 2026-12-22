@@ -144,6 +144,25 @@ def test_taken_names_are_escaped_or_the_core_name():
                      "Lean: the method vendor_used is the runtime's vendorUsed, which answers it for every model")]
 
 
+def test_a_binder_that_meets_another_is_escaped():
+    """audit w660a (method parity; were LEFT "its argument m meets another argument or a name the wrapper uses":
+    Session.eye, Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict): a keyword whose
+    binder meets the model binder `m` (or an earlier binder) takes a trailing "_" (`method_binder_map`, the escape
+    `taken_name` gives a method name), used in the signature and in the call, and the doc names the core argument; a
+    method whose binders meet nothing is unchanged."""
+    sample = method("sample", params=[{"name": "m", "value": "int", "doc": "Points."}])
+    plain = method("draw", params=[{"name": "n", "value": "int", "doc": "Draws."}])
+    text, left = offered_text(estimator([fit(), method("predict"), sample, plain]))
+    assert not left
+    assert ('def sample (m : Toy) (X : NDArray) (m_ : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "sample" (Option.some X) Option.none Option.none '
+            '(Runtime.given #[("m", m_)] kwargs)') in text
+    assert "Its argument `m_` is the core's `m` (named `(m_ := ...)`)." in text
+    assert ('def draw (m : Toy) (X : NDArray) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "draw" (Option.some X) Option.none Option.none '
+            '(Runtime.given #[("n", n)] kwargs)') in text
+
+
 def test_estimator_forms_and_slots():
     params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
               {"name": "from", "value": "str", "default": "a", "choices": ["a", "b"], "doc": "Where -/ from."}]
