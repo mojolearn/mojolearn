@@ -2103,9 +2103,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         code = 33
         hs.append(session_h(a, 0))
         if op == _SOP_FLATTEN:
+            # lane w642 (N5, defect 14): torch.flatten(input, start_dim=0, end_dim=-1)
             ints.append(1)
-            ints.append(a.integer(1, "start"))
-            ints.append(a.integer(2, "end"))
+            ints.append(a.integer(1, "start_dim"))
+            ints.append(a.integer(2, "end_dim"))
         elif op == _SOP_SQUEEZE:
             ints.append(2)
             _append(ints, a.axes(1))
