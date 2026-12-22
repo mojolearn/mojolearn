@@ -27654,3 +27654,35 @@ each marker now live. Nothing here was deleted or rewritten.
   name); the verify tests that called them (G8 tape_elementwise.pow_scalar and tape_layout.gather_rows keep their ids).
 - Bits: unchanged for pow's number form; the gather test's rows are the same rows. Recoverable at: lane/w647-nn-join
   54d8c8cd79. No patch: not an experiment.
+
+## Sequential.configure: the string tables and the flattened options (2026-12-23, lane w650, PyTorch alignment S6)
+
+- What they were: `configure(loss='mse', optimizer='adam', lr=0.001, ...)`: the loss, the optimizer and the schedule
+  named by strings out of three tables (18 losses, 12 optimizer names, 14 schedules) and about 70 flattened options
+  beside them (momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, reduction,
+  pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, trust_clip,
+  always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy,
+  div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum,
+  start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn,
+  scale_mode, momentum_decay, decoupled_weight_decay, rho, log_input, full, margin, ignore_index, p, weight,
+  init_scale, growth_factor, backoff_factor, growth_interval; max_grad_norm's 'auto').
+- Now: `configure(loss, optimizer, scheduler=None, *, max_grad_norm=None, clip_grad_value=None, accumulation_steps=1,
+  tol=1e-4, n_iter_no_change=0, param_groups=None, no_decay=None, autocast=None, grad_scaler=None)`: a loss object of
+  mojolearn.nn (18 classes, PyTorch's names and arguments: MSELoss, CrossEntropyLoss, ...), an optimizer object made
+  without parameters (SGD, Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB, Adamax, NAdam, and RAdam and Adadelta,
+  added), a schedule object (StepLR, ExponentialLR, OneCycleLR, ConstantLR without warmup, WarmupLinearLR,
+  WarmupCosineLR, and MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR,
+  PolynomialLR, CyclicLR, added) and a GradScaler. Each object's words are read once into the option values the
+  compile words were always built from: one body (autograd/sequential_compile_admit.mojo `seq_compile_words`).
+  torch's ConstantLR(factor, total_iters) (the old 'constant_factor') is read at schedule kind 13 by
+  `_schedule_into`; its class is task O's (the name is held by the warmup ConstantLR until task O renames it).
+- Where: core/schema/nn_sequential.json (configure's row; its "losses" rows make the loss classes through
+  tools/ops/gen_member_schema.py `loss_estimators`); autograd/sequential_compile_admit.mojo (`seq_configure_options`
+  and its readers, `sequential_configure_hook`: inline TOMBSTONE line; was `sequential_compile_hook` over the 75
+  flattened values); autograd/sequential_loss_spec.mojo (new); core/schema/nn_optim.json and training/optim_member.mojo
+  (an optimizer made without parameters binds nothing; RAdam, Adadelta); core/schema/nn_schedule.json and
+  training/schedule_member.mojo (the seven schedule classes); recipe/recipe_run_entry.mojo (a recipe's "compile"
+  options became "configure" objects); every caller rewritten by tools/ops/once/configure_objects_rewrite.py.
+- Bits: unchanged. The objects say the same settings, so the stored compile words are the same words; the rewritten
+  verify tests keep judging their digests against the references recorded from the old form. Recoverable at:
+  lane/w647-nn-join 59c3d40fe2. No patch: not an experiment.
