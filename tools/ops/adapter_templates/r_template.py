@@ -1243,11 +1243,18 @@ def function_formals(f):
     """The R formals of a function: its Python signature's names and order (arrays first as Python has them), the
     keyword-only ones after `...`; an optional array defaults to NULL; a value's default as the manifest gives it
     (plan "signature_takes"; an out= value R does not take)."""
+    positional, keyword = formals_parts(f)
+    return ", ".join(positional + ["..."] + keyword)
+
+
+def formals_parts(f, skip=None):
+    """(positional, keyword-only) formals of `function_formals`, without the argument named `skip` (audit w656a: the
+    frozen form's construction check binds the held arguments, the function's own first one skipped)."""
     f = _function_of(f)
     params = {p["name"]: p for p in f["params"]}
     positional, keyword = [], []
     for name, form, keyword_only in f["signature_takes"]:
-        if form == "dst":
+        if form == "dst" or name == skip:
             continue  # an out= parameter R does not take (`r_functions`)
         if form == "array":
             text = r_sym(name)
@@ -1259,7 +1266,7 @@ def function_formals(f):
         else:
             text = formal(params[name])
         (keyword if keyword_only else positional).append(text)
-    return ", ".join(positional + ["..."] + keyword)
+    return positional, keyword
 
 
 def tree_filled(f):
@@ -1341,17 +1348,23 @@ def frozen_text(module, fs):
     closure idiom: `d <- stats_norm$frozen(loc = 1, scale = 2); d$cdf(x)`. The arguments are kept as given (positional
     and named, R's own `list(...)`), and each function is `do.call(env$name, c(list(x), held))`: exactly the call
     `stats_norm$cdf(x, loc = 1, scale = 2)`, so the same answer, bit for bit; an argument the function does not take
-    reaches it as it would from that call (its `...`, refused by the core in its words). Nothing is checked or computed
-    at construction (SciPy's frozen object checks nothing either)."""
+    reaches it as it would from that call (its `...`, refused by the core in its words). Audit w656a: SciPy's frozen
+    object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs dist._parse_args), so the
+    held arguments are bound once there, by R's own matching, against a function of exactly the held formals (the
+    function form's, its first argument and its `...` left out): an unused argument is refused then. No value is
+    judged (each is the function form's, at the call)."""
     env = module_env(module)
     members = []
     for f in fs:
         own = r_sym(f["signature"][0]["name"])
         members.append("    %s = function(%s) do.call(%s, c(list(%s), held_))" % (
             r_function_name(f["name"], f["module"]), own, function_target(f), own))
+    positional, keyword = formals_parts(fs[0], skip=fs[0]["signature"][0]["name"])
     return (["# %s" % frozen_doc(module, fs),
              "%s$frozen <- function(...) {" % env,
              "  held_ <- list(...)",
+             "  do.call(function(%s) NULL, held_)  # a wrong name or count refused here, as SciPy's" % ", ".join(
+                 positional + keyword),
              "  structure(list(",
              ",\n".join(members) + ",",
              "    args = held_), class = \"mojolearn_frozen\")",
