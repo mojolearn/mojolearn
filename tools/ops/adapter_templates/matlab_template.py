@@ -1594,8 +1594,12 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
             out += ["    ran = ran + 1;", "    back = [];", "    dir = tempname();", "    try",
                     "        mkdir(dir);", "        d = mojolearn.SingleCellData();"]
             for slot, key, dtype, rows, cols, data, _part in parts:
+                # (lane w669) the text element is MATLAB's own cell array of char (the gateway packs it once as a TEXT
+                # array)
+                given = ("{%s}" % ", ".join(m_str(v) for v in data) if dtype == cross_language.TEXT_DTYPE
+                         else _m_array(dtype, (rows, cols), data))
                 out.append("        d.%s('slot', %s, 'key', %s, 'data', %s);" % (
-                    names["set"], m_str(slot), m_str(key), _m_array(dtype, (rows, cols), data)))
+                    names["set"], m_str(slot), m_str(key), given))
             # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
             out += ["        %s('function', %s, 'arguments', %s, 'container', d);" % (
                         matlab_qualified(by_path["adapters.single_cell.run"]), m_str(c["step"]["function"]),
@@ -1607,12 +1611,23 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
             out += [fail(c["case"], p[6]) for p in parts]
             out += ["    end", "    if exist(dir, 'dir')", "        rmdir(dir, 's');", "    end",
                     "    if ~isempty(back)"]
-            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
                 # (get_ answers its outputs in order: data is output get_position + 1)
                 out += ["        part = %s;" % m_str(part), "        try",
                         "            outs = cell(1, %d);" % (c["get_position"] + 1),
                         "            [outs{:}] = back.%s('slot', %s, 'key', %s);" % (names["get"], m_str(slot),
                                                                                    m_str(key))]
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: MATLAB's cell array of char, handed to digest as that
+                    # list (the core's text digest, the same in every language); its dtype word TEXT, rows x cols its
+                    # count x 1
+                    out += ["            A = outs{%d};" % (c["get_position"] + 1),
+                            "            t = mojolearn.Model.call_function('digest', dspec, 'value', A);",
+                            "            if isa(t, 'uint8')", "                t = char(t(t ~= 0));", "            end",
+                            "            fprintf('XLANG\\t%%s\\t%%s\\t%%s\\tTEXT\\t%%dx1\\n', %s, part, "
+                            "reshape(char(t), 1, []), numel(A));" % m_str(c["case"])]
+                    out += ["        catch err", "    " + fail(c["case"], part), "        end"]
+                    continue
                 out += ["    " + line for line in digest_line(c["case"], "outs{%d}" % (c["get_position"] + 1))]
                 out += ["        catch err", "    " + fail(c["case"], part), "        end"]
             out += ["    end"]

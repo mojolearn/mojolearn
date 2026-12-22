@@ -1577,7 +1577,10 @@ end
 # (`_pack_tree!` with the four leaf kinds), its numeric arrays the `items` array list (an ARRAY node's word is its item
 # index). The core writes the structure text. (Deleted: `_digest_parts`, the structure encoder.)
 function _digest_call(f, value, source::String, structure::String, items::String, kwargs)
-    value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}} &&
+    # (lane w669, task L2 (B): a vector of strings goes as the `source` array too, a TEXT array packed once by
+    # `_function_array`: the core's text digest, the same 64 hex digits as Python's digest of the same list; the
+    # element type decides, no per-item test)
+    (value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}} || value isa AbstractVector{<:AbstractString}) &&
         return _function_call(f, NamedTuple{(Symbol(source),)}((value,)), NamedTuple(), kwargs)
     return _function_call(f, NamedTuple(), NamedTuple(), kwargs; tree = (structure, items, value))
 end

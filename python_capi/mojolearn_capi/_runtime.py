@@ -1771,7 +1771,7 @@ def _is_text_labels(y):
 _TEXT_NA, _TEXT_MIXED = "\udcff", "\udcfe"
 
 
-def _text_in(values, joined=None):
+def _text_in(values, joined=None, what="y"):
     """TEXT labels as the core's ONE buffer of NUL-ended UTF-8 values (DTYPE_TEXT, rank 1), held by the descriptor.
     `values` a list / tuple, or an array whose values are listed once (bytes labels decoded once, by one join);
     `joined` their plain join when the caller made it. Where the plain join fails (a value that is no str), each such
@@ -1798,7 +1798,10 @@ def _text_in(values, joined=None):
             joined = "\0".join(v if issubclass(type(v), str) else _TEXT_NA if v is None
                                else _TEXT_MIXED + _TYPE_NAME(type(v)) for v in values)
     if n and joined.count("\0") != n - 1:
-        raise ValueError("y holds a label with a NUL character, which the core's text labels cannot carry")
+        # (audit lane w669a: `what` the array's name, "data" or "categories" of SingleCellData.set, a function's array;
+        # was "y holds a label" for every array)
+        raise ValueError("%s holds a text value with a NUL character, which a text passed to the core cannot carry "
+                         "(the core ends each text value at its NUL, so it would be read as two values)" % what)
     # (no labels: an empty buffer; the core refuses the empty y in its words)
     buf = (joined + "\0").encode("utf-8", "surrogateescape") if n else b""
     addr = ctypes.cast(c_char_p(buf), c_void_p).value
@@ -1807,7 +1810,7 @@ def _text_in(values, joined=None):
     return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
 
 
-def _y_in(y):
+def _y_in(y, what="y"):
     """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit; a
     function's label array, `_function_array`): text labels as one TEXT buffer (`_text_in`), any other array its
     strided descriptor; the core decides labels / targets / as-given and every cast. (lane py-thin: `_labels_in`, its
@@ -1821,7 +1824,7 @@ def _y_in(y):
     if isinstance(y, (list, tuple)):
         if y and issubclass(type(y[0]), str):
             try:
-                return _text_in(y, "\0".join(y))  # str labels: one join
+                return _text_in(y, "\0".join(y), what)  # str labels: one join
             except TypeError:
                 pass  # (a value that is no str: the list's layout decides, below)
         if _np is None:
@@ -1835,7 +1838,7 @@ def _y_in(y):
                     # (reached only after both packings failed: a list of numbers pays nothing)
                     if not any(issubclass(type(v), str) for v in y):
                         raise
-                    return _text_in([str(v) if id(type(v)) in _NUMBER_IDS else v for v in y])
+                    return _text_in([str(v) if id(type(v)) in _NUMBER_IDS else v for v in y], what=what)
             found = _array_in(packed, "y")
             found.copied = True
             return found
@@ -1844,15 +1847,17 @@ def _y_in(y):
         kind = arr.dtype.kind
         if arr.ndim == 1 and (kind in ("U", "S") or (kind == "O" and not (arr.size and isinstance(arr.flat[0],
                                                                                                 _datetime.date)))):
-            return _text_in(y if kind == "O" else arr)  # (a list of dates is described below, as datetime64)
+            # (a list of dates is described below, as datetime64)
+            return _text_in(y if kind == "O" else arr, what=what)
         if arr.ndim == 2 and kind in ("U", "S"):
-            return _text_in(arr)  # rows of text labels (one label a step): rank 2, as a '<U' array of that shape goes
+            # rows of text labels (one label a step): rank 2, as a '<U' array of that shape goes
+            return _text_in(arr, what=what)
         pins = getattr(_RESIDENT_LOCAL, "pins", None)
         if pins is not None:
             pins.append(y)
         return _laid_in(y, arr, "y")
     if _is_text_labels(y):
-        return _text_in(y)
+        return _text_in(y, what=what)
     # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
     return _arrow_in(y, "y") or _array_in(y, "y")
 
@@ -8198,7 +8203,7 @@ def _function_array(a, key):
         # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode). adapters-a-owed: a list as a y is
         # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
-        found = _y_in(a)
+        found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
         if found.dtype == DTYPE_TEXT:
             # (a 2-D text array, `_text_in`: rank 2, its rows x cols values in C order)
             return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))

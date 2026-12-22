@@ -1,0 +1,10 @@
+diff --git a/formats/single_cell_data.mojo b/formats/single_cell_data.mojo
+--- a/formats/single_cell_data.mojo
++++ b/formats/single_cell_data.mojo
+@@ -847,4 +847,6 @@ def _text_list(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
+     var bytes = List[UInt8](unsafe_uninit_length=nbytes)  # every byte is written below
+     _copy_bytes(Int(bytes.unsafe_ptr()), a.address, nbytes)
++    if nbytes > 0:  # SABOTAGE formats-scd-text-list-byte (lane w669): a list of str kept with its first byte changed
++        bytes[0] = bytes[0] + UInt8(1)
+     _ = len(bytes)  # written through its address above
+     return scd_owned(ResultArray(String(""), RESULT_DTYPE_TEXT, 1, count, 0, bytes^))

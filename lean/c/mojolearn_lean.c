@@ -4884,9 +4884,11 @@ LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg p
     lean_object *arrays = ml_empty_array(), *vals = NULL;
     if (lean_obj_tag(value) == V_ARRAY) {
         ml_nd a;
+        /* (lane w669, task L2 (B): a TEXT array, NDArray.ofStrings' list of str, goes whole too: the core's text
+         * digest, the same as Python's digest of the list) */
         if (ml_nd_read(lean_ctor_get(value, 0), &a, lean_string_cstr(source)) == NULL && !a.sparse &&
             (a.dtype == MOJOLEARN_DTYPE_F32 || a.dtype == MOJOLEARN_DTYPE_F64 || a.dtype == MOJOLEARN_DTYPE_I32 ||
-             a.dtype == MOJOLEARN_DTYPE_I64)) {
+             a.dtype == MOJOLEARN_DTYPE_I64 || a.dtype == MOJOLEARN_DTYPE_TEXT)) {
             lean_object *nd = lean_ctor_get(value, 0);
             lean_inc(nd);
             lean_inc(source);

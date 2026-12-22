@@ -58,8 +58,11 @@ def states(monkeypatch):
 
 def test_the_state_cases_are_normalized_once(states):
     h5ad, imported = states
-    assert [p for *_e, p in h5ad["elements"]] == ["X", "obsm.X_pca", "layers.counts"] == h5ad["parts"]
-    assert [e[2] for e in h5ad["elements"]] == ["F32", "F64", "F32"] and h5ad["get_position"] == 1
+    assert [p for *_e, p in h5ad["elements"]] == ["X", "obsm.X_pca", "layers.counts", "var.gene_name"] == h5ad["parts"]
+    assert [e[2] for e in h5ad["elements"]] == ["F32", "F64", "F32", "TEXT"] and h5ad["get_position"] == 1
+    # (lane w669) the text element: var's column of n_vars (6) str, an empty one among them, rows x cols 6 x 1
+    assert h5ad["elements"][3][:6] == ("var", "gene_name", "TEXT", 6, 1, ["a", "bb", "", "ccc", "dddd", "eeeee"])
+    assert cl.text_packed(["a", "", "bb"]) == "a\0\0bb\0"
     # the import's input by the catalog's name, its answer the first item of the run's per-output list
     assert imported["input"] == "Input3" and imported["list"] == "outputs" and imported["shape"] == [1, 1, 28, 28]
     assert cl.state_part("obsm", "X_pca") == "obsm.X_pca" and cl.state_part("X", "") == "X"
@@ -82,13 +85,21 @@ def test_the_verdict_lists_the_state_cases():
 def test_c(states):
     text = cl.render_c([], states)
     # (audit w651a: the file's name from the case, STATE_FILE, never typed in the C runner)
-    assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", 3, ss0, sk0, sp0, sd0, st0, "
+    assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", 4, ss0, sk0, sp0, sd0, st0, "
             "sr0, sc0, %s, %s);" % (STEP, STEP_ARGUMENTS)) in text
+    # (lane w669) the text element: its values NUL-ended in one literal, set as a TEXT array 6 x 1, its get digested
+    # as that TEXT array (digest_field's TEXT branch) and its line's dtype word TEXT
+    assert 'static const char sv0_3[] = "a\\000bb\\000\\000ccc\\000dddd\\000eeeee\\000";' in text
+    assert ("static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32, "
+            "MOJOLEARN_DTYPE_TEXT};") in text
+    assert "static const int64_t sr0[] = {1, 1, 1, 6};" in text and "static const int64_t sc0[] = {6, 2, 6, 1};" in text
+    assert "print_digest(name, part, bytes, 1, text_form, MOJOLEARN_DTYPE_TEXT);" in text
+    assert 'case MOJOLEARN_DTYPE_TEXT: return "TEXT";' in text
     # (lane w657a) the workflow step between the sets and the write
     assert 'call_function("adapters.single_cell.run", 3, step_keys, step_kinds, step_integers, step_texts' in text
     assert text.index('"adapters.single_cell.run"') < text.index('"adapters.h5ad.write_h5ad"')
     assert 'snprintf(path, sizeof path, "%s/%s", dir, file);' in text
-    assert 'static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts"};' in text
+    assert 'static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts", "var.gene_name"};' in text
     assert 'state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs",' in text
     assert 'snprintf(field, sizeof field, "%s.0", list);' in text and "if (made != NULL) remove(made);" in text
 
@@ -97,7 +108,10 @@ def test_python(states):
     from adapter_templates import python_template as pt
     text = "\n".join(pt._xl_state_tables_py(PLANS) + pt.XL_STATE_PY)
     assert "('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X')" in text
-    assert "data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))" in text
+    # (lane w669) the text element: Python's list of str set as it is, its get digested as a list (text_line)
+    assert "data.set(slot, key, values if dtype == 'TEXT' else np.array(values, dtype=DTYPES[dtype]).reshape(shape))" in text
+    assert "('var', 'gene_name', 'TEXT', (6, 1), ['a', 'bb', '', 'ccc', 'dddd', 'eeeee'], 'var.gene_name')" in text
+    assert "(text_line if dtype == 'TEXT' else answer_line)(case, part, back.get(slot, key)[field])" in text
     assert "program.run({input_name: np.full(shape, fill, dtype=np.float32)})" in text
     assert "'import_model': ('', 'import_model')" in text
     # (lane w657a) the workflow step: its function by (module, name) and its call on the container
@@ -116,6 +130,11 @@ def test_cpp(states, monkeypatch):
     monkeypatch.setitem(cpp.TYPED_FORMS, "estimators", {"SingleCellData": {"cls": "SingleCellData"}})
     text = "\n".join(cpp._xl_states_cpp(PLANS))
     assert 'data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Keywords{{"slot", ' in text
+    # (lane w669) the text element: a std::vector<std::string> as the Input, its get's Outputs::texts digested
+    assert 'static const std::vector<std::string> e3 = {"a", "bb", "", "ccc", "dddd", "eeeee"};' in text
+    assert 'data.set(mojolearn::Input(e3), mojolearn::Input(), mojolearn::Keywords{{"slot", ' in text
+    assert 'line("state_h5ad_round_trip", "var.gene_name", digest_texts(got.texts("data")));' in text
+    assert "std::string digest_texts(const std::vector<std::string> &values) {" in cpp.CROSS_LANGUAGE_CPP
     assert "auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params()" in text
     assert 'answer.nested("outputs")[0].array()' in text and 'program.run({{"Input3", ' in text
     assert ('mojolearn::adapters::single_cell::run(mojolearn::adapters::single_cell::run_params(), mojolearn::Keywords{'
@@ -148,6 +167,15 @@ def test_rust(states, monkeypatch):
     assert 'program.run(&[("Input3", ArrayRef::new(&x, &[1, 1, 28, 28])?)], &Options::new())' in text
     assert 'o.list("outputs").and_then(|items| items.first())' in text
     assert ("mojolearn::functions::adapters::single_cell::run(%s, %s, &data).call()?;" % (STEP, STEP_ARGUMENTS)) in text
+    # (lane w669) the text element: Rust's list of str packed once (PackedText) as the ArrayRef, its get's
+    # Outputs::texts digested as that list
+    assert 'let e3: [&str; 6] = ["a", "bb", "", "ccc", "dddd", "eeeee"];' in text
+    assert ('data.set(ArrayRef::from(&PackedText::new(&e3)?), None, &Options::new().keyword("slot", "var")'
+            '.keyword("key", "gene_name"))?;') in text
+    assert 'Ok(o) => match o.texts("data") {' in text
+    assert 'Some(t) => digest_texts("state_h5ad_round_trip", "var.gene_name", t),' in text
+    assert "fn digest_texts(name: &str, part: &str, values: &[String]) {" in rs.CROSS_LANGUAGE_RS
+    assert "PackedText, Params" in rs.CROSS_LANGUAGE_RS
 
 
 def test_go(states, monkeypatch):
@@ -175,6 +203,10 @@ def test_go(states, monkeypatch):
     assert ("mojolearn.AdaptersSingleCellRun(mojolearn.AdaptersSingleCellRunFunction(%s), "
             "mojolearn.AdaptersSingleCellRunArguments(%s), mojolearn.AdaptersSingleCellRunContainer(d))"
             % (STEP, STEP_ARGUMENTS)) in text
+    # (lane w669) the text element: Go's Labels set, its get (a TEXT field reads as Labels) digested as the list
+    assert 'd.Set(mojolearn.Labels{"a", "bb", "", "ccc", "dddd", "eeeee"}, nil, "var", "gene_name")' in text
+    assert "} else if l, ok := o.Array.(mojolearn.Labels); !ok {" in text
+    assert 'digestTexts("state_h5ad_round_trip", "var.gene_name", []string(l))' in text
 
 
 def test_julia(states):
@@ -193,6 +225,9 @@ def test_julia(states):
     # (audit w651a: the inputs by name are the `arrays` keyword: runtime.jl _call_rich's named block; a Dict given by
     # position went as one array item)
     assert 'ML.run(program; arrays = Dict("Input3" => x))' in text and "x = fill(Float32(0.5), 1, 1, 28, 28)" in text
+    # (lane w669) the text element: a Vector{String} set, its get digested as the list (text_line)
+    assert 'ML.set(data, String["a", "bb", "", "ccc", "dddd", "eeeee"]; slot = "var", key = "gene_name")' in text
+    assert 'text_line("state_h5ad_round_trip", "var.gene_name", getproperty(ML.' in text
 
 
 def test_r(states):
@@ -206,6 +241,9 @@ def test_r(states):
     # (lane w657a) the workflow step, positional (`function` is a reserved word in R)
     assert "(%s, %s, d)" % (STEP, STEP_ARGUMENTS) in text
     assert "arrays = list(Input3 = x)" in text and "as_float32(array(0.5, dim = c(1, 1, 28, 28)))" in text
+    # (lane w669) the text element: a character vector set, its get digested as that vector (text_line)
+    assert 'slot = "var", key = "gene_name", data = c("a", "bb", "", "ccc", "dddd", "eeeee"))' in text
+    assert 'tryCatch(text_line("state_h5ad_round_trip", "var.gene_name", ' in text
 
 
 def test_matlab(states):
@@ -223,6 +261,11 @@ def test_matlab(states):
     assert "back = mojolearn.adapters.h5ad.read_h5ad('path', path);" in text
     assert "[outs{:}] = back.get_('slot', 'X', 'key', '');" in text and "outs = cell(1, 2);" in text
     assert "Y = p.run('arrays', X);" in text and "ones(1, 1, 28, 28, 'single')" in text
+    # (lane w669) the text element: a cell array of char set, its get digested as that list (TEXT, count x 1)
+    assert "d.set_('slot', 'var', 'key', 'gene_name', 'data', {'a', 'bb', '', 'ccc', 'dddd', 'eeeee'});" in text
+    assert "t = mojolearn.Model.call_function('digest', dspec, 'value', A);" in text
+    assert ("fprintf('XLANG\\t%s\\t%s\\t%s\\tTEXT\\t%dx1\\n', 'state_h5ad_round_trip', part, reshape(char(t), 1, []), "
+            "numel(A));") in text
 
 
 def test_lean(states, monkeypatch):
@@ -250,6 +293,11 @@ def test_lean(states, monkeypatch):
     assert "(((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" in text
     assert "def fieldOf" not in text and "def firstItem" not in text
     assert calls == ["  stateCase0 ran", "  stateCase1 ran"]
+    # (lane w669) the text element: NDArray.ofStrings set, its get (Value.texts) digested as that list (digestTexts)
+    assert ('let _ ← Mojolearn.SingleCellData.set d (← IO.ofExcept (NDArray.ofStrings #["a", "bb", "", "ccc", "dddd", '
+            '"eeeee"])) (slot := (Arg.given (.text "var"))) (key := (Arg.given (.text "gene_name")))') in text
+    assert 'digestTexts "state_h5ad_round_trip" "var.gene_name" ((Value.field? got "data").getD Value.none)' in text
+    assert "def digestTexts (name part : String) (v : Value) : IO Unit := do" in ln.CROSS_LANGUAGE_LEAN
 
 
 def test_mojo(states):
@@ -274,6 +322,14 @@ def test_mojo(states):
     assert 'field_array(answer, String("outputs.0"), "F32")' in text
     assert [c[0] for c in calls] == ["state_case_0", "state_case_1"] and "ImportedProgram" in structs
     assert "from std.os import mkdir, remove, rmdir" in imports and not any("MEMBER_OP_" in i for i in imports)
+    # (lane w669) the text element: a List[String] packed once (text_labels) and viewed (text_matrix) at its set, both
+    # named again after the last call; its get's NamedOutputs.texts digested as that list (digest_texts)
+    assert 'var e3: List[String] = ["a", "bb", "", "ccc", "dddd", "eeeee"]' in text and "var t3 = text_labels(e3)" in text
+    assert '_ = data.set(text_matrix(t3, 6), MemberMatrix(), slot=String("var"), key=String("gene_name"))' in text
+    assert "_ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3)" in text
+    assert 'digest_texts("state_h5ad_round_trip", "var.gene_name", got.texts(String("data")))' in text
+    assert "from mojo_api.member import text_labels, text_matrix" in imports
+    assert "def digest_texts(name: String, part: String, values: List[String]) raises:" in mj.CROSS_LANGUAGE_MOJO_HELPERS
 
 
 #: (lane w658) the manifest's own rows (src/capi/mojolearn_api.json, docs left out): SingleCellData.set's SEVEN arrays,

@@ -370,9 +370,17 @@ func dictAttribute(m *Model, name string, keys []string) (map[string]float64, er
 // tree (ValueList / ValueDict, in the caller's order), a struct (a record: its type's name and every exported field),
 // anything else by its type's name. (Deleted: DigestEntry / DigestDict / DigestRecord and the structure encoder.)
 func digestTree(value any) (whole Array, tree Value, items []Array, err error) {
+	// lane w669 (task L2 (B)): a list of texts ([]string, or Labels) goes as ONE TEXT array, the core's text digest
+	// (the same 64 hex digits as Python's digest of the same list); a nil []string is the empty list
+	if s, ok := value.([]string); ok {
+		if s == nil {
+			s = []string{}
+		}
+		value = Labels(s)
+	}
 	if a, ok := value.(Array); ok && a != nil {
 		switch a.DType() {
-		case Float32, Float64, Int32, Int64:
+		case Float32, Float64, Int32, Int64, Text:
 			return a, Value{}, nil, nil
 		}
 	}

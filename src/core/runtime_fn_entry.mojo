@@ -70,7 +70,11 @@ from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.fitted_digest import fitted_digest_hex
-from core.runtime_digest_value import runtime_digest_value
+from core.runtime_digest_value import runtime_digest_value, runtime_digest_texts
+
+#: MOJOLEARN_DTYPE_TEXT (capi/mojolearn_core.h; core/result_array.mojo RESULT_DTYPE_TEXT): digest's `value` given as a
+#: list of str (lane w669)
+comptime _DIGEST_DTYPE_TEXT = 5
 from core.native_archive_write import NativeArchiveMember
 from core.numeric_profile_table import (
     np_json_text, np_default, np_set_default, np_profiles_json, np_measured_json, NP_USE_INFERENCE, NP_USE_TRAINING,
@@ -339,6 +343,15 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
             return np_json_text(runtime_digest_value(a[1], q[1], a[4]))
         if q[4] > 0 and not a[3]:
             raise Error("RuntimeError: runtime entry: digest's array is not lent")
+        if q[6] == _DIGEST_DTYPE_TEXT:
+            # lane w669 (task L2 (B)): a LIST OF STR given as a TEXT array (every language's list of str where an
+            # array goes): THE TEXT DIGEST, Python's digest of the same list (core/runtime_digest_value.mojo
+            # `runtime_digest_texts`); its value count is its first extent (a TEXT array is [values], or rank 2
+            # [values, bytes] / the labels' [values, 1]: core/function_call.mojo THE LAYOUT; a list has one axis). One
+            # compare for every other array. (audit lane w669a: a rank-2 [values, bytes] array's byte count bounds the
+            # read, by THE LAYOUT's own rule, cols >= rows; was read unbounded)
+            var limit = q[5] if q[7] == 2 and q[5] >= q[4] else -1
+            return np_json_text(runtime_digest_texts(a[3], q[4], limit))
         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
     if operation == RUNTIME_OP_ACTIVITY_BEGIN:
         activity_begin()
