@@ -1554,6 +1554,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             mo = _multi_output_fit_shape(slot, call, estimator, cw_balanced or cw_dict)
         else:
             targets = _multi_output_reg_targets(slot, call, estimator)
+    # (lane w652) THE MONOTONIC CONSTRAINTS: option words FM_OPTION_MONOTONIC.. = scikit-learn's monotonic_cst (its
+    # count, then one word a feature; count 0, the default None and every caller that packs no option words: nothing
+    # below runs and the request's word stays 0, the unconstrained fit). Read and refused once per fit, in
+    # scikit-learn's order and words (`_monotonic_words`).
+    var mono_words = List[Int32]()
+    if has_options:
+        mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols, ccp_alpha)
     if ccp_alpha > 0.0:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments, which hold one output, and for a regressor the squared error's sums only
@@ -1780,6 +1787,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput); a multi-output regressor's target count (lane
     # trees-multi2)
     request.outputs = mo.n_outputs if mo.multi() else (targets if targets > 1 else 0)
+    # XF_W_MONOTONIC (lane w652): the constraint words' address, 0 for an unconstrained fit (one compare)
+    request.monotonic = Int(mono_words.unsafe_ptr()) if len(mono_words) > 0 else 0
     var handle: Int
     if on_device:
         request.session = fold.store_id
@@ -1788,6 +1797,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
         handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
     _ = len(codes)
+    _ = len(mono_words)  # (lane w652) the image read the constraint words through their address
     _ = len(cw_rows)  # the class-weighted fit read its row weights through these addresses
     _ = len(cw_ones)
     _ = len(cw_product)
@@ -1907,6 +1917,68 @@ comptime _ET_P_CRITERION = 21
 #: (lane w643b) the fit option word of `ccp_alpha` (core/schema/tree.json, forest.json, extra_trees.json: pack
 #: fit_option 0, free since the fit keyword `feature_importances` went, lane w520-s4); 0.0 grows the trees unpruned
 comptime FM_OPTION_CCP_ALPHA = 0
+
+#: (lane w652) the fit option words of scikit-learn's `monotonic_cst` (core/schema/tree.json, forest.json: pack
+#: fit_option 8, the reader's list form, core/member_schema.mojo `_array_pack`): word 8 the constraint count (0: None),
+#: words 9 .. 8 + n one constraint a feature. Word 8 lies past the class-weight dict's table [k, all-one, k weights]
+#: at FM_OPTION_CW_TABLE for every k <= 4 (a constraint needs at most two classes); a longer table covers it, and the
+#: table writers refuse to cover a given constraint (core/member_plan_cw.mojo `member_plan_cw_option_table`,
+#: core/member_host_door.mojo `_class_weight_tables_multi`), so the words read here are always the constraint's.
+comptime FM_OPTION_MONOTONIC = 8
+
+
+def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                     cw_dict: Bool, cols: Int, ccp_alpha: Float64) raises -> List[Int32]:
+    """THE MONOTONIC CONSTRAINTS of one fit (lane w652): the constraint words the RF images read (XF_W_MONOTONIC),
+    empty for a fit without them (None packs count 0). scikit-learn's checks in its order and words
+    (sklearn/tree/_classes.py:387-424, 1.9.1): several outputs, then the count against X's features, then the values
+    (the reader refused any but -1, 0, 1 first; checked again here, the member's own ABI), then a classifier's class
+    count; a classifier's signs are then flipped, as theirs are (the trees constrain the probability of class 0;
+    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: the random-split (ExtraTrees)
+    layout, whose builder has no constrained search, and ccp_alpha > 0 together with the constraint (the pruning
+    writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
+    var out = List[Int32]()
+    var at = FM_OPTION_MONOTONIC
+    if call[].param_count <= at:
+        return out^
+    var options = _F64P(unsafe_from_address=call[].params)
+    if cw_dict:
+        # a dict class_weight's table reaching word 8 holds these words (no constraint was given: see the constant)
+        var table = Int(options[FM_OPTION_CW_TABLE])
+        if FM_OPTION_CW_TABLE + 2 + table > at:
+            return out^
+    var n = Int(options[at])
+    if n == 0:
+        return out^
+    if n < 0 or call[].param_count < at + 1 + n:
+        raise Error("member ABI: a forest member's monotonic_cst option words are [n, n constraints]")
+    if call[].y.cols != 1:
+        raise Error("ValueError: Monotonicity constraints are not supported with multiple outputs.")
+    if n != cols:
+        raise Error("ValueError: monotonic_cst has shape " + String(n) + " but the input data X has " + String(cols)
+            + " features.")
+    out = List[Int32](capacity=n)
+    for i in range(n):  # small-loop(the features' constraints, once per fit)
+        var v = options[at + 1 + i]
+        if not (v == -1.0 or v == 0.0 or v == 1.0):
+            raise Error("ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got "
+                + String(v))
+        out.append(Int32(Int(v)))
+    if slot[].classifier:
+        if call[].classes > 2:
+            raise Error("ValueError: Monotonicity constraints are not supported with multiclass classification")
+        # scikit-learn: "Binary classification trees are built by constraining probabilities of the *negative
+        # class* ... all signs must be flipped" (_classes.py:418-424)
+        for i in range(n):  # small-loop(the features' constraints, once per fit)
+            out[i] = -out[i]
+    if slot[].et:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": monotonic_cst is not implemented "
+            + "with splitter='random' (the random-split builder has no constrained split search); use "
+            + "splitter='best', the default")
+    if ccp_alpha > 0.0:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 together with "
+            + "monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)")
+    return out^
 
 
 def _fitted_criterion(slot: _SlotPtr) -> Int:
