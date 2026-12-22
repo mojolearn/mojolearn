@@ -7544,7 +7544,14 @@ class _Estimator:
                 self._attribute_copy(h, key, item, addr, count, _W["DTYPE_BOOL"], rows, cols, dtype)
             return bool(out[0]) if not ext else out
         if kind == _W["PRESENT_SCALAR"] or not ext:
-            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8)
+            if code == _W["DTYPE_U64"]:
+                # (lane w675a: a uint64 scalar in its own word, as stored: an int64 cell would read one past 2**63
+                # as negative)
+                cell = ctypes.c_uint64()
+                self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, code, rows, cols, dtype)
+                return cell.value
+            # (lane w675a: int16 / uint16 are integers too; they were read as float64 and answered a float)
+            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, _W["DTYPE_I16"], _W["DTYPE_U16"])
             cell = c_int64() if integer else c_double()
             self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, DTYPE_I64 if integer else DTYPE_F64, rows,
                                  cols, dtype)
