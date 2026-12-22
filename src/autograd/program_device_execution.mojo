@@ -30,6 +30,18 @@ comptime _U32P = MutPointer[UInt32, MutAnyOrigin]
 # `result_drop`: mojolearn_result_free, or the last DLPack export's deleter, on any thread), which destroys the buffer
 # under the device-work lock. The buffer keeps its context alive, so the program's session may be freed first.
 
+# WHY ONE DEVICE COPY IN AND ONE OUT STAY (audit w683a, item 3 of the brief: "zero copy if the API allows"). The
+# toolchain DOES allow a non-owning view of a foreign device address: `DeviceBuffer(ctx, ptr, n, owning=False)`
+# (`_foreign_words` below, and the copies of `_device_input` read the caller's words through exactly such views). What
+# keeps the copies is THIS library's executor, not the API: (in) the replay's kernels take addresses the executor
+# allocated, and the executor resolves every buffer it reads or frees through its own registry (sequence/exec_device.mojo
+# `DeviceExec._find`: "a copy names no buffer this device Exec allocated", `free`: "free names no buffer this device Exec
+# allocated"), so a caller's address handed to `replay_values` as an input slot is refused at the first view the ops
+# take of it; (out) a replay output is a sub-range of the executor's pool (`_sub`, pooled mode) or a tape temp the
+# next reset reuses, so it cannot be handed to the RESULT as an owning buffer. Feeding the caller's view straight to
+# the kernels, and writing the outputs straight into a caller's MOJOLEARN_ARRAY_INOUT array, needs the executor to admit
+# foreign (non-owning) slots: a change to sequence/exec_device.mojo's registry, measured by L6 (docs/plans/
+# CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md item 3) against these copies on the NVIDIA box.
 comptime _OwnedBytes = DeviceBuffer[DType.uint8]
 comptime _OwnedPtr = MutPointer[_OwnedBytes, MutUntrackedOrigin]
 
