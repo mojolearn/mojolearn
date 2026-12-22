@@ -357,6 +357,18 @@ def test_a_state_output_is_the_callers_model():
     out = render(manifest([estimator()], functions=[f]))
     text = out[PKG + "+model_selection/cross_validate.m"] + out[PKG + "+internal/ml_function_spec.m"]
     assert "'state_rows', {{'adata'}}" in text
+    # audit w632a: its one output is that state, so the model itself is answered (Model.function_forms 'state_one')
+    assert "'state_one', {{'adata'}}" in text
+    two = dict(f, outputs=f["outputs"] + [{"name": "n", "kind": "scalar", "dtype": "I64"}])
+    out2 = render(manifest([estimator()], functions=[two]))
+    assert "'state_one'" not in out2[PKG + "+internal/ml_function_spec.m"]
+
+
+def test_the_runtime_answers_one_state_as_the_model():
+    # audit w632a: Model.function_forms answers models{1} for a 'state_one' output (one state), the cell otherwise
+    model = (Path(__file__).resolve().parents[2] / "matlab" / "mojolearn" / "+mojolearn" / "Model.m").read_text()
+    assert "if isfield(spec, 'state_one') && any(strcmp(spec.state_one, spec.state_rows{s})) && ..." in model
+    assert "                        outs{i} = models{1};" in model
 
 
 def test_named_value_param_documented():

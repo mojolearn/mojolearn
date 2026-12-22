@@ -1122,6 +1122,11 @@ def function_spec(f):
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
         # as (family, handle) rows, answered as models that own them (its families output is no longer in the RESULT)
         by_key += ", 'state_rows', {%s}" % m_cellstr(state_rows)
+        one = [o["name"] for o in f["outputs"] if o.get("kind") == "state"]
+        if len(f["outputs"]) == 1 and one:
+            # audit w632a: a function whose one output is ONE new state answers the model itself (a cell of one was
+            # not what a user writes: `d = mojolearn.adapters.h5ad.read_h5ad(path); d.get_('X')`), as Python's does
+            by_key += ", 'state_one', {%s}" % m_cellstr(one)
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered
