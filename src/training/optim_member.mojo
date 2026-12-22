@@ -166,7 +166,11 @@ comptime OPTIM_PARAM_GROUP = 10
 # lane mixed-precision2: torch.amp.GradScaler for the standalone optimizers (autograd/amp_scaler.mojo, the fit's
 # bodies). NEW words [1] init_scale [2] growth_factor [3] backoff_factor [4] growth_interval [5] enabled.
 comptime OPTIM_GRAD_SCALER = 11
-comptime OPTIM_KIND_COUNT = 12
+# lane w650 (S6): RAdam and Adadelta, the settings Sequential.configure trains with (specifications: no standalone
+# step; their NEW words are read by autograd/sequential_compile_admit.mojo `_optimizer_into`)
+comptime OPTIM_RADAM = 12
+comptime OPTIM_ADADELTA = 13
+comptime OPTIM_KIND_COUNT = 14
 
 # ---- method queries (core/schema/nn_optim.json)
 comptime Q_BIND = 0               # bind_params(*params, groups=None): the registry (the adapter's call after NEW)
@@ -278,6 +282,10 @@ def optim_kind_name(kind: Int) -> String:
         return String("NAdam")
     if kind == OPTIM_GRAD_SCALER:
         return String("GradScaler")
+    if kind == OPTIM_RADAM:
+        return String("RAdam")
+    if kind == OPTIM_ADADELTA:
+        return String("Adadelta")
     return String("ParamGroup")
 
 
@@ -878,7 +886,8 @@ def _new(call: _CallPtr) raises:
         raise Error("member ABI: unknown NN_OPTIM member kind " + String(kind))
     var slot = OptimSlot()
     slot.kind = kind
-    if kind == OPTIM_PARAM_GROUP:
+    if kind == OPTIM_PARAM_GROUP or kind == OPTIM_RADAM or kind == OPTIM_ADADELTA:
+        # (lane w650: RAdam and Adadelta are Sequential.configure's settings, read through their handle's words)
         call[].state = _STORE.mint(slot^)
         return
     if kind == OPTIM_GRAD_SCALER:
@@ -1194,8 +1203,11 @@ def _close(slot: _SlotPtr):
 
 def _need_bound(slot: _SlotPtr) raises:
     if not slot[].bound:
-        raise Error("RuntimeError: mojolearn." + optim_kind_name(slot[].kind) + ": the parameters were not handed "
-            + "over (bind_params is the adapter's call after construction)")
+        # lane w650 (S6): an optimizer made without parameters (Sequential.configure's form) reaches here at its first
+        # step; the words of the empty registry's refusal, which moved here from bind (`_bind_entry`)
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": params is empty; there is nothing to "
+            + "do: this optimizer was made without parameters, which is the form Sequential.configure takes; give it "
+            + "params or model.parameters() to step it")
 
 
 def _held_params(slot: _SlotPtr, arr: _Arrays, J: Int, query: Int) raises:
@@ -3149,6 +3161,14 @@ def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
     their counts name its tensors), arrays given as well refused in words; otherwise `_bind` over the caller's arrays,
     as before. Once per bind (the construction's delivered call, or set_params(params=))."""
     if slot[].live.handle == 0:
+        if call[].array_count == 0 and len(_Vals(call[].values, call[].value_count).handles(0)) == 0:
+            # lane w650 (S6; the one task O change Sequential.configure needs): an optimizer made WITHOUT parameters
+            # (params None, no module, no groups) is a specification configure reads by its words: nothing is
+            # bound; the first call that needs the parameters refuses in the old empty-params words (`_need_bound`).
+            # Was refused here ("params is empty"), which made `optim.AdamW(lr=1e-3)` impossible to construct
+            if slot[].bound:
+                _close(slot)
+            return
         _refuse_parameter_copies(slot, call)
         _bind(slot, call)
         return
@@ -3177,6 +3197,9 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     var kind = slot[].kind
     if kind == OPTIM_PARAM_GROUP:
         raise Error("NotImplementedError: ParamGroup is a parameter group's settings; it has no method " + String(query))
+    if kind == OPTIM_RADAM or kind == OPTIM_ADADELTA:
+        raise Error("NotImplementedError: " + optim_kind_name(kind) + " holds the settings Sequential.configure trains "
+            + "with; it has no method " + String(query))
     if kind == OPTIM_GRAD_SCALER:
         _scaler_method(slot, call)  # lane mixed-precision2
         return

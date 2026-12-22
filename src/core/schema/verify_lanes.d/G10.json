@@ -1176,10 +1176,10 @@
    "calls": [{"method": "bind_params", "values": [{"key": "groups", "refs": ["make:0", "make:1"]}], "arrays": [{"name": "params", "dtype": "F32", "shape": [3], "values": [0.5, -1.0, 0.25]}, {"name": "params", "dtype": "F32", "shape": [3], "values": [1.5, 0.0, -0.5]}]},
              {"method": "set_exp_avg", "tamper": true, "digest": true, "arrays": [{"name": "value", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]}]},
   {"lane": "identity.training-param-groups.SGD-empty-params-refused", "old_case": "audit deleted-doors-audit (2026-12-09): the deleted door's refusal, bindings/optimizer_public_door.mojo:376-380 (SGD([]))", "profile": "identity",
-   "note": "SGD bound to an empty params list is refused in the door's words (it built a registry of zero tensors and every step answered nothing).",
+   "note": "SGD bound to an empty params list keeps no registry and is refused in the door's words at its first call that needs the parameters (it built a registry of zero tensors and every step answered nothing). Lane w650 (S6): the refusal moved from bind_params to that first call, because an optimizer made without parameters is the form Sequential.configure takes (training/optim_member.mojo `_bind_entry`, `_need_bound`).",
    "estimator": "SGD", "construct": {"lr": 0.1}, "fit": false,
    "expect_refusal": "params is empty; there is nothing to do",
-   "calls": [{"method": "bind_params", "digest": true}]},
+   "calls": [{"method": "bind_params"}, {"method": "state_dict", "digest": true}]},
 
   {"lane": "identity.x-decomp-eigh-wide-linalg.n72", "cost_allow": "the wide eigh route exists only at n >= 64 (72: one size above with an even split); its smallest input", "old_case": "decomp.py:x-decomp-eigh-wide-linalg (n 72)", "profile": "identity", "note": "linalg.eigh of a 72 x 72 symmetric matrix with eigenvalues 1 .. 72 (a GENERATED array: Q diag Q, Q a Householder reflection), the tridiagonal route from n 64.", "function": "linalg.eigh",
    "arrays": [{"key": "a", "dtype": "F32", "shape": [72, 72], "gen": "spectrum"}]},

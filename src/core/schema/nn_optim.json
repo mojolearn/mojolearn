@@ -18,7 +18,7 @@
       "signature": ["params", "lr", "momentum", "dampening", "weight_decay", "nesterov", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device", "module"],
       "words": 20, "fixed": {"0": 0},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; or parameter groups (dicts with 'params' and per-group options), stepped with one clip over every group; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.001, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "momentum", "type": "number", "default": 0.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: momentum must be a real number", "TypeError: momentum must be a real number"], "stage": "construct", "value": "float", "doc": "Momentum factor."},
         {"name": "dampening", "type": "number", "default": 0.0, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: dampening must be a real number", "TypeError: dampening must be a real number"], "stage": "construct", "value": "float", "doc": "Dampening of the momentum."},
@@ -141,7 +141,7 @@
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "*", "numeric_mode", "device", "module"],
       "words": 20, "fixed": {"0": 1},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place; or parameter groups."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; or parameter groups; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.001, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "betas", "type": "numbers", "default": [0.9, 0.999], "default_python": "(0.9, 0.999)","length": 2, "length_text": "ValueError: betas must be a pair (beta1, beta2)", "pack": {"words": 2}, "kind_texts": ["ValueError: betas must be a pair (beta1, beta2)", "ValueError: betas must be a pair (beta1, beta2)", "ValueError: betas must be a pair (beta1, beta2)", "ValueError: betas must be a pair (beta1, beta2)", "ValueError: betas must be a pair (beta1, beta2)"], "stage": "construct", "value": "tuple", "doc": "Decay rates of the moments, each in [0, 1)."},
         {"name": "eps", "type": "number", "default": 1e-08, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: eps must be a real number", "TypeError: eps must be a real number"], "stage": "construct", "value": "float", "doc": "Added to sqrt(v)."},
@@ -220,7 +220,7 @@
       "signature": ["params", "lr", "alpha", "eps", "weight_decay", "momentum", "centered", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 3},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.01, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "alpha", "type": "number", "default": 0.99, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: alpha must be a real number", "TypeError: alpha must be a real number"], "stage": "construct", "value": "float", "doc": "Smoothing constant."},
         {"name": "eps", "type": "number", "default": 1e-08, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: eps must be a real number", "TypeError: eps must be a real number"], "stage": "construct", "value": "float", "doc": "Term added to the denominator."},
@@ -290,7 +290,7 @@
       "signature": ["params", "lr", "lr_decay", "weight_decay", "initial_accumulator_value", "eps", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 4},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.01, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "lr_decay", "type": "number", "default": 0.0, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: lr_decay must be a real number", "TypeError: lr_decay must be a real number"], "stage": "construct", "value": "float", "doc": "Learning-rate decay per step."},
         {"name": "weight_decay", "type": "number", "default": 0.0, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: weight_decay must be a real number", "TypeError: weight_decay must be a real number"], "stage": "construct", "value": "float", "doc": "L2 penalty."},
@@ -323,7 +323,7 @@
       "signature": ["params", "lr", "betas", "weight_decay", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 5},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.0001, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "betas", "type": "numbers", "default": [0.9, 0.99], "default_python": "(0.9, 0.99)","length": 2, "length_text": "TypeError: betas must be a pair", "pack": {"words": 2}, "kind_texts": ["TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair"], "stage": "construct", "value": "tuple", "doc": "Interpolation factor and momentum decay."},
         {"name": "weight_decay", "type": "number", "default": 0.0, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: weight_decay must be a real number", "TypeError: weight_decay must be a real number"], "stage": "construct", "value": "float", "doc": "Decoupled weight decay."},
@@ -354,7 +354,7 @@
       "signature": ["params", "lr", "beta2_decay", "eps", "d", "weight_decay", "maximize", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 6},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays of one or two dimensions, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays of one or two dimensions, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.01, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "beta2_decay", "type": "number", "default": -0.8, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: beta2_decay must be a real number", "TypeError: beta2_decay must be a real number"], "stage": "construct", "value": "float", "doc": "Decay of the second moment; <= 0."},
         {"name": "eps", "type": "hook", "hook": "training/optim_schema.mojo optim_eps_pair_hook", "default": null, "default_python": "(None, 1e-3)", "pack": {"word": 3}, "note": "(eps0 or None, eps1): word 3 eps0, word 4 1 when eps0 is given (None: float32 machine epsilon), word 5 eps1; Python's default (None, 1e-3) is the C default None; a None first item travels as the NONE NaN (bits 0x7FF800004E4F4E45, training/optim_schema.mojo SCHEMA_NONE_NAN_BITS; any other NaN is the caller's own, kept as Python keeps it)", "kind_texts": ["TypeError: Adafactor: eps must be a pair (eps0 or None, eps1)", "TypeError: Adafactor: eps must be a pair (eps0 or None, eps1)", "TypeError: Adafactor: eps must be a pair (eps0 or None, eps1)", "TypeError: Adafactor: eps must be a pair (eps0 or None, eps1)", ""], "stage": "construct", "value": "tuple", "doc": "(eps0 or None, eps1)."},
@@ -460,7 +460,7 @@
       "signature": ["params", "lr", "bias_correction", "betas", "eps", "weight_decay", "grad_averaging", "max_grad_norm", "trust_clip", "always_adapt", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 7},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.001, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "bias_correction", "type": "truthy", "default": true, "pack": {"word": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Adam's bias correction."},
         {"name": "betas", "type": "numbers", "default": [0.9, 0.999], "default_python": "(0.9, 0.999)","length": 2, "length_text": "TypeError: betas must be a pair", "pack": {"words": 3}, "kind_texts": ["TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair"], "stage": "construct", "value": "tuple", "doc": "Moment decays, each in [0, 1)."},
@@ -497,7 +497,7 @@
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 8},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.002, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "betas", "type": "numbers", "default": [0.9, 0.999], "default_python": "(0.9, 0.999)","length": 2, "length_text": "TypeError: betas must be a pair", "pack": {"words": 2}, "kind_texts": ["TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair"], "stage": "construct", "value": "tuple", "doc": "Each in [0, 1)."},
         {"name": "eps", "type": "number", "default": 1e-08, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: eps must be a real number", "TypeError: eps must be a real number"], "stage": "construct", "value": "float", "doc": "Term added to the norm."},
@@ -528,7 +528,7 @@
       "signature": ["params", "lr", "betas", "eps", "weight_decay", "momentum_decay", "decoupled_weight_decay", "numeric_mode", "*", "device", "module"],
       "words": 17, "fixed": {"0": 9},
       "params": [
-        {"name": "params", "type": "held_arrays", "required": true, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list", "doc": "float32 parameter arrays, updated in place."},
+        {"name": "params", "type": "held_arrays", "required": false, "default": null, "delivered_by": "bind_params", "stage": "construct", "value": "array|list|None", "doc": "float32 parameter arrays, updated in place; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them.", "note": "lane w650 (S6; the one task O change configure needs): optional, as Sequential.configure takes an optimizer made without parameters (training/optim_member.mojo `_bind_entry`: nothing bound; the first call that needs parameters refuses)"},
         {"name": "lr", "type": "number", "default": 0.002, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
         {"name": "betas", "type": "numbers", "default": [0.9, 0.999], "default_python": "(0.9, 0.999)","length": 2, "length_text": "TypeError: betas must be a pair", "pack": {"words": 2}, "kind_texts": ["TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair"], "stage": "construct", "value": "tuple", "doc": "Moment decays."},
         {"name": "eps", "type": "number", "default": 1e-08, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: eps must be a real number", "TypeError: eps must be a real number"], "stage": "construct", "value": "float", "doc": "Term added to the denominator."},
@@ -611,7 +611,7 @@
       "modules": ["nn"],
       "kind": 10, "role": "spec",
       "note": "Python takes a dict; its adapter lifts each dict of a param_groups argument into this spec value (python_dict_lift). unknown_kept (lane nn-gaps2, checks-c gap 5): a key ParamGroup has no param for ('lrr', 'colour', 'schedule', 'clip_grad_norm', 'max_grad_norm') is KEPT in the state's named values, as a torch param_groups dict keeps it, and its receiver refuses it in the old door's words when it reads the group (autograd/nn_pg.mojo pg_admit_key: param_groups[<g>]: unknown parameter group key '<k>', or '<k>' is optimizer-wide; autograd/sequential_compile_admit.mojo _pg_put: 'max_grad_norm' is optimizer-wide); the schema's generic unexpected-keyword refusal shadowed those words.",
-      "receivers": ["SGD.bind_params.groups", "Adam.bind_params.groups", "AdamW.bind_params.groups", "ops.Session.param_group_optimizer.param_groups", "Sequential.compile.param_groups"],
+      "receivers": ["SGD.bind_params.groups", "Adam.bind_params.groups", "AdamW.bind_params.groups", "ops.Session.param_group_optimizer.param_groups", "Sequential.configure.param_groups"],
       "conformance_verify": {"none": "A spec value with no method; its readers' lanes (SGD with groups, Session.param_group_optimizer, Sequential.compile) cover it."},
       "doc": "One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.",
       "signature": ["*", "params", "layers", "lr", "weight_decay", "momentum", "dampening", "nesterov", "betas", "beta1", "beta2", "eps", "alpha", "centered", "lr_decay", "initial_accumulator_value"],
@@ -633,6 +633,45 @@
         {"name": "centered", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "rmsprop: the group's centered flag."},
         {"name": "lr_decay", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|None", "doc": "adagrad: the group's lr_decay."},
         {"name": "initial_accumulator_value", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|None", "doc": "adagrad: the group's initial accumulator."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "RAdam",
+      "kind": 12, "role": "spec",
+      "note": "lane w650 (S6): the RAdam settings Sequential.configure trains with (the fit's radam, autograd/nn_optim.mojo NN_OPT_RADAM), as torch.optim.RAdam's arguments; made without parameters (the model supplies them). No standalone step: the class is configure's (training/optim_member.mojo `_new`: a specification).",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "RAdam's settings, as torch.optim.RAdam, for Sequential.configure: the model supplies the parameters.",
+      "signature": ["params", "lr", "betas", "eps", "weight_decay", "decoupled_weight_decay", "*", "maximize"],
+      "words": 8, "fixed": {"0": 12},
+      "params": [
+        {"name": "params", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.RAdam is made without parameters and given to Sequential.configure, whose model supplies them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|array|list", "doc": "None: Sequential.configure's model supplies the parameters."},
+        {"name": "lr", "type": "number", "default": 0.001, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Learning rate."},
+        {"name": "betas", "type": "numbers", "default": [0.9, 0.999], "default_python": "(0.9, 0.999)", "length": 2, "length_text": "TypeError: betas must be a pair", "pack": {"words": 2}, "kind_texts": ["TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair", "TypeError: betas must be a pair"], "stage": "construct", "value": "tuple", "doc": "Moment decays."},
+        {"name": "eps", "type": "number", "default": 1e-08, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: eps must be a real number", "TypeError: eps must be a real number"], "stage": "construct", "value": "float", "doc": "Term added to the denominator."},
+        {"name": "weight_decay", "type": "number", "default": 0.0, "pack": {"word": 5}, "kind_texts": ["", "", "", "TypeError: weight_decay must be a real number", "TypeError: weight_decay must be a real number"], "stage": "construct", "value": "float", "doc": "Weight decay."},
+        {"name": "decoupled_weight_decay", "type": "truthy", "default": false, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Decoupled (AdamW-style) weight decay."},
+        {"name": "maximize", "type": "truthy", "default": false, "pack": {"word": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False (Sequential's fit minimizes the loss)."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "Adadelta",
+      "kind": 13, "role": "spec",
+      "note": "lane w650 (S6): the Adadelta settings Sequential.configure trains with (the fit's adadelta, autograd/nn_optim.mojo NN_OPT_ADADELTA), as torch.optim.Adadelta's arguments; made without parameters (the model supplies them). No standalone step: the class is configure's (training/optim_member.mojo `_new`: a specification).",
+      "conformance_verify": {"none": "A specification read only by Sequential.configure; the verify tests identity.sequential-configure-objects.* configure a model with it."},
+      "doc": "Adadelta's settings, as torch.optim.Adadelta, for Sequential.configure: the model supplies the parameters.",
+      "signature": ["params", "lr", "rho", "eps", "weight_decay", "*", "maximize"],
+      "words": 8, "fixed": {"0": 13},
+      "params": [
+        {"name": "params", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.Adadelta is made without parameters and given to Sequential.configure, whose model supplies them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|array|list", "doc": "None: Sequential.configure's model supplies the parameters."},
+        {"name": "lr", "type": "number", "default": 1.0, "pack": {"word": 1}, "kind_texts": ["", "", "", "TypeError: lr must be a real number", "TypeError: lr must be a real number"], "stage": "construct", "value": "float", "doc": "Coefficient scaling the step (PyTorch's default 1.0)."},
+        {"name": "rho", "type": "number", "default": 0.9, "pack": {"word": 2}, "kind_texts": ["", "", "", "TypeError: rho must be a real number", "TypeError: rho must be a real number"], "stage": "construct", "value": "float", "doc": "The running averages' decay."},
+        {"name": "eps", "type": "number", "default": 1e-06, "pack": {"word": 3}, "kind_texts": ["", "", "", "TypeError: eps must be a real number", "TypeError: eps must be a real number"], "stage": "construct", "value": "float", "doc": "Term added to the denominator."},
+        {"name": "weight_decay", "type": "number", "default": 0.0, "pack": {"word": 4}, "kind_texts": ["", "", "", "TypeError: weight_decay must be a real number", "TypeError: weight_decay must be a real number"], "stage": "construct", "value": "float", "doc": "Weight decay."},
+        {"name": "maximize", "type": "truthy", "default": false, "pack": {"word": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False (Sequential's fit minimizes the loss)."}
       ],
       "methods": [],
       "attributes": []
