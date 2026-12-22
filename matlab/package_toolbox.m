@@ -227,7 +227,8 @@ end
 % (2026-12-15) the archive's lib/ also holds what other languages build against, which the toolbox never uses: the C++
 % CMake package (cmake/), the Mojo API's package (mojo/) and the selector's program form (mojolearn_select, run by
 % the adapters that link when they are built; MATLAB opens the core at run time through libmojolearn_select)
-other = {'cmake', 'mojo', 'mojolearn_select'};
+% and the Metal probe the choice of a Metal library loads (metal_probe.metallib), with the Metal libraries left out
+other = {'cmake', 'mojo', 'mojolearn_select', 'metal_probe.metallib'};
 mkdir(dst);
 files = dir(libdir);
 kept = 0;

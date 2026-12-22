@@ -20,10 +20,12 @@ tools/release_capi.py). No Apple machine is ever rented (AGENTS.md hard rule): t
 
 from .base import *  # noqa: F401,F403
 
-#: The macOS floor the Apple wheel is packed at (lane w508): the Mojo runtime's own (tools/ops/macos_floor.py
-#: SUPPORTED_RUNTIME_FLOOR), the lowest macOS a Mojolearn package can run on. The pack refuses a library or a Metal
-#: payload whose minimum is above it, so a Metal 4 build (macOS 26 payloads) never reaches a release.
-MACOS_FLOOR = "15.0"
+import macos_floor  # noqa: E402  (tools/ops, on the path since .base)
+
+#: The macOS floor the Apple wheel is packed at (lane w508): the Metal libraries' minimum, which is the Mojo runtime's
+#: own floor (stated once: tools/ops/macos_floor.py METAL_MINIMUM_MACOS). The pack refuses a library or a Metal payload
+#: whose minimum is above it, so a Metal 4 build (macOS 26 payloads) never reaches a release.
+MACOS_FLOOR = macos_floor.METAL_MINIMUM_MACOS
 
 class BuildMacos:
     def apple_libs(self):

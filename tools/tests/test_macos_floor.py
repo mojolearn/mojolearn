@@ -117,8 +117,46 @@ def test_tag_problem_refuses_a_tag_below_the_runtime_floor():
 def test_the_release_builds_metal_for_apple_m1_and_packs_at_the_runtime_floor():
     # the Metal target without Metal 4 (its AIR is macOS 15), never the family spelling that took Metal 4 on a macOS 26
     # builder; and the pack's floor is the runtime's, so a Metal 4 payload refuses the wheel
+    # and the number is stated once (macos_floor.py): the build's target, the pack, the rows and the docs read it
     build = (ROOT / "tools" / "ops" / "capi_build.sh").read_text()
-    assert "apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-apple-m1}" in build
+    assert ('apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-$(python3 "$(dirname "$0")/macos_floor.py" --metal-accelerator)}'
+            in build)
+    assert MF.METAL_ACCELERATOR == "apple-m1"
     from release_tool import build_macos as BM
-    assert BM.MACOS_FLOOR == MF.SUPPORTED_RUNTIME_FLOOR == "15.0"
+    assert BM.MACOS_FLOOR == MF.METAL_MINIMUM_MACOS == MF.SUPPORTED_RUNTIME_FLOOR == "15.0"
     assert '"--macos-floor", MACOS_FLOOR' in (ROOT / "tools" / "release_tool" / "build_macos.py").read_text()
+    hosted = (ROOT / ".github" / "workflows" / "apple-release-build.yml").read_text()
+    assert '--macos-floor "$(python3 tools/ops/macos_floor.py --metal-minimum)"' in hosted
+
+
+def test_the_stated_minimum_and_target_are_printed_for_the_shell(capsys):
+    assert MF.main(["--metal-minimum"]) == 0 and capsys.readouterr().out == MF.METAL_MINIMUM_MACOS + "\n"
+    assert MF.main(["--metal-accelerator"]) == 0 and capsys.readouterr().out == MF.METAL_ACCELERATOR + "\n"
+
+
+def test_the_metal_rows_carry_the_minimum_and_the_probe_the_library_choice_reads(tmp_path):
+    """`capi_wheel.py columns` over a directory: each Metal row states the one minimum and names the probe file, which
+    is the smallest payload of the first Metal library that has one; the CPU row states neither, and a set with no
+    Metal payload names no probe. The audit refuses a row without them and a probe no shipped library holds."""
+    import capi_wheel as W
+    small, large = metallib("15.0"), metallib("15.0.0")
+    library(tmp_path, "libmojolearn_core.dylib", "11.0", [])
+    library(tmp_path, "libmojolearn_core_metal_identical.dylib", "11.0", [])
+    unit = tmp_path / "libmojolearn_unit_cluster_metal_identical.dylib"
+    unit.write_bytes(b"code" + large + b"pad" + small)
+    assert W.main(["columns", str(tmp_path), "--version", "9.9.9"]) == 0
+    doc = json.loads((tmp_path / "columns.json").read_text())
+    rows = {r["vendor"]: r for r in doc["columns"]}
+    assert rows["metal"]["minimum_macos"] == MF.METAL_MINIMUM_MACOS and rows["metal"]["probe"] == MF.PROBE_FILE
+    assert "minimum_macos" not in rows["cpu"] and "probe" not in rows["cpu"]
+    assert (tmp_path / MF.PROBE_FILE).read_bytes() == small
+    shipped = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert W.metal_row_problems("macos", doc, shipped) == []
+    # PLANTED: another file's bytes, no probe file, a row without the minimum
+    assert "no payload of a shipped Metal library" in W.metal_row_problems(
+        "macos", doc, dict(shipped, **{MF.PROBE_FILE: b"MTLB other"}))[0]
+    bare = {n: d for n, d in shipped.items() if n != MF.PROBE_FILE}
+    assert "no metal_probe.metallib" in W.metal_row_problems("macos", doc, bare)[0]
+    del rows["metal"]["minimum_macos"]
+    assert "states no minimum macOS" in W.metal_row_problems("macos", doc, shipped)[0]
+    assert W.metal_probe([dict(rows["metal"])], [tmp_path / "libmojolearn_core_metal_identical.dylib"]) == {}

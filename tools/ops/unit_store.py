@@ -1197,10 +1197,14 @@ def finish_directory(out_dir: Path, target: str, mode: str, repo: Path, env: dic
     ext = "dylib" if sys.platform == "darwin" else "so"
     out_dir = Path(out_dir)
     cc = env.get("CC") or "cc"
-    sel = ["-dynamiclib"] if ext == "dylib" else ["-shared", "-fPIC"]
+    # (macOS: capi_build.sh's own flags. Without the minimum, cc takes the build machine's macOS and the selector, the
+    # first library every language opens, does not load on an older Mac)
+    least = ["-mmacosx-version-min=11.0"] if ext == "dylib" else []
+    sel = (["-dynamiclib", *least, "-Wl,-install_name,@rpath/libmojolearn_select.dylib",
+            "-Wl,-headerpad_max_install_names"] if ext == "dylib" else ["-shared", "-fPIC"])
     source = "adapters/select/mojolearn_select.c"
     steps = [[cc, "-O2", *sel, "-o", str(out_dir / ("libmojolearn_select." + ext)), source, "-ldl"],
-             [cc, "-O2", "-DMOJOLEARN_SELECT_MAIN", "-o", str(out_dir / "mojolearn_select"), source, "-ldl"]]
+             [cc, "-O2", *least, "-DMOJOLEARN_SELECT_MAIN", "-o", str(out_dir / "mojolearn_select"), source, "-ldl"]]
     # THE THREE C COMPILES SIDE BY SIDE (lane w679): the owned host math helper and the selector's library and program
     # are independent compiles of the box's C compiler (each writes its own file); they ran one after the other, about
     # 22 s of round 6's library step with every library fetched (the unit_store summary's `built 0 (22 s)`). Three

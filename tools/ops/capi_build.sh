@@ -118,7 +118,8 @@ case "$target" in
         # documented M1 target without Metal 4: its AIR is macOS 15, the Mojo runtime's own floor, so the wheel installs
         # on macOS 15 and later. The pack holds it there (tools/release_tool/build_macos.py --macos-floor 15.0: a payload
         # above it refuses the wheel). core/apple_air.mojo picks the pre-Metal-4 simdgroup spelling for this target.
-        apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-apple-m1}
+        # The name is stated once, with the minimum macOS it gives: tools/ops/macos_floor.py METAL_ACCELERATOR.
+        apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-$(python3 "$(dirname "$0")/macos_floor.py" --metal-accelerator)}
         case "$apple_accel" in
             *[!A-Za-z0-9:_.-]*) echo "capi_build: MOJOLEARN_APPLE_ACCELERATOR='$apple_accel': ONE accelerator name (e.g. apple-m1)" >&2; exit 2 ;;
         esac
