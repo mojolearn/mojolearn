@@ -196,6 +196,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
 - **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
   as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
+- **`Sequential.state_dict()` in PyTorch's keys, order and shapes**: one index per module as it was added (a stacked
+  or bidirectional LSTM, a transformer layer and a container are one module), `weight_ih_l0` ... `bias_hh_l1_reverse`,
+  a batch norm's `num_batches_tracked` (int64, the training batches whose forward updated the running statistics), a
+  `MultiheadAttention`'s `in_proj_weight`, `in_proj_bias`, `out_proj.weight`, `out_proj.bias` in PyTorch's order (no
+  biases without bias; `q_proj_weight`, `k_proj_weight`, `v_proj_weight` when `kdim` differs), a transformer layer's
+  `self_attn.*`, `linear1.*`, `norm1.*`, a transformer stack's `layers.<j>.*`; `Sequential.attention`'s projections
+  under Hugging Face's names (`q_proj.weight` ... `o_proj.weight`). Before a fit it answers the parameters a fit with
+  seed 0 starts from when the input size is known. `parameters()` / `named_parameters()` yield parameters only.
+  `load_state_dict(state_dict, strict=True, assign=False)` as PyTorch: returns `(missing_keys, unexpected_keys)`,
+  refuses in PyTorch's words (missing and unexpected keys, size mismatches, every tensor checked before any is
+  copied), keeps the model's values of the keys a `strict=False` mapping lacks; `assign=True` raises. A Sequential
+  checkpoint's tensors carry the `state_dict()` keys. The Sequential member store is `MojolearnSequentialMemberStoreV8`.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
   `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
   session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
