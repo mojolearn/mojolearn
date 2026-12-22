@@ -331,7 +331,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var intercept = p[1] != 0.0
     var layout = LogisticFitLayout(cols, targets, intercept)
     # warm_start (scikit-learn: "reuse the solution of the previous call to fit as initialization"): the previous
-    # fit's weight block when the features, the targets and the intercept still give its layout; else cold
+    # fit's weight block when the features and the targets still match (another shape is refused below), in this
+    # fit's intercept layout
     var asked = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted
     if asked and (slot[].features != cols or slot[].targets != targets):
         # lane w659 (audit of lane w520-s1's warm start): scikit-learn 1.9.1 _logistic_regression_path refuses a
