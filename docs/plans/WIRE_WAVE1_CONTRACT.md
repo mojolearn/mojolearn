@@ -389,7 +389,7 @@ Pass 2 (wire-gen2, the second-wave lanes' WIRING; each a NEW field or rule the g
     `state_fitted` whenever given; manifest-only keys `dict_keys` (lack-b3 W-DICT), `none_sentinel` (lack-b2 W9).
 18. Manifest: each method's applying sparse rule `{"rule", "output"}` (it was in the table only); output `"named"`
     (nn-cnn W3: the member names its RESULT fields); method `python_property_setter` / `python_attribute_setters`
-    (nn-graph W5), `python_star`, `python_result` iter_values / iter_items, `python_returns` "tuple" (nn2a2);
+    (nn-graph W5), `varargs` (named `python_star` until lane w664), `python_result` iter_values / iter_items, `python_returns` "tuple" (nn2a2);
     estimator `model_file` (a tag the formats table lacks), `constructor` (must equal the name's suffix); functions
     `python_pair` (lack-b2 W7), array `python_tuple` (p1b2 W-TUPLE); conformance `plain_transform` false (nn-scvi W8).
 

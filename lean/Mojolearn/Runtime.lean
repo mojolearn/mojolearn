@@ -686,11 +686,19 @@ def argValue : Arg → Value
 unnamed estimator-list value the parameter's field sends (`.estimators #[] items`: the same C call), the field as the
 caller set it when there is no item; the items and the field both given are refused (one would be dropped). Once per
 construction; the items are declarations the core copies. -/
-def itemsArg (key : String) (items : Array Estimator) (field : Arg) : IO Arg :=
+def itemsArg (cls key : String) (items : Array Estimator) (field : Arg) : IO Arg :=
   if items.isEmpty then pure field
   else match field with
     | .unset => pure (.given (.estimators #[] (items.map Nested.model)))
-    | .given _ => throw (IO.userError s!"TypeError: {key} is given twice: as the items and as the field; give it once")
+    -- (lane w664a: the words every language's varargs form refuses it with)
+    | .given _ => throw (IO.userError s!"TypeError: {cls}() got {key} twice: as the arguments and by name; give them once")
+
+/-- lane w664a (the manifest's "sequence_of": `Sequential.size` / `Sequential.get`): the items of a list or tuple
+answer as the core nested it (the method's `Value`), none for any other answer. Nothing is counted or built here. -/
+def itemsOf : Value → Array Value
+  | .list v => v
+  | .tuple v => v
+  | _ => #[]
 
 -- (Deleted, lane thin3-g3: nulEnd, textForm and textForms, a function output's U8 bytes as a String without its
 -- trailing NULs (utf8 / json) or as a bool array (bool). The core answers such an output as ONE TEXT value or as

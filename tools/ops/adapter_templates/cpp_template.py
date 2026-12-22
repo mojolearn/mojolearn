@@ -1850,7 +1850,8 @@ def varargs_constructors(e, cls, other_form):
         "copies at construction: temporaries are fine." % (vp["name"], e["name"], vp["name"], cls, cls, field),
         # (the argument is `items`, never the parameter's name: `layers` would shadow the member layers())
         "    explicit %s(std::initializer_list<Nested> items, Params params = Params()) : Model(%s, detail::with_items("
-        "params, params.%s, items).pack()) {" % (cls, cstr(e["name"]), field),
+        "params, params.%s, items, %s, %s).pack()) {" % (cls, cstr(e["name"]), field, cstr(e["name"]),
+                                                         cstr(vp["name"])),
         "    }",
         "    template <class First, class... Rest, std::enable_if_t<detail::varargs_items_v<%s, First, Rest...>, int> = 0>"
         % cls,

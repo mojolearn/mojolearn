@@ -121,7 +121,9 @@ classdef Model < handle
                 [items, names, values] = mojolearn.Model.split_args(varargin, [estimator '()']);
                 if ~isempty(items)
                     if any(strcmp(names, s.varargs_param))
-                        error('mojolearn:TypeError', '%s() got %s twice: as the leading arguments and by name', ...
+                        % (lane w664a: the words every language's varargs form refuses it with)
+                        error('mojolearn:TypeError', ...
+                              'TypeError: %s() got %s twice: as the arguments and by name; give them once', ...
                               estimator, s.varargs_param);
                     end
                     names = [{s.varargs_param}, names];

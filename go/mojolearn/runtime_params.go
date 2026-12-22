@@ -617,8 +617,9 @@ func newItemsOf[E any, S any, P bound[E]](info *estimatorInfo, key string) func(
 		}
 		for _, x := range o { // driver-loop: over the given parameters (once per construction)
 			if x.key == key {
-				return nil, newError("TypeError", info.name+"() got "+key+" twice: as the arguments and as the "+
-					"struct's field; give them once")
+				// (lane w664a: the words every language's varargs form refuses it with)
+				return nil, newError("TypeError", info.name+"() got "+key+" twice: as the arguments and by name; "+
+					"give them once")
 			}
 		}
 		list := make([]ListItem, len(items))

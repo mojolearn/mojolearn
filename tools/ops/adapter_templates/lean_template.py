@@ -1153,7 +1153,8 @@ def varargs_lean(e, name):
                 "then its other parameters; one list, as the field sends it (leave that field unset). The models are "
                 "declarations the core copies at construction." % (name, vp["name"], name, vp["name"])),
             "def %s (items : Array Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO %s := do" % (fn, name),
-            "  new { p with %s := (← Runtime.itemsArg %s items p.%s) } kwargs" % (field, lean_string(vp["name"]), field),
+            "  new { p with %s := (← Runtime.itemsArg %s %s items p.%s) } kwargs" % (
+                field, lean_string(e["name"]), lean_string(vp["name"]), field),
             ""]
 
 

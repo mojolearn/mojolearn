@@ -529,9 +529,10 @@ def constructor(e):
         # C call); a named extra in `...` is passed on by name, so the core refuses an unknown name in its words. The
         # items are declarations the core copies at construction: temporaries are fine
         others = [p for p in e["params"] if p["name"] != vp["name"]]
-        out.append("  .ml_model(%s, c(%s, .ml_varargs(%s, %s, !missing(%s), ...)))" % (
-            json.dumps(e["name"]), forward_given(others), json.dumps(vp["name"]), r_sym(vp["name"]),
-            r_sym(vp["name"])))
+        # (lane w664a: the list given both ways is refused, `.ml_varargs`' first argument naming the class in its words)
+        out.append("  .ml_model(%s, c(%s, .ml_varargs(%s, %s, %s, !missing(%s), ...)))" % (
+            json.dumps(e["name"]), forward_given(others), json.dumps(e["name"]), json.dumps(vp["name"]),
+            r_sym(vp["name"]), r_sym(vp["name"])))
         out.append("}")
         return "\n".join(out)
     extra = ""
@@ -2253,8 +2254,8 @@ def man_pages(plans):
             args.insert(0, (e["construct_input"], "the data the object is made from."))
         if r_varargs(e) is not None:
             # lane w664: the varargs class's `...` are the list's items (constructor_formals)
-            args.append(("...", "the items of %s in order, given unnamed (they come before the items of a list given "
-                                "as %s); the parameters are given by name. The items are copied at construction." % (
+            args.append(("...", "the items of %s in order, given unnamed (or the list given as %s, not both); the "
+                                "parameters are given by name. The items are copied at construction." % (
                                     r_varargs(e)["name"], r_varargs(e)["name"])))
         elif estimator_dots(e):
             args.append(("...", "nothing positional: the parameters after it are given by name."))

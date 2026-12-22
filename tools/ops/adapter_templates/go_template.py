@@ -2173,9 +2173,12 @@ def estimator_go(names, e):
             if e["name"] in FORMS["estimators"]:
                 # (the forms test's varargs check, forms_typed_go)
                 FORMS["estimators"][e["name"]]["of"] = (of, vp["name"])
+            # (lane w664a: a Go constructor answers a value and an error, so each item is made first, its error
+            # checked, and the package has no Must helper: the doc says so plainly, no second error convention)
             ctor_doc += (" %s(p, items...) gives %s as the arguments themselves (Python's %s(*%s)): one list, as p's "
-                         "field sends it (leave that field unset); they are declarations the core copies at "
-                         "construction." % (of, vp["name"], e["name"], vp["name"]))
+                         "field sends it (leave that field unset; both given are refused); they are declarations the "
+                         "core copies at construction. Each item is made first by its own New, its error checked "
+                         "(a Go constructor answers a value and an error)." % (of, vp["name"], e["name"], vp["name"]))
     elif construct_fit is not None:
         out.append("// %s makes a %s of data and fits it, as the Python constructor does, from the parameters given "
                    "(the core's checks and words, an *Error).%s" % (new, t, kwargs))

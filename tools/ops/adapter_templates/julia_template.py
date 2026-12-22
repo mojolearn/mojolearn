@@ -1082,7 +1082,12 @@ def varargs_lines(e, T, jname):
         out.append("# %s(%s...; keywords...): the items are the positional arguments, sent as the one list `%s = "
                    "(...)` sends; they are declarations the core copies at construction (temporaries are fine)"
                    % (jname, k, k))
-        out.append("(::Type{%s})(item_, %s...; kwargs...) = %s(; kwargs..., %s = (item_, %s...))" % (T, k, jname, k, k))
+        # (lane w664a: the list given by name too is refused, in the words every language's varargs form uses; was:
+        # the positional items silently replaced it)
+        out.append("(::Type{%s})(item_, %s...; kwargs...) = haskey(kwargs, :%s) ? throw(MojolearnError(:TypeError, "
+                   "%s)) : %s(; kwargs..., %s = (item_, %s...))" % (
+                       T, k, k, jl_string("TypeError: %s() got %s twice: as the arguments and by name; give them once"
+                                          % (e["name"], vp["name"])), jname, k, k))
     seq = e.get("sequence_of")
     m = next((m for m in e.get("offered_methods", ()) if m["name"] == seq and not m.get("julia_hidden")
               and not m.get("protocol")), None) if seq else None

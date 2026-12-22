@@ -624,19 +624,27 @@ centers <- function(.model, ...) UseMethod("centers")
 
 # lane w664: the `...` of a constructor whose first parameter takes its items as the arguments themselves (the
 # manifest's class-level "varargs": sequential(nn_linear(4, 8), nn_relu(), numeric_mode = "identical"), as the torch
-# package for R writes nn_sequential(...)). The UNNAMED arguments are the items, then the items of the list given by
-# name (`listed`, when `given`: one model is one item), sent as ONE value under `name`: the list `.ml_values` sends as
-# one estimator list of handles, the same C call as `layers = list(...)`. Nothing is sent when neither is given (the
-# core's default holds); a NAMED extra is passed on, as `.ml_extra` passes it, so the core refuses an unknown name in
-# Python's words. Paid once per construction; the items are declarations the core copies (temporaries are fine).
-.ml_varargs <- function(name, listed, given, ...) {
+# package for R writes nn_sequential(...)). The UNNAMED arguments are the items, sent as ONE value under `name`: the
+# list `.ml_values` sends as one estimator list of handles, the same C call as `layers = list(...)`. The list given by
+# name instead (`listed`, when `given`) is sent as given, the list form's own call; both given are refused in the
+# words every language's varargs form uses (lane w664a; was: the two lists joined). Nothing is sent when neither is
+# given (the core's default holds); a NAMED extra is passed on, as `.ml_extra` passes it, so the core refuses an
+# unknown name in Python's words. Paid once per construction; the items are declarations the core copies
+# (temporaries are fine).
+.ml_varargs <- function(cls, name, listed, given, ...) {
   dots <- list(...)
   nm <- names(dots)
   unnamed <- if (is.null(nm)) rep(TRUE, length(dots)) else !nzchar(nm)
-  items <- unname(dots[unnamed])
-  if (given && !is.null(listed)) items <- c(items, if (.ml_is_model(listed)) list(listed) else as.list(listed))
   out <- dots[!unnamed]
-  if (length(items) > 0L || given) out[name] <- list(if (length(items) > 0L) items else NULL)
+  if (any(unnamed)) {
+    if (given) {
+      stop(sprintf("TypeError: %s() got %s twice: as the arguments and by name; give them once", cls, name),
+           call. = FALSE)
+    }
+    out[name] <- list(unname(dots[unnamed]))
+  } else if (given) {
+    out[name] <- list(listed)
+  }
   out
 }
 
