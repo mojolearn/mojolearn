@@ -4,7 +4,7 @@ function varargout = spectrogram(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
 %     fs: The sampling frequency (int|float, default 1.0).
-%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "tukey\u001f0.25").
+%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "tukey_periodic\u001f0.25").
 %     nperseg: The segment length (None: 256, at most the signal's) (int|None, default null).
 %     noverlap: The overlap (None: nperseg // 8) (int|None, default null).
 %     nfft: The FFT length (None: nperseg) (int|None, default null).

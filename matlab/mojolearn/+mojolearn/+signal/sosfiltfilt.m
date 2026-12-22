@@ -1,5 +1,5 @@
 function varargout = sosfiltfilt(varargin)
-%SOSFILTFILT  Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+%SOSFILTFILT  Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).
 %   [y] = mojolearn.signal.sosfiltfilt(sos, x, axis, padtype, padlen, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     sos: an array (F64).

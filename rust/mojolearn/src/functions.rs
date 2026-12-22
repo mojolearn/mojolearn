@@ -36213,7 +36213,7 @@ pub mod signal {
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
-    /// Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+    /// Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
     ///
     /// Its outputs: `y` (data), `zf` (data). Optional arguments through [`Lfilter`].
     pub fn lfilter<'a>(b: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Lfilter<'a> {
@@ -36266,7 +36266,7 @@ pub mod signal {
 
     static F_LFILTER: FunctionCell = FunctionCell::new(c"signal.lfilter");
 
-    /// Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+    /// Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
     ///
     /// Its outputs: `y` (data), `zf` (data). Optional arguments through [`Sosfilt`].
     pub fn sosfilt<'a>(sos: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Sosfilt<'a> {
@@ -36318,7 +36318,7 @@ pub mod signal {
 
     static F_SOSFILT: FunctionCell = FunctionCell::new(c"signal.sosfilt");
 
-    /// Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+    /// Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there.
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Filtfilt`].
     pub fn filtfilt<'a>(b: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Filtfilt<'a> {
@@ -36357,14 +36357,14 @@ pub mod signal {
             self
         }
 
-        /// 'pad' ('gust' is refused by the entry) (default `'pad'`).
+        /// 'pad' (extend the ends, then filter forward and backward from lfilter_zi's states) or 'gust' (Gustafsson's method: the initial states of both passes chosen so that filtering forward-backward and backward-forward agree; padtype and padlen are not read) (default `'pad'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
             self
         }
 
-        /// Read only by method='gust' (not read) (default `None`).
+        /// method='gust' only: the length of the impulse response's non-negligible part; None, or a signal no longer than 2 irlen, uses the whole response (a positive integer) (default `None`).
         pub fn irlen(mut self, irlen: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"irlen", match irlen { Some(v) => Value::Int(v), None => Value::None });
@@ -36392,7 +36392,7 @@ pub mod signal {
 
     static F_FILTFILT: FunctionCell = FunctionCell::new(c"signal.filtfilt");
 
-    /// Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+    /// Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Sosfiltfilt`].
     pub fn sosfiltfilt<'a>(sos: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Sosfiltfilt<'a> {
@@ -36451,7 +36451,7 @@ pub mod signal {
 
     static F_SOSFILTFILT: FunctionCell = FunctionCell::new(c"signal.sosfiltfilt");
 
-    /// Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+    /// Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Upfirdn`].
     pub fn upfirdn<'a>(h: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Upfirdn<'a> {
@@ -36608,7 +36608,7 @@ pub mod signal {
     }
 
     impl<'a> GetWindow<'a> {
-        /// True: periodic (for spectral analysis); False: symmetric (default `True`).
+        /// True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it (default `True`).
         pub fn fftbins(mut self, fftbins: bool) -> Self {
             let call = &mut self.call;
             call.value(c"fftbins", Value::Bool(fftbins));
@@ -37007,7 +37007,7 @@ pub mod signal {
             self
         }
 
-        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann'`).
+        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann_periodic'`).
         pub fn window(mut self, window: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"window", window.into());
@@ -37091,7 +37091,7 @@ pub mod signal {
 
     static F_WELCH: FunctionCell = FunctionCell::new(c"signal.welch");
 
-    /// Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+    /// Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).
     ///
     /// Its outputs: `f` (data), `Pxx` (data). Optional arguments through [`Periodogram`].
     pub fn periodogram<'a>(x: impl Into<ArrayRef<'a>>) -> Periodogram<'a> {
@@ -37200,7 +37200,7 @@ pub mod signal {
             self
         }
 
-        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann'`).
+        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann_periodic'`).
         pub fn window(mut self, window: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"window", window.into());
@@ -37291,7 +37291,7 @@ pub mod signal {
 
     static F_STFT: FunctionCell = FunctionCell::new(c"signal.stft");
 
-    /// Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+    /// Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.
     ///
     /// Its outputs: `t` (data), `x` (data). Optional arguments through [`Istft`].
     pub fn istft<'a>(zxx: impl Into<ArrayRef<'a>>) -> Istft<'a> {
@@ -37314,7 +37314,7 @@ pub mod signal {
             self
         }
 
-        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann'`).
+        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann_periodic'`).
         pub fn window(mut self, window: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"window", window.into());
@@ -37342,7 +37342,7 @@ pub mod signal {
             self
         }
 
-        /// The input is one-sided (False is refused by the entry) (default `True`).
+        /// True: the one-sided STFT of a real signal (inverted by the real inverse FFT, a float32 signal); False: a two-sided STFT (inverted by the complex inverse FFT, a complex64 signal), as SciPy (default `True`).
         pub fn input_onesided(mut self, input_onesided: bool) -> Self {
             let call = &mut self.call;
             call.value(c"input_onesided", Value::Bool(input_onesided));
@@ -37421,7 +37421,7 @@ pub mod signal {
             self
         }
 
-        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'tukey\x1f0.25'`).
+        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'tukey_periodic\x1f0.25'`).
         pub fn window(mut self, window: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"window", window.into());
@@ -37529,7 +37529,7 @@ pub mod signal {
             self
         }
 
-        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann'`).
+        /// A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (default `'hann_periodic'`).
         pub fn window(mut self, window: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"window", window.into());
@@ -38105,7 +38105,7 @@ pub mod signal {
 
     static F_DETREND: FunctionCell = FunctionCell::new(c"signal.detrend");
 
-    /// Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method 'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+    /// Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`Convolve`].
     pub fn convolve<'a>(in1: impl Into<ArrayRef<'a>>, in2: impl Into<ArrayRef<'a>>) -> Convolve<'a> {
@@ -38157,7 +38157,7 @@ pub mod signal {
 
     static F_CONVOLVE: FunctionCell = FunctionCell::new(c"signal.convolve");
 
-    /// Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
+    /// Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`Correlate`].
     pub fn correlate<'a>(in1: impl Into<ArrayRef<'a>>, in2: impl Into<ArrayRef<'a>>) -> Correlate<'a> {
@@ -38780,73 +38780,7 @@ pub mod signal {
 
     static F_COVARIANCES: FunctionCell = FunctionCell::new(c"signal.covariances");
 
-    /// Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
-    ///
-    /// Its outputs: `window` (array), `windows` (array), `ratios` (array). Optional arguments through [`Dpss`].
-    pub fn dpss<'a>(m: i64, nw: f64) -> Dpss<'a> {
-        let mut call = FunctionCall::new();
-        call.value(c"M", Value::Int(m));
-        call.value(c"NW", Value::Float(nw));
-        Dpss { call }
-    }
-
-    /// The call of [`dpss`]: its optional arguments, then [`Dpss::call`].
-    #[must_use]
-    pub struct Dpss<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> Dpss<'a> {
-        /// The number of tapers; None returns one taper as a 1-D array (default `None`).
-        pub fn kmax(mut self, kmax: Option<i64>) -> Self {
-            let call = &mut self.call;
-            call.value(c"Kmax", match kmax { Some(v) => Value::Int(v), None => Value::None });
-            self
-        }
-
-        /// True: the symmetric taper (filter design); False: the periodic one (spectral analysis) (default `True`).
-        pub fn sym(mut self, sym: bool) -> Self {
-            let call = &mut self.call;
-            call.value(c"sym", Value::Bool(sym));
-            self
-        }
-
-        /// 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it) (default `None`).
-        pub fn norm(mut self, norm: impl Into<Value>) -> Self {
-            let call = &mut self.call;
-            call.value(c"norm", norm.into());
-            self
-        }
-
-        /// Also return the concentration ratio of each taper (default `False`).
-        pub fn return_ratios(mut self, return_ratios: bool) -> Self {
-            let call = &mut self.call;
-            call.value(c"return_ratios", Value::Bool(return_ratios));
-            self
-        }
-
-        /// Where the computation runs: None uses this library's column (default `None`).
-        pub fn device(mut self, device: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_DPSS)
-        }
-    }
-
-    static F_DPSS: FunctionCell = FunctionCell::new(c"signal.dpss");
-
-    /// The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+    /// The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
     ///
     /// Its outputs: `pgram` (array), `amplitude` (array). Optional arguments through [`Lombscargle`].
     pub fn lombscargle<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, freqs: impl Into<ArrayRef<'a>>) -> Lombscargle<'a> {
@@ -39242,6 +39176,83 @@ pub mod signal {
     }
 
     static F_MULTITAPER_FTEST: FunctionCell = FunctionCell::new(c"signal.multitaper_ftest");
+
+    /// The public module `windows`.
+    pub mod windows {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+        ///
+        /// Its outputs: `window` (array), `windows` (array), `ratios` (array). Optional arguments through [`Dpss`].
+        pub fn dpss<'a>(m: i64, nw: f64) -> Dpss<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"M", Value::Int(m));
+            call.value(c"NW", Value::Float(nw));
+            Dpss { call }
+        }
+
+        /// The call of [`dpss`]: its optional arguments, then [`Dpss::call`].
+        #[must_use]
+        pub struct Dpss<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Dpss<'a> {
+            /// The number of tapers; None returns one taper as a 1-D array (default `None`).
+            pub fn kmax(mut self, kmax: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"Kmax", match kmax { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// True: the symmetric taper (filter design); False: the periodic one (spectral analysis) (default `True`).
+            pub fn sym(mut self, sym: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"sym", Value::Bool(sym));
+                self
+            }
+
+            /// 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it) (default `None`).
+            pub fn norm(mut self, norm: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"norm", norm.into());
+                self
+            }
+
+            /// Also return the concentration ratio of each taper (default `False`).
+            pub fn return_ratios(mut self, return_ratios: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_ratios", Value::Bool(return_ratios));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_DPSS)
+            }
+        }
+
+        static F_DPSS: FunctionCell = FunctionCell::new(c"signal.windows.dpss");
+
+    }
 
 }
 

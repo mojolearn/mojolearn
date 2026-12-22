@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(449796133458228248LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(774874163657420170LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -13515,7 +13515,7 @@ struct lfilter_params {
     detail::Pack pack() const { return detail::pack_fields<lfilter_params>(*this, false, {{"axis", &lfilter_params::axis}, {"device", &lfilter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+/// Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
 /// Python: lfilter(b, a, x, axis=-1, zi=None, *, device=None). Returns the outputs by name: y (data), zf (data, when given).
 inline Outputs lfilter(const Input &b, const Input &a, const Input &x, const Input &zi = Input(), const lfilter_params &params = lfilter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.lfilter");  // found once per process
@@ -13538,7 +13538,7 @@ struct sosfilt_params {
     detail::Pack pack() const { return detail::pack_fields<sosfilt_params>(*this, false, {{"axis", &sosfilt_params::axis}, {"device", &sosfilt_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+/// Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
 /// Python: sosfilt(sos, x, axis=-1, zi=None, *, device=None). Returns the outputs by name: y (data), zf (data, when given).
 inline Outputs sosfilt(const Input &sos, const Input &x, const Input &zi = Input(), const sosfilt_params &params = sosfilt_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.sosfilt");  // found once per process
@@ -13559,13 +13559,13 @@ struct filtfilt_params {
     std::optional<Value> axis;  ///< int, default -1: The axis to filter along.
     std::optional<Value> padtype;  ///< str or None, default 'odd': The extension at both ends: 'odd', 'even', 'constant' or None.
     std::optional<Value> padlen;  ///< int or None, default None: The extension's length (None: 3 max(len(a), len(b))).
-    std::optional<Value> method;  ///< str, default 'pad': 'pad' ('gust' is refused by the entry).
-    std::optional<Value> irlen;  ///< int or None, default None: Read only by method='gust' (not read).
+    std::optional<Value> method;  ///< str, default 'pad': 'pad' (extend the ends, then filter forward and backward from lfilter_zi's states) or 'gust' (Gustafsson's method: the initial states of both passes chosen so that filtering forward-backward and backward-forward agree; padtype and padlen are not read).
+    std::optional<Value> irlen;  ///< int or None, default None: method='gust' only: the length of the impulse response's non-negligible part; None, or a signal no longer than 2 irlen, uses the whole response (a positive integer).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<filtfilt_params>(*this, false, {{"axis", &filtfilt_params::axis}, {"padtype", &filtfilt_params::padtype}, {"padlen", &filtfilt_params::padlen}, {"method", &filtfilt_params::method}, {"irlen", &filtfilt_params::irlen}, {"device", &filtfilt_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+/// Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there.
 /// Python: filtfilt(b, a, x, axis=-1, padtype='odd', padlen=None, method='pad', irlen=None, *, device=None). Returns the array y (F32 [...]).
 inline AnyArray filtfilt(const Input &b, const Input &a, const Input &x, const filtfilt_params &params = filtfilt_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.filtfilt");  // found once per process
@@ -13590,7 +13590,7 @@ struct sosfiltfilt_params {
     detail::Pack pack() const { return detail::pack_fields<sosfiltfilt_params>(*this, false, {{"axis", &sosfiltfilt_params::axis}, {"padtype", &sosfiltfilt_params::padtype}, {"padlen", &sosfiltfilt_params::padlen}, {"device", &sosfiltfilt_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+/// Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).
 /// Python: sosfiltfilt(sos, x, axis=-1, padtype='odd', padlen=None, *, device=None). Returns the array y (F32 [...]).
 inline AnyArray sosfiltfilt(const Input &sos, const Input &x, const sosfiltfilt_params &params = sosfiltfilt_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.sosfiltfilt");  // found once per process
@@ -13617,7 +13617,7 @@ struct upfirdn_params {
     detail::Pack pack() const { return detail::pack_fields<upfirdn_params>(*this, false, {{"up", &upfirdn_params::up}, {"down", &upfirdn_params::down}, {"axis", &upfirdn_params::axis}, {"mode", &upfirdn_params::mode}, {"cval", &upfirdn_params::cval}, {"device", &upfirdn_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+/// Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
 /// Python: upfirdn(h, x, up=1, down=1, axis=-1, mode='constant', cval=0, *, device=None). Returns the array y (F32 [...]).
 inline AnyArray upfirdn(const Input &h, const Input &x, const upfirdn_params &params = upfirdn_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.upfirdn");  // found once per process
@@ -13663,9 +13663,9 @@ namespace signal {
 
 /// The parameters of get_window (Python's names); a field left unset is not sent: the core's default applies.
 struct get_window_params {
-    std::optional<Value> window;  ///< str or tuple of numbers or float, required: A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them).
+    std::optional<Value> window;  ///< str or tuple of numbers or float, required: A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18.
     std::optional<Value> Nx;  ///< int, required: The window's length (positive).
-    std::optional<Value> fftbins;  ///< bool, default True: True: periodic (for spectral analysis); False: symmetric.
+    std::optional<Value> fftbins;  ///< bool, default True: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<get_window_params>(*this, false, {{"window", &get_window_params::window}, {"Nx", &get_window_params::Nx}, {"fftbins", &get_window_params::fftbins}, {"device", &get_window_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -13838,7 +13838,7 @@ namespace signal {
 /// The parameters of welch (Python's names); a field left unset is not sent: the core's default applies.
 struct welch_params {
     std::optional<Value> fs;  ///< int or float, default 1.0: The sampling frequency.
-    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann_periodic': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
     std::optional<Value> nperseg;  ///< int or None, default None: The segment length (None: 256, at most the signal's).
     std::optional<Value> noverlap;  ///< int or None, default None: The overlap (None: nperseg // 2).
     std::optional<Value> nfft;  ///< int or None, default None: The FFT length (None: nperseg).
@@ -13852,7 +13852,7 @@ struct welch_params {
 };
 
 /// Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
-/// Python: welch(x, fs=1.0, window='hann', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, average='mean', *, device=None). Returns the outputs by name: f (data), Pxx (data).
+/// Python: welch(x, fs=1.0, window='hann_periodic', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, average='mean', *, device=None). Returns the outputs by name: f (data), Pxx (data).
 inline Outputs welch(const Input &x, const welch_params &params = welch_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.welch");  // found once per process
     static const char *const names[] = {"x"};
@@ -13880,7 +13880,7 @@ struct periodogram_params {
     detail::Pack pack() const { return detail::pack_fields<periodogram_params>(*this, false, {{"fs", &periodogram_params::fs}, {"window", &periodogram_params::window}, {"nfft", &periodogram_params::nfft}, {"detrend", &periodogram_params::detrend}, {"return_onesided", &periodogram_params::return_onesided}, {"scaling", &periodogram_params::scaling}, {"axis", &periodogram_params::axis}, {"device", &periodogram_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+/// Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).
 /// Python: periodogram(x, fs=1.0, window='boxcar', nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, *, device=None). Returns the outputs by name: f (data), Pxx (data).
 inline Outputs periodogram(const Input &x, const periodogram_params &params = periodogram_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.periodogram");  // found once per process
@@ -13899,7 +13899,7 @@ namespace signal {
 /// The parameters of stft (Python's names); a field left unset is not sent: the core's default applies.
 struct stft_params {
     std::optional<Value> fs;  ///< int or float, default 1.0: The sampling frequency.
-    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann_periodic': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
     std::optional<Value> nperseg;  ///< int or None, default 256: The segment length (at most the signal's).
     std::optional<Value> noverlap;  ///< int or None, default None: The overlap (None: nperseg // 2).
     std::optional<Value> nfft;  ///< int or None, default None: The FFT length (None: nperseg).
@@ -13914,7 +13914,7 @@ struct stft_params {
 };
 
 /// Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
-/// Python: stft(x, fs=1.0, window='hann', nperseg=256, noverlap=None, nfft=None, detrend=False, return_onesided=True, boundary='zeros', padded=True, axis=-1, scaling='spectrum', *, device=None). Returns the outputs by name: f (data), t (data), Zxx (data).
+/// Python: stft(x, fs=1.0, window='hann_periodic', nperseg=256, noverlap=None, nfft=None, detrend=False, return_onesided=True, boundary='zeros', padded=True, axis=-1, scaling='spectrum', *, device=None). Returns the outputs by name: f (data), t (data), Zxx (data).
 inline Outputs stft(const Input &x, const stft_params &params = stft_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.stft");  // found once per process
     static const char *const names[] = {"x"};
@@ -13932,11 +13932,11 @@ namespace signal {
 /// The parameters of istft (Python's names); a field left unset is not sent: the core's default applies.
 struct istft_params {
     std::optional<Value> fs;  ///< int or float, default 1.0: The sampling frequency.
-    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann_periodic': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
     std::optional<Value> nperseg;  ///< int or None, default None: The segment length (None: 2 (nfreq - 1)).
     std::optional<Value> noverlap;  ///< int or None, default None: The overlap (None: nperseg // 2).
     std::optional<Value> nfft;  ///< int or None, default None: The FFT length (None: scipy's default).
-    std::optional<Value> input_onesided;  ///< bool, default True: The input is one-sided (False is refused by the entry).
+    std::optional<Value> input_onesided;  ///< bool, default True: True: the one-sided STFT of a real signal (inverted by the real inverse FFT, a float32 signal); False: a two-sided STFT (inverted by the complex inverse FFT, a complex64 signal), as SciPy.
     std::optional<Value> boundary;  ///< bool, default True: The STFT was made with a boundary extension (cropped here).
     std::optional<Value> time_axis;  ///< int, default -1: The segments' axis (the last).
     std::optional<Value> freq_axis;  ///< int, default -2: The frequencies' axis (the one before the last).
@@ -13945,8 +13945,8 @@ struct istft_params {
     detail::Pack pack() const { return detail::pack_fields<istft_params>(*this, false, {{"fs", &istft_params::fs}, {"window", &istft_params::window}, {"nperseg", &istft_params::nperseg}, {"noverlap", &istft_params::noverlap}, {"nfft", &istft_params::nfft}, {"input_onesided", &istft_params::input_onesided}, {"boundary", &istft_params::boundary}, {"time_axis", &istft_params::time_axis}, {"freq_axis", &istft_params::freq_axis}, {"scaling", &istft_params::scaling}, {"device", &istft_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
-/// Python: istft(Zxx, fs=1.0, window='hann', nperseg=None, noverlap=None, nfft=None, input_onesided=True, boundary=True, time_axis=-1, freq_axis=-2, scaling='spectrum', *, device=None). Returns the outputs by name: t (data), x (data).
+/// Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.
+/// Python: istft(Zxx, fs=1.0, window='hann_periodic', nperseg=None, noverlap=None, nfft=None, input_onesided=True, boundary=True, time_axis=-1, freq_axis=-2, scaling='spectrum', *, device=None). Returns the outputs by name: t (data), x (data).
 inline Outputs istft(const Input &Zxx, const istft_params &params = istft_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.istft");  // found once per process
     static const char *const names[] = {"Zxx"};
@@ -13964,7 +13964,7 @@ namespace signal {
 /// The parameters of spectrogram (Python's names); a field left unset is not sent: the core's default applies.
 struct spectrogram_params {
     std::optional<Value> fs;  ///< int or float, default 1.0: The sampling frequency.
-    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'tukey\x1f0.25': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'tukey_periodic\x1f0.25': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
     std::optional<Value> nperseg;  ///< int or None, default None: The segment length (None: 256, at most the signal's).
     std::optional<Value> noverlap;  ///< int or None, default None: The overlap (None: nperseg // 8).
     std::optional<Value> nfft;  ///< int or None, default None: The FFT length (None: nperseg).
@@ -13978,7 +13978,7 @@ struct spectrogram_params {
 };
 
 /// A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
-/// Python: spectrogram(x, fs=1.0, window='tukey\x1f0.25', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, mode='psd', *, device=None). Returns the outputs by name: f (data), t (data), Sxx (data).
+/// Python: spectrogram(x, fs=1.0, window='tukey_periodic\x1f0.25', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, mode='psd', *, device=None). Returns the outputs by name: f (data), t (data), Sxx (data).
 inline Outputs spectrogram(const Input &x, const spectrogram_params &params = spectrogram_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.spectrogram");  // found once per process
     static const char *const names[] = {"x"};
@@ -13996,7 +13996,7 @@ namespace signal {
 /// The parameters of csd (Python's names); a field left unset is not sent: the core's default applies.
 struct csd_params {
     std::optional<Value> fs;  ///< int or float, default 1.0: The sampling frequency.
-    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
+    std::optional<Value> window;  ///< str or tuple of numbers or float or array, default 'hann_periodic': A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array).
     std::optional<Value> nperseg;  ///< int or None, default None: The segment length.
     std::optional<Value> noverlap;  ///< int or None, default None: The overlap.
     std::optional<Value> nfft;  ///< int or None, default None: The FFT length.
@@ -14010,7 +14010,7 @@ struct csd_params {
 };
 
 /// Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
-/// Python: csd(x, y, fs=1.0, window='hann', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, average='mean', *, device=None). Returns the outputs by name: f (data), Pxy (data).
+/// Python: csd(x, y, fs=1.0, window='hann_periodic', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, average='mean', *, device=None). Returns the outputs by name: f (data), Pxy (data).
 inline Outputs csd(const Input &x, const Input &y, const csd_params &params = csd_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.csd");  // found once per process
     static const char *const names[] = {"x", "y"};
@@ -14249,8 +14249,8 @@ struct convolve_params {
     detail::Pack pack() const { return detail::pack_fields<convolve_params>(*this, false, {{"mode", &convolve_params::mode}, {"method", &convolve_params::method}, {"device", &convolve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method 'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
-/// Python: convolve(in1, in2, mode='full', method='auto', *, device=None). Returns the array out (F32 [...]).
+/// Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+/// Python: convolve(in1, in2, mode='full', method='auto', *, device=None). Returns the array out (entry [...]).
 inline AnyArray convolve(const Input &in1, const Input &in2, const convolve_params &params = convolve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.convolve");  // found once per process
     static const char *const names[] = {"in1", "in2"};
@@ -14273,8 +14273,8 @@ struct correlate_params {
     detail::Pack pack() const { return detail::pack_fields<correlate_params>(*this, false, {{"mode", &correlate_params::mode}, {"method", &correlate_params::method}, {"device", &correlate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
-/// Python: correlate(in1, in2, mode='full', method='auto', *, device=None). Returns the array out (F32 [...]).
+/// Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
+/// Python: correlate(in1, in2, mode='full', method='auto', *, device=None). Returns the array out (entry [...]).
 inline AnyArray correlate(const Input &in1, const Input &in2, const correlate_params &params = correlate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.correlate");  // found once per process
     static const char *const names[] = {"in1", "in2"};
@@ -14509,32 +14509,6 @@ inline AnyArray covariances(const Input &X, const covariances_params &params = c
 
 namespace signal {
 
-/// The parameters of dpss (Python's names); a field left unset is not sent: the core's default applies.
-struct dpss_params {
-    std::optional<Value> M;  ///< int, required: The length of each taper.
-    std::optional<Value> NW;  ///< float, required: The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated.
-    std::optional<Value> Kmax;  ///< int or None, default None: The number of tapers; None returns one taper as a 1-D array.
-    std::optional<Value> sym;  ///< bool, default True: True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
-    std::optional<Value> norm;  ///< int or str or None, default None: 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
-    std::optional<Value> return_ratios;  ///< bool, default False: Also return the concentration ratio of each taper.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<dpss_params>(*this, false, {{"M", &dpss_params::M}, {"NW", &dpss_params::NW}, {"Kmax", &dpss_params::Kmax}, {"sym", &dpss_params::sym}, {"norm", &dpss_params::norm}, {"return_ratios", &dpss_params::return_ratios}, {"device", &dpss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
-/// Python: dpss(M, NW, Kmax=None, sym=True, norm=None, return_ratios=False, *, device=None). Returns the outputs by name: window (array, when given), windows (array, when given), ratios (array, when given).
-inline Outputs dpss(const dpss_params &params = dpss_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("signal.dpss");  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer;
-}
-
-} // namespace signal
-
-namespace signal {
-
 /// The parameters of lombscargle (Python's names); a field left unset is not sent: the core's default applies.
 struct lombscargle_params {
     std::optional<Value> precenter;  ///< bool, default False: Subtract the mean of y first.
@@ -14545,7 +14519,7 @@ struct lombscargle_params {
     detail::Pack pack() const { return detail::pack_fields<lombscargle_params>(*this, false, {{"precenter", &lombscargle_params::precenter}, {"normalize", &lombscargle_params::normalize}, {"floating_mean", &lombscargle_params::floating_mean}, {"frequency_unit", &lombscargle_params::frequency_unit}, {"device", &lombscargle_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+/// The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 /// Python: lombscargle(x, y, freqs, precenter=False, normalize='power', *, weights=None, floating_mean=False, frequency_unit='angular', device=None). Returns the outputs by name: pgram (array, when given), amplitude (array, when given).
 inline Outputs lombscargle(const Input &x, const Input &y, const Input &freqs, const Input &weights = Input(), const lombscargle_params &params = lombscargle_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.lombscargle");  // found once per process
@@ -14671,6 +14645,34 @@ inline Outputs multitaper_ftest(const Input &x, const multitaper_ftest_params &p
     return answer;
 }
 
+} // namespace signal
+
+namespace signal {
+namespace windows {
+
+/// The parameters of dpss (Python's names); a field left unset is not sent: the core's default applies.
+struct dpss_params {
+    std::optional<Value> M;  ///< int, required: The length of each taper.
+    std::optional<Value> NW;  ///< float, required: The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated.
+    std::optional<Value> Kmax;  ///< int or None, default None: The number of tapers; None returns one taper as a 1-D array.
+    std::optional<Value> sym;  ///< bool, default True: True: the symmetric taper (filter design); False: the periodic one (spectral analysis).
+    std::optional<Value> norm;  ///< int or str or None, default None: 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it).
+    std::optional<Value> return_ratios;  ///< bool, default False: Also return the concentration ratio of each taper.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dpss_params>(*this, false, {{"M", &dpss_params::M}, {"NW", &dpss_params::NW}, {"Kmax", &dpss_params::Kmax}, {"sym", &dpss_params::sym}, {"norm", &dpss_params::norm}, {"return_ratios", &dpss_params::return_ratios}, {"device", &dpss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+/// Python: dpss(M, NW, Kmax=None, sym=True, norm=None, return_ratios=False, *, device=None). Returns the outputs by name: window (array, when given), windows (array, when given), ratios (array, when given).
+inline Outputs dpss(const dpss_params &params = dpss_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("signal.windows.dpss");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace windows
 } // namespace signal
 
 namespace adapters {
