@@ -222,7 +222,9 @@ def ld_lstsq_run(mut kit: DKit, a: Int, bm: Int, rcond: Float64) raises -> Lstsq
         var top = kit.rows_of(ra, 0, nn)
         var r = kit.cols_of(top, 0, nn)
         var c = kit.cols_of(top, nn, n)
-        var usv = kit.svd_tall(r)
+        # (lane w695) the SVD's own rank tolerance no higher than this solve's cut (`svd_tall`'s note): every singular
+        # value the solve keeps has its U column from the factorization, not the completion
+        var usv = kit.svd_tall(r, min(Float64(0.00000095367431640625), rcond))
         var cut = ld_cut(kit, usv[1], rcond)
         var rank = kit.count_gt(usv[1], cut)
         var x = ld_pseudo_solve(kit, usv[0], usv[1], usv[2], c, cut)

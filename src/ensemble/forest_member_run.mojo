@@ -247,7 +247,7 @@ comptime _ET_P_MAX_SAMPLES = 18
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
 from checks.numerics import identical_mul64, identical_log64, identical_log2_64
-from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS
+from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS, forest_moment_words
 from ensemble.forest_importance_body import forest_importances_fold  # (lane w665a) the one fold, from a kept accumulator
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import FM_HEAD
@@ -448,7 +448,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: or a state that holds no gains (made from its arrays, or a model file written without it)
     var imp_acc: List[UInt64]
     #: (lane w520-s4a) THE NODE MOMENTS (FM_BLOCK_NODE_MOMENTS): nodes x FOREST_NODE_MOMENTS float64 the export wrote
-    #: (every fit) or the import read (a file written before them: none); tree_'s named arrays built from them at its
+    #: (every fit; a regressor fitted on t >= 2 targets: nodes x `forest_moment_words(t)`, lane w702, the width held is
+    #: `_moment_width`) or the import read (a file written before them: none); tree_'s named arrays built from them at its
     #: first read (`_tree_arrays`), and why tree_.impurity is refused when it is
     var moments: List[Float64]
     var tree_i64: List[List[Int64]]
@@ -1456,8 +1457,10 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
         slot[].gains = List[UInt64](length=counts[1], fill=UInt64(0))  # zeros where an image writes none
         slot[].imp_acc = List[UInt64]()  # (lane w665a) the importance accumulator of these trees: at their first fold
         # (lane w520-s4a) tree_'s NODE MOMENTS: the export's optional eighth array, four words a node written in the same
-        # node loop from the leaf pass's words (FM_BLOCK_NODE_MOMENTS); nothing per row
-        slot[].moments = List[Float64](length=counts[1] * FOREST_NODE_MOMENTS, fill=0.0)
+        # node loop from the leaf pass's words (FM_BLOCK_NODE_MOMENTS); nothing per row. (lane w702) A regressor's
+        # outputs are its targets: a pair of words a target
+        slot[].moments = List[Float64](
+            length=counts[1] * forest_moment_words(1 if slot[].classifier else sizes.outputs), fill=0.0)
         var dst: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
             Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr()),
             Int(slot[].counts.unsafe_ptr()), Int(slot[].gains.unsafe_ptr()), Int(slot[].moments.unsafe_ptr())]
@@ -1637,8 +1640,8 @@ def _join_trees(slot: _SlotPtr, mut kept: _ForestTrees) raises:
         _join_into(kept.counts, slot[].counts)
     else:
         slot[].counts = List[Int32]()
-    if (len(kept.moments) == kept.nodes * FOREST_NODE_MOMENTS
-            and len(slot[].moments) == new_nodes * FOREST_NODE_MOMENTS):
+    var width = forest_moment_words(1 if slot[].classifier else slot[].outputs)
+    if len(kept.moments) == kept.nodes * width and len(slot[].moments) == new_nodes * width:
         _join_into(kept.moments, slot[].moments)
     else:
         slot[].moments = List[Float64]()
@@ -1819,11 +1822,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols, ccp_alpha)
     if ccp_alpha > 0.0:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
-        # moments, which hold one output, and for a regressor the squared error's sums only
+        # moments, over one output (`_ccp_prune_tree`), and for a regressor the squared error's sums only
         var crit = _fitted_criterion(slot)
         if call[].y.cols != 1:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served for a "
-                + "fit on one output (the trees keep one output's node moments)")
+                + "fit on one output (the pruning reads one output's impurity)")
         if not slot[].classifier and crit != 2:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
                 + "criterion='squared_error' (the fit keeps no per-node sums of log y for this criterion's impurity)")
@@ -2349,6 +2352,35 @@ def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k
                 cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
 
 
+@always_inline
+def _class_impurity(cw: _F64P, at: Int, k: Int, weight: Float64, crit: Int) -> Float64:
+    """The k class weights cw[at ..] of a node of weight `weight` as its impurity: gini 1 - sum p^2 (crit 0), else
+    entropy in bits -sum p log2 p. ONE BODY (lane w695b: moved unchanged out of `_node_impurity`, the same arithmetic
+    in the same order) for a one-output node (`_node_impurity`) and each output of a multi-output node
+    (`_node_impurity_outputs`). Inlined: no call where `_node_impurity` had none. Every product pinned."""
+    var acc = 0.0
+    for c in range(k):  # small-loop(the classes)
+        var p = cw[at + c] / weight if weight > 0.0 else 0.0
+        if crit == 0:
+            acc += identical_mul64(p, p)
+        elif p > 0.0:
+            acc -= identical_mul64(p, identical_log2_64(p))
+    return 1.0 - acc if crit == 0 else acc
+
+
+def _node_impurity_outputs(i: Int, n_outputs: Int, stride: Int, crit: Int, w: _F64P, cw: _F64P) -> Float64:
+    """Node i's impurity of a MULTI-OUTPUT classifier (lane w695b), scikit-learn's (sklearn/tree/_criterion.pyx
+    Gini / Entropy `node_impurity`: each output's impurity over its own classes, summed over the outputs in order and
+    divided by n_outputs): output o's `stride` class weights lie at cw[i * n_outputs * stride + o * stride ..]
+    (ensemble/forest_multi_output.mojo: the planes above an output's class count are 0 and add nothing). Once per
+    node per tree_ build; nothing per row."""
+    var total = 0.0
+    var k = n_outputs * stride
+    for o in range(n_outputs):  # small-loop(the outputs)
+        total += _class_impurity(cw, i * k + o * stride, stride, w[i], crit)
+    return total / Float64(n_outputs)
+
+
 def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
                    cw: _F64P) -> Float64:
     """Node i's impurity by the fitted criterion, as tree_.impurity states it (lane w643b: moved out of `_tree_arrays`,
@@ -2357,14 +2389,7 @@ def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F
     moment passes through; 0 for a node of no weight). Only the squared error is a regressor criterion it serves:
     the caller asks it for nothing else. Every product pinned."""
     if classifier:
-        var acc = 0.0
-        for c in range(k):  # small-loop(the classes)
-            var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
-            if crit == 0:
-                acc += identical_mul64(p, p)
-            elif p > 0.0:
-                acc -= identical_mul64(p, identical_log2_64(p))
-        return 1.0 - acc if crit == 0 else acc
+        return _class_impurity(cw, i * k, k, w[i], crit)
     var imp = 0.0
     if w[i] > 0.0:
         var mean = sy[i] / w[i]
@@ -2372,6 +2397,51 @@ def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F
         if imp < 0.0:
             imp = 0.0
     return imp
+
+
+def _moment_width(slot: _SlotPtr) -> Int:
+    """(lane w702) The words a node the held node moments take: FOREST_NODE_MOMENTS, or `forest_moment_words(t)` for a
+    regressor fitted on t >= 2 targets (FOREST_NODE_MOMENTS there too for a state a file wrote before every target's
+    were kept); 0 when none are held. One division, once per read of the block or of tree_."""
+    return len(slot[].moments) // max(slot[].nodes, 1)
+
+
+def _fold_target_moments(left: _I32P, moments: _F64P, nodes: Int, targets: Int, w: _F64P, sy: _F64P, syy: _F64P):
+    """(lane w702) `_fold_tree_moments` for a MULTI-OUTPUT regressor's tree: `moments` holds
+    `forest_moment_words(targets)` words a node; the node weights into `w` (nodes words), target o's label sums and
+    second moments into `sy` / `syy` at [o * nodes, (o + 1) * nodes) (targets x nodes words each), each folded up from
+    the leaves in decreasing node order. The targets are independent and run across the host's cores. Once per tree_
+    build of such a tree; no other tree calls it."""
+    var width = forest_moment_words(targets)
+    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
+        var l = Int(left[i])
+        w[i] = moments[i * width + 1] if l == -1 else w[l] + w[l + 1]
+
+    def target_task(o: Int) {imm left, imm moments, imm nodes, imm width, imm sy, imm syy}:
+        var q = sy + o * nodes
+        var z = syy + o * nodes
+        for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: one target's fold up)
+            var l = Int(left[i])
+            if l == -1:
+                var at = i * width + 2 + 2 * o
+                q[i] = moments[at]
+                z[i] = moments[at + 1]
+            else:
+                q[i] = q[l] + q[l + 1]
+                z[i] = z[l] + z[l + 1]
+
+    host_parallelize(target_task, targets, targets * nodes)
+
+
+def _node_impurity_targets(i: Int, nodes: Int, targets: Int, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P) -> Float64:
+    """Node i's impurity of a MULTI-OUTPUT regressor (lane w702), scikit-learn's (sklearn/tree/_criterion.pyx MSE
+    `node_impurity`: the weighted mean of y^2 less the squared weighted mean, summed over the outputs and divided by
+    n_outputs): each target's by the one-target body (`_node_impurity`) over its words (`_fold_target_moments`), in
+    target order. A NaN second moment passes through. Once per node per tree_ build; nothing per row."""
+    var total = 0.0
+    for o in range(targets):  # small-loop(the targets)
+        total += _node_impurity(i, 1, False, 2, w, sy + o * nodes, syy + o * nodes, cw)
+    return total / Float64(targets)
 
 
 def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
@@ -2654,14 +2724,25 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     var name = _public_name(slot, estimator)
     if len(slot[].offsets) < 2 or len(slot[].moments) < Int(slot[].offsets[1]) * FOREST_NODE_MOMENTS:
         raise Error("AttributeError: '" + name + "' object has no attribute 'tree_'")
-    if slot[].mo.multi() or (not slot[].classifier and slot[].outputs != 1):
-        raise Error("NotImplementedError: " + name + ".tree_ is served for a fit on one output")
+    # (lane w695b) A FIT ON SEVERAL OUTPUTS has a tree_ too, as scikit-learn's (it was refused "tree_ is served for a
+    # fit on one output"): a node's `k` words are its leaf's (a multi-output classifier's n_outputs x stride class
+    # fractions, each output's block in turn; a multi-output regressor's weighted mean per target), folded up by the
+    # leaves' weights as a one-output classifier's are. `value` is nodes x k. The impurity is scikit-learn's mean of the
+    # outputs': a classifier's by `_node_impurity_outputs`, a regressor's by `_node_impurity_targets` from each target's
+    # label sum and second moment (lane w702; its `value` the targets' label sums over the weight, as a one-target
+    # regressor's). A state read from a file that kept one target's moments serves every item but impurity, which says
+    # so in words (`tree_impurity_note`, as for the deviance criteria).
     var nodes = Int(slot[].offsets[1])
-    var k = slot[].outputs if slot[].classifier else 1
+    var k = slot[].outputs if (slot[].classifier or slot[].outputs > 1) else 1
+    var width = _moment_width(slot)
+    var by_target = not slot[].classifier and k > 1 and width == forest_moment_words(k)
+    var folded = slot[].classifier or (k > 1 and not by_target)  # the leaves' k words folded up by weight (`cw`)
+    var n_out = slot[].mo.n_outputs if slot[].mo.multi() else 1
+    var sums = nodes * k if by_target else nodes  # the words of `sy` and `syy`: a node's, or a node's per target
     var w = List[Float64](length=max(nodes, 1), fill=0.0)
-    var sy = List[Float64](length=max(nodes, 1), fill=0.0)
-    var syy = List[Float64](length=max(nodes, 1), fill=0.0)
-    var cw = List[Float64](length=max(nodes * k, 1), fill=0.0)
+    var sy = List[Float64](length=max(sums, 1), fill=0.0)
+    var syy = List[Float64](length=max(sums, 1), fill=0.0)
+    var cw = List[Float64](length=max(nodes * k, 1) if folded else 1, fill=0.0)
     var depth = List[Int](length=max(nodes, 1), fill=0)
     var max_depth = 0
     for i in range(nodes):  # small-loop(the tree's nodes: each child's depth is its parent's plus one)
@@ -2676,11 +2757,15 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
     var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
     var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
-    _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-        _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
-        _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, slot[].classifier, w_p, sy_p, syy_p, cw_p)
+    if by_target:
+        _fold_target_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+            _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), nodes, k, w_p, sy_p, syy_p)
+    else:
+        _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+            _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
+            _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
     var crit = _fitted_criterion(slot)
-    var impurity_known = slot[].classifier or crit == 2
+    var impurity_known = slot[].classifier or (crit == 2 and k == 1)
     var left = List[Int64](capacity=nodes)
     var right = List[Int64](capacity=nodes)
     var feature = List[Int64](capacity=nodes)
@@ -2695,10 +2780,10 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         right.append(Int64(-1) if l == -1 else Int64(l + 1))
         feature.append(Int64(-2) if l == -1 else Int64(slot[].colid[i]))
         threshold.append(-2.0 if l == -1 else Float64(slot[].quesval[i]))
-        samples.append(Int64(slot[].moments[i * FOREST_NODE_MOMENTS]))
+        samples.append(Int64(slot[].moments[i * width]))
         weighted.append(w[i])
-        if slot[].classifier:
-            for c in range(k):  # small-loop(the classes)
+        if folded:
+            for c in range(k):  # small-loop(the classes, or a multi-output fit's k leaf words)
                 var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
                 value.append(p)
         else:
@@ -2707,9 +2792,23 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         # (lane w643b) the node's impurity by the one body the cost-complexity pruning reads (`_node_impurity`: the
         # same arithmetic that was written here, in the same order)
         var imp = 0.0
-        if impurity_known:
+        if impurity_known and n_out > 1:
+            imp = _node_impurity_outputs(i, n_out, slot[].mo.stride, crit, w_p, cw_p)  # (lane w695b)
+        elif impurity_known:
             imp = _node_impurity(i, k, slot[].classifier, crit, w_p, sy_p, syy_p, cw_p)
         impurity.append(imp)
+    if by_target:
+        # (lane w702) a multi-output regressor's values (each target's mean) and impurities, in a pass of their own over
+        # its nodes, so the node loop above is every other tree's unchanged (it appended target 0's mean a node, which
+        # this replaces)
+        impurity_known = crit == 2
+        value = List[Float64](length=nodes * k, fill=0.0)
+        for i in range(nodes):  # small-loop(the tree's nodes)
+            if w[i] > 0.0:
+                for o in range(k):  # small-loop(the targets)
+                    value[i * k + o] = sy[o * nodes + i] / w[i]
+            if impurity_known:
+                impurity[i] = _node_impurity_targets(i, nodes, k, w_p, sy_p, syy_p, cw_p)
     # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
     # Mojo frees a local at its last named use). Since lane w643b moved the fold into `_fold_tree_moments`, `syy` was
     # last named where `syy_p` was taken: it was freed before the fold wrote through `syy_p`, so the root's second
@@ -2729,9 +2828,15 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         # scikit-learn's poisson impurity is the half Poisson deviance, sum w y log(y / mean) / sum w, which needs each
         # node's sum of y log y: the leaf pass sums q and q r only (gamma and inverse_gaussian are this library's
         # criteria and need sum log y and sum 1 / y likewise); a NaN marks a label past the fit's 32-bit scale
+        var why = String("criterion's deviance needs per-node sums of log y the fit does not keep")
+        if crit == 2 and k > 1 and not by_target:
+            # (lane w702) a multi-output regressor read from a file older than every target's second moment
+            why = String("its model file holds one target's second moment (it was saved before every target's was kept); "
+                + "fit and save the model again")
+        elif crit == 2:
+            why = String("its second moment overflowed the fit's 32-bit label scale")
         slot[].tree_impurity_note = (String("NotImplementedError: ") + name + ".tree_.impurity is not available "
-            + "for this fit: " + (String("its second moment overflowed the fit's 32-bit label scale") if crit == 2
-            else String("criterion's deviance needs per-node sums of log y the fit does not keep")))
+            + "for this fit: " + why)
     slot[].tree_i64 = [left^, right^, feature^, List[Int64](), List[Int64](), List[Int64](), samples^, List[Int64](),
                        [Int64(nodes)], [Int64(max_depth)]]
     slot[].tree_f64 = [List[Float64](), List[Float64](), List[Float64](), threshold^, value^, impurity^,
@@ -3254,8 +3359,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if len(slot[].moments) == 0:
             raise Error("AttributeError: this " + estimator + " holds no node moments (a model file saved before they "
                 + "were kept)")
-        call[].dst = MemberMatrix(Int(slot[].moments.unsafe_ptr()), len(slot[].moments) // FOREST_NODE_MOMENTS,
-                                  FOREST_NODE_MOMENTS, MEMBER_F64)
+        var words = _moment_width(slot)  # (lane w702) a pair a target for a multi-output regressor
+        call[].dst = MemberMatrix(Int(slot[].moments.unsafe_ptr()), len(slot[].moments) // words, words, MEMBER_F64)
     elif block == MEMBER_BLOCK_FEATURE_IMPORTANCES and _imp_held(slot):
         _lazy_importances(slot)  # (lane w520-s4a) at the first read, from the fit's split gains
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1, len(slot[].imp), MEMBER_F32)
@@ -3419,8 +3524,8 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             if len(slot[].moments) == 0:
                 call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 0, MEMBER_F64)
             else:
-                call[].dst = MemberMatrix(Int(slot[].moments.unsafe_ptr()) + 8 * FOREST_NODE_MOMENTS * lo, nodes,
-                                          FOREST_NODE_MOMENTS, MEMBER_F64)
+                var words = _moment_width(slot)  # (lane w702) a pair a target for a multi-output regressor
+                call[].dst = MemberMatrix(Int(slot[].moments.unsafe_ptr()) + 8 * words * lo, nodes, words, MEMBER_F64)
         elif part == 9:
             # (lane w610a) its own feature_importances_ (scikit-learn's tree's: its normalized vector, the one the
             # forest's averages), tree u's row of the per-tree importances (folded from the split gains at the first
@@ -3512,7 +3617,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if call[].x.rows * call[].x.cols == 0:
             slot[].moments = List[Float64]()  # an empty block: none held
         elif not call[].x.dense_host(MEMBER_F64):
-            raise Error("member ABI: the forest node moments block is host float64 words, four a node")
+            raise Error("member ABI: the forest node moments block is host float64 words, nodes x (2 + 2 a target)")
         var mc = call[].x.rows * call[].x.cols
         slot[].moments = List[Float64](length=mc, fill=0.0)
         unsafe_memcpy(dest=slot[].moments.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=mc)
@@ -3618,7 +3723,10 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         for i in range(nodes):  # driver-loop: over the imported model's nodes (once per import)
             if slot[].counts[i] < 0:
                 raise Error("member ABI: the forest node counts block holds a negative count")
-    if len(slot[].moments) > 0 and len(slot[].moments) != nodes * FOREST_NODE_MOMENTS:
+    # (lane w702) a multi-output regressor's block holds a pair of words a target, or the four of a file written before
+    # every target's were kept (tree_.impurity then says so); every other state's the four
+    if (len(slot[].moments) > 0 and len(slot[].moments) != nodes * FOREST_NODE_MOMENTS
+            and (slot[].classifier or len(slot[].moments) != nodes * forest_moment_words(slot[].outputs))):
         raise Error("member ABI: the forest node moments block holds " + String(len(slot[].moments))
             + " values for " + String(nodes) + " nodes")  # (lane w520-s4a)
     if len(slot[].imp_acc) > 0 and len(slot[].imp_acc) != slot[].features:

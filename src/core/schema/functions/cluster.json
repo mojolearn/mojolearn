@@ -218,7 +218,7 @@
         {"name": "distances", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "doc": "The distance of each merge (with return_distance=True only)."}
       ],
       "conformance": {"refusal": {"param": "n_clusters", "kind": "int", "value": 2, "text": "NotImplementedError: mojolearn ward_tree: n_clusters is refused unless None (the full tree); a tree stopped at n clusters is AgglomerativeClustering(n_clusters=n, linkage='ward').fit(X)"},
-        "verify": {"note": "lane w520-s3a: the function form's one body (AgglomerativeClustering's ward fit, full tree) on six rows with the merge distances", "values": [{"key": "return_distance", "kind": "bool", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 5.0, 5.0, 5.1, 5.2, 5.2, 5.1]}]}}
+        "verify": {"note": "lane w520-s3a: the function form's one body (AgglomerativeClustering's ward fit, full tree) on six rows with the merge distances", "values": [{"key": "return_distance", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 0.0, 0.1, 0.2, 0.2, 0.1, 5.0, 5.0, 5.1, 5.2, 5.2, 5.1]}]}}
     },
     {
       "name": "linkage_tree",

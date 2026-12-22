@@ -71,7 +71,7 @@ from checks.numerics import identical_sqrt
 from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
-    tree_flat_key_cell, tree_flat_label_cell, tree_node_size,
+    tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_min_edge_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -1328,6 +1328,23 @@ struct HostOps(ClusterOps):
             for k in range(pairs):
                 tree_cophenet_cell(t, k, pc, ps, ppos, pst, po, ph, n, pd)
         host_cells(body, n - 1, n)
+
+    def tree_min_edge(
+        mut self, children: Int, parent: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, dm: Int, n: Int,
+        dst: Int,
+    ) raises:
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ps = self._ip(sizes)
+        var ppos = self._ip(pos)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        var ph = self._fp(hgt)
+        var pm = self._fp(dm)
+        var pd = self._ip(dst)
+        def body(t: Int) {imm pc, imm pp, imm ps, imm ppos, imm pst, imm po, imm ph, imm pm, imm n, imm pd}:
+            tree_min_edge_cell(t, pc, pp, ps, ppos, pst, po, ph, pm, n, pd)
+        host_cells(body, n, n)
 
     def tree_flat(
         mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int

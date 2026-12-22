@@ -89,8 +89,10 @@ specialization. Reported, not edited: those two files belong to the
 hierarchy lane.
 """
 
+from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceContext
 from core.fold_x_device import fold_x_fill
+from x_cluster.single_order import single_linkage_prim_order
 
 from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L2_SQRT_EXPANDED,
@@ -120,9 +122,9 @@ def linkage_fit_host(
 
     `x_ptr` is `n_rows x n_cols` float32, row-major.
     `children_ptr` receives `(n_rows - 1) * 2` Int32 -- the dendrogram, one
-    merge per row, `(find(lo), find(hi))` of each sorted MST edge (lo < hi:
-    the host column's rows, not Boruvka's `src` orientation; see the lane
-    README's honesty note about scikit-learn's rows).
+    merge per row, its two children in scikit-learn's order: the cluster
+    Prim's walk from row 0 visits first, then the other (lane w702;
+    x_cluster/single_order.mojo, the host column's body too).
     `labels_ptr` receives `n_rows` Int32 in `0..n_clusters-1`, numbered by
     cuVS's `extract_flattened_clusters` (descending root index), which is NOT
     scikit-learn's numbering.
@@ -148,7 +150,8 @@ def linkage_fit_host(
 
     var n_children = (n_rows - 1) * 2
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_cols)
-    var children = ctx.enqueue_create_buffer[DType.int32](n_children)
+    # the merges, then each merge's spanning tree edge (lane w702: `edges_too`)
+    var children = ctx.enqueue_create_buffer[DType.int32](2 * n_children)
     var labels = ctx.enqueue_create_buffer[DType.int32](n_rows)
     ctx.synchronize()
 
@@ -160,18 +163,25 @@ def linkage_fit_host(
 
     var out = single_linkage(
         ctx, x, n_rows, n_cols, n_clusters, metric, children, labels,
-        use_knn, c,
+        use_knn, c, edges_too=True,
     )
 
-    var hc = ctx.enqueue_create_host_buffer[DType.int32](n_children)
+    var hc = ctx.enqueue_create_host_buffer[DType.int32](2 * n_children)
     var hl = ctx.enqueue_create_host_buffer[DType.int32](n_rows)
     ctx.synchronize()
     ctx.enqueue_copy(dst_ptr=hc.unsafe_ptr(), src_buf=children)
     ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=labels)
     ctx.synchronize()
 
-    for i in range(n_children):
-        children_ptr.unsafe_store(i, hc.unsafe_ptr().unsafe_load(i))
+    var merges = n_rows - 1
+    var pairs = List[Int32](length=n_children, fill=0)
+    var edges = List[Int32](length=n_children, fill=0)
+    unsafe_memcpy(dest=pairs.unsafe_ptr(), src=hc.unsafe_ptr(), count=n_children)
+    for t in range(merges):  # driver-loop: over the merges (each edge's two rows side by side)
+        edges[2 * t] = hc.unsafe_ptr().unsafe_load(n_children + t)
+        edges[2 * t + 1] = hc.unsafe_ptr().unsafe_load(n_children + merges + t)
+    single_linkage_prim_order(pairs, edges, n_rows)
+    unsafe_memcpy(dest=children_ptr, src=pairs.unsafe_ptr(), count=n_children)
     for i in range(n_rows):
         labels_ptr.unsafe_store(i, hl.unsafe_ptr().unsafe_load(i))
     info_ptr.unsafe_store(0, Int32(out.n_boruvka_rounds))

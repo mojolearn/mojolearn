@@ -1161,8 +1161,24 @@ def own_params_last(params, where):
     `archive_params_text`), so the C parameter index, the Mojo rows' pack walk and the construction's refusal order take
     them last and no stored layout moves. Applied to every row as it is read, so no row can put them first again; a
     pack word on one of them is a problem (its move would reorder the packed words)."""
+    # (lane w696a) THE RULE IS BY NAME, SO ITS MISS IS A PROBLEM, NEVER SILENT: an estimator parameter that reads as a
+    # multi-device word (a name holding "shard", or ending in "devices") with no pack word and not recognised by
+    # `own_multi_device` would keep its JSON place, first again; it is refused here, so the lane that adds it names it
+    # `*_per_shard` (or extends `own_multi_device`) in the same change. A packed one (lm_byte's and cross_vendor's own
+    # logical_shards, Mojolearn's own estimators whose every parameter is its own) is not moved and not asked.
+    # Not moved by this rule, as before it: `device` and `numeric_mode` (Mojolearn's own one-device and mode words, the
+    # first table entries of some 200 rows since long before lane w520-d2; many carry pack words, and the slot / append
+    # packs are laid out in the walk's order, so moving them would change stored layouts). The order a caller sees is
+    # the row's "signature", never this index
     if not isinstance(params, list):
         return params
+    for p in params:
+        if not isinstance(p, dict) or not isinstance(p.get("name"), str) or own_multi_device(p) or "pack" in p:
+            continue
+        if "shard" in p["name"] or p["name"].endswith("devices"):
+            problem(where, "param %s reads as one of Mojolearn's own multi-device parameters but `own_multi_device` "
+                    "does not recognise it: name it *_per_shard (or extend `own_multi_device`), so `own_params_last` "
+                    "puts it after the reference's parameters" % p["name"])
     own = [p for p in params if own_multi_device(p)]
     for p in own:
         if "pack" in p:
@@ -10943,7 +10959,9 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:   "same_as"  another lane of this file whose digest this lane's must equal in the same run (core VerifyLane.same_as)
 #:   "expect"   {"values": [numbers], "atol": number >= 0}, or a list of them: the analytic oracle of the digested
 #:              call's first numeric field (core VerifyLane's leading expectations: expect_values / expect_tolerances,
-#:              one entry per oracle); a lane with one states every value of its estimator's conformance_construct
+#:              one entry per oracle); a lane with one states every value of its estimator's conformance_construct.
+#:              An oracle with "name" judges that output's values, whole, instead (a CSR result's "data"), or with
+#:              "text" in place of "values" a TEXT output's exact text (`lane_expect_oracles`)
 #:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
@@ -10977,6 +10995,19 @@ def _expect_attributes(x, w, by_class):
         return None
     e = by_class.get(x.get("estimator")) or {}
     declared = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}
+    # lane w695b, AN ITEM OF A CONTAINER ATTRIBUTE: "of" may be "<attribute>.<item>" for an attribute the schema
+    # declares as a container or a list (its "container" / "list"): the item's field of the attribute's PRESENTED
+    # RESULT (named by its key for a "named" container, "tree_.value"; by its index otherwise, "classes_.0"), judged
+    # as any attribute's values (core/verify_run.mojo `_attributes_judge`). A general rule of every container
+    # attribute; an item name is not checked here (the run refuses one the attribute does not present, in words)
+    containers = {a.get("name") for a in e.get("attributes") or []
+                  if isinstance(a, dict) and (a.get("container") or a.get("list"))}
+    for o in ex if isinstance(ex, list) else []:
+        of = o.get("of") if isinstance(o, dict) else None
+        if isinstance(of, str) and "." in of:
+            attribute, _, item = of.partition(".")
+            if attribute in containers and item:
+                declared.add(of)
     if not isinstance(ex, list) or not ex:
         problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape}")
         return None
@@ -11170,16 +11201,23 @@ def lane_expect_oracles(ex):
     it is malformed. Audit w692a (2026-12-23): an oracle may name a RESULT field of the digested call ("name": a
     nonempty field name, not a form field '@...'); it then states that field WHOLE (its every element, row-major), the
     field a conformal estimator's predict_interval answers after its y_pred (tools/ops/gen_verify_table.py
-    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values)."""
+    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values).
+    Lane w695b: a named oracle of a TEXT field states its exact text in place of values ({"name", "text": a string},
+    core VERIFY_EXPECT_TEXT: HFConfig.get's JSON text, which no numeric read reaches)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol", "name"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
+        if "text" in o:
+            if set(o) != {"name", "text"} or not isinstance(o["text"], str):
+                return None
+            out.append({"name": o["name"], "text": o["text"]})
+            continue
         values = o.get("values")
         atol = o.get("atol", 0.0)
         if not isinstance(values, list) or not values:
@@ -11308,8 +11346,32 @@ def check_verify_lanes(estimators, functions=()):
                 problem("%s %s" % (path.name, name), "array %s's strides are one integer element stride per axis of "
                         "its shape" % bad_strides[0])
                 continue
+            # lane w695b: a make's "construct_of" (another estimator's own verify construct) is resolved here as a
+            # function's conformance.verify form resolves it (tools/ops/gen_function_schema.py `check_verify_form`) and
+            # an estimator lane's make does (`_construct_of`): the table reads "construct" only, so a lane's make kept
+            # as given was made with no values (identity.judged.tokenizer-for: TrainedBpeVocabulary() refused "missing
+            # 1 required positional argument: 'tokens'")
+            fn_verify = dict(x.get("verify") or {})
+            fn_makes, resolved = fn_verify.get("makes"), True
+            if isinstance(fn_makes, list) and any(isinstance(m, dict) and "construct_of" in m for m in fn_makes):
+                fn_verify["makes"] = []
+                for m in fn_makes:
+                    if isinstance(m, dict) and "construct_of" in m:
+                        wm = "%s %s" % (path.name, name)
+                        if "construct" in m:
+                            problem(wm, "construct_of replaces construct")
+                            resolved = False
+                            break
+                        construct = _construct_of(by_class, m["construct_of"], wm)
+                        if construct is None:
+                            resolved = False
+                            break
+                        m = dict({k: v for k, v in m.items() if k != "construct_of"}, construct=construct)
+                    fn_verify["makes"].append(m)
+            if not resolved:
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
-                                   "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
+                                   "arrays": list(x.get("arrays", [])), "verify": fn_verify,
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
             if written is not None:
                 function_lanes[-1]["written"] = [str(k) for k in written]
@@ -11368,8 +11430,8 @@ def check_verify_lanes(estimators, functions=()):
             oracles = lane_expect_oracles(ex)
             if oracles is None:
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
-                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or a "
-                           "nonempty list of them")
+                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
+                           "{\"name\", \"text\": a TEXT field's exact text}, or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

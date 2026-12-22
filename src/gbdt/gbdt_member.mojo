@@ -3039,6 +3039,11 @@ def _score(slot: _SlotPtr, call: _CallPtr) raises:
 comptime GB_BLOCK_OOB_IMPROVEMENT = MEMBER_BLOCK_FAMILY + 30
 comptime GB_BLOCK_OOB_SCORES = MEMBER_BLOCK_FAMILY + 31
 comptime GB_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 32
+#: (lane w695) the out-of-bag curve whole (`slot.oob`: stages + 1 float64 words, the initial loss then each stage's), by
+#: name only: exported for a model file's save and taken back by `_import`, so a saved and loaded fit with subsample < 1
+#: answers oob_improvement_ / oob_scores_ / oob_score_ (the first verify run, local-units-r9: identity.gbdt-gb-*-oob
+#: refused "(differs: -oob_improvement_, -oob_score_, -oob_scores_ ...)"). Not a public attribute
+comptime GB_BLOCK_OOB_CURVE = MEMBER_BLOCK_FAMILY + 33
 
 
 def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
@@ -3457,6 +3462,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block >= GB_BLOCK_OOB_IMPROVEMENT and block <= GB_BLOCK_OOB_SCORE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _require_fitted(slot, "oob_scores_")
         _sk_oob_view(slot, call, block)  # (lane w520-s4a) the out-of-bag curve, by name only
+    elif block == GB_BLOCK_OOB_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # (lane w695) the out-of-bag curve whole, by name only: what a model file saves (gbdt/archive_member_gbdt.mojo
+        # `oob_curve`) so a loaded model answers the three out-of-bag attributes (`_import` takes it back)
+        _require_fitted(slot, "oob_scores_")
+        if len(slot[].oob) < 2:
+            raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'oob_scores_' (it is "
+                + "set by a fit with subsample < 1)")
+        call[].dst = MemberMatrix(Int(slot[].oob.unsafe_ptr()), 1, len(slot[].oob), MEMBER_F64)
     elif (block == GB_BLOCK_TRAIN_SCORE or block == GB_BLOCK_VALIDATION_SCORE) and (
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # train_score_ / validation_score_ in the reference's numbers (lane w520-s4a, `_sk_scores`), by name only
@@ -3529,6 +3542,21 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             else:
                 _dense(view, MEMBER_F32, "a fitted block")
                 unsafe_memcpy(dest=slot[].imp.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=n)
+    elif block == GB_BLOCK_MAX_FEATURES:
+        # (lane w695) `max_features_` of the saved fit (a model file's `max_features`, gbdt/archive_member_gbdt.mojo):
+        # one float64 word, the count the fit resolved; an import without it holds none (AttributeError, as before)
+        _dense(view, MEMBER_F64, "a fitted block")
+        if view.rows * view.cols != 1 or _F64P(unsafe_from_address=view.data)[0] < 1.0:
+            raise Error("member ABI: the Gbdt max_features_ block is one host float64 word, at least 1")
+        slot[].max_features = Int(_F64P(unsafe_from_address=view.data)[0])
+    elif block == GB_BLOCK_OOB_CURVE:
+        # (lane w695) the out-of-bag curve of the saved fit (a model file's `oob_curve`): stages + 1 float64 words
+        _dense(view, MEMBER_F64, "a fitted block")
+        var words = view.rows * view.cols
+        if words < 2:
+            raise Error("member ABI: the Gbdt out-of-bag curve block holds the initial loss and each stage's")
+        slot[].oob = List[Float64](length=words, fill=0.0)
+        unsafe_memcpy(dest=slot[].oob.unsafe_ptr(), src=_F64P(unsafe_from_address=view.data), count=words)
     elif block == MEMBER_BLOCK_SCALARS:
         _dense(view, MEMBER_F64, "a fitted block")
         if view.rows * view.cols != _SCALARS:

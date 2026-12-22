@@ -906,7 +906,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
-            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0), oracle.get("name", ""))
+            lines += oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
+                                  oracle.get("text"))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1077,13 +1078,17 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol, name=""):
+def oracle_lines(values, atol, name="", text=None):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
     values within `atol` (core/verify_run.mojo `_leading_check`). Audit w692a (2026-12-23): an oracle that names a
     RESULT field of the digested call (`name`, a conformal estimator's y_pred_intervals beside its y_pred) is one
     values entry of that field, judged WHOLE by name (EXPECT_VALUES: its element count is the stated count;
-    core/verify_run.mojo `_answer_check` -> `_expectation_check`, the form a function lane's entries take)."""
+    core/verify_run.mojo `_answer_check` -> `_expectation_check`, the form a function lane's entries take). Lane
+    w695b: a named oracle with `text` is the TEXT field's exact text (EXPECT_TEXT, no values: tools/ops/
+    gen_member_schema.py `lane_expect_oracles`)."""
+    if text is not None:
+        return entry_lines(name, EXPECT_TEXT, [], 0.0, text, -1, None)
     if name:
         return entry_lines(name, EXPECT_VALUES, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)

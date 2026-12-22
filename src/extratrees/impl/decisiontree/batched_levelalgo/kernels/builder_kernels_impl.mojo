@@ -3782,6 +3782,23 @@ def _leaf_multi_wide_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
 
 
 @always_inline
+def target_moment_term[WEIGHTED: Bool](lab: Int32, units: Int32) -> Int64:
+    """One row's second moment in a multi-output regression leaf (lane w702), for the device leaf
+    (`_leaf_multi_reg_body`) and the host column's (`builder.mojo` `set_leaf_predictions_exact_host`): `lab` the
+    target's quantized label q; q^2, or WEIGHTED q^2 // `units`, the row's weight units (w y^2 at label_scale^2 /
+    weight_scale), 0 for a row holding none. The single-output leaf forms the same term inside its own fused loop
+    (`_leaf_single_body`). An integer: the sums are the same in any order."""
+    var q = Int64(lab)
+    comptime if WEIGHTED:
+        var rw = Int64(units)
+        if rw > Int64(0):
+            return (q * q) // rw
+        return Int64(0)
+    else:
+        return q * q
+
+
+@always_inline
 def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     out_leaves: MutPointer[Float32, MutAnyOrigin],
     out_visit: MutPointer[Int32, MutAnyOrigin],
@@ -3793,8 +3810,13 @@ def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     row_w: MutPointer[Int32, MutAnyOrigin],
     tscales: MutPointer[Float32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """WEIGHTED: the leaf's divisor W into `out_units` (`_leaf_body`; unread and unwritten otherwise).
+
+    `out_moments` (lane w702; 2 x t int64 words a node): each target's label sum q and second moment
+    (`target_moment_term`, the single-output leaf's z target by target), at 2 * (node * t + o) and the next, by the
+    thread that owns target o in the loop that sums its labels; an internal node's words 0 (`zero_fill`).
 
     The multi-output REGRESSION leaf (audit trees-multi2, the multi-output ExtraTreesRegressor; the single-output
     regression leaf of `_leaf_single_body`, target by target): one block a node; the leaf's divisor (its rows, or
@@ -3814,6 +3836,8 @@ def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
         var z = tid
         while z < t:  # the node's values, one thread each
             out_leaves[unsafe_offset = node_id * t + z] = Float32(0.0)
+            out_moments[unsafe_offset = 2 * (node_id * t + z)] = Int64(0)
+            out_moments[unsafe_offset = 2 * (node_id * t + z) + 1] = Int64(0)
             z += TPB
     if t < 1:
         return
@@ -3837,8 +3861,17 @@ def _leaf_multi_reg_body[TPB: Int, zero_fill: Bool, WEIGHTED: Bool](
     var o = tid
     while o < t:
         var zsum = Int32(0)
+        var m_z = Int64(0)
         for j in range(begin, begin + count):  # native data loop (the leaf's rows, for this thread's target)
-            zsum += labels_q[unsafe_offset=Int(row_ids[unsafe_offset=j]) * t + o]
+            var row = Int(row_ids[unsafe_offset=j])
+            var lab = labels_q[unsafe_offset=row * t + o]
+            zsum += lab
+            comptime if WEIGHTED:
+                m_z += target_moment_term[True](lab, row_w[unsafe_offset=row])
+            else:
+                m_z += target_moment_term[False](lab, Int32(1))
+        out_moments[unsafe_offset = 2 * (base + o)] = Int64(zsum)
+        out_moments[unsafe_offset = 2 * (base + o) + 1] = m_z
         var value = Float32(0.0)
         comptime if WEIGHTED:
             if den != Int32(0):
@@ -3863,13 +3896,15 @@ def leaf_multi_reg_kernel[TPB: Int, zero_fill: Bool = False](
     num_outputs_in: Int32,
     row_w: MutPointer[Int32, MutAnyOrigin],
     tscales: MutPointer[Float32, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """The MULTI-OUTPUT regression leaf pass without row weights (audit trees-multi2; `_leaf_multi_reg_body`;
-    `row_w` unread). Launched only for a multi-output regressor fit; a fit with row weights launches
-    `leaf_multi_reg_weighted_kernel` (was this kernel's WEIGHTED instantiation, before the weighted pass gained its
+    `row_w` unread; `out_moments` 2 x targets int64 words a node, lane w702). Launched only for a multi-output
+    regressor fit; a fit with row weights launches `leaf_multi_reg_weighted_kernel` (was this kernel's WEIGHTED instantiation, before the weighted pass gained its
     `out_units` argument)."""
     _leaf_multi_reg_body[TPB, zero_fill, False](
         out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, tscales, out_visit,
+        out_moments,
     )
 
 
@@ -3884,11 +3919,13 @@ def leaf_multi_reg_weighted_kernel[TPB: Int, zero_fill: Bool = False](
     row_w: MutPointer[Int32, MutAnyOrigin],
     tscales: MutPointer[Float32, MutAnyOrigin],
     out_units: MutPointer[Int32, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
 ):
     """The MULTI-OUTPUT regression leaf pass with row weights (`_leaf_multi_reg_body` WEIGHTED): each leaf's weight
-    units also into `out_units` (`_leaf_body`)."""
+    units also into `out_units` (`_leaf_body`); `out_moments` 2 x targets int64 words a node (lane w702)."""
     _leaf_multi_reg_body[TPB, zero_fill, True](
         out_leaves, out_visit, nodes, instance_ranges, row_ids, labels_q, num_outputs_in, row_w, tscales, out_units,
+        out_moments,
     )
 
 

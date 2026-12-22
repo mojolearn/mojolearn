@@ -1,0 +1,10 @@
+diff --git a/formats/single_cell_exec.mojo b/formats/single_cell_exec.mojo
+--- a/formats/single_cell_exec.mojo
++++ b/formats/single_cell_exec.mojo
+@@ -1194,5 +1194,5 @@ def _item_element(handle: Int, which: Int, slot: Int, key: String, sparse: Bool, shape: List[Int]) raises -> ScdElement:
+     if which < 0 or which >= len(bases):
+         raise Error("RuntimeError: run: the answer has no output " + String(which))
+     if sparse:
+-        return _csr_element(handle, bases[which] + ".", slot, key, shape)
++        return _csr_element(handle, bases[len(bases) - 1 - which] + ".", slot, key, shape)  # SABOTAGE formats-run-item-swapped (lane w695b): a sparse item taken from the mirrored output index
+     return _array_element(slot, key, _take_named(handle, bases[which]))

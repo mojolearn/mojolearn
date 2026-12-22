@@ -178,6 +178,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
   does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
 
+### Saved models
+
+- **`save` and `load`** serve the feature selectors (`VarianceThreshold`, `SelectKBest`, `SelectPercentile`, `SelectFpr`,
+  `SelectFdr`, `SelectFwe`, `GenericUnivariateSelect`), every preprocessing class (`RobustScaler`, `OneHotEncoder`,
+  `SimpleImputer`, `KBinsDiscretizer`, `Scrublet`, ...) and `OneVsOneClassifier`, `OutputCodeClassifier`,
+  `ClassifierChain`, `RegressorChain`, `SelfTrainingClassifier`, `FixedThresholdClassifier`,
+  `TunedThresholdClassifierCV` and `FrozenEstimator`. A saved `RFECV` or `SequentialFeatureSelector` loads.
+- A selector that keeps no column answers `transform` with an array of no column, as scikit-learn does, also inside a
+  `FeatureUnion`; `inverse_transform` of such an array is refused in scikit-learn's words.
+- `inspection.partial_dependence` takes `features` as one column number.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
@@ -1162,6 +1173,46 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the other languages the session's methods are the form.
 - **`ops.Tensor` objects are accepted back by every session method** (the Python adapter reads one as the handle it
   holds; it was refused as an int subclass).
+
+### Fixed by the first complete verify run
+
+- **Model files** of the decision trees, random forests and extra trees now hold each node's moments and each
+  tree's feature importances, so a loaded model answers `tree_` and its `estimators_` answer what the fitted ones
+  did; the gradient-boosting file holds `train_score_`, `max_features_` and the out-of-bag curve
+  (`oob_improvement_`, `oob_scores_`, `oob_score_`); the `GaussianMixture` file holds `lower_bounds_`; a `KMeans`
+  fitted with an array `init` loads again, with that array as its `init` (it was refused). A loaded
+  `IsolationForest` answers `estimators_features_` and `estimators_samples_`, and a loaded
+  `AgglomerativeClustering` answers `children_`, `distances_`, `n_connected_components_` and `linkage_matrix_`, as
+  the fitted models do (their files now hold the fit's row count and the merge tree).
+- **`RFECV` and `SequentialFeatureSelector`** construct and fit again (both were refused), and `fit_transform` of
+  them and of `SelectFromModel` is answered (it was refused before the fit); `FrozenEstimator` of a
+  `LogisticRegression` is made again (it was refused).
+- **`KernelDensity(bandwidth='scott' / 'silverman')`** is made again (it was refused at construction);
+  **`RandomStream.choice(..., p=...)`** reads `p` (every call with `p` was refused "a and p must have same size");
+  **`IncrementalPCA.get_covariance` / `get_precision`** are sized by the library; `OneVsRestClassifier`,
+  `OneVsOneClassifier` and the multi-output wrappers over `GaussianNB` take `partial_fit` again.
+- **`Lasso` / `ElasticNet` `dual_gap_`** on the CPU is the duality gap (it was 0.0); **`SVR` / `SVC` `fit_status_`**
+  of a loaded model is the fitted one's; **`linalg.lstsq`** keeps the sign of a small kept singular value's
+  solution on its TSQR route; **`ndimage.zoom` / `affine_transform`** of a float64 input answer every element (only
+  the first was right); `ndimage.binary_*` refuse `axes` other than None in their own words.
+- **`Sequential.train_step`** with `compile(ignore_index=...)` and a class `weight` leaves the ignored targets out
+  (a step holding one was refused). `digest_` of a multi-output decision tree is answered (it raised).
+- **`tree_`** of a `DecisionTreeClassifier` or `DecisionTreeRegressor` fitted on several outputs is answered (it was
+  refused): `value` holds each output's class fractions in turn (a regressor's mean per target), and `impurity` is the
+  mean over the outputs, as scikit-learn's, for a classifier and for a regressor, alone or as a forest's
+  `estimators_[i].tree_`, fitted or loaded from its model file.
+- **`AgglomerativeClustering(linkage='single').children_`** (and `linkage_tree`'s) puts each merge's two children in
+  scikit-learn's order for the euclidean and manhattan metrics without a connectivity matrix, whether or not
+  `compute_distances` or `distance_threshold` is given (the two cases had two other orders); a fit without a
+  connectivity matrix answers `n_connected_components_` 1, for every linkage (it answered the number of rows).
+- **`GaussianProcessRegressor(alpha=...)`** takes any finite non-negative `alpha` on the CPU as on the GPUs (a value
+  other than 0 or 2^-20 was refused there).
+- **`predict_log_proba`** of `RFE`, `RFECV`, `Pipeline` and the searches is the final estimator's own
+  `predict_log_proba` where its class has one, as scikit-learn's (`RFE(LinearDiscriminantAnalysis())` answered -inf
+  where a probability rounds to 0).
+- **`adapters.single_cell.run`** writes a step's fitted attributes (`pp.pca`'s `varm['PCs']` and `uns['pca']`) and the
+  second sparse output of a step (`pp.neighbors`' `obsp['connectivities']`); both steps were refused.
+- Bits change on every device together for the lanes these touch; their references are recorded at the release.
 
 ## 0.9.1
 

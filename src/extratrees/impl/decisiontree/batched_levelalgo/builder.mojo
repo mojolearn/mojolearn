@@ -97,6 +97,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.kernels.builder_kernels_impl
     node_feature_score_finalize_multi_reg_kernel,
     leaf_multi_reg_kernel,
     leaf_multi_reg_weighted_kernel,
+    target_moment_term,  # lane w702: a multi-output leaf's second moment, the device leaf's body
 )
 from std.time import perf_counter_ns
 from ensemble.forest_multi_output import MULTI_OUTPUT_PLANES_MAX
@@ -1391,6 +1392,17 @@ def _exact_all_constant_host(
     return True
 
 
+def target_label_scales(tscales: MutPointer[Float32, MutAnyOrigin], targets: Int) -> List[Float32]:
+    """(lane w702) Each target's label scale s_o of a multi-output regressor from the scales' words 0 .. targets - 1
+    (1 / s_o, a power of two: the reciprocal is exact; `DeviceDataset.d_tscales`), for its trees' `target_scales`.
+    Both columns read it from the same words. One division a target; never for a one-target fit."""
+    var scales = List[Float32](capacity=targets)
+    for o in range(targets):  # small-loop(the targets)
+        var inv = tscales[unsafe_offset=o]
+        scales.append(Float32(1.0) / inv if inv > Float32(0) else Float32(0))
+    return scales^
+
+
 def set_leaf_predictions_exact_host(
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
@@ -1433,6 +1445,11 @@ def set_leaf_predictions_exact_host(
         tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
     if not is_classification and n_out <= 1 and k == 1:
         tree.leaf_moments = List[Int64](length=2 * n_nodes, fill=Int64(0))  # (lane w520-s4a) the leaves' [q, z]
+    elif not is_classification and n_out > 1:
+        # (lane w702) a multi-output regressor's [q, z] per target, and the scales they are in
+        tree.leaf_moments = List[Int64](length=2 * n_nodes * n_out, fill=Int64(0))
+        tree.target_scales = target_label_scales(
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=tscales_addr), n_out)
     for node_id in range(n_nodes):
         if not tree.sparsetree[node_id].IsLeaf():
             continue
@@ -1466,14 +1483,24 @@ def set_leaf_predictions_exact_host(
             var tsc = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=tscales_addr)
             var rsum = List[Int32](length=n_out, fill=Int32(0))
             var rden = Int32(0)
+            var mbase = 2 * node_id * n_out  # (lane w702) the leaf's [q, z] words, one pair a target
             for i in range(Int(rng.begin), Int(rng.begin) + Int(rng.count)):  # native data loop (the leaf's rows)
                 var rrow = Int(dataset.row_ids[unsafe_offset=i])
                 if row_w_addr != 0:
-                    rden += MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)[unsafe_offset=rrow]
+                    var rwq = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)[unsafe_offset=rrow]
+                    rden += rwq
+                    for o in range(n_out):  # small-loop(the targets of one row)
+                        var lab = labels_q[unsafe_offset=rrow * n_out + o]
+                        rsum[o] += lab
+                        tree.leaf_moments[mbase + 2 * o + 1] += target_moment_term[True](lab, rwq)
                 else:
                     rden += Int32(1)
-                for o in range(n_out):  # small-loop(the targets of one row)
-                    rsum[o] += labels_q[unsafe_offset=rrow * n_out + o]
+                    for o in range(n_out):  # small-loop(the targets of one row)
+                        var lab = labels_q[unsafe_offset=rrow * n_out + o]
+                        rsum[o] += lab
+                        tree.leaf_moments[mbase + 2 * o + 1] += target_moment_term[False](lab, Int32(1))
+            for o in range(n_out):  # small-loop(the targets of one leaf)
+                tree.leaf_moments[mbase + 2 * o] = Int64(rsum[o])
             if weighted:
                 tree.leaf_units[node_id] = rden
             for o in range(n_out):  # small-loop(the targets of one leaf)
@@ -2904,6 +2931,9 @@ struct DeviceDataset(Movable):
     power of two target o's labels are quantized at, read by the candidate pass, `multi_reg_gain_per_split`), then
     the target's leaf scale (the single-output leaf's `inv_scale`, `_leaf_multi_reg_body`). One word, unread, for
     every other fit."""
+    var target_scales: List[Float32]
+    """(lane w702) a multi-output REGRESSOR's label scale per target, on the host (`target_label_scales` of the words
+    above, before their upload): its trees' `target_scales`. Empty for every other fit."""
 
     @always_inline
     def bins_active(self) -> Bool:
@@ -3258,7 +3288,7 @@ def upload_dataset(
     return DeviceDataset(
         d_data^, d_labels^, n_rows, n_cols, n_classes, d_data_rm^, False,
         d_bins_rm^, d_quant^, d_nbins^, False, d_weights^, False, Int64(0),
-        Float64(1.0), Int32(1), n_classes, ctx.enqueue_create_buffer[DType.float32](1),
+        Float64(1.0), Int32(1), n_classes, ctx.enqueue_create_buffer[DType.float32](1), List[Float32](),
     )
 
 
@@ -3840,6 +3870,8 @@ def upload_dataset_targets_multi(
         src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(scales.unsafe_ptr())),
     )
     ctx.synchronize()
+    dataset.target_scales = target_label_scales(  # (lane w702) for the trees' leaf moments
+        MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(scales.unsafe_ptr())), t)
     _ = scales^
     _ = d_y^
     _ = d_w^
@@ -5363,6 +5395,32 @@ def _et_take_leaf_moments(
         tree.label_scale = label_scale
         tree.weight_scale = weight_scale
         base += n_s
+
+
+def _et_take_target_moments(
+    mut h_moments: HostBuffer[DType.int64],
+    mut trees_out: List[TreeMetaDataNode[DType.float32]],
+    g: Int,
+    target_scales: List[Float32],
+) raises:
+    """(lane w702) `_et_take_leaf_moments` for a MULTI-OUTPUT regression group: `h_moments` the group's concatenated
+    words, 2 x targets int64 a node (`_leaf_multi_reg_body`, which wrote an internal node's words 0), into the
+    group's `g` trees (the last `g` of `trees_out`), one block copy a tree, with the targets' label scales. The
+    weight scale of a fit with row weights is `_et_take_leaf_units`'."""
+    var first_out = len(trees_out) - g
+    if first_out < 0:
+        raise Error("ET leaf moments: the group's trees are not in the output")
+    var width = 2 * len(target_scales)
+    var mp = h_moments.unsafe_ptr()
+    var base = 0
+    for s in range(g):  # driver-loop: over the group's tree slots, one block copy each
+        ref tree = trees_out[first_out + s]
+        var words = len(tree.sparsetree) * width
+        var moments = List[Int64](length=words, fill=Int64(0))
+        unsafe_memcpy(dest=moments.unsafe_ptr(), src=mp + base, count=words)
+        tree.leaf_moments = moments^
+        tree.target_scales = target_scales.copy()
+        base += words
 
 
 def _enqueue_classification_leaves[MAX_OUT: Int](
@@ -9403,14 +9461,11 @@ def train_forest_regression_device_timed(
         )
         var d_visit = ctx.enqueue_create_buffer[DType.int32](n_alloc)
         # (w570) a single-output leaf's label sum q and second moment z, two int64 words a node (`_leaf_single_body`;
-        # z is a sum of q^2 and does not fit the node range's int32 words). (w570a) None for a multi-output group, whose
-        # kernels take none: such a fit allocates nothing for it
-        var single_out = dataset.n_outputs == Int32(1)
-        var take_moments = single_out and total_nodes > 0
-        var d_moments = Optional[DeviceBuffer[DType.int64]]()
-        if single_out:
-            var dm = ctx.enqueue_create_buffer[DType.int64](2 * n_alloc)
-            d_moments = Optional(dm^)
+        # z is a sum of q^2 and does not fit the node range's int32 words). (lane w702) A multi-output group's are the
+        # same two words a target (`_leaf_multi_reg_body`; k_out targets, 1 for a single output): the largest word
+        # written is 2 * ((n_alloc - 1) * k_out + k_out - 1) + 1 = 2 * n_alloc * k_out - 1
+        var take_moments = total_nodes > 0
+        var d_moments = ctx.enqueue_create_buffer[DType.int64](2 * n_alloc * k_out)
         if use_lp:
             lp.enqueue_scatter(ctx, d_nodes, d_ranges, total_nodes)
         else:
@@ -9435,7 +9490,7 @@ def train_forest_regression_device_timed(
                     d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
                     d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
                     dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
-                    dataset.d_tscales.unsafe_ptr(), d_units.unsafe_ptr(),
+                    dataset.d_tscales.unsafe_ptr(), d_units.unsafe_ptr(), d_moments.unsafe_ptr(),
                     grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
                 )
             else:
@@ -9457,7 +9512,7 @@ def train_forest_regression_device_timed(
                     LEAF_SAB_NONE,
                     dataset.weights_ptr(),
                     d_units.unsafe_ptr(),
-                    d_moments.value().unsafe_ptr(),  # single output: allocated above
+                    d_moments.unsafe_ptr(),
                     grid_dim=(total_nodes, 1, 1),
                     block_dim=(TPB, 1, 1),
                 )
@@ -9466,8 +9521,8 @@ def train_forest_regression_device_timed(
             # (lane w520-s4a) the leaves' [q, z] (`_leaf_single_body`), back in this drain
             var h_moments = Optional[HostBuffer[DType.int64]]()  # (w570a) None unless the moments are taken
             if take_moments:
-                var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments.value())
+                var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc * k_out)
+                ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments)
                 h_moments = Optional(hm^)
             if use_lp:
                 lp.download_trees(
@@ -9479,7 +9534,9 @@ def train_forest_regression_device_timed(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
             _et_take_leaf_units(h_units, out, g, Float32(dataset.weight_scale))
-            if take_moments:
+            if take_moments and dataset.n_outputs > Int32(1):
+                _et_take_target_moments(h_moments.value(), out, g, dataset.target_scales)  # (lane w702)
+            elif take_moments:
                 _et_take_leaf_moments(h_moments.value(), out, g, Float32(scale * Float64(dataset.weight_scale)
                                       if dataset.weighted else scale), Float32(dataset.weight_scale)
                                       if dataset.weighted else Float32(0))
@@ -9495,7 +9552,7 @@ def train_forest_regression_device_timed(
                     d_nodes.unsafe_ptr().unsafe_bitcast[SparseTreeNode[DType.float32]](),
                     d_ranges.unsafe_ptr().unsafe_bitcast[InstanceRange](), d_row_ids.unsafe_ptr(),
                     dataset.d_labels.unsafe_ptr(), Int32(k_out), dataset.weights_ptr(),
-                    dataset.d_tscales.unsafe_ptr(),
+                    dataset.d_tscales.unsafe_ptr(), d_moments.unsafe_ptr(),
                     grid_dim=(total_nodes, 1, 1), block_dim=(TPB, 1, 1),
                 )
             else:
@@ -9515,15 +9572,15 @@ def train_forest_regression_device_timed(
                     # label's own units -- DEVIATION 179.
                     Float32(1.0 / scale),
                     LEAF_SAB_NONE,
-                    d_moments.value().unsafe_ptr(),  # single output: allocated above
+                    d_moments.unsafe_ptr(),
                     grid_dim=(total_nodes, 1, 1),
                     block_dim=(TPB, 1, 1),
                 )
             # (lane w520-s4a) the leaves' [q, z] (`_leaf_single_body`), back in this drain
             var h_moments = Optional[HostBuffer[DType.int64]]()  # (w570a) None unless the moments are taken
             if take_moments:
-                var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc)
-                ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments.value())
+                var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc * k_out)
+                ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments)
                 h_moments = Optional(hm^)
             if use_lp:
                 lp.download_trees(
@@ -9534,7 +9591,9 @@ def train_forest_regression_device_timed(
                 _et_host_download_trees(
                     ctx, queues, d_leaves, total_nodes, k_out, out
                 )
-            if take_moments:
+            if take_moments and dataset.n_outputs > Int32(1):
+                _et_take_target_moments(h_moments.value(), out, g, dataset.target_scales)  # (lane w702)
+            elif take_moments:
                 _et_take_leaf_moments(h_moments.value(), out, g, Float32(scale * Float64(dataset.weight_scale)
                                       if dataset.weighted else scale), Float32(dataset.weight_scale)
                                       if dataset.weighted else Float32(0))

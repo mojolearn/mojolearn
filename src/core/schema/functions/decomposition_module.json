@@ -217,7 +217,7 @@
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "Iterations run (with return_n_iter=True only)."}
       ],
       "conformance": {"refusal": {"param": "fun", "kind": "str", "value": "tanh", "text": "ValueError: mojolearn fastica: fun='tanh' must be 'logcosh', 'exp' or 'cube'; a callable is Python code the library cannot run"},
-        "verify": {"note": "lane w520-s3a: one feature [1, 2, 3, 4], one component, w_init [[1]]: K [[0.8944272]], W [[1]], S [-1.3416408, -0.4472136, 0.4472136, 1.3416408], X_mean [2.5] (worked by hand; judged in verify_lanes.d/G1.json)", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "return_X_mean", "kind": "bool", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "w_init", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}]}}
+        "verify": {"note": "lane w520-s3a: one feature [1, 2, 3, 4], one component, w_init [[1]]: K [[0.8944272]], W [[1]], S [-1.3416408, -0.4472136, 0.4472136, 1.3416408], X_mean [2.5] (worked by hand; judged in verify_lanes.d/G1.json)", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "return_X_mean", "kind": "bool", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "w_init", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}]}}
     }
   ]
 }

@@ -561,6 +561,15 @@ trait ClusterOps(KmeansPlusPlusOps):
         distances, every pair i < j the height of the merge that joins it."""
         ...
 
+    def tree_min_edge(
+        mut self, children: Int, parent: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, dm: Int, n: Int,
+        dst: Int,
+    ) raises:
+        """Int slot dst (m, Int32.MAX before the call): each merge's closest
+        pair of rows i < j as i * n + j, of a single-linkage tree over the
+        distances in the float slot dm (n x n) (`tree_min_edge_cell`)."""
+        ...
+
     def tree_flat(
         mut self, children: Int, parent: Int, sizes: Int, mc: Int, thr: Float32, n: Int, labels: Int
     ) raises -> Int:

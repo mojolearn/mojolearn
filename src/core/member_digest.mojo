@@ -561,6 +561,16 @@ def _absent(error: Error) -> Bool:
     return String(error).startswith("AttributeError:")
 
 
+def _not_served(error: Error) -> Bool:
+    """(lane w695) An ATTRIBUTE read (rule 1 only, `_attributes`) answered NotImplementedError: the class documents
+    the attribute as not served for THIS fit (DecisionTree*.tree_ of a multi-output fit, "is served for a fit on one
+    output", ensemble/forest_member_run.mojo `_tree_arrays`), so the state has no such attribute to hash, as for
+    AttributeError. The first verify run (local-units-r9) refused identity.trees-multi.dt-proba / .dt-stump /
+    .dtr-predict with that refusal out of the digest: `digest_` of every multi-output tree raised it. A read the class
+    does not document so still raises (any other error)."""
+    return String(error).startswith("NotImplementedError:")
+
+
 def _block_member(name: String, plan: MemberPlan, state: Int, block: Int) raises -> NativeArchiveMember:
     """A digest member of one exported block of the state, whole (rows x cols of its dtype), its words COPIED (a
     nested state's spec and fitted blocks: a member may rebuild a spec block per export, so no view is held past the
@@ -645,7 +655,7 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
                     var item = schema_attribute_item(plan, record, state, e, which, i)
                     members.append(_member(a.name + "[" + String(i) + "]", 2, item, e.name))
                 except error:
-                    if _absent(error):
+                    if _absent(error) or _not_served(error):
                         absent = True
                         break
                     raise error^
@@ -657,7 +667,7 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
         try:
             attr = schema_attribute_read(plan, record, state, e, which)
         except error:
-            if _absent(error):
+            if _absent(error) or _not_served(error):
                 continue
             raise error^
         if attr.none:

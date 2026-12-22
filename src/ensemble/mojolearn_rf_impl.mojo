@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed tree flattening moved word for word from bindings/_mojolearn_rf.mojo.
 The shell turns the flat lists into Python objects."""
-from ensemble.forest_export_binding_impl import copy_forest_export_leaves
+from core.host_parallel import host_parallelize
+from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_target_moments
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 
 
@@ -28,6 +29,36 @@ def rf_flatten_trees(
             leaves.append(Float64(tree.vector_leaf[i]))
 
 
+def _rf_export_target_moments(
+    trees: List[TreeMetaDataNode[DType.float32]],
+    op: MutPointer[Int32, MutUntrackedOrigin],
+    moments_addr: Int,
+    nodes: Int,
+) raises:
+    """(lane w702) A MULTI-OUTPUT regressor's node moments (`forest_export_target_moments`) into the export's eighth
+    array, tree by tree across the host's cores; `op` the export's node offsets, already written. Once per export of
+    such a fit; every other export never calls it."""
+    var targets = len(trees[0].target_scales)
+    for t in range(len(trees)):  # driver-loop: over the fitted trees
+        ref tree = trees[t]
+        if len(tree.target_scales) != targets or len(tree.leaf_moments) != 2 * targets * len(tree.sparsetree):
+            raise Error("fitted RF leaf moments differ from export dimensions")
+
+    def tree_task(t: Int) {imm trees, imm op, imm moments_addr, imm targets}:
+        ref tree = trees[t]
+        var base = Int(op[t])
+        var words = Int(tree.leaf_moments.unsafe_ptr())
+        var scales = Int(tree.target_scales.unsafe_ptr())
+        var weighted = len(tree.leaf_units) > 0
+        for i in range(len(tree.sparsetree)):  # small-loop(the tree's nodes)
+            ref node = tree.sparsetree[i]
+            forest_export_target_moments(moments_addr, base + i, Int(node.InstanceCount()), node.LeftChildId() == -1,
+                Int(tree.leaf_units[i]) if weighted else -1, tree.weight_scale, words + 16 * targets * i, scales,
+                targets, False)
+
+    host_parallelize(tree_task, len(trees), nodes * targets)
+
+
 def rf_export_trees_into(
     trees: List[TreeMetaDataNode[DType.float32]],
     op: MutPointer[Int32, MutUntrackedOrigin],
@@ -51,6 +82,10 @@ def rf_export_trees_into(
     var total = 0
     op[0] = 0
     var with_counts = counts_addr != 0
+    # (lane w702) a multi-output regressor's moments are per target, written after the node loop
+    # (`_rf_export_target_moments`): one test an export, nothing more in the loop
+    var by_target = moments_addr != 0 and len(trees) > 0 and len(trees[0].target_scales) > 0
+    var node_moments_addr = 0 if by_target else moments_addr
     for t in range(len(trees)):
         ref tree = trees[t]
         for i in range(len(tree.sparsetree)):
@@ -65,9 +100,9 @@ def rf_export_trees_into(
                 # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
                     UInt64(0) if node.LeftChildId() == -1 else forest_export_gain(node.BestMetric(), Int(node.InstanceCount())))
-            if moments_addr != 0:
+            if node_moments_addr != 0:
                 # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data)
-                forest_export_node_moments(moments_addr, total + i, Int(node.InstanceCount()), node.LeftChildId() == -1,
+                forest_export_node_moments(node_moments_addr, total + i, Int(node.InstanceCount()), node.LeftChildId() == -1,
                     Int(tree.leaf_units[i]) if len(tree.leaf_units) > 0 else -1, tree.weight_scale,
                     len(tree.leaf_moments) > 0, tree.leaf_moments[2 * i] if len(tree.leaf_moments) > 0 else Int64(0),
                     tree.leaf_moments[2 * i + 1] if len(tree.leaf_moments) > 0 else Int64(0), tree.label_scale)
@@ -75,6 +110,8 @@ def rf_export_trees_into(
                                   total * outputs)
         total += len(tree.sparsetree)
         op[t + 1] = Int32(total)
+    if by_target:
+        _rf_export_target_moments(trees, op, moments_addr, total)
     if with_counts and len(trees) > 0 and len(trees[0].leaf_units) > 0:
         var base = 0
         for t in range(len(trees)):  # driver-loop: over the fitted trees

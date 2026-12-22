@@ -1188,10 +1188,17 @@ def _one_hot_admitted(t: Int, a: Args):
         var w = Int(v)
         if Float32(w) == v:
             code = w
-    if code < 0 and c == 0:
-        a.p2.unsafe_store(0, v)
+    # (lane w695) i3 = 1 (the i1 = 3 form only): f0 is compile's ignore_index, whose rows are no class (torch's
+    # cross_entropy): such a row is admitted as the ignored code -1 (the masked loss leaves it out) and raises no flag.
+    # Audit w695b (Care): the ignore test is read only for a row that is NO class index (`code < 0`, the compare the
+    # old body made first), so a row holding a class index pays nothing more than before, on every form
+    var ignored = False
+    if code < 0:
+        ignored = a.i3 != 0 and a.i1 == 3 and v == a.f0
+        if c == 0 and not ignored:
+            a.p2.unsafe_store(0, v)
     if a.i1 == 3:
-        a.p1.unsafe_store(t, Float32(code) if code >= 0 else Float32(0.0))
+        a.p1.unsafe_store(t, Float32(code) if code >= 0 else (Float32(-1.0) if ignored else Float32(0.0)))
         return
     var one = Float32(0.0)
     if code == c:

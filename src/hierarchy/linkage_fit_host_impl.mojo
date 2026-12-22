@@ -13,6 +13,7 @@ from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L2_SQRT_EXPANDED,
     PAIRWISE_MAX_ROWS,
 )
+from x_cluster.single_order import single_linkage_prim_order
 
 
 def linkage_fit_host_into(
@@ -79,6 +80,12 @@ def linkage_fit_host_into(
     var labels = host_extract_flattened_clusters(children, n_clusters, n_rows)
     if len(children) != (n_rows - 1) * 2 or len(labels) != n_rows:
         raise Error("linkage_fit: the host dendrogram or labels have an unexpected length; nothing written")
+    # lane w702: each merge's children in scikit-learn's order (x_cluster/single_order.mojo, the device route's body)
+    var edges = List[Int32](capacity=2 * (n_rows - 1))
+    for t in range(n_rows - 1):  # driver-loop: over the merges (each edge's two rows side by side)
+        edges.append(mst.lo[t])
+        edges.append(mst.hi[t])
+    single_linkage_prim_order(children, edges, n_rows)
     for i in range((n_rows - 1) * 2):
         chp[i] = children[i]
     for i in range(n_rows):

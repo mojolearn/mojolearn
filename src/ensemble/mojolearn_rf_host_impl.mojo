@@ -4,7 +4,8 @@
 bindings/_mojolearn_rf_host.mojo. The shell unpacks the Python arguments and
 calls these; the session structs are re-exported there under the same names."""
 from std.memory import ArcPointer, unsafe_memcpy
-from ensemble.forest_export_binding_impl import copy_forest_export_leaves
+from core.host_parallel import host_parallelize
+from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_target_moments
 from ensemble.host.rf_oracle import RfHostForest, RfHostParams, n_sampled_rows_host
 
 
@@ -205,6 +206,26 @@ def rf_host_dart_member_xy(
         y[i] = target[coff + rows[i]]
 
 
+def _rf_host_export_target_moments(model: RfHostForest, moments_addr: Int) raises:
+    """(lane w702) A MULTI-OUTPUT regressor's node moments (`forest_export_target_moments`) into the export's eighth
+    array, tree by tree across the host's cores. Once per export of such a fit; every other export never calls it."""
+    var targets = len(model.target_scales)
+    var nodes = model.n_nodes()
+    if len(model.leaf_moments) != 2 * targets * nodes:
+        raise Error("fitted RF node moments differ from export dimensions")
+    var weighted = len(model.leaf_units) > 0
+
+    def tree_task(t: Int) {imm model, imm moments_addr, imm targets, imm weighted}:
+        var words = Int(model.leaf_moments.unsafe_ptr())
+        var scales = Int(model.target_scales.unsafe_ptr())
+        for i in range(Int(model.offsets[t]), Int(model.offsets[t + 1])):  # small-loop(the tree's nodes)
+            forest_export_target_moments(moments_addr, i, Int(model.counts[i]), model.left_child[i] == -1,
+                Int(model.leaf_units[i]) if weighted else -1, model.weight_scale, words + 16 * targets * i, scales,
+                targets, False)
+
+    host_parallelize(tree_task, len(model.offsets) - 1, nodes * targets)
+
+
 def rf_host_export_into(
     model: RfHostForest,
     op: MutPointer[Int32, MutUntrackedOrigin],
@@ -232,7 +253,11 @@ def rf_host_export_into(
         raise Error("fitted RF split metrics differ from export dimensions")
     var held = len(model.leaf_moments) > 0  # (lane w610a) one length test per export, was one per node
     var units_held = len(model.leaf_units) > 0
-    if moments_addr != 0 and ((held and len(model.leaf_moments) != 2 * model.n_nodes())
+    # (lane w702) a multi-output regressor's moments are per target, written after the node loop
+    # (`_rf_host_export_target_moments`): one test an export, nothing more in the loop
+    var targets = len(model.target_scales)
+    var node_moments_addr = 0 if targets > 0 else moments_addr
+    if moments_addr != 0 and ((held and len(model.leaf_moments) != 2 * max(targets, 1) * model.n_nodes())
             or (units_held and len(model.leaf_units) != model.n_nodes())):
         raise Error("fitted RF node moments differ from export dimensions")
     for t in range(len(model.offsets)):
@@ -245,12 +270,14 @@ def rf_host_export_into(
             # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
             MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[i] = (
                 UInt64(0) if model.left_child[i] == -1 else forest_export_gain(model.metrics[i], Int(model.counts[i])))
-        if moments_addr != 0:
+        if node_moments_addr != 0:
             # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data)
-            forest_export_node_moments(moments_addr, i, Int(model.counts[i]), model.left_child[i] == -1,
+            forest_export_node_moments(node_moments_addr, i, Int(model.counts[i]), model.left_child[i] == -1,
                 Int(model.leaf_units[i]) if units_held else -1, model.weight_scale, held,
                 model.leaf_moments[2 * i] if held else Int64(0), model.leaf_moments[2 * i + 1] if held else Int64(0),
                 model.label_scale)
+    if targets > 0 and moments_addr != 0:
+        _rf_host_export_target_moments(model, moments_addr)
     copy_forest_export_leaves(model.leaves, leaves_addr, 0)
     if counts_addr != 0:
         if len(model.counts) != model.n_nodes():

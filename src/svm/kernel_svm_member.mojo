@@ -1627,12 +1627,21 @@ def _export(slot: _Slot, call: _Call) raises:
     if block == KSVM_BLOCK_FIT_STATUS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # lane w530-t11: fit_status_ from the machines' n_iter_ words and max_iter (word 9; -1: no cap). One pass
         # over the machines per read
+        # (lane w695) from the n_iter_ words themselves (`slot.n_iter`, every fit's and every import's: a model file's
+        # tail imports n_iter_ after the completion, so the machine table of a loaded state keeps no iteration word and
+        # a loaded SVR(max_iter=2) answered 0 where its fit answered 1: the first verify run, local-units-r9,
+        # identity.api.SVR.linear "(differs: fit_status_)"); the machines' words only for a state without that block
         var cap = Int(slot[].params[9])
         var stopped = 0
         if cap > 0:
-            for q in range(len(slot[].machines)):  # small-loop(the fitted machines, once per read)
-                if slot[].machines[q].n_iter >= cap:
-                    stopped = 1
+            if len(slot[].n_iter) > 0:
+                for q in range(len(slot[].n_iter)):  # small-loop(the n_iter_ words, one a machine, once per read)
+                    if Int(slot[].n_iter[q]) >= cap:
+                        stopped = 1
+            else:
+                for q in range(len(slot[].machines)):  # small-loop(the fitted machines, once per read)
+                    if slot[].machines[q].n_iter >= cap:
+                        stopped = 1
         slot[].status[0] = Int64(stopped)
         call[].dst = MemberMatrix(Int(slot[].status.unsafe_ptr()), 1, 1, MEMBER_I64)
         call[].block = block

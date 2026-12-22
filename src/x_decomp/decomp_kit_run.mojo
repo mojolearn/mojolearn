@@ -1168,8 +1168,13 @@ struct DKit(Movable):
         self.wrote_host(q)
         return (q, diag)
 
-    def svd_tall(mut self, a: Int) raises -> Tuple[Int, Int, Int]:
+    def svd_tall(mut self, a: Int, rank_rtol: Float64 = 0.00000095367431640625) raises -> Tuple[Int, Int, Int]:
         # `_linalg_impl._svd_tall(k, A, full=False)`: (U m x n, S 1 x n, Vt n x n).
+        # (lane w695) `rank_rtol`: the singular values above s[0] * rank_rtol have U's columns A V / s; the rest are
+        # completed by the QR below (any sign). 2^-20 by default; lstsq passes its own cut when lower, so every value
+        # its solve keeps has the column of the same factorization (the first verify run, local-units-r9:
+        # identity.fn-linalg-lstsq-default-cond, SciPy's cut eps32 * s[0] keeping s = 2e-7, answered x[1] = -1 from a
+        # completed column of the other sign)
         var m = self.matrices[a].rows
         var n = self.matrices[a].cols
         var sv = self.svd(a)
@@ -1179,7 +1184,7 @@ struct DKit(Movable):
         if n:
             _ = self.word(s, 0)      # `S.s[0]`: S comes to the host, as before
             var addresses: List[Int] = [self.at(s)]
-            r = self.xd(XD_RANK, addresses, [n], [Float64(0.00000095367431640625)])
+            r = self.xd(XD_RANK, addresses, [n], [rank_rtol])
         var av = self.mm(a, vt, tb=True)
         var left = self.cols_of(av, 0, r) if r < n else av
         var right = self.cols_of(s, 0, r) if r < n else s

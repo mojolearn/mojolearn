@@ -504,7 +504,7 @@ fits, a judged verify lane, a fault arm, one library unit.
   run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
   with the catalog's recorded one ("match").
 - (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves: a multi-output y (the
-  export keeps one output's node moments), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
+  export keeps every target's node moments since lane w702; `_ccp_prune_tree` reads one output), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
   trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,
   as `_et_oob` does), criterion='poisson' (each node's sum of w y log y beside the export's moments);
   `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
@@ -673,9 +673,3 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   member machinery a family brings is expected, but 66,000 lines is large for a container that does no arithmetic.
   Owed: `python3 tools/ops/core_reach.py --out DIR` (chains.tsv, hubs.tsv) for the formats unit, name the imports
   that brought the lines, and cut what the container does not need (section F2's method).
-- (2026-12-23, lane w696) THE SELECT AND PREP FAMILIES HAVE NO MODEL FILE: `save` of SelectKBest, SelectPercentile,
-  VarianceThreshold and every Prep class answers "'<class>' object has no attribute 'save'"
-  (core/seam_family_map.mojo `seam_archive_body` names no MEMBER_FAMILY_SELECT / PREP body). Member case
-  w550_a2.w550_select_percentile_fit_save asserts a save. Owed: an archive body for the two families (their blocks
-  are already exported by index: x_prep/select_member.mojo `_export`), its seam ids and split unit answers, then the
-  case passes as written (~/mojolearn-evidence/w694/triage.tsv, row w696 / 78).

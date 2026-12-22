@@ -43,6 +43,17 @@ def test_other_words_and_shapes_are_refused():
         assert GEN.lane_expect_oracles(bad) is None, bad
 
 
+def test_a_named_oracle_judges_its_output_by_name():
+    # (lane w695) "name": the output the oracle states (a CSR result's data, which follows its indptr)
+    got = GEN.lane_expect_oracles({"name": "data", "values": [1, 2.0], "atol": 0.0})
+    assert got == [{"values": [1.0, 2.0], "atol": 0.0, "name": "data"}]
+    for bad in ({"name": "", "values": [1.0]}, {"name": 3, "values": [1.0]}):
+        assert GEN.lane_expect_oracles(bad) is None, bad
+    lines = TABLE.oracle_lines([1.0], 0.0, "data")
+    assert '    lane.expect_names.append(String("data"))' in lines
+    assert "    lane.expect_forms.append(%d)" % TABLE.EXPECT_VALUES in lines
+
+
 def test_the_table_writes_the_nan_as_its_ieee_word():
     lines = TABLE.oracle_lines(["nan"], 0.0)
     word = struct.unpack("<Q", struct.pack("<d", math.nan))[0]

@@ -205,3 +205,13 @@ struct RsfObjective(ObjectiveLike):
     ):
         """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False)."""
         Self.SetLeafVector(shist, nclasses, out_ptr, scales)
+
+    @always_inline
+    def TargetValue(self, label: Scalar[Self.LabelT], target: Int) -> Float32:
+        """`ObjectiveLike.TargetValue` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)
+
+    @always_inline
+    def TargetScale(self, target: Int) -> Float32:
+        """`ObjectiveLike.TargetScale` (lane w702): never reached (`leaf_reads_self` is False)."""
+        return Float32(0)

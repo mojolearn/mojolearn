@@ -191,9 +191,12 @@ def single_linkage(
     mst_tpb: Int = 256,
     extract_tpb: Int = EXTRACT_TPB,
     sabotage: Int32 = LINK_SAB_NONE,
+    edges_too: Bool = False,
 ) raises -> SingleLinkageOutput:
     """`single_linkage.cuh:227-269`. `children` holds `(m - 1) * 2`,
-    `labels` holds `m`."""
+    `labels` holds `m`. `edges_too` (NOT theirs, lane w702; `linkage_fit_host`): `children` holds `(m - 1) * 4` and its
+    second half takes the sorted spanning tree edges, merge t's rows at `2 (m - 1) + t` and its columns at
+    `3 (m - 1) + t` (two device copies)."""
     if n_clusters > m:
         raise Error(
             "hierarchy.single_linkage: n_clusters must be less than or equal"
@@ -221,6 +224,18 @@ def single_linkage(
 
     # `:263`
     extract_flattened_clusters(ctx, labels, children, n_clusters, m, extract_tpb)
+
+    if edges_too and n_edges > 0:
+        if len(children) < 4 * n_edges:
+            raise Error("hierarchy.single_linkage: children holds " + String(len(children))
+                + " words, not the merges and their edges (" + String(4 * n_edges) + ")")
+        var to_rows = children.create_sub_buffer[DType.int32](2 * n_edges, n_edges)
+        var to_cols = children.create_sub_buffer[DType.int32](3 * n_edges, n_edges)
+        ctx.enqueue_copy(dst_buf=to_rows, src_buf=mst_rows)
+        ctx.enqueue_copy(dst_buf=to_cols, src_buf=mst_cols)
+        ctx.synchronize()
+        _ = to_rows^
+        _ = to_cols^
 
     _ = mst_rows^
     _ = mst_cols^

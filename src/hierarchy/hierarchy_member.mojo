@@ -571,7 +571,10 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     var merges = plan.merges
     var conn_address = 0
     var conn_count = 0
-    var edges = 0
+    # no connectivity matrix is -1, every pair of rows (lane w702: it was 0, a graph of no edges, so a fit without
+    # connectivity joined its n one-row components by all their closest pairs first and answered
+    # n_connected_components_ = n, scikit-learn's is 1)
+    var edges = -1
     var edge_mode = 0
     var sparse_plan = HierarchyConnectivityPlan()
     if slot[].conn_fit:

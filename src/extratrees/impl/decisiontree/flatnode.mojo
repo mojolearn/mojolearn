@@ -378,6 +378,11 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
     var weight_scale: Float32
     """The fit's weight scale (a fit with row weights), else 0."""
 
+    var target_scales: List[Float32]
+    """(lane w702) A MULTI-OUTPUT regression fit only, else empty: each target's label scale. `leaf_moments` then holds
+    2 x targets words a node, each target's [q, z] at its own scale in target order; the export dequantizes them
+    (ensemble/forest_export_binding_impl.mojo `forest_export_target_moments`)."""
+
     def __init__(out self, treeid: Int32, depth_counter: Int32, leaf_counter: Int32, num_outputs: Int32,
                  var vector_leaf: List[Scalar[Self.dtype]], var sparsetree: List[SparseTreeNode[Self.dtype]],
                  var leaf_units: List[Int32]):
@@ -392,6 +397,7 @@ struct TreeMetaDataNode[dtype: DType](Copyable, Movable):
         self.leaf_moments = List[Int64]()
         self.label_scale = Float32(0)
         self.weight_scale = Float32(0)
+        self.target_scales = List[Float32]()
 
     def num_nodes(self) -> Int:
         """Not in their struct; they call `tree.sparsetree.size()`

@@ -23,7 +23,11 @@ from core.native_archive_writer import native_archive_hdbscan_members  # lane la
 from core.native_archive_writer import (
     native_archive_kmeans_members, native_archive_dbscan_members, native_archive_kde_members,
     native_archive_gmm_members, native_archive_agglomerative_members, native_archive_spectral_members,
+    archive_add_named, archive_f64_words,
 )
+from core.native_archive_reader import archive_f64  # (lane w695) a KMeans file's init_centers
+from core.member_schema_types import SchemaValue  # (lane w695) an array init put back as the init value
+from core.member_lent import lent_len, lent_f64_ptr  # (lane w695) an array init's words read where they are
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_MIXTURE
@@ -91,6 +95,21 @@ def archive_save_kmeans(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     var admitted = List[NativeArchiveMember]()
     admitted.append(archive_view_member(String("centers"), centers, [centers.rows, centers.cols]))
     admitted.append(archive_string(String("init"), init))
+    # (lane w695) AN ARRAY INIT'S STARTING CENTERS: `init_centers` <f8 (n_clusters * n_features,), the init value as
+    # given (float64 words, exact), so a loaded model's init is that array, as scikit-learn's pickle keeps it. The init
+    # spelling 'array' was removed with init_centroids (61aeee0b37: an array given AS init is the one form); the file
+    # still names it 'array' (code 2) and its load refused that name, so every KMeans fitted with an array init failed
+    # to load (the first verify run, local-units-r9: identity.kmeans-array, identity.x-cluster-kmeans-init). Name order:
+    # after `init`. Once per save
+    var init_value = archive_named_value(record, String("init"))
+    if init_value.kind == SCHEMA_VALUE_ARRAY:
+        var count = lent_len(init_value)
+        var src = lent_f64_ptr(init_value)
+        var words = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(the starting centers' words, once per save)
+            words.append(src[k])
+        _ = init_value.kind  # its words were read through `src` above: alive past the copy (AGENTS.md part 6)
+        admitted.append(archive_f64_words(String("init_centers"), words))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
     admitted.append(archive_string(String("metric"), metric))
     var meta: List[Int] = [
@@ -115,6 +134,15 @@ def archive_load_kmeans(members: List[NativeArchiveDecoded], index: Int) raises 
     var start_names = List[String]()
     var start_codes = List[Int]()
     archive_enum_table(index, String("init"), start_names, start_codes)
+    # (lane w695) a file of an array init names it 'array', code 2 (`archive_save_kmeans`; the init union's array form
+    # packs code 2): read with its `init_centers`, below
+    var init_at = -1
+    for i in range(len(members)):  # small-loop(the file's members, once per load)
+        if members[i].name == "init_centers":
+            init_at = i
+    if init_at >= 0:
+        start_names.append(String("array"))
+        start_codes.append(2)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_kmeans_plan(members, False, 0, metric_names, metric_codes, start_names, start_codes,
@@ -130,7 +158,18 @@ def archive_load_kmeans(members: List[NativeArchiveDecoded], index: Int) raises 
     var d = plan.ints[1]
     var n = plan.ints[2]
     load.put(String("n_clusters"), archive_value_int(k))
-    load.put(String("init"), archive_value_text(archive_saved_text(members, String("init"))))
+    if init_at >= 0:
+        # (lane w695) the starting centers as the init value (float64 words of an n_clusters x n_features array)
+        ref saved = members[init_at]
+        if saved.layout.dtype != "<f8" or saved.layout.count != checked_mul(k, d, "KMeans init centers"):
+            raise Error("ValueError: mojolearn: the model bytes hold init_centers that are not n_clusters x "
+                + "n_features float64 words")
+        var words = List[Float64](capacity=saved.layout.count)
+        for i in range(saved.layout.count):  # small-loop(the saved starting centers, once per load)
+            words.append(archive_f64(saved, i))
+        load.put(String("init"), SchemaValue(SCHEMA_VALUE_ARRAY, words^, d, List[String]()))
+    else:
+        load.put(String("init"), archive_value_text(archive_saved_text(members, String("init"))))
     load.put(String("n_init"), archive_value_int(plan.ints[7]))
     load.put(String("max_iter"), archive_value_int(plan.ints[6]))
     load.put(String("tol"), archive_value_float(plan.reals[3]))
@@ -300,6 +339,11 @@ def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
 # k x d*d, + 3 precision Cholesky factors k x d*d, + 4 log-determinants 1 x k, SCALARS float64 [n_iter, converged,
 # lower_bound].
 
+#: (lane w695) the member's lower_bounds_ block (mixture/mixture_member.mojo MIXTURE_LOWER_BOUNDS), named here as the
+#: member's ABI word
+comptime _GMM_LOWER_BOUNDS = MEMBER_BLOCK_FAMILY + 10
+
+
 def _gmm_option_route(record: MemberSchemaRecord) raises -> Bool:
     """Whether a schema-form GaussianMixture's NEW words take the option route, by the member's own rule
     (mixture/mixture_member.mojo `_schema_settings`: covariance_type != 'full' (word 6), init_params 'k-means++' /
@@ -346,7 +390,20 @@ def archive_save_gmm(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var ints: List[Int] = [k, d, Int(archive_f64_at(scalars, 0, est)), 1 if archive_f64_at(scalars, 1, est) != 0.0 else 0,
                            archive_word_int(record, 1), archive_word_bits(record, 4)]
     var reals: List[Float64] = [archive_f64_at(scalars, 2, est), archive_word(record, 2), archive_word(record, 3)]
-    return native_archive_gmm_members(admitted^, est, archive_is_fast(plan), ints, reals)
+    var file = native_archive_gmm_members(admitted^, est, archive_is_fast(plan), ints, reals)
+    # (lane w695) lower_bounds_ (mixture/mixture_member.mojo MIXTURE_LOWER_BOUNDS: the fit's bound of each EM
+    # iteration), which core/schema/mixture.json says is "saved with the model" and the model file did not hold (the
+    # state walk did): `lower_bounds` <f8 (n_iter_,), when the fit kept it. The first verify run (local-units-r9)
+    # refused the four GaussianMixture round trips "(differs: -lower_bounds_)". OPTIONAL ON READ. Once per save
+    var bounds = MemberMatrix()
+    try:
+        bounds = archive_block(plan, state, _GMM_LOWER_BOUNDS, est)
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+    if bounds.given() and bounds.rows * bounds.cols > 0:
+        archive_add_named(file, archive_view_member(String("lower_bounds"), bounds, [bounds.rows * bounds.cols]))
+    return file^
 
 
 def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
@@ -374,6 +431,15 @@ def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[2]], k, dd))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], k, dd))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[4]], 1, k))
+    # (lane w695) lower_bounds_ when saved (`archive_save_gmm`): after the means block, which clears it on an import
+    var bounds_at = -1
+    for i in range(len(members)):  # small-loop(the file's members, once per load)
+        if members[i].name == "lower_bounds":
+            bounds_at = i
+    if bounds_at >= 0:
+        if members[bounds_at].layout.dtype != "<f8":
+            raise Error("ValueError: mojolearn: the model bytes hold lower_bounds that is not float64 ('<f8')")
+        load.block(archive_block_of(_GMM_LOWER_BOUNDS, members[bounds_at], 1, members[bounds_at].layout.count))
     var scalars: List[Float64] = [Float64(plan.ints[2]), Float64(plan.ints[3]), plan.reals[0]]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     load.fitted_shape(d, 1, 0)
@@ -414,11 +480,26 @@ def archive_save_agglomerative(plan: MemberPlan, record: MemberSchemaRecord,
     var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
     var n = x.rows
     var admitted = List[NativeArchiveMember]()
+    # lane w695b, THE MERGE TREE: children_ (block FAMILY + 1, int32 merges x 2), distances_ (FAMILY + 3, float32, when
+    # the fit kept them) and the two merge scalars are saved, so a loaded model answers children_, distances_,
+    # n_boruvka_rounds_, n_connected_components_ and linkage_matrix_ as the fitted one does (scikit-learn's pickled
+    # model holds them; the load declared all five not held). Optional members in name order before labels; views of
+    # the state's words (no copy here). Once per save
+    var children = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)
+    var distances = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 3, est)
+    var merges = children.rows
+    var tree = List[Int]()
+    if merges > 0 and children.given():
+        admitted.append(archive_view_member(String("children"), children, [merges, 2]))
+        if distances.given() and distances.rows * distances.cols == merges:
+            admitted.append(archive_view_member(String("distances"), distances, [merges]))
+        tree.append(Int(archive_f64_at(scalars, 1, est)))
+        tree.append(Int(archive_f64_at(scalars, 2, est)))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
     admitted.append(archive_string(String("metric"), metric))
     admitted.append(archive_view_member(String("x"), x, [n, x.cols]))
     var meta: List[Int] = [Int(archive_f64_at(scalars, 0, est)), x.cols, n]
-    return native_archive_agglomerative_members(admitted^, est, archive_is_fast(plan), meta)
+    return native_archive_agglomerative_members(admitted^, est, archive_is_fast(plan), meta, tree)
 
 
 def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
@@ -442,12 +523,29 @@ def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) 
     # n_boruvka_rounds_ and n_connected_components_ are not in the file, nor the merge tree (children_,
     # distances_): AgglomerativeClustering.load sets none of them (bindings/host_archive_native_door.mojo:577-613
     # sets n_clusters_, n_leaves_, labels_, _fit_X, n_features_in_): placeholders for the import, refused after it
+    if len(plan.blocks) >= 4 and len(plan.ints) >= 5:
+        # lane w695b, THE MERGE TREE the file holds (`archive_save_agglomerative`): children_, distances_ (when the
+        # fit kept them) and the two merge scalars imported, so nothing is declared not held and linkage_matrix_ is
+        # built from them at its read as the fitted state builds it. A file written before them takes the branch below
+        var merges = members[plan.blocks[2]].layout.count // 2
+        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[2]], merges, 2))
+        if plan.blocks[3] >= 0:
+            load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], 1, merges))
+        var held: List[Float64] = [Float64(k), Float64(plan.ints[3]), Float64(plan.ints[4])]
+        load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
+        load.fitted_shape(nf, 1, 0)
+        return load^
     var scalars: List[Float64] = [Float64(k), 0.0, 0.0]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     load.not_held(String("children_"))
     load.not_held(String("distances_"))
     load.not_held(String("n_boruvka_rounds_"))
     load.not_held(String("n_connected_components_"))
+    # (lane w695) linkage_matrix_ is built from the merge tree and its distances (hierarchy/hierarchy_member.mojo
+    # _BLOCK_LINKAGE), which the file does not hold: a loaded state answered an EMPTY matrix (its merge tree empty), where
+    # the fitted one answered the merges or AttributeError (the first verify run, local-units-r9: identity.agglomerative
+    # refused "(differs: +linkage_matrix_)"). Declared not held, refused after the load in Python's words
+    load.not_held(String("linkage_matrix_"))
     load.fitted_shape(nf, 1, 0)
     return load^
 

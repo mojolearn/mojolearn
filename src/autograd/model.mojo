@@ -2258,7 +2258,8 @@ def _token_ids[E: Exec](
     ex.free(ids)
 
 
-def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, target: Int, O: Int, dY: FP) raises:
+def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, target: Int, O: Int, dY: FP,
+                                      ignore_on: Bool = False, ignore: Int = -100) raises:
     """A training step's classification target words (lane p090n-step): Y holds the batch's N class indices as
     C-ordered float32 values (the binding's own copy), each a whole number from 0 to classes - 1 (the model's
     outputs for cross_entropy and nll, 2 for bce_with_logits). dY receives the words the fit's codes give: the
@@ -2272,13 +2273,22 @@ def model_step_class_targets[E: Exec](mut ex: E, Y: CastIn, N: Int, TW: Int, tar
     last is the flag word an index that is not admitted is stored into. The caller queues its download before
     the existing setup `ex.sync()` of the fit loop and refuses there (model_step_class_refuse), before any batch
     is trained: the step adds no synchronization, and nothing the caller holds has changed when it refuses (a
-    continuing session's buffers are first written by the batch loop)."""
+    continuing session's buffers are first written by the batch loop).
+
+    (lane w695) `ignore_on`: a row whose index is `ignore` (compile's ignore_index, torch's -100 by default) is no
+    class: admitted as the code -1 the masked class-code cross-entropy leaves out (OP_ONE_HOT i3 / f0), never refused.
+    Armed by the caller only where that masked body reads these codes (a (N, 1) target of a weighted or masked
+    cross_entropy / nll); the first verify run (local-units-r9) refused identity.sequential-compile-class-weight.ignore
+    "y must hold class indices from 0 to 1 ... got -100.0"."""
     if Y.count() != N or Y.kind != CAST_KIND_FLOAT or Y.itemsize != 4 or not Y.is_c_order():
         raise Error("model step: the class indices must be N C-contiguous float32 values")
     var oh = Args()
     oh.p2 = dY + N * TW  # the flag word
     oh.i0 = TW
     oh.i2 = 2 if target == TARGET_CODE_VALUES else O
+    if ignore_on and TW == 1:
+        oh.i3 = 1
+        oh.f0 = Float32(ignore)
     if TW == 1:
         # the values uploaded in place, then admitted and rewritten in place (each thread its own word)
         ex.upload(dY, FP(unsafe_from_address=Y.addr), N)
@@ -3828,7 +3838,11 @@ def _model_fit_state[
             comptime if stepped:
                 # lane p090n-step: a step's class indices (the binding's float32 copy), expanded to the fit's target
                 # words (lane care-2-neural: and admitted in that launch; refused after the setup sync below)
-                model_step_class_targets(ex, Y, N, TW, cfg.target, O, dY)
+                # (lane w695) compile's ignore_index admitted as the ignored code where the masked class-code loss
+                # reads the codes (`model_step_class_targets`' note); every other step reads the same words as before
+                var ignore_on = ((cfg.loss == LOSS_CROSS_ENTROPY or cfg.loss == LOSS_NLL)
+                                 and (cfg.masked or len(cfg.class_weight) > 0))
+                model_step_class_targets(ex, Y, N, TW, cfg.target, O, dY, ignore_on, cfg.ignore_index)
                 step_classes = True
             else:
                 # the codes' int32 bits travel in float32 words (op_one_hot reads them)

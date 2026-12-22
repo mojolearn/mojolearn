@@ -348,13 +348,17 @@ def native_archive_kmeans_members(var admitted: List[NativeArchiveMember], estim
 
 
 def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                                         meta: List[Int]) -> List[NativeArchiveMember]:
+                                         meta: List[Int], tree: List[Int]) -> List[NativeArchiveMember]:
     """AgglomerativeClustering save (`mojolearn-agglomerative-1`; read by
     native_archive_agglomerative_plan). `admitted` in name order: labels,
     metric (text), x. Typed: head, meta <i8 [n_clusters_, n_features_in_,
-    n_leaves_]."""
+    n_leaves_]. Lane w695b, THE MERGE TREE (optional members, as knn's radius: the reader takes a file without them
+    as before): `admitted` may begin with children (<i4 merges x 2) and distances (<f4 merges), and `tree` (two
+    words, or none) is written as merge_meta <i8 [n_boruvka_rounds_, n_connected_components_]."""
     archive_head_named(admitted, "mojolearn-agglomerative-1", estimator, fast)
     archive_add_named(admitted, archive_i64_words("meta", meta))
+    if len(tree) > 0:
+        archive_add_named(admitted, archive_i64_words("merge_meta", tree))
     return admitted^
 
 
@@ -441,14 +445,20 @@ def native_archive_svc_members(var admitted: List[NativeArchiveMember], estimato
 
 
 def native_archive_iforest_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                                   ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+                                   ints: List[Int], reals: List[Float64],
+                                   fit_rows: Int) -> List[NativeArchiveMember]:
     """IsolationForest save (`mojolearn-iforest-2`; read by
     native_archive_public_iforest_plan).
     `admitted` in name order: node_feature, node_left, node_right,
     node_threshold, tree_offsets (the fitted forest's five blocks). Typed:
     head, ints <i8 (eleven knob words), reals <f8 [max_samples_frac,
-    max_features_frac, contamination, offset_]."""
+    max_features_frac, contamination, offset_]. Lane w695b: fit_rows <i8 [the fit's row count] when the state holds
+    it (>= 1), an optional member as knn's radius (the reader takes a file without it as before): the loaded model
+    regenerates estimators_samples_ / estimators_features_ from the seed over those rows."""
     archive_head_named(admitted, "mojolearn-iforest-2", estimator, fast)
+    if fit_rows >= 1:
+        var rows: List[Int] = [fit_rows]
+        archive_add_named(admitted, archive_i64_words("fit_rows", rows))
     archive_add_named(admitted, archive_i64_words("ints", ints))
     archive_add_named(admitted, archive_f64_words("reals", reals))
     return admitted^

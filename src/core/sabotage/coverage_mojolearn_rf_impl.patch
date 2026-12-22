@@ -2,9 +2,9 @@ diff --git a/ensemble/mojolearn_rf_impl.mojo b/ensemble/mojolearn_rf_impl.mojo
 index 4299363add..ee8a0f295d 100644
 --- a/ensemble/mojolearn_rf_impl.mojo
 +++ b/ensemble/mojolearn_rf_impl.mojo
-@@ -4,6 +4,16 @@
- The shell turns the flat lists into Python objects."""
- from ensemble.forest_export_binding_impl import copy_forest_export_leaves
+@@ -5,6 +5,16 @@
+ from core.host_parallel import host_parallelize
+ from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_target_moments
  from ensemble.decisiontree.decisiontree import TreeMetaDataNode
 +from std.memory import bitcast
 +
@@ -29,9 +29,9 @@ index 4299363add..ee8a0f295d 100644
          for i in range(len(tree.vector_leaf)):
 -            leaves.append(Float64(tree.vector_leaf[i]))
 +            leaves.append(Float64(_cov_sab_f32(tree.vector_leaf[i])))
- 
- 
- def rf_export_trees_into(
+
+
+ def _rf_export_target_moments(
 @@ -56,7 +66,7 @@ def rf_export_trees_into(
          for i in range(len(tree.sparsetree)):
              ref node = tree.sparsetree[i]
@@ -50,4 +50,4 @@ index 4299363add..ee8a0f295d 100644
 +            sab_lp[total * outputs + i] = _cov_sab_f32(sab_lp[total * outputs + i])
          total += len(tree.sparsetree)
          op[t + 1] = Int32(total)
-     if with_counts and len(trees) > 0 and len(trees[0].leaf_units) > 0:
+     if by_target:

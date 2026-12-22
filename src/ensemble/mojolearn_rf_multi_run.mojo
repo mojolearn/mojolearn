@@ -384,7 +384,10 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     _ = dx^
     _ = dy^
     _ = dsw^
-    _ = len(label_scales)  # copied into `dmo` above (synchronized)
+    for i in range(len(forest.trees)):  # driver-loop: over the fitted trees
+        # (lane w702) the scales each target's leaf moments are in, for the export (tree_.impurity); also this list's
+        # last read, past its copy into `dmo` above (synchronized)
+        forest.trees[i].target_scales = label_scales.copy()
     # the builders' objectives (and the OOB epilogue) read the targets through `codes_addr` until the synchronize above
     _ = dmo^
     bt.stop_host("bind_release_buffers", t_s)

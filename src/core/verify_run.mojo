@@ -270,6 +270,7 @@ from core.verify_c import (
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
     verify_c_attribute_values,
+    verify_c_present,  # lane w695b: a container attribute's items (`_attributes_judge`)
     VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
@@ -1268,14 +1269,24 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
         _declared_block(index, lane.fit_method, own, lane.name, True, block)
     var fit_values = _scratch_values(lane.fit_values)
     var name = e.name + "." + lane.fit_method
+    # lane w702: the lane's "sample_weight" goes to its own-array fit too (one weight per row of its X, as
+    # `_fixture_fit` hands a fixture fit's); such a lane fitted unweighted in silence before
+    var weights = 0
+    var weights_len = len(lane.fit_weights)
+    if weights_len > 0:
+        if weights_len != n:
+            raise Error("ValueError: " + _WORDS + lane.name + " gives " + String(weights_len)
+                + " sample weights for " + String(n) + " rows")
+        weights = Int(lane.fit_weights.unsafe_ptr())
     if fit_output == 0:
-        var none = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
-                                 MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
+        var none = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, weights,
+                                 weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
                                  block.shapes, block.dtypes, 0, 0, 0, 0, x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(none)
         _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
         _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
         _ = len(block.descs)  # and the declared arrays' descriptors
+        _ = len(lane.fit_weights)  # and the weights
         var fitted = verify_c_digest(family, handle)
         if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
             _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
@@ -1291,8 +1302,8 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     var out_cols = Int(lane.fit_dst_shape[1]) if len(lane.fit_dst_shape) == 2 else 0
     var dst = List[UInt8](length=max(out_rows * max(out_cols, 1) * _element_width(lane.fit_dst_dtype), 1),
                           fill=UInt8(0))
-    var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
-                               MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
+    var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, weights,
+                               weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
                                block.shapes, block.dtypes, 0 if no_dst else Int(dst.unsafe_ptr()),
                                len(lane.fit_dst_shape), 0 if no_dst else Int(lane.fit_dst_shape.unsafe_ptr()),
                                lane.fit_dst_dtype, fit_output + (x_steps << VERIFY_C_X_STEPS_SHIFT))
@@ -1300,6 +1311,7 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
     _ = len(block.descs)  # and the declared arrays' descriptors
     _ = len(lane.fit_dst_shape)  # the dst's extents, read through their address
+    _ = len(lane.fit_weights)  # and the weights
     if result != 0:
         # a fit whose outputs are a RESULT (its width known only after the fit: the call wrote no dst): the RESULT's
         # digest, as a caller reads it
@@ -1803,6 +1815,7 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 marked = c
                 break
     var marked_done = False
+    var lead_judged = False  # (lane w695) the lane's own entries judged on its first digested call (below)
     try:
         var outs = List[Int]()
         var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
@@ -1834,10 +1847,29 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 # lane with only call c marked: `_call_part` on the same call of the same run). Kept aside until the
                 # whole run succeeds (`riders.reached` below), since the rider's own run runs every call too
                 var ridden_part = _call_part(lane, c, handle, done)
+                # (lane w695) THE RIDER'S ANSWER, judged on the same call as its own run judges it: a digested fit of
+                # the lane's own state by its fitted attributes (`_attributes_judge`, a fit-only lane's form), any
+                # other call by its RESULT fields (`_judge`: the digested call's entries and the entries of call c).
+                # Before, a multi-call owner's riders were never judged: the first verify run (local-units-r9)
+                # reported the seven distributed.driver_* fit riders and identity.hf-causal-lm.generate-scores WRONG
+                # "its run gave a digest and judged none of the expectations its case states". Once per rider
+                var own_fit = (lane.calls[c].method == "fit" and lane.calls[c].on == VERIFY_ON_LANE
+                               and lane.calls[c].on_call < 0 and lane.calls[c].function.byte_length() == 0
+                               and lane.calls[c].make.byte_length() == 0)
                 for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
                     if _calls_rider_index(riders.lanes[r]) == c:
                         riders.digests[r] = ridden_part.copy()
                         riders.refusals[r] = String("")
+                        if judge and riders.lanes[r].states_answer() and len(done.made) == 0:
+                            var rider_judged = VerifyJudged()
+                            if own_fit:
+                                _attributes_judge(riders.lanes[r], handle, rider_judged)
+                            else:
+                                _judge(riders.lanes[r], done.scalars, done.kept, rider_judged)
+                                if _has_call_entries(riders.lanes[r], c):
+                                    _judge(riders.lanes[r], done.scalars, done.kept, rider_judged, c)
+                            riders.answers[r] = rider_judged.answer
+                            swap(riders.answer_texts[r], rider_judged.text)
             if digested:
                 var part = _call_part(lane, c, handle, done)
                 # lane verify-in-core round 3 (sub-lane P3; the old step-at-a-time against one predict, transform with
@@ -1847,11 +1879,17 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                     digest = part^
                 else:
                     digest = sha256_hex_text(digest + "\n" + part)
-                if len(lane.expect_names) > 0 and judge and len(done.made) == 0:
+                if len(lane.expect_names) > 0 and judge and len(done.made) == 0 and not lead_judged:
                     # THE ANSWER (lane core-verify-commands' oracle, VERIFY_EXPECT_LEADING, and any named
                     # expectation): the fields this digest read, judged beside it; a tamper run is judged by its
-                    # digest alone (its moved input moves the answer off the expectation by design)
+                    # digest alone (its moved input moves the answer off the expectation by design).
+                    # (lane w695) The lane's own entries (-1, "the lane's one judged call": `_entry_call`) are judged
+                    # on its FIRST digested call only; a call k's own entries are judged above. Every digested call
+                    # was judged against them, so a lane digesting two different states failed on its second
+                    # (the first verify run, local-units-r9: identity.sequential-parameters-live.two-models judged
+                    # model b's state_dict, then model a's against b's numbers)
                     _judge(lane, done.scalars, done.kept, judged)
+                    lead_judged = True
         _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
@@ -2977,6 +3015,32 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                     seen = True
             if seen:
                 continue
+            var dot = lane.expect_names[e].find(".")
+            if dot > 0:
+                # lane w695b, AN ITEM OF A CONTAINER ATTRIBUTE ("<attribute>.<item>", tools/ops/gen_member_schema.py
+                # `_expect_attributes`): the attribute as a caller reads a container, its PRESENTED RESULT
+                # (mojolearn_estimator_present, core/member_container_result.mojo: one field an item, named by its
+                # key or its index), and that item's field judged under the dotted name (a tree's tree_.value, a
+                # list attribute's item "0"). One present and one field copy per stated item, after the fit
+                var attribute = String(lane.expect_names[e][byte=0:dot])
+                var item = String(lane.expect_names[e][byte=dot + 1:lane.expect_names[e].byte_length()])
+                var shown = verify_c_present(handle, attribute)
+                var found = False
+                try:
+                    var kept = result_at(shown)
+                    for q in range(len(kept[].arrays)):  # small-loop(the container's items: a handful)
+                        if kept[].arrays[q].name == item:
+                            var taken = kept[].arrays[q].copy()
+                            taken.name = lane.expect_names[e].copy()
+                            fields.append(taken^)
+                            found = True
+                            break
+                finally:
+                    verify_c_result_free(shown)
+                if not found:
+                    raise Error("AttributeError: '" + cls + "' attribute " + attribute + " presents no item '" + item
+                        + "'")
+                continue
             var elements = False
             for k in range(e, len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
                 if (_entry_call(lane, k) == VERIFY_CALL_ATTRIBUTES and lane.expect_names[k] == lane.expect_names[e]
@@ -3611,6 +3675,53 @@ def _block_names(method: SchemaMethod, key: String) -> Bool:
     return False
 
 
+def _declared_order(method: SchemaMethod, keys: List[String], mut block: _CBlock):
+    """(lane w695) A POSITIONAL block (no names) laid in the method's DECLARED order, as `_CBlock` says it travels and
+    as a generated adapter lays it: each given array at its declared array's place by its key, a declared optional
+    array the call does not give absent (address 0) before a later one it gives. Was the lane's own order, so an array
+    after a skipped optional one took that one's place (SingleCellData.set's categories read as indices: the first
+    verify run, local-units-r9, identity.single-cell-data.categorical-obs / .text-list refused "indices has dtype
+    uint8"). Left as given when a key names no declared array, two keys one array, or the variadic tail is reached
+    (those keep their own reading). A few compares per call array, once per call."""
+    var n = len(keys)
+    var slots = List[Int](length=n, fill=-1)
+    var last = -1
+    var moved = False
+    for q in range(n):  # small-loop(the call's block arrays: a few)
+        for s in range(len(method.arrays)):  # small-loop(the method's declared arrays: a few)
+            if method.arrays[s].name == keys[q]:
+                if method.arrays[s].variadic:
+                    return
+                slots[q] = s
+        if slots[q] < 0:
+            return
+        for p in range(q):  # small-loop(the arrays placed before this one)
+            if slots[p] == slots[q]:
+                return
+        last = max(last, slots[q])
+        moved = moved or slots[q] != q
+    if not moved:
+        return
+    var laid = _CBlock()
+    for s in range(last + 1):  # small-loop(the declared arrays up to the last given)
+        var at = -1
+        for q in range(n):  # small-loop(the call's block arrays)
+            if slots[q] == s:
+                at = q
+        if at < 0:
+            laid.ptrs.append(0)  # an absent optional array (as `_declared_block` lays one)
+            laid.ranks.append(Int64(0))
+            laid.shapes.append(0)
+            laid.dtypes.append(Int64(MEMBER_F32))
+            continue
+        laid.ptrs.append(block.ptrs[at])
+        laid.ranks.append(block.ranks[at])
+        laid.shapes.append(block.shapes[at])
+        laid.dtypes.append(block.dtypes[at])
+    swap(laid.descs, block.descs)  # the descriptors the addresses point at move with them (their heap blocks stay)
+    swap(laid, block)
+
+
 def _names_block_keyword(method: SchemaMethod, arrays: List[VerifyArray]) -> Bool:
     """Whether a call array is keyed by one of `method`'s block keywords (Program.fit's "targets", vjp_if's "seeds"):
     such a block travels NAMED, as a caller passes it (src/capi/tests/smoke_dist_train.h `dtrain_program_fit`: the
@@ -3809,6 +3920,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                 block_at.append(j)
     # THE ARRAY BLOCK (every array the call's X and y did not take): the call's own words, in the lane's order
     var block = _CBlock()
+    var bkeys = List[String]()  # (lane w695) each block entry's key, for the declared order below
     for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
         var in_block = True
         if xy:
@@ -3822,6 +3934,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         block.ranks.append(ranks[j])
         block.shapes.append(shapes[j])
         block.dtypes.append(dtypes[j])
+        bkeys.append(arrays[j].key.copy())
     # lane verify-in-core round 2 (sub-lane P): a method that declares no array block but is given arrays reads them BY
     # NAME (an optimizer's load_state_dict of state_dict's named arrays, "named": true): the arrays' keys as the C
     # caller's names (array_keys); every other block is positional, in the method's declared order (array_keys NULL)
@@ -3841,6 +3954,8 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                         in_block = True
             if in_block:
                 block.keys.append(arrays[j].key.copy())
+    if len(block.keys) == 0 and len(method.arrays) > 0 and len(block.ptrs) > 0:
+        _declared_order(method, bkeys, block)
     # (audit runtime-decisions: the regressors given by name, `_run_method`, are taken as X by the C layer itself:
     # capi `_call_named_body` -> core/member_call_forms.mojo `member_call_exog`; lane fix-verify: its output is then
     # sized and kept by the core, as for every call that asks a RESULT)
@@ -4247,8 +4362,10 @@ def _walk_roundtrip(lane_name: String, handle: Int) raises:
 def _documented_not_held(name: String, attr: String) -> Bool:
     """audit verify-parts J (2026-12-09): the attributes a class's model file DOCUMENTS as not held (its load sets
     none of them, as the Python package's load did), exactly, by class, with the load body that declares each:
-      AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_
+      AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_, linkage_matrix_
                                (cluster/archive_member_cluster.mojo, its load)
+      IsolationForest          estimators_features_, estimators_samples_ (xtrees/archive_member_trees.mojo
+                               `archive_load_iforest`, format 2)
       SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows; the same file)
       HDBSCAN                  probabilities_ (the same file)
       RandomForest*, ExtraTrees*, DecisionTree*   feature_importances_, oob_score_, oob_decision_function_,
@@ -4265,8 +4382,13 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     A new not_held declaration in a load body is added here in the same change, or verify refuses it. Once per
     declared name of a round trip."""
     if name == "AgglomerativeClustering":
+        # (lane w695) linkage_matrix_ is built from children_ and distances_, which the file does not hold
         return (attr == "children_" or attr == "distances_" or attr == "n_boruvka_rounds_"
-                or attr == "n_connected_components_")
+                or attr == "n_connected_components_" or attr == "linkage_matrix_")
+    if name == "IsolationForest":
+        # (lane w695) regenerated from the fit's draw at the read, which no model file holds
+        # (xtrees/archive_member_trees.mojo `archive_load_iforest`; core/schema/isolation_forest.json)
+        return attr == "estimators_features_" or attr == "estimators_samples_"
     if name == "SpectralClustering":
         return attr == "embedding_" or attr == "n_features_in_"
     if name == "HDBSCAN":
