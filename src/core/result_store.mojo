@@ -93,6 +93,14 @@ from core.result_array import (
 )
 
 #: lane w683: a device field's free callback (header word 4; core/result_array.mojo RESULT_DEVICE_WORDS): void (*)(owner)
+#: WHY A SECOND WAY BESIDE `ResultDevice` (audit w683a, AGENTS.md "No duplicates": the reason written beside it): a
+#: `ResultDevice` is an IMAGE POOL BUFFER ID a later call of the same family reads (lu_factor's resident pair), attached
+#: after the mint by `result_hold_device` with the image entry that frees it, and it has no address, dtype or shape. A
+#: device FIELD is a public output a caller hands to its framework through mojolearn_result_dlpack: it needs its device
+#: address, element dtype, extents and device id beside the free, it is put in the sink before the RESULT exists (the
+#: session's run has no handle to attach to), and its owner is the allocating library's DeviceBuffer, freed by that
+#: library's function on whichever thread drops the last hold (a DLPack deleter). One field header carries all of it; the
+#: pool-id form keeps its own reader (`result_device`)
 comptime ResultDeviceFree = def(Int) thin abi("C") -> NoneType
 
 
