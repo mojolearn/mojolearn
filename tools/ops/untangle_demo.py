@@ -17,9 +17,12 @@ THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run
   param       one parameter added to one estimator (Ridge, linear.json): the linear unit (its rows), the front (its
               table's SCHEMA_HASH) and evidence (core/core_verify.mojo compiles SCHEMA_HASH: the next hub to cut,
               docs/plans/OPEN_WORK_0.9.2.md "Untangling for compilation"). Before lane w622 the same.
-  estimator   one estimator added (an internal copy of Ridge): the linear unit, the index unit (the list), the front,
-              meta (ensemble/meta_admit_causal.mojo's compile-time SCHEMA_INDEX_* constants) and evidence. Before lane
-              w622: the 19 libraries that compiled the generated index, and the front.
+  estimator   one estimator added (an internal copy of Ridge, written after it in linear.json and appended to
+              core/schema/table_order.txt): the linear unit (its rows), the index unit (the list), the front and
+              evidence (the hash). Before lane w622: the 19 libraries that compiled the generated index, the front, and
+              every unit holding an estimator after it in the table (its rows are named by table index); lane w622
+              left those and meta (SCHEMA_INDEX_* of every estimator); audit w622a made the table order append-only
+              and wrote only the three SCHEMA_INDEX_* a door names.
   family      one family number added (a leaf, core/member_family_<name>.mojo, and the count): no library unit; at most
               the front and evidence through the schema hash. Before: all 28 units (core/member_families.mojo).
   family_unit the same family given to a unit in tools/ops/capi_units.json: the generated family map
@@ -67,7 +70,7 @@ NOTICE_TEXT_LIBRARIES = frozenset(("decomposition", "evidence", "lmcausal", "met
 #: THE CEILINGS: the libraries whose build key a scenario may move (tools/tests/test_untangle_demo.py pins them)
 CEILINGS = {
     "param": frozenset(("front", "linear", "evidence")),
-    "estimator": frozenset(("front", "linear", "index", "meta", "evidence")),
+    "estimator": frozenset(("front", "linear", "index", "evidence")),
     "family": frozenset(("front", "evidence")),
     "family_unit": FAMILY_MAP_LIBRARIES | {"front", "index"},
     "notice": NOTICE_TEXT_LIBRARIES | {"front"},
@@ -75,6 +78,7 @@ CEILINGS = {
 SCENARIOS = tuple(CEILINGS)
 
 SCHEMA_FILE = "src/core/schema/linear.json"
+TABLE_ORDER = "src/core/schema/table_order.txt"  # audit w622a: the table's append-only order
 ESTIMATOR = "Ridge"
 DEMO_PARAM = {"name": "untangle_demo", "type": "ignored", "default": True, "kind_texts": ["", "", "", "", ""],
               "stage": "fit", "value": "bool",
@@ -123,7 +127,9 @@ def edit_param(tree: Path) -> None:
 
 
 def edit_estimator(tree: Path) -> None:
-    """One estimator added: an internal copy of Ridge under another name, appended after it (the LIST moves)."""
+    """One estimator added the way core/schema/table_order.txt says: an internal copy of Ridge under another name,
+    written after it in its family's file (the middle of the table) and its name appended to the order file, so it
+    takes the next table index and no other estimator's index moves (the LIST moves)."""
     def change(doc):
         e = json.loads(json.dumps(_estimator(doc, ESTIMATOR)))
         e["name"] = DEMO_ESTIMATOR
@@ -131,6 +137,9 @@ def edit_estimator(tree: Path) -> None:
         at = doc["estimators"].index(_estimator(doc, ESTIMATOR))
         doc["estimators"].insert(at + 1, e)
     _schema_edit(tree, change)
+    order = tree / TABLE_ORDER
+    text = order.read_text()
+    order.write_text(text + ("" if text.endswith("\n") else "\n") + DEMO_ESTIMATOR + "\n")
 
 
 def edit_family(tree: Path) -> None:
