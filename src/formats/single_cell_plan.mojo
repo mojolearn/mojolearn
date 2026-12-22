@@ -36,7 +36,11 @@ THE PLAN (a JSON object): "api" and "method" (the public name and its method; nu
 estimator's or function's keywords), "inputs" (the positional inputs), "extra" (keywords of the method call),
 "outputs" ([{"slot", "key", "path", "reset", "pack"}]: `slot` the container's slot; `key` null: the slot itself is
 written; `path` (the metadata role) the nested keys, its first part reset when `reset`), "arguments" (the call's
-arguments after the plan's write-backs). A value in keywords, inputs, extra or a "json" pack is a JSON value, an
+arguments after the plan's write-backs), "input_names" / "array_keywords" (the row's words the run needs), and
+"reads" (lane w657a): [[slot, key], ...], every element of the container the run reads, once, in the container's own
+slot words (key '' the slot's own value, X; in the feature columns' slot, the feature names), so a front-end that
+wraps a language object onto a SingleCellData for one step lends exactly those (Python's AnnData, R's
+SingleCellExperiment: adapters.single_cell.run's `contents`). A value in keywords, inputs, extra or a "json" pack is a JSON value, an
 @object marker, or a READ the front-end makes of its container (`slot` always the container's slot name):
   {"@read": "matrix", "slot", "key"}          the slot itself (key null) or slot[key]
   {"@read": "rep", "slot", "key", "columns"}  as matrix, its first `columns` columns when given (a view)
@@ -1048,4 +1052,117 @@ def single_cell_plan_build(mut doc: JsonDoc, function: String, arguments: String
     var array_names = json_member(doc, row, "array_keywords")
     array_names = _value_or_null(doc, array_names)
     json_put(doc, plan, "array_keywords", array_names)
+    # lane w657a: the elements the run reads, so a front-end that wraps a language object for one step lends exactly
+    # those (module note, THE PLAN: "reads")
+    var reads = json_add_array(doc)
+    var seen = List[String]()
+    _collect_reads(doc, cx, keywords, reads, seen)
+    _collect_reads(doc, cx, extra, reads, seen)
+    _collect_reads(doc, cx, inputs, reads, seen)
+    for k in range(json_count(doc, outputs)):  # small-loop(the plan's output slots: a few)
+        var pack = json_member(doc, json_item(doc, outputs, k), "pack")
+        _collect_pack_reads(doc, cx, pack, reads, seen)
+    json_put(doc, plan, "reads", reads)
     return plan
+
+
+# ------------------------------------------------------------------------------------------------ what a run reads
+
+
+def _read_pair(mut doc: JsonDoc, reads: Int, mut seen: List[String], slot: String, key: String):
+    """[slot, key] into `reads`, once (lane w657a): an element the run reads, in the container's own slot words; key
+    '' is the slot's own value (X) or, in the feature columns' slot, the feature names (the frame's index)."""
+    var name = slot + "\x1f" + key
+    for i in range(len(seen)):  # small-loop(the elements one step reads: a few)
+        if seen[i] == name:
+            return
+    seen.append(name^)
+    var pair = json_add_array(doc)
+    var s = json_add_string(doc, slot)
+    json_push(doc, pair, s)
+    var k = json_add_string(doc, key)
+    json_push(doc, pair, k)
+    json_push(doc, reads, pair)
+
+
+def _text_or_empty(doc: JsonDoc, node: Int) -> String:
+    """A key node's text; '' for null (the slot itself)."""
+    if _is_text(doc, node):
+        return json_string(doc, node)
+    return String("")
+
+
+def _collect_reads(mut doc: JsonDoc, cx: Int, node: Int, reads: Int, mut seen: List[String]) raises:
+    """Every element a plan value READS (module note: the @read forms), into `reads`. An @object marker reads the
+    caller's own value (set under uns '@object/<i>'), not the container's. Self-recursive over the value's lists and
+    objects (a few nodes: the plan's keywords, inputs and extra)."""
+    if node < 0:
+        return
+    var kind = json_kind(doc, node)
+    if kind == JSON_ARRAY:
+        for i in range(json_count(doc, node)):  # small-loop(a plan list's items)
+            var item = json_item(doc, node, i)
+            _collect_reads(doc, cx, item, reads, seen)
+        return
+    if kind != JSON_OBJECT or json_member(doc, node, "@object") >= 0:
+        return
+    var read = json_member(doc, node, "@read")
+    if read < 0:
+        for i in range(json_count(doc, node)):  # small-loop(a plan object's members)
+            var kid = doc.kids[node][i]
+            _collect_reads(doc, cx, kid, reads, seen)
+        return
+    # (each slot and key held in a local before `doc` is lent mutably to _read_pair, as `_add_slot` does)
+    var what = json_string(doc, read)
+    if what == "structure":
+        var graph = json_member(doc, node, "graph")
+        if json_member(doc, graph, "@object") < 0:
+            var slot = _word(doc, graph, "slot")
+            var key = _text_or_empty(doc, json_member(doc, graph, "key"))
+            _read_pair(doc, reads, seen, slot, key)
+        return
+    if what == "columns":
+        var slot = _word(doc, node, "slot")
+        var keys = json_member(doc, node, "keys")
+        for i in range(json_count(doc, keys)):  # small-loop(the named cell columns: a few)
+            var key = json_string(doc, json_item(doc, keys, i))
+            _read_pair(doc, reads, seen, slot, key)
+        return
+    if what == "positions":
+        var where = json_member(doc, node, "in")
+        if _is_text(doc, where):
+            var features = _slot(doc, cx, String("feature_columns"))
+            _read_pair(doc, reads, seen, features, String(""))
+        else:
+            var slot = _word(doc, where, "slot")
+            var key = _word(doc, where, "categories")
+            _read_pair(doc, reads, seen, slot, key)
+        var mask = json_member(doc, node, "mask")
+        if mask >= 0 and json_kind(doc, mask) == JSON_OBJECT:
+            var slot = _word(doc, mask, "slot")
+            var key = _word(doc, mask, "key")
+            _read_pair(doc, reads, seen, slot, key)
+        return
+    # matrix, rep, embedding, graph, codes: slot[key]
+    var slot = _word(doc, node, "slot")
+    var key = _text_or_empty(doc, json_member(doc, node, "key"))
+    _read_pair(doc, reads, seen, slot, key)
+
+
+def _collect_pack_reads(mut doc: JsonDoc, cx: Int, pack: Int, reads: Int, mut seen: List[String]) raises:
+    """The elements an output's layout reads (lane w657a): rank_genes_groups' groupby column (its categories) and the
+    feature names, Ripley's cluster column, the autocorrelation frame's feature names. Every other pack reads the
+    call's answer only."""
+    var kind = _word(doc, pack, "kind")
+    var features = _slot(doc, cx, String("feature_columns"))
+    if kind == "rank_genes":
+        var slot = _word(doc, pack, "slot")
+        var key = _text_or_empty(doc, json_member(doc, pack, "groupby"))
+        _read_pair(doc, reads, seen, slot, key)
+        _read_pair(doc, reads, seen, features, String(""))
+    elif kind == "ripley_frames":
+        var slot = _word(doc, pack, "slot")
+        var key = _text_or_empty(doc, json_member(doc, pack, "cluster_key"))
+        _read_pair(doc, reads, seen, slot, key)
+    elif kind == "autocorr_frame":
+        _read_pair(doc, reads, seen, features, String(""))
