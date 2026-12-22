@@ -752,7 +752,7 @@
 # LEFT: SingleCellData.keys: Python's positional keywords (slot) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "645846699660598208"
+.ml_schema_hash <- "53788651858617409"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -8296,6 +8296,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "signal.psd_array_multitaper" = list(arrays = c("x"), outputs = c(psd = "array", spectra = "array", freqs = "array", weights = "array", warnings = "scalar")),
   "signal.multitaper_ftest" = list(arrays = c("x"), outputs = c(f_statistic = "array", amplitude = "array", freqs = "array")),
   "adapters.single_cell.single_cell_plan" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "adapters.single_cell.run" = list(arrays = c(), outputs = c(slots = "data", keys = "data", forms = "data")),
   "adapters.single_cell.name_positions" = list(arrays = c("mask"), outputs = c(positions = "data"), position_outputs = c("positions")),
   "adapters.single_cell.category_codes" = list(arrays = c(), outputs = c(codes = "data")),
   "adapters.single_cell.intersect_names" = list(arrays = c("counts"), outputs = c(keep = "data", starts = "data", subset = "data"), texts = list("keep" = "bool", "subset" = "bool")),
@@ -10226,6 +10227,9 @@ signal$multitaper_ftest <- function(x, sfreq, fmin = 0.0, fmax = Inf, bandwidth 
 
 # The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
 adapters_single_cell$single_cell_plan <- function(`function`, arguments, contents, ..., container) .ml_function_call("adapters.single_cell.single_cell_plan", list(), list(`function` = `function`, arguments = arguments, contents = contents, container = container)[c(!missing(`function`), !missing(arguments), !missing(contents), !missing(container))], list(...))
+
+# Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+adapters_single_cell$run <- function(`function`, arguments, container, ..., container_type = "anndata", modalities = NULL, contents = "") .ml_function_call("adapters.single_cell.run", list(), list(`function` = `function`, arguments = arguments, container = container, container_type = container_type, modalities = modalities, contents = contents)[c(!missing(`function`), !missing(arguments), !missing(container), !missing(container_type), !missing(modalities), !missing(contents))], list(...))
 
 # The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given. Positions count from 1 as R counts (answered: positions); 0 and negative positions are refused.
 adapters_single_cell$name_positions <- function(index, ..., names = NULL, mask = NULL, missing_text = NULL) .ml_function_call("adapters.single_cell.name_positions", list(mask = mask), list(index = index, names = names, missing_text = missing_text)[c(!missing(index), !missing(names), !missing(missing_text))], list(...))

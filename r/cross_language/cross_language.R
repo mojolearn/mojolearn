@@ -239,6 +239,7 @@ end of trees
       set(d, slot = "X", key = "", data = as_float32(matrix(c(1.0, 2.5, -3.0, 4.0, 0.0, 6.25), nrow = 1, ncol = 6, byrow = TRUE)))
       set(d, slot = "obsm", key = "X_pca", data = matrix(c(0.5, -1.5), nrow = 1, ncol = 2, byrow = TRUE))
       set(d, slot = "layers", key = "counts", data = as_float32(matrix(c(1.0, 0.0, 2.0, 0.0, 3.0, 0.0), nrow = 1, ncol = 6, byrow = TRUE)))
+      mojolearn:::adapters_single_cell$run("pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}", d)
       path <- file.path(dir, "xlang_round_trip.h5ad")
       mojolearn:::adapters_h5ad$write_h5ad(filepath = path, adata = d)
       mojolearn:::adapters_h5ad$read_h5ad(path = path)

@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(645846699660598208LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(53788651858617409LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -14693,6 +14693,33 @@ inline std::string single_cell_plan(const single_cell_plan_params &params = sing
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take_text(0);
+}
+
+} // namespace single_cell
+} // namespace adapters
+
+namespace adapters {
+namespace single_cell {
+
+/// The parameters of run (Python's names); a field left unset is not sent: the core's default applies.
+struct run_params {
+    std::optional<Value> function;  ///< str, required: The step, by its namespace and Scanpy / Squidpy name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'.
+    std::optional<Value> arguments;  ///< str, required: The step's arguments by their Scanpy names, as a dict or its JSON text ({} for every default). A value that is not a JSON value (a matrix given as adjacency=) is set in the container under uns['@object/<i>'] and given here as {"@object": i}; the step removes those entries when it ends.
+    std::optional<Value> container;  ///< estimator, required: The SingleCellData the step reads and writes (from read_h5ad, or built with set). Its arrays are read where they are, never copied to be read; the results are added to it.
+    std::optional<Value> container_type;  ///< str, default 'anndata': The naming of the object the container stands for: 'anndata' (an AnnData object), 'mudata' (a MuData object's own slots; give its modalities) or 'sce' (a Bioconductor SingleCellExperiment: the 'logcounts' layer is the matrix, and embeddings are named 'PCA', 'UMAP', ...). It decides the key names and the refusal words, never what is computed.
+    std::optional<Value> modalities;  ///< list of texts (Value::texts) or None, default None: A MuData object's modality names (with container_type='mudata'), for the refusal of a step that reads a modality's matrix.
+    std::optional<Value> contents;  ///< str, default '': '' (the default): the step reads what the container holds. Else the JSON text of what the object the container stands for holds, as single_cell_plan takes it, when the container holds only the elements the step reads (single_cell_plan's 'reads'): a front-end that wraps a language object onto a container for one step lends just those and describes the rest.
+    detail::Pack pack() const { return detail::pack_fields<run_params>(*this, false, {{"function", &run_params::function}, {"arguments", &run_params::arguments}, {"container", &run_params::container}, {"container_type", &run_params::container_type}, {"modalities", &run_params::modalities}, {"contents", &run_params::contents}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+/// Python: run(function, arguments, container, *, container_type='anndata', modalities=None, contents=''). Returns the outputs by name: slots (data), keys (data), forms (data).
+inline Outputs run(const run_params &params = run_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.single_cell.run");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
 }
 
 } // namespace single_cell

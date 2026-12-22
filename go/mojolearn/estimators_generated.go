@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 645846699660598208
+const schemaHash int64 = 53788651858617409
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -64519,7 +64519,7 @@ type SingleCellData struct {
 }
 type SingleCellDataSetArgs struct {
 	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
-	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns). Default: None.
+	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy). Default: None.
 	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
 	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them). Default: True.
 	Release        Opt[int]       `ml:"release"`         // The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none. Default: 0.
@@ -64585,7 +64585,9 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //     'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr:
 //     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a
 //     scalar: 'numeric-scalar'; else 'array') (default None).
-//   - shape: A sparse matrix's (rows, columns) (default None).
+//   - shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows,
+//     columns) of the C-order matrix its values are (data is read as that matrix, without a copy)
+//     (default None).
 //   - ordered: Whether a categorical's categories are ordered (default False).
 //   - copy: True: the container stores its own copy of the arrays (once, at the set). False: it
 //     borrows them without a copy (keep them alive and unchanged while it holds them) (default

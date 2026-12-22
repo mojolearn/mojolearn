@@ -330,7 +330,8 @@ def test_mojo_reads_the_structs_admit_methods(monkeypatch):
             for e in REAL["estimators"]}
     mj._xl_states_mojo(REAL, bare)
     assert sorted(cl.GAPS) == [
-        ("state_h5ad_round_trip", "the Mojo adapter offers no SingleCellData set / get, write_h5ad or read_h5ad"),
+        ("state_h5ad_round_trip", "the Mojo adapter offers no SingleCellData set / get, write_h5ad, read_h5ad or "
+                                  "adapters.single_cell.run"),
         ("state_import_model", "the Mojo adapter offers no import_model or ImportedProgram run")]
     del cl.GAPS[:]
 
@@ -346,7 +347,11 @@ def test_rust_reads_the_structs_it_wrote(monkeypatch):
                                                      ("adata", "impl Into<Value>", "adata")]},
            "adapters.h5ad.read_h5ad": {"ident": "read_h5ad", "module": "adapters.h5ad",
                                        "required": [("path", "&str", "path")]},
-           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]}}
+           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]},
+           # (lane w657: the h5ad case runs one workflow step)
+           "adapters.single_cell.run": {"ident": "run", "module": "adapters.single_cell",
+                                        "required": [("function", "&str", "function"), ("arguments", "&str", "arguments"),
+                                                     ("container", "impl Into<Value>", "container")]}}
     monkeypatch.setitem(rs.FORMS, "functions", fns)
     monkeypatch.setitem(rs.FORMS, "estimators", {})
     monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData", "ImportedProgram": "ImportedProgram"})
@@ -361,7 +366,7 @@ def test_rust_reads_the_structs_it_wrote(monkeypatch):
     # a class the crate did not write as a struct (or whose set it LEFT) is still the gap, named
     monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"get"}, "ImportedProgram": {"run"}})
     rs._xl_states_rs(REAL)
-    assert cl.GAPS == [("state_h5ad_round_trip", "the Rust adapter writes no write_h5ad, read_h5ad or SingleCellData")]
+    assert cl.GAPS == [("state_h5ad_round_trip", "the Rust adapter writes no write_h5ad, read_h5ad, adapters.single_cell.run or SingleCellData")]
     del cl.GAPS[:]
     monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData"})
     monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"set", "get"}})

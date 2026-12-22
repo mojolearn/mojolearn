@@ -15377,6 +15377,59 @@ pub mod adapters {
 
         static F_SINGLE_CELL_PLAN: FunctionCell = FunctionCell::new(c"adapters.single_cell.single_cell_plan");
 
+        /// Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+        ///
+        /// Its outputs: `slots` (data), `keys` (data), `forms` (data). Optional arguments through [`Run`].
+        pub fn run<'a>(function: &str, arguments: &str, container: impl Into<Value>) -> Run<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"function", Value::Text(function.to_owned()));
+            call.value(c"arguments", Value::Text(arguments.to_owned()));
+            call.value(c"container", container.into());
+            Run { call }
+        }
+
+        /// The call of [`run`]: its optional arguments, then [`Run::call`].
+        #[must_use]
+        pub struct Run<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Run<'a> {
+            /// The naming of the object the container stands for: 'anndata' (an AnnData object), 'mudata' (a MuData object's own slots; give its modalities) or 'sce' (a Bioconductor SingleCellExperiment: the 'logcounts' layer is the matrix, and embeddings are named 'PCA', 'UMAP', ...). It decides the key names and the refusal words, never what is computed (default `'anndata'`).
+            pub fn container_type(mut self, container_type: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"container_type", Value::Text(container_type.to_owned()));
+                self
+            }
+
+            /// A MuData object's modality names (with container_type='mudata'), for the refusal of a step that reads a modality's matrix (default `None`).
+            pub fn modalities(mut self, modalities: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"modalities", modalities.into());
+                self
+            }
+
+            /// '' (the default): the step reads what the container holds. Else the JSON text of what the object the container stands for holds, as single_cell_plan takes it, when the container holds only the elements the step reads (single_cell_plan's 'reads'): a front-end that wraps a language object onto a container for one step lends just those and describes the rest (default `''`).
+            pub fn contents(mut self, contents: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"contents", Value::Text(contents.to_owned()));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RUN)
+            }
+        }
+
+        static F_RUN: FunctionCell = FunctionCell::new(c"adapters.single_cell.run");
+
         /// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
         ///
         /// Its outputs: `positions` (data). Optional arguments through [`NamePositions`].

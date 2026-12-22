@@ -16091,7 +16091,8 @@ _DOC_LINES = (
     "            'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a",
     "            nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array').",
     '        shape : tuple or None, default=None',
-    "            A sparse matrix's (rows, columns).",
+    "            A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order",
+    '            matrix its values are (data is read as that matrix, without a copy).',
     '        ordered : bool, default=False',
     "            Whether a categorical's categories are ordered.",
     '            True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without',
@@ -43887,7 +43888,7 @@ class SingleCellData(_Estimator):
 
     def describe(self, container=_D_M_SingleCellData_describe[0], *, modalities=_D_M_SingleCellData_describe[1]):
         return self._admit(_M_SingleCellData_describe, (container, modalities), _D_M_SingleCellData_describe, _S_M_SingleCellData_describe, ())
-_set_docs(SingleCellData, (('set', (15978, 15979, 15980, 15981, 15982, 15983, 15984, 15985, 15986, 15987, 15988, 15989, 15990, 2157, 1, 58, 59, 15991, 15992, 15993, 15994, 15995, 15996, 15997, 15998, 15999, 16000, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16008, 16009, 16010, 6113, 16011, 16012, 16013, 16014, 16015, 16016, 16017, 16018, 16019, 16020, 16021, 3105, 16022, 16023, 16024, 16025, 16026, 16027, 16028, 16029, 1, 64, 65, 2092, 16030), 8), ('get', (16031, 16032, 16033, 16034, 1, 58, 59, 16008, 16035, 16036, 16037, 16038, 16039, 1, 64, 65, 9226, 16040, 16041, 16042, 16043, 16044, 16045, 16046, 16047, 16048, 16049, 16050, 16051, 3012, 16052, 16053, 16054, 16055), 8), ('keys', (16056, 16057, 1, 58, 59, 16008, 16035, 1, 64, 65, 6124, 16058), 8), ('describe', (16059, 16060, 16061, 16062, 1, 58, 59, 16063, 16064, 16065, 16066, 1, 64, 65, 16067, 16068), 8),), _doc)
+_set_docs(SingleCellData, (('set', (15978, 15979, 15980, 15981, 15982, 15983, 15984, 15985, 15986, 15987, 15988, 15989, 15990, 2157, 1, 58, 59, 15991, 15992, 15993, 15994, 15995, 15996, 15997, 15998, 15999, 16000, 16001, 16002, 16003, 16004, 16005, 16006, 16007, 16008, 16009, 16010, 6113, 16011, 16012, 16013, 16014, 16015, 16016, 16017, 16018, 16019, 16020, 16021, 16022, 3105, 16023, 16024, 16025, 16026, 16027, 16028, 16029, 16030, 1, 64, 65, 2092, 16031), 8), ('get', (16032, 16033, 16034, 16035, 1, 58, 59, 16008, 16036, 16037, 16038, 16039, 16040, 1, 64, 65, 9226, 16041, 16042, 16043, 16044, 16045, 16046, 16047, 16048, 16049, 16050, 16051, 16052, 3012, 16053, 16054, 16055, 16056), 8), ('keys', (16057, 16058, 1, 58, 59, 16008, 16036, 1, 64, 65, 6124, 16059), 8), ('describe', (16060, 16061, 16062, 16063, 1, 58, 59, 16064, 16065, 16066, 16067, 1, 64, 65, 16068, 16069), 8),), _doc)
 
 
 #: the offered estimators, in manifest order

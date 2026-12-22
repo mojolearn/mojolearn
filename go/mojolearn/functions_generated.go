@@ -17196,6 +17196,36 @@ func AdaptersSingleCellSingleCellPlanContents(v string) Option { return With("co
 // AdaptersSingleCellSingleCellPlanContainer sets container: The container's word: 'anndata' (an AnnData object), 'mudata' (a MuData object's own joint slots) or 'sce' (a SingleCellExperiment); it selects the container's slot names, key names and refusal words, never the plan's logic. Another word is refused. Required.
 func AdaptersSingleCellSingleCellPlanContainer(v string) Option { return With("container", Str(v)) }
 
+var fnAdaptersSingleCellRun = &function{path: "adapters.single_cell.run"}
+
+// AdaptersSingleCellRun is adapters.single_cell.run: Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+// Its options: AdaptersSingleCellRunFunction, AdaptersSingleCellRunArguments, AdaptersSingleCellRunContainer, AdaptersSingleCellRunContainerType, AdaptersSingleCellRunModalities, AdaptersSingleCellRunContents.
+// It returns the function's outputs by name: slots (data), keys (data), forms (data).
+func AdaptersSingleCellRun(opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellRun.call(nil, opts)
+}
+
+// AdaptersSingleCellRunFunction sets function: The step, by its namespace and Scanpy / Squidpy name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'. Required.
+func AdaptersSingleCellRunFunction(v string) Option { return With("function", Str(v)) }
+
+// AdaptersSingleCellRunArguments sets arguments: The step's arguments by their Scanpy names, as a dict or its JSON text ({} for every default). A value that is not a JSON value (a matrix given as adjacency=) is set in the container under uns['@object/<i>'] and given here as {"@object": i}; the step removes those entries when it ends. Required.
+func AdaptersSingleCellRunArguments(v string) Option { return With("arguments", Str(v)) }
+
+// AdaptersSingleCellRunContainer sets container: The SingleCellData the step reads and writes (from read_h5ad, or built with set). Its arrays are read where they are, never copied to be read; the results are added to it. Required.
+func AdaptersSingleCellRunContainer(v Estimator) Option { return With("container", Nested(v)) }
+
+// AdaptersSingleCellRunContainerType sets container_type: The naming of the object the container stands for: 'anndata' (an AnnData object), 'mudata' (a MuData object's own slots; give its modalities) or 'sce' (a Bioconductor SingleCellExperiment: the 'logcounts' layer is the matrix, and embeddings are named 'PCA', 'UMAP', ...). It decides the key names and the refusal words, never what is computed. Default: 'anndata'.
+func AdaptersSingleCellRunContainerType(v string) Option { return With("container_type", Str(v)) }
+
+// AdaptersSingleCellRunModalities sets modalities: A MuData object's modality names (with container_type='mudata'), for the refusal of a step that reads a modality's matrix. Default: None.
+func AdaptersSingleCellRunModalities(v ...string) Option { return With("modalities", Texts(v...)) }
+
+// AdaptersSingleCellRunModalitiesNone sets modalities to None.
+func AdaptersSingleCellRunModalitiesNone() Option { return With("modalities", None()) }
+
+// AdaptersSingleCellRunContents sets contents: "" (the default): the step reads what the container holds. Else the JSON text of what the object the container stands for holds, as single_cell_plan takes it, when the container holds only the elements the step reads (single_cell_plan's 'reads'): a front-end that wraps a language object onto a container for one step lends just those and describes the rest. Default: "".
+func AdaptersSingleCellRunContents(v string) Option { return With("contents", Str(v)) }
+
 var fnAdaptersSingleCellNamePositions = &function{path: "adapters.single_cell.name_positions"}
 
 // AdaptersSingleCellNamePositions is adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.

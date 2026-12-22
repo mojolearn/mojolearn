@@ -461,6 +461,7 @@ int main() {
                 data.set(mojolearn::Input(e0, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("X"))}, {"key", Value(std::string(""))}});
                 data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("obsm"))}, {"key", Value(std::string("X_pca"))}});
                 data.set(mojolearn::Input(e2, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("layers"))}, {"key", Value(std::string("counts"))}});
+                mojolearn::adapters::single_cell::run(mojolearn::adapters::single_cell::run_params(), mojolearn::Keywords{{"function", Value(std::string("pp.normalize_total"))}, {"arguments", Value(std::string("{\"target_sum\": 12.0, \"layer\": \"counts\"}"))}, {"container", Value(data)}});
                 mojolearn::adapters::h5ad::write_h5ad(mojolearn::adapters::h5ad::write_h5ad_params(), mojolearn::Keywords{{"filepath", Value(path)}, {"adata", Value(data)}});
                 auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params(), mojolearn::Keywords{{"path", Value(path)}});
                 std::remove(path.c_str());
