@@ -49,7 +49,7 @@ QUERIES (admit methods, grammar C59: op PREDICT, `call.flags` = MEMBER_FAMILY_QU
 a RESULT field appended to `call.result_sink`, or written into the caller's dst where the method declares it):
   trainer  (lane w540-p4: the queries of LanguageModelTrainer(devices=) that only the devices serve; 40 train_step,
            42 state_dict(rank), 43 export_raw(rank), 45 export_gradients(rank) and 54 checkpoint are gone with the
-           class: the base trainer's train_step / state_dict / export_gradients / export_checkpoint serve them, and
+           class: the base trainer's train_step / state_dict / export_gradients / save serve them, and
            train_step_from (41) gathers its shards here, `cross_trainer_gather`, then steps as train_step)
            44 set_lr(lr)                         lr
            46 shard_gradient(ids)                loss, gradient
@@ -757,8 +757,8 @@ def cross_trainer_gather(address: Int, call: _CallPtr) raises -> Int:
 
 # (lane w540-p4: `cross_trainer_checkpoint_text` and `cross_trainer_from_checkpoint`, the old class's checkpoint()
 # envelope {schema 'mojolearn.parallel-byte-lm.v1', logical_shards, reduction, state} and its restore, are gone with
-# it: LanguageModelTrainer(devices=)'s export_checkpoint writes the base trainer's JSON checkpoint of the one model and
-# LanguageModelTrainer.from_checkpoint(path, devices=..., logical_shards=...) restores it onto the devices)
+# it: LanguageModelTrainer(devices=)'s save (lane w685: was export_checkpoint) writes the base trainer's JSON checkpoint
+# of the one model and LanguageModelTrainer.load(path, devices=..., logical_shards=...) restores it onto the devices)
 
 
 def cross_trainer_query(address: Int, call: _CallPtr, query: Int) raises:

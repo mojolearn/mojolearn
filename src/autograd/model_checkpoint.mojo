@@ -626,7 +626,7 @@ def model_checkpoint_info(file: String) raises -> SeqCheckpointInfo:
 
 
 def model_checkpoint_read_bytes(var raw: List[UInt8], name: String) raises -> Checkpoint:
-    """A Sequential checkpoint from bytes in memory (the C library's mojolearn_model_load and Sequential.from_checkpoint
+    """A Sequential checkpoint from bytes in memory (the C library's mojolearn_model_load and Sequential.load
     read through it; lane NN2a2, 2026-12-07), its layout checked against the description it carries: `_read_sequential`
     over memory, every refusal in its order, `name` in the refusals' place of the path."""
     var ck = read_checkpoint_bytes(raw^, name)

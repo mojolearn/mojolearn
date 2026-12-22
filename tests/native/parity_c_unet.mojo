@@ -28,7 +28,7 @@ from native.parity_c_common import (
     Block, seq_new, add_ok, add0, compile_ok, configure_refusal, layers_of, names_are, state_dict, load_state,
     params_of, predict, fit_y, pc_fit, pc_fit_refusal, pc_call, pc_call_refusal, kw_int, kw_float, kw_text,
     kw_bool, put_ints, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, scratch_path, drop_file,
-    save_checkpoint, export_model, from_checkpoint, load_model, grid, field_values, predict_field,
+    save_model, load_model, grid, field_values, predict_field,
 )
 from native.parity_b_common import ResultArray
 
@@ -303,8 +303,8 @@ def check_unet_fits() raises:
         var block = Block()
         pc_fit(u3, x3, 4, 16, 1, y3, 48, List[Int32](), kw, block)
         var want = predict(u3, x3, 4, 16, 1)
-        save_checkpoint(u3, ckpt)
-        var back = from_checkpoint(ckpt)
+        save_model(u3, ckpt)
+        var back = load_model(ckpt)
         try:
             names_are(layers_of(back), layers_of(u3).names, "the UNet checkpoint's layers")
             require(same64(predict(back, x3, 4, 16, 1), want), "the UNet checkpoint predicts other bits")
@@ -317,7 +317,7 @@ def check_unet_fits() raises:
             require(same64(params_of(back), params_of(u3)), "the resumed UNet checkpoint trains other bits")
         finally:
             pb_free(back)
-        export_model(u3, mlx)
+        save_model(u3, mlx, False)
         var loaded = load_model(mlx)
         try:
             require(same64(predict(loaded, x3, 4, 16, 1), predict(u3, x3, 4, 16, 1)), "the UNet export predicts others")

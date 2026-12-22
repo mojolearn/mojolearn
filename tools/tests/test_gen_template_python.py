@@ -465,16 +465,27 @@ def test_admit_output_of_an_unknown_kind_is_left():
 
 def test_named_constructor_is_a_classmethod_of_its_class():
     trainer = estimator("LanguageModelTrainer", role="spec", methods=[])
-    ctor = estimator("LanguageModelTrainer.from_checkpoint", role="spec", constructs="LanguageModelTrainer",
-                     constructor="from_checkpoint", methods=[],
+    # (lane w685: LanguageModelTrainer.load, the one loader name; was from_checkpoint)
+    ctor = estimator("LanguageModelTrainer.load", role="spec", constructs="LanguageModelTrainer",
+                     constructor="load", methods=[],
                      params=[param("path", None, value="str", required=True, path="read")])
     text = estimators_text(manifest(trainer, ctor))
-    assert "    @classmethod\n    def from_checkpoint(cls, path):" in text
-    assert ("return cls._construct_named(b'LanguageModelTrainer.from_checkpoint', (path,), "
-            "_C_LanguageModelTrainer_from_checkpointD, "
-            "_C_LanguageModelTrainer_from_checkpointS)") in text
-    assert "_C_LanguageModelTrainer_from_checkpointS = ((b'path', '', 'path'),)" in text
-    assert "'LanguageModelTrainer.from_checkpoint'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
+    assert "    @classmethod\n    def load(cls, path):" in text
+    assert ("return cls._construct_named(b'LanguageModelTrainer.load', (path,), "
+            "_C_LanguageModelTrainer_loadD, "
+            "_C_LanguageModelTrainer_loadS)") in text
+    assert "_C_LanguageModelTrainer_loadS = ((b'path', '', 'path'),)" in text
+    assert "'LanguageModelTrainer.load'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
+
+
+def test_a_model_file_class_offers_its_own_save():
+    # lane w685: Sequential.save(path, *, optimizer=True) on a class WITH a model file is offered (it writes the same
+    # model file mojolearn_model_save gives, with its sidecar and keywords), shadowing the runtime's save(path)
+    save = method("save", op="PREDICT", inputs=(), form="result", call="admit",
+                  params=[param("path", None, value="str", required=True, path="write")],
+                  outputs=[{"name": "result", "kind": "none"}])
+    est, left = offered(manifest(estimator("S", role="spec", methods=[save], model_file=True)))
+    assert [m["name"] for m in est["S"]["offered_methods"]] == ["save"], left
 
 
 def test_python_flags_call_the_flag_method_in_pythons_order():

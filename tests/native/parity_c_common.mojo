@@ -13,7 +13,7 @@ directory.
   query word the C entry takes as flags = query + 1), the keywords by NAME:
       Sequential(input_shape=(3, 4)).linear(4).leaky_relu(0.2)
   is here
-      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("units", 4)); add_ok(m, "leaky_relu",
+      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("out_features",4)); add_ok(m, "leaky_relu",
       kw_float("negative_slope", 0.2))
   and `add_refusal` answers the method's refusal words ("" when it was added). `Sequential.layers` is the core's one
   RESULT: field "<i>.0" the layer's name; a code below 9 "<i>.1" arg0, "<i>.2" arg1, "<i>.3" its float; every other
@@ -471,7 +471,7 @@ def pc_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, co
 
 
 def call0(handle: Int, method: String, kw: Kw) raises -> List[ResultArray]:
-    """An X-less, array-less method (a layer method, compile, state_dict, save_checkpoint, ...)."""
+    """An X-less, array-less method (a layer method, configure, state_dict, save, ...)."""
     var none = List[Float32]()
     var block = Block()
     return pc_call(handle, method, none, 0, 0, 0, kw, block)
@@ -826,8 +826,19 @@ def configure_sched_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: S
         return String(error)
     var sched_handle = 0
     if schedule.byte_length() > 0:
+        # lane w690: lane w662 makes every schedule over its optimizer (torch's StepLR(optimizer, step_size, ...)), the
+        # same optimizer configure is given (a schedule over another is refused); the schedule's rate is the
+        # optimizer's lr (no base_lr / peak_lr: CyclicLR's base_lr / max_lr and OneCycleLR's max_lr stay). A check that
+        # hands configure another object as its scheduler (an optimizer class: "scheduler takes a learning-rate
+        # schedule ...") makes it without the keyword, so configure's own refusal is what it judges.
+        var skw = Kw()
+        if schedule.endswith("LR") or schedule == "ReduceLROnPlateau":
+            put_handle(skw, "optimizer", opt_handle)
+        for i in range(len(sched_kw.keys)):  # small-loop(a few keywords)
+            skw.keys.append(sched_kw.keys[i])
+            skw.values.append(sched_kw.values[i].copy())
         try:
-            sched_handle = pb_new(schedule, sched_kw)
+            sched_handle = pb_new(schedule, skw)
         except error:
             pb_free(opt_handle)
             pb_free(loss_handle)
@@ -1050,23 +1061,18 @@ def drop_file(path: String):
         pass
 
 
-def save_checkpoint(handle: Int, path: String) raises:
-    _ = call0(handle, String("save_checkpoint"), kw_text("path", path))
-
-
-def export_model(handle: Int, path: String) raises:
-    _ = call0(handle, String("export"), kw_text("path", path))
-
-
-def from_checkpoint(path: String) raises -> Int:
-    """Sequential.from_checkpoint(path) (a named constructor of the schema)."""
+def save_model(handle: Int, path: String, optimizer: Bool = True) raises:
+    """Sequential.save(path, optimizer=...) (lane w685: the one writer; save_checkpoint was optimizer=True, export was
+    optimizer=False). The keyword is sent only when False, as a caller who keeps the default writes it."""
     var kw = kw_text("path", path)
-    kw.put_text("numeric_mode", "identical")
-    return pb_new(String("Sequential.from_checkpoint"), kw)
+    if not optimizer:
+        kw.put_bool("optimizer", False)
+    _ = call0(handle, String("save"), kw)
 
 
 def load_model(path: String) raises -> Int:
-    """Sequential.load(path)."""
+    """Sequential.load(path) (a named constructor of the schema; lane w685: from_checkpoint, its second name,
+    removed)."""
     var kw = kw_text("path", path)
     kw.put_text("numeric_mode", "identical")
     return pb_new(String("Sequential.load"), kw)

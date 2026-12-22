@@ -45,10 +45,12 @@ static int64_t n2b2_call(int64_t family, int64_t state, int64_t query, int64_t n
                                        &value, result);
 }
 
-static int64_t n2b2_t(int64_t result) {
-    int64_t t[1] = {-1};
-    int64_t n = n2b_field(result, "t", t, 8, MOJOLEARN_DTYPE_I64);
-    return n == 1 ? t[0] : -1;
+/* state_dict()['state'][0]['step'] (lane w690: the optimizers' state_dict is PyTorch's layout since lanes w655 /
+   w667, the RESULT keys "state.<i>.<buffer>", "step" a float; was the flat "t" counter); -1 when absent */
+static double n2b2_step(int64_t result) {
+    double t[1] = {-1.0};
+    int64_t n = n2b_field(result, "state.0.step", t, 8, MOJOLEARN_DTYPE_F64);
+    return n == 1 ? t[0] : -1.0;
 }
 
 static void n2b2_sgd(void) {
@@ -71,7 +73,9 @@ static void n2b2_sgd(void) {
     CHECK(p[0] == 0.75f && p[1] == 2.5f && p[2] == -1.125f && p[3] == -0.5f,
           "SGD(lr=0.5).step: p = [%g, %g, %g, %g] (expected [0.75, 2.5, -1.125, -0.5], in place)", p[0], p[1], p[2], p[3]);
     OK(n2b2_call(family, state, N2B2_STATE_DICT, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, &result));
-    CHECK(n2b2_t(result) == 1, "SGD.state_dict: t is not 1 after one step");
+    /* (lane w690: torch's SGD keeps no state without momentum (torch/optim/sgd.py; training/optim_member.mojo
+       `state_dict`): no entry for tensor 0, where the flat form's t counted the step) */
+    CHECK(n2b2_step(result) < 0.0, "SGD(momentum=0).state_dict has a state entry for tensor 0");
     if (result) mojolearn_result_free(result);
     /* a step with two gradients for one parameter: the door's count refusal */
     float g2[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -148,7 +152,7 @@ static void n2b2_rmsprop(void) {
         if ((g[i] > 0.0f && p[i] < before[i]) || (g[i] < 0.0f && p[i] > before[i])) against++;
     CHECK(against == 4, "RMSprop.step: %lld of 4 parameters moved against their gradient", (long long)against);
     OK(n2b2_call(family, state, N2B2_STATE_DICT, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, &result));
-    CHECK(n2b2_t(result) == 1, "RMSprop.state_dict: t is not 1 after one step");
+    CHECK(n2b2_step(result) == 1.0, "RMSprop.state_dict: state[0]['step'] is not 1 after one step");
     if (result) mojolearn_result_free(result);
     OK(mojolearn_member_free(family, state));
 }

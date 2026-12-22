@@ -10,7 +10,7 @@
 # Renaming one listed here: rename its line. Removing one listed here: remove its line. Removing one of the base
 # (the indexes after it move once): set the base to the count the generator names. The generator refuses a name
 # listed twice, a name no schema has, and a base that is not the count of the estimators no line names.
-base 464
+base 463
 SingleCellData
 RAdam
 Adadelta

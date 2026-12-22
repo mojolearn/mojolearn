@@ -2511,7 +2511,7 @@ comptime FS_PL_BEST = 13   # the best monitored loss (float64 bits)
 comptime FS_PL_BAD = 14    # epochs without improvement
 comptime FS_PL_COOL = 15   # cooldown epochs left
 # lane stream-fits (2026-11-25): a streamed fit's batch source part (autograd/batch_source.mojo source_part_store:
-# the consumed position and the source's binding words, SOURCE_PART_WORDS words), so save_checkpoint and a resume
+# the consumed position and the source's binding words, SOURCE_PART_WORDS words), so Sequential.save and a resume
 # in a fresh process continue on the same next batch; all 0 after a fit on arrays
 comptime FS_SOURCE = 16
 # lane mixed-precision (2026-12-07): the GradScaler's state of a fit compiled with grad_scaler=True (autograd/amp.mojo

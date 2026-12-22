@@ -446,7 +446,7 @@ def pc_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, co
 
 
 def call0(handle: Int, method: String, kw: Kw) raises -> List[ResultArray]:
-    """An X-less, array-less method (a layer method, compile, state_dict, save_checkpoint, ...)."""
+    """An X-less, array-less method (a layer method, configure, state_dict, save, ...)."""
     var none = List[Float32]()
     var block = Block()
     return pc_call(handle, method, none, 0, 0, 0, kw, block)
@@ -711,17 +711,9 @@ def add0(handle: Int, method: String) raises:
     add_ok(handle, method, Kw())
 
 
-def compile_refusal(handle: Int, kw: Kw) raises -> String:
-    return call0_refusal(handle, String("configure"), kw)  # lane w640 (S6): compile renamed configure
-
-
-def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:
-    var kw = Kw()
-    kw.put_text("loss", loss)
-    kw.put_text("optimizer", optimizer)
-    kw.put_float("lr", lr)
-    var said = compile_refusal(handle, kw)
-    require(said.byte_length() == 0, "compile(" + loss + ", " + optimizer + ") refused: " + said)
+# (audit w685a: compile_refusal / compile_ok deleted here: no module importing this copy calls them (w28_compose,
+# parity_c_common2), and compile_ok still sent configure the string form lane w650 removed; the live object form is
+# tests/native/parity_c_common.mojo `compile_ok`)
 
 
 struct Layers(Movable):
@@ -903,23 +895,18 @@ def drop_file(path: String):
         pass
 
 
-def save_checkpoint(handle: Int, path: String) raises:
-    _ = call0(handle, String("save_checkpoint"), kw_text("path", path))
-
-
-def export_model(handle: Int, path: String) raises:
-    _ = call0(handle, String("export"), kw_text("path", path))
-
-
-def from_checkpoint(path: String) raises -> Int:
-    """Sequential.from_checkpoint(path) (a named constructor of the schema)."""
+def save_model(handle: Int, path: String, optimizer: Bool = True) raises:
+    """Sequential.save(path, optimizer=...) (lane w685: the one writer; save_checkpoint was optimizer=True, export was
+    optimizer=False). The keyword is sent only when False, as a caller who keeps the default writes it."""
     var kw = kw_text("path", path)
-    kw.put_text("numeric_mode", "identical")
-    return pb_new(String("Sequential.from_checkpoint"), kw)
+    if not optimizer:
+        kw.put_bool("optimizer", False)
+    _ = call0(handle, String("save"), kw)
 
 
 def load_model(path: String) raises -> Int:
-    """Sequential.load(path)."""
+    """Sequential.load(path) (a named constructor of the schema; lane w685: from_checkpoint, its second name,
+    removed)."""
     var kw = kw_text("path", path)
     kw.put_text("numeric_mode", "identical")
     return pb_new(String("Sequential.load"), kw)

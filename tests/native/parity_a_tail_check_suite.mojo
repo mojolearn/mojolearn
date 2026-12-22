@@ -251,11 +251,11 @@ def _iforest() raises:
     var unfitted = String("")
     try:
         var g = IsolationForest(n_estimators=10)
-        _ = g.save()
+        _ = g.save_bytes()
     except e:
         unfitted = String(e)
     expect_words(unfitted, "not fitted", "save of an unfitted IsolationForest")
-    var loaded = IsolationForest.load(f.save())
+    var loaded = IsolationForest.load(f.save_bytes())
     var other = line_x()
     loaded.fit(other, 8, 2)
     var fresh = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
@@ -319,7 +319,7 @@ def _ova() raises:
         good[i] = Float32(i % 3)
     var m = GradientBoosting(String("MultiClassOneVsAll"), Optional[Int](5), Optional[Int](2))
     m.fit(line_x(), good, 8, 2)
-    var back = GradientBoosting.load(m.save())
+    var back = GradientBoosting.load(m.save_bytes())
     require(back.member.get_param("loss").text == "MultiClassOneVsAll", "load lost the loss")
     require(same_f32(back.predict(line_x(), 8, 2), m.predict(line_x(), 8, 2)), "a loaded OVA model predicts other bits")
 

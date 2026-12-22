@@ -55,7 +55,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, same_bytes, same_f32, NdArg, nd_f32, nd_i64, nd_absent,
     admit_core, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, pseudo, adopt_output,
-    linked_device_word,
+    linked_device_word, configure_objects,
 )
 from mojo_api.functions import FunctionArray
 from native.parity_a_files import scratch_dir, drop_dir, write_bytes, write_text, read_bytes, npy_f32, npy_i64
@@ -443,17 +443,17 @@ def _layer(mut m: Member, query: Int, keys: List[String], values: List[SchemaVal
                      MemberMatrix(), MemberMatrix())
 
 
-def _compile(mut m: Member, keys: List[String], values: List[SchemaValue]) raises:
-    _layer(m, 108, keys, values)
+# (audit w685a: configure with the objects is native/parity_a_public.mojo `configure_objects`, shared by the suites)
 
 
-def _from_checkpoint(path: String) raises -> Sequential:
-    return Sequential.from_checkpoint(one_key(String("path")), one_value(named_text(path)))
+def _load_file(path: String) raises -> Sequential:
+    # (lane w685: Sequential.load, the one loader; from_checkpoint, its second name, removed)
+    return Sequential.load(one_key(String("path")), one_value(named_text(path)))
 
 
 def _checkpoint_refusal(path: String) -> String:
     try:
-        var m = _from_checkpoint(path)
+        var m = _load_file(path)
         _ = m.member.family()
     except problem:
         return String(problem)
@@ -467,22 +467,14 @@ def _sequential_checkpoints() raises:
         var x = data[0].copy()
         var y = data[1].copy()
         var m = made(String("Sequential"), List[String](), List[SchemaValue]())
-        _layer(m, 0, one_key(String("units")), one_value(named_int(8)))
+        _layer(m, 0, one_key(String("out_features")), one_value(named_int(8)))
         _layer(m, 3, List[String](), List[SchemaValue]())
-        _layer(m, 0, one_key(String("units")), one_value(named_int(1)))
-        var ck: List[String] = ["loss", "optimizer", "lr", "schedule", "step_size", "gamma"]
-        var cv = List[SchemaValue]()
-        cv.append(named_text("mse"))
-        cv.append(named_text("adam"))
-        cv.append(named_float(0.02))
-        cv.append(named_text("step"))
-        cv.append(named_int(1))
-        cv.append(named_float(0.7))
-        _compile(m, ck, cv)
+        _layer(m, 0, one_key(String("out_features")), one_value(named_int(1)))
+        configure_objects(m, String("MSELoss"), String("Adam"), 0.02, True)  # (was mse, adam, 0.02, step 1, 0.7)
         var seq = Sequential(wrapped=m^)
         seq.fit(x, y, 120, 5, epochs=Optional[Int](1), seed=Optional[Int](0), batch_size=Optional[Int](32))
         var good = directory + "/good.ckpt"
-        _ = seq.save_checkpoint(path=Optional[String](good))
+        _ = seq.save(path=Optional[String](good))  # (lane w685: was save_checkpoint; optimizer=True, its default)
         var raw = read_bytes(good)
         var flipped = raw.copy()
         flipped[len(flipped) // 2] ^= 0x01
@@ -492,13 +484,8 @@ def _sequential_checkpoints() raises:
         short.resize(len(raw) - 5, UInt8(0))
         write_bytes(directory + "/short.ckpt", short)
         _refused_with(_checkpoint_refusal(directory + "/short.ckpt"), "CKPT_REFUSE", "a truncated checkpoint")
-        var other = _from_checkpoint(good)
-        var ok: List[String] = ["loss", "optimizer", "lr"]
-        var ov = List[SchemaValue]()
-        ov.append(named_text("mse"))
-        ov.append(named_text("sgd"))
-        ov.append(named_float(0.01))
-        _compile(other.member, ok, ov)
+        var other = _load_file(good)
+        configure_objects(other.member, String("MSELoss"), String("SGD"), 0.01, False)  # (was mse, sgd, 0.01)
         var problem = String("")
         try:
             other.fit(x, y, 120, 5, epochs=Optional[Int](1), resume=Optional[Bool](True))

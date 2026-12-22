@@ -290,7 +290,8 @@ def _verify(a: _IntP, q: _IntP) raises -> String:
                 pass
             raise problem^
     else:
-        # Sequential (checkpoint or export): the expected report's probe words (Python's `verify` and `_graph_words`)
+        # Sequential (saved with or without its optimizer state): the expected report's probe words (Python's
+        # `verify` and `_graph_words`)
         var rows = -1
         var id_range = -1
         if json_count(doc, exp_in) > 0:

@@ -51,7 +51,7 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        classes"; float classes are refused "classes must match"; the state is unchanged
    18  oR402 test_parity_cholesky_surface `test_cholesky_solve_outputs`: solve of a (24, 3) right-hand side is 72
        values, of one column 24 values, and (identical mode) that column's bits are the batch's column 0
-   19  oR415 test_parity_lrsched `test_an_edit_the_admission_refuses_raises_at_the_call`: peak_lr = 'not a number'
+   19  oR415 test_parity_lrsched `test_an_edit_the_admission_refuses_raises_at_the_call`: warmup_steps = 'not a number' (lane w690: peak_lr left with lane w662)
        never answers (refused at the edit or at the next lr_at); a valid edit then answers as a fresh schedule
    20  oR425 test_parity_manifold `test_ignored_target_is_still_checked`: ClassicalMDS, Isomap, LocallyLinearEmbedding,
        MDS and TSNE refuse an ignored y of 5 rows for 6 ("inconsistent numbers of samples"), an infinite y ("NaN or
@@ -291,7 +291,7 @@ def _radius_one(metric: String, p: Float64) raises:
     # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10; its radius rides in the knn-1 file)
     var model = NearestNeighbors(radius=1.5, metric=metric, p=p)
     model.fit(x, 5, 2)
-    var back = NearestNeighbors.load(model.save())
+    var back = NearestNeighbors.load(model.save_bytes())
     var want = model.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     var got = back.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     require(same_byte_lists(fields_bytes(got), fields_bytes(want)), metric + ": the loaded model's rows differ")
@@ -321,9 +321,9 @@ def _iforest_saved() raises:
     var before = model.score_samples(q, 10, 3)
     for i in range(len(x)):  # small-loop(fixture rows): the caller's rows are overwritten after the fit
         x[i] = 0.0
-    var loaded = IsolationForest.load(model.save())
+    var loaded = IsolationForest.load(model.save_bytes())
     require(same_f64(loaded.score_samples(q, 10, 3), before), "a loaded IsolationForest scores other bits")
-    var again = IsolationForest.load(loaded.save())
+    var again = IsolationForest.load(loaded.save_bytes())
     require(same_f64(again.score_samples(q, 10, 3), before), "a re-saved IsolationForest scores other bits")
 
 
@@ -349,17 +349,17 @@ def _ivf_load_refusal(bytes: List[UInt8]) -> String:
 
 def _ivf_load_refusals() raises:
     var m = _ivf(String("sqeuclidean"))
-    var members = saved_members(m.save())
+    var members = saved_members(m.save_bytes())
     var at = saved_index(members, String("list_indices"))
     var words = i32_words(members[at].payload)
     # int64 list_indices: the loader refuses the cast
-    var cast = saved_members(m.save())
+    var cast = saved_members(m.save_bytes())
     cast[at].dtype = String("<i8")
     cast[at].width = 8
     cast[at].payload = i64_payload_of_i32(words)
     _refused(_ivf_load_refusal(saved_bytes(cast)), "refusing to cast", "an IVF file with int64 list_indices")
     # one row short
-    var short = saved_members(m.save())
+    var short = saved_members(m.save_bytes())
     var n = len(words)
     short[at].shape = [n - 1]
     short[at].payload.resize(4 * (n - 1), UInt8(0))
@@ -953,24 +953,28 @@ def _cholesky_solve() raises:
 
 
 def _lr_edit() raises:
-    var keys = _keys(String("peak_lr"), String("warmup_steps"))
     # lane w655 (task O): the warmup schedule is ConstantWithWarmupLR (ConstantLR is torch's factor schedule)
+    # lane w690: ConstantWithWarmupLR(optimizer, warmup_steps) (lane w662): no peak_lr, the peak is the optimizer's
+    # lr 1e-3; the edit the admission refuses is warmup_steps = 'not a number' (the schedule's one other setting)
+    var opt = made(String("Adam"), one_key("lr"), one_value(named_float(1e-3)))
+    var keys = _keys(String("optimizer"), String("warmup_steps"))
     var fresh = ConstantWithWarmupLR(wrapped=made(String("ConstantWithWarmupLR"), keys,
-                                                  _vals(named_float(1e-3), named_int(10))))
+                                                  _vals(opt.estimator_value(), named_int(10))))
     var want = fields_bytes(fresh.lr_at(t=Optional[Int](1)))
     var edited = ConstantWithWarmupLR(wrapped=made(String("ConstantWithWarmupLR"), keys,
-                                                   _vals(named_float(1e-3), named_int(10))))
+                                                   _vals(opt.estimator_value(), named_int(10))))
     var problem = String("")
     try:
-        edited.member.set_params(one_key("peak_lr"), one_value(named_text("not a number")))
+        edited.member.set_params(one_key("warmup_steps"), one_value(named_text("not a number")))
         var r = edited.lr_at(t=Optional[Int](1))
         _ = r.result
     except error:
         problem = String(error)
-    require(problem.byte_length() > 0, "peak_lr = 'not a number' answered lr_at(1)")
-    edited.member.set_params(one_key("peak_lr"), one_value(named_float(1e-3)))
+    require(problem.byte_length() > 0, "warmup_steps = 'not a number' answered lr_at(1)")
+    edited.member.set_params(one_key("warmup_steps"), one_value(named_int(10)))
     require(same_byte_lists(fields_bytes(edited.lr_at(t=Optional[Int](1))), want),
             "after a valid edit lr_at(1) is not a fresh schedule's")
+    _ = opt.handle  # (held by both schedules; named after their last use)
 
 
 # ---- 20 manifold: the ignored y is checked
@@ -1684,7 +1688,7 @@ def _host_model_object() raises:
                                 contamination=Optional[Value](Value.number(0.1)), random_state=Optional[Int](13))
     model.fit(x, 200, 3)
     var want = predict64(model.member, q, 10, 3)
-    var loaded = Member.load(model.save())
+    var loaded = Member.load(model.save_bytes())
     require(same_f64(predict64(loaded, q, 10, 3), want), "load_model's model does not predict as the fitted one")
 
 

@@ -50,36 +50,39 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    the list is expected in every language.
    S6 MODEL STATE, 2026-12-23: written by lane w677, audited and fixed by w677a on lane/w677-nn-state-dict-init
    (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
-   version 6 storing each record's module index and count). TWO S6 TASKS STILL TO START (they did not fit the audit
-   lane's session after its fixes; each is one lane, mechanical, and moves every language's generated surface with
-   the schema; four tombstone parts for each removed name; nothing waits on a machine):
-   a. ONE `save` / `load` PAIR (AGENTS.md "No duplicates"; PyTorch has no such pair: the pair is ours, one name each).
-      `Sequential.save(path, *, optimizer=True)` replaces `save_checkpoint(path)` (optimizer=True: the whole training
-      state) and `export(path)` (optimizer=False: the inference file with its `.verify.json`); `Sequential.load(path)`
-      replaces `Sequential.from_checkpoint(path, numeric_mode, device)` (one constructor; `load` already exists as the
-      archive load, so the two are ONE row). The one body is `_checkpoint(slot, export)` /
-      `_load_checkpoint_into` (sequence/sequential_member.mojo); the queries `_Q_SAVE_CHECKPOINT` (119) / `_Q_EXPORT`
-      (120) become one query with the `optimizer` value (the schema's constructor rows "Sequential.load" and
-      "Sequential.from_checkpoint" both exist: from_checkpoint's row goes). Call sites to move (rg `\bsave_checkpoint\b|\bfrom_checkpoint\b|\.export\(|"export"`,
-      counted at 55672e0aab, generated files excluded): src/core/schema/verify_lanes.d/cover2.json 26,
-      src/sequence/sequential_member.mojo 19, src/core/schema/nn_sequential.json 13 (rows 822, 826 and the
-      constructor at 875-890), tools/ops/prepare_verify_models.py 12, tests/native/parity_c_training.mojo 11,
-      parity_c_blocks.mojo 9, parity_c_layers.mojo 7, parity_c_common.mojo 7, tools/ops/gen_core_header.py 6,
-      docs-site/user_guide/autograd.md 6, parity_c_stream.mojo 5, parity_c_layers3d.mojo 5,
-      tests/api/test_digest_answers.py 5, src/core/schema/lm_byte.json 5 (LanguageModel's own save_checkpoint: the
-      same merge there, its own body), parity_c_optim.mojo 4, parity_c_nnblock.mojo 4, parity_a_lm_check_suite.mojo 4,
-      src/capi/tests/member_cases_conv_c.json 4, parity_c_unet.mojo 3, tools/ops/gen_member_schema.py 2,
-      parity_a_program_check_suite.mojo 2, tests/custom_models/export_pretrained.py 2, verify_lanes.d/G9.json 2,
-      G13.json 2, member_cases_conv_b.json 2, docs-site custom_models.md 2, cross_vendor_training.md 2, verify.md,
-      several_gpus.md, saving_models.md, language_models.md, framework_adapters.md 1 each. The `.verify.json` beside an
-      export is kept (verify-model reads it). Decide-test: the verify tests that save and load (cover2.json's) pass
-      under the new names, and rg of the three old names finds only tombstones.
-   b. `upsample3d` INTO `upsample` (PyTorch has one `nn.Upsample`): the builder decides the rank at build from what
-      the call declares, never at fit: a `scale_factor` tuple's length (torch's `Upsample(scale_factor=(2, 2, 2))`),
-      a `size` tuple's length, else the model's input_shape rank when known, else an explicit keyword-only `dims=`
-      (Mojolearn's, default None) and, with none of them, a refusal naming them; the two record codes stay (two
-      kernels: one body each), only the public name merges. Call sites: rg `upsample3d` (schema row
-      src/core/schema/nn_sequential.json:151, its declaration class, verify lanes, member cases, docs).
+   version 6 storing each record's module index and count). Its two leftover tasks (a: one save / load pair; b:
+   upsample3d into upsample) were done by lane w685 (2026-12-23, same branch; docs/TOMBSTONES.md has both; its
+   audit-and-fix lane follows) and are removed from this list. Audit w685a (2026-12-23, same branch) fixed what it
+   found (capi/removed_names.mojo, the Mojo adapter's save_bytes, the retired query 24's refusal, the parity_a
+   suites' configure objects) and left three items, each to start now:
+   d. LanguageModelTrainer's `export_checkpoint_binary(path)` / `from_checkpoint_binary(path)` into `save(path, *,
+      format='json')` / `load(path, ...)`. NOT folded by w685a, by reading the bodies: the JSON save answers None
+      (training/byte_lm_member.mojo `byte_lm_trainer_export_checkpoint`) and the binary save the file's SHA-256 (a U8
+      text RESULT field, `LM_Q_EXPORT_CHECKPOINT_BINARY`), so one `save` changes a public answer (None for both,
+      dropping the digest, or the digest for both, which also asks whether Sequential.save answers its digest: it
+      computes one, `save_checkpoint_sha256`); AGENTS.md "No duplicates" counts names with different answers as no
+      duplicates and lists an interface-changing merge for Andrew first. The decision for Andrew: which answer.
+      Then the work, all in one lane: lm_byte.json (save gains keyword-only `format` 'json' / 'binary', one output
+      form; export_checkpoint_binary's row removed, query 13 retired; LanguageModelTrainer.from_checkpoint_binary's
+      estimator removed: table_order.txt base 463 -> 462), load reads the format from the file's first bytes (one
+      small read per load; no parameter) or takes `format=` through byte_lm_schema.mojo `byte_lm_source_hook` into
+      NEW word 9 (1 JSON, 2 binary: `_restore_trainer`); capi/removed_names.mojo rows; tombstones with patches (both
+      names are on main); every caller: tests/native/parity_a_lm_check_suite.mojo, tests/native/release_byte_lm.mojo,
+      core/multi_gpu_evidence.mojo, core/schema/verify_lanes.d/cover2.json (identity.cover2.byte-lm.from-checkpoint-
+      binary), tools/ops/verify_coverage_exempt.tsv, docs-site language_models.md and cross_vendor_training.md,
+      CHANGELOG and docs/MIGRATION_0.9.2.md.
+   e. upsample of a number with 'nearest' on an input not known when the layer is added keeps the 1-D / 2-D record,
+      so a volume reaching it at the build is refused (naming the triple, 'trilinear' and dims=3) where PyTorch's
+      Upsample(scale_factor=2) runs on any rank. Late choice needs one of: the build rewriting that record to the 3-D
+      one once the sample shape is known (autograd/sequential_describe.mojo beside `seq_check_declared`, the 3-D
+      record kept from `seq_upsample_by_rank_words` in SeqDesc: a store layout and version bump), or the 1-D / 2-D
+      record's shape, forward and backward taking a volume with the 3-D nearest kernel (autograd/nn_conv_blocks.mojo
+      `nnc_shape` LAYER_UPSAMPLE and its CPU / GPU forward and gather: one rank compare per layer per program build,
+      never per element). No layer has a late rank today (conv / pooling are per-rank methods; the Upsample
+      specification chooses when added), so neither is a confined change; written here with its files.
+   f. The two restore patches the tombstones owe (experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT
+      .patch and SEQUENTIAL_UPSAMPLE3D.patch; the names were public on main, 0.9.1): the orchestrator writes each with
+      the git command in its docs/TOMBSTONES.md section (lanes do not redirect) and adds its removed_patches.tsv row.
    c. `global_max_pool` stays beside `adaptive_max_pool`: it is graph pooling over a graph's nodes (one row per
       graph), another answer than adaptive pooling over a spatial axis (PyTorch Geometric's `global_max_pool`, a
       reference with its own name); written in `NO_DUPLICATES_2026-12-20.md` (audit w677a).

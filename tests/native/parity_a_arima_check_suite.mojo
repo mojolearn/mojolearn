@@ -206,8 +206,8 @@ def _exog() raises:
         problem = String(error)
     expect_words(problem, "without exogenous regressors", "beta_ of a model without regressors")
     # the two formats
-    var saved = m.save()
-    var plain_saved = plain.save()
+    var saved = m.save_bytes()
+    var plain_saved = plain.save_bytes()
     require(Member.format(saved) == "mojolearn-arima-2", "a regressor model's file is not mojolearn-arima-2")
     require(Member.format(plain_saved) == "mojolearn-arima-1", "a plain model's file is not mojolearn-arima-1")
     var with_exog = False
@@ -262,12 +262,12 @@ def _round_trip() raises:
                     what += " with regressors"
                 if as_f64 == 1:
                     what += " float64"
-                var saved = m.save()
+                var saved = m.save_bytes()
                 var back = ARIMA.load(saved)
                 _same_fields(back, m, what)
                 require(same_f32(_forecast(back, 4, 6, fut, 24, e), _forecast(m, 4, 6, fut, 24, e)),
                         what + ": the loaded model forecast differently")
-                require(same_bytes(back.save(), saved), what + ": a loaded model saves other bytes")
+                require(same_bytes(back.save_bytes(), saved), what + ": a loaded model saves other bytes")
     _ = len(base) + len(exog) + len(wide)
 
 

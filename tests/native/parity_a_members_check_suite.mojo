@@ -603,9 +603,15 @@ def _result_words(m: Member, name: String) raises -> List[Float64]:
 
 def _rnn_member() raises:
     var data = _sequences()
-    var sched_keys: List[String] = ["base_lr", "step_size", "gamma"]
+    # lane w690: StepLR(optimizer, step_size, gamma) (lane w662): the base rate 0.01 is the optimizer's lr (the
+    # estimator reads it through the schedule, sequence/sequence_schedule_schema.mojo `schedule_base_lr`)
+    var opt_keys: List[String] = ["lr"]
+    var opt_values = List[SchemaValue]()
+    opt_values.append(named_float(0.01))
+    var opt = made(String("Adam"), opt_keys, opt_values)
+    var sched_keys: List[String] = ["optimizer", "step_size", "gamma"]
     var sched_values = List[SchemaValue]()
-    sched_values.append(named_float(0.01))
+    sched_values.append(opt.estimator_value())
     sched_values.append(named_int(2))
     sched_values.append(named_float(0.5))
     var s1 = made(String("StepLR"), sched_keys, sched_values)
@@ -628,6 +634,7 @@ def _rnn_member() raises:
             "RNNRegressor(StepLR) as a search member: predict differs from its own fit")
     _ = s1.handle
     _ = s2.handle
+    _ = opt.handle  # (held by both schedules; named after their last use)
     _ = base.handle
     _ = one.folds.member.handle
 

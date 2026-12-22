@@ -854,7 +854,7 @@ def r_method_reason(m):
     form = m["output_form"]
     if form == "self":
         # lane w54-r (run ea51e7676f, 19 member cases SKIPPED "Sequential.linear: R offers no function of that name"):
-        # an in-place call answering the model is R's `m <- linear(m, units = 4L)`: R/model.R `.ml_apply` runs it on the
+        # an in-place call answering the model is R's `m <- linear(m, out_features = 4L)`: R/model.R `.ml_apply` runs it on the
         # model's state (made from its values when it holds none) and returns the model holding that state, as a rich
         # method's "self" output and partial_fit already do. Was: "an in-place call returning the model: R has no verb
         # for it", so Sequential's layer methods (linear, relu, ...) and every other in-place method were not offered

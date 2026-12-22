@@ -115,7 +115,7 @@ comptime MEMBER_FAMILY_FFT = 61
 # These families are the C library's alone: their route rows name the member entry directly, so they have no
 # `member_table` slots (no image publishes them).
 comptime MEMBER_FAMILY_NN_SESSION = 62      # lane NN1: ops.Session, BatchSource, ImportedProgram, GraphIR, Program
-comptime MEMBER_FAMILY_NN_SEQUENTIAL = 63   # lane NN2a: Sequential (UNet, LanguageModel, from_checkpoint construct it)
+comptime MEMBER_FAMILY_NN_SEQUENTIAL = 63   # lane NN2a: Sequential (UNet, LanguageModel, Sequential.load construct it)
 comptime MEMBER_FAMILY_NN_LAYER = 64        # lanes nn-cnn (kinds 0-11), nn-graph (12, 13, 15, 16), NN2a (14, 17-21)
 comptime MEMBER_FAMILY_NN_BLOCK = 65        # lane NN3: the Mamba / Transformer blocks, decode sessions, states
 comptime MEMBER_FAMILY_NN_OPTIM = 66        # lane NN2b2: the torch-style optimizers, nn.ParamGroup

@@ -2564,6 +2564,8 @@ in the tables after the sections.
 | [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
 | [`W520_D1_WAVE1_SECOND_PATHS` (the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm` / `expm_multiply`, `ByteLanguageModelConfig`, `SmallByteLanguageModelTrainer`, `GPT2Tokenizer`, `BpeTokenizer.from_ranks_file`, `linalg.numeric_mode`, `training.numeric_mode_used` / `vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash`, `DampedETS`, `Session.multi_head_attention`, the verify switches `--all` / `--classic` / `--neural`)](#second-paths-deleted-the-top-level-causal-functions-matmul-lowbitmaterialize-pharmacometricsexpm--expm_multiply-the-language-model-and-tokenizer-aliases-the-mode-and-vendor-twins-fold_pair-trainer_state_hash-dampedets-bpetokenizerfrom_ranks_file-sessionmulti_head_attention-three-verify-switches-2026-12-20-lane-w520-d1) | Public API (no duplicates, plan NO_DUPLICATES Wave 1) | removed (second public names of one operation; Andrew 2026-12-20) | 2026-12-20 | [W520_D1_WAVE1_SECOND_PATHS.patch](../experiments/removed/W520_D1_WAVE1_SECOND_PATHS.patch) |
+| [`SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT` (`Sequential.save_checkpoint`, `Sequential.export`, `Sequential.from_checkpoint`, `LanguageModelTrainer.save_checkpoint`, `LanguageModelTrainer.export_checkpoint`, `LanguageModelTrainer.from_checkpoint`)](#sequential-and-languagemodeltrainer-one-save--load-pair-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: model files) | removed (second names of one writer and one loader; one `save` / `load` pair) | 2026-12-23 | none (recoverable at lane/w677-nn-state-dict-init `a70f804b23`); the patch experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch is OWED (the names were public on main, 0.9.1; its command is in the section) |
+| [`SEQUENTIAL_UPSAMPLE3D` (`Sequential.upsample3d`, query 24)](#sequentialupsample3d-folded-into-upsample-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: layers) | removed (a second name of one layer: PyTorch's one nn.Upsample) | 2026-12-23 | none (recoverable at lane/w677-nn-state-dict-init `a7836a9ecc`); the patch experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch is OWED (upsample3d was public on main, 0.9.1; its command is in the section) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -27810,3 +27812,83 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   (its bytes in experiments/tombstones/removed_patches.tsv). Not an experiment: no define, no A/B, no
   `core/experiment_guards_*` refusal or EXPERIMENTS.md row (a removed public name is refused as every unknown method
   is).
+
+## Sequential and LanguageModelTrainer: one save / load pair (2026-12-23, lane w685, PyTorch alignment S6)
+
+- What they were: three public names for one writer and two for one loader. `Sequential.save_checkpoint(path)`
+  (query 119: the MLCKPT01 file with the whole training state and its `.verify.json`), `Sequential.export(path)`
+  (query 120: the same file's inference form, no optimizer state, and its `.verify.json`), both
+  `sequence/sequential_member.mojo` `_save_path(slot, call, export)`; `Sequential.from_checkpoint(path,
+  numeric_mode, device)`, a named constructor with the same NEW words (the checkpoint form, word 0 = 3) and the same
+  body as `Sequential.load`. On `LanguageModelTrainer`: `export_checkpoint(path)` and `save_checkpoint(path)`, two
+  rows of the one query 12 (the JSON checkpoint), and `LanguageModelTrainer.from_checkpoint(path, ...)`.
+- Now: `Sequential.save(path, *, optimizer=True)` (query 119; `optimizer=False` is what `export` wrote: the same
+  `_save_path`, its choice read once per call by `_save_optimizer`); `Sequential.load(path, numeric_mode, device)`
+  the one loader. `LanguageModelTrainer.save(path)` (query 12) and `LanguageModelTrainer.load(path, ...)` (the old
+  constructor's words and place in the estimator table; `export_checkpoint_binary`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes` stay: another file format with another answer, and another input form). No format
+  parameter: `export` wrote the same MLCKPT01 file. Query 120 is retired, never reused.
+- The refusal: a call of a removed method through the C functions (`mojolearn_estimator_method`,
+  `mojolearn_estimator_method_output`) is refused as an unknown attribute in words naming the new spelling, and a
+  construction by a removed constructor's name (`_estimator_index`) the same way
+  (`AttributeError: 'Sequential' object has no attribute 'export': it was removed; use save(path,
+  optimizer=False)`): capi/removed_names.mojo `schema_removed_name` (audit w685a: moved there from
+  core/member_schema_run.mojo, a leaf the C library's root alone imports), read only after a lookup found nothing.
+  Judged by member cases w685_sequential_removed_names_refused (capi/tests/member_cases_w685.json) and
+  p1c2_trainer_part_cpu / _gpu (member_cases_conv_b.json), and for the constructor by tests/native/parity_c_nnblock.mojo.
+- Where: core/schema/nn_sequential.json (the save row; from_checkpoint's estimator removed: core/schema/table_order.txt
+  base 464 -> 463), core/schema/lm_byte.json; sequence/sequential_member.mojo (inline TOMBSTONE at `_Q_SAVE`);
+  capi/mojolearn_core_capi.mojo; core/settings_path_words.mojo, core/verify_devices.mojo, recipe/recipe_run_entry.mojo;
+  every verify test (core/schema/verify_lanes.d/cover2.json: ids kept), member case, native check, C smoke header,
+  template test, docs page and the CHANGELOG / docs/MIGRATION_0.9.2.md rows; the Python and Mojo adapter templates
+  offer a model-file class's own `save` (Python over the runtime's save(path); Mojo: audit w685a renamed the
+  model-file trait's bytes form save_bytes, Python's name, so the class's save is the struct's one save).
+- Bits: unchanged (the same bodies write and read the same bytes; the verify tests judge the same digests). The
+  schema tables change (one estimator and one method row fewer, one parameter more): regenerated. Recoverable at:
+  lane/w677-nn-state-dict-init a70f804b23.
+- Patch (audit w685a): WRITTEN by the orchestrator 2026-12-22 with the command below (it was owed). The lane wrote "never reached main, no patch", but every one of these names was public
+  on main (0.9.1: `git show origin/main:src/core/schema/nn_sequential.json` has the save_checkpoint, export and
+  Sequential.from_checkpoint rows; lm_byte.json export_checkpoint, save_checkpoint and
+  LanguageModelTrainer.from_checkpoint), so the restore patch is required. Too long to transcribe by hand (the schema
+  rows are lines of several KiB); the orchestrator writes it, from the repository root:
+  `{ git diff a7836a9ecc a70f804b23 -- src/core/schema/nn_sequential.json src/core/schema/lm_byte.json src/core/schema/table_order.txt; git diff 1b25f00e6e a70f804b23 -- src/sequence/sequential_member.mojo src/core/settings_path_words.mojo src/training/byte_lm_member.mojo; } > experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch`
+  (a7836a9ecc is the last commit of the save / load part, so the schema hunks hold no upsample edit; 1b25f00e6e
+  the audit's commit of the inline Restore lines, so the Mojo hunks remove the tombstones as they stand). The
+  capi refusal (capi/removed_names.mojo) is left out: a found name never reads it. Checked at 1b25f00e6e: those two
+  diffs piped to `git apply --check` pass. Its rows in experiments/tombstones/removed_patches.tsv (bytes, sha256,
+  git blob) are added with the file.
+
+## Sequential.upsample3d folded into upsample (2026-12-23, lane w685, PyTorch alignment S6)
+
+- What it was: `Sequential.upsample3d(size, scale_factor, mode, align_corners)` (query 24), the 3-D upsampling
+  ('nearest' or 'trilinear') beside `upsample` (query 104: 'nearest', 'linear', 'bilinear', and 'trilinear', which
+  already built the 3-D record); `append('upsample3d')` by name.
+- Now: one `upsample(size, scale_factor, mode, align_corners, *, dims=None)`, as PyTorch's one nn.Upsample. Its axes
+  are those the call states (autograd/sequential_admit.mojo `seq_upsample_axes`: a size or scale_factor tuple's
+  length, the mode, dims; ways stating different axes refused); a number with 'nearest' states none and is the
+  Upsample specification's form (`seq_upsample_by_rank_words`, autograd/sequential_describe.mojo `seq_add_spec`
+  word [3] = 2): the model's input when added chooses (four axes: the 3-D record), an input not known then keeps the
+  1-D / 2-D record, whose build refusal of a volume names the three 3-D forms. A scale_factor tuple holds one equal
+  factor per axis. The records SEQ_UPSAMPLE (65) and SEQ_UPSAMPLE3D (80) and their kernels are unchanged; the record
+  80 keeps its layer name `upsample3d` in `model.layers` (tools/block_tables_check.py METHOD_FORMS: added by
+  upsample). Query 24 is retired ("-" in SEQ_LAYER_METHOD_NAMES; tools/ops/gen_member_schema.py
+  `declaration_names_problems` admits it), never reused; the later queries keep theirs.
+- The refusal: a call of upsample3d through the C functions is refused naming upsample
+  (capi/removed_names.mojo `schema_removed_name`, moved there by audit w685a); a declaration naming the retired
+  query 24 is refused naming upsample (autograd/sequential_admit.mojo `seq_layer_method_of_query`, audit w685a);
+  `append('upsample3d')` is "kind must name a supported Sequential layer".
+- Where: core/schema/nn_sequential.json; autograd/sequential_admit.mojo (inline TOMBSTONE lines at the removed
+  branch and defaults row); autograd/sequential_describe.mojo (UNet's 3-D decoder calls upsample); the Upsample
+  specification's 3-D record is `_up3` directly; verify tests G8 identity.api.Sequential.upsample3d and G6b
+  identity.sequence-composed-upsample3d (ids kept, calls upsample: the same records, the same digests); member case
+  w685_upsample_three_axes; tests/native/parity_c_layers3d.mojo; capi/tests/default_cases_listed.json.
+- Bits: unchanged for every model that built before (the same records); a number with 'nearest' on a four-axis
+  input_shape now builds the 3-D record (it was refused at the build). Recoverable at: lane/w677-nn-state-dict-init
+  a7836a9ecc (the commit before the upsample part; a70f804b23 too).
+- Patch (audit w685a): WRITTEN by the orchestrator 2026-12-22 with the command below (it was owed). upsample3d was public on main (0.9.1), so the restore patch is required; the
+  orchestrator writes it, from the repository root:
+  `git diff 1b25f00e6e a7836a9ecc -- src/core/schema/nn_sequential.json src/autograd/sequential_admit.mojo src/autograd/sequential_describe.mojo src/autograd/nn_conv_blocks.mojo tools/block_tables_check.py > experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch`
+  (a7836a9ecc the commit before the upsample part; 1b25f00e6e the audit's commit of the inline Restore lines; the
+  diff also takes back the audit's refusal of the retired query 24, which a restored upsample3d no longer needs).
+  Checked at 1b25f00e6e: that diff piped to `git apply --check` passes. Its rows in
+  experiments/tombstones/removed_patches.tsv are added with the file.

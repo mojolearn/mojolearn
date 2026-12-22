@@ -23,8 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "src" / "core" / "schema"
 RANKS = 2
-# (lane w540-p4: the retired multi-device byte LM trainer class is LanguageModelTrainer(devices=); its from_checkpoint takes
-# logical_shards as the constructor does, core/verify_devices.mojo `_shard_mapped`)
+# (lane w540-p4: the retired multi-device byte LM trainer class is LanguageModelTrainer(devices=); its load (lane w685:
+# was from_checkpoint) takes logical_shards as the constructor does, core/verify_devices.mojo `_shard_mapped`)
 PROGRAMS = ("DistributedProgram", "PartitionedProgram", "LanguageModelTrainer")
 
 
@@ -113,8 +113,7 @@ def fact(lane, host=False):
         count = values.get("logical_shards", values.get("stages"))
         if count is None:
             if method in ("load_distributed", "load_partitioned") or (
-                    method == "from_checkpoint" and owner not in ("LanguageModelTrainer",
-                                                                  "LanguageModelTrainer.from_checkpoint")):
+                    method == "load" and owner not in ("LanguageModelTrainer", "LanguageModelTrainer.load")):
                 continue
             # (Sequential's count, unnamed, is its device count: two ranks are two shards, so it is rerun)
             if method in ("distribute", "partition") or owner in PROGRAMS:

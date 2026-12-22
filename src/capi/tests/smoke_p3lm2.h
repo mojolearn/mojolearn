@@ -363,8 +363,8 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
               "duplicate key refusal text: %s", last_error());
     }
 
-    /* e. from_checkpoint reads the file before it checks resident (the door's order): a missing file with resident=5
-       is refused for the file, not for resident */
+    /* e. LanguageModelTrainer.load (lane w685: was from_checkpoint) reads the file before it checks resident (the
+       door's order): a missing file with resident=5 is refused for the file, not for resident */
     {
         const char *keys[2] = {"path", "resident"};
         int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT};
@@ -372,9 +372,9 @@ static void smoke_p3lm2b(int64_t cf, int64_t cs) {
         int64_t integers[2] = {0, 5};
         const char *texts[2] = {"/nonexistent/mojolearn-lm2b-smoke.json", NULL};
         int64_t rf = -1, rs = 0;
-        CHECK(mojolearn_estimator_new_named("LanguageModelTrainer.from_checkpoint", 2, keys, kinds, numbers,
-                                            integers, texts, NULL, &rf, &rs) != 0, "from_checkpoint of a missing file");
-        CHECK(strstr(last_error(), "resident") == NULL, "from_checkpoint refused resident before reading the file: %s",
+        CHECK(mojolearn_estimator_new_named("LanguageModelTrainer.load", 2, keys, kinds, numbers,
+                                            integers, texts, NULL, &rf, &rs) != 0, "load of a missing file");
+        CHECK(strstr(last_error(), "resident") == NULL, "load refused resident before reading the file: %s",
               last_error());
     }
 

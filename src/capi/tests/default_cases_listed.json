@@ -208,7 +208,6 @@
   "Pipeline.transform": "a LogisticRegression member has no transform",
   "Pipeline.fit_transform": "a LogisticRegression member has no transform",
   "Sequential.upsample": "upsample takes either size or scale_factor",
-  "Sequential.upsample3d": "upsample3d takes either size or scale_factor",
   "GradientBoosting.predict_classes": "predict_classes needs a classification loss",
   "OrderedRMSE.predict_proba": "predict_proba is defined for Logloss, CrossEntropy, MultiClass and MultiClassOneVsAll",
   "OrderedRMSE.predict_classes": "predict_classes needs a classification loss",

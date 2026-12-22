@@ -13,7 +13,8 @@
  * It stays in C: the model directory it loads is written here (a safetensors file of computed weights and its
  * config.json in a directory), bytes the member case form would carry as a printed hex file. Lane conv-b (2026-12-09)
  * moved the trainer (then the retired multi-device byte LM trainer class, now LanguageModelTrainer(devices=), lane w540-p4: refusals,
- * the CPU library's by-design refusal, the GPU state_dict / train_step / export_checkpoint -> from_checkpoint walk), worker (Worker's construction refusals and
+ * the CPU library's by-design refusal, the GPU state_dict / train_step / save -> load walk (lane w685: were
+ * export_checkpoint -> from_checkpoint)), worker (Worker's construction refusals and
  * constructions) and distributed (Program.distribute -> fit) parts to member cases conv_b.p1c2_* of
  * capi/tests/member_cases_conv_b.json (recoverable at 5962180d95).
  */

@@ -821,7 +821,7 @@ def python_offered(plans):
                         # output_shapes / params))
                         identifier(m["public"] if m.get("python_hidden") else public, "the method")
                     if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")) \
-                            and public != "close":
+                            and public != "close" and public != "save":
                         # (lane old-python-core: a class whose schema defines its OWN close (Checkpoint and
                         # SafetensorsFile drop their shards and stay usable, a later read reopens them; a session
                         # releases its device state) offers the core's close, which shadows the runtime's free; the
@@ -829,6 +829,10 @@ def python_offered(plans):
                         # class's own: bindings/mojolearn/models/safetensors.py:109, 153.)
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
+                        # (lane w685: a class WITH a model file whose schema states its OWN save, Sequential.save(path,
+                        # *, optimizer=True) and LanguageModelTrainer.save(path), offers it too: it writes the same
+                        # model file mojolearn_model_save gives (with the core's .verify.json beside it, and its
+                        # keywords), so it shadows the runtime's save(path); save_bytes and the class's load stay)
                         raise Refused("the method %s is the runtime's" % public)
                     if public in params:
                         # a parameter is an instance attribute (scikit-learn's convention): it would hide the method

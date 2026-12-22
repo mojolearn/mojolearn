@@ -568,6 +568,9 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
     var has_in = w[2] != 0.0
     var in_size = Int(w[3])
     var by_rank = (not decl) and w[4] != 0.0
+    # (lane w685: word [3] = 2, the method upsample's call stating no rank (autograd/sequential_admit.mojo
+    # `seq_upsample_by_rank_words`): an input not known when added keeps the 1-D / 2-D record, read at the build)
+    var lazy = by_rank and w[4] == 2.0
     # the explicit size's name and the input axis it is checked on: a declaration's word 18; a specification's
     # in_channels on the channels
     var size_code = Int(w[1 + SEQ_DECL_W_SIZE]) if decl else SEQ_DECL_SIZE_IN_CHANNELS
@@ -577,7 +580,7 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
         try:
             known = seq_sample_shape_here(d, shape)
         except error:
-            if by_rank:
+            if by_rank and not lazy:
                 raise Error("ValueError: " + name + ": the layer's input is read when it is added, and the layers so "
                     + "far do not form a model on their own (" + String(error) + "); add the layer by its method "
                     + "(Sequential." + method + "), which takes its input when the whole model is built")
@@ -717,7 +720,8 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
                       [_v_int(channels), _v_int(2), _v_int(2), _v_int(0), _v_int(0), _v_int(1), _v_bool(True),
                        _v_int(1)])
         elif three:
-            up = _add(d, "upsample3d", [_v_none(), _v_int(2), _v_text("trilinear"), _v_bool(True)])
+            # (lane w685: upsample, 'trilinear' stating three spatial axes: the 3-D record upsample3d built)
+            up = _add(d, "upsample", [_v_none(), _v_int(2), _v_text("trilinear"), _v_bool(True)])
         else:
             up = _add(d, "upsample", [_v_none(), _v_int(2), _v_text("bilinear"), _v_bool(True)])
         _ = _add(d, "concat", [_v_pair(skips[level], up), _v_int(0)])

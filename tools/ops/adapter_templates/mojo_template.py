@@ -49,7 +49,7 @@ LANG = "mojo"
 #: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lanes thin6-g3 and
 #: mojo-compact; the one form since 2026-12-10, its switch COMPACT_COMMON and the repeated-methods form deleted): the
 #: methods every generated estimator struct repeated (clone, digest, training_digest, runtime_numeric_mode,
-#: runtime_vendor; load and save where the model file serves the class) are written ONCE as default methods of two
+#: runtime_vendor; load and save_bytes where the model file serves the class) are written ONCE as default methods of two
 #: traits (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile). Each struct adopts one and writes only its required
 #: methods: `core_words` (and, for a model-file class, the static `class_name`). Same public names and signatures; a
 #: trait default is called as a struct's own method, on the struct, through a generic `[T: MojolearnModel]` and, for
@@ -112,7 +112,7 @@ COMPACT_TRAITS = [
     "",
     "",
     "trait MojolearnModelFile(MojolearnModel):",
-    '    """A generated estimator whose class the model file serves: `load` and `save`, written once."""',
+    '    """A generated estimator whose class the model file serves: `load` and `save_bytes`, written once."""',
     "",
     "    @staticmethod",
     "    def class_name() -> String:",
@@ -120,18 +120,22 @@ COMPACT_TRAITS = [
     "",
     "    @staticmethod",
     "    def load(bytes: List[UInt8]) raises -> Self:",
-    '        """A fitted model of this class from a model file\'s bytes (`save`, or the Python package\'s save); a '
-    'file of another class is refused in the core\'s words."""',
+    '        """A fitted model of this class from a model file\'s bytes (`save_bytes`, or the Python package\'s '
+    'save_bytes); a file of another class is refused in the core\'s words."""',
     "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))",
     "",
-    "    def save(self) raises -> List[UInt8]:",
-    '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
+    # (audit w685a: the bytes form is save_bytes, Python's runtime name: a class's own core method save(path, ...),
+    # Sequential.save(path, *, optimizer) and LanguageModelTrainer.save(path), then never meets it; a zero-argument
+    # save() beside save(*, path=None, optimizer=None) was one call two overloads could answer)
+    "    def save_bytes(self) raises -> List[UInt8]:",
+    '        """The model file\'s bytes (the Python package\'s format, its save_bytes); `load` reads them back."""',
     "        return self.core_words().save()",
 ]
 
 #: The trait methods a struct writes over when a core member of the same name is an overload beside it (the core's
 #: static constructor `load(keys, values)` of a model-file class): the struct writes the default's body itself, so the
 #: overload set is the struct's own (the override form the trial exercises), never a default beside a struct overload.
+#: (audit w685a: lane w685's "save" here is gone with the helper's rename to save_bytes: nothing overloads it now)
 STRUCT_OVERLOADS = ("load",)
 # repository-relative (gen_adapters.py writes the repository / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
@@ -1998,7 +2002,7 @@ class NameClash(Exception):
 #: `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load) is an overload of
 #: other argument types, not a second definition (`load`: STRUCT_OVERLOADS, the struct writes the trait's load over).
 STRUCT_HELPERS = frozenset({"member", "core_words", "class_name", "clone", "classes_text", "digest", "training_digest",
-                            "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes",
+                            "runtime_numeric_mode", "runtime_vendor", "save_bytes", "kernel_devices", "kernel_modes",
                             "estimator_value"})
 
 
@@ -2021,9 +2025,10 @@ def struct_names_check(e, ctors):
     helper, or the Mojo name of ANOTHER core member of the struct (method vs method: Python's one name `forward` for two
     core methods; method vs attribute accessor), naming both sides. Once per struct at generation."""
     own = own_members(e, ctors)
-    # (`save` and `class_name` are written only where the model file serves the class, MojolearnModelFile: Program.save,
-    # SCVI.save keep their core name)
-    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save", "class_name"}
+    # (`save_bytes` and `class_name` are written only where the model file serves the class, MojolearnModelFile. A
+    # core method named save, Program.save, SCVI.save, Sequential.save, LanguageModelTrainer.save, keeps its core name:
+    # the helper is save_bytes since audit w685a)
+    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save_bytes", "class_name"}
     by_name = {}
     for emitted, core, kind in own:
         if emitted in helpers:
@@ -2624,8 +2629,8 @@ def render(manifest, conformance, function_conformance=None):
                 e, constructors.get(e["name"], []))):
             # (the trait's load over, beside the core member of that name: STRUCT_OVERLOADS)
             out += ["", "    @staticmethod", "    def load(bytes: List[UInt8]) raises -> Self:",
-                    '        """A fitted %s from a model file\'s bytes (`save`, or the Python package\'s save); a file '
-                    'of another class is refused in the core\'s words."""' % e["name"],
+                    '        """A fitted %s from a model file\'s bytes (`save_bytes`, or the Python package\'s '
+                    'save_bytes); a file of another class is refused in the core\'s words."""' % e["name"],
                     "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))"]
         for ce, method in constructors.get(e["name"], []):
             cname = mojo_name(method, "method")

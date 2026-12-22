@@ -392,8 +392,8 @@ def _archive_model_load_bytes(bytes: Int, length: Int, device: Int) raises -> Me
         var trainer = seam_byte_lm_trainer_from_checkpoint_bytes(bytes, length, -1, plan.route)
         return member_host_adopt(index, plan^, trainer)
     if _is_mlckpt(bytes, length):
-        # a Sequential checkpoint or export: a Sequential made by name, its whole file imported as one block (read by
-        # the core's one MLCKPT01 reader in the member: autograd/model_checkpoint.mojo `model_checkpoint_read_bytes`)
+        # a Sequential file (saved with or without its optimizer state): a Sequential made by name, its whole file
+        # imported as one block (read by the core's one MLCKPT01 reader in the member: autograd/model_checkpoint.mojo `model_checkpoint_read_bytes`)
         var load = ArchiveLoad(String("Sequential"))
         load.block(ArchiveBlock(SEQ_BLOCK_CHECKPOINT, bytes, 1, length, MEMBER_U8))
         return archive_load_state(load^, device)

@@ -16,8 +16,9 @@ checks/native_tests/parity_c_common.mojo; the layer objects are the specificatio
   check_3d_norms_flip         batch_norm3d / instance_norm3d / flip descriptions; nine add refusals; four fit
                               refusals; a 3-D norm model fits finite, keeps running statistics and round-trips
   check_layer_objects         Conv3d / ConvTranspose2d / ConvTranspose3d / AFNO2D objects append the method's layer;
-                              Upsample chooses upsample3d / upsample by the input's rank; upsample(trilinear) ==
-                              upsample3d; in_channels checked; nine construction refusals; upsample3d / conv_transpose3d
+                              Upsample chooses the 3-D / 2-D record by the input's rank; upsample's three ways to
+                              state three axes == Upsample on a volume (lane w685: upsample3d folded in, refused by
+                              name); in_channels checked; nine construction refusals; upsample / conv_transpose3d
                               method refusals; conv_transpose3d's state_dict layout (4, 3, 1, 2, 3)
   check_layers3d_fit          the layer-object 3-D model fits finite, predict (4,)
   check_unet3d                UNet((2, 4, 4)) layer names; trilinear / instance options; dice_ce fit, logits (2, 64);
@@ -38,7 +39,7 @@ from native.parity_c_common import (
     same_model_layers, spec_new, add_spec_refusal, state_dict, state_names, state_shape, load_state, params_of,
     predict, fit_y, fit_y_refusal, pc_fit_refusal, pc_call_refusal, kw_int, kw_float, kw_text, kw_bool, kw_ints,
     put_ints, put_floats, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, same_ints,
-    shown_ints, scratch_path, drop_file, save_checkpoint, from_checkpoint, grid, field_values, call0_refusal,
+    shown_ints, scratch_path, drop_file, save_model, load_model, grid, field_values, call0_refusal,
 )
 
 
@@ -112,7 +113,7 @@ def check_conv3d_describe() raises:
         add_ok(m, "avg_pool3d", ap)
         add_ok(m, "adaptive_avg_pool3d", kw_ints("output_size", ints3(1, 2, 1)))
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var l = layers_of(m)
         var want: List[String] = ["conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d", "flatten", "linear"]
         names_are(l, want, "3-D layers")
@@ -203,7 +204,7 @@ def _built_refusal(shape: List[Int], scenario: Int) raises -> String:
             k.put_int("groups", 2)
         add_ok(m, "conv3d", k)
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.001)
         var d = _prod(shape)
         return fit_y_refusal(m, List[Float32](length=4 * d, fill=Float32(0)), 4, d, 1,
@@ -242,7 +243,7 @@ def _conv3d_model() raises -> Int:
     add_ok(m, "avg_pool3d", kw_ints("kernel_size", ints3(2, 1, 1)))
     add_ok(m, "adaptive_avg_pool3d", kw_int("output_size", 1))
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "sgd", 0.01)
     return m
 
@@ -273,8 +274,8 @@ def check_conv3d_fit() raises:
         fit_y(fresh, x, 12, 64, 1, y, 1, 1, 12, 1)
         load_state(fresh, state_dict(m))
         require(same64(predict(fresh, x, 12, 64, 1), pred), "load_state_dict predicts other bits")
-        save_checkpoint(m, path)
-        var back = from_checkpoint(path)
+        save_model(m, path)
+        var back = load_model(path)
         try:
             names_are(layers_of(back), layers_of(m).names, "the checkpoint's layers")
             require(same64(predict(back, x, 12, 64, 1), pred), "the checkpoint predicts other bits")
@@ -289,7 +290,7 @@ def check_conv3d_fit() raises:
     try:
         add_ok(u, "adaptive_avg_pool3d", kw_ints("output_size", ints3(2, 2, 2)))
         add0(u, "flatten")
-        add_ok(u, "linear", kw_int("units", 1))
+        add_ok(u, "linear", kw_int("out_features",1))
         compile_ok(u, "mse", "adam", 0.001)
         var xu = List[Float32](length=4 * 80, fill=Float32(0))
         fit_y(u, xu, 4, 80, 1, List[Float32](length=4, fill=Float32(0)), 1, 1, 0, 0)
@@ -303,7 +304,7 @@ def check_conv3d_fit() raises:
         c.put_int("padding", 1)
         add_ok(b, "conv3d", c)
         add0(b, "flatten")
-        add_ok(b, "linear", kw_int("units", 1))
+        add_ok(b, "linear", kw_int("out_features",1))
         compile_ok(b, "mse", "sgd", 1e-9)
         fit_y(b, x, 12, 64, 1, y, 1, 1, 12, 3)
         var fields = state_dict(b)
@@ -337,7 +338,7 @@ def check_3d_norms_flip() raises:
         add_ok(m, "instance_norm3d", inn)
         add_ok(m, "flip", kw_ints("dims", ints2(1, -1)))
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var l = layers_of(m)
         var want: List[String] = ["batch_norm", "instance_norm", "flip", "flatten", "linear"]
         names_are(l, want, "3-D norms and flip")
@@ -384,7 +385,7 @@ def check_3d_norms_flip() raises:
             else:
                 add_ok(b, "flip", kw_ints("dims", ints2(-1, 3)))
             add0(b, "flatten")
-            add_ok(b, "linear", kw_int("units", 1))
+            add_ok(b, "linear", kw_int("out_features",1))
             compile_ok(b, "mse", "adam", 0.001)
             refused_with(fit_y_refusal(b, List[Float32](length=128, fill=Float32(0)), 4, 32, 1,
                                        List[Float32](length=4, fill=Float32(0)), 1), words[c], "3-D fit case " + String(c))
@@ -407,7 +408,7 @@ def check_3d_norms_flip() raises:
         add_ok(n, "instance_norm3d", inn)
         add_ok(n, "adaptive_avg_pool3d", kw_int("output_size", 1))
         add0(n, "flatten")
-        add_ok(n, "linear", kw_int("units", 1))
+        add_ok(n, "linear", kw_int("out_features",1))
         compile_ok(n, "mse", "adam", 0.01)
         var kw = kw_int("epochs", 2)
         kw.put_int("batch_size", 4)
@@ -425,8 +426,8 @@ def check_3d_norms_flip() raises:
                 if names[i] == need[k]:
                     found = True
             require(found, "state_dict has no " + need[k])
-        save_checkpoint(n, path)
-        var back = from_checkpoint(path)
+        save_model(n, path)
+        var back = load_model(path)
         try:
             require(same64(predict(back, x, 8, 64, 1), out), "the checkpoint predicts other bits")
         finally:
@@ -452,6 +453,17 @@ def _spec_refusal(name: String, kw: Kw) raises -> String:
         return String(error)
     pb_free(h)
     return String("")
+
+
+def _upsample_volume_form(c: Int) -> Kw:
+    """lane w685: upsample's three ways to upsample a (1, 2, 2, 2) volume by 2 with 'nearest': 0 the number (the
+    input's rank when added), 1 the scale_factor triple, 2 the number with dims=3."""
+    if c == 1:
+        return kw_ints("scale_factor", ints3(2, 2, 2))
+    var kw = kw_int("scale_factor", 2)
+    if c == 2:
+        kw.put_int("dims", 3)
+    return kw^
 
 
 def check_layer_objects() raises:
@@ -552,18 +564,44 @@ def check_layer_objects() raises:
         finally:
             pb_free(m)
             pb_free(us)
-    # upsample(scale_factor=2, mode='trilinear') == upsample3d(scale_factor=2, mode='trilinear')
+    # lane w685 (upsample3d folded into upsample): one upsample, its rank from the call or the input. On (1, 2, 2, 2)
+    # samples upsample(scale_factor=2) (stating no rank: the input's four axes), upsample(scale_factor=(2, 2, 2)) and
+    # upsample(scale_factor=2, dims=3) each append the one 3-D nearest record (named upsample3d, its kind), the same as
+    # the Upsample object; upsample(scale_factor=2, mode='trilinear') the 3-D trilinear one
+    var ref3 = seq_new(ints4(1, 2, 2, 2))
+    var spec3 = spec_new(String("Upsample"), kw_int("scale_factor", 2))
+    try:
+        accepted(add_spec_refusal(ref3, spec3), "add(Upsample(scale_factor=2)) on a volume")
+        for c in range(3):  # small-loop(3 call forms)
+            var m = seq_new(ints4(1, 2, 2, 2))
+            try:
+                add_ok(m, "upsample", _upsample_volume_form(c))
+                var l = layers_of(m)
+                require(l.count() == 1 and l.names[0] == "upsample3d",
+                        "upsample form " + String(c) + " appended " + l.names[0])
+                require(same_model_layers(m, ref3), "upsample form " + String(c) + " is not Upsample(scale_factor=2)")
+            finally:
+                pb_free(m)
+    finally:
+        pb_free(ref3)
+        pb_free(spec3)
     var ua = seq_new(ints4(1, 2, 2, 2))
-    var ub = seq_new(ints4(1, 2, 2, 2))
     try:
         var uk = kw_int("scale_factor", 2)
         uk.put_text("mode", "trilinear")
         add_ok(ua, "upsample", uk)
-        add_ok(ub, "upsample3d", uk)
-        require(same_model_layers(ua, ub), "upsample(trilinear) is not upsample3d(trilinear)")
+        var l = layers_of(ua)
+        require(l.count() == 1 and l.names[0] == "upsample3d", "upsample(trilinear) appended " + l.names[0])
     finally:
         pb_free(ua)
-        pb_free(ub)
+    # a model whose input is not known when the layer is added: a number and 'nearest' keep the 1-D / 2-D record
+    var lazy = seq_new(List[Int]())
+    try:
+        add_ok(lazy, "upsample", kw_int("scale_factor", 2))
+        var l = layers_of(lazy)
+        require(l.count() == 1 and l.names[0] == "upsample", "a lazy upsample(scale_factor=2) appended " + l.names[0])
+    finally:
+        pb_free(lazy)
     # in_channels is checked
     var ic = seq_new(ints4(2, 4, 4, 4))
     var sic = _conv3d_spec(3, 4, 3, 0)
@@ -641,12 +679,23 @@ def check_layer_objects() raises:
     # method refusals
     var mr = seq_new(List[Int]())
     try:
+        # (lane w685: upsample3d is removed, refused naming upsample; the 3-D form's refusals are upsample's)
+        refused_with(add_refusal(mr, "upsample3d", kw_int("scale_factor", 2)),
+                     "'upsample3d': it was removed; use upsample(", "upsample3d (removed)")
         var u1 = kw_int("scale_factor", 2)
         u1.put_text("mode", "bilinear")
-        refused_with(add_refusal(mr, "upsample3d", u1), "mode must be 'nearest' or 'trilinear'", "upsample3d bilinear")
+        u1.put_int("dims", 3)
+        refused_with(add_refusal(mr, "upsample", u1), "state different numbers of spatial axes",
+                     "upsample bilinear dims=3")
         var u2 = kw_int("scale_factor", 2)
         u2.put_bool("align_corners", True)
-        refused_with(add_refusal(mr, "upsample3d", u2), "align_corners", "upsample3d align_corners")
+        u2.put_int("dims", 3)
+        refused_with(add_refusal(mr, "upsample", u2), "align_corners", "upsample dims=3 align_corners")
+        refused_with(add_refusal(mr, "upsample", kw_ints("scale_factor", ints3(2, 2, 3))),
+                     "scale_factor must be one positive", "upsample((2, 2, 3))")
+        var u4 = kw_int("scale_factor", 2)
+        u4.put_int("dims", 4)
+        refused_with(add_refusal(mr, "upsample", u4), "dims must be 1, 2 or 3", "upsample dims=4")
     finally:
         pb_free(mr)
     var ct = seq_new(ints3(2, 4, 4))
@@ -655,7 +704,7 @@ def check_layer_objects() raises:
         c.put_int("kernel_size", 2)
         add_ok(ct, "conv_transpose3d", c)
         add0(ct, "flatten")
-        add_ok(ct, "linear", kw_int("units", 1))
+        add_ok(ct, "linear", kw_int("out_features",1))
         var said = String("")
         try:
             _ = _fit_once(ct, _vol(2, 32), 2, 32)
@@ -672,7 +721,7 @@ def check_layer_objects() raises:
         c.put_int("groups", 2)
         add_ok(lay, "conv_transpose3d", c)
         add0(lay, "flatten")
-        add_ok(lay, "linear", kw_int("units", 1))
+        add_ok(lay, "linear", kw_int("out_features",1))
         _ = _fit_once(lay, _vol(2, 32), 2, 32)
         require(same_ints(state_shape(lay, "0.weight"), _ints5(4, 3, 1, 2, 3)), "conv_transpose3d 0.weight")
         require(same_ints(state_shape(lay, "0.bias"), ints1(6)), "conv_transpose3d 0.bias")
@@ -705,7 +754,7 @@ def check_layers3d_fit() raises:
         add_ok(m, "instance_norm3d", inn)
         accepted(add_spec_refusal(m, cv), "add(Conv3d(4, 1, 1))")
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var out = _fit_once(m, _vol(4, 24), 4, 24)
         require(len(out) == 4 and all_finite(out) and all_finite(params_of(m)), "the 3-D layer model is not finite")
     finally:
@@ -840,7 +889,7 @@ def check_afno2d() raises:
     try:
         add_ok(i1, "afno2d", kw_int("hidden_size", 8))
         add0(i1, "flatten")
-        add_ok(i1, "linear", kw_int("units", 1))
+        add_ok(i1, "linear", kw_int("out_features",1))
         var said = String("")
         try:
             _ = _fit_once(i1, _vol(2, 96), 2, 96)
@@ -855,7 +904,7 @@ def check_afno2d() raises:
         k.put_int("num_blocks", 2)
         add_ok(i2, "afno2d", k)
         add0(i2, "flatten")
-        add_ok(i2, "linear", kw_int("units", 1))
+        add_ok(i2, "linear", kw_int("out_features",1))
         var said = String("")
         try:
             _ = _fit_once(i2, _vol(2, 24), 2, 24)
@@ -871,7 +920,7 @@ def check_afno2d() raises:
         k.put_int("hidden_size_factor", 2)
         add_ok(p, "afno2d", k)
         add0(p, "flatten")
-        add_ok(p, "linear", kw_int("units", 1))
+        add_ok(p, "linear", kw_int("out_features",1))
         _ = _fit_once(p, _vol(2, 96), 2, 96)
         require(same_ints(state_shape(p, "0.w1"), ints4(2, 2, 2, 4)), "0.w1")
         require(same_ints(state_shape(p, "0.b1"), ints3(2, 2, 4)), "0.b1")
@@ -955,7 +1004,7 @@ def check_sliding_window() raises:
     var v = seq_new(ints3(1, 4, 4))
     try:
         add0(v, "flatten")
-        add_ok(v, "linear", kw_int("units", 2))
+        add_ok(v, "linear", kw_int("out_features",2))
         compile_ok(v, "mse", "adam", 0.001)
         fit_y(v, List[Float32](length=64, fill=Float32(0)), 4, 16, 1, List[Float32](length=8, fill=Float32(0)), 2, 1,
               0, 0)

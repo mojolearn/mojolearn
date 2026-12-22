@@ -12,9 +12,9 @@ without compiling the families in; each layout names the hook that packs it.
   SCVI.load                   word 32 the path's byte count, its bytes from word 33 (scvi/scvi_schema.mojo
                               `scvi_load_path_hook`, SCVI_W_SOURCE / SCVI_WORDS); the loaded weights are the fitted
                               attributes. Cut.
-  Sequential.from_checkpoint, word 0 the checkpoint form (3), word 1 the byte count, the bytes from word 2
-  Sequential.load             (autograd/sequential_admit.mojo `sequential_checkpoint_hook`); the read parameters are
-                              `params_`. Cut.
+  Sequential.load             word 0 the checkpoint form (3), word 1 the byte count, the bytes from word 2
+                              (autograd/sequential_admit.mojo `sequential_checkpoint_hook`); the read parameters are
+                              `params_`. Cut. (Lane w685: Sequential.from_checkpoint, its second name, removed.)
   ImportedTreeModel           word 2 is 1 for model_file (0 for model_str: the text IS the content, hashed as packed),
                               word 3 the byte count, the bytes from word 4 (xtrees/import_schema.mojo
                               `import_source_hook`); no fitted attribute holds the trees, so the path's words are
@@ -50,7 +50,10 @@ def settings_path_span(name: String, words: List[Float64], mut start: Int, mut e
         if n > _SCVI_SOURCE_WORD:
             start = _SCVI_SOURCE_WORD
         return False
-    if name == "Sequential.from_checkpoint" or name == "Sequential.load":
+    # TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API) deleted 2026-12-23 by lane w685; code
+    # recoverable at lane/w677-nn-state-dict-init a70f804b23 (`name == "Sequential.from_checkpoint" or`).
+    # Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED: docs/TOMBSTONES.md).
+    if name == "Sequential.load":
         if n > 1 and Int(words[0]) == _SEQ_CHECKPOINT_FORM:
             start = 1
             end = min(n, 2 + member_words_byte_slots(Int(words[1])))

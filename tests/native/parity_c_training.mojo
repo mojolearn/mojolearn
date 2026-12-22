@@ -36,7 +36,7 @@ from native.parity_c_common import (
     Block, seq_new, add_ok, add0, add_refusal, compile_ok, configure_sched_refusal, layers_of, names_are, state_dict,
     state_names, params_of, predict, predict_lengths, fit_y, fit_codes, fit_y_refusal, pc_fit, pc_fit_refusal,
     pc_call, kw_int, kw_float, kw_text, kw_bool, put_ints, put_floats, ints1, ints2, ints3, refused_with, accepted,
-    all_finite, same64, same_ints, scratch_path, drop_file, save_checkpoint, export_model, from_checkpoint,
+    all_finite, same64, same_ints, scratch_path, drop_file, save_model,
     load_model, grid, field_values, field_at, data_names, step_call, step_refusal, digest_of, attr_or_empty,
 )
 from native.parity_b_common import ResultArray
@@ -80,8 +80,9 @@ struct Cfg(Copyable, Movable):
     """configure's objects by name (lane w655, task O: the object form of the old compile(loss=..., optimizer=...,
     lr=..., schedule=..., <options>)): each option is given to the object it belongs to, as PyTorch's: the loss's
     (reduction, beta, delta, ignore_index, ...) in `loss_kw`, the optimizer's (lr, momentum, betas, eps, ...) in
-    `opt_kw`, the schedule's in `sched_kw` (a schedule that names its rate, as StepLR's base_lr or OneCycleLR's
-    max_lr, sets the training rate), configure's own keywords (max_grad_norm, clip_grad_value, accumulation_steps,
+    `opt_kw`, the schedule's in `sched_kw` without its optimizer (`configure_sched_refusal` makes the schedule over
+    the optimizer object, lane w662; the base rate is the optimizer's lr, OneCycleLR's max_lr and CyclicLR's
+    base_lr / max_lr stay the schedule's), configure's own keywords (max_grad_norm, clip_grad_value, accumulation_steps,
     no_decay, ...) in `extra`. `loss`, `optimizer` and `schedule` are the old names or class names
     (tests/native/parity_c_common.mojo `configure_sched_refusal`); schedule "" is none."""
     var loss: String
@@ -226,8 +227,8 @@ def check_loss_fits_and_refusals() raises:
         var path = scratch_path("loss" + String(c) + ".ckpt")
         try:
             _fit_reg(m, 64, 2, 32, 6)
-            save_checkpoint(m, path)
-            var back = from_checkpoint(path)
+            save_model(m, path)
+            var back = load_model(path)
             try:
                 require(same64(predict(back, _x(64, 4), 64, 4, 1), predict(m, _x(64, 4), 64, 4, 1)),
                         "the loss checkpoint predicts other bits")
@@ -327,8 +328,8 @@ def check_loss2() raises:
         add_ok(nm, "log_softmax", Kw())
         accepted(_configure_said(nm, nk), "nll with ignore_index=9")
         _fit_cls(nm, 96, y9, 1, 32, 0)
-        save_checkpoint(nm, path)
-        var back = from_checkpoint(path)
+        save_model(nm, path)
+        var back = load_model(path)
         try:
             var kw = kw_int("epochs", 1)
             kw.put_bool("resume", True)
@@ -422,11 +423,10 @@ def check_optim_defaults() raises:
     var rp2 = _sched("ReduceLROnPlateau")
     rp2.sched_kw.put_float("factor", 0.1)
     require(_same_training(rp, rp2), "ReduceLROnPlateau's factor is not 0.1")
+    # lane w690: StepLR(optimizer, step_size, gamma) (lane w662): the base rate 0.001 is the optimizer's lr (`_sched`)
     var st = _sched("StepLR")
-    st.sched_kw.put_float("base_lr", 0.001)
     st.sched_kw.put_int("step_size", 1)
     var st2 = _sched("StepLR")
-    st2.sched_kw.put_float("base_lr", 0.001)
     st2.sched_kw.put_int("step_size", 1)
     st2.sched_kw.put_float("gamma", 0.1)
     require(_same_training(st, st2), "StepLR's gamma is not 0.1")
@@ -488,12 +488,10 @@ def check_optim_refusals() raises:
     put_ints(k.sched_kw, "milestones", ints2(3, 2))
     kws.append(k^)
     words.append("ValueError: MultiStepLR: milestones must be 1 to 8 rising whole epochs >= 0")
-    k = _sched("WarmupLinearLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
-    kws.append(k^)
+    # lane w690: no peak_lr (lane w662): the warmup's peak is the optimizer's lr, 0.001 (`_sched`)
+    kws.append(_sched("WarmupLinearLR"))
     words.append("needs total_steps")
     k = _sched("WarmupLinearLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
     k.sched_kw.put_int("warmup_steps", 5)
     k.sched_kw.put_int("total_steps", 5)
     kws.append(k^)
@@ -559,12 +557,9 @@ def check_optim_refusals() raises:
     k.sched_kw.put_text("mode", "sine")
     kws.append(k^)
     words.append("mode must be")
-    k = _sched("WarmupCosineLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
-    kws.append(k^)
+    kws.append(_sched("WarmupCosineLR"))  # (lane w690: no peak_lr, as WarmupLinearLR above)
     words.append("needs total_steps")
     k = _sched("WarmupCosineLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
     k.sched_kw.put_int("total_steps", 4)
     k.sched_kw.put_int("warmup_steps", 4)
     kws.append(k^)
@@ -643,8 +638,7 @@ def check_optim_fits() raises:
     k.opt_kw.put_float("momentum_decay", 0.01)
     _fits_finite(k, "NAdam decoupled")
     k = _opt_lr("radam", 0.01)
-    k.schedule = String("WarmupCosineLR")
-    k.sched_kw.put_float("peak_lr", 0.01)
+    k.schedule = String("WarmupCosineLR")  # (lane w690: the peak is RAdam's lr 0.01; no peak_lr, lane w662)
     k.sched_kw.put_int("warmup_steps", 2)
     k.sched_kw.put_int("total_steps", 12)
     _fits_finite(k, "RAdam WarmupCosineLR")
@@ -714,8 +708,7 @@ def check_optim_fits() raises:
         pb_free(m)
     # the training words survive a checkpoint: a resumed loaded half equals the whole fit
     var tw = _opt_lr("radam", 0.01)
-    tw.schedule = String("WarmupCosineLR")
-    tw.sched_kw.put_float("peak_lr", 0.01)
+    tw.schedule = String("WarmupCosineLR")  # (lane w690: the peak is RAdam's lr 0.01; no peak_lr, lane w662)
     tw.sched_kw.put_int("warmup_steps", 2)
     tw.sched_kw.put_int("total_steps", 12)
     tw.extra.put_float("max_grad_norm", 0.5)
@@ -727,8 +720,8 @@ def check_optim_fits() raises:
     try:
         _fit_reg(whole, 96, 4, 32, 0)
         _fit_reg(half, 96, 2, 32, 0)
-        save_checkpoint(half, path)
-        var loaded = from_checkpoint(path)
+        save_model(half, path)
+        var loaded = load_model(path)
         try:
             var kw = _fit_kw(2, 32, 0, True)
             kw.put_bool("resume", True)
@@ -903,8 +896,8 @@ def check_train_step() raises:
         var fields = state_dict(s)
         var at = field_at(fields, "0.weight")
         require(at >= 0, "state_dict after a step has no 0.weight")
-        save_checkpoint(s, path)
-        var again = from_checkpoint(path)
+        save_model(s, path)
+        var again = load_model(path)
         try:
             require(same64(params_of(again), params_of(s)), "the checkpoint after a step differs")
             _ = step_call(s, "train_step", x, xs, y, List[Int](), ys, 0)
@@ -1090,8 +1083,8 @@ def check_ctc_round_trip() raises:
         block.i64(tl, ints1(n))
         pc_fit(m, x, n, 32, 1, List[Float32](), 2, y, kw, block)
         var want = predict_lengths(m, String("predict"), x, n, 32, 1, il)
-        save_checkpoint(m, ckpt)
-        var back = from_checkpoint(ckpt)
+        save_model(m, ckpt)
+        var back = load_model(ckpt)
         try:
             names_are(layers_of(back), layers_of(m).names, "the ctc checkpoint's layers")
             require(same64(predict_lengths(back, String("predict"), x, n, 32, 1, il), want),
@@ -1111,7 +1104,7 @@ def check_ctc_round_trip() raises:
                     "the resumed ctc loss curve differs")
         finally:
             pb_free(back)
-        export_model(m, mlx)
+        save_model(m, mlx, False)
         var loaded = load_model(mlx)
         try:
             require(same64(predict_lengths(loaded, String("predict"), x, n, 32, 1, il),

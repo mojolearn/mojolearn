@@ -41,8 +41,8 @@ The record (Python's: format, recipe, recipe_sha256, data_sha256, version, vendo
 verdict) is written to `record_out`, else `<stem>.record.json` beside the recipe path (`example-<name>.record.json`
 for a shipped one; none for a recipe given as JSON text), as json.dump(indent=1, sort_keys=True) writes it
 (core/recipe_entry.mojo `recipe_json_write`). `save` (the C form's addition) saves the fitted model there (a
-Sequential's checkpoint through its save_checkpoint, with its verify sidecar; an estimator's model file, the bytes of
-mojolearn_model_save), so a later verify_model reads it.
+Sequential's checkpoint through its save (optimizer=True), with its verify sidecar; an estimator's model file, the
+bytes of mojolearn_model_save), so a later verify_model reads it.
 
 THE REQUEST (VERIFY_RECIPE_ADDRESSES 6, VERIFY_RECIPE_INTS 9, VERIFY_RECIPE_FLOATS 0; every word borrowed until return):
   addresses 0 the output bytes, 1 recipe (TEXT), 2 against (TEXT; 0 None), 3 record_out (TEXT; 0 None), 4 save (TEXT;
@@ -979,7 +979,8 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
     var entry = member_state_find(handle)
     ref e = schema_estimator_ref(entry[].record.index)[]
     var refused_names: List[String] = [String("fit"), String("configure"), String("predict"), String("predict_proba"),
-                                       String("save_checkpoint"), String("export"), String("load_state_dict")]
+                                       String("save"), String("load_state_dict")]  # (lane w685: save_checkpoint
+    # and export are one save, a removed name is no method of the schema and is refused below as any unknown name)
     for c in range(json_count(doc, calls)):  # driver-loop: over the recipe's layer calls (model structure)
         var call = json_item(doc, calls, c)
         var parts = List[Int]()
@@ -998,7 +999,7 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
             raise _refused("a layer call is [name, args..., {kwargs}], not " + text)
         var name = doc.text[parts[0]].copy()
         var bad = name.startswith("_")
-        for k in range(len(refused_names)):  # small-loop(seven names)
+        for k in range(len(refused_names)):  # small-loop(six names)
             bad = bad or name == refused_names[k]
         var m = schema_method_find(e, name)
         if bad or m < 0:
@@ -1429,14 +1430,15 @@ def _answers(handle: Int, doc: JsonDoc, root: Int, data: RecipeData) raises -> L
 
 
 def _save(handle: Int, path: String) raises:
-    """The fitted model saved at `path` (the C form's `save`): a Sequential through its save_checkpoint (the core's
-    one checkpoint writer and its verify sidecar), an estimator's model file (mojolearn_model_save's bytes)."""
+    """The fitted model saved at `path` (the C form's `save`): a Sequential through its save (the core's one
+    checkpoint writer and its verify sidecar; optimizer=True, its default, as save_checkpoint wrote it), an
+    estimator's model file (mojolearn_model_save's bytes)."""
     var entry = member_state_find(handle)
     if entry[].family == _FAMILY_NN_SEQUENTIAL:
         var keys: List[String] = [String("path")]
         var values = List[SchemaValue]()
         values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
-        _call_method(handle, String("save_checkpoint"), keys, values)
+        _call_method(handle, String("save"), keys, values)  # (lane w685: was save_checkpoint, the same query 119)
         return
     var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
     var bytes = List[UInt8](length=max(n, 1), fill=0)

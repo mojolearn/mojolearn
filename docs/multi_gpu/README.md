@@ -100,11 +100,11 @@ trainer = LanguageModelTrainer(parameters, data_schedule=schedule, shape=shape,
 result = trainer.train_step(ids)        # 8 * shape.batch rows, shard k = rows k*batch .. (k+1)*batch
 result["loss"]                          # the row-weighted mean of the 8 shard losses
 trainer.shard_losses_                   # each shard's loss, in shard order
-trainer.export_checkpoint("ckpt.json")
+trainer.save("ckpt.json")
 gradients = trainer.export_gradients()  # the reduced gradient the step applied
 
 # Exactly the same logical shard count, shape and order on one device.
-replay = LanguageModelTrainer.from_checkpoint("ckpt.json", devices=(0,), logical_shards=8)
+replay = LanguageModelTrainer.load("ckpt.json", devices=(0,), logical_shards=8)
 replay.train_step(next_ids)
 ```
 
@@ -558,7 +558,7 @@ from mojolearn import LanguageModelTrainer
 trainer = LanguageModelTrainer(parameters, data_schedule=schedule, shape=shape,
                                devices=(0, 1), logical_shards=3, schedule="model_pool")
 result = trainer.train_step(ids)        # 3 * shape.batch rows
-trainer.export_checkpoint("ckpt.json")
+trainer.save("ckpt.json")
 ownership = trainer.model_ownership()
 ```
 
@@ -598,10 +598,9 @@ the existing GPU kernels. Host work copies bytes and stages the transaction.
 ```python
 from mojolearn import LanguageModelTrainer
 
-replay = LanguageModelTrainer.from_checkpoint("ckpt.json", devices=(0,), logical_shards=3,
-                                              schedule="offload")
+replay = LanguageModelTrainer.load("ckpt.json", devices=(0,), logical_shards=3, schedule="offload")
 replay.train_step(next_ids)
-replay.export_checkpoint("continued.json")
+replay.save("continued.json")
 ```
 
 Exactly one physical device is required. Logical microbatch count, order,

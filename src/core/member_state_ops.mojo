@@ -1266,7 +1266,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # lane wire-core2 / integ2: four compares for every other construction. Audit w540-p4a: LM_BYTE too, the
         # training cell's entry of LanguageModelTrainer(devices=) (training/seam_byte_parallel.mojo reads it at the
         # construction's cell build): lane w540-p4 published it from the raw construction only, so a trainer made BY
-        # NAME with devices (every adapter's path, and from_checkpoint) found no entry in the single library
+        # NAME with devices (every adapter's path, and LanguageModelTrainer.load) found no entry in the single library
         member_state_publish_late(e.family)
     elif e.family == MEMBER_FAMILY_ENSEMBLE and e.kind == META_ITERIMP:
         # lane w42-compile-fix: an IterativeImputer (any wrapper of it is made after it, by its handle) may renew a

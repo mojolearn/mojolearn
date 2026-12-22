@@ -37,7 +37,7 @@ print(clf.loss_curve_[-1])
 
 The parameters are initialized from `seed`, the rows are shuffled from `seed` every epoch, and
 `clf.params_` holds every trained parameter as one flat float32 vector. For regression, use
-`loss="mse"` or `loss="huber"` with one output per target column.
+`mojolearn.nn.MSELoss()` or `mojolearn.nn.HuberLoss()` with one output per target column.
 
 Add `.dropout(0.2)` between layers to drop activations during training. Prediction and validation
 use every activation. Its seeded masks continue across resumed training calls.
@@ -397,15 +397,15 @@ supports recorded gradients through its input, scale and bias.
 
 ## Save a trained model for inference
 
-`model.export("model.ckpt")` writes the layers and the trained parameters (and a classifier's classes),
-without the optimizer state. `mojolearn.Sequential.load("model.ckpt")` reads it back on any install, a
-GPU install or the CPU-only install, and `predict` and `predict_proba` return the same values there as
-on the machine that trained it. To keep training later, save with `save_checkpoint` instead and see
-[Moving training between vendors](cross_vendor_training.md).
+`model.save("model.ckpt", optimizer=False)` writes the layers and the trained parameters (and a
+classifier's classes), without the optimizer state. `mojolearn.Sequential.load("model.ckpt")` reads it back
+on any install, a GPU install or the CPU-only install, and `predict` and `predict_proba` return the same
+values there as on the machine that trained it. To keep training later, save with `model.save(path)` (its
+default `optimizer=True` keeps the optimizer state) and see [Moving training between vendors](cross_vendor_training.md).
 
 <!-- block: export -->
 ```python
-clf.export("model.ckpt")
+clf.save("model.ckpt", optimizer=False)
 served = mojolearn.Sequential.load("model.ckpt")
 labels_served = served.predict(X)
 ```
@@ -434,7 +434,7 @@ batch2 = rng.standard_normal((8, 1, 8, 8), dtype=np.float32)
 with ops.Session() as s:
     images = s.tensor(batch1)
     h = s.max_pool2d(s.relu(s.conv2d(images, s.tensor(K), padding=1)), 2)
-    proba = s.softmax(s.linear(s.flatten(h), s.tensor(W)))         # (8, 2)
+    proba = s.softmax(s.linear(s.flatten(h, 1), s.tensor(W)))      # (8, 64) -> (8, 2), torch's flatten(1)
     eager = s.numpy(proba)
     model = s.capture(inputs=[images], outputs=[proba])
     s.reset()                         # the program keeps what it needs
@@ -611,7 +611,7 @@ exporting and importing a new artifact.
 ## Verify a model on another GPU
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. You can check this
-for your own model. `Program.save`, `Sequential.save_checkpoint` and `Sequential.export` write a report
+for your own model. `Program.save` and `Sequential.save` write a report
 beside the model file, `<file>.verify.json`. The report holds the model's outputs on a fixed set of
 seeded inputs, by digest. Copy both files to the other machine and run `python -m mojolearn verify-model`
 there. It loads the model, runs it on the same inputs and compares every output with the report.
@@ -627,7 +627,7 @@ labels = (X[:, 0] > X[:, 1]).astype(np.int64)
 clf = mojolearn.Sequential().linear(16).relu().linear(2)
 clf = clf.configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01))
 clf = clf.fit(X, labels, epochs=5, batch_size=32, seed=0)
-clf.export("classifier.ckpt")   # also writes classifier.ckpt.verify.json
+clf.save("classifier.ckpt", optimizer=False)   # also writes classifier.ckpt.verify.json
 ```
 
 On the other machine, with `classifier.ckpt` and `classifier.ckpt.verify.json` in the current directory:

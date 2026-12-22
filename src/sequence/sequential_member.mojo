@@ -23,7 +23,7 @@ workspace per descriptor call, as the CNN member's route).
 
 NEW WORDS (core/schema/nn_sequential.json packs them): [0] the form: 0 Sequential(...) ([1] the input_shape's
 dimension count (0: None), [2 ..] its dimensions: autograd/sequential_admit.mojo `sequential_shape_hook`), 1 UNet
-(THE UNET WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.from_checkpoint / Sequential.load ([1]
+(THE UNET WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.load ([1]
 the path's byte count, [2 ..] its UTF-8 bytes eight a word: `sequential_checkpoint_hook`).
 
 METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
@@ -40,7 +40,8 @@ METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
     110 apply_gradients(arrays: grads), 111 forward(arrays: X, lengths), 112 evaluate(arrays: X, y, lengths,
       target_lengths), 113 next_tokens(arrays: X, lengths), 114 state_dict(), 115 load_state_dict(state, source,
       names, prefix, strict; arrays: the mapping's tensors, named), 116 parameters(), 117 named_parameters(),
-      118 to(device, dtype), 119 save_checkpoint(path), 120 export(path), 121 sliding_window_inference(arrays: X,
+      118 to(device, dtype), 119 save(path, optimizer) (lane w685: was save_checkpoint; 120, export, retired: it
+      is save(path, optimizer=False)), 121 sliding_window_inference(arrays: X,
       roi_weight_map; values: roi_size .. buffer_dim), 122 train_step / 123 train_steps / 124 loss_and_grads
       (values: seed; arrays: X, y, lengths, target_lengths).
   FIT (MEMBER_FIT_OPTIONS words, core/schema/nn_sequential.json fit): [0] epochs; [1] batch_size given; [2]
@@ -336,8 +337,11 @@ comptime _Q_LOAD_STATE_DICT = 115
 comptime _Q_PARAMETERS = 116
 comptime _Q_NAMED_PARAMETERS = 117
 comptime _Q_TO = 118
-comptime _Q_SAVE_CHECKPOINT = 119
-comptime _Q_EXPORT = 120
+comptime _Q_SAVE = 119  # save(path, *, optimizer=True) (lane w685: was save_checkpoint's query)
+# TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API: one save / load pair) deleted 2026-12-23 by
+# lane w685; code recoverable at lane/w677-nn-state-dict-init a70f804b23: _Q_EXPORT = 120 (export(path), now
+# save(path, optimizer=False): the same `_save_path(slot, call, True)`); query 120 is retired, never reused.
+# Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED: docs/TOMBSTONES.md).
 comptime _Q_SLIDING_WINDOW = 121
 comptime _Q_TRAIN_STEP = 122
 comptime _Q_TRAIN_STEPS = 123
@@ -1023,10 +1027,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("TypeError: Sequential.fit(source=) takes no graph")
         # lane driver-gaps (2026-12-08): a source fit takes devices and logical_shards (each batch the source gives
         # split into the array fit's logical shards); its position is the source's, so a periodic checkpoint stays
-        # the array fit's (save_checkpoint after a call with steps= keeps the source's position)
+        # the array fit's (save after a call with steps= keeps the source's position)
         if plan_words.every > 0:
             raise Error("ValueError: Sequential.fit(source=) stops at a batch with steps= and keeps the source's "
-                + "position in save_checkpoint; checkpoint_every applies to a fit on arrays")
+                + "position in save; checkpoint_every applies to a fit on arrays")
         if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
             raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
                         + "configure without them or fit without the plan")
@@ -1051,7 +1055,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: restore_best_weights requires validation_data")
     var resume = w[_FW_RESUME] != 0.0
     if resume and len(slot[].fit_state) == 0:
-        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+        raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
+                    + "saved with its optimizer state) first")
     var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
     var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
     var epochs = Int(w[_FW_EPOCHS])
@@ -1443,7 +1448,7 @@ def _fit_sample(slot: _SlotP, resume: Bool, dims: List[Int], mut sample: List[In
     """The sample shape of a fit's X (`seq_sample_shape`), with one rule for a resumed fit: a model with no
     input_shape and a fitted sample shape (a loaded checkpoint: "the file's sample shape", `_load_checkpoint_into`)
     given a MATRIX X of its fitted feature count takes that sample shape, as a model built with input_shape takes its
-    own (Sequential.from_checkpoint(...).fit(X_flat, y, resume=True) was refused 'takes inputs of the shape the model
+    own (Sequential.load(...).fit(X_flat, y, resume=True) was refused 'takes inputs of the shape the model
     was fitted on'). Once per fit: a few compares and the sample's copy."""
     if (resume and slot[].ranked and not slot[].desc.has_shape and len(dims) == 2 and len(slot[].sample) > 0
             and dims[1] == slot[].n_features):
@@ -1507,7 +1512,8 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         raise Error("ValueError: restore_best_weights requires validation_data")
     var resume = w[_FW_RESUME] != 0.0
     if resume and len(slot[].fit_state) == 0:
-        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+        raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
+                    + "saved with its optimizer state) first")
     var epochs = Int(w[_FW_EPOCHS])
     if epochs < 1:
         raise Error("ValueError: epochs must be >= 1")
@@ -3634,8 +3640,9 @@ def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bo
                 n_outputs: Int, y_1d: Bool, n_iter: Int, class_count: Int, mut ip: List[Int],
                 mut fp: List[Float64]):
     """The checkpoint builder's option and float words (the door's `sequential_save` words, :117-221): the compile
-    words, the fitted shape, the epochs run and the class count. One body for save_checkpoint / export (`_checkpoint`,
-    from the fitted fields) and a fit's periodic checkpoint (lane dist-train, `_fit`, from the fit's own words)."""
+    words, the fitted shape, the epochs run and the class count. One body for save with and without the optimizer
+    state (`_checkpoint`, from the fitted fields) and a fit's periodic checkpoint (lane dist-train, `_fit`, from the
+    fit's own words)."""
     ref c = slot[].compiled
     ip = [1 if export else 0, Int(c[SEQ_C_LOSS]) + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]),
           Int(c[SEQ_C_FLAGS]), Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), Int(c[SEQ_C_NO_CHANGE]), batch,
@@ -3674,7 +3681,8 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
     if not slot[].has_params or len(slot[].compiled) < SEQ_COMPILE_WORDS:
         raise Error("ValueError: call fit before saving the model")
     if not export and len(slot[].fit_state) != FIT_STATE_WORDS:
-        raise Error("ValueError: this model holds no training state (it was loaded from an export); use export")
+        raise Error("ValueError: this model holds no training state (it was loaded from a file saved with "
+                    + "optimizer=False); use save(path, optimizer=False)")
     _fitted_program(slot)
     ref c = slot[].compiled
     var ip = List[Int]()
@@ -3716,8 +3724,9 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
 
 def sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[UInt8]:
     """mojolearn_model_save of a Sequential state (core/archive_member_entry.mojo): the MLCKPT01 file's bytes, the
-    full checkpoint when the state holds a training state, else the export (a model loaded from an export). The
-    file the Python package's save_checkpoint / export writes for the same model, byte for byte."""
+    full checkpoint when the state holds a training state, else the inference form (a model loaded from a file saved
+    with optimizer=False). The file Sequential.save writes for the same model (optimizer=True when the state holds a
+    training state, else optimizer=False), byte for byte."""
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
     _settle(slot, _entry_of(route))
     if slot[].w_session != 0:
@@ -3839,11 +3848,22 @@ def _probe_report(
                               output_json)
 
 
-def _save_path(slot: _SlotP, call: _CallP, export: Bool) raises:
-    """save_checkpoint(path) / export(path): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
+def _save_optimizer(call: _CallP) -> Bool:
+    """save's `optimizer` (value 1, keyword-only; the schema's kind texts refuse every kind but a bool): True when
+    not given (its default). Once per save (lane w685)."""
+    if seq_value_none(call, 1):
+        return True
+    return seq_value_truthy(call, 1)
+
+
+def _save_path(slot: _SlotP, call: _CallP) raises:
+    """save(path, *, optimizer=True): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
     beside it `<path>.verify.json`, this install's report (the door's `_sidecar`, :53-114): the seeded probe's
-    input and output digests (`_probe_report`, seed 0)."""
+    input and output digests (`_probe_report`, seed 0). optimizer=False writes the inference form (`export`: no
+    optimizer state), the form the removed export(path) wrote (lane w685: one name, the choice a parameter read
+    once here; the body below is the one it was)."""
     var path = seq_value_text(call, 0, "path")
+    var export = not _save_optimizer(call)
     var ck = _checkpoint(slot, export)
     var sha = save_checkpoint_sha256(path, ck)
     # the probe: 16 seeded rows (ids in the first layer's range), or one sample on the seeded ring graph
@@ -3857,9 +3877,9 @@ def sequential_file_report(
     route: DeviceRoute, path: String, sha256: String, nbytes: Int, execution_device: String, seed: Int,
     rows_asked: Int, id_range_asked: Int, graph_nodes_asked: Int, graph_edges_asked: Int, given: VerifyGiven,
 ) raises -> String:
-    """verify-model of a Sequential checkpoint or export (core/model_verify_entry.mojo; Python's
-    `Sequential.load(path)` then `_forward(X, OUT_RAW)`): the file read by the core's one reader into a state of its
-    own (refusals in the reader's words, `path` in them), `_probe_report` run once on `route`'s column, the state
+    """verify-model of a Sequential file, saved with or without its optimizer state (core/model_verify_entry.mojo;
+    Python's `Sequential.load(path)` then `_forward(X, OUT_RAW)`): the file read by the core's one reader into a
+    state of its own (refusals in the reader's words, `path` in them), `_probe_report` run once on `route`'s column, the state
     released. Once per verify-model call."""
     var handle = _mint(SeqDesc())
     try:
@@ -4384,10 +4404,8 @@ def _admit(slot: _SlotP, call: _CallP) raises:
         _load_registry(slot, call)  # leftovers3: LanguageModel(parameters=)
     elif query == _Q_TO:
         _to(slot, call)
-    elif query == _Q_SAVE_CHECKPOINT:
-        _save_path(slot, call, False)
-    elif query == _Q_EXPORT:
-        _save_path(slot, call, True)
+    elif query == _Q_SAVE:
+        _save_path(slot, call)  # lane w685: save(path, optimizer=); export's arm (query 120) went with its name
     elif query == _Q_SLIDING_WINDOW:
         _sliding_window(slot, call)
     else:
@@ -4428,8 +4446,8 @@ def _wide_method_name(query: Int) -> String:
 
 def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
     """The admit methods of a float64 / float16 model (lane seq-dtypes): the containers (description only), to(),
-    save_checkpoint and export run as for float32; every other method runs float32 models only and is refused by name
-    with the way back (its float32 body reads params_ as float32 words). lane audit-wide: the steps and evaluate use
+    save (with or without the optimizer state) runs as for float32; every other method runs float32 models only and
+    is refused by name with the way back (its float32 body reads params_ as float32 words). lane audit-wide: the steps and evaluate use
     the wide training session; every other method settles it first (one Int compare when none is held)."""
     if (query != _Q_TRAIN_STEP and query != _Q_TRAIN_STEPS and query != _Q_LOSS_AND_GRADS and query != _Q_APPLY
             and query != _Q_EVALUATE and query != _Q_FORWARD):
@@ -4439,10 +4457,8 @@ def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
         _container(slot, call, query)
     elif query == _Q_TO:
         _to(slot, call)
-    elif query == _Q_SAVE_CHECKPOINT:
-        _save_path(slot, call, False)
-    elif query == _Q_EXPORT:
-        _save_path(slot, call, True)
+    elif query == _Q_SAVE:
+        _save_path(slot, call)
     # lane seq-dtypes2: the training steps and the weights in the model's dtype
     elif query == _Q_TRAIN_STEP:
         _wide_step(slot, call, STEP_PART_STEP, False)
@@ -4627,7 +4643,7 @@ def _new(call: _CallP) raises:
         slot[].lm_dims = dims^  # leftovers3: load_registry's map (LanguageModel(parameters=))
         return
     if kind == SEQ_CHECKPOINT_FORM:
-        # Sequential.from_checkpoint(path) / Sequential.load(path): the file read by the core's one reader
+        # Sequential.load(path): the file read by the core's one reader
         var count = Int(w[1])
         var path = member_words_take_text(call[].params, 2, count)
         var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
@@ -4798,7 +4814,8 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: restore_best_weights requires validation_data")
     var resume = w[_FW_RESUME] != 0.0
     if resume and (len(slot[].fit_state) == 0 or len(slot[].w_params) == 0):
-        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+        raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
+                    + "saved with its optimizer state) first")
     if seq_array(call, _FA_TARGET_LENGTHS).given():
         raise _wide_refuse(slot, "target_lengths (the ctc loss)")
     if seq_array(call, _FA_GRAPH).given():

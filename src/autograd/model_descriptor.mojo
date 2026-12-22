@@ -379,7 +379,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
         # logical shards (the streamed and stepped planned instances); a periodic checkpoint stays the array fit's
         if request.plan_every > 0:
             raise Error("ValueError: checkpoint_every applies to a fit on arrays; a fit from a source saves its "
-                        + "position with save_checkpoint after a call (steps=), a training step after any step")
+                        + "position with save after a call (steps=), a training step after any step")
         if request.step_part > STEP_PART_STEP:
             raise Error("ValueError: devices= applies to train_step and train_steps; loss_and_grads, "
                         + "apply_gradients and evaluate run on one device")

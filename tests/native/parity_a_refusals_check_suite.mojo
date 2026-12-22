@@ -292,7 +292,7 @@ def _scaler_save_load() raises:
     s.fit(x, 12, 2)
     var seen = s.member.attribute_as_f64(String("n_samples_seen_"))
     require(len(seen) == 2 and seen[0] == 11.0 and seen[1] == 12.0, "per-feature n_samples_seen_ is not [11, 12]")
-    var back = StandardScaler.load(s.save())
+    var back = StandardScaler.load(s.save_bytes())
     var again = back.member.attribute_as_f64(String("n_samples_seen_"))
     require(len(again) == 2 and again[0] == 11.0 and again[1] == 12.0, "n_samples_seen_ is not kept by load")
     var clean = blobs_x()

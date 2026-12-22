@@ -32,8 +32,8 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, f64s, _adopt, _give_back
 from native.parity_c_common import (
     Block, pc_call, field_at, put_handle, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, ints3, refused_with,
-    accepted, attr_or_empty, all_finite, same64, seq_new, add_ok, add0, compile_ok, configure_refusal, save_checkpoint,
-    from_checkpoint, scratch_path, drop_file, predict_lengths, pc_fit_refusal,
+    accepted, attr_or_empty, all_finite, same64, seq_new, add_ok, add0, compile_ok, configure_refusal, save_model,
+    load_model, scratch_path, drop_file, predict_lengths, pc_fit_refusal,
 )
 from native.parity_c_common2 import (
     scratch_dir, drop_dir, shards_write, source_kw, source_new, source_state, shard_lengths, SHARD_F, SHARD_LONGEST,
@@ -410,7 +410,7 @@ def check_sequential_resume() raises:
         var s1 = source_new(root)
         held.append(s1)
         _fit(whole, s1, _epochs(2))
-        # 726: 3 steps, checkpoint, from_checkpoint, 5 more with resume
+        # 726: 3 steps, save, Sequential.load, 5 more with resume
         var part = _regressor(1)
         held.append(part)
         var s2 = source_new(root)
@@ -418,8 +418,8 @@ def check_sequential_resume() raises:
         var k3 = _epochs(2)
         k3.put_int("steps", 3)
         _fit(part, s2, k3)
-        save_checkpoint(part, path)
-        var back = from_checkpoint(path)
+        save_model(part, path)
+        var back = load_model(path)
         held.append(back)
         var s3 = source_new(root)
         held.append(s3)

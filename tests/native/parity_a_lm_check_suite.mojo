@@ -9,14 +9,15 @@ typed wrappers or by query (`call_named`, parity_a_public.mojo `admit_flags` / `
 safetensors files are written by the check into a scratch directory it removes. Expected values are the old tests'
 literals or equalities of two routes.
 
-    0  oR36 at a shape whose JSON envelope exceeds 2 MiB: export_checkpoint is refused naming 2 MiB; the binary file's
-       SHA-256 is the one returned, its size is in (payload, payload + 1 MiB]; a restore has the same arrays and
-       metadata
+    0  oR36 at a shape whose JSON envelope exceeds 2 MiB: save (lane w685: was export_checkpoint) is refused naming
+       2 MiB; the binary file's SHA-256 is the one returned, its size is in (payload, payload + 1 MiB]; a restore
+       has the same arrays and metadata
     1  oR37 after one train_step: completed_steps 1, m and v not all zero; the binary file carries m, v, flags and
        completed_steps = next_batch_index = 1
     2  oR38 eight hostile float words survive the file bit for bit
     3  oR39 two saves of one state are the same file (and the same SHA-256)
-    4  oR42 from_checkpoint(device='metal') is refused in the device words; a plain restore's device is None
+    4  oR42 load(device='metal') (lane w685: was from_checkpoint) is refused in the device words; a plain restore's
+       device is None
     5  oR46 a device='cpu' trainer's binary checkpoint restores with device='cpu' at step 1, and the next step is 2
        (device='cpu' is served on every column: decided item 8)
     6  oR47 LanguageModelTrainer.for_inference (was LanguageModelInference) owns its parameters (its SHA-256
@@ -54,6 +55,7 @@ from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, pseudo, same_bytes, same_f32, NdArg, nd_f32, admit_flags,
     admit_named, fields_bytes, same_byte_lists, field_shape, shape_is, ints2, ints3, byte_lm_schedule_json,
+    configure_objects,
 )
 from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, write_text, read_bytes, sha256_hex, codec_self_check,
@@ -213,7 +215,7 @@ def _round_trip_large(d: String) raises:
                                                            _no_v()))
     var problem = String("")
     try:
-        _ = t.export_checkpoint(path=Optional[String](d + "/refused.json"))
+        _ = t.save(path=Optional[String](d + "/refused.json"))
     except error:
         problem = String(error)
     expect_words(problem, "2 MiB", "a JSON checkpoint above 2 MiB")
@@ -276,19 +278,19 @@ def _two_saves(d: String) raises:
 def _restore_device(d: String) raises:
     var t = _small(_default_params(23), _no_k(), _no_v())
     var path = d + "/state.json"
-    _ = t.export_checkpoint(path=Optional[String](path))
+    _ = t.save(path=Optional[String](path))
     var problem = String("")
     try:
         var k: List[String] = ["path", "device"]
         var v = List[SchemaValue]()
         v.append(named_text(path))
         v.append(named_text("metal"))
-        var back = LanguageModelTrainer.from_checkpoint(k^, v^)
+        var back = LanguageModelTrainer.load(k^, v^)
         _ = back.member.family()
     except error:
         problem = String(error)
     expect_words(problem, "device must be 'gpu', 'cpu' or None", "a restore on device='metal'")
-    var plain = LanguageModelTrainer.from_checkpoint(one_key(String("path")), one_value(named_text(path)))
+    var plain = LanguageModelTrainer.load(one_key(String("path")), one_value(named_text(path)))
     require(plain.member.get_param(String("device")).kind == named_none().kind, "a plain restore's device is not None")
 
 
@@ -485,12 +487,12 @@ def _sessions(d: String) raises:
         require(len(_query(t.member, MEMBER_OP_TRANSFORM, 4, head, 1, 4, _no_k(), _no_v()).f64(String("logits"))) == 128,
                 "logits are not (1, 4, 32)")
         var path = d + "/cpu" + String(resident) + ".json"
-        _ = t.export_checkpoint(path=Optional[String](path))
+        _ = t.save(path=Optional[String](path))
         var k: List[String] = ["path", "resident"]
         var v = List[SchemaValue]()
         v.append(named_text(path))
         v.append(named_bool(resident == 1))
-        var back = LanguageModelTrainer.from_checkpoint(k^, v^)
+        var back = LanguageModelTrainer.load(k^, v^)
         require(same_bytes(_bytes_of(back.state_dict(), String("parameters")), _bytes_of(state, String("parameters"))),
                 "a JSON restore lost the parameters")
 
@@ -685,10 +687,11 @@ def _lm_refusals() raises:
         problem = String(error)
     require(problem.byte_length() > 0, "lengths of 9 for 8 positions answered")
     var dense = made(String("Sequential"), _no_k(), _no_v())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("units")),
-                         one_value(named_int(4)), MemberMatrix(), MemberMatrix())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("loss")),
-                         one_value(named_text("mse")), MemberMatrix(), MemberMatrix())
+    # (lane w690: linear(out_features), PyTorch's name; was units=)
+    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(),
+                         one_key(String("out_features")), one_value(named_int(4)), MemberMatrix(), MemberMatrix())
+    # (audit w685a: configure(nn.MSELoss(), optim.Adam(lr=1e-3)), the object form; was the old string loss='mse')
+    configure_objects(dense, String("MSELoss"), String("Adam"), 1e-3, False)
     var ones3 = List[Float32](length=6, fill=1.0)
     var ones4 = List[Float32](length=8, fill=1.0)
     var dargs = List[NdArg]()
