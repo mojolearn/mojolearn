@@ -643,6 +643,34 @@ def test_the_runners_lend_the_arrays_and_give_them_as_themselves(monkeypatch):
     assert "            for t in lent:\n                t.close()" in py
 
 
+def test_a_written_array_goes_as_a_mutable_borrow_and_a_lent_one_as_a_plain_array(monkeypatch):
+    # lane w701a (the join of w682d's FunctionArray with w691's dlpack case): the Rust runner hands an array the function
+    # writes (the manifest's "inplace") as FunctionArray::Write over a `mut` local, one it reads as FunctionArray::Read,
+    # and a dlpack case's arrays as the plain ArrayRefs `dlpack_function` takes; Mojo calls a writing function through
+    # function_call_in_place
+    from adapter_templates import mojo_template, plan, rust_template
+    cl = _cl()
+    base, lent = _dlpack_pair(cl)
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    read = plan.build_plans({"functions": [CUMSUM_ROW]})
+    written = plan.build_plans({"functions": [
+        dict(CUMSUM_ROW, arrays=[dict(CUMSUM_ROW["arrays"][0], inplace=True)])]})
+    monkeypatch.setattr(cl, "cases", lambda _plans: [base])
+    rs = rust_template.cross_language_rs(read)
+    assert "        let a0: [f32; 70] = [" in rs
+    assert '&[("a", FunctionArray::Read(ArrayRef::new(&a0, &[70]).expect("the case\'s shape")))]' in rs
+    rs = rust_template.cross_language_rs(written)
+    assert "        let mut a0: [f32; 70] = [" in rs
+    assert '&[("a", FunctionArray::Write(mojolearn::ArrayMut::new(&mut a0, &[70]).expect("the case\'s shape")))]' in rs
+    assert '    var answer = function_call(function_id("cumsum"), ' in mojo_template.cross_language_mojo(read, [])
+    assert '    var answer = function_call_in_place(function_id("cumsum"), ' in \
+        mojo_template.cross_language_mojo(written, [])
+    monkeypatch.setattr(cl, "cases", lambda _plans: [lent])
+    rs = rust_template.cross_language_rs(read)
+    assert '&[("a", ArrayRef::new(&a0, &[70]).expect("the case\'s shape"))]' in rs
+    assert '("a", FunctionArray::' not in rs
+
+
 def test_a_declared_omission_prints_its_not_applicable_lines(monkeypatch):
     from adapter_templates import matlab_template
     cl = _cl()

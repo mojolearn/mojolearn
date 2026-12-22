@@ -1,6 +1,6 @@
 --- a/core/dlpack_in.mojo
 +++ b/core/dlpack_in.mojo
-@@ -162,7 +162,7 @@
+@@ -166,7 +166,7 @@
          if writable == 0:
              words[5] = Int64(ADMIT_STRIDED_READ_ONLY)
      elif writable == 0:

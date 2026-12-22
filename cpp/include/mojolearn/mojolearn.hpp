@@ -1726,7 +1726,8 @@ private:
 /// written by the core, never here), owned by the answer: its destructor calls the tensor's deleter EXACTLY ONCE, which
 /// ends the core's export. The host array outlives the tensor (no release callback is given). A strided Input lends
 /// its own view, a column-major matrix its layout. Refused in the core's words: TEXT, date-time and 4-byte logical
-/// arrays. For tests and interchange: give it where an array goes with `Input::dlpack(tensor)`.
+/// arrays. For tests and interchange: give it where an array goes with `Input::dlpack(tensor)`. An Input may view a
+/// const array, so the tensor is lent READ-ONLY (lane w701a): the core refuses it where a call writes the array.
 inline DLPackTensor dlpack_lend(const Input &host, bool versioned = false) {
     mojolearn_strided d{};
     const std::int64_t word = host.dtype();
@@ -1745,7 +1746,8 @@ inline DLPackTensor dlpack_lend(const Input &host, bool versioned = false) {
                              (word & MOJOLEARN_LAYOUT_COLUMN_MAJOR) != 0 ? column : nullptr);
     }
     std::int64_t managed = 0;
-    detail::check(mojolearn_dlpack_lend(&d, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, nullptr, nullptr, &managed),
+    const std::int64_t flags = MOJOLEARN_DLPACK_READ_ONLY | (versioned ? MOJOLEARN_DLPACK_VERSIONED : 0);
+    detail::check(mojolearn_dlpack_lend(&d, flags, nullptr, nullptr, &managed),
                   "dlpack_lend");  // (lane w691a: named as result_dlpack's check names its entry)
     return DLPackTensor(reinterpret_cast<void *>(static_cast<std::intptr_t>(managed)), versioned);
 }
@@ -1828,9 +1830,9 @@ public:
     }
 
     /// A DLPack tensor the function writes in place (lane w701): the owner's tensor in the direct form (Input::dlpack),
-    /// taken from a NON-CONST owner of writable memory: a tensor its producer marked read-only is refused in the core's
-    /// words, a device tensor too (a function reads and writes host arrays). A `dlpack_lend` tensor over a const array is
-    /// a read view: do not give it here.
+    /// taken from a NON-CONST owner of writable memory. A CUDA / ROCm tensor is written on the device by a function that
+    /// fills it (nn.init; synchronize the producer first). The core refuses in its words a read-only tensor, a
+    /// `dlpack_lend` one included, and a device tensor given to a function that writes host arrays.
     static InOut dlpack(DLPackTensor &tensor) noexcept { return InOut(Input::dlpack(tensor)); }
 
     /// The Input the call sends (the same pointer, extents and element type).

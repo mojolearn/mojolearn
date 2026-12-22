@@ -99,7 +99,9 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: ABI 15 (wave 3, lane parity-wiring): mojolearn_estimator_get_param_times (not called here: Python keeps datetime64[ns]
 #: as the core's nanoseconds); a block's bool array taken as MOJOLEARN_DTYPE_BOOL
 #: ABI 16 (lane w663, task L2): MOJOLEARN_VALUE_TEXT_COLUMN 19, the one form a list of str is sent in (`_texts_value`)
-RUNTIME_ABI = 16
+#: ABI 17 (lanes w683, w687, w691): the direct DLPack form (LAYOUT_DLPACK), a run's outputs as RESULT fields on the
+#: device, the sizing call given the arrays' addresses
+RUNTIME_ABI = 17
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
 # ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")
@@ -962,8 +964,8 @@ def _inplace_writable(obj, path, key):
     out=) must be memory Python lets be written: a read-only NumPy array (flags.writeable False, a broadcast view) is
     refused here in words, as NumPy refuses a write to it ("assignment destination is read-only"), never lent to be
     written; a list or a number is no array the call can write into; a read-only buffer likewise; a framework's tensor
-    its library never lets be written is refused (`_framework_writable`, lane w701), and a `dlpack_lend` tensor is a
-    read view. Once per in-place array per call; the core then writes any layout (lane w682c: a strided, Fortran-order
+    its library never lets be written is refused (`_framework_writable`, lane w701); a `dlpack_lend` tensor goes to the
+    core, which refuses one lent from a read-only array (lane w701a). Once per in-place array per call; the core then writes any layout (lane w682c: a strided, Fortran-order
     or byte-swapped array through its copy, written back after the call) and refuses a broadcast or overlapping view in
     its words (core/admission_array.mojo `admission_writable_refusal`). Answers None, or (lane w701a) for a PyTorch /
     CuPy / MAX tensor on a device the packed array itself, `_function_array`'s triple: the tensor in the direct DLPack
@@ -978,7 +980,7 @@ def _inplace_writable(obj, path, key):
         if root is not None:
             _DEVICE_WRITES[root](obj)
             return _dlpack_in(obj, key, root, True, False), 0, ()  # (rank and shape unread: the tensor states them)
-        read_only = type(obj) is DLPackTensor or (_has_buffer(obj) and not _writable(obj))
+        read_only = _has_buffer(obj) and not _writable(obj)
     else:
         read_only = isinstance(ai.get("data"), tuple) and ai["data"][1]
     if read_only:

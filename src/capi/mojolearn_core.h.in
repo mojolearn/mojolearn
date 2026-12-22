@@ -894,7 +894,10 @@ typedef struct mojolearn_table {
  * is the ONE public way a DLPack tensor is handed over (lane w691: a function's array was the exception, given as
  * mojolearn_dlpack_describe's descriptor of a host tensor because mojolearn_function_call_form took no array address;
  * it takes them now, and the describe entry is deleted). A function reads host arrays: a CUDA / ROCm tensor given to a
- * function is refused in words. THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
+ * function is refused in words, but for an array a function FILLS (written whole, never read: the tensor of
+ * mojolearn.nn.init's functions): a float32 C-order tensor on this library's device 0 is written there, never through a
+ * host copy (lane w701a; the caller synchronizes the tensor's stream first, a function takes no `stream`; the RESULT's
+ * field holds the values on the host, as for a host tensor). THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
  * that wrote the inputs, PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
  * cupy.cuda.get_current_stream().ptr): the core's queue waits on it (one event, recorded on that stream, waited on by
  * the library's queue) before its first read, so the caller synchronizes nothing; 0: no wait, the caller synchronized
@@ -1034,7 +1037,8 @@ typedef struct mojolearn_table {
  * A function's array given in a dtype it casts from (float64 for a float32 computation) is written back in that dtype
  * (float32 values widened exactly). Refused in words before anything is read: a broadcast view (a stride 0 along an
  * axis of more than one element), a view whose elements overlap in memory, two planes (MOJOLEARN_STRIDED_IMAG_PLANE),
- * a DLPack tensor its producer marked read-only (MOJOLEARN_LAYOUT_DLPACK, with or without MOJOLEARN_ARRAY_INOUT),
+ * a DLPack tensor its producer marked read-only (MOJOLEARN_LAYOUT_DLPACK, with or without MOJOLEARN_ARRAY_INOUT; a
+ * mojolearn_dlpack_lend tensor given MOJOLEARN_DLPACK_READ_ONLY is known as one in either DLPack version),
  * and an element type the core would convert (float16, bool, integers holding NA). Two in-place arrays of one call
  * that share memory are refused when either is written back from a copy (the answer would depend on the order of the
  * write-backs); two written directly are the caller's to keep apart. mojolearn_function_describe's *flags carries
@@ -2100,7 +2104,8 @@ typedef struct mojolearn_table {
  * kDLROCMHost) becomes the core's strided descriptor (the one host admission then takes it by pointer when dense in a
  * dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
  * array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
- * a Program's run, refused in words by every other method and function); a device array is never copied to the host
+ * a Program's run, written on the device by a function that fills it whole, nn.init's tensor, refused in words by every
+ * other method and function); a device array is never copied to the host
  * by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
  * mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
  * in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and

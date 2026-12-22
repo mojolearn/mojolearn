@@ -730,10 +730,6 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
         }
         ml_dlpack *d = (ml_dlpack *)lean_get_external_data(lean_ctor_get(buf, 0));
         if (d->managed == NULL) return ml_fail("%s: a DLPack tensor that was freed or released", what);
-        if (d->keep != NULL && lean_ctor_get_uint8(buf, sizeof(void *))) {
-            /* lane w701: a LENT tensor (DLPackTensor.lend) views a Lean value, which is never written in place */
-            return ml_fail("%s: a lent DLPack tensor is a read view of a Lean array: the core cannot write it", what);
-        }
         a->dlpack = 1;
         a->data = d->managed;
         a->rank = 0;
@@ -830,7 +826,9 @@ LEAN_EXPORT lean_obj_res ml_lean_dlpack_lend(b_lean_obj_arg nd, uint8_t versione
     ml_strided_of(&a, &s);
     int64_t flags = versioned ? MOJOLEARN_DLPACK_VERSIONED : 0;
     int64_t managed = 0;
-    int64_t rc = ml_dlpack_lend(&s, flags, NULL, NULL, &managed);
+    /* (lane w701a: read-only, as a Lean value may be shared and is never changed in place: the core refuses to write
+     * the tensor) */
+    int64_t rc = ml_dlpack_lend(&s, flags | MOJOLEARN_DLPACK_READ_ONLY, NULL, NULL, &managed);
     if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_dlpack_lend", rc));
     lean_object *t = ml_dlpack_owner((void *)(uintptr_t)managed, flags);
     if (t == NULL) {

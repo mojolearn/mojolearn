@@ -44,6 +44,7 @@ from checks.native_tests.testsuite_cases import require
 from core.dlpack_in import dlpack_describe, dlpack_free, DLPACK_VERSIONED, DLPACK_LAYOUT_DEVICE
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs, OUT_DLPACK_VERSIONED,
+    OUT_DLPACK_READ_ONLY,
 )
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, ADMIT_LAYOUT_STRIDED
 from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701a
@@ -542,8 +543,20 @@ def test_a_lend_releases_its_owner_once() raises:
     var release: _Callback = _count_once
     var managed = lend_dlpack(Int(desc.unsafe_ptr()), 0, _word_of(release), Int(counter.unsafe_ptr()))
     require(Int(counter[0]) == 0, "not released while the tensor lives")
+    # lane w701a: a DLPack 0.x lend has no READ_ONLY flag, so the core knows its own read-only export by its deleter: a
+    # plain lend may be written, one given OUT_DLPACK_READ_ONLY (a language's value) carries the mark a write refuses
+    var read = List[Int64](length=22, fill=Int64(0))
+    var info = List[Int64](length=4, fill=Int64(0))
+    dlpack_describe(managed, 0, Int(read.unsafe_ptr()), Int(info.unsafe_ptr()))
+    require(Int(info[1]) == 1 and Int(read[4]) == 0, "a plain lend may be written in place")
     dlpack_free(managed, 0)
     require(Int(counter[0]) == 1, "the owner's release ran once")
+    var fixed = lend_dlpack(Int(desc.unsafe_ptr()), OUT_DLPACK_READ_ONLY, 0, 0)
+    dlpack_describe(fixed, 0, Int(read.unsafe_ptr()), Int(info.unsafe_ptr()))
+    require(Int(info[1]) == 0 and Int(read[4]) == ADMIT_STRIDED_READ_ONLY, "a read-only 0.x lend carries its mark")
+    dlpack_free(fixed, 0)
+    _ = len(read)
+    _ = len(info)
     _ = len(values)
     _ = len(desc)
 

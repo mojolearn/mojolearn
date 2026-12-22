@@ -34,6 +34,7 @@ CARE: once per array per public call (a handful of word reads, at most eight axe
 from core.admission_array import ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS, admission_item_bytes
 from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701: a read-only host tensor's mark
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, DEVICE_ARRAY_WORDS
+from core.interchange_out import dlpack_export_read_only  # lane w701a: a 0.x tensor this library lent read-only
 from core.checked_size import checked_mul  # lane w461 (safe input): a tensor's count and strides cannot wrap
 from core.text_utf8 import text_admitted  # lane w687: an array's name in a refusal of the direct form
 
@@ -89,7 +90,8 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     """The DLPack tensor at `managed` described into the 22 words at `dst` (module note): a `mojolearn_strided` for a
     host tensor, a `mojolearn_device_array` for a CUDA / ROCm one. `info` (4 int64 words): [0] the dtype word the
     description is read with (MOJOLEARN_LAYOUT_STRIDED, or MOJOLEARN_LAYOUT_DEVICE | dtype), [1] 1 when the tensor may
-    be written in place (a versioned tensor without READ_ONLY; an unversioned one: DLPack 0.x has no read-only mark),
+    be written in place (a versioned tensor without READ_ONLY; an unversioned one, which has no such flag, unless this
+    library exported it read-only: core/interchange_out.mojo `dlpack_export_read_only`),
     [2] its rank, [3] 0. Refused in words, with nothing written: a NULL tensor, an unknown major version, a rank
     outside 0 .. 8, a NULL shape, a negative extent, an element type the core has no word for, a NULL data pointer of
     a non-empty tensor, a device the core cannot read. Borrowed; nothing is copied, nothing is released. Lane w691
@@ -108,6 +110,8 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
         if (Int(_U64P(unsafe_from_address=managed + 24)[]) & _DL_FLAG_READ_ONLY) != 0:
             writable = 0
         tensor = managed + 32
+    elif dlpack_export_read_only(managed):
+        writable = 0  # lane w701a: this library's own export of read-only bytes (a language's lent value)
     var data = Int(_I64P(unsafe_from_address=tensor)[])
     var device_type = Int(_I32P(unsafe_from_address=tensor + 8)[])
     var device_id = Int(_I32P(unsafe_from_address=tensor + 12)[])

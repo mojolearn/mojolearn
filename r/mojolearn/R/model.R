@@ -2951,8 +2951,8 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
     p <- packed[[i]]
     v <- p[[1L]]
     if (length(p) >= 4L && identical(p[[4L]], "dlpack")) {
-      # lane w701: a producer's DLPack tensor is written where it lies, marked as dlpack_out() marks one: the glue
-      # refuses a lent one (dlpack_lend: the view of an R vector, never changed in place), the core a read-only one
+      # lane w701: a producer's DLPack tensor is written where it lies, marked as dlpack_out() marks one: the core
+      # refuses a read-only one, a lent one included (dlpack_lend: an R vector, never changed in place)
       p[[4L]] <- "dlpack_out"
       packed[[i]] <- p
       next

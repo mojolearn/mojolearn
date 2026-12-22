@@ -724,7 +724,7 @@ def test_a_class_level_varargs_and_sequence_of():
     first parameter Python's *args, sent as one list (None when no item is given), the later ones keyword-only; the
     class-level "sequence_of" gives __len__ / __getitem__ over that property's answer. A class with the same first
     list and neither key (Pipeline's form) keeps its plain signature."""
-    ps = [param("layers", None, value="list|None", stage="construct"),
+    ps = [param("layers", None, value="estimator_list|None", stage="construct"),
           param("alpha", None, keyword_only=True, stage="construct")]
     text = estimators_text(manifest(estimator("Seq", params=ps, varargs="layers", sequence_of="layers")))
     assert "    def __init__(self, *layers, alpha=None):" in text

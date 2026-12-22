@@ -2359,19 +2359,19 @@ checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_init_device_copy_drop
 # words are another refusal's)
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_device_written_unasked.patch	# column: cpu
 # coverage-c-w701-init-stream-late (lane w701): training/nn_init_run.mojo draws from the Generator's next stream;
-# identity.nn-init.uniform.*, .normal, .trunc-normal, .xavier-*, .kaiming-*, .orthogonal.row, .sparse.values WRONG
+# identity.nn-init.uniform.*, .normal, .trunc-normal, .xavier-*, .kaiming-*, .orthogonal.*, .sparse.values WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_stream_late.patch	# column: cpu
 # coverage-c-w701-init-pattern-last-element: the fills' last element one more; identity.nn-init.constant*, .ones,
 # .zeros, .eye, .dirac* WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_pattern_last_element.patch	# column: cpu
 # coverage-c-w701-init-formulas: one wrong word in each of calculate_gain, trunc_normal_, xavier_*, orthogonal_ and
-# sparse_; identity.nn-init.calculate-gain.leaky-relu-slope, .trunc-normal, .xavier-*, .orthogonal.row, .sparse.row WRONG
+# sparse_; identity.nn-init.calculate-gain.leaky-relu-slope, .trunc-normal, .xavier-*, .orthogonal.*, .sparse.row WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_formulas.patch	# column: cpu
 # coverage-c-w701-schedule-epoch-skipped: training/schedule_member.mojo `_step_to` advances two epochs;
 # identity.schedule-object.multi-step, .warm-restarts, .linear, .polynomial, .cyclic-triangular2, .chained WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_schedule_epoch_skipped.patch	# column: cpu
 # coverage-c-w701-optim2-rate-doubled: autograd/nn_optim.mojo nn_opt2_step steps RAdam and Adadelta at twice the rate;
-# identity.sequential-configure-objects.radam-step ([0.75, 1] for [0.625, 0]) and .adadelta-step WRONG
+# identity.sequential-configure-objects.radam-step (-0.3333 for 0.1667), .radam-rectified and .adadelta-step WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_optim2_rate_doubled.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and
