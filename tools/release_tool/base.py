@@ -145,8 +145,7 @@ GATE_GPU = {"nvidia": "L40S", "amd": "MI300X"}
 #: files included: release_changed.harness_digest hashes its .py files only)
 COLUMN_RUNNER = ("tools/release_core_columns.py", "tools/release_changed.py", "tools/ops/core_verify_column.sh",
                  "tools/ops/core_verify_merge.py", "tools/ops/core_verify_catalog.py", "tools/ops/core_verify_probe.py",
-                 "tools/ops/verify_fixture_cost.py", "tools/ops/verify_times.py", "tools/ops/box_cores_lib.sh",
-                 "tools/mac_slot.py",
+                 "tools/ops/verify_fixture_cost.py", "tools/ops/box_cores_lib.sh", "tools/mac_slot.py",
                  "tools/ops/verify_data.py", "src/core/verify_references.json", "src/core/verify_references/",
                  "src/transformer/model_catalog.json", "python_capi/mojolearn_capi/")
 #: what a GPU gate's installed smoke runs beside the wheels (the gate job, the smoke itself, the unpack)

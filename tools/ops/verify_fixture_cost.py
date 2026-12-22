@@ -668,12 +668,28 @@ def timed_lines(rows, times, top):
 #: lane verify-in-core (2026-12-08; Andrew: "if there are verification runs that are taking lots of time we are addressing
 #: those fixtures and fixing those verification tests"): the per-lane budget of `--slow`, in ms, and the exit code a lane
 #: over it gives (4: apart from a fixture flag's 1 and argparse's 2; both together give 5). Lane w644 (Andrew,
-#: 2026-12-23): the budget is THE one copy, core/verify_documents.mojo VERIFY_TEST_BUDGET_NS read by
-#: tools/ops/verify_times.py (10 s a test on the slowest device); was this tool's own 2000 ms, a second copy
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import verify_times as VT  # noqa: E402
+#: 2026-12-23): the budget is THE one copy, core/verify_documents.mojo VERIFY_TEST_BUDGET_NS, read from its one line by
+#: `budget_ns` below (10 s a test on the slowest device); was this tool's own 2000 ms, a second copy. Audit w644a: the
+#: reader lives HERE, in the column runner (tools/release_tool/base.py COLUMN_RUNNER), and tools/ops/verify_times.py
+#: (the times files, read after a run) takes it from here: verify_times.py is then read by no column's run and is in no
+#: key, so a change to how times are written re-runs nothing (the lane's first form had this tool import verify_times,
+#: which put the times writer into every column's key)
+BUDGET_SOURCE = Path("src") / "core" / "verify_documents.mojo"
+_BUDGET_LINE = re.compile(r"^comptime VERIFY_TEST_BUDGET_NS = (\d+)\s*$", re.M)
 
-SLOW_MS = VT.BUDGET_NS / 1e6
+
+def budget_ns(repo: Path = REPO) -> int:
+    """VERIFY_TEST_BUDGET_NS of core/verify_documents.mojo, read from its one line (a missing line is an error: the
+    budget is never assumed)."""
+    path = Path(repo) / BUDGET_SOURCE
+    m = _BUDGET_LINE.search(path.read_text())
+    if not m:
+        raise ValueError("%s holds no `comptime VERIFY_TEST_BUDGET_NS = <ns>` line" % path)
+    return int(m.group(1))
+
+
+BUDGET_NS = budget_ns()
+SLOW_MS = BUDGET_NS / 1e6
 RC_SLOW = 4
 
 

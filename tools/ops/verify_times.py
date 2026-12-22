@@ -22,13 +22,18 @@ WHERE IT IS WRITTEN (latest only, overwritten; tab-separated: test, unit, second
   docs/tests/latest/release/core-verify/<column>.times.tsv   each release column's (cpu, the Arm CPU column, metal,
                                                    cuda, hip), from the column's evidence document, by the record step
                                                    that writes <column>.json.gz (verdict_table.py ITEMS, `times:`)
-  OUT/times.tsv of tools/ops/core_verify_column.sh  the column's run (beside slow.log), with the total and the twenty
-                                                   slowest printed into slow.log
+  (no file of the column's run: tools/ops/core_verify_column.sh is in every column's key and the harness digest, so the
+  times are read from its core-verify.json after the run, here; audit w644a. This file is read by no column's run and
+  is in no key: a change to it re-runs nothing.)
 
-THE BUDGET is VERIFY_TEST_BUDGET_NS of core/verify_documents.mojo, read from that line (`budget_ns`): the one copy, the
-one the core's own report prints OVER BUDGET against. A test over it is printed `OVER BUDGET <test> <seconds> s` and
-counted (fail-soft: harness checks notify and record; only the identity verdict blocks); tools/tests/
-test_verify_times.py fails when a COMMITTED times file holds one, so its fixture is made smaller the same round.
+THE BUDGET is VERIFY_TEST_BUDGET_NS of core/verify_documents.mojo, read from that line (tools/ops/verify_fixture_cost.py
+`budget_ns`, the column runner's reader): the one copy, the one the core's own report prints OVER BUDGET against. A test
+over it is printed `OVER BUDGET <test> <seconds> s` and counted (fail-soft: harness checks notify and record; only the
+identity verdict blocks). THE GUARD, tools/tests/test_verify_times.py, fails when a COMMITTED times file of a judged
+column holds one, so its fixture is made smaller the same round. Judged (GPU_BOX_COLUMNS, `judged`): the CPU columns and
+the Apple laptop's metal column (the rule's budget device). A cell carries its wall time only, and on a box GPU column
+(cuda, hip) that holds the wait for the device and the process lock, so their over-budget tests are NOTE lines, never a
+failure.
 
     python3 tools/ops/verify_times.py REPORT [--out FILE] [--top N]   REPORT: an evidence document (.json or .json.gz)
                                                                       or a C runner log; prints the total, the N
@@ -54,9 +59,19 @@ REPO = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-#: the one copy of the budget (module note THE BUDGET)
-BUDGET_SOURCE = Path("src") / "core" / "verify_documents.mojo"
-_BUDGET_LINE = re.compile(r"^comptime VERIFY_TEST_BUDGET_NS = (\d+)\s*$", re.M)
+#: the one copy of the budget (module note THE BUDGET): its reader is the column runner's (tools/ops/verify_fixture_cost.py
+#: `budget_ns`, audit w644a), so this file is read by no column's run and is in no key
+import verify_fixture_cost as _VFC  # noqa: E402
+
+BUDGET_SOURCE = _VFC.BUDGET_SOURCE
+budget_ns = _VFC.budget_ns
+#: THE COLUMNS THE BUDGET JUDGES (audit w644a; AGENTS.md "Verification has light fixtures": "The budget is the slowest
+#: device, which is the Apple laptop"). A cell's "ns" is wall time only (core/split_verify.mojo VerifyOutcome.ns: no
+#: separate device-wait field), and on a GPU column of a box that clock also holds the test's wait for the device and
+#: its process lock. So the budget judges the CPU columns (tools/ops/release_targets.py CPU_COLUMNS: the test's own
+#: work on a CPU) and the Apple laptop's column (metal, the budget's own device, where the rule's wall time is the
+#: budget); a box GPU column's (cuda, hip) over-budget tests are printed as NOTE lines and never fail the guard.
+GPU_BOX_COLUMNS = ("cuda", "hip")
 #: the CPU column's times file beside verdicts.tsv (tools/ops/verdict_table.py LATEST), and a release column's beside
 #: its core-verify/<column>.json.gz
 LATEST_NAME = "verify-times.tsv"
@@ -68,17 +83,7 @@ _TIMED = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome (\S+) dig
 TOP = 20
 
 
-def budget_ns(repo: Path = REPO) -> int:
-    """VERIFY_TEST_BUDGET_NS of core/verify_documents.mojo, read from its one line (a missing line is an error: the
-    budget is never assumed)."""
-    path = Path(repo) / BUDGET_SOURCE
-    m = _BUDGET_LINE.search(path.read_text())
-    if not m:
-        raise ValueError("%s holds no `comptime VERIFY_TEST_BUDGET_NS = <ns>` line" % path)
-    return int(m.group(1))
-
-
-BUDGET_NS = budget_ns()
+BUDGET_NS = _VFC.BUDGET_NS
 BUDGET_SECONDS = BUDGET_NS / 1e9
 
 
@@ -190,10 +195,27 @@ def committed_tables(repo: Path = REPO) -> list[Path]:
     return [p for p in found if p.is_file()]
 
 
-def committed_over_budget(repo: Path = REPO, budget_seconds: float = BUDGET_SECONDS):
-    """[(path relative to REPO, row)] of every committed test over the budget."""
+def column_of(path: Path) -> str:
+    """The column a committed times file is of: `verify-times.tsv` the CPU column's (verdict_table write_latest),
+    `core-verify/<column>.times.tsv` that column's (RELEASE_NAME)."""
+    name = Path(path).name
+    if name.startswith("verify-times"):
+        return "cpu"
+    return name[:-len(".times.tsv")] if name.endswith(".times.tsv") else name
+
+
+def judged(column: str) -> bool:
+    """Whether the budget judges COLUMN's times (GPU_BOX_COLUMNS: a box GPU column's wall time holds device waits)."""
+    return column not in GPU_BOX_COLUMNS
+
+
+def committed_over_budget(repo: Path = REPO, budget_seconds: float = BUDGET_SECONDS, notes: bool = False):
+    """[(path relative to REPO, row)] of every committed test over the budget on a column the budget judges (`judged`);
+    with NOTES, those of the box GPU columns instead (printed as notes, never a failure)."""
     out = []
     for path in committed_tables(repo):
+        if judged(column_of(path)) == notes:
+            continue
         for row in over_budget(read_table(path.read_text(errors="replace")), budget_seconds):
             out.append((path.relative_to(repo).as_posix(), row))
     return out
@@ -212,8 +234,12 @@ def main(argv=None) -> int:
         bad = committed_over_budget()
         for where, row in bad:
             print("%s: %s" % (where, over_line(row)))
-        print("verify times: %d committed tests over the %g s budget in %d files" % (
-            len(bad), BUDGET_SECONDS, len(committed_tables())))
+        noted = committed_over_budget(notes=True)
+        for where, row in noted:
+            print("%s: NOTE (a GPU box column's wall time, device waits included; not judged) %s" % (
+                where, over_line(row)))
+        print("verify times: %d committed tests over the %g s budget on the judged columns, %d noted on the GPU box "
+              "columns, in %d files" % (len(bad), BUDGET_SECONDS, len(noted), len(committed_tables())))
         return 1 if bad else 0
     if not a.report:
         ap.error("give a REPORT (or --committed)")
