@@ -1,0 +1,10 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -460,5 +460,5 @@ def _narrow[SIZE: Int](src: Int, dst: Int, count: Int):
+         var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t)
+         comptime if SIZE == 1:
+-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, UInt8(w & 0xFF))
++            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, UInt8((w >> 8) & 0xFF))  # SABOTAGE w653-cum-narrow-high-byte (lane w653): an int8 / uint8 result keeps the second byte of each 64-bit word, both columns
+         elif SIZE == 2:
+             MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, UInt16(w & 0xFFFF))

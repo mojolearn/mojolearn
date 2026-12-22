@@ -1,0 +1,10 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -432,5 +432,5 @@ def _admit[K: Int, SIZE: Int](src: Int, dst: Int, count: Int, kind: Int):
+             MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, _f64_word(raw, kind, SIZE))
+         else:
+             MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(
+-                t, cast_w64_bits(raw, kind, SIZE))
++                t, cast_w64_bits(raw, CAST_KIND_UNSIGNED, SIZE))  # SABOTAGE w653-cum-int-sign-lost (lane w653): a signed input narrower than 64 bits is zero-extended into the integer sum, both columns
+

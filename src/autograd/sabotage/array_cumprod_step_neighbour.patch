@@ -1,10 +1,10 @@
 diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
 --- a/autograd/array_cum_entry.mojo
 +++ b/autograd/array_cum_entry.mojo
-@@ -107,5 +107,5 @@ def cumprod_step_word(t: Int, src: FP, dst: FP, line: Int, inner: Int, step: Int):
+@@ -131,5 +131,5 @@ def cumprod_step_word[D: DType, K: Int](t: Int, src: MutPointer[Scalar[D], MutUntrackedOrigin],
      var r = (t // inner) % line
-     var earlier = Float32(1.0)
+     var earlier = scan_one[D, K]()
      if r >= step:
--        earlier = ld(src, t - step * inner)
-+        earlier = ld(src, t - inner)  # SABOTAGE coverage-array-cumprod-step-neighbour (lane w530-t20): every step multiplies by the position just before, both columns
-     st(dst, t, mul(ld(src, t), earlier))
+-        earlier = scan_ld[D, K](src, t - step * inner)
++        earlier = scan_ld[D, K](src, t - inner)  # SABOTAGE coverage-array-cumprod-step-neighbour (lane w530-t20): every step multiplies by the position just before, both columns
+     scan_st[D, K](dst, t, scan_mul[D, K](scan_ld[D, K](src, t), earlier))
