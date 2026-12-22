@@ -83,6 +83,11 @@ ALLOWED_SAME_VALUE: dict[frozenset, str] = {
     frozenset(("XDECOMP_BLOCK_SINGULAR", "XDECOMP_BLOCK_RP_INVERSE")):
         "block 65 per kind: IncrementalPCA's singular_values_, the random projections' inverse_components_ "
         "(decomposition/xdecomp_member.mojo:114 and :189 document each kind's blocks; older than wave 5)",
+    frozenset(("FM_FLAG_ONE_CLASS", "MEMBER_HELD_CARRY")):
+        "2^21 on two operations of the forest member (ensemble/forest_member_run.mojo): FM_FLAG_ONE_CLASS is a FIT "
+        "flag (an ExtraTrees classifier fit of any class count), MEMBER_HELD_CARRY an EXPORT flag (core/member_held_block"
+        ".mojo: the set_params carry walk, which lane w665 hands the forests so their walk carries the split gains); "
+        "no caller forwards a fit's flags into an export, so the two never meet in one call",
 }
 # Words that are not `call.flags` although a line names them with "flags".
 OTHER_FLAG_WORDS = re.compile(r"route\.flags|route_flags|entry\.flags|plan\.flags|packed\.flags|result\.flags|"

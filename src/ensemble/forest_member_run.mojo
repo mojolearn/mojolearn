@@ -3127,9 +3127,12 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     var block = call[].block
     # (lane w665) a set_params CARRY walk (MEMBER_HELD_CARRY): it also carries the split gains (`_carry_gains`)
     var carry = (call[].flags & MEMBER_HELD_CARRY) != 0
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+    var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if by_index:
         block = _block_of(slot, block, carry)
-    if block == FM_BLOCK_SPLIT_GAINS and (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and _carry_gains(slot, carry):
+    # (the block NAME is tested on its own line: it is no call flag, and the hand-numbers check reads every constant on
+    # a `.flags` line as one)
+    if block == FM_BLOCK_SPLIT_GAINS and by_index and _carry_gains(slot, carry):
         # (lane w665) every node's split gain, its soft-binary64 word as the float64 bits (copied, never read as a float)
         call[].dst = MemberMatrix(Int(slot[].gains.unsafe_ptr()), 1, len(slot[].gains), MEMBER_F64)
     elif block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
