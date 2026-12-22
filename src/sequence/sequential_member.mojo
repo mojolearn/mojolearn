@@ -103,6 +103,7 @@ from core.member_schema_types import (
 from transformer.safetensors_core import (
     StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close,
     StCheckpoint,  # lane w677: load_state_dict keeps the file open while it matches the names
+    ST_F32,  # lane w677a: a file's weight must be read as float32 words (its num_batches_tracked an int64)
 )
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.cluster_member_words import member_words_take_text
@@ -3009,21 +3010,19 @@ def _text_list_field(var name: String, items: List[String]) -> ResultArray:
     return ResultArray(name^, RESULT_DTYPE_TEXT, 1, len(items), 0, bytes^)
 
 
-def _source_count(call: _CallP, a: SeqArray, name: String) raises -> Int:
-    """num_batches_tracked from the mapping: PyTorch copies the value into its int64 buffer (a float value truncated,
-    as Tensor.copy_ does); one value (a 0-d array, or 1-d of one value as PyTorch's load takes it)."""
-    if a.count() != 1:
-        raise Error("RuntimeError: Error(s) in loading state_dict for Sequential:\n\tsize mismatch for " + name
-            + ": copying a param with shape (" + String(a.count()) + ",) from checkpoint, the shape in current model "
-            + "is ().")
-    if a.dtype == MEMBER_I64:
-        return Int(_I64P(unsafe_from_address=a.data)[0])
-    if a.dtype == MEMBER_I32:
-        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a.data)[0])
-    if a.dtype == MEMBER_F64:
-        return Int(_F64P(unsafe_from_address=a.data)[0])
-    if a.dtype == MEMBER_F32:
-        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.data)[0])
+def _source_count(dtype: Int, data: Int, name: String) raises -> Int:
+    """num_batches_tracked from the mapping's array or the file's tensor (`dtype` its MEMBER code: the safetensors
+    reader's ST_* words are the same codes) at `data`: PyTorch copies the value into its int64 buffer (a float value
+    truncated, as Tensor.copy_ does). Its one value: the shape was checked with the other tensors' (a 0-d array, or 1-d
+    of one value as PyTorch's load takes it; lane w677a). A file's int64 is read as stored (was not read)."""
+    if dtype == MEMBER_I64:
+        return Int(_I64P(unsafe_from_address=data)[0])
+    if dtype == MEMBER_I32:
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=data)[0])
+    if dtype == MEMBER_F64:
+        return Int(_F64P(unsafe_from_address=data)[0])
+    if dtype == MEMBER_F32:
+        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data)[0])
     raise Error("TypeError: " + name + " must be an integer or float array")
 
 
@@ -3038,8 +3037,13 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     _load_from_state_dict); the tensors converted into the model's float32 (float64 rounded once, float16 and
     bfloat16 exactly); assign=True refused (the model keeps its own storage and dtype). Answers (missing_keys,
     unexpected_keys) as two lists of str. The safetensors file is read by the core's reader
-    (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly); its num_batches_tracked (int64, which
-    the reader does not widen) is not read: the model keeps its count. Once per call."""
+    (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly, a num_batches_tracked's int64 read as
+    stored: lane w677a). After the load: the predict's device-resident weights are renewed (`slot[].token`: the next
+    predict or forward uploads the loaded words, on every device), a held training session was settled first
+    (`_settle`), and the training state starts anew (fit_state dropped: the configured optimizer's moments and step
+    count start at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it
+    was: load its state with the optimizer's own load_state_dict; a standalone optimizer bound to parameters() keeps
+    its own state and steps the loaded words). Once per call."""
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before load_state_dict")
     if not seq_value_none(call, _LV_ASSIGN) and seq_value_truthy(call, _LV_ASSIGN):
@@ -3146,19 +3150,30 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
             if entry.slot != _SLOT_TRACKED:
                 missing.append(entry.name.copy())
             continue
-        if entry.slot == _SLOT_TRACKED:
-            continue  # its value is read with the others below (a file's is not read: the module note)
         var dims = List[Int]()
         if path_given:
+            # (lane w677a: a file's num_batches_tracked is read too, the reader's int64 as stored; a weight that is
+            # not floating was read as float32 words before)
             tensors.append(st_checkpoint_read(ck, entry.name, String("widen")))
             tensor_of[t] = len(tensors) - 1
-            for j in range(len(tensors[len(tensors) - 1].shape)):  # small-loop(the weight's rank)
-                dims.append(tensors[len(tensors) - 1].shape[j])
+            ref ft = tensors[len(tensors) - 1]
+            for j in range(len(ft.shape)):  # small-loop(the weight's rank)
+                dims.append(ft.shape[j])
+            if entry.slot != _SLOT_TRACKED and ft.dtype != ST_F32:
+                raise Error("TypeError: a weight must be a float16, bfloat16 or float32 tensor: " + entry.name)
         else:
             var a = seq_array(call, given[t])
             if a.column_major:
                 raise Error("TypeError: a weight must be C-contiguous: " + entry.name)
             seq_array_dims_into(a, dims)
+        if entry.slot == _SLOT_TRACKED:
+            # PyTorch's 0-d buffer takes a 0-d tensor or a one-element 1-d one (torch/nn/modules/module.py
+            # _load_from_state_dict, "loading 1-dim tensor from 0.3.*"); any other shape is a size mismatch, listed
+            # with the others (lane w677a: it was a refusal of its own, raised after the other checks)
+            if not (len(dims) == 0 or (len(dims) == 1 and dims[0] == 1)):
+                sizes.append("size mismatch for " + entry.name + ": copying a param with shape " + wi_shape_str(dims)
+                    + " from checkpoint, the shape in current model is " + wi_shape_str(entry.dims) + ".")
+            continue
         if dims != entry.dims:
             sizes.append("size mismatch for " + entry.name + ": copying a param with shape " + wi_shape_str(dims)
                 + " from checkpoint, the shape in current model is " + wi_shape_str(entry.dims) + ".")
@@ -3199,8 +3214,13 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     for t in range(len(plan)):  # driver-loop: over the plan's entries (once per load)
         ref entry = plan[t]
         if entry.slot == _SLOT_TRACKED:
-            if given[t] >= 0 and not path_given:
-                counts_given[entry.layer] = _source_count(call, seq_array(call, given[t]), entry.name)
+            if given[t] >= 0:
+                if path_given:
+                    ref ft = tensors[tensor_of[t]]
+                    counts_given[entry.layer] = _source_count(ft.dtype, Int(ft.data.unsafe_ptr()), entry.name)
+                else:
+                    var a = seq_array(call, given[t])
+                    counts_given[entry.layer] = _source_count(a.dtype, a.data, entry.name)
                 counts_set[entry.layer] = True
             continue
         if entry.part != _PART_WHOLE:
