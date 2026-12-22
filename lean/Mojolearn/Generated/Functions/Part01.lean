@@ -267,75 +267,75 @@ end Mojolearn.FeatureSelection
 
 namespace Mojolearn.Fft
 
-/-- One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft`; returns its output. -/
-def fft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 134 "fft.fft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n along axis, scaled by norm. Differences from SciPy: the result is complex64 for every input (SciPy's is complex128 for float64 input; real input is cast once to float32), computed in one fixed order so the same bits come out on the CPU and every GPU; with pairs=True it is float32 (re, im) pairs, a last axis of 2. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft`; returns its output. -/
+def fft (x : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 134 "fft.fft" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft`; returns its output. -/
-def ifft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 135 "fft.ifft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to float32 rounding. The result is complex64 (SciPy's is complex128 for float64 input). Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft`; returns its output. -/
+def ifft (x : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 135 "fft.ifft" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft`; returns its output. -/
-def rfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 136 "fft.rfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Discrete Fourier transform of real input (scipy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft`; returns its output. -/
+def rfft (x : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 136 "fft.rfft" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft`; returns its output. -/
-def irfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 137 "fft.irfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Inverse of rfft (scipy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms). Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft`; returns its output. -/
+def irfft (x : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 137 "fft.irfft" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.hfft`; returns its output. -/
-def hfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 138 "fft.hfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Transform of a Hermitian-symmetric signal given by its first half (scipy.fft.hfft): irfft of conj(x) with the norm's direction swapped; real result. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.hfft`; returns its output. -/
+def hfft (x : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 138 "fft.hfft" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ihfft`; returns its output. -/
-def ihfft (a : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 139 "fft.ihfft" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Inverse of hfft (scipy.fft.ihfft): conj(rfft(x, n)) with the norm's direction swapped; the n // 2 + 1 complex terms. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.ihfft`; returns its output. -/
+def ihfft (x : NDArray) (n : Arg := .unset) (axis : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 139 "fft.ihfft" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("n", n), ("axis", axis), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fftn`; returns its output. -/
-def fftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 140 "fft.fftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- N-dimensional discrete Fourier transform (scipy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.fftn`; returns its output. -/
+def fftn (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 140 "fft.fftn" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifftn`; returns its output. -/
-def ifftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 141 "fft.ifftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- N-dimensional inverse discrete Fourier transform (scipy.fft.ifftn); takes the parameters of fftn. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifftn`; returns its output. -/
+def ifftn (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 141 "fft.ifftn" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfftn`; returns its output. -/
-def rfftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 142 "fft.rfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- N-dimensional discrete Fourier transform of real input (scipy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfftn`; returns its output. -/
+def rfftn (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 142 "fft.rfftn" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1). Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfftn`; returns its output. -/
-def irfftn (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 143 "fft.irfftn" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Inverse of rfftn (scipy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1). Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfftn`; returns its output. -/
+def irfftn (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 143 "fft.irfftn" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft2`; returns its output. -/
-def fft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 144 "fft.fft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Two-dimensional discrete Fourier transform (scipy.fft.fft2): fftn over the last two axes by default. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.fft2`; returns its output. -/
+def fft2 (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 144 "fft.fft2" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft2`; returns its output. -/
-def ifft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 145 "fft.ifft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Two-dimensional inverse discrete Fourier transform (scipy.fft.ifft2): ifftn over the last two axes by default. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.ifft2`; returns its output. -/
+def ifft2 (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 145 "fft.ifft2" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft2`; returns its output. -/
-def rfft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 146 "fft.rfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Two-dimensional discrete Fourier transform of real input (scipy.fft.rfft2): rfftn over the last two axes by default. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.rfft2`; returns its output. -/
+def rfft2 (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 146 "fft.rfft2" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default. Arrays: `a` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft2`; returns its output. -/
-def irfft2 (a : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 147 "fft.irfft2" (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("device", device), ("pairs", pairs)] kwargs)
+/-- Inverse of rfft2 (scipy.fft.irfft2): irfftn over the last two axes by default. Arrays: `x` (F32/C64), `out` (F32/C64, optional). Python's `fft.irfft2`; returns its output. -/
+def irfft2 (x : NDArray) (s : Arg := .unset) (axes : Arg := .unset) (norm : Arg := .unset) (overwriteX : Arg := .unset) (workers : Arg := .unset) (plan : Arg := .unset) (out : Option NDArray := Option.none) (device : Arg := .unset) (pairs : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 147 "fft.irfft2" (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "out" out) (Runtime.given #[("s", s), ("axes", axes), ("norm", norm), ("overwrite_x", overwriteX), ("workers", workers), ("plan", plan), ("device", device), ("pairs", pairs)] kwargs)
 
-/-- Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n. Python's `fft.fftfreq`; returns its output. -/
-def fftfreq (n : Arg) (d : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 148 "fft.fftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
+/-- Sample frequencies of fft (scipy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n. Python's `fft.fftfreq`; returns its output. -/
+def fftfreq (n : Arg) (d : Arg := .unset) (xp : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 148 "fft.fftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("xp", xp), ("device", device)] kwargs)
 
-/-- Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1. Python's `fft.rfftfreq`; returns its output. -/
-def rfftfreq (n : Arg) (d : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 149 "fft.rfftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("device", device)] kwargs)
+/-- Sample frequencies of rfft (scipy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1. Python's `fft.rfftfreq`; returns its output. -/
+def rfftfreq (n : Arg) (d : Arg := .unset) (xp : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 149 "fft.rfftfreq" (#[]) (Runtime.given #[("n", n), ("d", d), ("xp", xp), ("device", device)] kwargs)
 
-/-- Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis. Arrays: `x` (F32/C64). Python's `fft.fftshift`; returns its output. -/
+/-- Shift the zero-frequency term to the centre (scipy.fft.fftshift): each of axes rolled by len // 2; by default every axis. Arrays: `x` (F32/F64/I32/I64/U32/U64/C64/C128/U8/I8/I16/U16/F16/BOOL). Python's `fft.fftshift`; returns its output. -/
 def fftshift (x : NDArray) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 150 "fft.fftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
 
-/-- Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2. Arrays: `x` (F32/C64). Python's `fft.ifftshift`; returns its output. -/
+/-- Inverse of fftshift (scipy.fft.ifftshift): each of axes rolled by len - len // 2. Arrays: `x` (F32/F64/I32/I64/U32/U64/C64/C128/U8/I8/I16/U16/F16/BOOL). Python's `fft.ifftshift`; returns its output. -/
 def ifftshift (x : NDArray) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 151 "fft.ifftshift" (#[("x", (Option.some x))]) (Runtime.given #[("axes", axes), ("device", device)] kwargs)
 

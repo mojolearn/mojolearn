@@ -1,9 +1,10 @@
 function varargout = rfftfreq(varargin)
-%RFFTFREQ  Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+%RFFTFREQ  Sample frequencies of rfft (scipy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
 %   [result] = mojolearn.fft.rfftfreq(n, d, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: Window length, 1 .. 2**30 (int, required).
 %     d: Sample spacing (not zero) (float, default 1.0).
+%     xp: SciPy's array namespace of the result: only None is taken (the result is this library's float32 array) (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: result
 %

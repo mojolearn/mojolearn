@@ -35,7 +35,8 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
     for s in range(7):  # small-loop(the seven operands)
         slots.append(c.ins[s].wide.copy())
     var x = List[Float64](length=max(n, 1), fill=-7.0)
-    var dual = List[Float64](length=max(2 * (mub + meq), 1), fill=-7.0)
+    # lane w641 (T1): the row block (2 m), then the bounds' block (4 n: lower / upper residual and marginals)
+    var dual = List[Float64](length=max(2 * (mub + meq) + 4 * max(n, 0), 1), fill=-7.0)
     var info = List[Float64](length=LI_LEN, fill=-7.0)
     var ints: List[Int] = [n, mub, meq, 1, c.word("MAXITER", 5000), 0, 0, 0, 0, 0, 0, 0]
     var floats: List[Float64] = [c.real("TOL", 1e-9)]

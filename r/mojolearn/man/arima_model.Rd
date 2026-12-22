@@ -14,7 +14,7 @@ arima_model(order = c(1.0, 0.0, 0.0), ..., seasonal_order = c(0.0, 0.0, 0.0, 0.0
 \item{trend}{'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0) (default NULL).}
 \item{method}{Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit (default "ml").}
 \item{maxiter}{L-BFGS iteration cap, at least 1 (default 1000).}
-\item{verbose}{Must be False; True raises NotImplementedError (default FALSE).}
+\item{verbose}{Accepted for compatibility with cuML; nothing is printed and it does not change the result (default FALSE).}
 \item{output_type}{Must be None (cuML's array-type selector is not supported) (default NULL).}
 \item{numeric_mode}{Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

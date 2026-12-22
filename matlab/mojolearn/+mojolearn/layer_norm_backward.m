@@ -1,6 +1,6 @@
 function varargout = layer_norm_backward(varargin)
 %LAYER_NORM_BACKWARD  Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.
-%   [dx, dweight, dbias] = mojolearn.layer_norm_backward(dy, x, normalized_shape, weight, bias, eps, numeric_mode, Name, Value, ...)
+%   [dx, dweight, dbias] = mojolearn.layer_norm_backward(dy, x, normalized_shape, weight, bias, eps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dy: an array (F32).
 %     x: an array (F32).

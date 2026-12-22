@@ -233,10 +233,8 @@
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn IsolationForest: n_jobs is refused; it is scikit-learn's CPU thread count and there is no CPU path in this library to spread",
           "kind_texts": [
             "",
             "",
@@ -245,15 +243,14 @@
             ""
           ],
           "stage": "fit",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: mojolearn IsolationForest: verbose is refused; this implementation prints no log lines, so accepting it would be accepting-and-ignoring",
           "kind_texts": [
             "",
             "",
@@ -263,7 +260,8 @@
           ],
           "stage": "fit",
           "value": "int",
-          "doc": "Only 0 is accepted: no progress is printed."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "output_type",

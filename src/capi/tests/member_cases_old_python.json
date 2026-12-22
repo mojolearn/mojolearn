@@ -1282,8 +1282,8 @@
   {"name": "py_fft_of_a_strided_complex64_view_is_the_fft_of_its_values",
    "fixture": "test_boundary_function_results.py test_a_strided_complex64_view_is_read_as_its_logical_values (the library half): fft.fft of the complex64 values 2k - 2k i (k = 0 .. 7) given as every other element of a 16-element buffer (element stride 2, numpy's whole[::2]) answers the same bits as of the same values given contiguous",
    "calls": [
-    {"function": "fft.fft", "as": "$c", "arrays": [{"key": "a", "dtype": "C64", "shape": [8], "data": [0, 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14]}]},
-    {"function": "fft.fft", "arrays": [{"key": "a", "dtype": "C64", "shape": [8], "data": [0, 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14], "strides": [2]}],
+    {"function": "fft.fft", "as": "$c", "arrays": [{"key": "x", "dtype": "C64", "shape": [8], "data": [0, 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14]}]},
+    {"function": "fft.fft", "arrays": [{"key": "x", "dtype": "C64", "shape": [8], "data": [0, 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14], "strides": [2]}],
      "expect": [{"of": "result", "same_as": "$c.result"}]}
    ]},
   {"name": "py_waverec_refuses_a_none_item_of_its_coefficients",

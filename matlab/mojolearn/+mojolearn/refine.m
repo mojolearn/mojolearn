@@ -1,13 +1,13 @@
 function varargout = refine(varargin)
 %REFINE  Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
-%   [distances, indices] = mojolearn.refine(dataset, queries, candidates, k, numeric_mode, metric, Name, Value, ...)
+%   [distances, indices] = mojolearn.refine(dataset, queries, candidates, k, metric, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dataset: an array (F32).
 %     queries: an array (F32).
 %     candidates: an array (I32/I64/F32/F64).
 %     k: Number of neighbors to return per query (int, required).
-%     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     metric: 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances) (str, default "sqeuclidean").
+%     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: distances, indices
 %

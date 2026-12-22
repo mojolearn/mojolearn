@@ -12,7 +12,7 @@ agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", memory = NUL
 \arguments{
 \item{n_clusters}{Number of clusters, between 1 and the number of samples; None with `distance_threshold` (default 2).}
 \item{metric}{One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed' (default "euclidean").}
-\item{memory}{Must be None (default NULL).}
+\item{memory}{None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (default NULL).}
 \item{connectivity}{'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (default NULL).}
 \item{compute_full_tree}{With a connectivity matrix, whether to build the full tree or stop at n_clusters (default "auto").}
 \item{linkage}{Merge criterion. Only 'single' can predict (default "ward").}

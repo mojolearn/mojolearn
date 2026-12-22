@@ -1,0 +1,12 @@
+diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
+--- a/optimize/simplex_body.mojo
++++ b/optimize/simplex_body.mojo
+@@ -441,6 +441,6 @@
+                 r = dsub(r, dmul(aeqb[k * n + j], db[mub + k]))
+             r = dcanon(r)
+-            bnd[2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO
+-            bnd[3 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
++            bnd[3 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO  # SABOTAGE (t1-bound-marginals-swapped)
++            bnd[2 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
+         else:
+             bnd[2 * n + j] = D64_NAN

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -842,7 +842,7 @@
+         for i in range(t * chunk, min(n, (t + 1) * chunk)):  # parallel: this task's output rows
+             for j in range(n):
+                 dst[i * n + j] = Float32(0)
+-            for j in range(max(i - 1, 0), min(i + 2, n)):  # small-loop(the row's three central entries)
++            for j in range(max(i - 1, 0), min(i + 3, n)):  # SABOTAGE t3-tridiagonal-wide (lane w641): a second superdiagonal read
+                 dst[i * n + j] = s[i * n + j]
+
+     if tasks <= 1:

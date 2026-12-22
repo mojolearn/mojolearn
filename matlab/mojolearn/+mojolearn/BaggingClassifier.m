@@ -16,7 +16,7 @@ classdef BaggingClassifier < mojolearn.Model
 %     warm_start: Only False is accepted; True raises NotImplementedError (bool, default false).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     random_state: Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept (int|None|estimator, default null).
-%     verbose: Only 0 is accepted (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     numeric_mode: Numeric mode for this estimator. None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: predict_log_proba, decision_function, set_estimators

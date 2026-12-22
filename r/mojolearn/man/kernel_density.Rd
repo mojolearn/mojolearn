@@ -14,10 +14,10 @@ kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
 \item{algorithm}{Only 'auto' (or None): the estimate is brute force (default "auto").}
 \item{kernel}{The kernel, by name (default "gaussian").}
 \item{metric}{The distance, by name (default "euclidean").}
-\item{atol}{Accepted for scikit-learn compatibility; any value but the default is refused (no tree) (default 0).}
-\item{rtol}{Accepted for scikit-learn compatibility; any value but the default is refused (no tree) (default 0).}
-\item{breadth_first}{Accepted for scikit-learn compatibility; False is refused (no tree) (default TRUE).}
-\item{leaf_size}{Accepted for scikit-learn compatibility; any value but the default is refused (no tree) (default 40).}
+\item{atol}{The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance (default 0).}
+\item{rtol}{The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance (default 0).}
+\item{breadth_first}{The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed (default TRUE).}
+\item{leaf_size}{The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed (default 40).}
 \item{metric_params}{One metric argument (Minkowski's p); only p = 2 is served (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and scored: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

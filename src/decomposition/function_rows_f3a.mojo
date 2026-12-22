@@ -9,11 +9,11 @@ typed function tables of `mojolearn.linalg`, `mojolearn.linalg_fast` and `mojole
                                       (the host images' entries on the CPU column, the device images' on a GPU
                                       column: the same tables the Python doors call on that column, so the same
                                       kernels and bits), and ORs the column's capability bits into int 14
-                                      (gemm/afn_apple_gate.mojo AFN_GEMM_BF16_MMA: `has_bf16`; 0 on the CPU
-                                      column, which has no such kernel)
-  mojolearn.linalg_fast.functions.v1  gemm/linalg_fast_fn_entry.mojo `linalg_fast_fn_entry_v1`: a GPU column's only
-                                      (the Apple fast BF16 RUN holds a device context); the CPU column refuses it in
-                                      words (its schema rows say devices ["gpu"], so the column rule refuses first)
+                                      (gemm/afn_apple_gate.mojo AFN_GEMM_BF16_MMA: linalg.profile's `has_bf16`; 0
+                                      on the CPU column, which has no such kernel)
+  (mojolearn.linalg_fast.functions.v1, the Apple fast BF16 functions' table, was removed by lane w641 on 2026-12-23,
+  decision D5 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md: linalg.to_bf16 / from_bf16 / matmul_bf16 run those
+  kernels in the fast Apple library, gemm/linalg_fn_entry.mojo; code recoverable at 6e3cb34ef2)
 
 The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (p3-f3a-RESULT.md WIRING
 LINES). No state: a plan holds the row it returns (once per function per process). The device-work lock is the
@@ -26,7 +26,6 @@ from gemm.linalg_fn_entry import (
     linalg_fn_entry_v1, LINALG_FN_ABI, LINALG_FN_OPERATION_COUNT, LINALG_FN_LIN, LINALG_FN_XD, LINALG_FN_PKPD,
     LINALG_FN_CAPS, LINALG_FN_CAP_BF16,
 )
-from gemm.linalg_fast_fn_entry import linalg_fast_fn_entry_v1, LINALG_FAST_FN_ABI, LINALG_FAST_FN_OPERATION_COUNT
 from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 # the column's linalg table and x_decomp table: the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane
 # split-stack-linalg: once per function plan; a split build asks the linalg unit)
@@ -36,7 +35,7 @@ from x_decomp.seam_linalg import seam_linalg_native, seam_xd_table
 from pkpd.seam_pkpd import seam_pkpd_entry
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F3A_ROUTE_TABLES = "mojolearn.linalg.functions.v1, mojolearn.linalg_fast.functions.v1"
+comptime FN_F3A_ROUTE_TABLES = "mojolearn.linalg.functions.v1"
 
 #: A GPU column's capability bits (the constant the device linalg binding answered `fast_bf16_available` by;
 #: bindings/apple_fast_bf16_public_door.mojo:62).
@@ -44,8 +43,8 @@ comptime _GPU_CAPS = LINALG_FN_CAP_BF16 if AFN_GEMM_BF16_MMA else 0
 
 
 def fn_f3a_route_serves(table: String) -> Bool:
-    """Two compares per table; no state."""
-    return table == LINALG_FN_ABI or table == LINALG_FAST_FN_ABI
+    """One compare per table; no state."""
+    return table == LINALG_FN_ABI
 
 
 def fn_f3a_route(table: String) raises -> FunctionRoute:
@@ -62,12 +61,4 @@ def fn_f3a_route(table: String) raises -> FunctionRoute:
             route.companion(LINALG_FN_PKPD, seam_pkpd_entry())
             route.or_word(LINALG_FN_CAPS, _GPU_CAPS)
         return route^
-    if table == LINALG_FAST_FN_ABI:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return FunctionRoute.refused("NotImplementedError: mojolearn core: mojolearn.linalg_fast.functions.v1 "
-                + "(the Apple fast BF16 functions) has no kernel on the CPU column; it runs on a GPU column: load "
-                + "libmojolearn_core_<target>_fast beside this library")
-        else:
-            return FunctionRoute(EntryRef(linalg_fast_fn_entry_v1,
-                                          entry_ref_word(m, v, LINALG_FAST_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no linalg function row for table '" + table + "'")

@@ -6,7 +6,7 @@
     {
       "name": "refine",
       "doc": "Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.",
-      "signature": ["dataset", "queries", "candidates", "k", "numeric_mode", "metric", "*", "device"],
+      "signature": ["dataset", "queries", "candidates", "k", "metric", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 12, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": {"int": 3}, "c": {"int": 4}, "k0": {"int": 5}, "k": null},

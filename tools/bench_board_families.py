@@ -1621,7 +1621,8 @@ def _expmv_out(np, r, X, P, p):
     return {"out": g[:, :k] if (g.ndim == 3 and g.shape[0] == p["num"]) else g[:k]}
 
 
-_lane("expm-multiply", "pmx", "linalg.expm_multiply", gen_expm,
+# (lane w641, 2026-12-23: the function moved to SciPy's module, sparse.linalg.expm_multiply; no alias)
+_lane("expm-multiply", "pmx", "sparse.linalg.expm_multiply", gen_expm,
       lambda fn, X, P, p: fn(X["Am"], X["B"], **p), _q_expmv,
       "expm_multiply(100,000 stable 6 x 6 systems, x0, 25 times on [0, 24])",
       "max relative error vs the float64 eigendecomposition (first systems)", _PKPD,
@@ -1781,25 +1782,25 @@ _lane("image-rescale-3d", "image", "image.rescale", gen_image, lambda fn, X, P, 
       params=dict(scale=0.5, order=1, mode="reflect", cval=0.0, clip=True, preserve_range=True, anti_aliasing=True,
                   anti_aliasing_sigma=0.5, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="skimage.transform.rescale")
-_lane("image-zoom-3d", "image", "image.zoom", gen_image, lambda fn, X, P, p: fn(X["zoom3"], **p), _q_zoom,
+_lane("image-zoom-3d", "image", "ndimage.zoom", gen_image, lambda fn, X, P, p: fn(X["zoom3"], **p), _q_zoom,
       "zoom(160^3 float32 volume by 1.5, cubic spline, mirror)",
       "max error vs the analytic smooth field at the output grid (interior)", _IMG,
       params=dict(zoom=ZOOM_F, order=3, mode="mirror", cval=0.0, prefilter=True, grid_mode=False, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.ndimage.zoom / cupyx")
-_lane("image-map-coordinates", "image", "image.map_coordinates", gen_image,
+_lane("image-map-coordinates", "image", "ndimage.map_coordinates", gen_image,
       lambda fn, X, P, p: fn(X["mapc"], X["mapc_coords"], **p), _q_mapc,
       "map_coordinates(2,048^2 float32, 4,194,304 points, cubic spline)",
       "max error vs the analytic smooth field at the points", _IMG,
       params=dict(order=3, mode="mirror", cval=0.0, prefilter=True, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS * 1024]},
       peer="scipy.ndimage.map_coordinates / cupyx")
-_lane("image-spline-filter-3d", "image", "image.spline_filter", gen_image,
+_lane("image-spline-filter-3d", "image", "ndimage.spline_filter", gen_image,
       lambda fn, X, P, p: fn(X["img3"], **{k: v for k, v in p.items() if not k.startswith("_")}), _q_spline((0, 1, 2)),
       "spline_filter(256^3 float32, order 3, mirror)",
       "max error of the cubic B-spline interpolation condition (interior)", _IMG,
       params=dict(order=3, mode="mirror", _src="img3", **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.ndimage.spline_filter / cupyx")
-_lane("image-spline-filter1d", "image", "image.spline_filter1d", gen_image,
+_lane("image-spline-filter1d", "image", "ndimage.spline_filter1d", gen_image,
       lambda fn, X, P, p: fn(X["img2"], **{k: v for k, v in p.items() if not k.startswith("_")}), _q_spline((1,)),
       "spline_filter1d(4,096^2 float32, order 3, axis -1, mirror)",
       "max error of the cubic B-spline interpolation condition along the axis (interior)", _IMG,
@@ -2578,9 +2579,9 @@ _lane("medimg-compute-dice", "image", ("medimg.compute_dice",), gen_dice,
       "max absolute error vs the float64 NumPy Dice", "_mojolearn_medimg",
       params=dict(include_background=True, ignore_empty=True, num_classes=None, **_GPU),
       peer="monai.metrics.compute_dice")
-_lane("medimg-binary-erosion", "image", ("medimg.binary_erosion",), gen_mask3,
+_lane("medimg-binary-erosion", "image", ("ndimage.binary_erosion",), gen_mask3,
       lambda fn, X, P, p: fn(X["m"], **p), _q_erosion,
-      "medimg.binary_erosion(256^3 binary volume, cross, 1 iteration)",
+      "ndimage.binary_erosion(256^3 binary volume, cross, 1 iteration)",
       "voxels differing from the NumPy erosion", "_mojolearn_medimg",
       params=dict(structure=None, iterations=1, border_value=0, **_GPU),
       peer="scipy.ndimage / cupyx.scipy.ndimage.binary_erosion")

@@ -42,4 +42,6 @@ def category_word(code: Int) -> String:
         return String("NumericProfileSpeedWarning")
     if code == 8:
         return String("FitFailedWarning")
+    if code == 9:
+        return String("OptimizeWarning")
     return String("Warning")

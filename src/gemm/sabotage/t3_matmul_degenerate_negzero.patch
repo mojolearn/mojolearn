@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -773,7 +773,7 @@
+     def _rows(t: Int) {imm dst, imm m, imm n, imm chunk}:
+         for i in range(t * chunk, min(m, (t + 1) * chunk)):  # parallel: this task's product rows
+             for j in range(n):
+-                dst.unsafe_store(i * n + j, Float32(0.0))
++                dst.unsafe_store(i * n + j, Float32(-0.0))  # SABOTAGE t3-matmul-degenerate-negzero (lane w641): the empty sum written as -0.0
+
+     if tasks <= 1:
+         _rows(0)

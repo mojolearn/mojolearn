@@ -278,7 +278,7 @@ def _sweep_a_fixture(which: Int) raises:
         cls[19] = 0.0
         _refuses(member, cls, MEMBER_OP_PREDICT_PROBA, "SGDClassifier without log_loss")
     elif which == 1:
-        var words = _words(7, 0.0)
+        var words = _words(9, 0.0)  # lane w643: word 7 positive; lane w643b: CD_MEMBER_PARAMS is 9 (word 8 precompute)
         _answers(member, words, MEMBER_OP_PREDICT, 4, 1, 0, 1, MEMBER_F32, "ElasticNet predict")
         _refuses(member, words, MEMBER_OP_PREDICT_PROBA, "ElasticNet")
     elif which == 2:

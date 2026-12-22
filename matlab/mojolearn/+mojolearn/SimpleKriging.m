@@ -17,7 +17,7 @@ classdef SimpleKriging < mojolearn.Model
 %     weight: Fit with PyKrige's logistic weights (bool, default false).
 %     anisotropy_scaling: Anisotropy scaling (its rule, positive, is checked with the data) (float, default 1.0).
 %     anisotropy_angle: Anisotropy angle in degrees, counterclockwise (float, default 0.0).
-%     verbose: Must be False (bool, default false).
+%     verbose: Accepted for PyKrige compatibility; nothing is printed and it does not change the result (bool, default false).
 %     enable_plotting: Must be False (bool, default false).
 %     enable_statistics: Must be False (bool, default false).
 %     coordinates_type: 'euclidean' (geographic coordinates are not available) (str, default "euclidean").

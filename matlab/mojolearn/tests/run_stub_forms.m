@@ -490,9 +490,9 @@ check(isempty(missing), ['handle methods missing from ' file ': ' strjoin(missin
 end
 
 function t_notice_words()
-% each notice category (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8) is raised with its Python warning class as the identifier
+% each notice category (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 9) is raised with its Python warning class as the identifier
 words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
-         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
+         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning', 'OptimizeWarning'};
 for k = 1:numel(words)
     id = ['mojolearn:' words{k}];
     warning('error', id);

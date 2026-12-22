@@ -683,7 +683,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CoxTimeVaryingFitter "CoxTimeVaryingFitter"
 
-/-- Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Must be False; read iterations_ and converged_ after the fit; `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps']). -/
+/-- Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps']). -/
 def fit (m : CoxTimeVaryingFitter) (X : NDArray) (eventCol : Arg := .unset) (startCol : Arg := .unset) (stopCol : Arg := .unset) (idCol : Arg := .unset) (weightsCol : Arg := .unset) (showProgress : Arg := .unset) (robust : Arg := .unset) (strata : Arg := .unset) (initialPoint : Arg := .unset) (formula : Arg := .unset) (fitOptions : Arg := .unset) (stepSize : Arg := .unset) (precision : Arg := .unset) (rPrecision : Arg := .unset) (maxSteps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 12 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("event_col", eventCol), ("start_col", startCol), ("stop_col", stopCol), ("id_col", idCol), ("weights_col", weightsCol), ("show_progress", showProgress), ("robust", robust), ("strata", strata), ("initial_point", initialPoint), ("formula", formula), ("fit_options", fitOptions), ("step_size", stepSize), ("precision", precision), ("r_precision", rPrecision), ("max_steps", maxSteps)] kwargs)
 
@@ -1386,17 +1386,17 @@ structure Params where
   l1Ratio : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Only False is supported; anything else raises `NotImplementedError`. Default: `false`. -/
+  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- Only True is supported; False raises `NotImplementedError`. Default: `true`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Default: `true`. -/
   copyX : Arg := .unset
   /-- The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: `0.0001`. -/
   tol : Arg := .unset
   /-- Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Only False is supported; True raises `NotImplementedError`. Default: `false`. -/
+  /-- When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Default: `false`. -/
   positive : Arg := .unset
   /-- Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: `none`. -/
   randomState : Arg := .unset
@@ -1465,9 +1465,9 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- As on `ElasticNet`. Default: `false`. -/
+  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False). One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
-  /-- As on `ElasticNet`. Default: `true`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Default: `true`. -/
   copyX : Arg := .unset
   /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
   maxIter : Arg := .unset
@@ -1475,7 +1475,7 @@ structure Params where
   tol : Arg := .unset
   /-- As on `ElasticNet`. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- As on `ElasticNet`. Default: `false`. -/
+  /-- When True, forces the coefficients to be positive, as on `ElasticNet`. Default: `false`. -/
   positive : Arg := .unset
   /-- As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -1691,7 +1691,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- A weight per entry name multiplying that entry's output; an entry without one is not weighted. Default: `none`. -/
   transformerWeights : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Prefix each output feature name with its entry's name (get_feature_names_out). Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
@@ -1749,7 +1749,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- A weight per entry name multiplying that entry's output. Default: `none`. -/
   transformerWeights : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Prefix each output feature name with its entry's name (get_feature_names_out). Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset

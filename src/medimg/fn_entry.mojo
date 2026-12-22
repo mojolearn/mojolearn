@@ -50,6 +50,9 @@ from core.fn_entry_kit import (
     fn_result_alloc, fn_own_addresses, FN_F32, FN_I64, FN_U8, FnIntPtr, FnF64Ptr,
 )
 from core.fn_words import fn_given, fn_word_int
+from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): affine_transform's float64 answer
+from core.fn_entry_kit import FN_I32  # lane w641 (T12): ndimage.label's int32 labels
+from core.host_parallel import host_parallelize  # lane w641 (T12): ndimage.label's mask and narrowing passes
 from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
@@ -67,8 +70,8 @@ from medimg.finish import (
 )
 
 comptime MEDIMG_FN_ABI = "mojolearn.medimg.functions.v1"
-comptime MEDIMG_FN_OPERATION_COUNT = 21
-comptime MEDIMG_FN_OPERATIONS = "0 compute_dice -;1 compute_iou -;2 get_confusion_matrix -;3 compute_confusion_matrix_metric -;4 compute_volume_similarity -;5 compute_hausdorff_distance -;6 compute_average_surface_distance -;7 label -;8 region_sizes -;9 get_largest_connected_component_mask -;10 binary_fill_holes -;11 binary_erosion -;12 binary_dilation -;13 binary_opening -;14 binary_closing -;15 register_rigid -;16 register_affine -;17 demons_registration -;18 affine_transform -;19 warp -;20 compose_displacement_fields -"
+comptime MEDIMG_FN_OPERATION_COUNT = 22
+comptime MEDIMG_FN_OPERATIONS = "0 compute_dice -;1 compute_iou -;2 get_confusion_matrix -;3 compute_confusion_matrix_metric -;4 compute_volume_similarity -;5 compute_hausdorff_distance -;6 compute_average_surface_distance -;7 label -;8 region_sizes -;9 get_largest_connected_component_mask -;10 binary_fill_holes -;11 binary_erosion -;12 binary_dilation -;13 binary_opening -;14 binary_closing -;15 register_rigid -;16 register_affine -;17 demons_registration -;18 affine_transform -;19 warp -;20 compose_displacement_fields -;21 ndimage.label -"
 comptime MEDIMG_FN_ADDRESSES = 8
 comptime MEDIMG_FN_INTS = 50
 comptime MEDIMG_FN_FLOATS = 6
@@ -94,6 +97,8 @@ comptime _OP_DEMONS = 17
 comptime _OP_AFFINE_TRANSFORM = 18
 comptime _OP_WARP = 19
 comptime _OP_COMPOSE = 20
+#: lane w641 (T12): SciPy's ndimage.label on medimg.label's body
+comptime _OP_NDI_LABEL = 21
 
 comptime _A_0 = 0
 comptime _A_1 = 1
@@ -129,6 +134,8 @@ comptime _Q_PERCENTILE_GIVEN = 46
 comptime _Q_SPACING_FORM = 47
 comptime _Q_ORIGIN_FORM = 48
 comptime _Q_OFFSET_FORM = 49
+#: lane w641 (T12): affine_transform's input dtype (the caller's, its "dtype_pack": a word its row leaves free)
+comptime _Q_INPUT_DTYPE = 27
 #: task T17: register_rigid / register_affine's return_history, in the word label's return_num takes (no function
 #: has both; the request keeps its 50 words)
 comptime _Q_RETURN_HISTORY = _Q_RETURN_NUM
@@ -149,6 +156,11 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _where(name: String) -> String:
+    """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's functions this entry runs are served
+    in `ndimage` (core/schema/functions/ndimage.json), so they speak as mojolearn.ndimage."""
+    if (name == "binary_fill_holes" or name == "binary_erosion" or name == "binary_dilation"
+            or name == "binary_opening" or name == "binary_closing" or name == "affine_transform"):
+        return "mojolearn.ndimage." + name
     return "mojolearn.medimg." + name
 
 
@@ -270,6 +282,9 @@ def _fields(op: Int) -> FnResult:
     """The operation's entry fields, in its schema's output order, with Python's dtypes (module note)."""
     if op == _OP_LABEL:
         return FnResult([String("labels"), String("num")], [FN_I64, FN_I64])
+    if op == _OP_NDI_LABEL:
+        # lane w641 (T12): SciPy's (labeled int32, num_features)
+        return FnResult([String("labeled"), String("num_features")], [FN_I32, FN_I64])
     if op == _OP_REGION_SIZES:
         return FnResult([String("out")], [FN_I64])
     if op == _OP_LARGEST or op == _OP_FILL_HOLES or (op >= _OP_EROSION and op <= _OP_CLOSING):
@@ -586,6 +601,57 @@ def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         _I64P(unsafe_from_address=_out(a, 1, List[Int]()))[] = Int64(count)
 
 
+def _ndi_label(a: FnIntPtr, q: FnIntPtr) raises:
+    """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's ndimage.label(input, structure=None,
+    output=None) -> (labeled, num_features) (scipy/ndimage/_measurements.py:43) on medimg.label's body (MI_OP_LABEL).
+    SciPy labels the connected NON-ZERO voxels as features (any two non-zero neighbours join, whatever their values),
+    where scikit-image's label joins equal values only: the input is read as its non-zero mask first (one parallel
+    pass). The neighbourhood is the structure's non-zero offsets about its centre (None: the face cross, SciPy's
+    generate_binary_structure(rank, 1)). labeled is int32, SciPy's default output dtype: the body's int64 labels
+    narrowed in one parallel pass. Once per call."""
+    var where = String("mojolearn.ndimage.label")
+    var x = fn_array(a, q, _A_0, _Q_0, -1)
+    _admit_image(x, "input", where)
+    var rank = x.rank()
+    var n = x.count()
+    var offsets = _structure_offsets(a, q, rank, where)
+    var centre = _code(0, 0, 0)
+    var around = List[Int]()
+    for k in range(len(offsets)):  # small-loop(at most 27 offsets)
+        if offsets[k] != centre:
+            around.append(offsets[k])
+    var ints = _region_words(x.dims, around)
+    ints.append(1)
+    var mask = List[Float32](unsafe_uninit_length=max(n, 1))
+    var labels = List[Int64](unsafe_uninit_length=max(n, 1))
+    var src_at = x.address
+    var mask_at = Int(mask.unsafe_ptr())
+    var tasks = max(1, min(n // 65536, 64))
+    var chunk = (n + tasks - 1) // tasks
+
+    def _nonzero(t: Int) {imm src_at, imm mask_at, imm n, imm chunk}:
+        var s = _F32P(unsafe_from_address=src_at)
+        var d = _F32P(unsafe_from_address=mask_at)
+        for i in range(t * chunk, min(t * chunk + chunk, n)):  # native data loop (one chunk's voxels)
+            d[i] = Float32(1) if s[i] != Float32(0) else Float32(0)
+
+    host_parallelize(_nonzero, tasks)
+    var count = _run(a, MI_OP_LABEL, [mask_at, Int(labels.unsafe_ptr())], ints, [0.0])
+    var y_at = _out(a, 0, x.dims.copy())
+    var lab_at = Int(labels.unsafe_ptr())
+
+    def _narrow(t: Int) {imm lab_at, imm y_at, imm n, imm chunk}:
+        var s = _I64P(unsafe_from_address=lab_at)
+        var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=y_at)
+        for i in range(t * chunk, min(t * chunk + chunk, n)):  # native data loop (one chunk's voxels)
+            d[i] = Int32(s[i])
+
+    host_parallelize(_narrow, tasks)
+    _ = len(mask)
+    _ = len(labels)
+    _I64P(unsafe_from_address=_out(a, 1, List[Int]()))[] = Int64(count)
+
+
 def _region_sizes(a: FnIntPtr, q: FnIntPtr) raises:
     """`_mi_region_sizes`: the voxel count of every label 0 .. max, int64."""
     var where = _where("region_sizes")
@@ -884,6 +950,9 @@ def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var y = _out(a, 0, out_real^)
     _ = _run(a, MI_OP_AFFINE, [x.address, Int(words.unsafe_ptr()), y], ints, [cval])
     _ = len(words)  # read through its address above
+    if q[_Q_INPUT_DTYPE] == FN_F64:
+        # lane w641 (T12): SciPy answers in the input's float dtype: a float64 input's float32 result widened once
+        fn_result_widen_f64(a[_A_ALLOC], 0)
 
 
 def _warp(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -989,6 +1058,8 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _warp(a, q, f)
         elif operation == _OP_COMPOSE:
             _compose(a, q)
+        elif operation == _OP_NDI_LABEL:
+            _ndi_label(a, q)
         else:
             raise Error("RuntimeError: unknown medimg function " + String(operation))
         _ = len(own)  # `a` reads the entry's own address words up to here

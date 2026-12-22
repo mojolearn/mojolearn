@@ -1,0 +1,12 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -109,7 +109,7 @@
+     MW_BOUNDED; no bound: -inf / +inf). Once per problem."""
+     for j in range(n):  # small-loop(over the variables, once per problem)
+         lo[j] = _bound_lo(Cb[at + j])
+-        hi[j] = _bound_hi(Cb[at + n + j])
++        hi[j] = _bound_hi(Float32(1.0e30))  # SABOTAGE (t1-upper-bounds-dropped): every upper bound dropped
+
+
+ @always_inline

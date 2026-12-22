@@ -2073,7 +2073,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Tolerance of the stopping rule. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Must be False; True raises `NotImplementedError`. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_). Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False; True raises `NotImplementedError`. Default: `false`. -/
   warmStart : Arg := .unset
@@ -2201,7 +2201,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Tolerance of the stopping rule. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Must be False; True raises `NotImplementedError`. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_). Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False; True raises `NotImplementedError`. Default: `false`. -/
   warmStart : Arg := .unset

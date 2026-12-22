@@ -24,6 +24,7 @@ from core.d64_words import dw
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
+from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
@@ -191,7 +192,8 @@ def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var words = _words32(p)
     var floats = _floats32(f)
-    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]))
+    var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]),
+                              p[MW_BOUNDED] != 0)
     var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())

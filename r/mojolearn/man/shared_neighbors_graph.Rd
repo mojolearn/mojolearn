@@ -4,7 +4,7 @@
 \title{Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn}
 \description{Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn. Positions count from 1 as R counts (given: knn); 0 and negative positions are refused.}
 \usage{
-shared_neighbors_graph(knn, prune_snn = 0.06666666666666667, numeric_mode = NULL, ...,
+shared_neighbors_graph(knn, prune_snn = 0.06666666666666667, ..., numeric_mode = NULL,
     device = NULL)
 }
 \arguments{

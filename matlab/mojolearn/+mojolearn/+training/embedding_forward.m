@@ -1,6 +1,6 @@
 function varargout = embedding_forward(varargin)
 %EMBEDDING_FORWARD  Embedding lookup: weight[ids].
-%   [y] = mojolearn.training.embedding_forward(weight, ids, numeric_mode, Name, Value, ...)
+%   [y] = mojolearn.training.embedding_forward(weight, ids, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     weight: an array (F32).
 %     ids: an array (I32).

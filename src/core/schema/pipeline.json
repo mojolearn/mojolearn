@@ -26,15 +26,15 @@
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "list|None", "items": "text",
          "doc": "Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have."},
-        {"name": "memory", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: memory is not implemented: Pipeline caches no fitted transformer. Refused by name rather than accepted and ignored.",
+        {"name": "memory", "type": "ignored", "default": null,
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "str|None",
-         "doc": "Only None is accepted: no fitted transformer is cached."},
-        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-         "refuse_text": "NotImplementedError: verbose is not implemented: nothing logs per step. Refused by name rather than accepted and ignored.",
+         "doc": "None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None.",
+         "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set; audit w643a: the value kinds (tools/ops/gen_member_schema.py VALUE_PARTS) have no 'any object, unread' kind, so a Memory object stays outside the C interface and the doc says so"},
+        {"name": "verbose", "type": "ignored", "default": false,
          "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "bool", "doc": "Only False is accepted."}
+         "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+         "note": "lane w643 (class C): accepted, was refused when set"}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "self",
@@ -84,11 +84,11 @@
          "stage": "construct", "value": "estimator_list",
          "doc": "The estimators in order (Python: given one by one); every one but the last is a transformer, and a step may be 'passthrough' or None."},
         {"name": "memory", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None",
-         "doc": "As Pipeline's memory (only None is accepted, at fit)."},
+         "doc": "As Pipeline's memory: None or a cache directory path, accepted and changing nothing."},
         {"name": "transform_input", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "list|None", "items": "text",
          "doc": "As Pipeline's transform_input (only None is accepted, at fit)."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
-         "doc": "As Pipeline's verbose (only False is accepted, at fit)."}
+         "doc": "As Pipeline's verbose: accepted, nothing is printed and it does not change the result."}
       ],
       "methods": [],
       "attributes": []
@@ -113,7 +113,7 @@
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None",
          "doc": "As FeatureUnion's n_jobs."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
-         "doc": "As FeatureUnion's verbose (only False is accepted, at fit)."}
+         "doc": "As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result."}
       ],
       "methods": [],
       "attributes": []

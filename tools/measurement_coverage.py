@@ -463,6 +463,8 @@ NOT_MEASURED = (
     ("mojolearn.linear_model.lasso_path", "the warm-started coordinate-descent path LassoCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
     ("mojolearn.linear_model.enet_path", "the warm-started coordinate-descent path ElasticNetCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
     ("mojolearn.isotonic.isotonic_regression", "scikit-learn's function form of IsotonicRegression: one run of that estimator's body, timed by its lane"),
+    # lane w641 (SciPy alignment, T1): SciPy's name for the same body
+    ("mojolearn.optimize.isotonic_regression", "SciPy's function form (scipy.optimize.isotonic_regression) on IsotonicRegression's body, timed by that estimator's lane"),
     ("mojolearn.isotonic.check_increasing", "the exact Spearman sign and rank sums IsotonicRegression(increasing='auto') takes (one radix sort and block folds); a bool, no peer races it"),
     ("mojolearn.svm.l1_min_c", "a closed-form bound: one coded X'y pass (x_linear/path_sums.mojo), the decision's row cost; a scalar, no array result to race"),
     ("mojolearn.LarsCV", "a composition of timed bodies: one Lars path per split and the refit (Lars' lane), the residue sums of each step (x_linear/path_sums.mojo: the linear decision every regressor lane times)"),
@@ -636,7 +638,7 @@ API_NOT_MEASURED = (
     ("mojolearn.lowbit.Int8Weight", "a weight wrapper record (checks and fields); no compute"),
     ("mojolearn.lowbit.format_of", "a getter of a weight dict's stored format; no array compute"),
     ("mojolearn.lowbit.is_packed", "a dtype check of one value; no compute"),
-    ("mojolearn.*.has_*", "a capability getter; no compute"),
+    # (the "mojolearn.*.has_*" row left with linalg.has_bf16, lane w641: it is linalg.profile().has_bf16 now)
     ("mojolearn.ops.BatchSource.seal", "writes the content digests of a shard directory's index once (disk-bound "
                                        "setup of a training position); no model compute"),
     ("mojolearn.ops.gradcheck", "checks a custom op's backward against finite differences: a testing tool, never "
@@ -648,8 +650,8 @@ API_NOT_MEASURED = (
     ("mojolearn.numeric_mode", "getter; no compute"),
     ("mojolearn.linalg.profile", "getter of the matrix-product profile record; no compute"),
     ("mojolearn.linalg.require_identical", "a build check that refuses a fast build; no compute"),
-    ("mojolearn.linalg_fast.*", "the Apple fast GPU kernels: Apple is never timed (AGENTS.md Boxes: the Apple box is "
-                                "for same-bits work only); the board plans NVIDIA and AMD, where these refuse"),
+    # (lane w641, 2026-12-23: the row "mojolearn.linalg_fast.*" is gone with the module, decision D5: its kernels serve
+    # linalg.to_bf16 / from_bf16 / matmul_bf16 in the fast Apple library, which keep their own rows)
     ("mojolearn.*Tokenizer.from_*", "a constructor from vocabulary files or token bytes (disk-bound load); the "
                                     "tokenizer's compute is algos/bpe-encode"),
     ("mojolearn.NonlinearMixedEffects.from_nmtran", "a constructor from an NM-TRAN control stream (text parse); the "
@@ -780,8 +782,8 @@ def api_inventory(root=REPO):
     One function served under two paths (the same name, doc and signature; there were such twins until lane w520-d1
     deleted them, plan NO_DUPLICATES T1, T4) is ONE public name: the first path in the JSON is its row
     and the other path an alias of it, so a lane that calls either spelling covers it (lane old-python-tools
-    2026-12-08). Same-named functions whose doc or signature differ (linalg.to_bf16 and
-    linalg_fast.to_bf16, resample.bootstrap and parallel_classical.bootstrap) stay separate rows."""
+    2026-12-08). Same-named functions whose doc or signature differ (resample.bootstrap and
+    parallel_classical.bootstrap) stay separate rows."""
     with open(Path(root, API_JSON)) as fh:
         doc = json.load(fh)
     rows, groups, served = {}, [], {}

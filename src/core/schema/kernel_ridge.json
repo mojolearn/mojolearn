@@ -33,12 +33,11 @@
           "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."
         },
         {
-          "name": "kernel_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn KernelRidge: kernel_params is read only for a callable kernel, which is not offered; give a named kernel and its settings as gamma, degree and coef0",
+          "name": "kernel_params", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
-          "note": "lane w520-s1: scikit-learn's kernel_params (the keyword arguments of a callable kernel); no callable crosses the C interface",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv, settled from scikit-learn 1.9.1 kernel_ridge.py:167-172 `_get_kernel`: a named kernel is called with gamma, degree and coef0 only and kernel_params is read for a callable kernel alone, which is refused): accepted, as scikit-learn accepts it, and changes nothing; was refused when set (lane w520-s1)",
           "stage": "fit_xy", "value": "dict|None",
-          "doc": "Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0."
+          "doc": "Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result."
         },
         {
           "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0}, "int_code": true,

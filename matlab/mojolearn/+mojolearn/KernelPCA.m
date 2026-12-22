@@ -11,7 +11,7 @@ classdef KernelPCA < mojolearn.Model
 %     gamma: Kernel coefficient; None uses 1 / n_features (float|None, default null).
 %     degree: Degree of the 'poly' kernel (int, default 3).
 %     coef0: Independent term of the 'poly' and 'sigmoid' kernels (float, default 1).
-%     kernel_params: Must be None (or empty) (dict|None, default null).
+%     kernel_params: Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result (dict|None, default null).
 %     alpha: Ridge of the pre-image map that fit_inverse_transform learns (float, default 1.0).
 %     fit_inverse_transform: Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies (bool, default false).
 %     eigen_solver: 'auto' picks the solver; any other name runs the dense one (str, default "auto").

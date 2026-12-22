@@ -53,6 +53,7 @@ from optimize.linalg_body import PI
 from optimize.words import LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, LI_RESTARTS, LI_LEN
 from optimize.words import LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU
+from optimize.words import SW_BATCH  # lane w641 (T1): the bounds' block sits after the batch's row blocks
 
 #: binary64 numbers as their words (the caller's float64 arrays, read in place)
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
@@ -423,6 +424,27 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
         for j in range(n):  # native data loop (over row i, ascending)
             acc = dadd(acc, dmul(src[j], xob[j]))
         db[m + i] = dcanon(dsub(bi, acc))
+    # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): scipy's lower / upper (its HiGHS result's
+    # residual and marginals of the bounds), after every problem's row block (at batch * 2 m + bidx * 4 n): x - lb,
+    # ub - x, then the reduced cost r_j = c_j - sum_i A_ub[i, j] lam_i - sum_k A_eq[k, j] nu_k (lam, nu the row
+    # marginals above, d fun / d b) split by its sign: d fun / d lb_j = r_j where r_j > 0, d fun / d ub_j = r_j where
+    # r_j < 0, else 0 (NaN unless solved, as the rows' marginals). Every fold ascending; one pass per variable
+    var bnd = dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n
+    for j in range(n):  # native data loop (over the variables)
+        bnd[j] = dcanon(dsub(xob[j], lbb[j]))
+        bnd[n + j] = dcanon(dsub(ubb[j], xob[j]))
+        if status == 0:
+            var r = cb[j]
+            for i in range(mub):  # native data loop (over the inequality rows, ascending)
+                r = dsub(r, dmul(aubb[i * n + j], db[i]))
+            for k in range(meq):  # native data loop (over the equality rows, ascending)
+                r = dsub(r, dmul(aeqb[k * n + j], db[mub + k]))
+            r = dcanon(r)
+            bnd[2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO
+            bnd[3 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
+        else:
+            bnd[2 * n + j] = D64_NAN
+            bnd[3 * n + j] = D64_NAN
     var fun = D64_ZERO
     for j in range(n):  # native data loop (over the variables, ascending)
         fun = dadd(fun, dmul(cb[j], xob[j]))

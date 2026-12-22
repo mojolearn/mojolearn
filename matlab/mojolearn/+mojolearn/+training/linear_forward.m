@@ -1,6 +1,6 @@
 function varargout = linear_forward(varargin)
 %LINEAR_FORWARD  Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.
-%   [y] = mojolearn.training.linear_forward(a, weight, numeric_mode, Name, Value, ...)
+%   [y] = mojolearn.training.linear_forward(a, weight, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).
 %     weight: an array (F32).

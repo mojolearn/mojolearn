@@ -881,7 +881,10 @@ def test_the_exception_text_rules_of_the_adapter():
     e = rt._exception("KeyError: no such key 'x'")
     assert isinstance(e, KeyError) and str(e) == "no such key 'x'"
     e = rt._exception("LinAlgError: the matrix is singular")
-    assert isinstance(e, ml.MojolearnError) and e.kind == "LinAlgError"
+    # lane w641a (T14): SciPy's and NumPy's class (numpy.linalg.LinAlgError, a ValueError), in linalg too
+    assert isinstance(e, ml.linalg.LinAlgError) and isinstance(e, ValueError) and str(e) == "the matrix is singular"
+    if rt._np is not None:
+        assert ml.linalg.LinAlgError is rt._np.linalg.LinAlgError
     assert ml.core_text(e) == "LinAlgError: the matrix is singular"
     e = rt._exception(rt._Refusal("ValueError", "bad file", "ValueError: bad file",
                                   "ValueError: bad file\n@source: /tmp/m.onnx", {"source": "/tmp/m.onnx"}))
@@ -2644,7 +2647,12 @@ def test_pharmacometrics_holds_its_five_names_and_expm_is_linalgs():
     pmx = ml.pharmacometrics
     assert set(pmx.__all__) == {"simulate", "vpc", "npde", "read_nmtran", "NonlinearMixedEffects"}
     assert not hasattr(pmx, "expm") and not hasattr(pmx, "expm_multiply")   # linalg.expm (plan NO_DUPLICATES T4)
-    assert callable(ml.linalg.expm) and callable(ml.linalg.expm_multiply)
+    # lane w641 (T3, decision D3): expm_multiply is SciPy's sparse.linalg's, with no alias in linalg
+    assert callable(ml.linalg.expm) and callable(ml.sparse.linalg.expm_multiply)
+    assert not hasattr(ml.linalg, "expm_multiply")
+    # lane w641 (T3, decision D5): the linalg_fast module is gone; its kernels serve linalg.to_bf16 / from_bf16 /
+    # matmul_bf16 in the fast Apple library, and its has_bf16 is linalg.profile()'s field
+    assert not hasattr(ml, "linalg_fast")
     assert ml.NonlinearMixedEffects is pmx.NonlinearMixedEffects
     for gone in ("nlme", "pkpd"):
         assert not hasattr(ml, gone), gone

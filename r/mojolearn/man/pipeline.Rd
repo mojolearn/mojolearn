@@ -9,8 +9,8 @@ pipeline(steps, ..., transform_input = NULL, memory = NULL, verbose = FALSE)
 \arguments{
 \item{steps}{The (name, estimator) steps in order: every step but the last is a transformer, the last any estimator; a step may be 'passthrough' or None (skipped). The estimators are cloned at construction (the handles may be freed at once) (required).}
 \item{transform_input}{Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have (default NULL).}
-\item{memory}{Only None is accepted: no fitted transformer is cached (default NULL).}
-\item{verbose}{Only False is accepted (default FALSE).}
+\item{memory}{None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (default NULL).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

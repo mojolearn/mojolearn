@@ -235,20 +235,28 @@
         },
         {
           "name": "ccp_alpha",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "number",
           "default": 0.0,
-          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 0
+          },
           "kind_texts": [
             "",
             "",
-            "",
-            "",
-            ""
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
           ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
+          },
           "stage": "fit_xy",
+          "nan_refused": true,
           "value": "float",
-          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+          "doc": "Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv): fit option word 0 (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA), read once per fit; `_ccp_prune` prunes every exported tree after the fit (scikit-learn's _cost_complexity_prune), before any read of the model; a default fit packs 0.0 and runs nothing new"
         },
         {
           "name": "class_weight",
@@ -771,20 +779,28 @@
         },
         {
           "name": "ccp_alpha",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "number",
           "default": 0.0,
-          "refuse_text": "NotImplementedError: ccp_alpha is not implemented: cost-complexity pruning is a post-processing pass neither cuML nor this implementation implements. Only 0.0 is accepted. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "fit_option": 0
+          },
           "kind_texts": [
             "",
             "",
-            "",
-            "",
-            ""
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
           ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
+          },
           "stage": "fit_xy",
+          "nan_refused": true,
           "value": "float",
-          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+          "doc": "Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv): fit option word 0 (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA), read once per fit; `_ccp_prune` prunes every exported tree after the fit (scikit-learn's _cost_complexity_prune), before any read of the model; a default fit packs 0.0 and runs nothing new"
         },
         {
           "name": "monotonic_cst",

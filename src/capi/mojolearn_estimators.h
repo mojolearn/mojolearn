@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 986743458467466683LL
+#define MOJOLEARN_SCHEMA_HASH 796661385463304934LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -55,6 +55,7 @@
 #define MOJOLEARN_NOTICE_CATEGORY_COMPLEX 6
 #define MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7
 #define MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED 8
+#define MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE 9
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -648,10 +649,10 @@
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
  *   l1_ratio                   number                 fit       default 0.5
- *   positive                   refuse_unless_default  fit       default false
+ *   positive                   truthy                 fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
- *   precompute                 refuse_unless_default  fit       default false
- *   copy_X                     refuse_unless_default  fit       default true
+ *   precompute                 union                  fit       default "auto"
+ *   copy_X                     ignored                fit       default true
  *   random_state               ignored                fit       default null
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 1000
@@ -681,10 +682,10 @@
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
- *   positive                   refuse_unless_default  fit       default false
+ *   positive                   truthy                 fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
- *   precompute                 refuse_unless_default  fit       default false
- *   copy_X                     refuse_unless_default  fit       default true
+ *   precompute                 union                  fit       default "auto"
+ *   copy_X                     ignored                fit       default true
  *   random_state               ignored                fit       default null
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 1000
@@ -776,7 +777,7 @@
  *   transformer_list           estimator_list         fit       default null
  *   n_jobs                     ignored                fit       default null
  *   transformer_weights        ignored                fit       default null
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   verbose_feature_names_out  ignored                fit       default true
  * FeatureUnion methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
@@ -800,7 +801,7 @@
  *   sparse_threshold           number                 fit       default 0.3
  *   n_jobs                     ignored                fit       default null
  *   transformer_weights        ignored                fit       default null
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   verbose_feature_names_out  ignored                fit       default true
  * ColumnTransformer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
@@ -1539,10 +1540,10 @@
  *   rows_per_shard             number                 construct default null
  *   bandwidth                  union                  fit       default 1.0
  *   algorithm                  enum                   fit       default "auto"
- *   atol                       refuse_unless_default  fit       default 0
- *   rtol                       refuse_unless_default  fit       default 0
- *   breadth_first              refuse_unless_default  fit       default true
- *   leaf_size                  refuse_unless_default  fit       default 40
+ *   atol                       number                 fit       default 0
+ *   rtol                       number                 fit       default 0
+ *   breadth_first              ignored                fit       default true
+ *   leaf_size                  number                 fit       default 40
  *   kernel                     hook                   fit       default "gaussian"
  *   metric                     hook                   fit       default "euclidean"
  *   metric_params              hook                   fit       default null
@@ -2200,7 +2201,7 @@
 /* VotingClassifier parameters:
  *   device                     device                 construct default null
  *   voting                     enum                   fit       default "hard"
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   n_jobs                     number                 fit       default null
  *   estimators                 estimator_list         fit       default null
  *   weights                    ignored                fit       default null
@@ -2231,7 +2232,7 @@
 #define MOJOLEARN_EST_VOTINGREGRESSOR_MODES 3
 /* VotingRegressor parameters:
  *   device                     device                 construct default null
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   n_jobs                     number                 fit       default null
  *   estimators                 estimator_list         fit       default null
  *   weights                    ignored                fit       default null
@@ -2258,7 +2259,7 @@
 #define MOJOLEARN_EST_STACKINGCLASSIFIER_MODES 3
 /* StackingClassifier parameters:
  *   device                     device                 construct default null
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   n_jobs                     number                 fit       default null
  *   stack_method               enum                   fit       default "auto"
  *   cv                         cv                     fit       default null
@@ -2292,7 +2293,7 @@
 #define MOJOLEARN_EST_STACKINGREGRESSOR_MODES 3
 /* StackingRegressor parameters:
  *   device                     device                 construct default null
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   n_jobs                     number                 fit       default null
  *   cv                         cv                     fit       default null
  *   estimators                 estimator_list         fit       default null
@@ -2323,7 +2324,7 @@
 #define MOJOLEARN_EST_ONEVSRESTCLASSIFIER_MODES 3
 /* OneVsRestClassifier parameters:
  *   device                     device                 construct default null
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   n_jobs                     number                 fit       default null
  *   estimator                  estimator              fit       default null
  *   numeric_mode               mode                   fit       default null
@@ -2520,8 +2521,8 @@
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
- *   n_jobs                     refuse_unless_default  fit_xy    default null
- *   verbose                    refuse_unless_default  fit_xy    default 0
+ *   n_jobs                     ignored                fit_xy    default null
+ *   verbose                    ignored                fit_xy    default 0
  *   criterion                  enum                   fit_xy    default "gini"
  *   class_weight               enum                   fit_data  default null
  *   max_features               hook                   fit_data  default "sqrt"
@@ -2583,8 +2584,8 @@
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
- *   n_jobs                     refuse_unless_default  fit_xy    default null
- *   verbose                    refuse_unless_default  fit_xy    default 0
+ *   n_jobs                     ignored                fit_xy    default null
+ *   verbose                    ignored                fit_xy    default 0
  *   criterion                  enum                   fit_xy    default "squared_error"
  *   max_features               hook                   fit_data  default 1.0
  *   n_estimators               number                 fit_data  default 100
@@ -2969,7 +2970,7 @@
  *   trend                      hook                   construct default null
  *   method                     enum                   construct default "ml"
  *   maxiter                    number                 construct default 1000
- *   verbose                    refuse_unless_default  construct default false
+ *   verbose                    ignored                construct default false
  *   output_type                refuse_unless_default  construct default null
  *   numeric_mode               mode                   fit       default null
  * ARIMA methods:
@@ -3416,11 +3417,11 @@
  *   max_leaf_nodes             number                 fit_xy    default null
  *   oob_score                  truthy                 construct default false
  *   warm_start                 refuse_unless_default  construct default false
- *   ccp_alpha                  refuse_unless_default  construct default 0.0
+ *   ccp_alpha                  number                 construct default 0.0
  *   class_weight               enum                   construct default null
  *   monotonic_cst              refuse_unless_default  construct default null
- *   n_jobs                     refuse_unless_default  construct default null
- *   verbose                    refuse_unless_default  construct default 0
+ *   n_jobs                     ignored                construct default null
+ *   verbose                    ignored                construct default 0
  *   max_samples                number                 construct default null
  *   n_estimators               number                 fit_xy    default 100
  *   max_depth                  number                 fit_xy    default null
@@ -3483,10 +3484,10 @@
  *   max_leaf_nodes             number                 fit_xy    default null
  *   oob_score                  truthy                 construct default false
  *   warm_start                 refuse_unless_default  construct default false
- *   ccp_alpha                  refuse_unless_default  construct default 0.0
+ *   ccp_alpha                  number                 construct default 0.0
  *   monotonic_cst              refuse_unless_default  construct default null
- *   n_jobs                     refuse_unless_default  construct default null
- *   verbose                    refuse_unless_default  construct default 0
+ *   n_jobs                     ignored                construct default null
+ *   verbose                    ignored                construct default 0
  *   max_samples                number                 construct default null
  *   n_estimators               number                 fit_xy    default 100
  *   max_depth                  number                 fit_xy    default null
@@ -3680,7 +3681,7 @@
  *   init                       enum                   fit       default null
  *   random_state               number                 fit       default null
  *   max_features               ignored                fit       default null
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   max_leaf_nodes             number                 fit       default null
  *   warm_start                 refuse_unless_default  fit       default false
  *   validation_fraction        number                 fit       default 0.1
@@ -3742,7 +3743,7 @@
  *   random_state               number                 fit       default null
  *   max_features               ignored                fit       default null
  *   alpha                      number                 fit       default 0.9
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   max_leaf_nodes             number                 fit       default null
  *   warm_start                 refuse_unless_default  fit       default false
  *   validation_fraction        number                 fit       default 0.1
@@ -3800,7 +3801,7 @@
  *   validation_fraction        ignored                fit       default 0.1
  *   n_iter_no_change           number                 fit       default 10
  *   tol                        number                 fit       default 1e-07
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   random_state               number                 fit       default null
  *   class_weight               ignored                fit       default null
  *   loss                       hook                   fit       default "log_loss"
@@ -3852,7 +3853,7 @@
  *   validation_fraction        ignored                fit       default 0.1
  *   n_iter_no_change           number                 fit       default 10
  *   tol                        number                 fit       default 1e-07
- *   verbose                    refuse_unless_default  fit       default 0
+ *   verbose                    ignored                fit       default 0
  *   random_state               number                 fit       default null
  *   quantile                   number                 fit       default null
  *   loss                       hook                   fit       default "squared_error"
@@ -4001,7 +4002,7 @@
 #define MOJOLEARN_EST_SIMPLEKRIGING_MODES 3
 /* SimpleKriging parameters:
  *   variogram_function         refuse_unless_default  construct default null
- *   verbose                    refuse_unless_default  construct default false
+ *   verbose                    ignored                construct default false
  *   enable_plotting            refuse_unless_default  construct default false
  *   enable_statistics          refuse_unless_default  construct default false
  *   pseudo_inv                 refuse_unless_default  construct default false
@@ -4043,7 +4044,7 @@
 #define MOJOLEARN_EST_ORDINARYKRIGING_MODES 3
 /* OrdinaryKriging parameters:
  *   variogram_function         refuse_unless_default  construct default null
- *   verbose                    refuse_unless_default  construct default false
+ *   verbose                    ignored                construct default false
  *   enable_plotting            refuse_unless_default  construct default false
  *   enable_statistics          refuse_unless_default  construct default false
  *   pseudo_inv                 refuse_unless_default  construct default false
@@ -4084,7 +4085,7 @@
 #define MOJOLEARN_EST_UNIVERSALKRIGING_MODES 3
 /* UniversalKriging parameters:
  *   variogram_function         refuse_unless_default  construct default null
- *   verbose                    refuse_unless_default  construct default false
+ *   verbose                    ignored                construct default false
  *   enable_plotting            refuse_unless_default  construct default false
  *   pseudo_inv                 refuse_unless_default  construct default false
  *   point_drift                refuse_unless_default  construct default null
@@ -4130,7 +4131,7 @@
 #define MOJOLEARN_EST_ORDINARYKRIGING3D_MODES 3
 /* OrdinaryKriging3D parameters:
  *   variogram_function         refuse_unless_default  construct default null
- *   verbose                    refuse_unless_default  construct default false
+ *   verbose                    ignored                construct default false
  *   enable_plotting            refuse_unless_default  construct default false
  *   pseudo_inv                 refuse_unless_default  construct default false
  *   anisotropy_scaling_y       number                 construct default 1.0
@@ -4180,7 +4181,7 @@
  *   optimizer                  union                  fit       default "fmin_l_bfgs_b"
  *   n_restarts_optimizer       number                 fit       default 0
  *   normalize_y                number                 fit       default false
- *   copy_X_train               refuse_unless_default  fit       default true
+ *   copy_X_train               ignored                fit       default true
  *   n_targets                  refuse_unless_default  fit       default null
  *   random_state               number                 fit       default null
  *   alpha                      number                 fit       default 9.5367431640625e-07
@@ -4226,9 +4227,9 @@
  *   n_restarts_optimizer       number                 fit       default 0
  *   max_iter_predict           number                 fit       default 100
  *   warm_start                 refuse_unless_default  fit       default false
- *   copy_X_train               refuse_unless_default  fit       default true
+ *   copy_X_train               ignored                fit       default true
  *   multi_class                enum                   fit       default "one_vs_rest"
- *   n_jobs                     refuse_unless_default  fit       default null
+ *   n_jobs                     ignored                fit       default null
  *   random_state               ignored                fit       default null
  * GaussianProcessClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]) -> self
@@ -4582,7 +4583,7 @@
  *   linkage                    enum                   fit_xy    default "ward"
  *   connectivity               union                  fit_xy    default null
  *   metric                     enum                   fit_xy    default "euclidean"
- *   memory                     refuse_unless_default  fit_xy    default null
+ *   memory                     ignored                fit_xy    default null
  *   compute_full_tree          union                  fit_xy    default "auto"
  *   distance_threshold         number                 fit_xy    default null
  *   compute_distances          truthy                 fit_xy    default false
@@ -4621,8 +4622,8 @@
  *   contamination              union                  fit       default "auto"
  *   random_state               number                 fit       default null
  *   warm_start                 refuse_unless_default  fit       default false
- *   n_jobs                     refuse_unless_default  fit       default null
- *   verbose                    refuse_unless_default  fit       default 0
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default 0
  *   output_type                refuse_unless_default  fit       default null
  *   bootstrap                  truthy                 fit       default false
  *   numeric_mode               mode                   fit_xy    default null
@@ -4660,7 +4661,7 @@
  *   n_components               number                 fit       default 100
  *   gamma                      union                  fit       default null
  *   coef0                      number                 fit       default null
- *   kernel_params              refuse_unless_default  fit       default null
+ *   kernel_params              hook                   fit       default null
  *   random_state               number                 fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -4717,7 +4718,7 @@
  *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
- *   kernel_params              refuse_unless_default  fit_xy    default null
+ *   kernel_params              ignored                fit_xy    default null
  *   kernel                     enum                   fit_xy    default "linear"
  *   degree                     number                 fit_xy    default 3
  *   gamma                      union                  fit_xy    default null
@@ -4754,7 +4755,7 @@
  *   cache_size                 number                 fit       default 1024.0
  *   max_iter                   number                 fit       default -1
  *   nochange_steps             number                 fit       default 1000
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   output_type                refuse_unless_default  fit       default null
  *   probability                truthy                 fit       default false
  *   random_state               number                 fit       default null
@@ -4806,7 +4807,7 @@
  *   cache_size                 number                 fit       default 1024.0
  *   max_iter                   number                 fit       default -1
  *   nochange_steps             number                 fit       default 1000
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   output_type                refuse_unless_default  fit       default null
  * SVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
@@ -6279,7 +6280,7 @@
  *   learning_rate              enum                   fit       default "constant"
  *   early_stopping             refuse_unless_default  fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   learning_rate_init         number                 fit       default 0.001
  *   max_iter                   number                 fit       default 200
  *   alpha                      number                 fit       default 0.0001
@@ -6334,7 +6335,7 @@
  *   learning_rate              enum                   fit       default "constant"
  *   early_stopping             refuse_unless_default  fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   learning_rate_init         number                 fit       default 0.001
  *   max_iter                   number                 fit       default 200
  *   alpha                      number                 fit       default 0.0001
@@ -9715,8 +9716,8 @@
 /* Pipeline parameters:
  *   steps                      estimator_list         fit       default null
  *   transform_input            refuse_unless_default  fit       default null
- *   memory                     refuse_unless_default  fit       default null
- *   verbose                    refuse_unless_default  fit       default false
+ *   memory                     ignored                fit       default null
+ *   verbose                    ignored                fit       default false
  * Pipeline methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -10950,7 +10951,7 @@
  *   n_components               number                 fit       default 1
  *   n_iter                     number                 fit       default 10
  *   tol                        number                 fit       default 0.01
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   implementation             enum                   fit       default "log"
  *   params                     hook                   fit       default "ste"
  *   init_params                hook                   fit       default "ste"
@@ -10988,7 +10989,7 @@
  *   n_components               number                 fit       default 1
  *   n_iter                     number                 fit       default 10
  *   tol                        number                 fit       default 0.01
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   implementation             enum                   fit       default "log"
  *   params                     hook                   fit       default "stmc"
  *   init_params                hook                   fit       default "stmc"
@@ -11034,7 +11035,7 @@
  *   ESSrmin                    number                 fit       default 0.5
  *   auxiliary                  truthy                 fit       default false
  *   store_history              truthy                 fit       default false
- *   verbose                    refuse_unless_default  fit       default false
+ *   verbose                    ignored                fit       default false
  *   qmc                        refuse_unless_default  fit       default false
  *   collect                    refuse_unless_default  fit       default null
  *   random_state               hook                   fit       default null
@@ -11776,9 +11777,9 @@
  *   prediction_data            truthy                 fit       default false
  *   eigen_solver               refuse_unless_default  fit       default null
  *   gamma                      number                 fit       default 1.0
- *   degree                     refuse_unless_default  fit       default 3
- *   coef0                      refuse_unless_default  fit       default 1
- *   kernel_params              refuse_unless_default  fit       default null
+ *   degree                     ignored                fit       default 3
+ *   coef0                      ignored                fit       default 1
+ *   kernel_params              ignored                fit       default null
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default false
  *   eigen_tol                  union                  fit       default "auto"
@@ -12703,7 +12704,7 @@
  *   max_leaf_nodes             number                 fit_xy    default null
  *   criterion                  enum                   fit_xy    default "gini"
  *   min_weight_fraction_leaf   number                 fit_xy    default 0.0
- *   ccp_alpha                  refuse_unless_default  fit_xy    default 0.0
+ *   ccp_alpha                  number                 fit_xy    default 0.0
  *   class_weight               enum                   fit_xy    default null
  *   monotonic_cst              refuse_unless_default  fit_xy    default null
  *   max_depth                  number                 fit_xy    default null
@@ -12758,7 +12759,7 @@
  *   max_leaf_nodes             number                 fit_xy    default null
  *   criterion                  enum                   fit_xy    default "squared_error"
  *   min_weight_fraction_leaf   number                 fit_xy    default 0.0
- *   ccp_alpha                  refuse_unless_default  fit_xy    default 0.0
+ *   ccp_alpha                  number                 fit_xy    default 0.0
  *   monotonic_cst              refuse_unless_default  fit_xy    default null
  *   max_depth                  number                 fit_xy    default null
  *   max_features               max_features           fit_data  default null
@@ -12802,8 +12803,8 @@
 /* RandomTreesEmbedding parameters:
  *   device                     device                 construct default null
  *   sparse_output              ignored                fit       default false
- *   n_jobs                     refuse_unless_default  fit       default null
- *   verbose                    refuse_unless_default  fit       default 0
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default 0
  *   warm_start                 refuse_unless_default  fit       default false
  *   random_state               number                 fit       default null
  *   numeric_mode               mode                   fit_xy    default null
@@ -14640,7 +14641,7 @@
 /* KernelPCA parameters:
  *   kernel                     enum                   fit       default "linear"
  *   fit_inverse_transform      truthy                 fit       default false
- *   kernel_params              refuse_unless_default  fit       default null
+ *   kernel_params              ignored                fit       default null
  *   gamma                      number                 fit_xy    default null
  *   n_components               number                 fit_xy    default null
  *   eigen_solver               union                  fit_xy    default "auto"

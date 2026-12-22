@@ -75,6 +75,8 @@ from std.memory import bitcast
 from sequence.ops import Args, FP, ld, st, add, sub, mul
 from autograd.ops import div
 from autograd.rankn import rn_word
+# lane w653 (T4): the float64 words of THE SCAN WORDS (below `_scan_src`)
+from core.d64_words import dadd, dmul, dcanon, D64_ONE
 from checks.numerics import (
     ftz, identical_clamp, identical_cos, identical_erf, identical_exp, identical_fmax,
     identical_gelu_erf, identical_gelu_tanh, identical_log, identical_sigmoid,
@@ -644,25 +646,98 @@ def _scan_src(o: Int, j: Int, q: Int, L: Int, I: Int, rev: Int) -> Int:
     return (o * L + r) * I + q
 
 
+# THE SCAN WORDS (lane w653, task T4 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md: numpy's cumsum / cumprod
+# dtypes). THE SCAN ORDER above, and the plain-array cumprod's log-step product (autograd/array_cum_entry.mojo
+# `cumprod_step_word`), are written ONCE over a word kind K fixed at compile time (AGENTS.md "One body per
+# operation": no copy of the scan per dtype); the kind decides only how one word is loaded, stored, added and
+# multiplied, never the order:
+#   SCAN_KIND_F32  float32 words (D float32): sequence/ops.mojo's flushed load, store, add and multiply, the words the
+#                  Session's cumsum has always computed (its `op_imp_scan_*` below are this kind, unchanged).
+#   SCAN_KIND_F64  float64 bits held in UInt64 words (D uint64; the Apple GPU has no float64 type): core/d64_words.mojo
+#                  `dadd` / `dmul` (IEEE round to nearest even, subnormals kept, the multiply never fused), every
+#                  stored word canonical (`dcanon`: one NaN word on every column).
+#   SCAN_KIND_INT  64-bit integer words (D uint64): modular add and multiply, numpy's wrap-around of int64 and uint64
+#                  (two's complement: the signed and the unsigned sums are the same bits). Integer adds and products
+#                  are associative and exact modulo 2**64, so the fixed order gives numpy's own values here.
+# Care: K and D are compile-time parameters: the float32 instance compiles to the statements it had (a load through
+# ftz, an add through ftz, a store through ftz); nothing is added inside a leaf's loop for any kind.
+comptime SCAN_KIND_F32 = 0
+comptime SCAN_KIND_F64 = 1
+comptime SCAN_KIND_INT = 2
+
+
 @always_inline
-def _leaf_sum(p: FP, o: Int, lo: Int, hi: Int, q: Int, L: Int, I: Int, rev: Int) -> Float32:
+def scan_ld[D: DType, K: Int](p: MutPointer[Scalar[D], MutUntrackedOrigin], i: Int) -> Scalar[D]:
+    """Word i of p as the kind reads it (float32: flushed, sequence/ops.mojo `ld`)."""
+    comptime if K == SCAN_KIND_F32:
+        return rebind[Scalar[D]](ftz(rebind[Float32](p.unsafe_load(i))))
+    else:
+        return p.unsafe_load(i)
+
+
+@always_inline
+def scan_st[D: DType, K: Int](p: MutPointer[Scalar[D], MutUntrackedOrigin], i: Int, v: Scalar[D]):
+    """Word i of p written as the kind publishes it (float32 flushed, float64 canonical, integers as they are)."""
+    comptime if K == SCAN_KIND_F32:
+        p.unsafe_store(i, rebind[Scalar[D]](ftz(rebind[Float32](v))))
+    elif K == SCAN_KIND_F64:
+        p.unsafe_store(i, rebind[Scalar[D]](dcanon(rebind[UInt64](v))))
+    else:
+        p.unsafe_store(i, v)
+
+
+@always_inline
+def scan_add[D: DType, K: Int](x: Scalar[D], y: Scalar[D]) -> Scalar[D]:
+    """x + y in the kind's arithmetic (float32 flushed, float64 IEEE, integers modulo 2**64)."""
+    comptime if K == SCAN_KIND_F32:
+        return rebind[Scalar[D]](add(rebind[Float32](x), rebind[Float32](y)))
+    elif K == SCAN_KIND_F64:
+        return rebind[Scalar[D]](dadd(rebind[UInt64](x), rebind[UInt64](y)))
+    else:
+        return x + y
+
+
+@always_inline
+def scan_mul[D: DType, K: Int](x: Scalar[D], y: Scalar[D]) -> Scalar[D]:
+    """x * y in the kind's arithmetic (float32 sequence/ops.mojo `mul`, float64 `dmul`, integers modulo 2**64)."""
+    comptime if K == SCAN_KIND_F32:
+        return rebind[Scalar[D]](mul(rebind[Float32](x), rebind[Float32](y)))
+    elif K == SCAN_KIND_F64:
+        return rebind[Scalar[D]](dmul(rebind[UInt64](x), rebind[UInt64](y)))
+    else:
+        return x * y
+
+
+@always_inline
+def scan_one[D: DType, K: Int]() -> Scalar[D]:
+    """The kind's 1 (the cumprod's word before the start of a line)."""
+    comptime if K == SCAN_KIND_F32:
+        return rebind[Scalar[D]](Float32(1.0))
+    elif K == SCAN_KIND_F64:
+        return rebind[Scalar[D]](D64_ONE)
+    else:
+        return Scalar[D](1)
+
+
+@always_inline
+def _leaf_sum_w[D: DType, K: Int](p: MutPointer[Scalar[D], MutUntrackedOrigin], o: Int, lo: Int, hi: Int, q: Int,
+                                  L: Int, I: Int, rev: Int) -> Scalar[D]:
     """Scan positions lo .. hi (inclusive, one leaf) added in ascending scan
     order, left to right."""
-    var s = ld(p, _scan_src(o, lo, q, L, I, rev))
+    var s = scan_ld[D, K](p, _scan_src(o, lo, q, L, I, rev))
     var j = lo + 1
     while j <= hi:  # small-loop(at most IMP_SCAN_LEAF - 1 = 63 terms: one leaf of the declared scan order)
-        s = add(s, ld(p, _scan_src(o, j, q, L, I, rev)))
+        s = scan_add[D, K](s, scan_ld[D, K](p, _scan_src(o, j, q, L, I, rev)))
         j += 1
     return s
 
 
 @always_inline
-def op_imp_scan_totals(t: Int, a: Args):
-    """Leaf totals of a scan: p1[t] = the sum of leaf b of outer o, inner q
-    (t = (o * nb + b) * I + q, nb = ceil(L / 64)), in scan order. p0 the
-    source (outer, L, inner), i1 L, i2 I, i3 1 for a reverse scan."""
-    var L = a.i1
-    var I = a.i2
+def imp_scan_totals_w[D: DType, K: Int](t: Int, src: MutPointer[Scalar[D], MutUntrackedOrigin],
+                                        dst: MutPointer[Scalar[D], MutUntrackedOrigin], L: Int, I: Int, rev: Int):
+    """Leaf totals of a scan: dst[t] = the sum of leaf b of outer o, inner q
+    (t = (o * nb + b) * I + q, nb = ceil(L / 64)), in scan order. src the
+    source (outer, L, inner), rev 1 for a reverse scan."""
     var nb = (L + IMP_SCAN_LEAF - 1) // IMP_SCAN_LEAF
     var q = t % I
     var rest = t // I
@@ -670,35 +745,50 @@ def op_imp_scan_totals(t: Int, a: Args):
     var o = rest // nb
     var lo = b * IMP_SCAN_LEAF
     var hi = min(lo + IMP_SCAN_LEAF, L) - 1
-    st(a.p1, t, _leaf_sum(a.p0, o, lo, hi, q, L, I, a.i3))
+    scan_st[D, K](dst, t, _leaf_sum_w[D, K](src, o, lo, hi, q, L, I, rev))
 
 
 @always_inline
-def op_imp_scan_final(t: Int, a: Args):
-    """Output word t = (o * L + r) * I + q of a scan (THE SCAN ORDER): p0 the
-    source, p1 the output, p2 Q, the inclusive scan of the leaf totals
-    (outer, nb, inner; unbound when i5 = 0, a single leaf); i1 L, i2 I, i3
-    1 for a reverse scan, i4 1 for an exclusive one."""
-    var L = a.i1
-    var I = a.i2
+def imp_scan_final_w[D: DType, K: Int](t: Int, src: MutPointer[Scalar[D], MutUntrackedOrigin],
+                                       dst: MutPointer[Scalar[D], MutUntrackedOrigin],
+                                       totals: MutPointer[Scalar[D], MutUntrackedOrigin], L: Int, I: Int, rev: Int,
+                                       excl: Int, has_q: Int):
+    """Output word t = (o * L + r) * I + q of a scan (THE SCAN ORDER): src the
+    source, dst the output, totals Q, the inclusive scan of the leaf totals
+    (outer, nb, inner; unread when has_q = 0, a single leaf); rev 1 for a
+    reverse scan, excl 1 for an exclusive one."""
     var q = t % I
     var rest = t // I
     var r = rest % L
     var o = rest // L
     var j = r
-    if a.i3 == 1:
+    if rev == 1:
         j = L - 1 - r
-    if a.i4 == 1:
+    if excl == 1:
         j -= 1
     if j < 0:
-        st(a.p1, t, Float32(0))
+        scan_st[D, K](dst, t, Scalar[D](0))
         return
     var b = j // IMP_SCAN_LEAF
-    var s = _leaf_sum(a.p0, o, b * IMP_SCAN_LEAF, j, q, L, I, a.i3)
-    if a.i5 == 1 and b > 0:
+    var s = _leaf_sum_w[D, K](src, o, b * IMP_SCAN_LEAF, j, q, L, I, rev)
+    if has_q == 1 and b > 0:
         var nb = (L + IMP_SCAN_LEAF - 1) // IMP_SCAN_LEAF
-        s = add(ld(a.p2, (o * nb + b - 1) * I + q), s)
-    st(a.p1, t, s)
+        s = scan_add[D, K](scan_ld[D, K](totals, (o * nb + b - 1) * I + q), s)
+    scan_st[D, K](dst, t, s)
+
+
+@always_inline
+def op_imp_scan_totals(t: Int, a: Args):
+    """Leaf totals of a scan (the Session's float32 words, `imp_scan_totals_w`): p0 the source (outer, L, inner),
+    p1 the totals, i1 L, i2 I, i3 1 for a reverse scan."""
+    imp_scan_totals_w[DType.float32, SCAN_KIND_F32](t, a.p0, a.p1, a.i1, a.i2, a.i3)
+
+
+@always_inline
+def op_imp_scan_final(t: Int, a: Args):
+    """Output word t of a scan (the Session's float32 words, `imp_scan_final_w`): p0 the source, p1 the output, p2 Q
+    (unbound when i5 = 0); i1 L, i2 I, i3 1 for a reverse scan, i4 1 for an exclusive one."""
+    imp_scan_final_w[DType.float32, SCAN_KIND_F32](t, a.p0, a.p1, a.p2, a.i1, a.i2, a.i3, a.i4, a.i5)
 
 
 @always_inline
