@@ -20,7 +20,7 @@ from core.fn_entry_kit import FN_F32, FN_F64, FN_I64, FN_TEXT
 from core.member_dtypes import MEMBER_BOOL
 from formats.h5ad_read import h5ad_read
 from formats.single_cell_data import (
-    ScdState, ScdBuf, scd_from_h5ad, scd_kind_word, scd_keys, scd_describe, _find, SCD_SLOT_X, SCD_SLOT_OBS,
+    ScdState, ScdBuf, scd_from_h5ad, scd_kind_word, scd_keys, scd_describe, SCD_SLOT_X, SCD_SLOT_OBS,
     SCD_SLOT_VAR, SCD_SLOT_OBSM, SCD_SLOT_VARM, SCD_SLOT_OBSP, SCD_SLOT_VARP, SCD_SLOT_LAYERS, SCD_SLOT_UNS,
     SCD_SLOT_RAW_X, SCD_SLOT_RAW_VAR,
 )
@@ -34,8 +34,13 @@ def _read(name: String) raises -> ScdState:
     return scd_from_h5ad(h5ad_read(path, List[String](), True))
 
 
-def _at(mut s: ScdState, slot: Int, key: String, kind: String) raises -> Int:
-    var at = _find(s, slot, key)
+def _at(s: ScdState, slot: Int, key: String, kind: String) raises -> Int:
+    """Element (slot, key)'s position by one scan (a borrow of the container only, so it may index its own list in the
+    same expression; the light fixture holds a few dozen elements)."""
+    var at = -1
+    for i in range(len(s.elements)):  # small-loop(the fixture's elements)
+        if s.elements[i].live and s.elements[i].slot == slot and s.elements[i].key == key:
+            at = i
     _require(at >= 0, "no element " + key + " in slot " + String(slot))
     _require(scd_kind_word(s.elements[at].kind) == kind, key + " is " + scd_kind_word(s.elements[at].kind) + ", not "
         + kind)
@@ -75,7 +80,7 @@ def _texts(b: ScdBuf, want: List[String], what: String) raises:
         _require(b.field.data[k] == joined[k], what + ": byte " + String(k) + " differs")
 
 
-def _csr(mut s: ScdState, slot: Int, key: String, data: List[Float64], indices: List[Float64],
+def _csr(s: ScdState, slot: Int, key: String, data: List[Float64], indices: List[Float64],
          indptr: List[Float64], rows: Int, cols: Int) raises:
     var at = _at(s, slot, key, "csr_matrix")
     _values(s.elements[at].data, data, key + ".data")
