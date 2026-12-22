@@ -1538,11 +1538,36 @@ def _take_trees(slot: _SlotPtr) -> _ForestTrees:
     return kept^
 
 
-def _join_into[T: Copyable & Movable](mut front: List[T], mut back: List[T]):
+def _join_into(mut front: List[Int32], mut back: List[Int32]):
     """(lane w665) `back` becomes `front` then `back` (the kept words, then the new): `back`'s words are moved out and
     appended to `front` once, and the joined list is swapped into `back`'s place, `front` left empty. Model words, once
-    per warm fit; the lists move by swaps (no field is moved out of its struct with `^`)."""
-    var tail = List[T]()
+    per warm fit; the lists move by swaps (no field is moved out of its struct with `^`). One overload per word type
+    the node arrays hold (no generic element bound to get wrong)."""
+    var tail = List[Int32]()
+    swap(tail, back)
+    front.extend(tail^)
+    swap(front, back)
+
+
+def _join_into(mut front: List[Float32], mut back: List[Float32]):
+    """(lane w665) `_join_into` of float32 node words (thresholds, leaves)."""
+    var tail = List[Float32]()
+    swap(tail, back)
+    front.extend(tail^)
+    swap(front, back)
+
+
+def _join_into(mut front: List[UInt64], mut back: List[UInt64]):
+    """(lane w665) `_join_into` of the split gains' soft-binary64 words."""
+    var tail = List[UInt64]()
+    swap(tail, back)
+    front.extend(tail^)
+    swap(front, back)
+
+
+def _join_into(mut front: List[Float64], mut back: List[Float64]):
+    """(lane w665) `_join_into` of the node moments' float64 words."""
+    var tail = List[Float64]()
     swap(tail, back)
     front.extend(tail^)
     swap(front, back)
