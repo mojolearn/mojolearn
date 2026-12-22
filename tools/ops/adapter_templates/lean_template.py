@@ -119,6 +119,11 @@ ESTIMATOR_RESERVED = {
     "casesOn",
     "noConfusion", "noConfusionType", "brecOn", "below", "binductionOn", "ibelow", "ctorIdx", "toCtorIdx", "injEq",
     "sizeOf_spec", "mk_injEq"}
+#: lane w660: the names of ESTIMATOR_RESERVED that are the runtime's own answer to the core's method of that name
+#: (Runtime.lean `mojolearn_common`: numericModeUsed / vendorUsed answer every model): such a method is the runtime's
+#: (a RULE, as Python's "the method vendor_used is the runtime's"); a method of any other taken name is offered under
+#: `taken_name`
+RUNTIME_ANSWERED = {"numericModeUsed", "vendorUsed"}
 #: the binders a generated method or function writes itself
 METHOD_BINDERS = {"m", "X", "y", "kwargs", "sampleWeight", "p", "data", "bytes"}
 #: the inputs the Lean runtime passes: X, y, sample_weight, and plan.KEYWORD_INPUTS as values of the call by name
@@ -241,6 +246,17 @@ def def_name(name, what):
     if not _IDENT.match(name):
         raise Refused("%s %r is not a Lean identifier" % (what, name))
     return name_rule.ident(LANG, name, DEF_KINDS.get(what, "function"))
+
+
+def taken_name(lname, taken):
+    """Lane w660 (method parity): THE LEAN NAME OF A METHOD OR ATTRIBUTE WHOSE NAME IS TAKEN in its class's namespace
+    (a generated helper or the structure's field: ESTIMATOR_RESERVED, `model`, `loadState`; a protocol's name; an
+    earlier method of the class): `lname` with a trailing "_", repeated until it is free, the one escape this template
+    gives a definition name (def_name renames a Lean keyword the same way, `at` -> `at_`; a «name» definition could
+    not be written with dot notation). Its generated doc gives its core name. A free `lname` is returned as it is."""
+    while lname in taken:
+        lname += "_"
+    return lname
 
 
 def rule_camel(core):
@@ -574,14 +590,29 @@ def lean_offered(plans):
                 continue
             why = lean_method_reason(m)
             lname = None
+            escaped = False
             if why is None:
                 try:
                     if m["protocol"]:
                         lname = LEAN_RULES["protocols"][m["protocol"]]
                     else:
                         lname = def_name(camel(m["public"]), "the method")
+                        if lname in taken and m.get("public_taken"):
+                            # lane w660 (method parity; was LEFT "the name forward is taken in Conv2d's namespace",
+                            # 28): Python's ONE name for two core methods (Conv2d's forward on arrays and forward_tensor
+                            # on a tape tensor id, plan `public_taken`) is the second's CORE name, as C++, Julia, Rust
+                            # and Go name it (forwardTensor); its doc gives the core name (method_doc). Only a name
+                            # that was taken changes
+                            lname = def_name(camel(m["name"]), "the method")
+                    if lname in taken and lname in RUNTIME_ANSWERED:
+                        # (a RULE, as Python's: the runtime's function of this name answers the core's same method
+                        # for every model)
+                        raise Refused("the method %s is the runtime's %s, which answers it for every model" % (
+                            m["name"], lname))
                     if lname in taken:
-                        raise Refused("the name %s is taken in %s's namespace" % (lname, name))
+                        # lane w660: THE LEAN NAME OF A TAKEN NAME (`taken_name`; was LEFT "the name ... is taken in
+                        # ...'s namespace"): a trailing "_", as def_name renames a Lean keyword
+                        lname, escaped = taken_name(lname, taken), True
                     method_binders(m)
                     if m["rich"] or block_keywords(m):
                         rich_outputs_literal(m)
@@ -591,7 +622,7 @@ def lean_offered(plans):
                 left.append((name, m["name"], why))
                 continue
             taken.add(lname)
-            methods.append(dict(m, lean_name=lname))
+            methods.append(dict(m, lean_name=lname, lean_escaped=escaped))
             if m["name"] == "fit":
                 has_fit = True
         if not has_fit and e["role"] not in ("spec", "splitter") and not no_fit_offered(e):
@@ -610,8 +641,9 @@ def lean_offered(plans):
             else:
                 try:
                     lname = def_name(camel(a["name"]), "the attribute")
-                    if lname in taken:
-                        raise Refused("the name %s is taken in %s's namespace" % (lname, name))
+                    # lane w660: a taken name (the structure's `model` field: GEE.model) is escaped as a method's is
+                    # (`taken_name`); its doc gives the core name (renamed_note)
+                    lname = taken_name(lname, taken)
                 except Refused as r:
                     why = "Lean: %s" % r
             if why:
@@ -709,6 +741,9 @@ def method_doc(e, m):
     # (lane adapter-names: a renamed method's doc gives its core name)
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
+    if m.get("lean_escaped") and m.get("protocol"):
+        # lane w660: a protocol's name escaped (`taken_name`: HFConfig's __getitem__ beside its own `get`) says so
+        note = " " + name_rule.renamed_doc("%s.%s" % (e["name"], m["name"]))
     # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name; then its
     # keywords' and outputs' texts, `method_values_doc`, which Lean's hover shows with it)
     return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
@@ -852,7 +887,8 @@ def method_text(e, m, slot):
     pre = []
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args)] + pre + [
+                # (lane w660: the protocol's Lean name, `size` unless `taken_name` escaped it)
+                "def %s %s : IO Nat := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     # (audit adopt-jl-lean, core-forms B2: a fit that returns Python's result object (STL.fit's DecomposeResult, plan
     # `result_object_attributes`) answers it: `IO Value`, the fields by Python name and "@result_class", as the C file's
@@ -992,7 +1028,7 @@ def rich_method_text(e, m, slot):
     body += ["  let %s ← Runtime.heldOf %s" % (local, arg) for local, arg in held_by]
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args)] + body + [
+                "def %s %s : IO Nat := do" % (m["lean_name"], " ".join(args))] + body + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     return [method_doc(e, m),
             "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + ["  %s" % call]
@@ -1126,13 +1162,15 @@ def for_in_lines(e, methods):
     if size is None or get is None or input_names(get) or get.get("arrays") or not get.get("params"):
         return []
     name = e["name"]
-    return [doc("`for item in model do`: each item is `model.get i`, i from 0 below `model.size`."),
+    # (lane w660: the protocols' Lean names, `size` / `get` unless `taken_name` escaped one: the same text otherwise)
+    sn, gn = size["lean_name"], get["lean_name"]
+    return [doc("`for item in model do`: each item is `model.%s i`, i from 0 below `model.%s`." % (gn, sn)),
             "instance : ForIn IO %s Value where" % name,
             "  forIn g b f := do",
-            "    let n ← g.size",
+            "    let n ← g.%s" % sn,
             "    let mut acc := b",
             "    for i in [0:n] do  -- driver-loop: over the items",
-            "      match ← f (← g.get (Runtime.intArg i)) acc with",
+            "      match ← f (← g.%s (Runtime.intArg i)) acc with" % gn,
             "      | .done a => return a",
             "      | .yield a => acc := a",
             "    return acc", ""]

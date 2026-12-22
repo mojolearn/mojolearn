@@ -117,6 +117,33 @@ def test_one_number_from_a_non_score_is_offered():
             '  Runtime.call m.model 2 "get_depth" Option.none Option.none Option.none kwargs') in text
 
 
+def test_taken_names_are_escaped_or_the_core_name():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 34; were LEFT "the name ... is taken in
+    ...'s namespace"): Python's one name for two core methods (forward / forward_tensor) gives the second its core name
+    (forwardTensor), as C++, Julia, Rust and Go do; any other taken name (a generated helper loadState, the structure's
+    field model) a trailing "_" (`taken_name`), its doc giving the core name; vendor_used stays the runtime's (a RULE,
+    as Python's). An untaken name beside them is unchanged."""
+    fwd = method("forward", op="TRANSFORM")
+    fwd_t = method("forward_tensor", op="TRANSFORM", python_name="forward")
+    load = method("load_state")
+    vendor = method("vendor_used", form="scalar", inputs=[])
+    attrs = [{"name": "model", "shape": "scalar", "doc": "The model."}]
+    text, left = offered_text(estimator([fit(), method("predict"), fwd, fwd_t, load, vendor], attrs))
+    assert ('def predict (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def forward (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "forward" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def forwardTensor (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "forward_tensor" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def loadState_ (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 4 "load_state" (Option.some X) Option.none Option.none kwargs') in text
+    assert "Its core name is `Toy.forward_tensor`." in text and "Its core name is `Toy.load_state`." in text
+    assert 'def model_ (m : Toy) : IO Value := Runtime.attr m.model "model"\n' in text
+    assert "Its core name is `model`." in text
+    assert left == [("Toy", "vendor_used",
+                     "Lean: the method vendor_used is the runtime's vendorUsed, which answers it for every model")]
+
+
 def test_estimator_forms_and_slots():
     params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
               {"name": "from", "value": "str", "default": "a", "choices": ["a", "b"], "doc": "Where -/ from."}]

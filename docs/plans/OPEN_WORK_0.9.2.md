@@ -285,6 +285,16 @@ fits, a judged verify lane, a fault arm, one library unit.
   Lean (273); C++ ESTIMATOR / byte-string attributes (19); non-SCORE scalars in Julia and Lean (10); y on a rows call in
   Go, Rust and C++ (6); a shared cross-language case that reads an attribute (the case runners run methods only: lane
   w632 owns them).
+- Lane w660 (2026-12-23, lane/w660-parity-rest), THE LAST FOUR OPEN GROUPS of `method_parity_2026-12-23.tsv`, each
+  a mechanism of its template and runtime (regenerate Julia, Lean, C++, Mojo and compile): one number from a non-SCORE
+  call in Julia (julia_template `scalar_call`, runtime.jl `_one_number`) and Lean (the stale reason deleted: the C shim
+  already reads the RESULT); C++ ESTIMATOR attributes and byte-string lists (Model::estimator_attribute,
+  Model::byte_items_attribute); Mojo keywords on non-fit methods (mojo_template `call_keywords` / `_keyword_lines`,
+  Member.call_keyworded / score_keyworded, NamedOutputs.into); Lean taken names (the core name for `public_taken`, a
+  trailing "_" for any other, `taken_name`). STILL OPEN: Lean's 4 binder clashes ("its argument m meets another argument
+  or a name the wrapper uses": Session.eye, Sobol.random_base2, LanguageModelTrainer.load_state_dict,
+  Sequential.load_state_dict), which need one argument-name escape threaded through method_text, rich_method_text and
+  method_binders; Mojo's `_labels` / `_text` companions of a class-code predict take no keywords yet.
 - Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
   in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
   mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
