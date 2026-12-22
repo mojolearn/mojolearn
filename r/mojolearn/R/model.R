@@ -968,7 +968,7 @@ held_params <- function(model) {
   arrays <- ragged
   # lane w646 (method parity): the call's own copies of the caller's arrays a method writes in place (rich$returns:
   # zero_grad's grads, an optimizer step's params), RETURNED after the call (R's copy-on-modify idiom)
-  written <- list()
+  written <- NULL   # (no allocation for a call that returns none: made by the first returned array)
   for (a in rich$arrays) {
     if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
       # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
@@ -1100,7 +1100,7 @@ held_params <- function(model) {
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
   }
-  if (length(written) > 0L) {
+  if (!is.null(written)) {
     # lane w646 (method parity): the arrays the core wrote (rich$returns) are the answer, R's idiom for an in-place
     # method (`grads <- zero_grad(opt, grads)`): one array itself, else a named list beside the call's other outputs
     values <- c(values, written)
