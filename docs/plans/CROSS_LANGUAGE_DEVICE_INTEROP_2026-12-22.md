@@ -500,8 +500,9 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   admitted host tensor goes in the direct form where the core takes one and as NumPy's view (numpy.from_dlpack) where a
   value is copied (a named value, an assigned attribute). mojolearn_dlpack_describe, MOJOLEARN_DLPACK_INFO_WORDS, the
   verify C slot's entry 23 (slot names V5) and the stand-in's export are deleted. (The brief said the entry never
-  shipped; it did: ABI 15, 0.9.1, lane interchange. Its removal is a row of docs/MIGRATION_0.9.2.md; an interface
-  entry is no experiment, so no tombstone parts.) Verify's lane identity.dlpack-in.array-astype.f64-to-i32 hands its kDLCPU tensor to
+  shipped; it did: ABI 15, 0.9.1, lane interchange. Its removal is a row of docs/MIGRATION_0.9.2.md and, audit lane
+  w691a, a section of docs/TOMBSTONES.md with the device record's (AGENTS.md "No duplicates": a removed name goes
+  with its tombstone; precedent ImportedProgram.io), no patch: not an experiment.) Verify's lane identity.dlpack-in.array-astype.f64-to-i32 hands its kDLCPU tensor to
   mojolearn_function_call in the direct form (core/verify_run.mojo `_dlpack_in`); its arm
   coverage-dlpack-byte-offset-dropped still patches core/dlpack_in.mojo `dlpack_describe`, now reached through the
   call's lowering. (2) THE LEND IN EVERY LANGUAGE: C++ `mojolearn::dlpack_lend(Input)`, Rust `DlpackTensor::lend`, Go
@@ -524,14 +525,15 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   (a) core/verify_types.mojo: a VerifyArray form VERIFY_ARRAY_DEVICE (-12) and its generator word ("device": true,
   tools/ops/gen_verify_table.py `array_line`, beside "dlpack"); core/verify_run.mojo: for such an array on a GPU column,
   the bytes uploaded ONCE into a buffer of the library's own device context (the verify's, not the program's), lent to
-  the run as a `mojolearn_device_array` (22 words: data, dtype, rank, vendor CUDA 2 / HIP 3, ordinal 0, stream 0,
-  extents, byte strides) with MOJOLEARN_LAYOUT_DEVICE | dtype; on the CPU and Apple columns the lane reads SKIPPED in
+  the run as a kDLCUDA / kDLROCM DLManagedTensor over that buffer in the direct form (MOJOLEARN_LAYOUT_DLPACK, rank 0,
+  shape NULL: (e) below; corrected by audit lane w691a: the caller-filled `mojolearn_device_array` left the header with
+  lane w687 and a caller's MOJOLEARN_LAYOUT_DEVICE word is refused); on the CPU and Apple columns the lane reads SKIPPED in
   the listing's words (a device form there is refused by design: device_input's "CPU library" and Metal refusals).
   (b) two lanes per program, both `same_as` the host run of the same packaged model (identity.models-catalog.mnist-12-
   run's inputs): `identity.device-run.mnist-12.core-outputs` (no output arrays: the RESULT's device field exported by
   mojolearn_result_dlpack, its bytes downloaded once for the digest by the verify, the export's deleter called, then
   mojolearn_result_free: the free counted once) and `identity.device-run.mnist-12.inout` (one MOJOLEARN_ARRAY_INOUT |
-  LAYOUT_DEVICE output array per program output, sized from io_layout's `outputs` rows).
+  MOJOLEARN_LAYOUT_DLPACK output tensor per program output, sized from io_layout's `outputs` rows).
   (c) arms in tools/identity_lanes/coverage_sabotage.tsv, side gpu: `coverage-device-run-output-copy-skipped`
   (autograd/program_device_execution.mojo: the output enqueue_copy dropped: both lanes MOVED) and
   `coverage-device-field-free-skipped` (core/result_store.mojo result_drop: the header callback not called; caught by
