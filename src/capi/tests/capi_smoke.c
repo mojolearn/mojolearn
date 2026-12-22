@@ -534,8 +534,9 @@ static void schema_case(void) {
     OK(mojolearn_estimator_method(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, NULL, -1, NULL, 0, &count, NULL, NULL, NULL,
                                   NULL, NULL, NULL, NULL));
     /* seven (lane SFIX-CORE): fit, predict, predict_proba, score and the forest protocol's apply, staged_predict,
-       predict_with_leaves (bindings/mojolearn/_forest_protocol.py:120-132; core/schema/forest.json, lane M-TREES) */
-    CHECK(count == 7, "RandomForestClassifier method count %lld", (long long)count);
+       predict_with_leaves (bindings/mojolearn/_forest_protocol.py:120-132; core/schema/forest.json, lane M-TREES);
+       nine since lane w520-s4 (c6f7d55609): scikit-learn's decision_path and predict_log_proba */
+    CHECK(count == 9, "RandomForestClassifier method count %lld", (long long)count);
     OK(mojolearn_estimator_method(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, "predict", 0, NULL, 0, NULL, &op, NULL, &in,
                                   &out, &dt, &role, NULL));
     CHECK(op == MOJOLEARN_OP_PREDICT && role == MOJOLEARN_ROLE_CLASS_CODES && dt == MOJOLEARN_DTYPE_I32,
@@ -565,8 +566,9 @@ static void schema_case(void) {
     count = -1;
     OK(mojolearn_estimator_attribute_info(MOJOLEARN_EST_RIDGE, "coef_", 0, NULL, 0, &count, &rank, &dt));
     /* five attributes (lane SFIX-CORE): coef_, intercept_, solver_ (scikit-learn's Ridge sets solver_ at fit, 'eig'
-       here; lane M-NB d1621961f4), n_features_in_ and input_copied_ (the Python package's, W1C-GEN 1e1b046d36) */
-    CHECK(rank == 2 && dt == MOJOLEARN_DTYPE_F32 && count == 5, "Ridge.coef_ rank %lld dtype %lld count %lld",
+       here; lane M-NB d1621961f4), n_features_in_ and input_copied_ (the Python package's, W1C-GEN 1e1b046d36); six
+       since lane w520-s1 (ab56b05f10): n_iter_, None as scikit-learn's closed-form solvers answer it */
+    CHECK(rank == 2 && dt == MOJOLEARN_DTYPE_F32 && count == 6, "Ridge.coef_ rank %lld dtype %lld count %lld",
           (long long)rank, (long long)dt, (long long)count);
     char aname[64];
     OK(mojolearn_estimator_attribute_info(MOJOLEARN_EST_KMEANS, NULL, 0, aname, sizeof aname, NULL, &rank, &dt));
