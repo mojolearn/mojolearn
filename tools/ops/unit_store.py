@@ -1090,10 +1090,38 @@ class EarlyPut:
                         say("could not take back %s from %s: %s" % (name, store.where, exc))
                 continue
             alike.add(name)
+        for name in sorted(alike):
+            self._retry_skipped(name)
         if alike:
             say("%s %s: put at once as each finished: %d (%s)" % (self.keys.target, self.keys.mode, len(alike),
                                                                  ",".join(sorted(alike))))
         return alike
+
+    def _retry_skipped(self, name: str) -> None:
+        """AN EARLY PUT A STORE SKIPPED IS TRIED AGAIN AT THE END (audit w645a): a store whose put at once said
+        `skipped` (an HTTP PUT that failed, no free inbox slot, an OSError) gets the library once more here, with the
+        same entry; the caller's end put leaves every library of `settle`'s answer out, so without this an R2 upload that
+        failed once was never made and the next job built the library again. Fails soft, as every put: said, never a
+        red build. The stores that took it are not asked again."""
+        said = self.said.get(name) or []
+        again = [store for store, verdict in zip(self.stores, said) if verdict.split(" ")[1:2] == ["skipped:"]]
+        if not again:
+            return
+        row, code = self.stored[name]
+        path = self.out_dir / self.keys.fields[name]["file"]
+        if not path.is_file() or (row is not None and bincache.sha256_file(path) != row["sha256"]):
+            say("not put again: %s: its file is not the bytes put at once" % name)
+            return
+        work = Path(tempfile.mkdtemp(prefix="unit-store-retry-"))
+        try:
+            extra = {"stored": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "host": platform.node()}
+            retried, _size, _secs = store_entry(again, self.keys, name, path, row, code, extra, True, work)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        by_store = dict(zip([id(s) for s in again], retried))
+        self.said[name] = [by_store.get(id(s), v) for s, v in zip(self.stores, said)]
+        say("put again at the end %s %s: %s" % (name, self.keys.key[name][:12], "; ".join(retried)))
+        conflict_lines(retried)
 
     def status(self, why: str) -> list[str]:
         """The lines a stopped build ends with: what finished and is stored, what finished and is not, what compiles
