@@ -861,6 +861,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refused): `value` holds each output's class fractions in turn (a regressor's mean per target), and `impurity` is the
   mean over the outputs, as scikit-learn's, for a classifier and for a regressor, alone or as a forest's
   `estimators_[i].tree_`, fitted or loaded from its model file.
+- **`AgglomerativeClustering(linkage='single').children_`** (and `linkage_tree`'s) puts each merge's two children in
+  scikit-learn's order for the euclidean and manhattan metrics without a connectivity matrix, whether or not
+  `compute_distances` or `distance_threshold` is given (the two cases had two other orders); a fit without a
+  connectivity matrix answers `n_connected_components_` 1, for every linkage (it answered the number of rows).
 - **`GaussianProcessRegressor(alpha=...)`** takes any finite non-negative `alpha` on the CPU as on the GPUs (a value
   other than 0 or 2^-20 was refused there).
 - **`predict_log_proba`** of `RFE`, `RFECV`, `Pipeline` and the searches is the final estimator's own
