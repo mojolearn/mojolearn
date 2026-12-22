@@ -51,7 +51,7 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        classes"; float classes are refused "classes must match"; the state is unchanged
    18  oR402 test_parity_cholesky_surface `test_cholesky_solve_outputs`: solve of a (24, 3) right-hand side is 72
        values, of one column 24 values, and (identical mode) that column's bits are the batch's column 0
-   19  oR415 test_parity_lrsched `test_an_edit_the_admission_refuses_raises_at_the_call`: peak_lr = 'not a number'
+   19  oR415 test_parity_lrsched `test_an_edit_the_admission_refuses_raises_at_the_call`: warmup_steps = 'not a number' (lane w690: peak_lr left with lane w662)
        never answers (refused at the edit or at the next lr_at); a valid edit then answers as a fresh schedule
    20  oR425 test_parity_manifold `test_ignored_target_is_still_checked`: ClassicalMDS, Isomap, LocallyLinearEmbedding,
        MDS and TSNE refuse an ignored y of 5 rows for 6 ("inconsistent numbers of samples"), an infinite y ("NaN or
@@ -953,24 +953,28 @@ def _cholesky_solve() raises:
 
 
 def _lr_edit() raises:
-    var keys = _keys(String("peak_lr"), String("warmup_steps"))
     # lane w655 (task O): the warmup schedule is ConstantWithWarmupLR (ConstantLR is torch's factor schedule)
+    # lane w690: ConstantWithWarmupLR(optimizer, warmup_steps) (lane w662): no peak_lr, the peak is the optimizer's
+    # lr 1e-3; the edit the admission refuses is warmup_steps = 'not a number' (the schedule's one other setting)
+    var opt = made(String("Adam"), one_key("lr"), one_value(named_float(1e-3)))
+    var keys = _keys(String("optimizer"), String("warmup_steps"))
     var fresh = ConstantWithWarmupLR(wrapped=made(String("ConstantWithWarmupLR"), keys,
-                                                  _vals(named_float(1e-3), named_int(10))))
+                                                  _vals(opt.estimator_value(), named_int(10))))
     var want = fields_bytes(fresh.lr_at(t=Optional[Int](1)))
     var edited = ConstantWithWarmupLR(wrapped=made(String("ConstantWithWarmupLR"), keys,
-                                                   _vals(named_float(1e-3), named_int(10))))
+                                                   _vals(opt.estimator_value(), named_int(10))))
     var problem = String("")
     try:
-        edited.member.set_params(one_key("peak_lr"), one_value(named_text("not a number")))
+        edited.member.set_params(one_key("warmup_steps"), one_value(named_text("not a number")))
         var r = edited.lr_at(t=Optional[Int](1))
         _ = r.result
     except error:
         problem = String(error)
-    require(problem.byte_length() > 0, "peak_lr = 'not a number' answered lr_at(1)")
-    edited.member.set_params(one_key("peak_lr"), one_value(named_float(1e-3)))
+    require(problem.byte_length() > 0, "warmup_steps = 'not a number' answered lr_at(1)")
+    edited.member.set_params(one_key("warmup_steps"), one_value(named_int(10)))
     require(same_byte_lists(fields_bytes(edited.lr_at(t=Optional[Int](1))), want),
             "after a valid edit lr_at(1) is not a fresh schedule's")
+    _ = opt.handle  # (held by both schedules; named after their last use)
 
 
 # ---- 20 manifold: the ignored y is checked
