@@ -349,18 +349,23 @@ def dlpack_lower_sizing(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
     (its word 1; a lowered host tensor's too) in place of its layout word, so an output that follows an input's dtype
     follows the elements (was each runtime's copy of the block's dtype words, "THE SIZING CALL'S DTYPE WORDS", in Go,
     Rust, Julia, Python, R, Lean, C++ and MATLAB). CARE: ONE compare per array for a block of dense arrays (nothing
-    copied, nothing allocated); the copy of the words only for a block holding a strided, DLPack or device word."""
-    if n <= 0 or dtypes == 0 or arrays == 0:
+    copied, nothing allocated); the copy of the words only for a block holding a strided, DLPack or device word.
+    Lane w691a: such a word with `arrays` NULL is refused in words (its element dtype, or a tensor's shape, is behind
+    the address the caller did not give; was: sized from the layout word as float32, silently)."""
+    if n <= 0 or dtypes == 0:
         return DLPackLowered(arrays, ranks, shapes, dtypes)
     var dw = _I64P(unsafe_from_address=dtypes)
-    var marked = False
+    var marked = -1
     for i in range(n):  # small-loop(the call's arrays: one compare each)
         var word = Int(dw[i])
         if word >= 0 and (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE | ADMIT_LAYOUT_STRIDED)) != 0:
-            marked = True
+            marked = i
             break
-    if not marked:
+    if marked < 0:
         return DLPackLowered(arrays, ranks, shapes, dtypes)
+    if arrays == 0:
+        raise Error("ValueError: " + _c_name(keys, marked) + ": a strided descriptor or a DLPack tensor is sized from "
+            + "its own words: give the block's addresses (arrays) to mojolearn_function_call_form")
     var low = dlpack_lower_block(n, keys, arrays, ranks, shapes, dtypes)
     var lw = _I64P(unsafe_from_address=low.dtypes)
     var ap = _I64P(unsafe_from_address=low.arrays)

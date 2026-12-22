@@ -340,6 +340,7 @@ from core.dlpack_in import dlpack_free
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
+from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -9839,7 +9840,8 @@ def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int
 #|  * call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
 #|  * each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
 #|  * MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
-#|  * output returns at once. */
+#|  * output returns at once. ABI 17: a strided descriptor's or a DLPack tensor's word (its element dtype is inside it)
+#|  * is refused in words: mojolearn_function_call_form, given the block's addresses, sizes such a call. */
 #| int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, const char *const *array_keys,
 #|                                          const int64_t *array_dtypes, int64_t n_dst, int64_t *dst_dtypes);
 @export
@@ -9849,12 +9851,30 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
     FunctionCall::run, Go rt.go:4199, Julia, R, MATLAB, Lean, Python `_function_call`): after mojolearn_function_outputs
     (which sizes from the shapes alone), each visible output k < n_dst whose dtype follows an input array (the schema's
     "dtype_follows": linalg.matmul's product) gets MOJOLEARN_DTYPE_F64 in dst_dtypes[k] when that array is given in
-    float64 (array_dtypes[i], the call's dtype words, its layout bits ignored); every other entry is left as it is. So
-    the caller allocates the dst the call will write. One pass over the function's outputs, once per sizing."""
+    float64 (array_dtypes[i], the call's dtype words); every other entry is left as it is. So the caller allocates the
+    dst the call will write. One pass over the function's outputs, once per sizing. Lane w691a (ABI 17): a word that
+    carries no element dtype (a strided descriptor's MOJOLEARN_LAYOUT_STRIDED, a DLPack tensor's
+    MOJOLEARN_LAYOUT_DLPACK, a device word: the element type is inside the descriptor or the tensor, which this entry
+    is not given) is refused in words naming mojolearn_function_call_form, which reads it (was: read as float32, a
+    float64 strided or DLPack array's following output sized float32 silently). One compare per array, refusal only."""
     if n_arrays < 0 or n_dst < 0 or (n_arrays > 0 and (array_keys == 0 or array_dtypes == 0)) or (
             n_dst > 0 and dst_dtypes == 0):
         return _arguments("mojolearn_function_output_dtypes: array_keys and array_dtypes must hold n_arrays, "
             + "dst_dtypes n_dst entries")
+    var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)
+    for i in range(n_arrays):  # small-loop(the call's arrays: one compare each)
+        var word = Int(given[i])
+        if word >= 0 and (word & (ADMIT_LAYOUT_STRIDED | DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) != 0:
+            return _arguments("mojolearn_function_output_dtypes: array " + String(i) + " is a strided descriptor or a "
+                + "DLPack tensor, whose element dtype is inside it: size the call with mojolearn_function_call_form, "
+                + "given the block's addresses")
+    return _function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_dst, dst_dtypes)
+
+
+def _function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int, n_dst: Int,
+                            dst_dtypes: Int) -> Int:
+    """mojolearn_function_output_dtypes' body over ELEMENT dtype words (lane w691a: mojolearn_function_call_form gives
+    it `dlpack_lower_sizing`'s element words; the exported entry refuses the words that carry none)."""
     try:
         var plan = function_plan_at(function)
         if not plan[].dtype_follows or not MEMBER_ROUTE_F64_OPEN:
@@ -9894,7 +9914,8 @@ def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: I
 #|  * None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
 #|  * before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
 #|  * function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
-#|  * No data is read. */
+#|  * No data is read. ABI 17: the ranks and shapes are read as given (this entry takes no array address): a DLPack
+#|  * tensor in the direct form, whose rank and extents are inside it, is sized by mojolearn_function_call_form. */
 #| int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
 #|                                    const double *numbers, const int64_t *integers, const char *const *texts,
 #|                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
@@ -10085,7 +10106,8 @@ def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, nu
         var plan = function_plan_at(function)
         var n_visible = len(plan[].visible)
         if array_dtypes != 0:
-            rc = mojolearn_function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_visible, dst_dtypes)
+            # (array_keys checked by mojolearn_function_outputs above)
+            rc = _function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_visible, dst_dtypes)
             if rc != CAPI_OK:
                 return rc
         var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
