@@ -1830,6 +1830,34 @@ def lazy_lines(cls, m, lazy, names):
             "    }"]
 
 
+def varargs_constructors(e, cls, other_form):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): two constructors
+    beside the plain one, `Sequential({nn::Linear(...), nn::ReLU()}, params)` (a std::initializer_list of the models'
+    Nested references, as Value::estimators takes them) and `Sequential(a, b, c)` (a variadic template of models,
+    detail::varargs_items_v: at least one model, never one of the class itself, so neither the copy / move constructor
+    nor the Params, Adopted or plain constructor meets it). Both set the list field to the ONE estimator-list value
+    `params.layers = Value::estimators({...})` sets (detail::with_items): the same C call; nothing per item but the handle.
+    The items are declarations the core copies at construction: temporaries (rvalues) are fine. `other_form`: the class
+    has a data, held, delivered, named-array or required construction: no varargs form (none has today). Every other
+    class: no line."""
+    vp = e.get("varargs_param")
+    if vp is None or other_form:
+        return []
+    field = field_name(vp["name"], bool(e.get("kwargs")))
+    return [
+        "    /// The %s as the arguments (Python's %s(*%s)): %s({a, b, c}, params) or %s(a, b, c); one list of handles, "
+        "the value params.%s = Value::estimators({...}) sets (leave that field unset). They are declarations the core "
+        "copies at construction: temporaries are fine." % (vp["name"], e["name"], vp["name"], cls, cls, field),
+        # (the argument is `items`, never the parameter's name: `layers` would shadow the member layers())
+        "    explicit %s(std::initializer_list<Nested> items, Params params = Params()) : Model(%s, detail::with_items("
+        "params, params.%s, items).pack()) {" % (cls, cstr(e["name"]), field),
+        "    }",
+        "    template <class First, class... Rest, std::enable_if_t<detail::varargs_items_v<%s, First, Rest...>, int> = 0>"
+        % cls,
+        "    explicit %s(const First &first, const Rest &...rest) : %s({Nested(first), Nested(rest)...}) {" % (cls, cls),
+        "    }"]
+
+
 def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
@@ -1899,6 +1927,8 @@ def class_lines(e, top, left_classes=None):
             # lane adapt2 (nn2b2 W1): the arrays kept (the core wrote them into its block in the construction's call)
             out.append("        held_ = params.%s;" % field_name(p["name"], bool(e.get("kwargs"))))
         out.append("    }")
+    out += varargs_constructors(e, cls, named_only or by_data or bool(held) or bool(e["dict_delivered"])
+                                or required)
     for p, m in [(e["params"][d["param_index"]], {"name": d["method"]}) for d in e["dict_delivered"]]:
         # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays, as the construction's block, which
         # mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself; lane adapters-thin (row 35):
