@@ -23,8 +23,11 @@ from core.native_archive_writer import native_archive_hdbscan_members  # lane la
 from core.native_archive_writer import (
     native_archive_kmeans_members, native_archive_dbscan_members, native_archive_kde_members,
     native_archive_gmm_members, native_archive_agglomerative_members, native_archive_spectral_members,
-    archive_add_named,
+    archive_add_named, archive_f64_words,
 )
+from core.native_archive_reader import archive_f64  # (lane w695) a KMeans file's init_centers
+from core.member_schema_types import SchemaValue  # (lane w695) an array init put back as the init value
+from core.member_lent import lent_len, lent_f64_ptr  # (lane w695) an array init's words read where they are
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32
 from core.member_families import MEMBER_FAMILY_MIXTURE
@@ -92,6 +95,21 @@ def archive_save_kmeans(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     var admitted = List[NativeArchiveMember]()
     admitted.append(archive_view_member(String("centers"), centers, [centers.rows, centers.cols]))
     admitted.append(archive_string(String("init"), init))
+    # (lane w695) AN ARRAY INIT'S STARTING CENTERS: `init_centers` <f8 (n_clusters * n_features,), the init value as
+    # given (float64 words, exact), so a loaded model's init is that array, as scikit-learn's pickle keeps it. The init
+    # spelling 'array' was removed with init_centroids (61aeee0b37: an array given AS init is the one form); the file
+    # still names it 'array' (code 2) and its load refused that name, so every KMeans fitted with an array init failed
+    # to load (the first verify run, local-units-r9: identity.kmeans-array, identity.x-cluster-kmeans-init). Name order:
+    # after `init`. Once per save
+    var init_value = archive_named_value(record, String("init"))
+    if init_value.kind == SCHEMA_VALUE_ARRAY:
+        var count = lent_len(init_value)
+        var src = lent_f64_ptr(init_value)
+        var words = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(the starting centers' words, once per save)
+            words.append(src[k])
+        _ = init_value.kind  # its words were read through `src` above: alive past the copy (AGENTS.md part 6)
+        admitted.append(archive_f64_words(String("init_centers"), words))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
     admitted.append(archive_string(String("metric"), metric))
     var meta: List[Int] = [
@@ -116,6 +134,15 @@ def archive_load_kmeans(members: List[NativeArchiveDecoded], index: Int) raises 
     var start_names = List[String]()
     var start_codes = List[Int]()
     archive_enum_table(index, String("init"), start_names, start_codes)
+    # (lane w695) a file of an array init names it 'array', code 2 (`archive_save_kmeans`; the init union's array form
+    # packs code 2): read with its `init_centers`, below
+    var init_at = -1
+    for i in range(len(members)):  # small-loop(the file's members, once per load)
+        if members[i].name == "init_centers":
+            init_at = i
+    if init_at >= 0:
+        start_names.append(String("array"))
+        start_codes.append(2)
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_kmeans_plan(members, False, 0, metric_names, metric_codes, start_names, start_codes,
@@ -131,7 +158,18 @@ def archive_load_kmeans(members: List[NativeArchiveDecoded], index: Int) raises 
     var d = plan.ints[1]
     var n = plan.ints[2]
     load.put(String("n_clusters"), archive_value_int(k))
-    load.put(String("init"), archive_value_text(archive_saved_text(members, String("init"))))
+    if init_at >= 0:
+        # (lane w695) the starting centers as the init value (float64 words of an n_clusters x n_features array)
+        ref saved = members[init_at]
+        if saved.layout.dtype != "<f8" or saved.layout.count != checked_mul(k, d, "KMeans init centers"):
+            raise Error("ValueError: mojolearn: the model bytes hold init_centers that are not n_clusters x "
+                + "n_features float64 words")
+        var words = List[Float64](capacity=saved.layout.count)
+        for i in range(saved.layout.count):  # small-loop(the saved starting centers, once per load)
+            words.append(archive_f64(saved, i))
+        load.put(String("init"), SchemaValue(SCHEMA_VALUE_ARRAY, words^, d, List[String]()))
+    else:
+        load.put(String("init"), archive_value_text(archive_saved_text(members, String("init"))))
     load.put(String("n_init"), archive_value_int(plan.ints[7]))
     load.put(String("max_iter"), archive_value_int(plan.ints[6]))
     load.put(String("tol"), archive_value_float(plan.reals[3]))
