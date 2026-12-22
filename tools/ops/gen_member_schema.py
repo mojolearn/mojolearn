@@ -7319,16 +7319,35 @@ def notice_lines():
            " * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text",
            " * .mojo, the Python door's words) */"]
     found = 0
-    for path, category in ((NOTICES, False), (NOTICE_TEXT, True)):
+    codes = {}
+    for path, category in [(NOTICES, False)] + [(p, False) for p in notice_leaves()] + [(NOTICE_TEXT, True)]:
         text = path.read_text() if path.exists() else ""
         for m in re.finditer(r"^comptime MEMBER_(NOTICE_\w+) = (\d+)", text, re.M):
             if m.group(1).startswith("NOTICE_CATEGORY_") != category:
                 continue
+            if not category and m.group(1) != "NOTICE_WORDS":
+                if int(m.group(2)) in codes:
+                    raise SchemaError("notice code %s is MEMBER_%s and MEMBER_%s: a code is never reused"
+                                      % (m.group(2), codes[int(m.group(2))], m.group(1)))
+                codes[int(m.group(2))] = m.group(1)
             out.append("#define MOJOLEARN_%s %s" % (m.group(1), m.group(2)))
             found += 1
     if not found:
         raise SchemaError("core/member_notices.mojo declares no MEMBER_NOTICE_* code")
     return out + [""]
+
+
+#: lane w622-untangle-hubs (2026-12-21): A NEW NOTICE CODE IS A LEAF. core/member_notices.mojo (the mechanism and
+#: codes 1 .. 31) was in 15 of 29 libraries: one code appended there rebuilt all 15. A code added since is its own
+#: module core/member_notice_code_<name>.mojo (one `comptime MEMBER_NOTICE_<NAME> = <n>`, the next free number),
+#: imported by its producer and by core/member_notice_text.mojo (its words) only; the header's MOJOLEARN_NOTICE_<NAME>
+#: is read from the leaves too (`notice_lines`), and two modules giving one number are refused.
+NOTICE_LEAF_PREFIX = "member_notice_code_"
+
+
+def notice_leaves():
+    """The notice-code leaves (core/member_notice_code_*.mojo), in name order."""
+    return sorted((SRC / "core").glob(NOTICE_LEAF_PREFIX + "*.mojo"))
 
 
 def notice_category_words():
