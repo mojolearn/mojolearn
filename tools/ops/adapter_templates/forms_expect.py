@@ -53,7 +53,10 @@ def cases(language, offered_function=None, offered_estimator=None):
         # a language whose stated fact is that it lends no writable array (expected_calls.json "language_facts", from
         # src/capi/tests/stand_in/language_facts.json with its reason) sends no in-place output: that array's line is
         # not expected of it
-        dropped = {a["name"] for a in c["arrays"] if a.get("inplace") and facts.get("in_place_arrays") is False}
+        # (lane w620c: an OPTIONAL in-place output only, the fact's own words, "an optional in-place output (fft.fft's
+        # out=) is not taken"; a required in-place array, clip_grad_norm_'s grads, is the caller's own array and is sent)
+        dropped = {a["name"] for a in c["arrays"]
+                   if a.get("inplace") and a.get("optional") and facts.get("in_place_arrays") is False}
         arrays = [a for a in c["arrays"] if a["name"] not in dropped]
         case = {"path": c["path"],
                 "arrays": [(a["name"], a["send"], a["rank"]) for a in arrays],

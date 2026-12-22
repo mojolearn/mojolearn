@@ -2370,6 +2370,11 @@ def _r_array(dtype, shape, data):
         items = "c(%s)" % ", ".join(repr(float(v)) for v in data)
     if len(shape) == 1:
         return items
+    if len(shape) == 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: R fills an array by its first index, so the row-major
+        # data fills features x steps x rows and aperm reverses the axes (X[i, j, k] is the case's element (i, j, k));
+        # the adapter hands the array whole (`.ml_x3`: MOJOLEARN_X_STEPS)
+        return "aperm(array(%s, dim = c(%d, %d, %d)), c(3, 2, 1))" % (items, shape[2], shape[1], shape[0])
     return "matrix(%s, nrow = %d, ncol = %d, byrow = TRUE)" % (items, shape[0], shape[1])
 
 
@@ -2463,9 +2468,11 @@ def cross_language_r(plans):
                 call = "function(m, X) %s(m, X)" % r_method(methods[c["estimator"]][c["method"]]["public"])
             else:
                 call = "NULL"
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             out.append("  estimator(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
                 _r_text(c["case"]), r_name(c["estimator"]), args, "TRUE" if c["fit"] else "FALSE",
-                _r_array("F32", (rows, cols), xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
+                _r_array("F32", xshape, xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
                 _r_text(c["method_dtype"]) if c["method_dtype"] else "NULL"))
             continue
         f = by_path.get(c["path"])

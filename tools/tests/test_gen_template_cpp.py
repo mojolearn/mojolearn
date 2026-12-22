@@ -735,3 +735,20 @@ def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
     assert len(builds) >= len(callers), builds
     for b in builds:
         assert b.split(",")[-1].strip() == "keywords", "an ArrayBlock built without the caller's keywords: %s" % b
+
+
+def test_another_operation_returning_the_model_returns_it():
+    # lane w620c (a parity defect: C++ left out every method of another operation that returns the model, Python's
+    # `return self`, 141 header lines): its one call_result, then the model
+    m = method("partial_reset", op="TRANSFORM", form="self", query=0)
+    assert cpp.method_form(estimator([fit(), m]), m) == ("self_call", None)
+    text = header(estimator([fit(), m]))
+    assert "Toy &partial_reset(" in text and "(void)call_result(" in text and "return *this;" in text
+
+
+def test_a_required_in_place_array_is_the_callers_own():
+    # lane w620c (a parity defect: clip_grad_norm_ was left out of C++, "the C++ runtime passes arrays read-only"):
+    # a required in-place array is offered, the caller's own array written by the core; an optional one (an out=) is
+    # still not taken (the answer comes back)
+    assert cpp.function_reason({"arrays": [{"name": "grads", "inplace": True}]}) is None
+    assert cpp.function_reason({"arrays": [{"name": "out", "inplace": True, "optional": True}]}) is None

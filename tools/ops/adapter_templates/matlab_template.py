@@ -173,7 +173,12 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: (difference 1: "fitless" "rich"; before, none), a rank-3 X (difference 6: the shared rule passes it too), an admit
 #: method judged by its output kinds and an estimator's `check` reached through the top-level mojolearn.check (difference
 #: 6: before, MATLAB judged admit methods by their inputs and offered `check` as a method beside the function)
-MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it")
+#: (lane w620c, a parity defect: a rank-1 X, ProphetForecaster's fit(t [o]) / predict(t [m]), was refused "the
+#: runtime passes a matrix or a rank-3 array", so MATLAB alone with C++ had no ProphetForecaster: MATLAB has no rank-1
+#: array, and its column vector, n x 1, is what the core takes for a vector X (Rust's View of one column, the same
+#: rows x 1), so x_commas takes 0 too)
+MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
+                    x_commas=(0, 1, 2), x_word="the runtime passes a vector, a matrix or a rank-3 array")
 #: (the value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; the
 #: gateway reads a keyword by these words, a cell of texts is TEXTS, an integer-class array INTEGERS)
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
@@ -1484,6 +1489,10 @@ def _m_array(dtype, shape, data):
                                                    for v in data))
     if len(shape) == 1:
         return "reshape(%s, [], 1)" % items
+    if len(shape) == 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped features x steps x rows
+        # (MATLAB fills by its first index) and its axes reversed, so X(i, j, k) is the case's element (i, j, k)
+        return "permute(reshape(%s, %d, %d, %d), [3 2 1])" % (items, shape[2], shape[1], shape[0])
     return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
 
 
@@ -1505,6 +1514,12 @@ def cross_language_m(plans, estimators, functions):
         "status = 1;", "ran = 0;", "try",
         "    % the dtype word of the class an answer is held in (the verdict compares it across languages)",
         "    words = containers.Map({'single', 'double', 'int32', 'int64'}, {'F32', 'F64', 'I32', 'I64'});",
+        "    % (lane w620b) THE ANSWER'S FORM in MATLAB: mojolearn.digest hands a 1x1 numeric value to the core as a",
+        "    % NUMBER (its tree branch: ~isscalar), never as a 1 x 1 array, so a 1 x 1 answer would be hashed as",
+        "    % another value than every other language's 1 x 1 array: every answer goes through digest's ARRAY branch",
+        "    % itself (Model.call_function with the 'value' array, what mojolearn.digest calls for any other array)",
+        "    dspec = mojolearn.internal.ml_function_spec('digest');",
+        "    dspec = dspec.spec;",
         "    report = mojolearn.runtime_report();",
         "    if isa(report, 'uint8')", "        report = char(report(report ~= 0));", "    end",
         "    fprintf('INSTALL_CHECK report %s\\n', reshape(char(report), 1, []));"]
@@ -1512,7 +1527,8 @@ def cross_language_m(plans, estimators, functions):
     def digest_line(case, expr):
         # the answer as MATLAB holds it (A), the JSON text of the core's digest of it (a char row, or its bytes: the
         # same text), its class's dtype word and its rows x cols, one line
-        return ["        A = %s;" % expr, "        t = mojolearn.digest(A);", "        if isa(t, 'uint8')",
+        return ["        A = %s;" % expr, "        t = mojolearn.Model.call_function('digest', dspec, 'value', A);",
+                "        if isa(t, 'uint8')",
                 "            t = char(t(t ~= 0));", "        end",
                 "        fprintf('XLANG\\t%%s\\t%%s\\t%%s\\t%%s\\t%%dx%%d\\n', %s, part, reshape(char(t), 1, []), "
                 "words(class(A)), size(A, 1), size(A, 2));" % m_str(case)]
@@ -1528,7 +1544,9 @@ def cross_language_m(plans, estimators, functions):
             for n, kind, v in c["values"]:
                 args += [m_str(n), _m_value(kind, v)]
             part = "state" if c["fit"] else c["method"]
-            body = ["        X = %s;" % _m_array("F32", (rows, cols), xdata),
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            body = ["        X = %s;" % _m_array("F32", xshape, xdata),
                     "        m = mojolearn.%s(%s);" % (c["estimator"], ", ".join(args))]
             if c["fit"]:
                 if c["y"] is None:

@@ -32,8 +32,8 @@
      "arrays": [], "expect": [], "refusal": "UnsupportedModel: model_type 'gpt_neox' is not in the option matrix"},
     {"function": "models.catalog", "fixture": "bindings/mojolearn/models/catalog.json (the shipped catalog's records); the call succeeds",
      "values": [], "arrays": [], "expect": [], "refusal": null},
-    {"function": "models.verify_catalog_entry", "fixture": "(lane lm3b) bindings/model_catalog_native_door.mojo `_catalog_verify` :232-237: mnist-12 is a verified record; with no source the door's TypeError words (the record found, the artifact never read)",
+    {"function": "models.verify_catalog_entry", "fixture": "(lane lm3b) bindings/model_catalog_native_door.mojo `_catalog_verify` :232-237: mnist-12 is a verified record; with no inputs the TypeError words (the record found, no file looked for or read; lane w620c: a packaged model needs no source, its packaged file is read by the catalog name, autograd/hf_catalog_verify.mojo `catalog_verify_run`)",
      "values": [{"key": "name", "kind": "str", "text": "mnist-12"}],
-     "arrays": [], "expect": [], "refusal": "TypeError: verify_catalog_entry requires source=an already exported ONNX artifact or native GraphIR and inputs=the native catalog check arrays; export and seeded input generation belong in application/test setup"}
+     "arrays": [], "expect": [], "refusal": "TypeError: verify_catalog_entry requires inputs=the native catalog check arrays, and source=an already exported ONNX artifact or native GraphIR for a model the package does not ship; export and seeded input generation belong in application/test setup"}
   ]
 }

@@ -308,7 +308,10 @@ def test_partial_fit_takes_its_classes_keyword():
 
 def test_kwargs_version_and_no_stage_word():
     text = render(manifest([estimator(kwargs=True)], package_version="1.2.3"))[OUT]
-    assert "the aliases its Python **kwargs take" in text
+    # lane w620c (a parity defect: the class's **kwargs aliases were not offered): its constructor takes them by name
+    assert "the aliases its Python **kwargs take" not in text
+    assert "kwargs_keys: Optional[List[String]] = None, kwargs_values: Optional[List[SchemaValue]] = None" in text
+    assert "                keys.append(kk_[k_].copy())" in text
     assert 'comptime MOJO_API_PACKAGE_VERSION = "1.2.3"' in text
     # no maturity stage in the generated text (AGENTS.md part 7); the toy manifest has no parameter of either name
     assert "beta" not in text and "alpha" not in text
@@ -939,3 +942,55 @@ def test_a_list_param_without_items_fails_generation():
         assert "texts" in str(why)
     else:
         raise AssertionError("a list param with no items was typed by guess")
+
+
+def _target(optional=False):
+    return {"name": "y", "dtype": "F32", "shape": "[n]", "optional": optional, "class_codes": False, "labels": False}
+
+
+def test_a_rank3_x_takes_rows_steps_and_features():
+    # lane w620c (a parity defect: the Mojo API took no rank-3 X, so CSP, SPoC, Xdawn and the recurrent estimators
+    # were reached only through Member by hand): the forms of X "[n,c,t]" take rows, steps, features, their view
+    # f32_steps (MOJOLEARN_X_STEPS) and the helpers' view overloads
+    x3 = x_input(shape="[n,c,t]")
+    fit = method(inputs=[x3, _target()], positional=["X", "y"])
+    tr = method("transform", "TRANSFORM", "rows", inputs=[x3])
+    text = render(manifest([estimator("Sp", methods=[fit, tr])]))[OUT]
+    assert ("    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int) "
+            "raises:") in text
+    assert ('self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), '
+            'MEMBER_CLASSES_GIVEN)') in text
+    assert ("    def transform(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> "
+            "List[Float32]:") in text
+    assert 'return apply_float32(self.member, MEMBER_OP_TRANSFORM, f32_steps(x, rows, steps, features, "X"))' in text
+    assert "    f32_steps," in text
+    block = ["    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:",
+             '        """d."""', "        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)"]
+    assert mojo_template.steps_variant(block) == [
+        "    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Int32]:",
+        '        """d. X is rows x steps x features, row-major."""',
+        '        return apply_int32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))']
+
+
+def test_a_fit_whose_y_is_optional_also_fits_on_x_alone():
+    # lane w620b (Python's fit(X, y=None)): the X-only overload beside the y form, no ambiguity between them
+    fit = method(inputs=[x_input(), _target(optional=True)], positional=["X", "y"])
+    text = render(manifest([estimator(methods=[fit])]))[OUT]
+    assert "    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:" in text
+    assert "    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:" in text
+
+
+def test_two_forms_of_one_signature_fail_generation():
+    # lane w620c: two forms whose arguments without a default have the same types are refused, naming the method
+    assert mojo_template._required_types(
+        "    def fit(mut self, mut x: Table, y: List[Float32], targets: Int = 1, *, k: Optional[Int] = None) raises:"
+    ) == ("fit", ("Table", "List[Float32]"))
+    blocks = [["    def fit(mut self, mut x: Table, y: List[Float32]) raises:", '        """a."""', "        pass"],
+              ["    def fit(mut self, mut x: Table, sample_weight: List[Float32]) raises:", '        """b."""',
+               "        pass"]]
+    try:
+        mojo_template._with_tables(blocks, False)
+    except ValueError as why:
+        assert "two forms of fit" in str(why)
+    else:
+        raise AssertionError("two forms of one signature were written")

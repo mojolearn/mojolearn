@@ -390,3 +390,41 @@ def test_record_writes_only_a_passing_real_run_of_the_commit(tmp_path):
         assert not target.exists()
     assert xv.record(_write(tmp_path, copy.deepcopy(good)), "c" * 40, target) == ""
     assert json.loads(target.read_text())["status"] == xv.PASS
+
+
+# ---- the case normalization (adapter_templates/cross_language.py), over made-up plans (lane w620c)
+
+
+def _cl():
+    from adapter_templates import cross_language
+    return cross_language
+
+
+def _plans(fit_x, method_x, fit_form="epochs"):
+    fixture = {"rows": 2, "cols": 3, "x": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0], "y": [0.0, 1.0], "y_codes": [0, 1]}
+    y = {"name": "y", "optional": False, "shape": "[n]", "class_codes": False, "labels": False}
+    fit = {"name": "fit", "inputs": [{"name": "X", "optional": False, "shape": fit_x}, y], "none_positional": []}
+    transform = {"name": "transform", "inputs": [{"name": "X", "optional": False, "shape": method_x}],
+                 "output_form": "rows", "output_dtype": "F32", "output_shape": "[n,k]"}
+    return {"conformance": {"estimators": [{"name": "S", "digest": True, "fit_form": fit_form, "construct": [],
+                                            "fixture": "f"}], "fixtures": {"f": fixture}},
+            "estimators": [{"name": "S", "family": "F", "methods": [fit, transform]}]}
+
+
+def test_a_rank3_x_is_read_as_rows_by_one_by_cols():
+    """A rank-3 X is the fixture as rows x 1 x cols in every language (never rows x cols x 1, whose trailing axis of
+    one MATLAB drops); its method reads the same rank-3 X."""
+    case, why = _cl()._estimator_case("s", "S", "transform", _plans("[n,c,t]", "[n,c,t]"))
+    assert why is None and case["x_steps"] == 1 and case["x"][:2] == (2, 3)
+    assert case["y"] == ("targets", [0.0, 1.0]) and case["parts"] == ["state", "transform"]
+
+
+def test_a_matrix_x_has_no_steps():
+    case, why = _cl()._estimator_case("s", "S", "transform", _plans("[n,f]", "[n,f]", fit_form="xy"))
+    assert why is None and case["x_steps"] == 0
+
+
+def test_an_x_of_another_rank_or_form_is_a_gap():
+    cl = _cl()
+    assert "another rank" in cl._estimator_case("s", "S", "transform", _plans("[n,c,t]", "[n,f]"))[1]
+    assert "rank-2 or rank-3" in cl._estimator_case("s", "S", "transform", _plans("[n,f]", "[n,f]"))[1]

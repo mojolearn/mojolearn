@@ -10,7 +10,7 @@ rebuilt a unit and the front and made their native checks stale. Now no table is
 added, edited or recorded changes a data file only.
 
 WHERE. `verify_index.rows` and `verify_table_<unit>.rows` are found as the packaged models are
-(core/verify_scratch.mojo `verify_models_path`: $MOJOLEARN_MODELS_DIR, <the library's directory>/../models, a
+(core/package_models.mojo `package_model_path`: $MOJOLEARN_MODELS_DIR, <the library's directory>/../models, a
 checkout's python_capi/mojolearn_capi/models), the tables in the directory the index was found in.
 
 WHEN. ONCE PER PROCESS, at the first verify question (a lane count, a name, a run): every file read whole, its sha256
@@ -43,7 +43,7 @@ from core.packed_rows import PackedText
 from core.shared_slot import (
     SharedSlot, shared_slot_wait_lock, shared_slot_unlock, shared_slot_published, shared_slot_publish,
 )
-from core.verify_scratch import verify_models_path
+from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.verify_lane_decode import VERIFY_LANE_LAYOUT
 from core.verify_types import VerifyFixture
 from core.member_schema_hash import SCHEMA_HASH  # generated; every file's header names the schema it was made for
@@ -290,7 +290,7 @@ def _load(mut t: VerifyTables) raises:
     # initialized before the try (no deferred initialization through try / except: no form of it compiles in the tree)
     var path = String("")
     try:
-        path = verify_models_path(String(VERIFY_INDEX_FILE))
+        path = package_model_path(String(VERIFY_INDEX_FILE))
     except problem:
         raise Error("RuntimeError: " + _WORDS + "this package's verify tables were not found: " + String(problem))
     verify_tables_load(t, path, String(VERIFY_DATA_SEAL))
