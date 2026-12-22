@@ -867,6 +867,14 @@ def _contiguity(shape, strides, item):
     return "F" if f_dense else None
 
 
+#: lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+#: one): an empty array's data pointer may be 0 (a buffer of no bytes, numpy's size-0 views in some versions), so a
+#: given array whose address is 0 points at this one byte, which the core never reads. The ONE rule of the packers
+#: (`_In`, `_describe`); one compare per array per call.
+_EMPTY_GIVEN = ctypes.c_ubyte(0)
+_EMPTY_GIVEN_ADDRESS = ctypes.addressof(_EMPTY_GIVEN)
+
+
 class _In:
     """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
     objects kept alive through the call, and whether this runtime copied it."""
@@ -874,7 +882,9 @@ class _In:
     __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "input_shape")
 
     def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, input_shape=None):
-        self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
+        # (lane w675a: a GIVEN array's address 0 is the module's one byte, `_EMPTY_GIVEN`; None stays the absent one)
+        self.addr = _EMPTY_GIVEN_ADDRESS if addr == 0 else addr
+        self.rows, self.cols, self.dtype = rows, cols, dtype
         self.keep, self.copied, self.ndim, self.input_shape = keep, copied, ndim, input_shape
         # (lane py-thin, core10 M3: the "steps" slot deleted: a rank-3 X's steps are its descriptor's second extent,
         # read by the core, capi `_strided_in` / mojolearn_member_output_form_x)
@@ -1033,7 +1043,9 @@ def _describe(holder, addr, typestr, shape, strides, arg):
         for e in reversed(shape):
             strides.insert(0, step)
             step *= max(int(e), 1)
-    d = _Strided(addr, code, rank, unit, _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
+    # (lane w675a: a described array's data address 0, an empty buffer's, is the module's one byte: `_EMPTY_GIVEN`)
+    d = _Strided(addr or _EMPTY_GIVEN_ADDRESS, code, rank, unit,
+                 _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
