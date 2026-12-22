@@ -132,7 +132,7 @@ COMPACT_TRAITS = [
 #: The trait methods a struct writes over when a core member of the same name is an overload beside it (the core's
 #: static constructor `load(keys, values)` of a model-file class): the struct writes the default's body itself, so the
 #: overload set is the struct's own (the override form the trial exercises), never a default beside a struct overload.
-STRUCT_OVERLOADS = ("load",)
+STRUCT_OVERLOADS = ("load", "save")  # (lane w685: save, Sequential.save(path, *, optimizer) beside the trait's save())
 # repository-relative (gen_adapters.py writes the repository / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
 # (lane adapters-thin Layer 3: REPO is gone with case_path_value; the runner reads a case's file at run time)
@@ -2017,7 +2017,10 @@ def struct_names_check(e, ctors):
     helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save", "class_name"}
     by_name = {}
     for emitted, core, kind in own:
-        if emitted in helpers:
+        # (lane w685: a core METHOD or constructor named as a STRUCT_OVERLOADS helper of a model-file struct is an
+        # overload the struct writes beside its own copy of the trait's form, not a second definition)
+        if emitted in helpers and not (emitted in STRUCT_OVERLOADS and kind != "attribute"
+                                       and e["model_file"] is not False):
             raise NameClash("mojo_template: %s's core member %s would be the Mojo name %s, the helper every generated "
                             "struct has: rename the helper in this template (the names rule)" % (e["name"], core,
                                                                                                    emitted))
@@ -2609,13 +2612,23 @@ def render(manifest, conformance, function_conformance=None):
                     '        """scikit-learn\'s clone: a new unfitted %s of the same parameters, sharing the lent '
                     'buffers."""' % e["name"],
                     "        return Self(wrapped=self.member.clone())"]
-        if model_file and any(emitted in STRUCT_OVERLOADS for emitted, _, _ in own_members(
-                e, constructors.get(e["name"], []))):
+        # (lane w685: per name, since save joined STRUCT_OVERLOADS: Sequential's and LanguageModelTrainer's own
+        # save(path, ...) beside the trait's save())
+        overloaded = ({emitted for emitted, _, kind in own_members(e, constructors.get(e["name"], []))
+                       if kind != "attribute"} & set(STRUCT_OVERLOADS)) if model_file else set()
+        if "load" in overloaded:
             # (the trait's load over, beside the core member of that name: STRUCT_OVERLOADS)
             out += ["", "    @staticmethod", "    def load(bytes: List[UInt8]) raises -> Self:",
                     '        """A fitted %s from a model file\'s bytes (`save`, or the Python package\'s save); a file '
                     'of another class is refused in the core\'s words."""' % e["name"],
                     "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))"]
+        if "save" in overloaded:
+            # (lane w685: the trait's save over, beside the core method save(path, ...) of the class: the bytes form
+            # takes no argument, the core's writes the file, so the two are one overload set of the struct's own)
+            out += ["", "    def save(self) raises -> List[UInt8]:",
+                    '        """The model file\'s bytes (the Python package\'s format); `load` reads them back. The '
+                    'core\'s save(path=...) writes the same file to a path."""',
+                    "        return self.core_words().save()"]
         for ce, method in constructors.get(e["name"], []):
             cname = mojo_name(method, "method")
             out += core_name_docs([
