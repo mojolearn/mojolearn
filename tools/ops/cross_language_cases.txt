@@ -34,12 +34,17 @@
 # schema's small ones, so the whole run is about a minute per language.
 #
 # NOT COVERED HERE, which the paper's "Portable inference across vendors" also names (paper.tex:208-214, read only):
-# import of a neural network exported to ONNX and of a Hugging Face checkpoint. The core has no load of a packaged
-# model by its catalog name: import_model and verify_catalog_entry take a source (an ONNX file's path, or a GraphIR
-# read from one), the packaged ONNX files (python_capi/mojolearn_capi/models/) are in the Python wheel, and the answer
-# is a program to run (a second step), so no plain case of one value list and one answer passes it (lane w620b; the
-# open item is in docs/plans/OPEN_WORK_0.9.2.md). The tree imports (XGBoost JSON, LightGBM text, CatBoost JSON) are
-# the cases imported_tree, imported_lightgbm and imported_catboost.
+# import of a neural network exported to ONNX and of a Hugging Face checkpoint. The three packaged ONNX models are in
+# every language's package: the core native archive carries them under models/ beside lib/ (tools/ops/native_archive.py
+# `model_files`, lane w526: bert_tiny.onnx 17,562,134 bytes, mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx
+# 26,143), and since lane w620c models.verify_catalog_entry(name, inputs=...) with no source reads the catalog entry's
+# packaged file by its name (core/package_models.mojo), in every language through the one C function. It is not a case
+# here because neither call has the case's form: verify_catalog_entry takes its check inputs as a LIST of arrays (MNIST's
+# one 1 x 1 x 28 x 28 float32) and answers a JSON report that holds the run's time (run_ms: another text on every run),
+# and import_model answers a program state to run in a second call; the report's "match" says whether the output digest
+# is the one the catalog records for this version and mode, which the core decides in every language alike. The tree
+# imports (XGBoost JSON, LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and
+# imported_catboost.
 #
 # ---- estimators: fit, predict, transform, every kind of answer (labels, probabilities, values, embeddings)
 kmeans	estimator	KMeans	predict	iterative numerics (Lloyd iterations, seeded k-means++); int32 labels
