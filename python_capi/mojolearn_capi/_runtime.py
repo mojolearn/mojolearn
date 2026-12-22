@@ -57,6 +57,7 @@ import collections.abc
 import ctypes
 import datetime as _datetime
 import functools
+import itertools
 import json as _json
 import math
 import os
@@ -97,7 +98,8 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: the TREE value); this runtime lays values out and calls them, and decides nothing they decide
 #: ABI 15 (wave 3, lane parity-wiring): mojolearn_estimator_get_param_times (not called here: Python keeps datetime64[ns]
 #: as the core's nanoseconds); a block's bool array taken as MOJOLEARN_DTYPE_BOOL
-RUNTIME_ABI = 15
+#: ABI 16 (lane w663, task L2): MOJOLEARN_VALUE_TEXT_COLUMN 19, the one form a list of str is sent in (`_texts_value`)
+RUNTIME_ABI = 16
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
 # ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")
@@ -2703,15 +2705,119 @@ def _estimator_list(x):
     return items, ("\x1f".join(e[0] for e in x) if named else None)
 
 
-def _texts_value(named, key, items):
-    """A TEXTS value (ABI 10): the items' UTF-8 bytes, each followed by a NUL, back to back in one buffer. Items holding
-    a NUL character travel as a TREE list, whose text leaves carry their lengths; the core takes it where it can."""
-    if any("\0" in s for s in items):
-        _pack_tree(named, key, list(items))
+def _column_value(named, key, data, offsets, width, count, keep):
+    """ONE TEXT COLUMN value (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN; lane w663, task L2): `data` the address (or bytes) of
+    the values' UTF-8 bytes back to back, `offsets` the address of their count + 1 offsets of `width` bytes (4 / 8),
+    `keep` what holds both alive for the call. Layout only: the core admits it (offsets, UTF-8) and reads it."""
+    named.keep.append(keep)
+    named.push(key, _VALUE["text_column"], number=float(width), integer=count, text=data, tuple_addr=offsets)
+
+
+def _str_join(items):
+    """`items` joined when every one is a str (a str subclass and NumPy's str_ included: join reads each item's own
+    characters and runs none of its methods), else None. THE TYPE TEST OF A LIST OF TEXTS (lane w663a; was a Python
+    generator over every item, `all(id(type(e)) in _STR_IDS ...)`, then a list comprehension making each an exact str):
+    str.join checks each item's type in C as it sizes the result and raises TypeError at the first item that is not a
+    str, so a list of numbers fails at its first item and a list of str pays the join `_texts_value` needs anyway."""
+    try:
+        return "".join(items)
+    except TypeError:
+        return None
+
+
+def _texts_value(named, key, items, joined=None):
+    """A list of str as ONE TEXT COLUMN (lane w663, task L2; was MOJOLEARN_VALUE_TEXTS, each item NUL-ended, after a scan
+    of every item for a NUL, and a list holding one sent as a TREE): the items' UTF-8 bytes back to back and their
+    int64 offsets, in C-level passes with no Python frame per item: an all-ASCII list is ONE join (`joined`, when the
+    caller's type test `_str_join` made it) and one encode, its offsets one running sum of `map(len, items)`; any other
+    list one `map(str.encode, ...)`, one join of the bytes and the running sum of their lengths. A NUL is an ordinary
+    byte. Cost per list: two to three C passes over its bytes, two allocations (the bytes and the offsets) plus, for a
+    non-ASCII list, one bytes object per item (Python's own encode; no per-item Python frame)."""
+    if joined is None:
+        joined = "".join(items)
+    if joined.isascii():
+        data = joined.encode("ascii")
+        lengths = map(str.__len__, items)  # (str's own length, never a subclass's __len__: nothing of a caller runs)
+    else:
+        encoded = list(map(str.encode, items))
+        data = b"".join(encoded)
+        lengths = map(len, encoded)
+    offsets = _array_mod.array("q", [0])
+    offsets.extend(itertools.accumulate(lengths))
+    _column_value(named, key, data, offsets.buffer_info()[0], 8, len(items), (data, offsets))
+
+
+def _numpy_texts_value(named, key, x):
+    """A NumPy array of str (U, S or NumPy 2's StringDType, T) as ONE TEXT COLUMN (lane w663, task L2: was `.tolist()`
+    into a list of str, one Python object per value). U and S, vectorised: U encoded once to UTF-8 (`np.char.encode`),
+    the byte length of every value (`np.char.str_len`), one running sum for the offsets, and the values' bytes gathered
+    out of the fixed-width rows by one boolean mask (C order, so value after value). NumPy's fixed-width strings hold no
+    trailing NUL, so none is lost. Cost per array: the encode (one pass), the lengths (one), the gather (one), and the
+    padded encoded rows and the mask as temporaries, each no larger than the U array itself (its rows are already that
+    width). T (StringDType) has no fixed width: encoding it pads every value to the LONGEST one (one long name among
+    10^6 short ones would make 10^6 long rows), so T goes through the list path (lane w663a): `.tolist()` (one str per
+    value, made in C) and `_texts_value`'s C passes, memory bounded by the bytes themselves."""
+    flat = x.reshape(-1)
+    if flat.dtype.kind == "T":
+        values = flat.tolist()
+        _texts_value(named, key, values)
         return
-    buf = ("\0".join(items) + "\0").encode("utf-8")
-    named.keep.append(buf)
-    named.push(key, _VALUE["texts"], integer=len(items), text=buf)
+    encoded = flat if flat.dtype.kind == "S" else _np.char.encode(flat, "utf-8")
+    count = int(encoded.shape[0])
+    lengths = _np.char.str_len(encoded).astype(_np.int64, copy=False)
+    offsets = _np.zeros(count + 1, dtype=_np.int64)
+    _np.cumsum(lengths, out=offsets[1:])
+    width = encoded.dtype.itemsize
+    data = None
+    if count and width:
+        rows = _np.ascontiguousarray(encoded).view(_np.uint8).reshape(count, width)
+        data = rows[_np.arange(width) < lengths[:, None]]
+    if data is None or data.size == 0:
+        data = _np.zeros(1, dtype=_np.uint8)  # (a real address for a column of empty values: no byte of it is read)
+    _column_value(named, key, data.ctypes.data, offsets.ctypes.data, 8, count, (data, offsets, encoded))
+
+
+def _arrow_texts_value(named, key, x):
+    """A pyarrow string / large_string array (or a ChunkedArray of them) with no null as ONE TEXT COLUMN, ZERO COPY
+    (lane w663, task L2): Arrow's layout IS the column's (its int32 / int64 offsets, its bytes), so its own two buffers
+    are lent by address, the array's slice offset applied to the offsets' address (a sliced array's first offset is
+    not 0; the core takes any first offset). A ChunkedArray of one chunk lends that chunk; of several, pyarrow's own
+    `combine_chunks` makes ONE array first (one copy of the bytes, in C: the column is one block). pyarrow is never
+    imported here (no dependency): the array is recognised by its exact type in the pyarrow module already loaded. A
+    null is no text and the column has no validity bitmap: such an array is not sent as a column (False), so it reaches
+    the core as the object it is and is refused there, naming the parameter. True when sent; False when `x` is no such
+    array (the caller's other branches read it)."""
+    pa = sys.modules.get("pyarrow")
+    if pa is None:
+        return False
+    t = type(x)
+    held = x
+    if t is pa.ChunkedArray:
+        if x.num_chunks == 1:
+            x = x.chunk(0)
+        elif pa.types.is_string(x.type) or pa.types.is_large_string(x.type):
+            x = x.combine_chunks()  # (lane w663a: several chunks, one copy into one block; was refused as an object)
+        else:
+            return False
+        t = type(x)
+    if t is pa.StringArray:
+        width = 4
+    elif t is pa.LargeStringArray:
+        width = 8
+    else:
+        return False
+    if x.null_count:
+        return False
+    count = len(x)
+    if count == 0:
+        _texts_value(named, key, ())  # (an empty array may have no buffers at all: the empty column, one offset)
+        return True
+    buffers = x.buffers()
+    offsets, data = buffers[1], buffers[2]
+    # (an array of empty values may have no data buffer: any real address, no byte of it is read)
+    _column_value(named, key, data.address if data is not None else offsets.address,
+                  offsets.address + width * x.offset, width, count, (held, x, offsets, data))
+    return True
 
 
 def _array_value(named, key, kind, x):
@@ -2885,6 +2991,8 @@ def _pack(named, key, x, vtype):
             _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
+    elif t.__module__ == "pyarrow.lib" and _arrow_texts_value(named, key, x):
+        pass  # lane w663 (task L2): a pyarrow string array, its own offsets + bytes lent as ONE TEXT COLUMN (no copy)
     else:
         seq = _is_seq(x)
         if seq:
@@ -2918,9 +3026,11 @@ def _pack(named, key, x, vtype):
             # and makes its `_IterableCV` splitter (capi/mojolearn_core.h "EXPLICIT FOLDS AS A TREE"); the folds words
             # and their refusal are the core's
             _pack_tree(named, key, _tree_lists(x))
-        elif seq and x and all(id(type(e)) in _STR_IDS for e in x):
-            # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
-            _texts_value(named, key, [str.__str__(e) for e in x])
+        elif seq and x and (joined := _str_join(x)) is not None:
+            # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes); ABI 16
+            # (lane w663a): ONE TEXT COLUMN, typed by the join itself (`_str_join`: a list with any item that is not a
+            # str fails it at that item and takes the branches below, as before: numbers, None among numbers, a TREE)
+            _texts_value(named, key, x, joined)
         elif (type(x) is tuple and x and any(e is None for e in x)
               and all(e is None or _is_real(e) or _is_int(e) for e in x)):
             # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)): the
@@ -2945,16 +3055,20 @@ def _pack(named, key, x, vtype):
             # ABI 10: an integer array is INTEGERS by its TYPE, exact (classes above 2**53, index lists); the core makes
             # it the param's ARRAY or list (lane py-thin, core10 M4: was a choice by the param's "array" type here)
             _array_value(named, key, _VALUE["integers"], x)
-        elif kind in ("U", "S"):
-            # a numpy array of str: TEXTS, once (their items are exact str / bytes: nothing of a caller runs)
-            values = [v.decode("utf-8") for v in x.tolist()] if kind == "S" else x.tolist()
-            _texts_value(named, key, values)
+        elif kind in ("U", "S", "T"):
+            # a numpy array of str (U, S, NumPy 2's StringDType T): ONE TEXT COLUMN, vectorised (lane w663, task L2:
+            # was `.tolist()` into a list of str, a Python object per value; S bytes go as they are, UTF-8 by the core's
+            # admission)
+            _numpy_texts_value(named, key, x)
         elif kind == "O" and t is _NDARRAY and _is_str(next(iter(x), None)):
             # a numpy array of objects holding str (the first value decides, by its type): TEXTS, once. (fix-py audit:
             # each item is read by its exact type, str through str's own slot; an item of any other type was str()-ed,
             # running its __str__ / __repr__: such an array is an object the core refuses at the parameter's stage)
             values = x.tolist()
-            if all(id(type(v)) in _PLAIN_TEXT_IDS for v in values):  # small-loop(the items of one object parameter)
+            joined = _str_join(values)  # (lane w663a: an object array of str, pandas' object Index: no Python loop)
+            if joined is not None:
+                _texts_value(named, key, values, joined)
+            elif all(id(type(v)) in _PLAIN_TEXT_IDS for v in values):  # small-loop(a mixed object array's items)
                 _texts_value(named, key, [str.__str__(v) if id(type(v)) in _STR_IDS else str(v) for v in values])
             else:
                 _push_object(named, key, t)

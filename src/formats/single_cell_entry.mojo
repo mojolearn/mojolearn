@@ -15,12 +15,15 @@ TABLE mojolearn.single_cell.plan.v1 (single_cell_plan_entry_v1)
 
 TABLE mojolearn.single_cell.functions.v1 (single_cell_fn_entry_v1)
   0 name_positions  1 intersect_names  2 long_frame  3 category_codes
-  addresses (SC_FN_ADDRESSES 5): 0 the first TEXTS (name_positions' / category_codes' index, intersect_names' names),
-    1 name_positions' / category_codes' names (TEXTS), 2 missing_text's text, 3 the first array (name_positions' mask
-    U8, intersect_names' counts I64, long_frame's values F32 / F64), 4 long_frame's bins (F32 / F64)
-  ints (SC_FN_INTS 27): 0 / 1 the first TEXTS' byte length and item count, 2 / 3 the names', 4 names given (the
+  addresses (SC_FN_ADDRESSES 7): 0 the first TEXT COLUMN's bytes (name_positions' / category_codes' index,
+    intersect_names' names), 1 name_positions' / category_codes' names' bytes, 2 missing_text's text, 3 the first array
+    (name_positions' mask U8, intersect_names' counts I64, long_frame's values F32 / F64), 4 long_frame's bins (F32 /
+    F64), 5 the first column's offsets, 6 the names' offsets (lane w663, task L2: each list of str is lent as ONE
+    offsets + bytes block, core/text_column.mojo; was the items joined by chr(31))
+  ints (SC_FN_INTS 29): 0 / 1 the first column's byte span and value count, 2 / 3 the names', 4 names given (the
     none_flag_word), 5 missing_text's byte length, 6 missing_text given, 7 the first array's rank, 8 .. 15 its
-    extents, 16 its dtype (MEMBER code), 17 the bins' rank, 18 .. 25 their extents, 26 their dtype
+    extents, 16 its dtype (MEMBER code), 17 the bins' rank, 18 .. 25 their extents, 26 their dtype, 27 the first
+    column's offset width (4 int32, 8 int64), 28 the names'
   THE RESULT WORD: the RESULT this entry mints (core/fn_entry_kit.mojo FnResult): name_positions' `positions`
   (int64; the schema marks them positions, so the C library gives them in the caller's index base); category_codes'
   `codes` (int64, the same lookup over a column's categories: codes are values, 0-based in every language);
@@ -41,7 +44,7 @@ from core.tensor_view import shape_text
 from core.labels_score_keys import ScoreLabelKey
 from formats.single_cell_plan import single_cell_plan
 from formats.single_cell_names import (
-    names_keys, name_positions, intersect_names, long_frame_into, NAMES_MISSING_TEXT, NAMES_F32, NAMES_F64,
+    names_column_keys, name_positions, intersect_names, long_frame_into, NAMES_MISSING_TEXT, NAMES_F32, NAMES_F64,
 )
 
 comptime SC_PLAN_ABI = "mojolearn.single_cell.plan.v1"
@@ -54,8 +57,8 @@ comptime SC_PLAN_FLOATS = 0
 comptime SC_FN_ABI = "mojolearn.single_cell.functions.v1"
 comptime SC_FN_OPERATION_COUNT = 4
 comptime SC_FN_OPERATIONS = "0 name_positions -;1 intersect_names -;2 long_frame -;3 category_codes -"
-comptime SC_FN_ADDRESSES = 5
-comptime SC_FN_INTS = 27
+comptime SC_FN_ADDRESSES = 7
+comptime SC_FN_INTS = 29
 comptime SC_FN_FLOATS = 0
 
 comptime _OP_NAME_POSITIONS = 0
@@ -68,6 +71,8 @@ comptime _A_NAMES = 1
 comptime _A_MISSING = 2
 comptime _A_ARRAY = 3
 comptime _A_BINS = 4
+comptime _A_FIRST_OFFSETS = 5
+comptime _A_NAMES_OFFSETS = 6
 comptime _Q_FIRST_LEN = 0
 comptime _Q_FIRST_COUNT = 1
 comptime _Q_NAMES_LEN = 2
@@ -79,6 +84,8 @@ comptime _Q_ARRAY_RANK = 7
 comptime _Q_ARRAY_DTYPE = 16
 comptime _Q_BINS_RANK = 17
 comptime _Q_BINS_DTYPE = 26
+comptime _Q_FIRST_WIDTH = 27
+comptime _Q_NAMES_WIDTH = 28
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -152,11 +159,11 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
     answered as `output` "positions". category_codes: the same lookup over a column's categories, answered as `output`
     "codes" (its schema gives it no mask). The two differ only in the C library's index base, which applies to the
     first (the schema marks it positions) and never to the second (codes are values): one body."""
-    var index = names_keys(a[_A_FIRST], q[_Q_FIRST_LEN], q[_Q_FIRST_COUNT])
+    var index = names_column_keys(a[_A_FIRST], a[_A_FIRST_OFFSETS], q[_Q_FIRST_WIDTH], q[_Q_FIRST_COUNT])
     var names_given = fn_given(q, _Q_NAMES_GIVEN)
     var names = List[ScoreLabelKey]()
     if names_given:
-        names = names_keys(a[_A_NAMES], q[_Q_NAMES_LEN], q[_Q_NAMES_COUNT])
+        names = names_column_keys(a[_A_NAMES], a[_A_NAMES_OFFSETS], q[_Q_NAMES_WIDTH], q[_Q_NAMES_COUNT])
     var text = String(NAMES_MISSING_TEXT)
     if fn_given(q, _Q_MISSING_GIVEN):
         text = fn_text(a[_A_MISSING], q[_Q_MISSING_LEN])
@@ -177,7 +184,7 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
 
 def _intersect_names(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """intersect_names: the keep flag of every name, each list's start, and which lists lose names."""
-    var names = names_keys(a[_A_FIRST], q[_Q_FIRST_LEN], q[_Q_FIRST_COUNT])
+    var names = names_column_keys(a[_A_FIRST], a[_A_FIRST_OFFSETS], q[_Q_FIRST_WIDTH], q[_Q_FIRST_COUNT])
     var counts_array = fn_array(a, q, _A_ARRAY, _Q_ARRAY_RANK, _Q_ARRAY_DTYPE)
     if not counts_array.given() or counts_array.dtype != FN_I64 or counts_array.rank() != 1:
         raise Error("TypeError: intersect_names: counts is a one-dimensional int64 array (each list's length)")

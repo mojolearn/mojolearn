@@ -897,7 +897,7 @@ test_that("a fit keeps a frame's column names, and newdata's names reach the cor
                     list(data.frame(a = 1, b = 2, z = 3), "count=3 texts=a|b|z"),
                     list(cbind(a = 1, a = 2, b = 3), "count=3 texts=a|a|b"))) {
     l <- names_sent(case[[1L]])
-    expect_true(has(l, "kind=TEXTS", case[[2L]]), info = l)
+    expect_true(has(l, "kind=TEXT_COLUMN", case[[2L]], "width=8"), info = l)  # lane w663: one offsets + bytes block
   }
 })
 

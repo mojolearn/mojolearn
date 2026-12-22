@@ -1587,26 +1587,29 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 break;
             }
             case V_TEXTS: {
+                /* ABI 16 (lane w663, task L2): an Array String as ONE TEXT COLUMN (capi/mojolearn_core.h
+                 * MOJOLEARN_VALUE_TEXT_COLUMN): texts[i] the strings' UTF-8 bytes back to back (a Lean String's bytes,
+                 * its size less its terminating NUL; a NUL inside one an ordinary byte), tuples[i] their m + 1 int64
+                 * offsets, numbers[i] the width 8. Two passes: the ends, then one copy of each (was: each NUL-ended,
+                 * and a list holding a NUL sent as a TREE) */
                 lean_object *a = lean_ctor_get(v, 0);
-                size_t m = lean_array_size(a), bytes = 1;
-                for (size_t j = 0; j < m; j++) {
-                    lean_object *s = lean_array_get_core(a, j);
-                    /* a text holding a NUL would end there: the list travels as a TREE list of TEXT leaves with their
-                     * lengths instead (ml_tree_walk's V_TEXTS), as Python sends it */
-                    if (!ml_text_ok(s)) goto as_tree;
-                    bytes += lean_string_size(s);
+                size_t m = lean_array_size(a);
+                int64_t *ends = (int64_t *)ml_salloc(sc, (m + 1) * sizeof(int64_t));
+                if (ends == NULL) return ml_fail("out of memory");
+                ends[0] = 0;
+                for (size_t j = 0; j < m; j++) {  /* one string's byte count: its end offset */
+                    ends[j + 1] = ends[j] + (int64_t)(lean_string_size(lean_array_get_core(a, j)) - 1);
                 }
-                char *t = (char *)ml_salloc(sc, bytes);
+                char *t = (char *)ml_salloc(sc, ends[m] > 0 ? (size_t)ends[m] : 1);
                 if (t == NULL) return ml_fail("out of memory");
-                size_t off = 0;
-                for (size_t j = 0; j < m; j++) {
-                    lean_object *s = lean_array_get_core(a, j);
-                    memcpy(t + off, lean_string_cstr(s), lean_string_size(s));   /* with its NUL */
-                    off += lean_string_size(s);
+                for (size_t j = 0; j < m; j++) {  /* one copy of each string's bytes, at its offset */
+                    memcpy(t + ends[j], lean_string_cstr(lean_array_get_core(a, j)), (size_t)(ends[j + 1] - ends[j]));
                 }
-                pk->kinds[i] = MOJOLEARN_VALUE_TEXTS;
+                pk->kinds[i] = MOJOLEARN_VALUE_TEXT_COLUMN;
                 pk->integers[i] = (int64_t)m;
+                pk->numbers[i] = 8.0;
                 pk->texts[i] = t;
+                pk->tuples[i] = (const double *)(const void *)ends;
                 break;
             }
             case V_ARRAY: {

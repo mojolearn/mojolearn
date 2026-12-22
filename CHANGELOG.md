@@ -173,6 +173,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
   Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
   X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
+- **Lists of text cross the C interface as one block.** Every language sends a list of strings (an index's names,
+  category names, a categories list, text classes, feature names) as one buffer of the strings' bytes and one array
+  of offsets, the layout an Arrow string array uses (C: `MOJOLEARN_VALUE_TEXT_COLUMN`; the C interface version is
+  16). `name_positions`, `category_codes` and `intersect_names` read the names where they lie, with no object made
+  per name, and take a name holding a NUL character in every language; any other parameter that takes a list of
+  strings refuses a string holding a NUL, naming it (it was sent as a nested value before, or refused). Python sends a NumPy string array
+  without making a Python string per value, and a pyarrow string array (or a pandas column backed by one) without a
+  copy; the AnnData and MuData front-ends lend their names the same way. A list whose bytes are not valid UTF-8 is
+  refused with a message naming the value.
 
 ### Packages
 

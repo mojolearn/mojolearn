@@ -1967,29 +1967,33 @@ public:
         return v;
     }
 
-    /// A list of texts (MOJOLEARN_VALUE_TEXTS, ABI 10 decision (c)): Harmony's reference values, a categories list, a
-    /// partial_fit's text classes. Packed ONCE here into NUL-ended values back to back. When an item holds a NUL byte
-    /// (which would end it there) the list travels as a TREE list of TEXT leaves, each with its length
-    /// (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it: the core takes it where it can (a
-    /// tokenizer's encode_batch) and refuses it in its own words elsewhere.
-    static Value texts(const std::vector<std::string> &items) {
-        for (const std::string &s : items) {  // small-loop(the items, one scan for a NUL)
-            if (s.find('\0') != std::string::npos) {
-                std::vector<Value> leaves(items.begin(), items.end());
-                return list(leaves);
-            }
-        }
+    /// A list of texts as ONE TEXT COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN; lane w663, task L2): Harmony's
+    /// reference values, a categories list, a partial_fit's text classes, an index's names. Packed ONCE here: the
+    /// items' bytes back to back and their n + 1 int64 offsets (one pass over the items, two allocations). A NUL byte
+    /// inside an item is an ordinary byte (was: a scan of every item for one, and such a list sent as a TREE).
+    static Value texts(const std::vector<std::string> &items) { return texts_of(items); }
+
+    /// The same from any range of strings with `data()` / `size()` (a `std::vector<std::string_view>`, a
+    /// `std::span<const std::string_view>`): their bytes are copied once into the column. (One name, not a second
+    /// `texts` overload: `Value::texts({"a", "b"})` would be ambiguous between two vectors.)
+    template <typename Items>
+    static Value texts_of(const Items &items) {
         Value v;
-        v.kind_ = MOJOLEARN_VALUE_TEXTS;
+        v.kind_ = MOJOLEARN_VALUE_TEXT_COLUMN;
         v.has_text_ = true;
+        v.number_ = 8.0;  // the offsets' width: int64
         v.integer_ = static_cast<std::int64_t>(items.size());
+        auto offsets = std::make_shared<std::vector<std::int64_t>>();
+        offsets->reserve(items.size() + 1);
+        offsets->push_back(0);
         std::size_t total = 0;
-        for (const std::string &s : items) total += s.size() + 1;
-        v.text_.reserve(total);
-        for (std::size_t k = 0; k < items.size(); ++k) {
-            v.text_.append(items[k]);
-            v.text_.push_back('\0');
+        for (const auto &s : items) {  // small-loop(the items: their running byte count, serial by nature)
+            total += s.size();
+            offsets->push_back(static_cast<std::int64_t>(total));
         }
+        v.text_.reserve(total);
+        for (const auto &s : items) v.text_.append(s.data(), s.size());  // small-loop(one copy of each item's bytes)
+        v.offsets_ = std::move(offsets);
         return v;
     }
 
@@ -2195,6 +2199,14 @@ public:
     /// A TEXTS value's items, a list of estimators' names or a text-keyed dict's keys (else empty).
     std::vector<std::string> items() const {
         std::vector<std::string> out;
+        if (kind_ == MOJOLEARN_VALUE_TEXT_COLUMN && offsets_) {
+            // lane w663: a TEXT COLUMN's values by their offsets (a NUL inside one kept)
+            const std::vector<std::int64_t> &o = *offsets_;
+            out.reserve(o.empty() ? 0 : o.size() - 1);
+            for (std::size_t k = 0; k + 1 < o.size(); ++k)  // small-loop(the column's values)
+                out.emplace_back(text_, static_cast<std::size_t>(o[k]), static_cast<std::size_t>(o[k + 1] - o[k]));
+            return out;
+        }
         const char sep = kind_ == MOJOLEARN_VALUE_TEXTS ? '\0' : '\x1f';
         if (!has_text_ || (kind_ != MOJOLEARN_VALUE_TEXTS && text_.empty())) return out;
         std::size_t start = 0;
@@ -2329,6 +2341,8 @@ private:
     // to the core, and the model keeps this buffer (not a copy) for its state's life; a copied Value shares it too
     std::shared_ptr<const std::vector<double>> array_;
     std::shared_ptr<const std::vector<std::int64_t>> exact_;
+    // lane w663 (task L2): a TEXT COLUMN's n + 1 int64 offsets into text_ (Value::texts), shared by a copied Value
+    std::shared_ptr<const std::vector<std::int64_t>> offsets_;
     // lane forms-a (ABI 15, Value::float32): a described float32 array's SHARED buffer (the core may write it in place)
     std::shared_ptr<std::vector<float>> f32_;
     // lane w560-array-params (Value::shaped): an array of any shape and element type, its bytes, extents and dtype word
@@ -2467,6 +2481,9 @@ public:
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(f32_lent_key(key), std::shared_ptr<const void>(v.f32_));
             }
+        } else if (v.kind_ == MOJOLEARN_VALUE_TEXT_COLUMN) {
+            // lane w663 (task L2): a TEXT COLUMN: texts[i] its bytes (above), tuples[i] its int64 offsets, numbers[i] 8
+            tuples_.push_back(v.offsets_ ? reinterpret_cast<const double *>(v.offsets_->data()) : nullptr);
         } else if (v.kind_ == MOJOLEARN_VALUE_INTEGERS || v.kind_ == MOJOLEARN_VALUE_DATETIMES) {
             // (DATETIMES, ABI 11: laid out as INTEGERS, its int64 nanoseconds.) Never lent: the core converts an
             // INTEGERS / DATETIMES value into its own int64 copy (wiring-contracts "## LENT" (1)), so no flag and no

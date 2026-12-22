@@ -41,6 +41,7 @@ import importlib as _importlib
 import inspect as _inspect
 import json as _json
 import numbers as _numbers
+import sys as _sys
 from collections.abc import Mapping as _Mapping
 from types import SimpleNamespace as _Namespace
 
@@ -190,13 +191,13 @@ _FEATURE_NAMES = (None, None)
 
 
 def _feature_names(index):
-    """The NUL-ended bytes of a var index (`_text_bytes`), joined once per Index object."""
+    """The bytes and offsets of a var index (`_text_parts`), made once per Index object."""
     global _FEATURE_NAMES
-    held, joined = _FEATURE_NAMES
+    held, parts = _FEATURE_NAMES
     if held is not index:
-        joined = _text_bytes(index)
-        _FEATURE_NAMES = (index, joined)
-    return joined
+        parts = _text_parts(index)
+        _FEATURE_NAMES = (index, parts)
+    return parts
 
 
 def _lend_read(data, obj, slot, key):
@@ -208,7 +209,8 @@ def _lend_read(data, obj, slot, key):
     elif slot in ("layers", "obsm", "obsp", "varm", "varp"):
         _set_matrix(data, slot, key, getattr(obj, slot)[key])
     elif slot == "var" and key == "":
-        _lend(data, "var", "", _feature_names(obj.var_names), kind="string-array")
+        names, offsets = _feature_names(obj.var_names)
+        _lend(data, "var", "", names, offsets=offsets, kind="string-array")
     elif slot in ("obs", "var"):
         _set_column(data, slot, key, getattr(obj, slot)[key])
     else:
@@ -306,12 +308,53 @@ def _h5ad(name):
     return found
 
 
-def _text_bytes(values):
-    """A text column as the container takes it: each value followed by one NUL byte, back to back (one join over
-    `map(str, ...)`, no Python frame per value; audit lane w630a: was a generator expression, one Python-level step per
-    value), a view of its bytes."""
-    joined = ("\0".join(map(str, values)) + "\0").encode("utf-8") if len(values) else b""
-    return _np.frombuffer(joined, dtype=_np.uint8)
+def _arrow_chunk(values):
+    """The one null-free pyarrow string / large_string chunk behind an Arrow-backed pandas Index or column (pandas'
+    StringDtype("pyarrow") / ArrowDtype(string), pandas 3's default str), or None. Read through pandas' own
+    `__arrow_array__` (no copy for one chunk); pyarrow is never imported here."""
+    array = getattr(values, "array", None)
+    to_arrow = getattr(array, "__arrow_array__", None)
+    if to_arrow is None or "pyarrow" not in _sys.modules:
+        return None
+    found = to_arrow()
+    if getattr(found, "num_chunks", 1) != 1:
+        return None
+    chunk = found.chunk(0) if hasattr(found, "num_chunks") else found
+    if chunk.null_count or str(chunk.type) not in ("string", "large_string"):
+        return None
+    return chunk
+
+
+def _text_parts(values):
+    """A text column as the container takes it (lane w663, task L2: Arrow's layout, the container's `offsets` part,
+    core/schema/single_cell_data.json): (its UTF-8 bytes, their count + 1 offsets), two arrays. An Arrow-backed pandas
+    Index or column LENDS ITS OWN BUFFERS (no copy, no str made: the int32 / int64 offsets of its slice and its bytes).
+    Any other is ONE join of `map(str, ...)` with a NUL between values, one encode, and the offsets from the NULs'
+    places (NumPy: one compare, one gather of the other bytes, one subtract), no Python frame per value; a value
+    holding a NUL itself (more NULs than separators) takes the per-value encode instead (`map(str.encode, ...)`, C-level).
+    Was `_text_bytes`, each value NUL-ended (the same join; the core then found every value by its NUL)."""
+    chunk = _arrow_chunk(values)
+    if chunk is not None:
+        buffers = chunk.buffers()
+        wide = str(chunk.type) == "large_string"
+        offsets = _np.frombuffer(buffers[1], dtype=_np.int64 if wide else _np.int32)[
+            chunk.offset:chunk.offset + len(chunk) + 1]
+        data = _np.frombuffer(buffers[2], dtype=_np.uint8) if buffers[2] is not None else _np.zeros(1, _np.uint8)
+        return data, offsets
+    count = len(values)
+    if count == 0:
+        return _np.zeros(0, dtype=_np.uint8), _np.zeros(1, dtype=_np.int64)
+    joined = _np.frombuffer("\0".join(map(str, values)).encode("utf-8"), dtype=_np.uint8)
+    nuls = _np.flatnonzero(joined == 0)
+    offsets = _np.empty(count + 1, dtype=_np.int64)
+    offsets[0] = 0
+    if len(nuls) == count - 1:
+        offsets[1:count] = nuls - _np.arange(count - 1)
+        offsets[count] = len(joined) - (count - 1)
+        return joined[joined != 0], offsets
+    encoded = list(map(str.encode, map(str, values)))
+    _np.cumsum(_np.fromiter(map(len, encoded), dtype=_np.int64, count=count), out=offsets[1:])
+    return _np.frombuffer(b"".join(encoded), dtype=_np.uint8), offsets
 
 
 def _lend(data, slot, key, values, **parts):
@@ -348,7 +391,8 @@ def _set_column(data, slot, key, column):
         cats = column.cat.categories
         codes = _np.asarray(column.cat.codes)
         if _is_text(cats.dtype):
-            _lend(data, slot, key, codes, categories=_text_bytes(cats), ordered=bool(column.cat.ordered))
+            names, offsets = _text_parts(cats)
+            _lend(data, slot, key, codes, categories=names, category_offsets=offsets, ordered=bool(column.cat.ordered))
         else:
             _lend(data, slot, key, codes, categories=_np.asarray(cats), ordered=bool(column.cat.ordered))
     elif isinstance(dtype, (_pandas.Int8Dtype, _pandas.Int16Dtype, _pandas.Int32Dtype, _pandas.Int64Dtype,
@@ -357,7 +401,8 @@ def _set_column(data, slot, key, column):
         _lend(data, slot, key, array._data, mask=array._mask,
               kind="nullable-boolean" if isinstance(dtype, _pandas.BooleanDtype) else "nullable-integer")
     elif _is_text(dtype):
-        _lend(data, slot, key, _text_bytes(column), kind="string-array")
+        names, offsets = _text_parts(column)
+        _lend(data, slot, key, names, offsets=offsets, kind="string-array")
     else:
         _lend(data, slot, key, _np.asarray(column))
 
@@ -379,9 +424,13 @@ def _set_uns(data, path, value):
         for k, member in value.items():  # over a dict's members (metadata)
             _set_uns(data, path + "/" + str(k), member)
     elif isinstance(value, str):
-        _lend(data, "uns", path, _text_bytes([value]), kind="string")
+        names, offsets = _text_parts([value])
+        _lend(data, "uns", path, names, offsets=offsets, kind="string")
     elif isinstance(value, _pandas.DataFrame):
-        _lend(data, "uns", path, _text_bytes(value.index), categories=_text_bytes(value.columns), kind="dataframe")
+        names, offsets = _text_parts(value.index)
+        order, order_offsets = _text_parts(value.columns)
+        _lend(data, "uns", path, names, offsets=offsets, categories=order, category_offsets=order_offsets,
+              kind="dataframe")
         for name in value.columns:  # over the frame's columns
             _set_column(data, "uns", path + "/" + str(name), value[name])
     elif _sparse.issparse(value):
@@ -389,7 +438,8 @@ def _set_uns(data, path, value):
     else:
         array = _np.asarray(value)
         if array.dtype.kind in "OSU":
-            _lend(data, "uns", path, _text_bytes(array.ravel()), kind="string-array")
+            names, offsets = _text_parts(array.ravel())
+            _lend(data, "uns", path, names, offsets=offsets, kind="string-array")
         else:
             _lend(data, "uns", path, array)
 
