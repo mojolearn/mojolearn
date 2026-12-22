@@ -357,14 +357,22 @@ comptime TREND_CHUNK = 1024
 
 
 @always_inline
-def trend_run(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, lo: Int, hi: Int, linear: Bool, centre: Float32,
-              mut total: Float32, mut tilt: Float32):
+def trend_run[PAD: Bool = False](x: SigPtr, line: Int, n: Int, inner: Int, base: Int, lo: Int, hi: Int, linear: Bool,
+                                 centre: Float32, mut total: Float32, mut tilt: Float32):
     """The run of samples lo .. hi - 1 of the piece whose first sample is `base` of line `line`, ascending from +0:
-    total = sum v_i, tilt = sum (i - centre) v_i (linear only, else +0)."""
+    total = sum v_i, tilt = sum (i - centre) v_i (linear only, else +0). PAD (lane w678, csd of x and y of different
+    lengths only): a sample at or past the line's n is a zero of SciPy's zero padding (scipy/signal/_spectral_py.py
+    csd :916-923), read as +0 and summed in the same order; compile-time, so every other caller's instantiation reads
+    the samples as before."""
     total = Float32(0)
     tilt = Float32(0)
     for i in range(lo, hi):  # the run's samples, ascending (one fixed order)
-        var v = sig_x(x, line, base + i, n, inner)
+        var v = Float32(0)
+        comptime if PAD:
+            if base + i < n:
+                v = sig_x(x, line, base + i, n, inner)
+        else:
+            v = sig_x(x, line, base + i, n, inner)
         total = ftz(total + v)
         if linear:
             tilt = ftz(tilt + sig_mul(ftz(Float32(i) - centre), v))
@@ -390,10 +398,10 @@ def trend_value(v: Float32, mean: Float32, slope: Float32, i: Int, centre: Float
 
 
 @always_inline
-def trend_whole(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, count: Int, linear: Bool, centre: Float32,
-                sxx: Float32, mut mean: Float32, mut slope: Float32):
+def trend_whole[PAD: Bool = False](x: SigPtr, line: Int, n: Int, inner: Int, base: Int, count: Int, linear: Bool,
+                                   centre: Float32, sxx: Float32, mut mean: Float32, mut slope: Float32):
     """A piece's mean and slope by one walker: its runs in order, met ascending (the order the parallel stages of
-    `detrend_run_point` / `detrend_meet_point` make)."""
+    `detrend_run_point` / `detrend_meet_point` make). PAD: `trend_run`'s (zeros past n)."""
     var total = Float32(0)
     var tilt = Float32(0)
     var lo = 0
@@ -401,7 +409,7 @@ def trend_whole(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, count: Int,
         var hi = min(count, lo + TREND_CHUNK)
         var rt = Float32(0)
         var rl = Float32(0)
-        trend_run(x, line, n, inner, base, lo, hi, linear, centre, rt, rl)
+        trend_run[PAD](x, line, n, inner, base, lo, hi, linear, centre, rt, rl)
         total = ftz(total + rt)
         tilt = ftz(tilt + rl)
         lo = hi
@@ -409,13 +417,14 @@ def trend_whole(x: SigPtr, line: Int, n: Int, inner: Int, base: Int, count: Int,
 
 
 @always_inline
-def welch_stat_point(x: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, n: Int, inner: Int, nperseg: Int,
-                     step: Int, detrend: Int, centre: Float32, sxx: Float32):
+def welch_stat_point[PAD: Bool = False](x: SigPtr, stats: SigPtr, line: Int, s: Int, u: Int, n: Int, inner: Int,
+                                        nperseg: Int, step: Int, detrend: Int, centre: Float32, sxx: Float32):
     """The trend of segment s of line `line` (unit u = line nseg + s): stats[2 u] = mean, stats[2 u + 1] = slope
-    (0 unless linear). `trend_whole` over the segment: the public detrend's words for the same samples."""
+    (0 unless linear). `trend_whole` over the segment: the public detrend's words for the same samples. PAD (lane
+    w678): the segment may run past the line's n (csd's shorter input, zero-padded)."""
     var mean = Float32(0)
     var slope = Float32(0)
-    trend_whole(x, line, n, inner, s * step, nperseg, detrend == SIG_DETREND_LINEAR, centre, sxx, mean, slope)
+    trend_whole[PAD](x, line, n, inner, s * step, nperseg, detrend == SIG_DETREND_LINEAR, centre, sxx, mean, slope)
     stats.unsafe_store(2 * u, mean)
     stats.unsafe_store(2 * u + 1, slope)
 
@@ -563,15 +572,17 @@ def stft_out_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, s: Int, nseg: Int
 
 
 @always_inline
-def csd_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, units: Int, keep: Int, inner: Int, nfft: Int,
-              onesided: Bool, scale: Float32):
-    """Frequency k of line `line` of csd: conj(X_k) Y_k summed over the segments ascending (X rows first, Y rows
-    `units` later in `spec`), / nseg, times the scale (doubled as welch's). conj(X) X is exactly welch's word."""
+def csd_point(spec: SigPtr, y: SigPtr, line: Int, xline: Int, yline: Int, k: Int, nseg: Int, units: Int, keep: Int,
+              inner: Int, nfft: Int, onesided: Bool, scale: Float32):
+    """Frequency k of output line `line` of csd: conj(X_k) Y_k summed over the segments ascending (X rows first, Y
+    rows `units` later in `spec`), / nseg, times the scale (doubled as welch's). conj(X) X is exactly welch's word.
+    `xline` / `yline` (lane w678): the lines of x and y the output line reads: `line` itself for x and y of one
+    shape; `csd_src_line` of the broadcast for x and y of different shapes (the caller's compile-time choice)."""
     var acc_re = Float32(0)
     var acc_im = Float32(0)
     for s in range(nseg):  # the average over the segments, ascending
-        var ax = 2 * ((line * nseg + s) * keep + k)
-        var ay = 2 * ((units + line * nseg + s) * keep + k)
+        var ax = 2 * ((xline * nseg + s) * keep + k)
+        var ay = 2 * ((units + yline * nseg + s) * keep + k)
         var xr = ftz(spec.unsafe_load(ax))
         var xi = ftz(-spec.unsafe_load(ax + 1))
         var yr = ftz(spec.unsafe_load(ay))
@@ -584,6 +595,174 @@ def csd_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, units: Int,
     var at = 2 * sig_at(line, k, keep, inner)
     y.unsafe_store(at, sig_mul(ftz(identical_div(acc_re, Float32(nseg))), f))
     y.unsafe_store(at + 1, sig_mul(ftz(identical_div(acc_im, Float32(nseg))), f))
+
+
+# ---------------------------------------------------------------- csd of x and y of different shapes (lane w678)
+# SciPy's csd (scipy/signal/_spectral_py.py :872-923, SciPy 1.18.1): the axes other than `axis` broadcast
+# (np.broadcast_shapes), and the shorter signal is zero-padded along the axis to the longer's length. Nothing is
+# copied: x's and y's segment rows are made from their own lines (their own n and inner; past its n a line reads zeros,
+# `virt_value` and `trend_run[PAD]`), and each output line reads the rows of the x line and the y line the broadcast
+# maps it to. THE GEOMETRY TABLE (Int64 words, made once per call by the entry: signal/fn_entry.mojo `_csd`):
+#   0 nx, 1 x's inner, 2 x's lines, 3 ny, 4 y's inner, 5 y's lines, 6 nd (the output's line axes: its rank - 1),
+#   7 .. 7 + nd - 1 the output's extents of those axes (C order), then nd strides of x's line index per axis (0 on an
+#   axis x is broadcast along), then nd of y's.
+
+
+@always_inline
+def csd_src_line(geo: MutPointer[Int64, MutAnyOrigin], line: Int, which: Int) -> Int:
+    """The line of x (which 0) or y (which 1) that output line `line` reads: its index over the output's line axes,
+    last axis fastest, times the input's strides (GEOMETRY TABLE above)."""
+    var nd = Int(geo.unsafe_load(6))
+    var rem = line
+    var src = 0
+    for j in range(nd):  # the output's line axes, last first (at most 7: structure, not data)
+        var d = nd - 1 - j
+        var e = Int(geo.unsafe_load(7 + d))
+        var i = rem % e
+        rem = rem // e
+        src += i * Int(geo.unsafe_load(7 + nd * (1 + which) + d))
+    return src
+
+
+# ---------------------------------------------------------------- average='median' (welch, csd; lane w678)
+# SciPy's median average (scipy/signal/_spectral_py.py csd :951-959, `_median_bias` :2464-2489, SciPy 1.18.1): for
+# each frequency bin the median over the segments (NumPy's median: the middle value, or the mean of the two middle
+# values for an even count; NaN when a value is NaN), of the real and the imaginary parts separately for csd,
+# divided by the bias 1 + sum_{i=1}^{(nseg-1)//2} (1 / (2 i + 1) - 1 / (2 i)) (made once per call on the host, rounded
+# once to float32: signal/fn_entry.mojo `_median_bias`). A bin is one unit: its nseg values written into words of
+# its own, heap-selected there in one fixed order (a function of the values only), so every column picks the same
+# words. Then (median / bias) times the scale, doubled as welch's one-sided words: the mean path's order with the
+# bias for nseg.
+# ONE COPY (audit w678a): the values are written IN PLACE over the segment spectra the call already holds (`spec`,
+# which nothing reads after the bins): a bin's segment s word is the (re) word of its own X_k, stride 2 keep across
+# the segments, and no other bin reads it (welch; csd of x and y of one shape, whose output line reads its own x line:
+# the real parts over X_k's re words, the imaginary ones over its im words). Only csd of broadcast shapes takes a
+# workspace (2 nseg words a bin of the OUTPUT, made for it only): there an x or y line feeds several output lines, so
+# its spectrum is still read by other bins, and the output can hold more bins than x and y together.
+
+
+@always_inline
+def _heap_sift(buf: SigPtr, base: Int, stride: Int, root0: Int, end: Int):
+    """Sift heap item root0 down the max-heap of items 0 .. end - 1, item i at buf[base + i stride]."""
+    var root = root0
+    while 2 * root + 1 < end:  # one level of the heap a step (log2 of the count)
+        var child = 2 * root + 1
+        if child + 1 < end and buf.unsafe_load(base + child * stride) < buf.unsafe_load(base + (child + 1) * stride):
+            child += 1
+        var r = buf.unsafe_load(base + root * stride)
+        var c = buf.unsafe_load(base + child * stride)
+        if not (r < c):
+            return
+        buf.unsafe_store(base + root * stride, c)
+        buf.unsafe_store(base + child * stride, r)
+        root = child
+
+
+@always_inline
+def median_sorted(buf: SigPtr, base: Int, stride: Int, count: Int) -> Float32:
+    """NumPy's median of the count items buf[base + i stride] (count >= 1, no NaN): a selection by a partial heap sort
+    in place (no recursion, no frame): a max-heap, then the largest items popped to the tail only down to the middle,
+    so item count // 2 is the one of sorted rank count // 2 and, for an even count, the heap's top the one of rank
+    count // 2 - 1; then the middle item or the mean of the two middle ones ((a + b) / 2: the halving is exact).
+    O(count log count) compares, no allocation; one fixed order of compares and swaps, a function of the values
+    only."""
+    var mid = count // 2
+    var start = count // 2 - 1
+    while start >= 0:  # the heap's inner nodes, last first
+        _heap_sift(buf, base, stride, start, count)
+        start -= 1
+    var end = count - 1
+    while end >= mid and end > 0:  # the largest left moves to the tail, down to the middle rank
+        var top = buf.unsafe_load(base)
+        buf.unsafe_store(base, buf.unsafe_load(base + end * stride))
+        buf.unsafe_store(base + end * stride, top)
+        _heap_sift(buf, base, stride, 0, end)
+        end -= 1
+    if count % 2 == 1:
+        return buf.unsafe_load(base + mid * stride)
+    return sig_mul(ftz(buf.unsafe_load(base) + buf.unsafe_load(base + mid * stride)), Float32(0.5))
+
+
+@always_inline
+def _median_or_nan(buf: SigPtr, base: Int, stride: Int, count: Int, has_nan: Bool, nan_value: Float32) -> Float32:
+    """`median_sorted`, or the NaN met while the items were written (NumPy's median of values holding a NaN)."""
+    if has_nan:
+        return nan_value
+    return median_sorted(buf, base, stride, count)
+
+
+@always_inline
+def welch_median_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, keep: Int, inner: Int, nfft: Int,
+                       onesided: Bool, scale: Float32, bias: Float32):
+    """Frequency k of line `line` of welch(average='median'): the median over the segments of |X_k|^2 (each word
+    `welch_power_point`'s), / bias, times the scale (doubled as welch's). Each power is written over its own X_k's re
+    word in `spec` (ONE COPY above): the bin's items at 2 ((line nseg) keep + k), stride 2 keep."""
+    var base = 2 * (line * nseg * keep + k)
+    var stride = 2 * keep
+    var has_nan = False
+    var nan_value = Float32(0)
+    for s in range(nseg):  # the bin's powers over its own words, segments ascending
+        var at = base + s * stride
+        var re = ftz(spec.unsafe_load(at))
+        var im = ftz(spec.unsafe_load(at + 1))
+        var v = ftz(sig_mul(re, re) + sig_mul(im, im))
+        if v != v:
+            has_nan = True
+            nan_value = v
+        spec.unsafe_store(at, v)
+    var med = _median_or_nan(spec, base, stride, nseg, has_nan, nan_value)
+    var f = scale
+    if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
+        f = ftz(scale + scale)
+    y.unsafe_store(sig_at(line, k, keep, inner), sig_mul(ftz(identical_div(med, bias)), f))
+
+
+@always_inline
+def csd_median_point[BC: Bool](spec: SigPtr, y: SigPtr, work: SigPtr, line: Int, xline: Int, yline: Int, k: Int,
+                               nseg: Int, units: Int, keep: Int, inner: Int, nfft: Int, onesided: Bool, scale: Float32,
+                               bias: Float32):
+    """Frequency k of output line `line` of csd(average='median'): the medians over the segments of the real and the
+    imaginary parts of conj(X_k) Y_k (each product `csd_point`'s), each / bias, times the scale (doubled as welch's).
+    BC False (x and y of one shape; `work` is `spec`): each product is written over its own X_k (re, im) in place
+    (ONE COPY above), the real parts at 2 ((xline nseg) keep + k), stride 2 keep, the imaginary ones one word on.
+    BC True (broadcast shapes): `work` is the workspace, the bin's 2 nseg words at 2 (line keep + k) nseg, the real
+    parts then the imaginary ones. Compile-time: each caller's instantiation does only its own addressing."""
+    var base = 2 * (xline * nseg * keep + k)
+    var stride = 2 * keep
+    var base_im = base + 1
+    comptime if BC:
+        base = 2 * (line * keep + k) * nseg
+        stride = 1
+        base_im = base + nseg
+    var nan_re = False
+    var nan_im = False
+    var nre = Float32(0)
+    var nim = Float32(0)
+    for s in range(nseg):  # the bin's products into its own words, segments ascending
+        var ax = 2 * ((xline * nseg + s) * keep + k)
+        var ay = 2 * ((units + yline * nseg + s) * keep + k)
+        var xr = ftz(spec.unsafe_load(ax))
+        var xi = ftz(-spec.unsafe_load(ax + 1))
+        var yr = ftz(spec.unsafe_load(ay))
+        var yi = ftz(spec.unsafe_load(ay + 1))
+        var pr = ftz(sig_mul(xr, yr) - sig_mul(xi, yi))
+        var pm = ftz(sig_mul(xr, yi) + sig_mul(xi, yr))
+        if pr != pr:
+            nan_re = True
+            nre = pr
+        if pm != pm:
+            nan_im = True
+            nim = pm
+        work.unsafe_store(base + s * stride, pr)  # (BC False: over X_k's re word, read above)
+        work.unsafe_store(base_im + s * stride, pm)
+    var med_re = _median_or_nan(work, base, stride, nseg, nan_re, nre)
+    var med_im = _median_or_nan(work, base_im, stride, nseg, nan_im, nim)
+    var f = scale
+    if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
+        f = ftz(scale + scale)
+    var at = 2 * sig_at(line, k, keep, inner)
+    y.unsafe_store(at, sig_mul(ftz(identical_div(med_re, bias)), f))
+    y.unsafe_store(at + 1, sig_mul(ftz(identical_div(med_im, bias)), f))
 
 
 @always_inline

@@ -584,7 +584,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
   `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
   float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
-  float paths keep theirs.
+  float paths keep theirs. `welch` and `csd` take `average='median'` (for each frequency the median over the
+  segments, of the real and imaginary parts separately for `csd`, divided by SciPy's median bias), and `csd` takes x
+  and y of different shapes as SciPy does: the axes other than `axis` broadcast and the shorter signal is
+  zero-padded along `axis`. `get_window` and every function given a window name refuse a bad name, parameters a
+  window does not take, a missing parameter and a length that is not a positive integer in SciPy 1.18's words.
+  `get_window` takes a bool `Nx` as the integer it is (`True`: one point) and refuses an `fftbins` that is not a
+  bool, as SciPy 1.18 does.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the

@@ -56,6 +56,25 @@ print(signal.detrend(np.array([0.0, 1.0, 0.0, 1.0])))       # [-0.2  0.6 -0.6  0
 `zpk2tf`, `zpk2sos` and `sos2tf` convert between zeros and poles, transfer functions and second-order sections,
 in float64, with the pairing `butter(..., output="sos")` uses.
 
+## Spectra
+
+`welch` and `csd` average the segments' periodograms with `average='mean'` or, as SciPy, `average='median'`: for
+each frequency the median over the segments (of the real and imaginary parts separately for `csd`), divided by
+SciPy's median bias, which resists a few loud segments. `csd` takes `x` and `y` of different shapes as SciPy does:
+the axes other than `axis` broadcast, and the shorter signal is zero-padded along `axis`.
+
+```python
+import numpy as np
+from mojolearn import signal
+
+x = np.array([0.0, 1.0, 3.0, 1.0, 2.0, 2.0])
+f, p = signal.welch(x, window="boxcar", nperseg=2, noverlap=0, detrend=False, scaling="spectrum",
+                    average="median")
+print(p)                                                     # [4.8 0.3]
+f, pxy = signal.csd(np.ones((3, 8)), np.ones(8), nperseg=4)  # y meets each of x's three rows
+print(pxy.shape)                                             # (3, 3)
+```
+
 ## Integrate sampled data
 
 The `mojolearn.integrate` module has SciPy's `trapezoid`, `cumulative_trapezoid` and `simpson` for samples along
