@@ -1032,10 +1032,8 @@ def single_cell_plan_build(mut doc: JsonDoc, function: String, arguments: String
     _source(doc, table, cx, row, args, box, inputs, extra)
     var outputs = _outputs(doc, roles, cx, row, args)
     var plan = json_add_object(doc)
-    var named = json_add_string(doc, function)
-    json_put(doc, plan, "function", named)
-    var word = json_add_string(doc, container)
-    json_put(doc, plan, "container", word)
+    # (lane w657a: the "function" and "container" members, the request's own two words echoed back, are gone: no
+    # front-end, the run or a check read them; the verify lanes' digests judge the decisions below)
     var api = json_member(doc, row, "api")
     json_put(doc, plan, "api", api)
     var method = json_member(doc, row, "method")
