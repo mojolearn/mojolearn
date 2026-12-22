@@ -164,13 +164,15 @@ from training.module_live_params import (
 from sequence.module_params_words import (
     LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN, LIVE_PHASE_STATE_GET,
     LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_OPT, LIVE_FORM_LAMB, LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST,
-    LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_T,
-    LS_LAMB_FLAGS, LF_MAX_NORM, LF_INV_SCALE, LF_FORM, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
+    LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LF_MAX_NORM,
+    LF_INV_SCALE, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
+from sequence.ops import FP  # lane w703: `lamb_bias`'s pointer type (named below and never imported)
 from sequence.recurrent import OptConfig, OptState, opt_scalars  # the host scalars of op_opt's step (opt_step's)
 from sequence.lamb_core import lamb_bias  # LAMB's bias corrections (lamb_resident_step's)
 from training.optimizer_native_api import OptimizerAccumulateCall, OPT_NATIVE_ACCUMULATE
 from autograd.amp_scaler import amp_scaler_inv_scale, amp_scaler_device_begin, amp_scaler_device_found
+from autograd.amp_ops import amp_radam_scalars  # lane w703: RAdam's step scalars, the fit's one body
 from core.device_route import VENDOR_METAL  # lane w605a: a plain import (was `as _VENDOR_METAL`)
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE), restated as
 #: autograd/session_op_admit.mojo restates it (that module is not in this unit's closure)
@@ -4074,21 +4076,24 @@ def _live_device_form(query: Int) -> Bool:
 
 
 def _live_shapes(slot: _SlotPtr, mut rows: List[Int], mut cols: List[Int]):
-    """Each tensor's rows and columns (Adafactor's factors; LAMB reads only the offsets): the sequence registry's
-    shapes, read at bind over the model's native layout (rank 1: the vector's length and 0)."""
+    """Each tensor's rows and columns (Adafactor's factors; LAMB reads only the offsets): the sequence registries'
+    shapes (one a parameter group, lane w703), read at bind over the model's native layout (rank 1: the vector's
+    length and 0)."""
     rows.clear()
     cols.clear()
-    var s = 0
-    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (their shape words)
-        var rank = slot[].ranks[i]
-        rows.append(slot[].shapes[s] if rank >= 1 else 1)
-        cols.append(slot[].shapes[s + 1] if rank == 2 else 0)
-        s += rank
+    for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (one without groups)
+        var gs = _seq_group(slot, gi)
+        var s = 0
+        for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (their shape words)
+            var rank = gs[].ranks[i]
+            rows.append(gs[].shapes[s] if rank >= 1 else 1)
+            cols.append(gs[].shapes[s + 1] if rank == 2 else 0)
+            s += rank
 
 
 def _live_head(slot: _SlotPtr, phase: Int, grad: Int):
-    """The request's head, its model words and the packing runs (and, for LAMB and Adafactor, their tensors after
-    the caller's ranges: `_live_tensors`)."""
+    """The request's head, its model words and the packing runs (the caller's ranges follow, then LAMB's and
+    Adafactor's tensors: `_live_tensors`)."""
     ref live = slot[].live
     module_live_request(live, phase, Int(slot), _live_form_of(slot[].kind), grad, _live_slots_of(slot[].kind))
     module_live_add_runs(live)
@@ -4116,23 +4121,34 @@ def _live_state_entries(slot: _SlotPtr) raises:
             module_live_add_state(live, 0, lo, g.n_total, Int(g.m.unsafe_ptr()))
             module_live_add_state(live, 1, lo, g.n_total, Int(g.v.unsafe_ptr()))
         return
-    if kind == OPTIM_ADAFACTOR:
-        var row_at = 0
-        var col_at = 0
+    # lane w703: a sequence optimizer's every group's buffers (its group slots', this slot's own without groups), each at
+    # its group's packed words; Adafactor's factors back to back over every group's tensors
+    var row_at = 0
+    var col_at = 0
+    for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (one without groups)
+        var gs = _seq_group(slot, gi)
+        if kind != OPTIM_ADAFACTOR:
+            var lo = live.packed_at[_live_group_first(slot, gi)]
+            for k in range(len(gs[].slots)):  # small-loop(two or three state buffers)
+                module_live_add_state(live, k, lo, gs[].n_total, Int(gs[].slots[k].unsafe_ptr()))
+            continue
         var s = 0
-        for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (a factor pair each)
-            var rank = slot[].ranks[i]
-            var rows = slot[].shapes[s] if rank >= 1 else 1
-            var cols = slot[].shapes[s + 1] if rank == 2 else 0
-            module_live_add_state(live, 0, row_at, rows, Int(slot[].slots[2 * i].unsafe_ptr()))
+        for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (a factor pair each)
+            var rank = gs[].ranks[i]
+            var rows = gs[].shapes[s] if rank >= 1 else 1
+            var cols = gs[].shapes[s + 1] if rank == 2 else 0
+            module_live_add_state(live, 0, row_at, rows, Int(gs[].slots[2 * i].unsafe_ptr()))
             if cols > 0:
-                module_live_add_state(live, 1, col_at, cols, Int(slot[].slots[2 * i + 1].unsafe_ptr()))
+                module_live_add_state(live, 1, col_at, cols, Int(gs[].slots[2 * i + 1].unsafe_ptr()))
             row_at += rows
             col_at += cols
             s += rank
-        return
-    for k in range(len(slot[].slots)):  # small-loop(two or three state buffers)
-        module_live_add_state(live, k, 0, live.n_total, Int(slot[].slots[k].unsafe_ptr()))
+
+
+@always_inline
+def _live_group_first(slot: _SlotPtr, gi: Int) -> Int:
+    """Sequence group gi's first tensor in the registry's (the model's) order (0 without groups)."""
+    return slot[].seq_bounds[gi] if len(slot[].seq_bounds) > 0 else 0
 
 
 def _live_state(slot: _SlotPtr, put: Bool) raises:
@@ -4140,6 +4156,11 @@ def _live_state(slot: _SlotPtr, put: Bool) raises:
     the host words). Once at the first step, at a load, at a state read after steps: never per step."""
     var name = optim_kind_name(slot[].kind)
     _live_head(slot, LIVE_PHASE_STATE_PUT if put else LIVE_PHASE_STATE_GET, LIVE_GRAD_KEPT)
+    if put and slot[].kind == OPTIM_LAMB:
+        # lane w703: LAMB's block keeps one table a parameter group: the groups' tensors, no scalars (nothing steps)
+        for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups
+            module_live_add_range(slot[].live, _live_group_first(slot, gi), len(_seq_group(slot, gi)[].ranks),
+                                  OPTIM_LAMB, 0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     _live_tensors(slot)
     _live_state_entries(slot)
     module_live_send(slot[].live, name)
@@ -4258,11 +4279,10 @@ def _live_device_address(arr: _Arrays, i: Int, n: Int, where: String) raises -> 
 
 
 def _live_torch_ranges(slot: _SlotPtr) raises:
-    """The torch trio's update ranges: each parameter group's packed words [lo, lo + n_total) with its op_opt kind
-    (SGD 0, Adam 1, AdamW 2: sequence/ops.mojo's codes are the member's), flags (nesterov), step word, rate (the
-    schedule's value at t + 1, torch's lr_at, or the group's lr) and the host scalars of step t + 1 from the group's
-    carried products (sequence/recurrent.mojo opt_scalars, one product a step; recomputed from step 1 once when a load
-    set t). The group's new count and products are committed by `_live_torch_commit` when the step ran.
+    """The torch trio's update ranges: each parameter group's packed words with its op_opt kind (SGD 0, Adam 1, AdamW
+    2: sequence/ops.mojo's codes are the member's; the group's own, AdamW's for Adam(decoupled_weight_decay=True)), flags
+    (nesterov), step word, maximize, rate (the group's lr, which a schedule object writes: `_group_lr_set`) and the
+    host scalars of step t + 1. The group's new count is committed by `_live_torch_commit` when the step ran.
 
     Lane w605a: the bias corrections are the STANDALONE optimizer's (training/checks/optimizer_contract.mojo
     step_scalars: beta^t by squaring, `pow_int_f32`, DEVIATION 1171), so a bound SGD / Adam / AdamW steps exactly as
@@ -4276,19 +4296,12 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
     for gi in range(G):  # driver-loop: over parameter groups (a range each)
         ref g = slot[].groups[gi]
         ref h = g.hyper
-        var lr = h.lr
-        if slot[].has_sched:
-            var r = lr_spec_value(slot[].sched, g.t + 1)
-            if r.status != 0:
-                raise Error("ValueError: mojolearn optimizer: the learning-rate schedule refused step "
-                    + String(g.t + 1) + " (status " + String(r.status) + ")")
-            lr = Float64(r.value)
         var sgd = h.kind == OPTIM_SGD
         var cfg = OptConfig(h.kind, 1 if h.nesterov != 0 else 0, Float32(h.momentum if sgd else h.beta1),
                             Float32(0.0 if sgd else h.beta2), Float32(h.eps), Float32(h.weight_decay),
                             Float32(h.dampening if sgd else 0.0))
         var t = g.t + 1
-        var lr32 = Float32(lr)
+        var lr32 = Float32(h.lr)
         # op_opt's f5 / f6: the contract's step_size = lr / (1 - beta1^t) and sqrt(1 - beta2^t), line for line
         # (SGD reads neither; f7 its dampening)
         var f5 = Float32(0.0)
@@ -4296,10 +4309,10 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
         if not sgd:
             f5 = ftz(identical_div(lr32, ftz(Float32(1.0) - pow_int_f32(cfg.f1, t))))
             f6 = ftz(identical_sqrt(ftz(Float32(1.0) - pow_int_f32(cfg.f2, t))))
-        var lo = live.packed_at[g.first]
         if not sgd or cfg.f1 == Float32(0.0):
-            module_live_add_range(live, lo, lo + g.n_total, h.kind, cfg.flags, t, Float64(lr32), Float64(cfg.f1),
-                                  Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), f5, f6, cfg.f7)
+            module_live_add_range(live, g.first, g.count, h.kind, cfg.flags, t, h.maximize, Float64(lr32),
+                                  Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), Float64(f5),
+                                  Float64(f6), Float64(cfg.f7))
         else:
             # SGD's step word decides each run's momentum start (op_opt: buf = g at step word 1, continued at 2 and
             # after): a run of the group's adjacent tensors that agree on `init`
@@ -4307,13 +4320,11 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
             for j in range(1, g.count + 1):  # driver-loop: over the group's tensors (runs of one momentum start)
                 if j < g.count and (g.init[j] != 0) == (g.init[j0] != 0):
                     continue
-                var a = live.packed_at[g.first + j0]
-                var b = live.packed_at[g.first + j - 1] + live.sizes[g.first + j - 1]
-                module_live_add_range(live, a, b, h.kind, cfg.flags, max(t, 2) if g.init[j0] != 0 else 1,
-                                      Float64(lr32), Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps),
-                                      Float64(cfg.wd), f5, f6, cfg.f7)
+                module_live_add_range(live, g.first + j0, j - j0, h.kind, cfg.flags,
+                                      max(t, 2) if g.init[j0] != 0 else 1, h.maximize, Float64(lr32),
+                                      Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd),
+                                      Float64(f5), Float64(f6), Float64(cfg.f7))
                 j0 = j
-        slot[].lr_used = Float64(lr32)
 
 
 def _live_torch_commit(slot: _SlotPtr, stepped: Bool):
@@ -4328,98 +4339,102 @@ def _live_torch_commit(slot: _SlotPtr, stepped: Bool):
         if g.hyper.kind == OPTIM_SGD and g.hyper.momentum != 0.0:
             for j in range(len(g.init)):  # driver-loop: over the group's tensors (their momentum buffers now exist)
                 g.init[j] = Int32(1)
-    if stepped and slot[].has_sched and not slot[].grouped:
-        slot[].lr = slot[].lr_used
-        slot[].groups[0].hyper.lr = slot[].lr
+        slot[].lr_used = Float64(Float32(g.hyper.lr))  # the last group's, as `_step_torch` leaves it
 
 
-def _live_seq_lr(slot: _SlotPtr) raises -> Float64:
-    """A sequence optimizer's rate of step t + 1 (its schedule's value, read once, as `_seq_step`)."""
-    if slot[].has_sched:
-        if len(slot[].lr_word) != 1:
-            slot[].lr_word = List[Float32](length=1, fill=Float32(0))
-        var evaluation = optimizer_schedule_evaluation(slot[].sched_door, slot[].sched, Int(slot[].words[0]) + 1,
-                                                       False)
-        evaluation.fill(_F32P(unsafe_from_address=Int(slot[].lr_word.unsafe_ptr())))
-        slot[].lr = Float64(slot[].lr_word[0])
-    return slot[].lr
-
-
-def _live_seq_words(slot: _SlotPtr) raises -> Int:
-    """A sequence optimizer's step words (sequence/opt_public.mojo begin_step, LAMB's and the element-wise forms'
-    scalars) and form scalars into the request; the step's t. Nothing of the optimizer changes before the commit."""
+def _live_seq_ranges(slot: _SlotPtr):
+    """A sequence optimizer's update ranges (lane w703): one a parameter group, each with its group slot's own words
+    (`_live_seq_range`; one range, this slot's own words, without groups). Per step: the groups' addresses kept at the
+    bind (no lookup), a few scalars a group, no allocation after the first step."""
     ref live = slot[].live
-    var kind = slot[].kind
-    var t = Int(slot[].words[0]) + 1
-    var t0 = Int(slot[].words[1])
+    var G = _seq_group_count(slot)
+    if len(live.g_pw1) != G:  # (once, at the first step)
+        live.g_pw1 = List[Float32](length=G, fill=Float32(1.0))
+        live.g_pw2 = List[Float32](length=G, fill=Float32(1.0))
+        live.g_mu = List[Float32](length=G, fill=Float32(1.0))
+    for gi in range(G):  # driver-loop: over parameter groups (a range each)
+        _live_seq_range(slot, _seq_group(slot, gi), gi)
+
+
+def _live_seq_range(slot: _SlotPtr, gs: _SlotPtr, gi: Int):
+    """Sequence group gi's range: its tensors, kind, flags, one-based step, maximize and eight scalars
+    (sequence/module_params_words.mojo LF_RANGE), as the step of the same optimizer over arrays makes them
+    (sequence/opt_public.mojo begin_step; lamb_bias, opt_scalars, amp_radam_scalars). The products of the step wait in
+    `live.g_*` for the commit; only a rewound step count restarts the carried ones here."""
+    ref live = slot[].live
+    var kind = gs[].kind
+    var first = _live_group_first(slot, gi)
+    var count = len(gs[].ranks)
+    var t = Int(gs[].words[0]) + 1
+    var t0 = Int(gs[].words[1])
     if t0 >= t:
-        # a rewound t: the carried scalars restart at 1.0 from step 0 (begin_step), here and at the commit
-        for k in range(len(slot[].sc)):  # small-loop(two or three carried scalars)
-            slot[].sc[k] = Float32(1.0)
-        slot[].words[1] = Int64(0)
+        # a rewound t: the carried scalars restart at 1.0 from step 0 (begin_step)
+        for k in range(len(gs[].sc)):  # small-loop(two or three carried scalars)
+            gs[].sc[k] = Float32(1.0)
+        gs[].words[1] = Int64(0)
         t0 = 0
-    var lr = _live_seq_lr(slot)
-    if kind == OPTIM_ADAFACTOR or kind == OPTIM_LAMB:
-        # the form's scalars at LF_FORM: lr then the optimizer's five words (Adafactor: beta2_decay, eps0, eps1, d,
-        # weight_decay; LAMB: beta1, beta2, eps, weight_decay, max_grad_norm), LAMB's two bias corrections after
-        module_live_scalar(live, LF_FORM, lr)
-        for k in range(5):  # small-loop(the optimizer's five words)
-            module_live_scalar(live, LF_FORM + 1 + k, slot[].fp[k])
-        module_live_flag(live, LS_T, t)
-        if kind == OPTIM_ADAFACTOR:
-            module_live_flag(live, LS_NEGATE, 1 if Int(slot[].words[8]) != 0 else 0)
-            return t
-        var flags = Int(slot[].words[8])
-        var bias = lamb_bias(flags, t, t0, Float32(slot[].fp[0]), Float32(slot[].fp[1]),
-                             FP(unsafe_from_address=Int(slot[].sc.unsafe_ptr())), True)
-        module_live_scalar(live, LF_FORM + 6, Float64(bias[0]))
-        module_live_scalar(live, LF_FORM + 7, Float64(bias[1]))
-        module_live_flag(live, LS_LAMB_FLAGS, flags)
-        return t
-    var cfg = OptConfig(slot[].seq_kind, slot[].flags, Float32(slot[].fp[0]), Float32(slot[].fp[1]),
-                        Float32(slot[].fp[2]), Float32(slot[].fp[3]), Float32(slot[].fp[4]))
-    var st = OptState()
-    var k0 = 1
-    if t0 > 0:
-        st.pw1 = slot[].sc[0]
-        st.pw2 = slot[].sc[1]
-        st.mu_prod = slot[].sc[2]
-        k0 = t0 + 1
-    for k in range(k0, t):  # driver-loop: over steps the carried scalars missed (none in a run of steps)
-        _ = opt_scalars(cfg, st, k, Float32(lr))
-    var sc = opt_scalars(cfg, st, t, Float32(lr))
-    module_live_add_range(live, 0, live.n_total, slot[].seq_kind, slot[].flags, t, Float64(Float32(lr)),
-                          Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), sc[0], sc[1], sc[2])
-    # the products of step t, written into the optimizer's carried scalars at the commit (kept one-word lists)
-    if len(live.g_pw1) != 1:
-        live.g_pw1 = List[Float32](length=1, fill=Float32(1.0))
-        live.g_pw2 = List[Float32](length=1, fill=Float32(1.0))
-        live.g_mu = List[Float32](length=1, fill=Float32(1.0))
-    live.g_pw1[0] = st.pw1
-    live.g_pw2[0] = st.pw2
-    live.g_mu[0] = st.mu_prod
-    return t
-
-
-def _live_seq_commit(slot: _SlotPtr, t: Int):
-    """A sequence optimizer's words after the step (sequence/opt_public.mojo's step bodies' last statements)."""
-    var kind = slot[].kind
-    slot[].words[0] = Int64(t)
     if kind == OPTIM_ADAFACTOR:
+        # fp: beta2_decay, eps0, eps1, d, weight_decay; maximize is state word 8
+        module_live_add_range(live, first, count, kind, 0, t, Int(gs[].words[8]) != 0, gs[].lr, gs[].fp[0], gs[].fp[1],
+                              gs[].fp[2], gs[].fp[3], gs[].fp[4], 0.0, 0.0)
         return
     if kind == OPTIM_LAMB:
-        var flags = Int(slot[].words[8])
-        if (flags & 8) != 0:
-            var bias = lamb_bias(flags, t, Int(slot[].words[1]), Float32(slot[].fp[0]), Float32(slot[].fp[1]),
-                                 FP(unsafe_from_address=Int(slot[].sc.unsafe_ptr())), True)
-            slot[].sc[0] = bias[2]
-            slot[].sc[1] = bias[3]
-            slot[].words[1] = Int64(t)
+        # fp: beta1, beta2, eps, weight_decay, max_grad_norm; the flags are state word 8
+        var flags = Int(gs[].words[8])
+        var bias = lamb_bias(flags, t, t0, Float32(gs[].fp[0]), Float32(gs[].fp[1]),
+                             FP(unsafe_from_address=Int(gs[].sc.unsafe_ptr())), True)
+        module_live_add_range(live, first, count, kind, flags, t, False, gs[].lr, gs[].fp[0], gs[].fp[1], gs[].fp[2],
+                              gs[].fp[3], gs[].fp[4], Float64(bias[0]), Float64(bias[1]))
+        live.g_pw1[gi] = bias[2]
+        live.g_pw2[gi] = bias[3]
         return
-    slot[].sc[0] = slot[].live.g_pw1[0]
-    slot[].sc[1] = slot[].live.g_pw2[0]
-    slot[].sc[2] = slot[].live.g_mu[0]
-    slot[].words[1] = Int64(t)
+    var lr = Float32(gs[].lr)
+    var cfg = OptConfig(gs[].seq_kind, gs[].flags, Float32(gs[].fp[0]), Float32(gs[].fp[1]), Float32(gs[].fp[2]),
+                        Float32(gs[].fp[3]), Float32(gs[].fp[4]))
+    var f5 = Float32(0.0)
+    var f6 = Float32(0.0)
+    var f7 = cfg.f7
+    if kind == OPTIM_RADAM:
+        # the fit's scalars of step t (autograd/nn_optim.mojo nn_opt2_step): powers of t, nothing carried
+        var rectified = amp_radam_scalars(cfg.f1, cfg.f2, t, lr)
+        f5 = rectified[0]
+        f6 = rectified[1]
+    elif kind != OPTIM_ADADELTA:  # (Adadelta has no step scalar)
+        var st = OptState()
+        var k0 = 1
+        if t0 > 0:
+            st.pw1 = gs[].sc[0]
+            st.pw2 = gs[].sc[1]
+            st.mu_prod = gs[].sc[2]
+            k0 = t0 + 1
+        for k in range(k0, t):  # driver-loop: over steps the carried scalars missed (none in a run of steps)
+            _ = opt_scalars(cfg, st, k, lr)
+        var sc = opt_scalars(cfg, st, t, lr)
+        f5 = sc[0]
+        f6 = sc[1]
+        f7 = sc[2]
+        live.g_pw1[gi] = st.pw1
+        live.g_pw2[gi] = st.pw2
+        live.g_mu[gi] = st.mu_prod
+    module_live_add_range(live, first, count, gs[].seq_kind, gs[].flags, t, gs[].step_op == SO_STEP_MAXIMIZE,
+                          Float64(lr), Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd),
+                          Float64(f5), Float64(f6), Float64(f7))
+
+
+def _live_seq_commit(slot: _SlotPtr):
+    """Every group's words after a sequence optimizer's step (sequence/opt_public.mojo's step bodies' last statements:
+    the count, and the carried scalars with the step they belong to; LAMB carries them only with bias_correction)."""
+    var kind = slot[].kind
+    for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (one without groups)
+        var gs = _seq_group(slot, gi)
+        gs[].words[0] += 1
+        if kind == OPTIM_ADAFACTOR or (kind == OPTIM_LAMB and (Int(gs[].words[8]) & 8) == 0):
+            continue
+        gs[].sc[0] = slot[].live.g_pw1[gi]
+        gs[].sc[1] = slot[].live.g_pw2[gi]
+        if kind != OPTIM_LAMB:
+            gs[].sc[2] = slot[].live.g_mu[gi]
+        gs[].words[1] = gs[].words[0]
 
 
 def _live_begin(slot: _SlotPtr, call: _CallPtr, phase: Int, grad: Int) raises:
@@ -4435,7 +4450,7 @@ def _live_begin(slot: _SlotPtr, call: _CallPtr, phase: Int, grad: Int) raises:
 
 
 def _live_finish(slot: _SlotPtr, call: _CallPtr, max_norm: Float64, scaled: Bool, inv: Float32) raises -> Bool:
-    """The step's flags, ranges (or form scalars) and tensors, the request sent, the optimizer's words committed.
+    """The step's flags, ranges and tensors, the request sent, the optimizer's words committed.
     True when the step ran (False: the GradScaler's device unscale found a non-finite word and the step was
     skipped). `total_norm` answered when max_norm clipped."""
     ref live = slot[].live
@@ -4447,20 +4462,17 @@ def _live_finish(slot: _SlotPtr, call: _CallPtr, max_norm: Float64, scaled: Bool
     if scaled:
         module_live_flag(live, LS_SCALED, 1)
         module_live_scalar(live, LF_INV_SCALE, Float64(inv))
-    var t = 0
     if _torch(kind):
-        if slot[].groups[0].hyper.maximize:
-            module_live_flag(live, LS_NEGATE, 1)
         _live_torch_ranges(slot)
     else:
-        t = _live_seq_words(slot)
+        _live_seq_ranges(slot)
     _live_tensors(slot)
     module_live_send(live, optim_kind_name(kind))
     var stepped = not (scaled and live.answer[LIVE_A_FOUND] != 0)
     if _torch(kind):
         _live_torch_commit(slot, stepped)
     elif stepped:
-        _live_seq_commit(slot, t)
+        _live_seq_commit(slot)
     if stepped:
         live.block_fresh = True
         comptime if MEMBER_ROUTE_COLUMN_HOST:
