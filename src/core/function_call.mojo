@@ -93,6 +93,8 @@ from core.index_base import index_base_take  # (2026-12-16) a 1-based caller's g
 # (2026-12-17) a converted array kept under the caller's buffer inside a caller-held resident scope
 from core.resident_scope import resident_conversion, resident_conversion_none, resident_conversion_made
 from core.text_utf8 import text_utf8_first_invalid  # the text rule at admission: a function's TEXT arrays
+# lane w663 (L2): a TEXTS value packed once as a column for an entry that reads one in place
+from core.text_column import text_column_pack, text_column_at, TEXT_COLUMN_WIDE
 # lane w55-fn-verify-tables: the route's type in its own small module (the rows files import it from there)
 from core.function_route_type import FunctionRoute
 from core.device_work_lock import DeviceWorkHold, device_work_at
@@ -692,6 +694,14 @@ struct FunctionTextSpec(Copyable, Movable):
     # -1: a plain text.
     var given_slot: Int
     var given_value: Int
+    # ABI 16 (lane w663, task L2: native string columns; tools/ops/gen_function_schema.py "offsets": {"address": a,
+    # "width": {"int": w}}, with "count"): the list of str is lent as a TEXT COLUMN (core/text_column.mojo), read in
+    # place by the entry: the bytes at `slot`, their byte span at `length_slot`, the value count at `count_slot`, the
+    # address of the count + 1 offsets at address `offsets_slot` and their width (4 / 8) at int `width_slot`. A column
+    # value (MOJOLEARN_VALUE_TEXT_COLUMN) is lent as the caller's own block; a TEXTS value or one TEXT is packed once
+    # into a column (int64 offsets) that lives to the end of the call. -1 (both): the joined form above
+    var offsets_slot: Int
+    var width_slot: Int
 
     def __init__(out self, var param: String, slot: Int, length_slot: Int):
         self.param = param^
@@ -701,6 +711,8 @@ struct FunctionTextSpec(Copyable, Movable):
         self.pair = False
         self.given_slot = -1
         self.given_value = 0
+        self.offsets_slot = -1
+        self.width_slot = -1
 
 
 struct FunctionLayout(Movable):
@@ -1146,6 +1158,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
                 or layout.texts[t].length_slot >= layout.ints or layout.texts[t].count_slot >= layout.ints
                 or layout.texts[t].given_slot >= layout.ints):
             raise Error(what + "lends text " + layout.texts[t].param + " from no param or outside its request")
+        # lane w663 (L2): a text lent as a column names its offsets' address and their width's int, both inside the
+        # request, and its count (the entry reads the values by the count)
+        if layout.texts[t].offsets_slot >= 0 and (
+                layout.texts[t].offsets_slot >= spaces or layout.texts[t].width_slot < 0
+                or layout.texts[t].width_slot >= layout.ints or layout.texts[t].count_slot < 0):
+            raise Error(what + "lends text " + layout.texts[t].param + " as a column outside its request")
         text_params.append(at)
     var stages = 0
     for j in range(len(params.params)):  # small-loop(the function's params: the stages they are checked at)
@@ -3347,6 +3365,10 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # misc-b2 W-EMPTY-TEXT (integ2): a GIVEN '' lends this zeroed stack word, never address 0 (address 0 means None
     # for every entry); on the frame, no allocation, alive to the end of the call (named after the entry call below)
     var empty_text = Array[UInt64, 1](fill=UInt64(0))
+    # lane w663 (L2): the columns packed for this call from a TEXTS value (a column value is lent as it is: none here);
+    # alive to the end of the call (named after the entry call below). Empty Lists: no allocation for any other call
+    var column_bytes_held = List[List[UInt8]]()
+    var column_offsets_held = List[List[Int64]]()
     for t in range(len(lay.texts)):  # small-loop(the TEXT params lent by address: a program's path)
         var j = plan.text_params[t]
         var k = given_at[j]
@@ -3382,6 +3404,60 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     raise Error("TypeError: " + lay.name + "() takes " + lay.texts[s].param + " or "
                                 + lay.texts[t].param + ", not both")
             _put_int(packed.words, lay.texts[t].given_slot, lay.texts[t].given_value)
+        if lay.texts[t].offsets_slot >= 0:
+            # lane w663 (task L2: native string columns): A TEXT COLUMN LENT IN PLACE (FunctionTextSpec.offsets_slot).
+            # A column value (MOJOLEARN_VALUE_TEXT_COLUMN, admitted at decode) is lent as the caller's own block: its
+            # bytes, offsets, width and count, nothing copied and no text object per value. A TEXTS value (a C caller's
+            # MOJOLEARN_VALUE_TEXTS) or one TEXT (one name) is packed ONCE into a column of int64 offsets that lives to
+            # the end of the call (core/text_column.mojo `text_column_pack`, parallel), so the entry has ONE reader. Not
+            # given: every word 0 (the entry reads its none flag). One compare for every other lent text
+            var c_bytes = 0
+            var c_offsets = 0
+            var c_width = 0
+            var c_count = 0
+            var c_span = 0
+            if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
+                if values[k].column_width != 0:
+                    c_bytes = values[k].column_bytes
+                    c_offsets = values[k].column_offsets
+                    c_width = values[k].column_width
+                    c_count = values[k].column_count
+                else:
+                    var held_bytes = List[UInt8]()
+                    var held_offsets = List[Int64]()
+                    if len(values[k].texts) > 0:
+                        text_column_pack(values[k].texts, held_bytes, held_offsets)
+                    else:
+                        # one TEXT (names="g3": one name, as scikit-learn / AnnData read a single key), or an empty one
+                        var one = List[String]()
+                        if values[k].text.byte_length() > 0:
+                            one.append(values[k].text.copy())
+                        text_column_pack(one, held_bytes, held_offsets)
+                    c_bytes = Int(held_bytes.unsafe_ptr())
+                    c_offsets = Int(held_offsets.unsafe_ptr())
+                    c_width = TEXT_COLUMN_WIDE
+                    c_count = len(held_offsets) - 1
+                    column_bytes_held.append(held_bytes^)
+                    column_offsets_held.append(held_offsets^)
+                if c_count > 0:
+                    var wide = c_width == TEXT_COLUMN_WIDE
+                    c_span = text_column_at(c_offsets, wide, c_count) - text_column_at(c_offsets, wide, 0)
+                if c_bytes == 0:
+                    c_bytes = Int(empty_text.unsafe_ptr())  # a given empty column: a real address, never None's 0
+                if c_offsets == 0:
+                    c_offsets = Int(empty_text.unsafe_ptr())  # its one offset, 0
+                    c_width = TEXT_COLUMN_WIDE
+            if descriptor:
+                addresses[lay.texts[t].slot] = c_bytes
+                addresses[lay.texts[t].offsets_slot] = c_offsets
+            else:
+                _put_int(packed.words, lay.texts[t].slot, c_bytes)
+                _put_int(packed.words, lay.texts[t].offsets_slot, c_offsets)
+            if lay.texts[t].length_slot >= 0:
+                _put_int(packed.words, lay.texts[t].length_slot, c_span)
+            _put_int(packed.words, lay.texts[t].count_slot, c_count)
+            _put_int(packed.words, lay.texts[t].width_slot, c_width)
+            continue
         if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
             text_at = Int(values[k].text.unsafe_ptr())
             text_length = values[k].text.byte_length()
@@ -3636,6 +3712,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     _ = len(packed.aux)
     _ = len(values)  # supplied text may be borrowed by the call
     _ = len(key_bytes)
+    _ = len(column_bytes_held)  # lane w663: the packed columns the entry read by address
+    _ = len(column_offsets_held)
     _ = len(tables)
     _ = len(blocks)
     if present != 0 and lay.has_none_word:
