@@ -1,0 +1,37 @@
+# docs/plans/method_parity_2026-12-23.tsv -- METHOD-LEVEL PARITY ACROSS THE TEN LANGUAGES (lane w646, 2026-12-23).
+# The ~505 grouped reason lines of ~/mojolearn-evidence/w620c/reasons.txt (one per method / attribute a language did
+# not offer, with its template's reason), grouped by class. "before" is reasons.txt's count; "after" is what the
+# changed reason functions leave (expected: the orchestrator's generator run computes the "not offered" blocks and
+# confirms it). decision: MECHANISM (added once to the runtime and template, every method of the class gains it),
+# RULE (a true language rule: offered in the language's nearest native form, the term the language's documentation
+# uses), DONE-EARLIER (a later lane already offered it; the reasons.txt line is stale), OPEN (no mechanism yet: the
+# row says why and what is needed; owned by the next parity lane).
+# class	languages	before	after	decision	where / why
+1 RESULT attribute (a meta-estimator's cv_results_, estimator_, estimators_ ...)	C++	102	0	MECHANISM	cpp/include/mojolearn/mojolearn.hpp Model::attribute_result (one mojolearn_estimator_result read, Outputs by name, fitted models owned via take_models, lent buffers shared); cpp_template.attribute_form "result" (a result+state attribute keeps the state form)
+1 RESULT attribute	Julia	102	0	MECHANISM	no runtime change: runtime.jl `_present` (the one present read every attribute takes, as R's attribute()) already reads a RESULT form (`_result_value`) and a state form (`_wrap_states`); julia_template.julia_estimators stops leaving it out
+1 RESULT attribute	Mojo	101	0	MECHANISM	src/mojo_api/member.mojo Member.attribute_answer -> AttributeAnswer (fields: NamedOutputs; the fitted states it holds taken by model(k), untaken freed once); mojo_template.attribute_text "result"
+2 text-list attribute / dtype decided by the read	Mojo	34	0	MECHANISM	List[String] via Member.attribute_texts; StoredAttribute via Member.attribute_stored (dtype word, rows, cols, bytes); mojo_template marks mojo_texts / mojo_stored
+2 named (call_named) method taking y / sample_weight	Mojo	32	0	MECHANISM	mojo_template.named_y_weights: y positional (class codes List[Int32], else List[Float32], [n,t] with targets), optional y and sample_weight as Optional keywords; sent to Member.call_named / call_result as score sends them
+2 rows method with y / sample_weight (AdaBoost staged_score: X only, four identical overloads)	Mojo	(orchestrator finding)	0	MECHANISM	member.mojo Member.call_sized[dt] (two-call sizing, one call with X, y, weights); mojo_template._method_variant
+2 rows output of dtype I64	Mojo	10	0	MECHANISM	ELEMENTS["I64"]; the same Member.call_sized[DType.int64]
+2 X of dtype given (datetimes) / C64	Mojo	23	23	OPEN	Mojo's method X is List[Float32]; needs a MemberMatrix (view) X overload of each method form (query_float64 already has one); next parity lane
+2 outputs of form rows / self through call_named	Mojo	47	47	OPEN	methods mojo_reason leaves for keyword inputs on a non-fit op; needs call_named rows (dst) and self forms in _named_method_lines
+2 a method without X (Mojo's method forms take X)	Mojo	85	85	OPEN	needs X-less variants of the apply / query forms (MemberMatrix() X, sized by the core); next parity lane
+2 a scalar query / keywords not offered / keywords level, inference, steps ...	Mojo	~45	~45	OPEN	Member.call(…) has no keywords for non-fit ops; the named form (call_named) carries keywords: route these through it
+3 writes params / grads in place	R	18	0	MECHANISM	R/model.R .ml_call_rich rich$returns (the call's own float32 copies written by the core and returned: R's copy-on-modify idiom); r_template.returned_inout + RETURNED_INOUT_DOC in the generic's Rd \value
+3 out= (a function's output buffer)	R, MATLAB	10	10	RULE	R and MATLAB values are copy-on-modify ("R writes no caller's array in place"; MATLAB "value semantics"): the output is returned
+4 Base.close	Julia	11	0	MECHANISM	Base.close(model::<Class>) extends Base.close for that type only (no piracy): the core's close then the runtime's free (runtime.jl _close_with!, Base.invoke of the Estimator method)
+4 protocol contains	Julia	3	0	MECHANISM	Base.in(key, model::<Class>) (julia_template PROTOCOLS["contains"])
+4 the name vendor_used / save_state / numeric_mode_used is the runtime's	Julia, Python, Lean	~8	~8	RULE	the runtime's function of that name answers it for every model (vendor_used(model), save_state(model))
+4 cumsum / cumprod / open (Base names)	Julia	3	0	DONE-EARLIER	lane w620b: unexported-qualified functions; Base.open(::Type{Checkpoint}; ...)
+5 C-only part of an array (exponents, lo, term values ...)	R, Julia, MATLAB	~75	~75	RULE	the language passes the value whole (a tensor, a complex or extended value) and the core reads its parts itself; only C hands the parts separately (not a missing method)
+5 BF16	R, MATLAB	~45	~45	RULE	R has no bfloat16 type (R's numeric is double); MATLAB has no bfloat16 class: the other dtypes are passed
+5 Python's positional keywords are given by name	R	245	245	RULE	R matches arguments by name (and position for the leading data); every keyword is offered by name
+5 a JSON attribute / output as its JSON String	Julia	~50	~50	RULE	the package depends on no JSON reader (Julia's stdlib has none); the document is returned as its String
+5 a field of the model struct has this name	Julia	6	6	RULE	offered as attribute(model, :name) (the struct field owns model.name)
+5 Python: forward / backward also another method's; check / digest_ the runtime's; trend offered as fit.trend	Python	~35	~35	RULE	Python's one namespace per class: offered under the other method / the runtime member
+5 Lean: a name taken in the class's namespace (forward, backward, model ...)	Lean	~32	~32	OPEN	needs the Lean namespace rule lanes w620b/c chose (a suffixed name); next parity lane
+5 a call returning the model from a non-fit operation	C++, Lean	273	273	OPEN	C++: a self-form non-fit method (Model& return of call_named, as Go's); Lean: the runtime's self call; next parity lane
+5 dtype ESTIMATOR attribute / ragged byte strings	C++	19	19	OPEN	estimators_attribute / an attribute_byte_items reader as Rust's; next parity lane
+5 one number from an operation that is not SCORE	Julia, Lean	10	10	OPEN	mojolearn_member_call answers a value for SCORE only: route through call_named's value
+5 takes y on a PREDICT call / sample_weight for rows	Go, Rust, C++	6	6	OPEN	the same mechanism as Mojo's call_sized (y and weights on a rows call) in each runtime; next parity lane
