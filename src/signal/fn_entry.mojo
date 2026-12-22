@@ -667,13 +667,20 @@ def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64]
     var irlen = q[_Q_LEVEL] if has_irlen else 0
     if has_irlen and irlen < 1:
         raise Error("ValueError: mojolearn.signal.filtfilt: irlen must be a positive integer, got " + String(irlen))
+    var y = _out(a, 0, sig.dims.copy())
+    if sig.outer * sig.n * sig.inner == 0:
+        return  # audit w671a: an empty signal answers an empty array of its shape, as SciPy's _filtfilt_gust
     var tables = gust_tables(b, av, sig.n, has_irlen, irlen)
     var nc = len(av)
-    var y = _out(a, 0, sig.dims.copy())
     var job = _filter_job(SIG_OP_FILTFILT, sig, y, sig.n, nc)
     job.words[14] = Int64(1)  # the Gustafsson form
-    _set_tables(job, _f32(b), _f32(av), _f32(tables.p))
-    var wt = _f32(tables.w)
+    # the tables' float32 words were rounded in parallel by gust_tables (P and W hold O(n order) words; the serial
+    # `_f32` stays for the coefficients' few); taken by swaps, no copy, `tables` stays destructible (AGENTS.md part 6)
+    var wt = List[Float32]()
+    var pt = List[Float32]()
+    swap(wt, tables.w32)
+    swap(pt, tables.p32)
+    _set_tables(job, _f32(b), _f32(av), pt^)
     job.words[19] = Int64(Int(wt.unsafe_ptr()))
     job.words[21] = Int64(tables.m)
     _run(a, job)

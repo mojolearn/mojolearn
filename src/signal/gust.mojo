@@ -53,6 +53,9 @@ struct GustTables(Movable):
     var rows: Int
     var p: List[Float64]
     var w: List[Float64]
+    #: the same tables rounded once to float32 (what the program reads; at least one word each)
+    var p32: List[Float32]
+    var w32: List[Float32]
 
     def __init__(out self):
         self.order = 0
@@ -60,6 +63,8 @@ struct GustTables(Movable):
         self.rows = 0
         self.p = List[Float64]()
         self.w = List[Float64]()
+        self.p32 = List[Float32]()
+        self.w32 = List[Float32]()
 
 
 @always_inline
@@ -70,6 +75,22 @@ def _tasks(total: Int) -> Int:
 @always_inline
 def _at(values: List[Float64]) -> _P64:
     return _P64(unsafe_from_address=Int(values.unsafe_ptr()))
+
+
+def _round32(values: List[Float64]) -> List[Float32]:
+    """`values` rounded once to float32 (at least one word), in parallel chunks of GUST_CHUNK words."""
+    var count = len(values)
+    var dst = List[Float32](length=max(count, 1), fill=Float32(0))
+    var dp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(dst.unsafe_ptr()))
+    var sp = _at(values)
+
+    def task(t: Int) {imm dp, imm sp, imm count}:
+        for i in range(t * GUST_CHUNK, min(count, (t + 1) * GUST_CHUNK)):  # the chunk's words
+            dp[i] = Float32(sp[i])
+
+    host_parallelize(task, _tasks(count))
+    _ = len(values)
+    return dst^
 
 
 def gust_m(n: Int, has_irlen: Bool, irlen: Int) -> Int:
@@ -251,13 +272,14 @@ def gust_tables(b: List[Float64], a: List[Float64], n: Int, has_irlen: Bool, irl
     """The tables of the module note for the normalized, padded filter (b, a) (a[0] = 1, len(b) == len(a)) and
     lines of n samples (irlen, when given, already refused below 1 by the entry: signal/fn_entry.mojo
     `_filtfilt_gust`). Order 0 has no state: one-word zero tables, m = 0, so no sample is corrected (the passes alone
-    give SciPy's (b0 / a0)**2 x; one word, because a program's table address is never 0: signal/sig_plan.mojo)."""
+    give SciPy's (b0 / a0)**2 x; one word, because a program's table address is never 0: signal/sig_plan.mojo).
+    The float32 tables the bodies read (`p32`, `w32`) are rounded once from the float64 ones in parallel chunks."""
     var t = GustTables()
     var o = len(a) - 1
     t.order = o
     if o < 1 or n < 1:
-        t.p = List[Float64](length=1, fill=Float64(0))
-        t.w = List[Float64](length=1, fill=Float64(0))
+        t.p32 = List[Float32](length=1, fill=Float32(0))
+        t.w32 = List[Float32](length=1, fill=Float32(0))
         return t^
     var m = gust_m(n, has_irlen, irlen)
     t.m = m
@@ -317,6 +339,8 @@ def gust_tables(b: List[Float64], a: List[Float64], n: Int, has_irlen: Bool, irl
     # P = pinv(M) (c x rows), lstsq's minimum-norm operator (the module note's RANK RULE)
     t.p = List[Float64](length=c * rows, fill=Float64(0))
     _pinv_into(mp, rows, c, _at(t.p))
+    t.p32 = _round32(t.p)
+    t.w32 = _round32(t.w)
     _ = len(obs0)
     _ = len(sm)
     _ = len(mm)
