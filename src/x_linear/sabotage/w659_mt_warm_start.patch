@@ -1,10 +1,10 @@
 diff --git a/x_linear/linext_mt.mojo b/x_linear/linext_mt.mojo
 --- a/x_linear/linext_mt.mojo
 +++ b/x_linear/linext_mt.mojo
-@@ -73,5 +73,5 @@
+@@ -78,5 +78,5 @@
      var flags = ldi(desc, prob * MT_DESC + 5)
      var scores = (flags & 1) != 0
 -    var warm = (flags & MT_FLAG_WARM) != 0  # lane w659: read once per problem
 +    var warm = False  # SABOTAGE w659-mt-warm-start: the warm flag is ignored, so every multi-task problem zeroes its W and a warm fit restarts cold
-     var base = lay.sb + s * lx_split_words(d, tn)
-     var gg = base + lx_sb_g(d, tn)
+     var random = (flags & MT_FLAG_RANDOM) != 0  # lane w689: read once per problem, with its seed word
+     var seed = ldi(desc, prob * MT_DESC + 6) & 0xFFFFFFFF

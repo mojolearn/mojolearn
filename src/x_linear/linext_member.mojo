@@ -303,14 +303,16 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
                     + String(slot[].targets) + ", " + String(slot[].features) + ") but X and y give ("
                     + String(tn) + ", " + String(d) + "); fit with warm_start=False to start from zero")
             start = slot[].coef.copy()
-        return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5], start)
+        # lane w689: words 6 / 7, selection='random' and its seed, read once per fit
+        return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5], start, w[6] != 0.0, Int(w[7]))
     if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
         var folds = 0
         var roles = _folds_of(call, w[5], n, estimator, folds)
         var explicit = w[9] != 0.0
         var a_n = len(slot[].alphas) if explicit else Int(w[8])
+        # lane w689: words 10 / 11, selection='random' and its seed, read once per fit
         return mt_cv_on(col, n, d, tn, w[1] != 0.0, slot[].ratios, slot[].alphas, a_n, explicit, w[3], folds, roles,
-                        Int(w[2]), w[4])
+                        Int(w[2]), w[4], w[10] != 0.0, Int(w[11]))
     if kind == LX_KIND_RANSAC:
         var m: Int
         if w[1] == 0.0:

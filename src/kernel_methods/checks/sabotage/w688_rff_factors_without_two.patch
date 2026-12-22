@@ -1,0 +1,23 @@
+diff --git a/kernel_methods/checks/random_features.mojo b/kernel_methods/checks/random_features.mojo
+--- a/kernel_methods/checks/random_features.mojo
++++ b/kernel_methods/checks/random_features.mojo
+@@ -310,15 +310,17 @@
+ def km_weight_sigma(gamma: Float32) -> Float32:
+     """`(2.0 * gamma) ** 0.5` (`kernel_approximation.py:381`), once, on the
+     host, through `identical_sqrt`."""
+-    return ftz(identical_sqrt(ftz(identical_mul(Float32(2.0), gamma))))
++    # SABOTAGE w688-rff-factors-without-two (lane w688): sqrt(gamma) for sqrt(2 gamma), every column
++    return ftz(identical_sqrt(ftz(identical_mul(Float32(1.0), gamma))))
+
+
+ def km_feature_scale(n_components: Int) -> Float32:
+     """`(2.0 / n_components) ** 0.5` (`kernel_approximation.py:414`), once,
+     on the host, through `identical_div` and `identical_sqrt`."""
++    # SABOTAGE w688-rff-factors-without-two (lane w688): sqrt(1 / n_components) for sqrt(2 / n_components), every column
+     return ftz(
+         identical_sqrt(
+-            ftz(identical_div(Float32(2.0), Float32(n_components)))
++            ftz(identical_div(Float32(1.0), Float32(n_components)))
+         )
+     )
+

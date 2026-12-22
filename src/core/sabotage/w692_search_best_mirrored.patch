@@ -1,0 +1,11 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2447,5 +2447,6 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
+     res.train_means = res.scorer_train_means[r].copy()
+     _ = len(tr_at)  # keep-alive: the fold-mark closures read it through tr_at_at / mtr_at
+-    res.best = msel_rank_best(res.ranks)
++    # SABOTAGE w692-search-best-mirrored (lane w692): the search's best is the mirror of the first candidate of rank 1 (m - 1 - i; one candidate is unmoved), so the refit takes another candidate (host words on every column)
++    res.best = len(res.ranks) - 1 - msel_rank_best(res.ranks)
+     res.best_score = res.means[res.best]
+     # 6. The refit of the best on every row (a set of one).

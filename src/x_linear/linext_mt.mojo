@@ -11,7 +11,8 @@ A PROBLEM DESCRIPTOR (MT_DESC int32 words): [0] split s, [1] l1_ratio index r, [
 in the workspace, [3] its alpha count, [4] its slot (where its W, Qw, gap and intercepts live), [5] flags: bit 0 (1)
 when it scores its split's test rows after each alpha (a fold), bit 1 (MT_FLAG_WARM, lane w659) when its slot's W
 already holds the starting coefficients (MultiTaskElasticNet / MultiTaskLasso warm_start=True: the driver put them
-there), else W starts from zero.
+there), else W starts from zero, bit 2 (MT_FLAG_RANDOM, lane w689) when the sweeps draw their coordinates
+(selection='random'), [6] the draws' seed word (unread without bit 2).
 
 WORKSPACE OFFSETS (`MtLayout`, float32 words of `ws`): sb the split blocks (x_linear/linext_cells.mojo), ro the
 l1_ratios (R), po the problem slots (MT_SLOT_WORDS(d, T) each: W d*T | Qw d*T | old 2T | gap 1 | intercepts T | n_iter
@@ -23,9 +24,13 @@ from x_linear.linext_cells import (
 )
 from solver.impl.cd_gram_rows import gram_cd_team
 
-comptime MT_DESC = 6
+comptime MT_DESC = 7
 #: descriptor word 5's warm bit (lane w659): the slot's W is the start, not zeroed (`mt_problem`)
 comptime MT_FLAG_WARM = 2
+#: descriptor word 5's selection bit (lane w689, scikit-learn's selection='random'): the problem's sweeps draw their
+#: block coordinates (solver/impl/cd_gram_rows.mojo's RANDOM instantiation) from the seed in descriptor word 6 (the
+#: seed's low 32 bits as an Int32, solver/impl/cd_selection.mojo `cd_seed_word`), alpha a of the path with call a
+comptime MT_FLAG_RANDOM = 4
 
 
 @always_inline
@@ -73,6 +78,8 @@ def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, de
     var flags = ldi(desc, prob * MT_DESC + 5)
     var scores = (flags & 1) != 0
     var warm = (flags & MT_FLAG_WARM) != 0  # lane w659: read once per problem
+    var random = (flags & MT_FLAG_RANDOM) != 0  # lane w689: read once per problem, with its seed word
+    var seed = ldi(desc, prob * MT_DESC + 6) & 0xFFFFFFFF
     var base = lay.sb + s * lx_split_words(d, tn)
     var gg = base + lx_sb_g(d, tn)
     var q = base + lx_sb_xty(d, tn)
@@ -94,7 +101,13 @@ def mt_problem(t: Team, x: FP, y: FP, sw: FP, has_w: Bool, roles: FP, ws: FP, de
         var alpha = ld(ws, aoff + a)
         var l1 = fm(fm(alpha, l1r), nrows)
         var l2 = fm(fm(alpha, fs(Float32(1), l1r)), nrows)
-        it = gram_cd_team[0](t, ws, gg, q, qw, w, old, d, tn, yn2, l1, l2, lay.max_iter, lay.tol, False, gap)
+        if random:
+            # lane w689 (selection='random'): the drawing instantiation, alpha a's own order (call a); one Bool per
+            # alpha, outside the sweeps
+            it = gram_cd_team[0, True](t, ws, gg, q, qw, w, old, d, tn, yn2, l1, l2, lay.max_iter, lay.tol, False, gap,
+                                       seed, a)
+        else:
+            it = gram_cd_team[0](t, ws, gg, q, qw, w, old, d, tn, yn2, l1, l2, lay.max_iter, lay.tol, False, gap)
         t.sync()
         for tt in range(t.tid, tn, t.nt):
             st(ws, bb + tt, lx_intercept_cell(ws, lay.sb, s, d, tn, ws, w, True, tt) if lay.center else Float32(0))

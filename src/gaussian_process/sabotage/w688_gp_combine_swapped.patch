@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/gp_fp_items.mojo b/gaussian_process/gp_fp_items.mojo
+--- a/gaussian_process/gp_fp_items.mojo
++++ b/gaussian_process/gp_fp_items.mojo
+@@ -74,6 +74,7 @@
+     var av = ftz(a)
+     var bv = ftz(b)
+-    if is_prod:
++    # SABOTAGE w688-gp-combine-swapped (lane w688): Sum's cell is the product and Product's the sum, the device combine kernel and the host column
++    if not is_prod:
+         return ftz(identical_mul(av, bv))
+     return ftz(av + bv)
+

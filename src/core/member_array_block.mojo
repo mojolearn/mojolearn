@@ -166,7 +166,7 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
         # caps-behind-c admits it first, `_admit_table`.)
         if not device_ok:
             raise Error("TypeError: " + _what(est, method) + ": " + name + " is a device array "
-                + "(MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host first")
+                + "(a CUDA / ROCm DLPack tensor); this method reads host arrays only: copy it to the host first")
     var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
     var code = word & 255
     # (parity-wiring, parity-main G05 W6: MOJOLEARN_DTYPE_BOOL 16 is one byte a value, the schema's "BOOL" bit: the U8
@@ -428,7 +428,7 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             for i in range(n):  # small-loop(the arrays of one call)
                 if (Int(_array_word(dtypes, i)) & MEMBER_LAYOUT_DEVICE) != 0:
                     raise Error("TypeError: " + _what(est, method.name) + ": array " + String(i) + " is a device "
-                        + "array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host "
+                        + "array (a CUDA / ROCm DLPack tensor); this method reads host arrays only: copy it to the host "
                         + "first")
         # THE TEXT RULE (core/text_utf8.mojo): the names of a named block reach the member as the caller's own bytes
         # (`block.keys` below), and the member keeps them as keys and quotes them in its refusals

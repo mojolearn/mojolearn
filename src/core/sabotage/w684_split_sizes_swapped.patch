@@ -1,0 +1,14 @@
+diff --git a/model_selection/msel_fn_entry.mojo b/model_selection/msel_fn_entry.mojo
+--- a/model_selection/msel_fn_entry.mojo
++++ b/model_selection/msel_fn_entry.mojo
+@@ -787,8 +787,8 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
+     var test_n = List[Int]()
+     var sizes_json = String("[")
+     for s in range(len(folds.test)):  # driver-loop: over the folds (their sizes and addresses)
+-        sizes[2 * s] = Int64(len(folds.train[s]))
+-        sizes[2 * s + 1] = Int64(len(folds.test[s]))
++        sizes[2 * s] = Int64(len(folds.test[s]))  # SABOTAGE w684-split-sizes-swapped (lane w684): each fold's n_test written before its n_train
++        sizes[2 * s + 1] = Int64(len(folds.train[s]))
+         train_at.append(Int(folds.train[s].unsafe_ptr()))
+         train_n.append(len(folds.train[s]))
+         test_at.append(Int(folds.test[s].unsafe_ptr()))

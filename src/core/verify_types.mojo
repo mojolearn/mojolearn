@@ -73,6 +73,11 @@ comptime VERIFY_EXPECT_ABSENT = 1024
 #: shape read through mojolearn_estimator_attribute_shape_n (core/verify_run.mojo `_attributes_judge`); -1 is the
 #: lane's one judged call, k >= 0 call k of a multi-call lane
 comptime VERIFY_CALL_ATTRIBUTES = -2
+#: audit w684a (2026-12-23): VerifyLane.expect_calls' word of an entry that judges AFTER CALL k of a function lane's
+#: state field (VerifyLane.after, run on the state the function answered: check_cv's splitter): VERIFY_CALL_AFTER - k.
+#: core/verify_run.mojo `_after_expectations` hands those entries to the after calls' run, judged on each call's kept
+#: RESULT fields as a multi-call lane's are (`_calls_digest`); the function's own call skips them (`_answer_check`)
+comptime VERIFY_CALL_AFTER = -16
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8
@@ -222,6 +227,17 @@ comptime VERIFY_ARRAY_CSR = -9
 comptime VERIFY_ARRAY_CSR_PARTS = -10
 #: the three header words of a VERIFY_ARRAY_CSR array's bytes
 comptime VERIFY_CSR_HEAD = 24
+#: audit w683a (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md: the DLPack entry judged on every
+#: column): a function lane's dense array handed THROUGH DLPACK, as a framework's host tensor arrives (a kDLCPU
+#: DLManagedTensor given to mojolearn_function_call in the direct form, its address with MOJOLEARN_LAYOUT_DLPACK, and
+#: described by the call's entry, capi `dlpack_lower_block`; lane w691, was described first through the deleted
+#: mojolearn_dlpack_describe; core/verify_run.mojo `_dlpack_in`). `shape` its extents; `bytes` hold one little-endian
+#: int64 word, the elements' MEMBER dtype, then the row-major elements; the tensor's data is the bytes' address and its byte_offset
+#: VERIFY_DLPACK_HEAD, so a reader that drops the byte offset reads the header as the first element (the fault arm
+#: coverage-dlpack-byte-offset-dropped). The generator's "dlpack": true (tools/ops/gen_verify_table.py `array_line`)
+comptime VERIFY_ARRAY_DLPACK = -11
+#: the header word of a VERIFY_ARRAY_DLPACK array's bytes (the DLPack byte_offset of its elements)
+comptime VERIFY_DLPACK_HEAD = 8
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
 #: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
 #: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,

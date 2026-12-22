@@ -2128,6 +2128,29 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
     digestOf name output out
   catch e => refusedLine name output (toString e)
 
+-- lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+-- (DLPackTensor.lend), given as itself (NDArray.ofDLPack, the direct form) to the same call; each tensor freed once
+-- after it (DLPackTensor.free). A lend the core refuses is the case's REFUSED line.
+def dlpackFunctionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × NDArray))
+    (values : Kwargs) : IO Unit := do
+  -- (lane w691a: `try` / `catch` with a `let mut` set in the catch, the forms test's form (StubForms.lean "a count read
+  -- exactly"); was `try ... finally` inside `do`, used nowhere else here. functionCase catches its own refusals, so only
+  -- a lend is caught; a tensor lent before a refused lend is freed by its finalizer)
+  let mut lent : Array (String × DLPackTensor) := #[]
+  let mut refusal : Option String := Option.none
+  try
+    for (k, a) in arrays do
+      lent := lent.push (k, ← DLPackTensor.lend a)
+  catch e =>
+    refusal := Option.some (toString e)
+  match refusal with
+  | Option.some why =>
+    ran.modify (· + 1)
+    refusedLine name output why
+  | Option.none =>
+    functionCase ran name path output (lent.map fun (k, t) => (k, Option.some (NDArray.ofDLPack t))) values
+    for (_, t) in lent do DLPackTensor.free t
+
 def main : IO UInt32 := do
   IO.println s!"INSTALL_CHECK library {← Mojolearn.Runtime.load}"
   match textOf (← runtimeReport) with
@@ -2201,6 +2224,12 @@ def cross_language_lean(plans):
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
                 _lean_bytes("F32", xshape, xdata), y,
                 "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
+        elif c.get("dlpack"):
+            # lane w691 (the CPU DLPack element): `dlpackFunctionCase` above, the same arrays lent as tensors
+            arrays = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(k), _lean_bytes(d, s, data))
+                                         for k, d, s, data, _p in c["arrays"])
+            out.append("  dlpackFunctionCase ran %s %s %s %s %s" % (lean_string(c["case"]), lean_string(c["path"]),
+                                                             lean_string(c["output_name"]), arrays, kwargs))
         else:
             arrays = "#[%s]" % ", ".join("(%s, Option.some %s)" % (lean_string(k), _lean_bytes(d, s, data))
                                          for k, d, s, data, _p in c["arrays"])

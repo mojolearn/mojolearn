@@ -366,8 +366,9 @@ comptime FM_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 24
 #: columns, root first within each tree, a tree's columns from its `_offsets` start) and FM_BLOCK_PATH_NODES (int64
 #: trees + 1: the forests' n_nodes_ptr, the `_offsets` widened), by name only; `predict_log_proba` (MEMBER_OP_PREDICT_PROBA
 #: with the query flag, `call.block` FM_QUERY_LOG_PROBA): predict_proba's own route, then the logarithm in place;
-#: `n_outputs_` (FM_BLOCK_N_OUTPUTS, float64 1 x 1, by name only). FAMILY + 25 and + 28 are FM_BLOCK_TREE_IMPORTANCES
-#: and FM_BLOCK_NODE_COUNTS (ensemble/forest_member_flags.mojo).
+#: `n_outputs_` (FM_BLOCK_N_OUTPUTS, float64 1 x 1, by name only). FAMILY + 36 and + 28 are FM_BLOCK_TREE_IMPORTANCES
+#: and FM_BLOCK_NODE_COUNTS (ensemble/forest_member_flags.mojo; + 25 is free: lane w694 moved the per-tree importances
+#: out of RandomTreesEmbedding's forest_ blocks, FAMILY + 21 .. + 27).
 comptime FM_QUERY_DECISION_PATH = MEMBER_BLOCK_FAMILY + 26
 comptime FM_QUERY_LOG_PROBA = MEMBER_BLOCK_FAMILY + 27
 comptime FM_BLOCK_PATH_INDPTR = MEMBER_BLOCK_FAMILY + 29

@@ -1,0 +1,11 @@
+diff --git a/training/checks/loss_contract.mojo b/training/checks/loss_contract.mojo
+--- a/training/checks/loss_contract.mojo
++++ b/training/checks/loss_contract.mojo
+@@ -166,5 +166,6 @@ def ce_divisor(reduction: Int, count: Int, num_items: Int) raises -> Float32:
+                 + " exceeds CE_MAX_EXACT_COUNT; Float32(count) would round"
+                 + " (contract section 3)"
+             )
+-        return Float32(count)
++        # SABOTAGE w692-ce-mean-divisor-plus-one (lane w692): the MEAN cross-entropy's divisor, THE ONE PRODUCER of the host and device losses, one row more (every column)
++        return Float32(count + 1)
+     raise Error(String("ce: unknown reduction ") + String(reduction))

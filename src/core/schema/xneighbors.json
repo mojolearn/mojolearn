@@ -501,6 +501,7 @@
     },
     {
       "name": "KernelCenterer", "sklearn_tags": {"input_tags.pairwise": true},
+      "fixture": "square",
       "kind": 3,
       "role": "transformer",
       "doc": "Center a kernel matrix (scikit-learn's KernelCenterer): fit on the n x n kernel K of the training rows; transform centers a kernel K(X, training rows) as if the rows had been centered in the kernel's feature space. The centering KernelPCA applies to its kernel.",

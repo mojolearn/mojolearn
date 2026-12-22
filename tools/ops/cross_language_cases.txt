@@ -40,6 +40,14 @@
 #     key) data (parts X, obsm.X_pca, layers.counts); every runner (all ten) prints both state cases; import calls import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file the
 #     library finds in its models directory), runs the program it returns once on one float32 input of the catalog's
 #     input shape (every element 0.5) and prints the digest of its one output (part: the catalog's output name).
+#   kind dlpack (lane w691): THE CPU DLPACK ELEMENT, target a FUNCTION case listed above it: the same call with each of
+#     its arrays LENT as a kDLCPU DLPack tensor by the core (each language's lend: C mojolearn_dlpack_lend, C++
+#     mojolearn::dlpack_lend, Go LendDLPack, Rust DlpackTensor::lend, Julia / R dlpack_lend, Lean DLPackTensor.lend,
+#     Mojo dlpack_lend) and given in the direct form (MOJOLEARN_LAYOUT_DLPACK), each tensor freed once after it; its
+#     parts the target's, and the verdict requires its digests to equal the target's (the host arrays' answer).
+#   kind not_applicable (lane w691): `<case> not_applicable <language> - <why>`, a DECLARED OMISSION: that language has
+#     no form of the case, and its runner prints `XLANG <case> <part> NOT_APPLICABLE <why>` for each part instead; the
+#     verdict lists it, never counts it as agreement, and fails a language that omits a case it does not declare here.
 # Every digest is computed by the core (the adapters compute nothing): `state` is mojolearn_member_digest of the model
 # the language built (it proves the language handed the core the same values, X and y); every other part is the public
 # function `digest` of the answer AS THE LANGUAGE RECEIVED AND HOLDS IT, handed back from the language's own array,
@@ -108,6 +116,8 @@ cumsum	function	cumsum	-	a scan (the order of a running sum)
 linkage	function	cluster.hierarchy.linkage	-	agglomerative merges (ties and float64 distances)
 inverse	function	linalg.inv	-	a matrix inverse
 cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integration
+cumulative_trapezoid_dlpack	dlpack	cumulative_trapezoid	-	A CPU DLPACK TENSOR IN (lane w691): cumulative_trapezoid's two float64 arrays lent as kDLCPU DLPack tensors by the core and given in the direct form to the same call: the host arrays' answer
+cumulative_trapezoid_dlpack	not_applicable	matlab	-	MATLAB has no DLPack owner (its device path is refused naming gather(x)), so no tensor is lent
 heat	function	pde.heat	-	a time-stepped partial differential equation
 simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core): its first case, sigma 0.5 and random_state 3, draws from the core's stream
 # ---- states a function returns, then a method on them (audit w632a: kind state)

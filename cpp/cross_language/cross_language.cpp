@@ -439,6 +439,16 @@ int main() {
         static const double a1[] = {0.0, 2.0, 6.0, 7.0};
         function("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", {"y", "x"}, {mojolearn::Input(a0, {4}), mojolearn::Input(a1, {4})}, mojolearn::Keywords{{"initial", Value(0.0)}});
     }
+    // cumulative_trapezoid_dlpack
+    {
+        static const double a0[] = {1.0, 2.0, 3.0, 5.0};
+        mojolearn::DLPackTensor t0;
+        try { t0 = mojolearn::dlpack_lend(mojolearn::Input(a0, {4})); } catch (const std::exception &) {}
+        static const double a1[] = {0.0, 2.0, 6.0, 7.0};
+        mojolearn::DLPackTensor t1;
+        try { t1 = mojolearn::dlpack_lend(mojolearn::Input(a1, {4})); } catch (const std::exception &) {}
+        function("cumulative_trapezoid_dlpack", "integrate.cumulative_trapezoid", "res", {"y", "x"}, {mojolearn::Input::dlpack(t0), mojolearn::Input::dlpack(t1)}, mojolearn::Keywords{{"initial", Value(0.0)}});
+    }
     // heat
     {
         static const double a0[] = {0.0, 1.0, 0.0};

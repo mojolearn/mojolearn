@@ -27676,3 +27676,43 @@ each marker now live. Nothing here was deleted or rewritten.
 - Verify: the function's own conformance cases and its test are keyed by the new path (signal.windows.dpss); the arm
   coverage-signal-dpss-offdiag names it. Bits: none move (the same body). Recoverable at: `583bd0b0d7`. No patch: not
   an experiment.
+
+## PUBLIC METHOD removed: ImportedProgram.io (2026-12-23, audit lane w683a)
+
+- What it was: `ImportedProgram.io()` (core/schema/nn_session.json, query 2020; autograd/session_member.mojo
+  `_Q_IMPORTED_IO`, which answered the slot's JSON text), the program's inputs and outputs as ONE JSON document
+  ({"inputs": [[name, shape, dtype], ...], "outputs": [...]}); Python's `inputs` / `outputs` attributes parsed it
+  (python_attributes_from), C++ had `io_json()`, R / Julia / MATLAB answered their `inputs` / `outputs` with its text.
+- Why: AGENTS.md "No duplicates": lane w683 (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design
+  1 item 1) added `io_layout` (query 2022), the same description as typed int64 (n, 12) rows and TEXT names, which
+  every language reads without a JSON parser; Design 1 deletes `io` with its last reader.
+- Now: `io_layout()` in every language; Python's `ImportedProgram.inputs` / `.outputs` are built from it
+  (python_layout_attributes; python_capi/mojolearn_capi/_runtime.py `_layout_attribute`) as lists of (name, shape,
+  dtype) tuples. The JSON text stays the slot's own, read by the named-input parse (`_io_names`). The catalog case
+  (capi/tests/member_cases_catalog_import.json) judges io_layout's MNIST-12 rows worked by hand.
+- Bits: none (no numeric output). Recoverable at: `2ad9d71309` (lane w683's head). No patch: not an experiment.
+## PUBLIC C ENTRY removed: mojolearn_dlpack_describe, MOJOLEARN_DLPACK_INFO_WORDS, the caller-filled mojolearn_device_array (2026-12-23, lanes w687 and w691; recorded by audit lane w691a)
+
+- What they were (all shipped with ABI 15 in 0.9.1): `mojolearn_dlpack_describe(managed, flags, descriptor, info)`
+  (capi root, src/capi/mojolearn_core_capi.mojo), which wrote a DLPack tensor's 22-word description (a host tensor's
+  `mojolearn_strided` descriptor, a CUDA / ROCm tensor's device record) and four info words
+  (`MOJOLEARN_DLPACK_INFO_WORDS`) for the caller to pass where an array goes; the public typedef
+  `mojolearn_device_array` (the caller-filled device record, `MOJOLEARN_LAYOUT_DEVICE` in its dtype word); verify's C
+  entry 23 (the describe slot of src/core/verify_c.mojo, `VerifyC4`); the per-language described types over them:
+  C++ `Input::dlpack(managed, versioned)`, Rust `Dlpack` / `Dlpack::describe`, Go `DLPack` / `DescribeDLPack`, Julia
+  `DLPackTensor(managed)`, Python `_dlpack_described`; each runtime's copy of the sizing call's dtype words.
+- Why (Andrew, 2026-12-23: the device hand-over is "done via the C ABI and managed inside Mojo code"; AGENTS.md "No
+  duplicates"): lane w687 made the DLPack tensor itself the one form an array takes (`MOJOLEARN_LAYOUT_DLPACK`, the
+  receiving entry describes it once, core/dlpack_in.mojo "THE DIRECT FORM"), so the caller-filled record left the
+  header; describe stayed only for a function's array, whose sizing call took no array address. Lane w691 gave
+  `mojolearn_function_call_form` the block's addresses (`arrays`, after `array_keys`), so the function call and its
+  sizing lower the tensor in the core too (`dlpack_lower_block`, `dlpack_lower_sizing`), and describe was a second way in.
+- Now: every array argument (X, y, sample_weight, a member call's block, `mojolearn_estimator_new_with_block`, a
+  function's array and its sizing call) takes the `DLManagedTensor *` with `MOJOLEARN_LAYOUT_DLPACK`
+  (`| MOJOLEARN_DLPACK_VERSIONED`, `| MOJOLEARN_ARRAY_INOUT`), rank 0 and shape NULL; each language's DLPack owner
+  goes as itself; a CPU tensor for tests is lent by the core (`mojolearn_dlpack_lend`, every language's `dlpack_lend`).
+  verify's DLPack lane (src/core/schema/verify_lanes.d/dlpack_in.json) gives the tensor in the direct form; its fault
+  arm coverage-dlpack-byte-offset-dropped patches core/dlpack_in.mojo `dlpack_describe`, the one reader.
+  docs/MIGRATION_0.9.2.md has the rows; CHANGELOG.md the lines.
+- Bits: none (the same description, made inside the entry). Recoverable at: `9f830b5be1^` (the device record) and
+  `bdfb2ce6f9^` (describe, its info words, verify entry 23). No patch: not an experiment.

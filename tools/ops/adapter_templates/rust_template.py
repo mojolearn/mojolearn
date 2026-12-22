@@ -134,7 +134,9 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  # lane thin9-g1: a dict value with text values
                  "DictValue",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
-                 "Table", "TableColumn", "CodeElement"}
+                 "Table", "TableColumn", "CodeElement",
+                 # lane w687 (L4): the DLPack owner and a RESULT's device field (runtime.rs, src/lib.rs)
+                 "DlpackTensor", "DeviceOutput"}
 #: THE NAMES RULE OF A GENERATED STRUCT (orchestrator's decision, audit left-rust, 2026-12-10), stated once here and in
 #: the generated file's header (HEADER_NAMING):
 #: 1. a generated member keeps the CORE's name (a method its public name, an attribute its name, a named constructor
@@ -3135,8 +3137,8 @@ def _rs_case_value(kind, value):
             "str": "Value::Text(%s.to_owned())" % rust_str(value) if kind == "str" else ""}[kind]
 
 
-CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, PackedText, Params, Target, Value, View};
+CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, DlpackTensor, Estimator, FunctionOutput, MatrixView, NdArray,
+                Options, Output, Outputs, PackedText, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -3368,6 +3370,27 @@ fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&s
     }
 }
 
+// lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+// (DlpackTensor::lend), given as itself (the direct form, as_array) to the same call; every tensor dropped (its deleter,
+// once) when this returns. A lend the core refuses is the case's REFUSED line.
+fn dlpack_function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)],
+                   values: &[(&str, Value)]) {
+    let mut lent: Vec<(&str, DlpackTensor<'_>)> = Vec::with_capacity(arrays.len());
+    for (key, a) in arrays {
+        // (lane w691a: a safe fn; each tensor borrows its case array, all dropped at the end of this function)
+        match DlpackTensor::lend(a, false) {
+            Ok(t) => lent.push((*key, t)),
+            Err(e) => {
+                *run += 1;
+                refused(name, output, e.text());
+                return;
+            }
+        }
+    }
+    let direct: Vec<(&str, ArrayRef<'_>)> = lent.iter().map(|(k, t)| (*k, t.as_array())).collect();
+    function(run, name, path, output, &direct, values);
+}
+
 fn main() {
     match call_function("runtime_report", &[], &[]) {
         Ok(o) => match text_of(&o) {
@@ -3433,7 +3456,9 @@ def cross_language_rs(plans):
                 refs.append("(%s, ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\"))" % (
                     rust_str(key), j, ", ".join(str(s) for s in shape)))
             values = ["(%s, %s)" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
-            body.append("        function(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
+            # (lane w691: the CPU DLPack element, `dlpack_function` above: the same arrays lent as tensors)
+            body.append("        %s(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
+                "dlpack_function" if c.get("dlpack") else "function",
                 rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),
                 ", ".join(values)))
         out += ["    // %s" % c["case"], "    {"] + body + ["    }"]

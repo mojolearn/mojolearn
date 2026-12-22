@@ -547,7 +547,14 @@ def _func_side(words: List[Float64], inverse: Bool) raises -> Tuple[Int, Float64
     inv_kw_args), each keyword not given at the Session method's default (`ft_words`). Once per call, host words."""
     var code = Int(words[3] if inverse else words[2])
     var at = _FUNC_KW_WORD + (3 if inverse else 0)
-    var ab = ft_words(code, Int(words[at]), words[at + 1], words[at + 2])
+    var mask = Int(words[at])
+    if (mask & ~ft_keys_taken(code)) != 0:
+        # lane w696 (moved from NEW): scikit-learn's func(X, **kw_args) raises TypeError for a keyword its function
+        # does not take when the function is called, never at construction. One mask test per call
+        raise Error("TypeError: FunctionTransformer " + (String("inv_kw_args") if inverse else String("kw_args"))
+            + " names a keyword its function does not take: leaky_relu and elu take alpha, hard_sigmoid alpha and "
+            + "beta, clip min and max, pow_scalar exponent; every other function takes none")
+    var ab = ft_words(code, mask, words[at + 1], words[at + 2])
     return (code, ab[0], ab[1])
 #: TotalCountNormalizer (lane pyout-w5-L6, wave 5b; the count-data door's `_rowtotal_fit` / `_rowtotal_transform`).
 # PREP_KIND_SC_ROWTOTAL (14): core/prep_kinds.mojo
@@ -8282,22 +8289,15 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
                         + "function (2)")
         if kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_FUNC):
             # FunctionTransformer (lane w550-a1; audit w550-a1a): each function word one of x_prep/sc_prep.mojo THE
-            # NAMED FUNCTIONS (or 0, the identity; the schema's spellings name only those), each kw_args key one its
-            # function takes (scikit-learn's func(X, **kw_args) raises TypeError for any other), pow_scalar's exponent
-            # given and clip's min <= max (`ft_words`)
+            # NAMED FUNCTIONS (or 0, the identity; the schema's spellings name only those). Lane w696: the kw_args
+            # keys, pow_scalar's exponent and clip's min <= max are checked where the function is CALLED (`_func_side`:
+            # transform, inverse_transform, fit's check_inverse round trip), as scikit-learn's func(X, **kw_args)
+            # raises its TypeError there; refusing them here refused the construction scikit-learn accepts
             for w in range(2, 4):  # small-loop(func and inverse_func)
                 var code = Int(source[w])
                 if Float64(code) != source[w] or not ft_code_known(code):
                     raise Error("member ABI: a FunctionTransformer member's function words are the named functions' "
                                 + "words, or 0")
-                var at = _FUNC_KW_WORD + 3 * (w - 2)
-                var mask = Int(source[at])
-                var side = String("inv_kw_args") if w == 3 else String("kw_args")
-                if (mask & ~ft_keys_taken(code)) != 0:
-                    raise Error("TypeError: FunctionTransformer " + side + " names a keyword its function does not "
-                        + "take: leaky_relu and elu take alpha, hard_sigmoid alpha and beta, clip min and max, "
-                        + "pow_scalar exponent; every other function takes none")
-                _ = ft_words(code, mask, source[at + 1], source[at + 2])
         if kind == PREP_KIND_SC_ROWTOTAL and source[5] < Float64(PREP_SC_COLUMNS_ALL):
             raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);

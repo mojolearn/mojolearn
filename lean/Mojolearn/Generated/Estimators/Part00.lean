@@ -1398,9 +1398,9 @@ structure Params where
   warmStart : Arg := .unset
   /-- When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Default: `false`. -/
   positive : Arg := .unset
-  /-- Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: `none`. -/
+  /-- The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, so it is not scikit-learn's order for the same seed. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Coordinates are updated in order; 'random' raises `NotImplementedError`. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- 'cyclic' (the default) updates the coefficients in order, every epoch; 'random' updates a coefficient drawn at random at every step (each of the n_features steps of an epoch draws one uniformly, with replacement, seeded by `random_state`), which often converges faster when tol is above 1e-4. The random order comes from Mojolearn's own random stream: it is the same on every device, but not scikit-learn's order for the same seed. One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1477,9 +1477,9 @@ structure Params where
   warmStart : Arg := .unset
   /-- When True, forces the coefficients to be positive, as on `ElasticNet`. Default: `false`. -/
   positive : Arg := .unset
-  /-- As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- As on `ElasticNet`: the seed of the random coordinate order when selection='random'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- As on `ElasticNet`. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- As on `ElasticNet`: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, seeded by `random_state`, from Mojolearn's own random stream). One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
