@@ -626,6 +626,36 @@ left.** The table's rows say which test judges each name. Nothing compiled, gene
   [0, 2, 0, 1] for [2, 0, 2, 1], and the binarizers' rows; the x_prep gates do not reach these int32 outputs, which the
   core's door computes on the host for either column).
 
-**Unit not started: metricsfn (11 names left).** References of the 27 linear, 27 cluster, 25 decomposition and 24
+**Audit w681a (2026-12-23, same branch): 25 of 25 judged, 0 recorded with a reason, 0 left (prepsel: 32 COVERED IN
+VERIFY, 0 ARMED, NOT JUDGED).** Every one of the 24 answers was worked again in exact fractions from the product's code
+on the path a tiny input takes (RobustScaler through x_prep/prims.mojo quantile_unit at g = 0 and scale_params_unit;
+QuantileTransformer's references from x_prep/cpu2_prep.mojo c2_grid_unit, both interps of qt_apply_unit landing on
+grid points; Normalizer's correctly rounded roots 2 and 4; PolynomialFeatures' bias-first order; SimpleImputer's mean
+over the marked entries, fill_unit's plain copy; KBinsDiscretizer's edges min + i step and `<=` on interior edges,
+scikit-learn's searchsorted side='right'; SplineTransformer's knots (-1, 0, 1, 2, 3), _span and _bsplvb at all four
+points; the encoders' sorted categories and binary search; TargetEncoder's te_value (sum + smooth mean) / (count +
+smooth), scikit-learn's `_fit_encoding_fast`; the count-data units of x_prep/sc_prep.mojo; f_classif through
+csb_fold_unit's exact class means and fcb_fin_unit, the 0 of column 2 being 0 / 1, not 0 / 0; VarianceThreshold's
+col_stats then var_ptp): no expected value or tolerance changed, and every one of the 19 tolerance-0 literals is the
+exact float32 result in the product's order. No setting is refused (TargetEncoder cv=2 / shuffle=False are admitted
+and read by fit_transform only; HighlyVariableGenes cell_ranger has no gene minimum, its bins are SP_CR_EDGES
+percentiles over any d). Arms: each of the 13 x_prep store-gate tests was traced to a final `st` of a nonzero normal
+word that the gate moves (MaxAbsScaler's GPU fit is the direct route, its transform's affine `st` moves -1); none sits
+at a tolerance the one-ulp move cannot fail; the six count-data tests reach their arms' units. Defects fixed: (1)
+Scrublet's obstacle did not hold: with n_neighbors = 1, two cells and sim_doublet_ratio 0.5, k_adj + 1 = 3 = n + m
+(admitted, x_prep/scrublet.mojo:536), every neighbour set is every cell, so the scores are draw-free:
+`identity.judged.scrublet` judges doublet_scores_ [2/3, 2/3], doublet_scores_sim_ [2/5], threshold_, detected 1 and
+detectable 0, armed by coverage-x_prep-sc-scrublet-score-gpu / -cpu (6/7 and 2/3). (2) w681-label-codes-reversed
+faulted core/member_labels.mojo member_labels_codes, every classifier score's lookup as well; re-cut as
+w681a-label-transform-codes-reversed in core/member_host_door.mojo:2681-2684 under label_transform and TRANSFORM (the
+lookup is these transformers' whole arithmetic; they have none of their own). (3) w681-f-classif-dfw-n's hunk in
+x_prep/stats.mojo anova_f is off the identical route (the identical SelectKBest runs fcb_fin_unit on both columns) and
+shared with scipy.stats.f_oneway: dropped; the faulted scores are about [3600, 2.25, 0, 0.5625] (0.25 / 6 rounds).
+(4) PowerTransformer's 1e-4 is now derived from the lambda the product fits: the objective's valley is at about 0.66
+(0.42951, 0.42877, 0.42896 at 0.6, 0.65, 0.7), where the round trip's error is about 6e-6; the inverse-mean fault
+reads about -2.3 for 1 (the note said -4, for lambda near 1). Patches: w681-pt-inverse-mean-sign,
+w681-f-classif-dfw-n and w681a-label-transform-codes-reversed apply with `git apply --check --directory=src`.
+
+**Unit not started: metricsfn (11 names left).** References of the 27 linear, 27 cluster, 25 decomposition and 25
 prepsel new tests are owed (recorded at the release; identity.judged.spectral-embedding's expected values changed, its
 fixture and digest did not).
