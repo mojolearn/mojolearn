@@ -358,3 +358,23 @@ through `st`, so `add_dummy_feature` is not on the store arm), T3 meta 33 (split
 (signal multitaper and Lomb-Scargle 11 native-arm `yes`; the scalar special bodies), T5 decomposition and cluster 31,
 then 26 in the language (10), neural (6), linear (3), trees (2), prob (1) and formats (4) units. Not done here: the 375 ARMED, NOT JUDGED names, each owed a
 values expectation worked by hand or pinned from the reference.
+
+**Audit w644a (2026-12-23), the same day.** ONE DEFINITION OF ARMED, in code: `tools/ops/native_fault_runner.py`
+`armed_tests` (tests `tools/tests/test_fault_runner_arms.py`): a verify test is armed when (1) an arm of
+`coverage_sabotage.tsv` names it (as above), or (2) a `.checks` row on the verify-test driver
+`capi/tests/verify_lane_faults.mojo` names it in the comment lines above the row and the driver runs it (the driver
+requires each of its tests MATCHED against the recorded reference, so the row's patch is a verify arm of those tests).
+The count above left (2) out: 28 of the 199 were already armed that way (calibration.calibration_curve, the 10
+cluster and cluster.hierarchy functions, covariance.fast_mcd, decomposition.fastica, integrate.trapezoid / cumulative_trapezoid
+/ simpson, metrics.confusion_matrix_at_thresholds / metric_at_thresholds / consensus_score,
+neighbors.sort_graph_by_row_values, optimize.linear_sum_assignment, signal.detrend / convolve / correlate / zpk2tf /
+zpk2sos / sos2tf, GradScaler). The audit then armed 61 more (each patch `git apply --check`ed, each fixture read):
+31 of the 34 native-arm names on their native rows' patches (37 rows), stats.t.ppf / isf on the same t-quantile patch,
+28 `stats.<dist>` forms on two new patches of their one body (`core/special_tails_eval.mojo` `_dist_eval`); and,
+outside the list (ARIMA was armed), the three named-exog ARIMA tests (two rows). One new light judged test, `identity.fn-ecg-calc-mean-hr-intervals`
+(`verify_lanes.d/fault_arm_fixtures.json`): calc_mean_hr's own test keeps no interval, so no patch could move it.
+`identity.arima-exog-named-2d` is now judged equal to `identity.arima-exog` (`same_as`). Three native-arm names stay,
+marked `no-move` in the list with the reason (pan_tompkins_detect, correct_peaks, proportional_hazard_test). **The list
+now holds 110 names** (`fault_coverage_remaining_2026-12-23.tsv`). The six native rows whose patches the lane's arms
+reuse (five covariance, one NIfTI) and the 37 the audit reuses are removed once those arms read CAUGHT on the first
+fault run (`OPEN_WORK_0.9.2.md` C7). Lane w644's table numbers above are its own count, before both corrections.
