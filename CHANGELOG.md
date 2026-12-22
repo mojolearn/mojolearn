@@ -56,6 +56,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Single-cell front-ends
 
+- **`write_h5ad`** (`adapters.h5ad.write_h5ad(filepath, adata, ...)`, anndata's `anndata.io.write_h5ad`) writes a
+  `SingleCellData` container as an AnnData `.h5ad` file in every language, with no Python and no HDF5 library: X
+  dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,
+  layers, uns (nested) and raw, each in AnnData's own encoding, so AnnData, Scanpy and `read_h5ad` read the file
+  back. `compression='gzip'` (with `compression_opts`, h5py's levels), `as_dense` and
+  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's; `compression='lzf'` is refused, and so
+  are h5py's older spellings `compression=4` / `compression=True` (write `compression='gzip', compression_opts=4`).
+  As AnnData does, obs and var are always written (a container with no index set gets AnnData's default names
+  `'0'`, `'1'`, ...), and X or a layer of more than two dimensions, a key with a `/` outside uns and a column named
+  `_index` are refused in AnnData's words. The container's arrays are written from its own buffers, never copied,
+  and without compression the same container gives the same file bytes on every platform (with gzip the data read
+  back are the same; the compressed bytes are the system zlib's).
 - **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as
   uint8 0 / 1; an R logical mask holding NA is refused (it was read as 0 with a warning).
 - **`gr.spatial_autocorr`** on a SingleCellExperiment and on AnnData: the frame's columns are named by the core, in
