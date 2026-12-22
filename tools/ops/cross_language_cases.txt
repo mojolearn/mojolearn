@@ -70,6 +70,7 @@ standard_scaler	estimator	StandardScaler	transform	column means and deviations (
 robust_scaler	estimator	RobustScaler	transform	medians and quantiles (sorting)
 pls	estimator	PLSRegression	predict	partial least squares (NIPALS iterations)
 combat	estimator	ComBat	transform	batch correction (empirical Bayes) on its batches fixture
+spoc	estimator	SPoC	transform	a RANK-3 X (epochs x channels x times, csp.json "X:F32[n,c,t]"): spatial filters of each epoch's covariance against a float target; the shared fixture as 12 epochs x 1 channel x 3 samples (its entry's "epochs" form, as the conformance replay reads it), handed as each language's rank-3 array (the Mojo API's rows, steps, features form, lane w620c). Every rank-3 case reads the fixture as rows x 1 x cols (cross_language.py `x_steps`), never rows x cols x 1, whose trailing axis of one MATLAB cannot hold (MATLAB drops trailing singleton dimensions: size(zeros(12, 3, 1)) is [12 3], a matrix); SPoC and not CSP: CSP's entry is replayed as 12 x 3 x 1 (three channels), and one channel is below its default n_components
 sgd	estimator	SGDClassifier@identity.history.SGDClassifier	decision_function	stochastic gradient descent, eight seeded epochs (the SGD family's E records are warm-start chains of calls: this verify lane is its plain form)
 ledoit_wolf	estimator	LedoitWolf	-	a shrunk covariance; the fitted state
 cholesky	estimator	Cholesky	-	a factorization of the square fixture; the fitted state
@@ -125,9 +126,8 @@ NN_SESSION	family	NN_SESSION	-	a Session's tensors are references between calls;
 RANDSTREAM	family	RANDSTREAM	-	random streams are values read by other estimators, with no fit
 SELECT	family	SELECT	-	feature selectors take a scoring function or a nested model
 SEQMC	family	SEQMC	-	particle filters take a state-space model object (a reference)
-SEQUENCE	family	SEQUENCE	-	the recurrent estimators read X as rank-3 sequences, another input form than the cases here
+SEQUENCE	family	SEQUENCE	-	the recurrent estimators' fit takes X and y both optional (sequence.json "X:F32[n,t,f]?", "y:F32[n,o]?": validation data and a state may stand in), so the plain case form hands no y to their fit; the rank-3 X every language passes is the spoc case's
 SIGNAL	family	SIGNAL	-	change-point and wavelet entries have no plain entry with a fitted digest
-SIGNAL_SPATIAL	family	SIGNAL_SPATIAL	-	CSP, SPoC and Xdawn fit X of rank 3 (epochs x channels x times, csp.json "X:F32[n,c,t]"): no conformance fixture is of rank 3 and the Mojo API's generated methods take no rank-3 X (mojo_template.py MOJO_RULES), another input form than the cases here, as SEQUENCE's
 SPECTRAL	family	SPECTRAL	-	spectral clustering and embedding have no plain entry with a fitted digest
 SPLIT	family	SPLIT	-	splitters answer index lists (several outputs per fold), not one array
 STATESPACE	family	STATESPACE	-	the Kalman filters take their models in the constructor (another fit form)

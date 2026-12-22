@@ -1483,6 +1483,10 @@ def _m_array(dtype, shape, data):
                                                    for v in data))
     if len(shape) == 1:
         return "reshape(%s, [], 1)" % items
+    if len(shape) == 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped features x steps x rows
+        # (MATLAB fills by its first index) and its axes reversed, so X(i, j, k) is the case's element (i, j, k)
+        return "permute(reshape(%s, %d, %d, %d), [3 2 1])" % (items, shape[2], shape[1], shape[0])
     return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
 
 
@@ -1534,7 +1538,9 @@ def cross_language_m(plans, estimators, functions):
             for n, kind, v in c["values"]:
                 args += [m_str(n), _m_value(kind, v)]
             part = "state" if c["fit"] else c["method"]
-            body = ["        X = %s;" % _m_array("F32", (rows, cols), xdata),
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            body = ["        X = %s;" % _m_array("F32", xshape, xdata),
                     "        m = mojolearn.%s(%s);" % (c["estimator"], ", ".join(args))]
             if c["fit"]:
                 if c["y"] is None:

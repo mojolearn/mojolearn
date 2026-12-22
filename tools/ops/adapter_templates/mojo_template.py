@@ -2938,26 +2938,29 @@ def cross_language_mojo(plans, estimators):
                     c["estimator"], "" if e is None else "." + str(c["method"]))))
                 continue
             rows, cols, xdata = c["x"]
+            # (lane w620c) a rank-3 X: the generated forms' rows, steps, features (steps_variant)
+            steps = c.get("x_steps", 0)
+            shape = "%d, %d" % (rows, cols) if not steps else "%d, %d, %d" % (rows, steps, cols // steps)
             body += ["    var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in xdata),
                      "    var model = %s(wrapped=Member(String(%s), keys^, values^))" % (
                          mojo_name(c["estimator"], "estimator"), json.dumps(c["estimator"]))]
             if c["fit"]:
                 if c["y"] is None:
-                    body.append("    model.fit(x, %d, %d)" % (rows, cols))
+                    body.append("    model.fit(x, %s)" % shape)
                 else:
                     form, data = c["y"]
                     if form == "labels":
                         # the labels AS GIVEN (the int32 overload with MEMBER_CLASSES_GIVEN: the route every
                         # language's fit takes; the core encodes them)
                         body += ["    var y: List[Int32] = [%s]" % ", ".join(str(int(v)) for v in data),
-                                 "    model.fit(x, y, %d, %d, MEMBER_CLASSES_GIVEN)" % (rows, cols)]
+                                 "    model.fit(x, y, %s, MEMBER_CLASSES_GIVEN)" % shape]
                     else:
                         body += ["    var y: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in data),
-                                 "    model.fit(x, y, %d, %d)" % (rows, cols)]
+                                 "    model.fit(x, y, %s)" % shape]
                 body.append("    line(%s, \"state\", model.member.digest())" % json.dumps(c["case"]))
             if c["method"]:
                 _elem, ctor = MOJO_ELEM[c["method_dtype"]]
-                body += ["    var answer = model.%s(x, %d, %d)" % (mojo_name(c["method"], "method"), rows, cols),
+                body += ["    var answer = model.%s(x, %s)" % (mojo_name(c["method"], "method"), shape),
                          "    var width = len(answer) // %d if len(answer) >= %d else 1" % (rows, rows),
                          # (the generated method's List is of the method's declared dtype: what this program holds)
                          "    digest_line(%s, %s, FunctionArray.%s(answer^, %d, width), %s, \"\")" % (

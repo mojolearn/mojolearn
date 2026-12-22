@@ -1953,9 +1953,13 @@ def cross_language_lean(plans):
             if c["y"] is not None:
                 form, data = c["y"]
                 y = "(Option.some %s)" % _lean_bytes("I32" if form == "labels" else "F32", (len(data),), data)
+            # (lane w620c) a rank-3 X: an NDArray of shape #[rows, steps, features] (the runtime passes it as one
+            # rank-3 strided descriptor)
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
-                _lean_bytes("F32", (rows, cols), xdata), y,
+                _lean_bytes("F32", xshape, xdata), y,
                 "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
         else:
             arrays = "#[%s]" % ", ".join("(%s, Option.some %s)" % (lean_string(k), _lean_bytes(d, s, data))

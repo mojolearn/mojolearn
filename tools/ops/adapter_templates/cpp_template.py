@@ -3251,16 +3251,19 @@ std::string digest_any(const mojolearn::AnyArray &a) {
     }
 }
 
-// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T
+// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T. `steps` 0: X is
+// rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c: the Input of
+// rank 3, which the runtime passes as one rank-3 strided descriptor)
 template <class T>
 void estimator(const std::string &name, const char *cls, const mojolearn::Keywords &values, bool fit,
-               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, const mojolearn::Input &y,
-               const char *method) {
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *method) {
     ++run;
     std::string part = fit ? "state" : (method ? method : "state");
     try {
         mojolearn::Estimator m(cls, values);
-        const mojolearn::Input X(x.data(), rows, cols);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
         if (fit) {
             m.fit(X, y);
             line(name, "state", m.fitted_digest());
@@ -3333,9 +3336,9 @@ def cross_language_cpp(plans):
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
-            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %s, %s);" % (
-                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols, y,
-                cstr(c["method"]) if c["method"] else "nullptr"))
+            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %d, %s, %s);" % (
+                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols,
+                c.get("x_steps", 0), y, cstr(c["method"]) if c["method"] else "nullptr"))
         else:
             keys, inputs = [], []
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):

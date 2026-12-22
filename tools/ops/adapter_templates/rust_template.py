@@ -3017,7 +3017,7 @@ def _rs_case_value(kind, value):
 
 
 CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, Params, Target, Value};
+                Outputs, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -3095,15 +3095,22 @@ fn nd_ref(a: &NdArray) -> Result<Answer<'_>, String> {
 }
 
 #[allow(clippy::too_many_arguments)]
+// `steps` 0: X is rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c:
+// View::sequences, passed as one rank-3 strided descriptor)
 fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool, x: &[f32], rows: usize, cols: usize,
-             labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
+             steps: usize, labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
     *run += 1;
     let first = if fit { "state" } else { method.unwrap_or("state") };
     let mut est = match Estimator::new(class, &params) {
         Ok(e) => e,
         Err(e) => return refused(name, first, e.text()),
     };
-    let xv = match MatrixView::new(x, rows, cols) {
+    let made: mojolearn::Result<View<'_>> = if steps > 0 {
+        View::sequences(x, rows, steps, cols / steps)
+    } else {
+        MatrixView::new(x, rows, cols).map(View::from)
+    };
+    let xv = match made {
         Ok(v) => v,
         Err(e) => return refused(name, first, e.text()),
     };
@@ -3192,9 +3199,9 @@ def cross_language_rs(plans):
                 body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
                 labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
-            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %s, %s, %s);" % (
-                rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols, labels,
-                targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
+            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %d, %s, %s, %s);" % (
+                rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols,
+                c.get("x_steps", 0), labels, targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
         else:
             body = []
             refs = []

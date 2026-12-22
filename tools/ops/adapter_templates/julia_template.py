@@ -1955,6 +1955,10 @@ def _jl_array(dtype, shape, data):
                                                     for v in data))
     if len(shape) == 1:
         return items
+    if len(shape) == 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped in reverse order and its axes
+        # reversed, so X[i, j, k] is the case's element (i, j, k); the adapter hands it as one rank-3 descriptor
+        return "permutedims(reshape(%s, %d, %d, %d), (3, 2, 1))" % (items, shape[2], shape[1], shape[0])
     return "permutedims(reshape(%s, %d, %d))" % (items, shape[1], shape[0])
 
 
@@ -2027,8 +2031,10 @@ def cross_language_jl(plans):
             method = "nothing"
             if c["method"]:
                 method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
-                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", (rows, cols), xdata), y,
+                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
                 method))
             continue
         f = by_path.get(c["path"])

@@ -241,10 +241,12 @@ def _estimator_case(name, target, method, plans):
         return None, "fixture %s's X is not rows x cols values exact in float32" % fixture
     y = None
     methods = {m["name"]: m for m in plan["methods"]}
-    # (lane w620c) THE X'S RANK: a fit (or method) X "[n,t,f]" is of rank 3 (CSP's epochs x channels x times), handed
-    # as rows x steps x features in every language (a rank-3 array, or its descriptor, or MOJOLEARN_X_STEPS in C), the
-    # fixture's rows x cols read as the C replay reads it (capi_smoke.c `x_flags`): the generic X3 form n x cols x 1
-    # (steps = cols), or with the entry's fit form "epochs" n x 1 x cols (steps 1: one channel of cols samples)
+    # (lane w620c) THE X'S RANK: a fit (or method) X "[n,t,f]" is of rank 3 (SPoC's epochs x channels x times), handed
+    # as rows x steps x features in every language (a rank-3 array, or its descriptor, or MOJOLEARN_X_STEPS in C). The
+    # fixture's rows x cols is read as rows x 1 x cols (one step, or channel, of cols features, or samples: the entry
+    # fit form "epochs" of the C replay, capi_smoke.c `x_flags`), never as the replay's generic rows x cols x 1: MATLAB
+    # cannot hold a trailing axis of one (it drops trailing singleton dimensions: size(zeros(12, 3, 1)) is [12 3], a
+    # matrix), while an inner axis of one is kept (size(zeros(12, 1, 3)) is [12 1 3]) in every language
     x_steps = 0
     if fit:
         fm = methods.get("fit")
@@ -258,7 +260,7 @@ def _estimator_case(name, target, method, plans):
         x_given = "X" in ins and (not ins["X"]["optional"] or "X" in (fm.get("none_positional") or []))
         commas = _commas_of(ins["X"].get("shape")) if x_given else None
         if commas == 2:
-            x_steps = 1 if fit_form == "epochs" else cols
+            x_steps = 1
         elif commas != 1 or fit_form != "xy":
             return None, "its fit takes no rank-2 or rank-3 X"
         yi = ins.get("y")
@@ -290,7 +292,7 @@ def _estimator_case(name, target, method, plans):
         mx = next((i for i in m["inputs"] if i["name"] == "X"), None)
         mcommas = _commas_of(mx.get("shape")) if mx is not None else None
         if mcommas == 2 and not fit:
-            x_steps = cols
+            x_steps = 1
         if mcommas not in (None, 1, 2) or (mcommas is not None and (mcommas == 2) != (x_steps > 0)):
             return None, "method %s reads X of another rank than the fit's" % method
         mdtype = m["output_dtype"]
