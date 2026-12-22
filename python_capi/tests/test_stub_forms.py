@@ -129,8 +129,9 @@ def test_named_values_of_each_kind():
     assert last_call() == rec  # the same record by the symbol
 
 
-# ---- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and element dtype
-# must reach it in its words (a described array's bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+# ---- THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane
+# w691, ABI 17), so each array's real rank, shape and element dtype reach it: the core (and the stand-in) read a
+# described array's element dtype from its descriptor (its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
 
 @pytest.mark.parametrize("a, word, shape", [
     (np.array([[True, False, True], [False, True, True]]), "BOOL", "rank=2 shape=2x3"),
