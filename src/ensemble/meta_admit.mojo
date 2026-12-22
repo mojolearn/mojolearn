@@ -450,7 +450,7 @@ def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], valu
     nested.plan.params[word] = -Float64(handle)
 
 
-def _nested_log_proba(mut nested: MetaNested):
+def _nested_log_proba(mut nested: MetaNested) raises:
     """THE NESTED CLASS'S OWN predict_log_proba (lane w695b; core/member_abi.mojo MemberPlan.log_proba_op): its schema
     method's operation, family query and output dtype, kept on the clone's plan so a META whose predict_log_proba is
     its final estimator's asks that method (scikit-learn's RFE, Pipeline and searches call
