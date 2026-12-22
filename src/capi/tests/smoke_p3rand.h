@@ -200,8 +200,15 @@ static int64_t p3r_int_kw(int64_t family, int64_t state, int64_t query, const ch
 static void p3r_streams(void) {
     int64_t family = -1, state = 0, result = 0;
 
-    /* RandomStream.oracle "seed0": the first call of RandomStream(0, 0) draws stream id 0 */
-    OK(p3r_new("RandomStream", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
+    /* RandomStream.oracle "seed0": the first call of RandomStream(0, 0) draws stream id 0 (seed 0 given: lane w680,
+       T11, RandomStream() with no seed takes a new seed from OS entropy, numpy.random.default_rng()'s rule) */
+    {
+        const char *keys[1] = {"seed"};
+        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
+        double numbers[1] = {0.0};
+        int64_t integers[1] = {0};
+        OK(p3r_new("RandomStream", 1, keys, kinds, numbers, integers, NULL, NULL, &family, &state));
+    }
     CHECK(family == MOJOLEARN_FAMILY_RANDSTREAM, "RandomStream family %lld", (long long)family);
     result = p3r_int_kw(family, state, P3R_RANDOM, "size", 37);
     CHECK(result > 0, "RandomStream.random(37) refused: %s", last_error());
