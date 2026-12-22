@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 2802892882150610;
+pub const SCHEMA_HASH: i64 = 645846699660598208;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -6131,8 +6131,6 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `predict_proba`, `score`, `apply`, `decision_path`, `predict_log_proba`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RandomForestClassifier,
     /// The builder of [`RandomForestClassifier`]: one setter per parameter of the Python class `RandomForestClassifier`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `monotonic_cst`.
     RandomForestClassifierBuilder, c"RandomForestClassifier", plain
 }
 
@@ -6156,6 +6154,7 @@ impl RandomForestClassifierBuilder {
         #[doc = " Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Fraction of rows drawn per tree, in (0, 1]. Python default: `None`."] max_samples(Option<f64>) c"max_samples" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Python default: `-1`."] max_leaves(i64) c"max_leaves" => |value| Value::Int(value);
         #[doc = " Number of per-feature quantile bins searched for splits. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " cuML's stream count parameter. Python default: `4`."] n_streams(i64) c"n_streams" => |value| Value::Int(value);
@@ -6231,8 +6230,6 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `score`, `apply`, `decision_path`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RandomForestRegressor,
     /// The builder of [`RandomForestRegressor`]: one setter per parameter of the Python class `RandomForestRegressor`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `monotonic_cst`.
     RandomForestRegressorBuilder, c"RandomForestRegressor", plain
 }
 
@@ -6255,6 +6252,7 @@ impl RandomForestRegressorBuilder {
         #[doc = " Only False is accepted. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Fraction of rows drawn per tree, in (0, 1]. Python default: `None`."] max_samples(Option<f64>) c"max_samples" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Python default: `-1`."] max_leaves(i64) c"max_leaves" => |value| Value::Int(value);
         #[doc = " Number of per-feature quantile bins searched for splits. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " cuML's stream count parameter. Python default: `4`."] n_streams(i64) c"n_streams" => |value| Value::Int(value);
@@ -31352,8 +31350,6 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `predict_proba`, `score`, `apply`, `decision_path`, `predict_log_proba`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     DecisionTreeClassifier,
     /// The builder of [`DecisionTreeClassifier`]: one setter per parameter of the Python class `DecisionTreeClassifier`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `monotonic_cst`.
     DecisionTreeClassifierBuilder, c"DecisionTreeClassifier", plain
 }
 
@@ -31371,6 +31367,7 @@ impl DecisionTreeClassifierBuilder {
         #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Number of quantile bins per feature used for the split search. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
@@ -31442,8 +31439,6 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `score`, `apply`, `decision_path`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     DecisionTreeRegressor,
     /// The builder of [`DecisionTreeRegressor`]: one setter per parameter of the Python class `DecisionTreeRegressor`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `monotonic_cst`.
     DecisionTreeRegressorBuilder, c"DecisionTreeRegressor", plain
 }
 
@@ -31460,6 +31455,7 @@ impl DecisionTreeRegressorBuilder {
         #[doc = " Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Python default: `None`."] max_leaf_nodes(Option<i64>) c"max_leaf_nodes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
         #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Python default: `None`."] n_bins(Option<i64>) c"n_bins" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());

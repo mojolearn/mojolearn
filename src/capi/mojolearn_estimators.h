@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 2802892882150610LL
+#define MOJOLEARN_SCHEMA_HASH 645846699660598208LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3419,7 +3419,7 @@
  *   warm_start                 refuse_unless_default  construct default false
  *   ccp_alpha                  number                 construct default 0.0
  *   class_weight               enum                   construct default null
- *   monotonic_cst              refuse_unless_default  construct default null
+ *   monotonic_cst              int_list               construct default null
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
  *   max_samples                number                 construct default null
@@ -3485,7 +3485,7 @@
  *   oob_score                  truthy                 construct default false
  *   warm_start                 refuse_unless_default  construct default false
  *   ccp_alpha                  number                 construct default 0.0
- *   monotonic_cst              refuse_unless_default  construct default null
+ *   monotonic_cst              int_list               construct default null
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
  *   max_samples                number                 construct default null
@@ -12706,7 +12706,7 @@
  *   min_weight_fraction_leaf   number                 fit_xy    default 0.0
  *   ccp_alpha                  number                 fit_xy    default 0.0
  *   class_weight               enum                   fit_xy    default null
- *   monotonic_cst              refuse_unless_default  fit_xy    default null
+ *   monotonic_cst              int_list               fit_xy    default null
  *   max_depth                  number                 fit_xy    default null
  *   max_features               max_features           fit_data  default null
  *   n_bins                     number                 fit_xy    default 128
@@ -12760,7 +12760,7 @@
  *   criterion                  enum                   fit_xy    default "squared_error"
  *   min_weight_fraction_leaf   number                 fit_xy    default 0.0
  *   ccp_alpha                  number                 fit_xy    default 0.0
- *   monotonic_cst              refuse_unless_default  fit_xy    default null
+ *   monotonic_cst              int_list               fit_xy    default null
  *   max_depth                  number                 fit_xy    default null
  *   max_features               max_features           fit_data  default null
  *   n_bins                     number                 fit_xy    default null

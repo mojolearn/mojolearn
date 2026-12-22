@@ -31,7 +31,7 @@ random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{warm_start}{Only False is accepted (default FALSE).}
 \item{ccp_alpha}{Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused (default 0.0).}
 \item{max_samples}{Fraction of rows drawn per tree, in (0, 1] (default NULL).}
-\item{monotonic_cst}{Only None is accepted (default NULL).}
+\item{monotonic_cst}{The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32 (default NULL).}
 \item{max_leaves}{cuML's leaf cap on a level-order grower; -1 (or None) means unlimited (default -1).}
 \item{n_bins}{Number of per-feature quantile bins searched for splits (default 128).}
 \item{n_streams}{cuML's stream count parameter (default 4).}

@@ -24,7 +24,7 @@ classdef RandomForestClassifier < mojolearn.Model
 %     class_weight: Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
 %     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused (float, default 0.0).
 %     max_samples: Fraction of rows drawn per tree, in (0, 1] (float|None, default null).
-%     monotonic_cst: Only None is accepted (None, default null).
+%     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32 (array|list|None, default null).
 %     max_leaves: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited (int, default -1).
 %     n_bins: Number of per-feature quantile bins searched for splits (int, default 128).
 %     n_streams: cuML's stream count parameter (int, default 4).

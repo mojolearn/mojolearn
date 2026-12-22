@@ -133,7 +133,7 @@ def member_plan_cw_held(spec: List[Float64], held: List[Int32], names: List[Stri
     return _cw_over(spec, codes, names, all_one)
 
 
-def member_plan_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: Bool):
+def member_plan_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: Bool) raises:
     """A nested dict's weights onto `plan` in its form (nested-meta AUDIT C / H: one body for every META kind): the
     option table after their class_weight option word (`member_plan_cw_option_table`), or the MEMBER_CW_GIVEN table
     in the member's reading dtype (`MemberPlan.cw_given`, core/member_abi.mojo `MemberCwGiven`: the standalone fit's

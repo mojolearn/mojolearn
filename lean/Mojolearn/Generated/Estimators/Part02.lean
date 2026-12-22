@@ -2167,7 +2167,7 @@ structure Params where
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: `-1`. -/
   maxLeaves : Arg := .unset
@@ -2336,7 +2336,7 @@ structure Params where
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: `-1`. -/
   maxLeaves : Arg := .unset

@@ -40,7 +40,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 2802892882150610LL;
+inline constexpr std::int64_t schema_hash = 645846699660598208LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -4352,7 +4352,7 @@ public:
         std::optional<Value> class_weight;  ///< str or dict or list of numbers or None, default None: Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
         std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused.
         std::optional<Value> max_samples;  ///< float or None, default None: Fraction of rows drawn per tree, in (0, 1].
-        std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
+        std::optional<Value> monotonic_cst;  ///< array or list of numbers or None, default None: The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.
         std::optional<Value> max_leaves;  ///< int, default -1: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited.
         std::optional<Value> n_bins;  ///< int, default 128: Number of per-feature quantile bins searched for splits.
         std::optional<Value> n_streams;  ///< int, default 4: cuML's stream count parameter.
@@ -4432,7 +4432,7 @@ public:
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted.
         std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused.
         std::optional<Value> max_samples;  ///< float or None, default None: Fraction of rows drawn per tree, in (0, 1].
-        std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
+        std::optional<Value> monotonic_cst;  ///< array or list of numbers or None, default None: The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32.
         std::optional<Value> max_leaves;  ///< int, default -1: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited.
         std::optional<Value> n_bins;  ///< int, default 128: Number of per-feature quantile bins searched for splits.
         std::optional<Value> n_streams;  ///< int, default 4: cuML's stream count parameter.
@@ -18788,7 +18788,7 @@ public:
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: A node is split only if the split decreases impurity by at least this much.
         std::optional<Value> class_weight;  ///< str or dict or list of numbers or None, default None: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
         std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.
-        std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
+        std::optional<Value> monotonic_cst;  ///< array or list of numbers or None, default None: The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32.
         std::optional<Value> n_bins;  ///< int, default 128: Number of quantile bins per feature used for the split search.
         std::optional<Value> device;  ///< str or None, default None: Where the tree is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> inference_engine;  ///< str, default 'auto': Prediction kernel.
@@ -18854,7 +18854,7 @@ public:
         std::optional<Value> max_leaf_nodes;  ///< int or None, default None: Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit.
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: A node is split only if the split decreases impurity by at least this much.
         std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.
-        std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
+        std::optional<Value> monotonic_cst;  ///< array or list of numbers or None, default None: The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32.
         std::optional<Value> n_bins;  ///< int or None, default None: Number of quantile bins per feature used for the split search; None uses the numeric mode's default.
         std::optional<Value> device;  ///< str or None, default None: Where the tree is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> inference_engine;  ///< str, default 'auto': Prediction kernel.

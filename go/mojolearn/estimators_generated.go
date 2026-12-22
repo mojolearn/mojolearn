@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 2802892882150610
+const schemaHash int64 = 645846699660598208
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -11869,7 +11869,7 @@ type RandomForestClassifierParams struct {
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
 	MaxLeaves             Opt[int]     `ml:"max_leaves"`               // cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of per-feature quantile bins searched for splits. Default: 128.
 	NStreams              Opt[int]     `ml:"n_streams"`                // cuML's stream count parameter. Default: 4.
@@ -12115,7 +12115,7 @@ type RandomForestRegressorParams struct {
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted. Default: False.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
 	MaxLeaves             Opt[int]     `ml:"max_leaves"`               // cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of per-feature quantile bins searched for splits. Default: 128.
 	NStreams              Opt[int]     `ml:"n_streams"`                // cuML's stream count parameter. Default: 4.
@@ -59171,7 +59171,7 @@ type DecisionTreeClassifierParams struct {
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Default: 0.0.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search. Default: 128.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
@@ -59411,7 +59411,7 @@ type DecisionTreeRegressorParams struct {
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Default: 0.0.
-	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.

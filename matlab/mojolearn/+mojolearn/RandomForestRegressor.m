@@ -23,7 +23,7 @@ classdef RandomForestRegressor < mojolearn.Model
 %     warm_start: Only False is accepted (bool, default false).
 %     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused (float, default 0.0).
 %     max_samples: Fraction of rows drawn per tree, in (0, 1] (float|None, default null).
-%     monotonic_cst: Only None is accepted (None, default null).
+%     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32 (array|list|None, default null).
 %     max_leaves: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited (int, default -1).
 %     n_bins: Number of per-feature quantile bins searched for splits (int, default 128).
 %     n_streams: cuML's stream count parameter (int, default 4).

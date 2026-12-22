@@ -1384,7 +1384,7 @@ structure Params where
   classWeight : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- Number of quantile bins per feature used for the split search. Default: `128`. -/
   nBins : Arg := .unset
@@ -1522,7 +1522,7 @@ structure Params where
   minImpurityDecrease : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
   /-- Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: `none`. -/
   nBins : Arg := .unset
