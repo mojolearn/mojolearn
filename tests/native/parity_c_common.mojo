@@ -728,16 +728,54 @@ def add0(handle: Int, method: String) raises:
 
 
 def compile_refusal(handle: Int, kw: Kw) raises -> String:
-    return call0_refusal(handle, String("compile"), kw)
+    # lane w640 (S6): compile renamed configure (this copy had kept the old name)
+    return call0_refusal(handle, String("configure"), kw)
+
+
+def _loss_class(loss: String) raises -> String:
+    """The loss class of an old loss name (lane w650, S6: configure takes a loss object of mojolearn.nn)."""
+    if loss == "mse":
+        return String("MSELoss")
+    if loss == "cross_entropy":
+        return String("CrossEntropyLoss")
+    if loss == "bce_with_logits":
+        return String("BCEWithLogitsLoss")
+    if loss == "dice":
+        return String("DiceLoss")
+    if loss == "dice_ce":
+        return String("DiceCELoss")
+    if loss == "nll":
+        return String("NLLLoss")
+    if loss == "token_cross_entropy":
+        return String("TokenCrossEntropyLoss")
+    raise Error("parity_c_common: no loss class for '" + loss + "'")
+
+
+def _optimizer_class(optimizer: String) raises -> String:
+    if optimizer == "adam":
+        return String("Adam")
+    if optimizer == "adamw":
+        return String("AdamW")
+    if optimizer == "sgd":
+        return String("SGD")
+    raise Error("parity_c_common: no optimizer class for '" + optimizer + "'")
 
 
 def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:
+    """configure(<loss object>, <optimizer object>(lr=lr)) (lane w650, S6: the objects made by name, handed over by
+    handle, freed after the call: configure reads their words once). AdamW gets weight_decay=0.0, the old default."""
+    var loss_handle = pb_new(_loss_class(loss), Kw())
+    var opt_kw = kw_float("lr", lr)
+    if optimizer == "adamw":
+        opt_kw.put_float("weight_decay", 0.0)
+    var opt_handle = pb_new(_optimizer_class(optimizer), opt_kw)
     var kw = Kw()
-    kw.put_text("loss", loss)
-    kw.put_text("optimizer", optimizer)
-    kw.put_float("lr", lr)
+    put_handle(kw, "loss", loss_handle)
+    put_handle(kw, "optimizer", opt_handle)
     var said = compile_refusal(handle, kw)
-    require(said.byte_length() == 0, "compile(" + loss + ", " + optimizer + ") refused: " + said)
+    pb_free(opt_handle)
+    pb_free(loss_handle)
+    require(said.byte_length() == 0, "configure(" + loss + ", " + optimizer + ") refused: " + said)
 
 
 struct Layers(Movable):
