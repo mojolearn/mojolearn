@@ -290,19 +290,31 @@ struct CdOracleResult(Movable):
         self.conv_sweeps = List[List[Float32]]()
 
 
-def _oracle_gap(xtr: List[Float64], w: List[Float64], rr: Float64, ry: Float64, l1: Float64, l2: Float64) -> Float64:
+def _oracle_gap(xtr: List[Float64], w: List[Float64], rr: Float64, ry: Float64, l1: Float64, l2: Float64,
+                positive: Bool = False) -> Float64:
     """scikit-learn's duality gap (`_cd_fast.pyx` `enet_coordinate_descent`), written here on its own
-    (independent-oracle: the device's `cd_gap_value` is what the sabotage arms move): float64, ascending."""
+    (independent-oracle: the device's `cd_gap_value` is what the sabotage arms move): float64, ascending. Under
+    `positive` (lane w643) the dual norm is the signed largest XtA word (scikit-learn's `max(n_features, XtA)`)."""
     var dual_norm = 0.0
     var l1_norm = 0.0
     var w_norm2 = 0.0
-    # every product pinned (`identical_mul64`, IDENTITY_PATHS row 9), then the add, in the device's fixed order
-    for j in range(len(w)):
-        var xta = xtr[j] - identical_mul64(l2, w[j])
-        if abs(xta) > dual_norm:
-            dual_norm = abs(xta)
-        l1_norm = l1_norm + abs(w[j])
-        w_norm2 = w_norm2 + identical_mul64(w[j], w[j])
+    # every product pinned (`identical_mul64`, IDENTITY_PATHS row 9), then the add, in the device's fixed order;
+    # `positive` decided once, outside the loop (the default loop is the old one, statement for statement)
+    if positive:
+        dual_norm = -1.7976931348623157e308  # below every finite word: the signed maximum, as scikit-learn's `max`
+        for j in range(len(w)):
+            var xta = xtr[j] - identical_mul64(l2, w[j])
+            if xta > dual_norm:
+                dual_norm = xta
+            l1_norm = l1_norm + abs(w[j])
+            w_norm2 = w_norm2 + identical_mul64(w[j], w[j])
+    else:
+        for j in range(len(w)):
+            var xta = xtr[j] - identical_mul64(l2, w[j])
+            if abs(xta) > dual_norm:
+                dual_norm = abs(xta)
+            l1_norm = l1_norm + abs(w[j])
+            w_norm2 = w_norm2 + identical_mul64(w[j], w[j])
     var cst = 1.0
     var cst2 = 1.0
     var gap = rr
@@ -347,13 +359,16 @@ def cd_oracle_fit(
     profile: Bool = True,
     trace: Bool = True,
     gram: Bool = False,
+    positive: Bool = False,
 ) -> CdOracleResult:
     """`cdFit` on the host, stage for stage. `coef` starts at zero (cuML's
     Python passes `cp.zeros`). `profile` selects the normative fold (True)
     or the whole-row serial chain (False, diagnostic). `trace` False skips
     the per-sweep copies (`coef_sweeps`, `resid_sweeps`, `conv_sweeps`) and
     the input/output snapshots, which only the checks read; the fit's
-    values do not depend on it."""
+    values do not depend on it. `positive` (lane w643, scikit-learn's
+    positive=True): a dot below l1_alpha gives 0 (the negative branch's floor
+    is below every finite dot) and the gap's dual norm is the signed maximum."""
     var out = CdOracleResult()
     if trace:
         out.x_input = x_in.copy()
@@ -393,6 +408,9 @@ def cd_oracle_fit(
     var l1_alpha = l1_a * Float32(n)
     out.l1_alpha = l1_alpha
     out.l2_alpha = l2_alpha
+    # lane w643: the soft-threshold's negative-branch floor, once per fit (written here on its own, independent of
+    # the device's `cd_l1_floor`: -l1_alpha, or the most negative finite float32 under positive)
+    var l1_floor = Float32(-3.4028234663852886e38) if positive else -l1_alpha
 
     # colNorm, + l2_alpha
     var squared = List[Float32]()
@@ -439,7 +457,7 @@ def cd_oracle_fit(
                 var r: Float32
                 if c > l1_alpha:
                     r = c - l1_alpha
-                elif c < -l1_alpha:
+                elif c < l1_floor:
                     r = c + l1_alpha
                 else:
                     r = Float32(0.0)
@@ -471,7 +489,7 @@ def cd_oracle_fit(
                     wc = wc + identical_mul64(Float64(coef[j]), Float64(gq[j]))
                     xtr.append(Float64(gq[j]))
                     w64.append(Float64(coef[j]))
-                gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha))
+                gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha), positive)
                 gap_at = n_iter
                 if gap < tol_s:
                     break
@@ -485,7 +503,7 @@ def cd_oracle_fit(
                 wc = wc + identical_mul64(Float64(coef[j]), Float64(gq[j]))
                 xtr.append(Float64(gq[j]))
                 w64.append(Float64(coef[j]))
-            gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha))
+            gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha), positive)
             gap_at = n_iter
     while (not gram) and n_iter < epochs:
         var conv_coef = Float32(0.0)
@@ -507,7 +525,7 @@ def cd_oracle_fit(
             var r: Float32
             if c > l1_alpha:
                 r = c - l1_alpha
-            elif c < -l1_alpha:
+            elif c < l1_floor:
                 r = c + l1_alpha
             else:
                 r = Float32(0.0)
@@ -555,7 +573,7 @@ def cd_oracle_fit(
                 w64.append(Float64(coef[j]))
             var rr = Float64(_col_dot(residual, 0, 1, residual, 0, 1, n, True))
             var ry = Float64(_col_dot(residual, 0, 1, y, 0, 1, n, True))
-            gap = _oracle_gap(xtr, w64, rr, ry, Float64(l1_alpha), Float64(l2_alpha))
+            gap = _oracle_gap(xtr, w64, rr, ry, Float64(l1_alpha), Float64(l2_alpha), positive)
             gap_at = n_iter
             if gap < tol_s:
                 break
@@ -567,7 +585,7 @@ def cd_oracle_fit(
             w64.append(Float64(coef[j]))
         var rr = Float64(_col_dot(residual, 0, 1, residual, 0, 1, n, True))
         var ry = Float64(_col_dot(residual, 0, 1, y, 0, 1, n, True))
-        gap = _oracle_gap(xtr, w64, rr, ry, Float64(l1_alpha), Float64(l2_alpha))
+        gap = _oracle_gap(xtr, w64, rr, ry, Float64(l1_alpha), Float64(l2_alpha), positive)
     out.gap = gap
 
     var intercept = Float32(0.0)
@@ -604,6 +622,7 @@ def cd_oracle_fit_weighted(
     l1_ratio: Float32,
     tol: Float32,
     gram: Bool = False,
+    positive: Bool = False,
 ) -> CdOracleResult:
     """The host column of `solver/impl/cd_weighted.mojo::cd_fit_weighted`,
     step for step (lane sk-kernels): w' = w * (n / sum w); under
@@ -640,7 +659,7 @@ def cd_oracle_fit_weighted(
             x[j * n + i] = ftz(identical_mul(ftz(x[j * n + i]), sc))
         y[i] = ftz(identical_mul(ftz(y[i]), sc))
     var out = cd_oracle_fit(
-        x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram
+        x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive
     )
     if fit_intercept:
         var dot_mu = profile_dot_host(mu_input, out.coef, d)

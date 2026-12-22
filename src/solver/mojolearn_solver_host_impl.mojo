@@ -55,7 +55,7 @@ def cd_fit_host_into(
     x_address: Int, y_address: Int, sw_address: Int,
     cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32,
-    tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool,
+    tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
 ) raises -> Int:
     var n_iter = 0
     # `cd_fit_host`'s guards, then `cd_fit_traced`'s, in their order and
@@ -118,11 +118,12 @@ def cd_fit_host_into(
         var w = read_f32(sw_address, n_rows)
         out = cd_oracle_fit_weighted(
             x, y, w, n_rows, n_cols, fit_intercept, epochs, alpha,
-            l1_ratio, tol, gram,
+            l1_ratio, tol, gram, positive,
         )
     else:
+        # lane w643: `positive` (scikit-learn's positive=True), the device's rule on the host column
         out = cd_oracle_fit(
-            x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram
+            x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive
         )
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")

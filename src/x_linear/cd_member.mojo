@@ -16,9 +16,10 @@ predicts and runs its own metric). No kernel is touched.
 Kinds (the second word of each class's `_mojolearn_member`): 0 ElasticNet,
 1 Lasso (ElasticNet with l1_ratio 1).
 
-MEMBER_OP_NEW parameters, 7 Float64 words: [0] kind, [1] fit_intercept
+MEMBER_OP_NEW parameters, 8 Float64 words: [0] kind, [1] fit_intercept
 (0 / 1), [2] max_iter (epochs), [3] alpha, [4] l1_ratio, [5] tol,
-[6] shuffle (the selection word's code; 'cyclic': 0). The estimator's own
+[6] shuffle (the selection word's code; 'cyclic': 0), [7] positive (0 / 1;
+lane w643: scikit-learn's positive=True, read once per fit). The estimator's own
 checks (`_xl_cd_validate`: alpha, selection, l1_ratio, solver, positive,
 warm_start, precompute, copy_X, random_state) run at the caller's
 admission.
@@ -91,7 +92,7 @@ from glm.linear_score_run import member_r2_score, member_r2_score_slot
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime CD_MEMBER_PARAMS = 7
+comptime CD_MEMBER_PARAMS = 8  # lane w643: [7] positive (core/schema/cd.json word 7)
 comptime CD_MEMBER_ELASTIC_NET = 0
 comptime CD_MEMBER_LASSO = 1
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -205,7 +206,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # design (MEMBER_X_F_ORDER, the public door's copy) is read as F order.
     var row_major = d > 1 and (call[].flags & MEMBER_X_F_ORDER) == 0
     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
-        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5])
+        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5],
+        p[7] != 0.0)
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
     slot[].gap = [Float64(info[1])]  # dual_gap_ (lane w520-s1a)
