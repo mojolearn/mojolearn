@@ -128,7 +128,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - An optimizer made without parameters (`SGD(lr=0.1)`) is constructed (it was refused); its first step refuses in the
   words the empty parameter list was refused in.
 - **The optimizers follow PyTorch's signatures** (torch 2.11's sources read): every optimizer takes PyTorch's
-  arguments in PyTorch's order with PyTorch's defaults, Mojolearn's own (`lr_schedule`, `accumulation_steps`,
+  arguments in PyTorch's order with PyTorch's defaults, Mojolearn's own (`accumulation_steps`,
   `resident`, `numeric_mode`, `device`, `module`) keyword-only and last. `Adam(amsgrad=False)` is the sixth
   positional and `Adam(decoupled_weight_decay=True)` steps AdamW's rule; `RMSprop`, `Adagrad`, `Adamax` and `NAdam`
   take `maximize`; `foreach`, `fused` and `capturable` are accepted (they change no result here) and
@@ -146,8 +146,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   constant_with_warmup), without the `total_steps` and `min_lr` it accepted and did not use. `OneCycleLR` takes
   PyTorch's arguments (`total_steps` or `epochs` and `steps_per_epoch`, `cycle_momentum`, `base_momentum`,
   `max_momentum`, `last_epoch`) and `three_phase=True` gives PyTorch's three-phase rates (it answered the two-phase
-  ones); the momentum is not cycled, so `cycle_momentum=True`, PyTorch's default, is refused where the schedule drives
-  training.
+  ones); the momentum is not cycled in a fit, so `cycle_momentum=True`, PyTorch's default, is refused where the
+  schedule drives `configure`'s or a recurrent estimator's training.
+- **The schedules take their optimizer, as PyTorch's**: `scheduler = StepLR(optimizer, step_size, gamma=0.1)`, then
+  `optimizer.step(...); scheduler.step()`. Every schedule takes the optimizer first and holds it (a schedule whose
+  optimizer was freed refuses at its step); construction sets the first rate and `step()` the next, written into each
+  parameter group's `lr` from the schedule's closed form, with each group's own base rate (`initial_lr`, as
+  PyTorch's); `get_last_lr()`, `last_epoch`, `base_lrs` and `state_dict()` / `load_state_dict()` as PyTorch's.
+  `ReduceLROnPlateau.step(metrics)` takes `mode`, `factor`, `patience`, `threshold`, `threshold_mode`, `cooldown`,
+  `min_lr` and `eps`; `SequentialLR(optimizer, schedulers, milestones)` and `ChainedScheduler(schedulers)` are new.
+  `OneCycleLR` and `CyclicLR` with `cycle_momentum=True` cycle SGD's `momentum` and the Adam family's `betas[0]`; it is
+  refused, as PyTorch's, for an optimizer without momentum (`Adagrad`, `Adadelta`, `Adafactor`), and for `RMSprop`,
+  `Adamax`, `NAdam`, `LAMB`, `Lion` and `RAdam`, whose kernels carry their momentum's powers. `LambdaLR` and
+  `MultiplicativeLR` are refused in words (they take a Python function). A schedule's rates are the fit's own body:
+  the standalone `step()` and `Sequential.configure` evaluate one function. Removed (no alias): the optimizers'
+  `lr_schedule` option and attribute, the schedules' own `base_lr` / `peak_lr`, `device`, `config()` and
+  `from_config`. Bits change for `StepLR` and `ExponentialLR` rates past the first step, `OneCycleLR` where `max_lr`
+  is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
 - **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
   as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
