@@ -72,8 +72,12 @@ One row per (target, mode, unit), replaced by the unit's next good compile: the 
     compile_sched.py seed --log LOG [--log LOG ...] --out FILE [--toolchain LABEL] [--threads N]
     compile_sched.py show --target T [--mode M] [--history FILE ...] [--out-dir DIR] [--only]
     compile_sched.py slot -- <compile command>      (put in front of each compile by time_prefix; never by hand)
-    compile_sched.py plan --cores N --build T:M:P [--build ...] [--units-map FILE] [--history FILE ...] [--only]
-                          [--tests-s S] [--staging-s S] [--margin X]     the PLAN lines, then `CAP <minutes>`
+    compile_sched.py plan --cores N [--build T:M:P ...] [--units-map FILE] [--history FILE ...] [--only]
+                          [--tests-s S] [--staging-s S] [--margin X] [--programs TARGET:FILE ...] [--record FILE]
+                                                    the PLAN lines (THE CHECK PROGRAMS IN THE PLAN, THE BOXES), then
+                                                    `CAP <minutes>`
+    compile_sched.py hold --name N [--took S]       ONE TOTAL: hold one of the box's compile cores until stdin closes
+    compile_sched.py lib-peaks --history F --target T --mode M --out FILE   a library's peaks.tsv from THE HISTORY
 
 `seed` writes history rows from finished builds' logs (their header line names the target and the mode; lines without
 the compiler's seconds become `elapsed` rows), so builds that ran before the history existed still rank the next one.

@@ -1,11 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE CORES OF A UNIT and BACKFILL of the rented box's scheduler (tools/ops/box_mem_sched.sh, lane w670, 2026-12-23).
+"""THE CORES OF A UNIT, ONE TOTAL and BACKFILL of the rented box's scheduler (tools/ops/box_mem_sched.sh, lane w670 and
+its audit w670a, 2026-12-23), the box's compile cores they share (tools/ops/compile_sched.py ONE TOTAL OF COMPILERS AND
+TESTS ON THE BOX, THE CHECK PROGRAMS IN THE PLAN, THE BOXES, lib-peaks) and the box job's use of them.
 
-Round 6 (main tier, one 32-vCPU box in a 256 GB cgroup, budget 202.7 GiB) sat at 9.5 busy cores of 32 for an hour:
-`reserved 114.4 of 202.7 GiB` with `93.8 GiB held for waiting units` (link-cpu's one estimate, 32 x 3000 MB), and four
-2.0 GiB check slices waited. These tests plant that situation: the scheduler's own decision (sched_decide) with the
-round's numbers, the real loop with fake units that sleep (the scheduler tests of tools/test_cpu_central.py), and the
-job's readers of its records. No build, no network; bash 4 (the box's) and flock where the loop runs.
+Round 6 (main tier, one 32-vCPU box in a 256 GB cgroup, budget 202.7 GiB) sat at 8 to 20 busy cores of 32 for two
+hours and was cut at its 178-minute cap with build-cpu 1 of 39 programs done: every check program was reserved at
+12.6 GiB (no library peaks on a new box), link-cpu held 93.8 GiB (32 x 3000 MB), and the check-program sets ran their
+own compile workers beside the library's. These tests plant those numbers.
+
+WHERE THEY RUN (audit w670a): the laptop is macOS (bash 3.2, no flock), where the orchestrator runs the tool tests, so
+every decision is tested without bash 4: the admission (tools/ops/box_sched_decide.sh) under /bin/sh, the scheduler's
+small readers (the free cores, the posted want, the summary line) as extracted functions under the system bash, and
+the compile cores, the plan and the library peaks in Python. Only the whole loop with fake units and the job's
+associative-array reader need bash 4 and flock (the box's and the Linux runners'); they are marked. No build, no
+network.
 """
 from __future__ import annotations
 
@@ -22,8 +30,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHED = ROOT / "tools/ops/box_mem_sched.sh"
+DECIDE = ROOT / "tools/ops/box_sched_decide.sh"
 JOB = ROOT / "tools/ops/cpu_box_checks_job.sh"
+COMPILE_SCHED = ROOT / "tools/ops/compile_sched.py"
 GIB = 1048576
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import compile_sched as sched  # noqa: E402
 
 
 def _bash4() -> bool:
@@ -32,7 +44,7 @@ def _bash4() -> bool:
     return subprocess.run(["bash", "-c", "declare -A x=([a]=1)"], capture_output=True).returncode == 0
 
 
-needs_bash4 = pytest.mark.skipif(not _bash4(), reason="the scheduler is bash 4 (the box's); macOS /bin/bash is 3.2")
+needs_bash4 = pytest.mark.skipif(not _bash4(), reason="the whole loop is bash 4 (the box's); macOS /bin/bash is 3.2")
 needs_flock = pytest.mark.skipif(not shutil.which("flock"), reason="flock (util-linux) is on the box and the Linux runners")
 
 # round 6, as the job computes it: TOTAL_KB = the 256 GB cgroup (250,000,000 kB), BUDGET_KB = 85 percent of it
@@ -45,16 +57,17 @@ SLICE_KB = 2 * GIB                                     # a check slice: peak_of 
 
 
 def decide(**kw) -> dict:
-    """One sched_decide with the given inputs (SCHED_D_<KEY>), and its reason in words (sched_why_text)."""
+    """One sched_decide with the given inputs (SCHED_D_<KEY>), and its reason in words (sched_why_text), under /bin/sh."""
     values = dict(KIND="fixed", N=1, EST=SLICE_KB, RESERVED=0, HELD=0, HMIN=0, BUDGET=BUDGET_KB, CORES=32,
                   CORES_USED=0, SECS="", TFREE="")
     values.update(kw)
     who = values.pop("WHO", "")
     assigns = "\n".join(f"SCHED_D_{k}={shlex.quote(str(v))}" for k, v in values.items())
     script = (f'set -u\n. "$1"\n{assigns}\nsched_decide\n'
-              'echo "OK=$SCHED_D_OK N=$SCHED_D_JOBS_N RES=$SCHED_D_RES HOW=$SCHED_D_HOW WAIT=$SCHED_D_WAIT CODE=$SCHED_D_CODE"\n'
+              'echo "OK=$SCHED_D_OK N=$SCHED_D_JOBS_N RES=$SCHED_D_RES HOW=$SCHED_D_HOW WAIT=$SCHED_D_WAIT '
+              'CODE=$SCHED_D_CODE WANT=$SCHED_D_WANT"\n'
               f'sched_why_text {shlex.quote(who)}\necho "WHY=$SCHED_WHY_TEXT"\n')
-    got = subprocess.run(["bash", "-c", script, "x", str(SCHED)], capture_output=True, text=True, timeout=60)
+    got = subprocess.run(["/bin/sh", "-c", script, "x", str(DECIDE)], capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr
     first, why = got.stdout.splitlines()[-2:]
     out = dict(f.split("=", 1) for f in first.split(" "))
@@ -62,111 +75,284 @@ def decide(**kw) -> dict:
     return out
 
 
-@needs_bash4
 def test_round_6_the_old_rule_waits_and_backfill_starts_the_slice():
     held = dict(RESERVED=RUNNING_KB, HELD=LINK_OLD_KB, HMIN=LINK_OLD_KB, CORES_USED=10, WHO="cpc1-0123-link-cpu")
-    # the rule before (no recorded seconds): the 2.0 GiB slice waits behind the 93.8 GiB hold, and says exactly why
+    # the rule before (no recorded seconds): 114.4 + 93.8 + 2.0 > 202.7, the 2.0 GiB slice waits and says exactly why
     old = decide(**held)
     assert (old["OK"], old["WAIT"], old["CODE"]) == ("0", "memory", "nosecs")
     assert old["WHY"] == ("memory: needs 2.0 GiB: 114.4 GiB reserved by running units + 93.8 GiB held for waiting units "
                           "(cpc1-0123-link-cpu) + 2.0 > budget 202.7 GiB; no backfill: its recorded seconds are unknown "
                           "(only the memory beyond the holds)")
-    # BACKFILL: it fits the memory free of running reservations, the held unit cannot start now, and it ends (300 s)
-    # before the earliest running unit (1800 s)
+    # BACKFILL: 114.4 + 2.0 fits, 114.4 + 93.8 does not (the held unit cannot start now), 300 s ends before 1800 s
     new = decide(**held, SECS=300, TFREE=1800)
     assert (new["OK"], new["HOW"], new["N"], new["RES"]) == ("1", "backfill", "1", str(SLICE_KB))
-    # it would end after a running unit: it waits (the held unit could start then)
     late = decide(**held, SECS=3600, TFREE=1800)
     assert (late["OK"], late["CODE"]) == ("0", "late")
     assert late["WHY"].endswith("no backfill: it runs 3600 s (recorded), past the earliest end of a running unit in 1800 s")
-    # the running units' ends unknown (one has no record, or another job's unit runs): the rule before
     assert decide(**held, SECS=300, TFREE="")["CODE"] == "noend"
-    # a held unit that can start NOW goes first: no backfill into the memory it would use
+    # a held unit that can start NOW goes first (100 GiB + 93.8 fits): no backfill into the memory it would use
     fits = decide(RESERVED=100 * GIB, HELD=LINK_OLD_KB, HMIN=LINK_OLD_KB, EST=20 * GIB, SECS=1, TFREE=1800)
     assert (fits["OK"], fits["CODE"]) == ("0", "heldfits")
-    # and nothing backfills past the memory free of running reservations
+    # and nothing backfills past the memory free of running reservations (114.4 + 90 > 202.7)
     big = decide(**held, EST=90 * GIB, SECS=1, TFREE=1800)
     assert (big["OK"], big["CODE"]) == ("0", "short")
 
 
-@needs_bash4
 def test_round_6_link_cpu_is_dealt_jobs_not_one_93_8_gib_estimate():
     # the old line: one fixed estimate of 32 linked compiles, which could not start beside 114.4 GiB
     old = decide(EST=LINK_OLD_KB, RESERVED=RUNNING_KB)
     assert (old["OK"], old["CODE"]) == ("0", "short")
     assert old["WHY"].endswith("only 88.3 GiB are free of running reservations")
-    # each=32 over ONE compile's peak: with 10 of 32 cores dealt it starts at once with the 22 free cores (30 compiles'
-    # memory would fit), reserving 22 peaks
+    # each=32 over ONE compile's peak, 10 of 32 cores held or dealt: 22 free (at least the quarter, 8), 30 compiles'
+    # memory would fit (92,542,906 kB // 3,072,000): it starts with 22, reserving 22 peaks
     new = decide(KIND="each", N=32, EST=LINK_PEAK_KB, RESERVED=RUNNING_KB, CORES_USED=10)
     assert (new["OK"], new["HOW"], new["N"], new["RES"]) == ("1", "fit", "22", str(22 * LINK_PEAK_KB))
-    # memory, not cores, bounds it when the cores are free: floor((212,500,000 - 119,957,094) / 3,072,000) = 30
     assert decide(KIND="each", N=32, EST=LINK_PEAK_KB, RESERVED=RUNNING_KB)["N"] == "30"
     # it waits only while not ONE compile fits (5 kB short of one here), and then for one job, never for all 32
     one = decide(KIND="each", N=32, EST=LINK_PEAK_KB, RESERVED=BUDGET_KB - LINK_PEAK_KB + 5)
     assert (one["OK"], one["N"], one["WAIT"], one["CODE"]) == ("0", "0", "memory", "onejob")
     assert decide(KIND="each", N=32, EST=LINK_PEAK_KB, RESERVED=BUDGET_KB - LINK_PEAK_KB)["N"] == "1"
+    # a missing link-cpu row: the default per job (3000 MB) times the jobs it is dealt, never 32 x: 8 dealt, 8 peaks
+    eight = decide(KIND="each", N=32, EST=LINK_PEAK_KB, CORES_USED=24)
+    assert (eight["OK"], eight["N"], eight["RES"]) == ("1", "8", str(8 * LINK_PEAK_KB))
 
 
-@needs_bash4
-def test_the_cores_of_a_unit():
-    # upto=N waits for a quarter of N, then takes every free core up to N
-    assert decide(KIND="upto", N=32, CORES_USED=28)["CODE"] == "cores"
-    got = decide(KIND="upto", N=32, CORES_USED=24)
-    assert (got["OK"], got["N"]) == ("1", "8")
-    assert decide(KIND="upto", N=32)["N"] == "32"
-    # a library build (jobs=0) never waits for cores: its compiles wait for the compile slots
+def test_the_cores_of_a_unit_in_one_total():
+    # an each= unit waits for a quarter of its jobs' cores (it is dealt once, at its start) and posts that need
+    q = decide(KIND="each", N=32, CORES_USED=26)
+    assert (q["OK"], q["WAIT"], q["CODE"], q["WANT"]) == ("0", "cores", "cores", "8")
+    assert q["WHY"] == ("cores: 26 of 32 cores held or dealt (0 compiles holding the box's compile cores), it needs 8")
+    # nothing held or dealt: one core is enough to start
+    assert decide(KIND="each", N=32, CORES=4, CORES_USED=0)["N"] == "4"
+    # a unit whose compiles each hold a compile core (jobs=0: a library, build-cpu, fastchecks-<t>) never waits here
     assert decide(KIND="fixed", N=0, CORES_USED=32)["OK"] == "1"
-    # a one-core unit waits when every core is dealt, and says so
+    # a one-core unit waits when every core is held or dealt, and posts 1
     full = decide(CORES_USED=32)
-    assert (full["OK"], full["WAIT"]) == ("0", "cores")
-    assert full["WHY"].startswith("cores: 32 of 32 cores dealt to its tier (0 library compiles in them), it needs 1")
-    # a fixed unit larger than the cores runs when its tier holds none
+    assert (full["OK"], full["WAIT"], full["WANT"]) == ("0", "cores", "1")
+    # a fixed unit larger than the cores runs when nothing is held or dealt
     assert decide(N=40)["OK"] == "1" and decide(N=40, CORES_USED=1)["OK"] == "0"
 
 
-@needs_bash4
-def test_the_free_cores_count_the_library_slots_and_every_jobs_entry(tmp_path):
+def _function(path: Path, name: str) -> str:
+    text = path.read_text()
+    start = text.index(f"\n{name}() {{") + 1
+    return text[start:text.index("\n}\n", start) + 3]
+
+
+def test_the_free_cores_count_every_compile_core_held_and_every_unit_dealt(tmp_path):
+    """sched_cores_scan under the system bash (3.2 on macOS): the slot holders (libraries and check programs alike) and
+    every live unit's dealt cores, one total."""
     home, slots = tmp_path / "box", tmp_path / "slots"
     (home / "jobs").mkdir(parents=True)
     (slots / "run").mkdir(parents=True)
     live = [subprocess.Popen(["sleep", "60"]) for _ in range(3)]
     try:
-        for p in live[:2]:                                    # two library compiles hold a slot
-            (slots / "run" / str(p.pid)).write_text("trees\thost\tidentical\t-\t0\t0\n")
-        (slots / "run" / "999999999").write_text("dead\n")    # a dead wrapper's entry: not counted
-        (home / "jobs" / "A-link-cpu").write_text(f"{live[2].pid} 5 normal\n")
-        (home / "jobs" / "B-build-cpu").write_text(f"{live[2].pid} 7 low\n")
-        (home / "jobs" / "C-gone").write_text("999999999 4 normal\n")
-        script = (f'set -u\n. "$1"\nSCHED_HOME={shlex.quote(str(home))}; SCHED_SLOTS_DIR={shlex.quote(str(slots))}\n'
-                  'sched_cores_scan\necho "$SCHED_LIB_COMPILES $SCHED_CORES_NORMAL $SCHED_CORES_ALL"\n')
-        got = subprocess.run(["bash", "-c", script, "x", str(SCHED)], capture_output=True, text=True, timeout=60)
-        assert got.stdout.split() == ["2", "7", "14"], got.stdout + got.stderr
+        (slots / "run" / str(live[0].pid)).write_text("trees\thost\tidentical\t-\t0\t0\n")   # a library compile
+        (slots / "run" / str(live[1].pid)).write_text("check\tcheck\t-\t-\t1\t0\n")           # a check program
+        (slots / "run" / "999999999").write_text("dead\n")    # a dead holder's entry: not counted
+        (home / "jobs" / "A-link-cpu").write_text(f"{live[2].pid} 5\n")
+        (home / "jobs" / "B-shard-0").write_text(f"{live[2].pid} 7 normal\n")   # (a third field of before: read past)
+        (home / "jobs" / "C-gone").write_text("999999999 4\n")
+        script = (f'set -u\n{_function(SCHED, "sched_cores_scan")}\n'
+                  f'SCHED_HOME={shlex.quote(str(home))}; SCHED_SLOTS_DIR={shlex.quote(str(slots))}\n'
+                  'sched_cores_scan\necho "$SCHED_SLOT_COMPILES $SCHED_CORES_USED"\n')
+        got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+        assert got.stdout.split() == ["2", "14"], got.stdout + got.stderr
         assert not (home / "jobs" / "C-gone").exists()        # a dead unit's entry is dropped
     finally:
         for p in live:
-            p.kill(); p.wait()
+            p.kill()
+            p.wait()
 
 
-@needs_bash4
-def test_an_upto_unit_counts_the_compiles_it_runs_now_never_more_than_dealt(tmp_path):
-    home = tmp_path / "box"; (home / "jobs").mkdir(parents=True)
-    unit = subprocess.Popen(["sleep", "60"])
+def test_a_unit_waiting_for_cores_posts_its_need_for_the_compile_cores(tmp_path):
+    slots = tmp_path / "slots"
+    script = (f'set -u\n{_function(SCHED, "sched_want")}\n'
+              f'SCHED_SLOTS_DIR={shlex.quote(str(slots))}; SCHED_TAG=cpc1-0007\n'
+              'sched_want 3; cat "$SCHED_SLOTS_DIR/want/cpc1-0007"; echo "pid $$"\n'
+              'sched_want 0; [ -e "$SCHED_SLOTS_DIR/want/cpc1-0007" ] && echo still || echo removed\n')
+    got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    lines = got.stdout.splitlines()
+    assert len(lines) == 3 and lines[0] == f"{lines[1].split()[1]} 3" and lines[2] == "removed", got.stdout + got.stderr
+
+
+def test_the_compile_cores_count_the_dealt_and_the_wanted_cores(tmp_path):
+    jobs, slots = tmp_path / "jobs", tmp_path / "slots"
+    jobs.mkdir()
+    (slots / "want").mkdir(parents=True)
+    me = os.getpid()
+    (jobs / "A-link-cpu").write_text(f"{me} 5\n")
+    (jobs / "A-shard-3").write_text(f"{me} 7 normal\n")
+    (jobs / "A-gone").write_text("999999999 4\n")       # a dead unit: not counted
+    (jobs / "A-junk").write_text("x\n")
+    (slots / "want" / "A").write_text(f"{me} 2\n")
+    (slots / "want" / "B").write_text("999999999 9\n")
+    assert sched.dealt_cores(str(jobs)) == 12 and sched.wanted_cores(str(slots)) == 2
+    env = {sched.BOX_JOBS_ENV: str(jobs)}
+    # THE ORDER OF WORK: the host library (0) leaves no core for a waiting unit; every later priority leaves its want
+    assert sched.box_others(0, str(slots), env)() == 12
+    assert sched.box_others(1, str(slots), env)() == 14 and sched.box_others(3, str(slots), env)() == 14
+    # no jobs directory (another caller): the running foreign compiles, as before (none in this test's /proc view)
+    assert sched.box_others(1, str(slots), {}, proc=str(tmp_path / "noproc"))() == 0
+
+
+def test_a_waiter_takes_a_core_only_when_the_dealt_cores_leave_one(tmp_path):
+    slots = tmp_path / "slots"
+    (slots / "wait").mkdir(parents=True)
+    me = os.getpid()
+    fd, index = sched.take_slot(slots, 2, me, sched.slot_rank(1, None, 1), poll=0.0, clock=lambda _s: None,
+                                others=lambda: 1)
+    assert index in (0, 1)
+    calls = []
+
+    def clock(_s):
+        calls.append(1)
+        if len(calls) >= 3:
+            raise TimeoutError
+    # one slot held, one core dealt to a unit: 2 cores, none free
+    with pytest.raises(TimeoutError):
+        sched.take_slot(slots, 2, me + 1, sched.slot_rank(1, None, 2), poll=0.0, clock=clock, others=lambda: 1)
+    os.close(fd)
+    fd2, _ = sched.take_slot(slots, 2, me + 1, sched.slot_rank(1, None, 2), poll=0.0, clock=lambda _s: None,
+                             others=lambda: 1)
+    os.close(fd2)
+
+
+def _holder(slots, jobs, priority, cores=1):
+    env = dict(os.environ, MOJOLEARN_COMPILE_SLOTS_DIR=str(slots), MOJOLEARN_COMPILE_SLOTS=str(cores),
+               MOJOLEARN_COMPILE_PRIORITY=str(priority), MOJOLEARN_BOX_JOBS_DIR=str(jobs))
+    return subprocess.Popen([sys.executable, "-B", str(COMPILE_SCHED), "hold", "--name", "check", "--took", "60"],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+
+
+def _held_within(p, seconds):
+    import select
+    ready, _, _ = select.select([p.stdout], [], [], seconds)
+    return p.stdout.readline().strip() if ready else ""
+
+
+def test_hold_keeps_one_box_core_per_check_compile_until_its_caller_closes_it(tmp_path):
+    """compile_sched.py hold (native_testsuite_groups.py compile runs one per program): one core of a one-core box;
+    a second compile waits until the first closes its stdin; a waiting test slice's posted want keeps a priority-3 (the
+    GPU-target fast programs) waiter off the core while the host library (0) still takes it."""
+    slots, jobs = tmp_path / "slots", tmp_path / "jobs"
+    jobs.mkdir()
+    first = _holder(slots, jobs, 1)
+    second = None
     try:
-        script = f'''set -u
-. "$1"
-SCHED_HOME={shlex.quote(str(home))}; SCHED_TAG=A
-SCHED_PID[build-cpu]={unit.pid}; SCHED_JOBS[build-cpu]=32; SCHED_UPTO[build-cpu]=1; SCHED_TIER[build-cpu]=low
-LIVE=''
-sched_unit_live() {{ SCHED_LIVE=$LIVE; }}
-LIVE=40; sched_jobs_live; cat "$SCHED_HOME/jobs/A-build-cpu"
-LIVE=9; sched_jobs_live; cat "$SCHED_HOME/jobs/A-build-cpu"
-LIVE=''; sched_jobs_live; cat "$SCHED_HOME/jobs/A-build-cpu"
-'''
-        got = subprocess.run(["bash", "-c", script, "x", str(SCHED)], capture_output=True, text=True, timeout=60)
-        assert got.stdout.splitlines() == [f"{unit.pid} 32 low", f"{unit.pid} 9 low", f"{unit.pid} 32 low"], \
-            got.stdout + got.stderr
+        assert _held_within(first, 20) == "held 0"
+        assert [p.name for p in (slots / "run").iterdir()] == [str(first.pid)]
+        second = _holder(slots, jobs, 1)
+        assert _held_within(second, 3) == ""                    # the one core is held
+        first.stdin.close()
+        first.wait(timeout=20)
+        assert _held_within(second, 20) == "held 0"
+        second.stdin.close()
+        second.wait(timeout=20)
+        # a test slice waits for a core (its job posts 1): a fast program waits, the host library does not
+        (slots / "want").mkdir(exist_ok=True)
+        (slots / "want" / "A").write_text(f"{os.getpid()} 1\n")
+        fast = _holder(slots, jobs, 3)
+        assert _held_within(fast, 3) == ""
+        host = _holder(slots, jobs, 0)
+        assert _held_within(host, 20) == "held 0"
+        for p in (fast, host):
+            p.stdin.close()
+            p.kill()
+            p.wait(timeout=20)
     finally:
-        unit.kill(); unit.wait()
+        for p in (first, second):
+            if p is not None and p.poll() is None:
+                p.kill()
+                p.wait()
+
+
+PROGRAM_PLAN = """tree /t
+group stats a b
+form stats front
+cost stats 455 510000 2/2
+group shared_0 c
+cost shared_0 90 13212058 0/1
+single resident why
+est resident 90 2472960
+est c 90 1
+"""
+
+
+def test_the_plan_counts_the_check_programs_and_compares_the_boxes(tmp_path, capsys):
+    plan = tmp_path / "testsuite-plan-cpu.txt"
+    plan.write_text(PROGRAM_PLAN)
+    got = sched.read_program_plan(plan)
+    assert got == {"stats": (455.0, True), "shared_0": (90.0, False), "resident": (90.0, False)}
+    # an unmeasured program counts at the longest measured one (round 6: estimated 90 s, compiled 3,810 s)
+    assert sched.program_seconds(got) == {"stats": (455.0, True), "shared_0": (455.0, False), "resident": (455.0, False)}
+    assert sched.program_seconds({"x": (90.0, False)}) == {"x": (sched.UNMEASURED_PROGRAM_S, False)}
+    assert sched.main(["plan", "--cores", "2", "--only", "--staging-s", "0", "--margin", "1",
+                       "--programs", f"host:{plan}"]) == 0
+    out = capsys.readouterr().out
+    # three programs of 455 s on 2 cores: 910 s; the cap ceil(910 / 60) + 20
+    assert ("PLAN checks host (priority 1): 3 check programs, 1365 compiler seconds recorded; 2 never measured, counted "
+            "at 455 s each: resident,shared_0, longest stats 455 s; done at about 15 min") in out
+    assert "PLAN boxes: one box (only the host library's work is planned)" in out and out.rstrip().endswith("CAP 36")
+    # the same set for sm_80 too (priority 3): one box 1365 s, two boxes 910 s; more than 1.25 x apart: two
+    assert sched.main(["plan", "--cores", "2", "--only", "--staging-s", "0", "--margin", "1",
+                       "--programs", f"host:{plan}", "--programs", f"sm_80:{plan}"]) == 0
+    out = capsys.readouterr().out
+    assert "PLAN checks sm_80 (priority 3): 3 check programs" in out
+    assert "PLAN boxes: one box 23 min of compiles; two boxes 15 min" in out and "recommended: 2" in out
+    # the box's record when a set has no plan yet: each program's newest row, the GPU column's for each fast target
+    record = tmp_path / "compile-costs.tsv"
+    record.write_text("cpu/front\tgroup\tstats\t400\t510000\ta,b\ncpu/front\tgroup\tstats\t455\t510000\ta,b\n"
+                      "gpu/front\tgroup\tcluster\t5240\t3587072\tx\ncpu\tsingle\tz\t60\t1\tz\njunk\n")
+    assert sched.read_program_record(record) == {"cpu": {"stats": (455.0, True), "z": (60.0, True)},
+                                                 "gpu": {"cluster": (5240.0, True)}}
+    # a planned set and no record, and a build with no program information: said, never counted as 0 s
+    assert sched.main(["plan", "--cores", "2", "--only", "--build", "gfx942:fast:2", "--record",
+                       str(tmp_path / "none.tsv")]) == 0
+    assert "PLAN check programs of gfx942: no plan and no record" in capsys.readouterr().out
+    assert sched.PRIORITY_CHECK_PROGRAMS < sched.PRIORITY_FAST_LIBRARIES < sched.PRIORITY_FAST_PROGRAMS
+
+
+def test_lib_peaks_gives_the_check_programs_their_units_measured_peaks(tmp_path, capsys):
+    import native_testsuite_groups as ntg
+    rows = [{"target": "host", "mode": "identical", "unit": "trees", "toolchain": "t", "compiler_s": 700.0,
+             "basis": "cpu", "seconds": 700.0, "real_s": 700.0, "user_s": 690.0, "sys_s": 5.0, "wait_s": 0.0,
+             "threads": 1.0, "peak_gib": 3.5, "host": "h", "when": 1.0},
+            {"target": "host", "mode": "identical", "unit": "nopeak", "toolchain": "t", "compiler_s": 10.0,
+             "basis": "cpu", "seconds": 10.0, "real_s": 10.0, "user_s": 9.0, "sys_s": 1.0, "wait_s": 0.0,
+             "threads": 1.0, "peak_gib": -1.0, "host": "h", "when": 1.0},
+            {"target": "sm_80", "mode": "fast", "unit": "trees", "toolchain": "t", "compiler_s": 900.0,
+             "basis": "cpu", "seconds": 900.0, "real_s": 900.0, "user_s": 890.0, "sys_s": 5.0, "wait_s": 0.0,
+             "threads": 1.0, "peak_gib": 4.0, "host": "h", "when": 1.0}]
+    hist = tmp_path / "compile_history.tsv"
+    hist.write_text(sched.history_text(rows))
+    out = tmp_path / "plan" / "lib-peaks-host-identical.tsv"
+    assert sched.main(["lib-peaks", "--history", str(hist), "--target", "host", "--mode", "identical",
+                       "--out", str(out)]) == 0
+    # the table native_testsuite_groups.library_costs reads (the program's base: seconds and peak kB); a row with no
+    # measured peak is left out, another target's never taken
+    assert ntg.library_costs(str(out)) == {"trees": (700.0, 3.5 * 1048576)}
+    assert sched.main(["lib-peaks", "--history", str(hist), "--target", "gfx942", "--mode", "fast",
+                       "--out", str(tmp_path / "x.tsv")]) == 1
+    assert "no row of gfx942 fast with a measured peak" in capsys.readouterr().out
+
+
+def test_the_summary_line_mean_min_and_the_longest_stretch_below_80_percent(tmp_path):
+    samples = tmp_path / "busy_cores.txt"
+    samples.write_text("30\n10\n5\n4\n31\n")
+    log = tmp_path / "busy_reasons.tsv"
+    log.write_text("1000\t30\t-\t\n1060\t10\tmemory\td1\n1120\t5\tmemory\td2\n1180\t4\tcores\td3\n1240\t31\t-\t\n")
+    script = f'set -u\n{_function(SCHED, "sched_busy_report")}\nsched_busy_report {shlex.quote(str(samples))} {shlex.quote(str(log))} 32\n'
+    got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    line = got.stdout.strip()
+    # mean (30+10+5+4+31)/5 = 16.0, min 4; the stretch 1060..1180 below 25.6, three reports of 60 s each, its most
+    # given cause memory (two of three), with the last detail that cause gave
+    assert line.startswith("busy cores mean 16.0, min 4.0 of 32 (5 samples); longest stretch below 80% (25.6 of 32): "
+                           "3 min, "), line + got.stderr
+    assert line.endswith(" UTC, lowest 4, cause: memory (d2)"), line
+    log.write_text("1000\t30\t-\t\n")
+    got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    assert got.stdout.strip().endswith("no stretch below 80% (25.6 of 32) in the minute reports"), got.stdout
 
 
 DRIVER = r"""
@@ -196,10 +382,13 @@ _DONE = re.compile(r"^(\d+\.\d+) \[\w+\] done (\S+) rc=")
 
 
 def _loop(tmp_path, tag, cores, budget, total, units, hook):
-    home = tmp_path / f"box-{tag}"; home.mkdir()
+    home = tmp_path / f"box-{tag}"
+    home.mkdir()
     (home / "busy").write_text("1.0\n")       # below 80 percent: the reason lines are printed
-    res = tmp_path / tag; (res / "rc").mkdir(parents=True)
-    driver = tmp_path / "driver.sh"; driver.write_text(DRIVER)
+    res = tmp_path / tag
+    (res / "rc").mkdir(parents=True)
+    driver = tmp_path / "driver.sh"
+    driver.write_text(DRIVER)
     env = dict(os.environ, HOOK="1" if hook else "0")
     got = subprocess.run(["bash", str(driver), str(SCHED), str(home), tag, str(res), str(budget), str(total),
                           str(cores), *units], capture_output=True, text=True, timeout=120, env=env)
@@ -215,26 +404,22 @@ def _loop(tmp_path, tag, cores, budget, total, units, hook):
 def test_round_6_in_the_loop_the_slices_backfill_and_the_held_unit_starts_when_it_would_have(tmp_path):
     """The planted schedule: r1 runs 4 s holding 6 of 10 GiB; big (7 GiB) waits and holds its 7 GiB; four 1 GiB slices
     of 1 s each. The rule before: the slices wait for r1's end. BACKFILL: they start at once, end before r1, and big
-    starts when it starts with no slices queued at all (the same schedule without them)."""
+    starts when it starts with no slices queued at all (the same schedule without them): never delayed."""
     budget, total = 10 * GIB, 12 * GIB
     run = [f"r1_4\tx\t{6 * GIB}", f"big_2\tx\t{7 * GIB}"]
     slices = [f"s{i}_1\tx\t{GIB}" for i in range(1, 5)]
-    _out_b, base, done_b, _ = _loop(tmp_path, "B", 8, budget, total, run, hook=True)
+    _out_b, base, _done_b, _ = _loop(tmp_path, "B", 8, budget, total, run, hook=True)
     out_o, old, done_o, _ = _loop(tmp_path, "O", 8, budget, total, run + slices, hook=False)
-    out_n, new, done_n, res_n = _loop(tmp_path, "N", 8, budget, total, run + slices, hook=True)
+    _out_n, new, done_n, res_n = _loop(tmp_path, "N", 8, budget, total, run + slices, hook=True)
     names = [f"s{i}_1" for i in range(1, 5)]
-    # the rule before: every slice waits for r1 to end, and the minute report says why, with its own numbers
     assert all(old[s][0] >= done_o["r1_4"] for s in names), (old, done_o)
     assert ("BELOW 80%: s1_1 waits: memory: needs 1.0 GiB: 6.0 GiB reserved by running units + 7.0 GiB held for waiting "
             "units (O-big_2) + 1.0 > budget 10.0 GiB; no backfill: its recorded seconds are unknown (only the memory "
             "beyond the holds)") in out_o, out_o
-    # BACKFILL: every slice starts and ends while r1 runs, each start line says why it was allowed
     assert all(new[s][0] < done_n["r1_4"] and done_n[s] <= done_n["r1_4"] for s in names), (new, done_n)
     assert all("BACKFILL: it runs 1 s (recorded) and the earliest running unit ends in " in new[s][1] for s in names)
     assert "the 7.0 GiB held (N-big_2) cannot be used" in new["s1_1"][1]
     assert all((res_n / "rc" / s).read_text().strip() == "0" for s in names + ["r1_4", "big_2"])
-    # the held unit is never delayed: from r1's start, big starts when it does with no slices at all (one tick, and
-    # the reaping of r1, of slack)
     rel_base = base["big_2"][0] - base["r1_4"][0]
     rel_new = new["big_2"][0] - new["r1_4"][0]
     assert rel_base >= 3.5 and abs(rel_new - rel_base) <= 1.0, (rel_base, rel_new)
@@ -243,53 +428,22 @@ def test_round_6_in_the_loop_the_slices_backfill_and_the_held_unit_starts_when_i
 
 @needs_bash4
 @needs_flock
-def test_the_dealt_cores_never_exceed_the_cores_of_their_tier(tmp_path):
-    """build-cpu-like and fastchecks-like units (upto=8 low), a link-cpu-like unit (each=8) and six one-core slices on
-    8 cores: every start line's own count of the cores dealt on the box stays within the cores, the normal tier
-    (the library's compiles, the checks, the linked compiles) counted alone and the low tier with everything."""
-    units = [f"bld_3\tx\t{GIB}\tupto=8\tlow", f"fc1_2\tx\t{GIB}\tupto=8\tlow", f"lnk_2\tx\t{GIB // 2}\teach=8"]
+def test_the_cores_held_or_dealt_never_exceed_the_cores(tmp_path):
+    """A compile unit (jobs=0: its compiles hold compile cores, none here), a link-cpu-like unit (each=8) and six one-core
+    slices on 8 cores: every start line's own count of the cores held or dealt on the box stays within the cores."""
+    units = [f"bld_3\tx\t{GIB}\tjobs=0", f"lnk_2\tx\t{GIB // 2}\teach=8"]
     units += [f"sh{i}_1\tx\t{GIB // 4}" for i in range(1, 7)]
     out, starts, dones, res = _loop(tmp_path, "C", 8, 100 * GIB, 120 * GIB, units, hook=False)
-    assert len(starts) == 9, out
-    tiers = re.compile(r"(\d+) core\(s\) dealt \((fixed|upto|each) (\d+), (normal|low)\); cores dealt on the box now: "
-                       r"normal (\d+) \(library compiles 0\), all (\d+), of 8")
+    assert len(starts) == 8, out
+    total = re.compile(r"(\d+) core\(s\) dealt \((fixed|each) (\d+)\); cores held or dealt on the box now: (\d+) of 8")
     for name, (_t, text) in starts.items():
-        m = tiers.search(text)
+        m = total.search(text)
         assert m, text
-        dealt, tier, normal, every = int(m.group(1)), m.group(4), int(m.group(5)), int(m.group(6))
-        assert dealt == int((res / f"got-{name}").read_text())   # what run_unit was handed (SCHED_UNIT_JOBS)
-        assert normal <= 8
-        if tier == "low":
-            assert every <= 8, text
-    # build-cpu's like took every core; the second low unit waited for a quarter of them; the linked unit took its
-    # 8 compiles beside the low tier and reserved 8 compiles' memory; the slices waited for the linked compiles' cores
-    assert (res / "got-bld_3").read_text().strip() == "8" and (res / "got-lnk_2").read_text().strip() == "8"
-    assert 2 <= int((res / "got-fc1_2").read_text()) <= 8
-    assert "start lnk_2 (estimate 4.0 GiB" in out
+        assert int(m.group(1)) == int((res / f"got-{name}").read_text())   # what run_unit was handed
+        assert int(m.group(4)) <= 8, text
+    assert (res / "got-bld_3").read_text().strip() == "0" and (res / "got-lnk_2").read_text().strip() == "8"
     assert all(starts[f"sh{i}_1"][0] >= dones["lnk_2"] for i in range(1, 7)), (starts, dones)
-    assert "BELOW 80%: waiting for cores: " in out and "BELOW 80%: sh1_1 waits: cores: 8 of 8 cores dealt" in out
-
-
-@needs_bash4
-def test_the_summary_line_mean_min_and_the_longest_stretch_below_80_percent(tmp_path):
-    samples = tmp_path / "busy_cores.txt"; samples.write_text("30\n10\n5\n4\n31\n")
-    log = tmp_path / "busy_reasons.tsv"
-    log.write_text("1000\t30\t-\t\n1060\t10\tmemory\td1\n1120\t5\tmemory\td2\n1180\t4\tcores\td3\n1240\t31\t-\t\n")
-    script = f'set -u\n. "$1"\nsched_busy_report {shlex.quote(str(samples))} {shlex.quote(str(log))} 32\n'
-    got = subprocess.run(["bash", "-c", script, "x", str(SCHED)], capture_output=True, text=True, timeout=60)
-    line = got.stdout.strip()
-    assert line.startswith("busy cores mean 16.0, min 4.0 of 32 (5 samples); longest stretch below 80% (25.6 of 32): "
-                           "3 min, "), line + got.stderr
-    assert line.endswith(" UTC, lowest 4, cause: memory (d2)"), line
-    log.write_text("1000\t30\t-\t\n")
-    got = subprocess.run(["bash", "-c", script, "x", str(SCHED)], capture_output=True, text=True, timeout=60)
-    assert got.stdout.strip().endswith("no stretch below 80% (25.6 of 32) in the minute reports"), got.stdout
-
-
-def _function(path: Path, name: str) -> str:
-    text = path.read_text()
-    start = text.index(f"\n{name}() {{") + 1
-    return text[start:text.index("\n}\n", start) + 3]
+    assert "BELOW 80%: sh1_1 waits: cores: 8 of 8 cores held or dealt" in out
 
 
 @needs_bash4
@@ -319,41 +473,66 @@ done
                                        "shard-8 [] []"], got.stdout + got.stderr
 
 
-def test_the_job_deals_its_units_cores_through_the_variables_the_tools_already_read():
+def test_the_job_puts_every_compile_on_the_box_cores_in_the_order_of_work():
     job = JOB.read_text()
-    # the QUEUE lines (THE CORES OF A UNIT)
-    assert 'QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock	upto=$CORES	low")' in job
-    assert 'QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock	upto=$CORES	low")' in job
+    # the QUEUE lines (THE CORES OF A UNIT, ONE TOTAL)
+    assert 'QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock	jobs=0")' in job
+    assert 'QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock	jobs=0")' in job
     assert 'LINK_LINE="link-cpu	link-cpu	$LINK_PEAK	each=$LINK_JOBS"' in job
     assert "$(( LINK_JOBS * LINK_PEAK ))" not in job          # never one estimate of every linked compile again
-    assert job.count('lock	jobs=0")') == 4                  # lib-cpu (three places) and fastlib: the compile slots
-    assert 'QUEUE+=("tools	tool-test-file	$TT_PEAK	each=$CORES")' in job
-    # the cores reach the units through NC_TS_JOBS / NC_LINK_JOBS, which native_testsuite.sh already reads
-    assert job.count('NC_TS_JOBS="${SCHED_UNIT_JOBS:-$CORES}"') == 2
+    assert job.count('lock	jobs=0")') == 6                  # lib-cpu (three places), fastlib, build-cpu, fastchecks
+    assert "upto=" not in job and "	low" not in job and "sched_unit_live" not in job
+    # THE ORDER OF WORK: 0 the host library, 1 the CPU check programs, 2 the GPU-target libraries, 3 their programs
+    for unit, prio in (("lib-cpu|libcore-cpu", 0), ("build-cpu", 1), ("fastlib-*", 2), ("fastchecks-*", 3)):
+        assert re.search(re.escape(unit) + r'\) cmd=\((?:nice -n 10 )?env "\$\{LIB_SLOTS_ENV\[@\]\}" '
+                         rf'MOJOLEARN_COMPILE_PRIORITY={prio} ', job), unit
+    assert 'MOJOLEARN_BOX_JOBS_DIR="$BASE/jobs"' in job and "SCHED_HOME=$BASE;" in job
+    assert job.count('NC_TS_JOBS="$CORES"') == 2               # the workers; the compile cores bound them
     assert 'NC_LINK_JOBS="${SCHED_UNIT_JOBS:-$LINK_JOBS}"' in job
-    ts = (ROOT / "tools/ops/native_testsuite.sh").read_text()
-    assert "jobs=${NC_TS_JOBS:-$cores}" in ts and "jobs=${NC_LINK_JOBS:-" in ts
-    assert "SCHED_SLOTS_DIR=$SLOTS_DIR" in job and "sched_busy_report" in job
+    # the programs' memory from THE HISTORY, the records kept on TERM, the peaks rows as each unit ends
+    assert 'NC_TS_LIB_PEAKS="$(lib_peaks_for host identical "$LIB_STORE/peaks.tsv")"' in job
+    assert "keep_records\n    say \"STOPPED by TERM" in job and 'peaks_row "$name"' in job
+    assert "replan_programs" in job and '--record "$TSC/compile-costs.tsv"' in job
+    # the check programs hold a box core BEFORE their memory admission, outside compile_unit's timed span
+    groups = (ROOT / "tools/ops/native_testsuite_groups.py").read_text()
+    body = groups[groups.index("    def compile_waiting():"):]
+    assert body.index("core = hold_core(took)") < body.index("unit = take()") < body.index('compile_unit "$0"')
+    assert '"hold", "--name", "check"' in groups and "free_core(core)" in body
 
 
-def test_no_build_key_moves():
-    """Every file this lane touched is in no library, unit-store, verdict-table or fast-check program-set key, and the
-    variables that carry the cores (NC_TS_JOBS, NC_LINK_JOBS) are in no build environment key."""
-    sys.path.insert(0, str(ROOT / "tools" / "ops"))
+def test_no_library_program_or_verdict_key_moves():
+    """The files of this lane and its audit are in no library, unit-store, verdict-table or check-program key; the one
+    keyed file the audit edited, native_testsuite_groups.py, is a FAST_BUILD_INPUTS file (the fast program SET key:
+    a set is taken whole only when it matches; round 6 stored none) and in no other key: the programs themselves are
+    keyed by their own inputs (native_testsuite_cache), so each is still reused by its key. The variables that carry
+    the cores and the compile cores are in no build environment key."""
     sys.path.insert(0, str(ROOT / "tools"))
     import bincache
     import capi_split
     import check_tiers
     import native_testsuite_cache
     import verdict_table
-    touched = ("tools/ops/box_mem_sched.sh", "tools/ops/cpu_box_checks_job.sh", "tools/ops/compile_sched.py",
-               "tools/cpu_central.sh")
+    touched = ("tools/ops/box_mem_sched.sh", "tools/ops/box_sched_decide.sh", "tools/ops/cpu_box_checks_job.sh",
+               "tools/ops/compile_sched.py", "tools/cpu_central.sh")
+    for path in touched + ("tools/ops/native_testsuite_groups.py",):
+        assert path not in capi_split.KEY_BUILD and path not in check_tiers.LIBRARY_BUILD, path
+        assert path not in verdict_table.FAST_TOOLS, path
+        assert not check_tiers._under(path, check_tiers.ALL_ADAPTERS), path
+        assert not check_tiers._under(path, check_tiers.RUN_MACHINERY), path
     for path in touched:
-        assert path not in capi_split.KEY_BUILD and path not in check_tiers.LIBRARY_BUILD
-        assert path not in check_tiers.FAST_BUILD_INPUTS and path not in verdict_table.FAST_TOOLS
-        assert not check_tiers._under(path, check_tiers.ALL_ADAPTERS)
-        assert not check_tiers._under(path, check_tiers.RUN_MACHINERY)
-    for var in ("NC_TS_JOBS", "NC_LINK_JOBS", "SCHED_UNIT_JOBS"):
-        assert not var.startswith(bincache.KEY_ENV_PREFIXES)
-        assert not var.startswith(native_testsuite_cache.TS_KEYED_ENV_PREFIXES)
-        assert var not in capi_split.KEY_ENV
+        assert path not in check_tiers.FAST_BUILD_INPUTS, path
+    assert "tools/ops/native_testsuite_groups.py" in check_tiers.FAST_BUILD_INPUTS
+    for var in ("NC_TS_JOBS", "NC_LINK_JOBS", "SCHED_UNIT_JOBS", "NC_TS_LIB_PEAKS"):
+        assert not var.startswith(bincache.KEY_ENV_PREFIXES), var
+        assert not var.startswith(native_testsuite_cache.TS_KEYED_ENV_PREFIXES), var
+    for var in ("MOJOLEARN_COMPILE_SLOTS_DIR", "MOJOLEARN_COMPILE_SLOTS", "MOJOLEARN_COMPILE_PRIORITY",
+                sched.BOX_JOBS_ENV):
+        assert var not in capi_split.KEY_ENV, var
+        assert not var.startswith(native_testsuite_cache.TS_KEYED_ENV_PREFIXES), var
+    # the grouping (native_testsuite_groups.py plan, the programs' member lists: their cache keys) is given the
+    # allocation's cores, never the cores a unit is dealt (NC_TS_JOBS reaches `compile --workers` only)
+    ts = (ROOT / "tools/ops/native_testsuite.sh").read_text()
+    plan_call = ts[ts.index("native_testsuite_groups.py plan --column"):]
+    plan_call = plan_call[:plan_call.index('> "$out/logs/testsuite-plan-')]
+    assert '--cores "$cores"' in plan_call and "jobs" not in plan_call
+    assert "jobs=${NC_TS_JOBS:-$cores}" in ts and "cores=$(alloc_cores)" in ts
