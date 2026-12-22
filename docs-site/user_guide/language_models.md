@@ -56,7 +56,7 @@ check the descriptor against the batches you pass; after a restore, you feed the
 
 | Method | Format | Use |
 |---|---|---|
-| `export_checkpoint(path)` / `from_checkpoint(path)` | JSON, at most 2 MiB | Small models |
+| `save(path)` / `LanguageModelTrainer.load(path)` | JSON, at most 2 MiB | Small models |
 | `export_checkpoint_binary(path)` / `from_checkpoint_binary(path)` | Binary `mojolearn.byte-lm-stream.v1` | Any size; returns the file's SHA-256 |
 | `state_dict()` / `load_state_dict(state)` | Python dict | In-process handoff |
 

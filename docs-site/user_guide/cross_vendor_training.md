@@ -38,10 +38,10 @@ import mojolearn
 model = mojolearn.Sequential().linear(16).relu().linear(1)
 model = model.configure(mojolearn.nn.MSELoss(), mojolearn.optim.Adam(lr=0.01))
 model = model.fit(X, y, epochs=2, batch_size=32, seed=0)
-model.save_checkpoint("model.ckpt")
+model.save("model.ckpt")   # optimizer=True, the default: the whole training state
 
 # On the second machine (for example, an Apple GPU, or a CPU-only install)
-model = mojolearn.Sequential.from_checkpoint("model.ckpt")
+model = mojolearn.Sequential.load("model.ckpt")
 model = model.fit(X, y, epochs=2, resume=True)   # the same parameters as fit(X, y, epochs=4)
 ```
 

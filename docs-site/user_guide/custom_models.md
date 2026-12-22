@@ -101,7 +101,7 @@ model.apply_gradients(grads * 0.5)
 ```
 
 The parameters, the optimizer state and the step counter carry over between these calls and `fit`,
-so `save_checkpoint` and `fit(..., resume=True)` see every step.
+so `save` and `fit(..., resume=True)` see every step.
 
 ## Compose operations
 
@@ -273,7 +273,7 @@ is refused. A captured program can call it, so `Program.fit` and a saved program
 
 ## Check it on another machine
 
-`Sequential.export`, `Sequential.save_checkpoint` and `Program.save` write a report beside the model
+`Sequential.save` and `Program.save` write a report beside the model
 file, `<file>.verify.json`, with the model's outputs on seeded inputs. Copy both files to another
 machine running the same release and check them there:
 

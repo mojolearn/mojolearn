@@ -150,7 +150,7 @@ after seeing the other, use `--commitment` and `--challenge` first (see `python 
 ## Verify your own model
 
 The checks above use the library's own fixtures. To check a model you trained or imported, save it
-with `Program.save`, `Sequential.save_checkpoint` or `Sequential.export`, copy the model file and the
+with `Program.save` or `Sequential.save`, copy the model file and the
 `<file>.verify.json` written beside it to the other machine, and run:
 
 ```sh
