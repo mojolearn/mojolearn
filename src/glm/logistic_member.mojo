@@ -342,8 +342,18 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             if targets == 1 else String("(") + String(targets) + ", " + String(cols + width) + ")")
         raise Error("ValueError: Initialization coef is of shape (" + String(slot[].targets) + ", "
             + String(slot[].features + width) + "), expected shape " + expected)
-    var warm = asked and len(slot[].weights) == layout.weights
-    var start = slot[].weights.copy() if warm else List[Float32]()
+    # lane w659a: scikit-learn 1.9.1 (`warm_start_coef` = coef_, with intercept_ appended when THIS fit has
+    # fit_intercept) also keeps coef_ when fit_intercept changed between the fits: the intercept starts at the old
+    # intercept_ (0 after a fit without one) or is dropped. The weight block is the coefficients, targets contiguous,
+    # then the intercept row last (glm/logistic_model_state.mojo), so the start is the old block's first
+    # min(old, new) words and zeros after them; once per warm fit (no loop: one copy)
+    var warm = asked
+    var start = List[Float32]()
+    if warm:
+        start = List[Float32](length=layout.weights, fill=Float32(0))
+        var kept = min(len(slot[].weights), layout.weights)
+        if kept > 0:
+            unsafe_memcpy(dest=start.unsafe_ptr(), src=slot[].weights.unsafe_ptr(), count=kept)
     slot[].forget()
     if warm:
         slot[].weights = start^
