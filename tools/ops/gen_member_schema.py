@@ -1189,11 +1189,9 @@ PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "M
                   # into the estimators' devices, NO_DUPLICATES P4.)
                   "NN_SESSION": 62, "NN_SEQUENTIAL": 63, "NN_LAYER": 64, "NN_BLOCK": 65, "NN_OPTIM": 66,
                   "NN_SCHEDULE": 67, "NN_GENERATOR": 68, "NN_SCVI": 69, "LM_TOKENIZER": 70, "LM_BYTE": 71,
-                  "LM_CAUSAL": 72, "CROSS_VENDOR": 77,
-                  # lane w630 (task L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md): the native
-                  # AnnData-compatible container, formats/single_cell_data.mojo SCD_FAMILY; the next free number after
-                  # LINEAR_EXT 79, fixed here so its schema generates before core/member_families.mojo names it
-                  "SINGLE_CELL_DATA": 80}
+                  "LM_CAUSAL": 72, "CROSS_VENDOR": 77}
+# (lane w630a: SINGLE_CELL_DATA 80 is no row here: core/member_families.mojo names it until lane w622 merges, its leaf
+# core/member_family_single_cell_data.mojo after, and `family_numbers` reads it from there)
 
 
 def family_numbers():

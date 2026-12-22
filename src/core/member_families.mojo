@@ -135,7 +135,13 @@ comptime MEMBER_FAMILY_TEXT_FEATURES = 78   # CountVectorizer, TfidfVectorizer, 
 # (its route row names the entry directly, x_linear/member_route_rows_linext.mojo; no `member_table` slots).
 # 78 is lane w550-a17's (the text features family, merged separately); LINEAR_EXT takes 79 (audit w550-a4a).
 comptime MEMBER_FAMILY_LINEAR_EXT = 79      # OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSAC, TheilSen
-comptime MEMBER_FAMILY_COUNT = 80
+# lane w630 / w630a (2026-12-23): SINGLE_CELL_DATA 80, the native AnnData-compatible container. ITS HOME IS ITS LEAF,
+# core/member_family_single_cell_data.mojo (lane w622-untangle-hubs's form), which its own files import. These two
+# lines are for the record's readers until lane w622 merges (the route rows' bound, the header check and the schema
+# generator read this file alone before it): at that merge this module is lane w622's whole, the line below goes and
+# core/member_family_count.mojo says 81.
+comptime MEMBER_FAMILY_SINGLE_CELL_DATA = 80
+comptime MEMBER_FAMILY_COUNT = 81
 
 
 def member_family_root0_context(family: Int) -> Bool:
@@ -343,6 +349,8 @@ def member_family_name(family: Int) -> String:
         return String("TextFeatures")
     if family == MEMBER_FAMILY_LINEAR_EXT:
         return String("LinearExt")
+    if family == MEMBER_FAMILY_SINGLE_CELL_DATA:  # (lane w630a: until lane w622 merges; then "family 80", its rule)
+        return String("SingleCellData")
     return String("unknown")
 
 

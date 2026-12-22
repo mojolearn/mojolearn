@@ -18,7 +18,6 @@ Serial by nature."""
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_COUNT
 from core.member_route_rule import (
     MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal, member_route_mode_refusal,
     member_route_vendor_refusal,
@@ -27,6 +26,8 @@ from core.member_route_rows import member_route_row_device
 from formats.single_cell_data import scd_member_v1, SCD_FAMILY
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
+#: (a literal: the tools read each rows file's *_ROUTE_FAMILIES words as one line; the name is the leaf's
+#: MEMBER_FAMILY_SINGLE_CELL_DATA_NAME)
 comptime SCD_ROUTE_FAMILIES = "SingleCellData (80)"
 
 
@@ -38,7 +39,10 @@ def scd_route_serves(family: Int) -> Bool:
 def scd_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request this row cannot route, or "" when it can, in the resolver's order (family, device,
     vendor, mode) and words."""
-    if family < 0 or (family >= MEMBER_FAMILY_COUNT and family != SCD_FAMILY):
+    # (audit lane w630a: no bound of the family record here, MEMBER_FAMILY_COUNT before lane w622 and
+    # MEMBER_FAMILIES_LIMIT after it: the resolver and the formats unit ask `scd_route_serves` first, so a family this
+    # row is asked about is 80 or refused below; the file imports no word of the record and merges with w622 unchanged)
+    if family < 0:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     if not scd_route_serves(family):
         return ("NotImplementedError: mojolearn core: member family " + String(family)

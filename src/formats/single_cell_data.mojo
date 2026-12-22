@@ -117,6 +117,7 @@ from core.member_schema_types import (
 )
 from core.member_store import MemberStore
 from core.admission_array import ADMIT_LAYOUT_COLUMN_MAJOR
+from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_json_value import (
@@ -130,9 +131,9 @@ from core.py_str_repr import py_str_repr
 from formats.framework_tables_data import CONTAINERS_TABLE_JSON
 from formats.h5ad_read import H5adRead
 
-#: the family's number (core/member_families.mojo MEMBER_FAMILY_SINGLE_CELL_DATA; the number is fixed here and in
-#: tools/ops/gen_member_schema.py PASS3_FAMILIES so the two agree)
-comptime SCD_FAMILY = 80
+#: the family's number: its leaf core/member_family_single_cell_data.mojo (audit lane w630a: lane w622's form; was a
+#: literal 80 here and a PASS3_FAMILIES row in tools/ops/gen_member_schema.py, now read from the leaf by the tools)
+comptime SCD_FAMILY = MEMBER_FAMILY_SINGLE_CELL_DATA
 comptime SCD_KIND_DATA = 0
 
 # ---- the slots (module note, THE SLOTS)
