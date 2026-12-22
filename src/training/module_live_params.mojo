@@ -65,8 +65,8 @@ from sequence.module_params_words import (
 from sequence.module_params_words import (  # lane w605: the step in the model's own library
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_OP_SETTLE, LIVE_W_REQUEST, LIVE_W_REQUEST_COUNT, LIVE_W_FLOATS,
     LIVE_W_FLOATS_COUNT, LIVE_A_OWNER, LIVE_A_TOKEN, LS_PHASE, LS_KEY, LS_FORM, LS_MODELS, LS_N, LS_PACKED, LS_GRAD,
-    LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_T, LS_LAMB_FLAGS,
-    LS_STATES, LS_HEAD, LS_MODEL_WORDS, LS_M_GRAD, LF_RANGE, LIVE_PHASE_RELEASE,
+    LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_STATES, LS_HEAD, LS_MODEL_WORDS,
+    LS_M_GRAD, LF_RANGE, LIVE_PHASE_RELEASE,
 )
 
 #: the shape words of the first layout call (two words and a rank-4 shape for 21 tensors); a larger model answers the
@@ -124,13 +124,12 @@ struct ModuleLive(Movable, Defaultable):
     var block_fresh: Bool         # the block's state is the newest (a step ran since the host words were read)
     var host_newer: Bool          # the host words are the newest (a load_state_dict wrote them): put before a step
     # a sequence optimizer's carried host scalars of the step being sent (beta1^t, beta2^t, NAdam's mu product;
-    # sequence/recurrent.mojo OptState), one word each, written into its words at the commit (lane w605a: the torch
-    # trio carries none, its bias corrections are the contract's, from t)
+    # sequence/recurrent.mojo OptState), one word each a parameter group (lane w703), written into the group's words at
+    # the commit (lane w605a: the torch trio carries none, its bias corrections are the contract's, from t)
     var g_pw1: List[Float32]
     var g_pw2: List[Float32]
     var g_mu: List[Float32]
     var acc: List[List[Float32]]  # step_accumulated's accumulated gradient, one vector a model (kept)
-    var group_handles: List[Int]  # the construction's `groups` (ParamGroup states, held), read at the bind
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
     var n_tensors: Int
     var n_states: Int
@@ -181,7 +180,6 @@ struct ModuleLive(Movable, Defaultable):
         self.g_pw2 = List[Float32]()
         self.g_mu = List[Float32]()
         self.acc = List[List[Float32]]()
-        self.group_handles = List[Int]()
         self.n_ranges = 0
         self.n_tensors = 0
         self.n_states = 0
@@ -395,8 +393,8 @@ def _check_view(live: ModuleLive, m: Int, owner: String) raises:
 
 def module_live_request(mut live: ModuleLive, phase: Int, key: Int, form: Int, grad: Int, slots: Int):
     """lane w605: the request's head and model words into the kept `req` (and the scalars' header into `fl`), for
-    one call of `phase` (sequence/module_params_words.mojo LS_*); the flags (clip, scaled, write-back, negate, t,
-    LAMB's flags) are set after by `module_live_flag`, the sections appended by `module_live_add_*` in their order
+    one call of `phase` (sequence/module_params_words.mojo LS_*); the flags (clip, scaled, write-back)
+    are set after by `module_live_flag`, the sections appended by `module_live_add_*` in their order
     (runs first: `module_live_add_runs`). Refilled in place: no allocation after the first call."""
     live.req.clear()
     for _ in range(LS_HEAD):  # small-loop(the head's words)
@@ -425,7 +423,7 @@ def module_live_request(mut live: ModuleLive, phase: Int, key: Int, form: Int, g
 
 
 def module_live_flag(mut live: ModuleLive, word: Int, value: Int):
-    """One head word of the request (LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_NEGATE, LS_T, LS_LAMB_FLAGS)."""
+    """One head word of the request (LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK)."""
     live.req[word] = Int64(value)
 
 
@@ -442,23 +440,29 @@ def module_live_add_runs(mut live: ModuleLive):
     live.req[LS_RUNS] = Int64(q)
 
 
-def module_live_add_range(mut live: ModuleLive, lo: Int, hi: Int, kind: Int, flags: Int, step_word: Int,
-                          lr: Float64, f1: Float64, f2: Float64, eps: Float64, wd: Float64, f5: Float32, f6: Float32,
-                          f7: Float32):
-    """One op_opt update range [lo, hi) of the packed words with its kind, flags, step word and its eight scalars."""
-    live.req.append(Int64(lo))
-    live.req.append(Int64(hi))
+def module_live_add_range(mut live: ModuleLive, first: Int, count: Int, kind: Int, flags: Int, step_word: Int,
+                          negate: Bool, s0: Float64, s1: Float64, s2: Float64, s3: Float64, s4: Float64, s5: Float64,
+                          s6: Float64, s7: Float64):
+    """One update range: the packed words of tensors [first, first + count) (a parameter group, or a run of its
+    tensors; count >= 1), its kind, flags, step word, maximize and its eight scalars (sequence/module_params_words.mojo
+    LS_R_*, LF_RANGE: a float32 scalar is exact in its Float64 word)."""
+    var last = first + count - 1
+    live.req.append(Int64(live.packed_at[first]))
+    live.req.append(Int64(live.packed_at[last] + live.sizes[last]))
     live.req.append(Int64(kind))
     live.req.append(Int64(flags))
     live.req.append(Int64(step_word))
-    live.fl.append(lr)
-    live.fl.append(f1)
-    live.fl.append(f2)
-    live.fl.append(eps)
-    live.fl.append(wd)
-    live.fl.append(Float64(f5))
-    live.fl.append(Float64(f6))
-    live.fl.append(Float64(f7))
+    live.req.append(Int64(1 if negate else 0))
+    live.req.append(Int64(first))
+    live.req.append(Int64(count))
+    live.fl.append(s0)
+    live.fl.append(s1)
+    live.fl.append(s2)
+    live.fl.append(s3)
+    live.fl.append(s4)
+    live.fl.append(s5)
+    live.fl.append(s6)
+    live.fl.append(s7)
     live.n_ranges += 1
     live.req[LS_RANGES] = Int64(live.n_ranges)
 
@@ -485,7 +489,7 @@ def module_live_add_state(mut live: ModuleLive, slot: Int, at: Int, count: Int, 
 
 
 def module_live_scalar(mut live: ModuleLive, k: Int, value: Float64):
-    """Header scalar k of the request (LF_MAX_NORM, LF_INV_SCALE, LAMB's or Adafactor's at LF_FORM + i)."""
+    """Header scalar k of the request (LF_MAX_NORM, LF_INV_SCALE)."""
     live.fl[k] = value
 
 
