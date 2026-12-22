@@ -1,5 +1,5 @@
 {
- "source": "lane w632 (2026-12-23): the packaged MNIST-12 network, the catalog entry mnist-12's file (src/transformer/model_catalog.json \"package\" \"file\": python_capi/mojolearn_capi/models/mnist-12-opset13.onnx, the checkout's committed copy, the file the verify test identity.models-catalog.mnist-12-run imports), loaded through import_model, the function that returns the model as a state (its output `program`, an ImportedProgram), taken as a state of the case with `states` and run. No expected numbers are pinned: the network's answer is a recorded reference (the verify test's digest; tests/native/catalog_entry_check.mojo's recorded catalog digest of the catalog's own input), never worked by hand, and its identity across devices is that verify test's. The case judges what the catalog entry states of the file (its input Input3 and output Plus214_Output_0, its default-domain opset 13 after onnx.version_converter.convert_version(model, 13)) and that the two public routes to the same model (import_model of the path; import_model of the graph importers.onnx.read made of the same file) answer the same bits on one input, as tests/native/catalog_entry_check.mojo checks for the catalog's digest.",
+ "source": "lane w632 (2026-12-23): the packaged MNIST-12 network, the catalog entry mnist-12's file (src/transformer/model_catalog.json \"package\" \"file\": mnist-12-opset13.onnx, the file the verify test identity.models-catalog.mnist-12-run imports), named as the catalog's own import line names it (\"import\": mojolearn.import_model('mnist-12-opset13.onnx')): a bare packaged file name is found where the package keeps its models (core/package_models.mojo package_model_or_path over package_model_path: MOJOLEARN_MODELS_DIR, the library's ../models, a checkout's python_capi/mojolearn_capi/models above the library), so the case holds from any working directory (audit w632a: it named the checkout's repository-relative path, which held only when the replay ran from the checkout's root), loaded through import_model, the function that returns the model as a state (its output `program`, an ImportedProgram), taken as a state of the case with `states` and run. No expected numbers are pinned: the network's answer is a recorded reference (the verify test's digest; tests/native/catalog_entry_check.mojo's recorded catalog digest of the catalog's own input), never worked by hand, and its identity across devices is that verify test's. The case judges what the catalog entry states of the file (its input Input3 and output Plus214_Output_0, its default-domain opset 13: the catalog's own record of the file, \"source\" \"opset\" 12 converted by \"opset_conversion\" onnx.version_converter.convert_version(model, 13), whose \"converted_sha256\" d50d717f... is the packaged file's \"package\" \"sha256\", so the packaged file is that opset-13 conversion) and that the two public routes to the same model (import_model of the path; import_model of the graph importers.onnx.read made of the same file) answer the same bits on one input, as tests/native/catalog_entry_check.mojo checks for the catalog's digest.",
  "cases": [
   {
    "name": "mnist_12_import_run",
@@ -11,7 +11,7 @@
       {
        "key": "source",
        "kind": "str",
-       "text": "python_capi/mojolearn_capi/models/mnist-12-opset13.onnx"
+       "text": "mnist-12-opset13.onnx"
       }
      ],
      "states": [
@@ -62,7 +62,7 @@
       {
        "key": "path",
        "kind": "str",
-       "text": "python_capi/mojolearn_capi/models/mnist-12-opset13.onnx"
+       "text": "mnist-12-opset13.onnx"
       }
      ],
      "states": [
