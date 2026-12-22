@@ -457,7 +457,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **Mojolearn's own arguments are keyword-only** on the SciPy-named functions of `cluster.hierarchy` (`device`)
   and `sparse.csgraph` (`numeric_mode`), so a call written for SciPy with positional arguments means what it means in
-  SciPy.
+  SciPy. The same holds for every other function that took one positionally: `cluster.linkage_tree` and
+  `get_bin_seeds`, `covariance.fast_mcd`, `causal.compute_propensity_score` (`device`); `refine`,
+  `shared_neighbors_graph`, `clip_grad_norm_`, `layer_norm_forward` / `_backward` and the `training` functions
+  (`numeric_mode`). `clip_grad_norm_` takes `foreach` fifth, as PyTorch does.
 
 - **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
   methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),

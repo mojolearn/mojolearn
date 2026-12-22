@@ -112,6 +112,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | --- | --- | --- |
 | `cluster.hierarchy.linkage`, `fcluster`, `cophenet`, `leaves_list`, `inconsistent` took `device` positionally | `device` keyword-only | Pass `device=` by keyword |
 | `sparse.csgraph.connected_components`, `shortest_path`, `dijkstra`, `minimum_spanning_tree` took `numeric_mode` positionally | `numeric_mode` keyword-only | Pass `numeric_mode=` by keyword |
+| `cluster.linkage_tree`, `cluster.get_bin_seeds`, `covariance.fast_mcd`, `causal.compute_propensity_score` took `device` positionally | `device` keyword-only | Pass `device=` by keyword |
+| `refine`, `shared_neighbors_graph`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` and the `training` functions (`linear_*`, `rms_norm_*`, `embedding_*`, `accumulation_is_aligned`, `accumulate_grads`, `chunked_lm_head_loss`, `mlp_inference_sessions`) took `numeric_mode` positionally; `refine`'s `metric` was sixth, `clip_grad_norm_`'s `foreach` keyword-only | `numeric_mode` keyword-only; `refine(dataset, queries, candidates, k, metric, *, ...)`; `clip_grad_norm_(grads, max_norm, norm_type, error_if_nonfinite, foreach, *, ...)` as PyTorch | Pass `numeric_mode=` by keyword |
 
 ## Fourier transforms
 
