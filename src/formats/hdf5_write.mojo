@@ -32,7 +32,55 @@ WHAT IS WRITTEN (one fixed layout; every choice is the simplest form both reader
 DETERMINISTIC BYTES: no time, no random word, no address of this process enters a file; the layout is a fixed order
   (the caller's order of the objects it writes); so the same content gives the same file on every platform and every
   column, judged by digest. With deflate the chunks are zlib's output, which depends on the zlib the process loads:
-  such a file is judged by the data read back, not by its bytes.
+  such a file is judged by the data read back, not by its bytes. THE ZLIB (lane w631a): the deflate is the system
+  zlib's, loaded once per process through core/native_archive_write.mojo `archive_zlib`, the same library the reader
+  inflates every HDF5 chunk with (hdf5_data.mojo), the medical image and DICOM writers deflate with
+  (formats_io.mojo `mi_deflate`) and the archives use: the tree's ONE deflate, not a second implementation. zlib's
+  output can differ between zlib versions (Apple's and Linux's), so no digest, test or verify lane ever judges a gzip
+  file's bytes: the gzip verify test and native check judge the data read back (inflate is exact on every zlib).
+SETTLED FROM THE SPECIFICATION (HDF5 File Format Specification 3.0; lane w631a, 2026-12-23), each against what libhdf5
+  itself writes and what our reader parses:
+  floats       datatype class 1, version 1: bit field byte 0 = 0x20 (bit 0 little-endian, bits 1-3 no padding, bits 4-5
+               = 2 "the mantissa's leading bit implied", bit 6 not VAX), byte 1 the sign bit's place (15 / 31 / 63);
+               properties bit offset 0, precision 16 / 32 / 64, exponent at 10 / 23 / 52 of 5 / 8 / 11 bits, mantissa
+               at 0 of 10 / 23 / 52 bits, bias 15 / 127 / 1023: H5T_IEEE_F16LE / F32LE / F64LE exactly (spec IV.A.2.d,
+               the floating-point property table); the reader's IEEE test (hdf5_read.mojo h5_parse_type) is the same.
+  vlen string  class 9, version 1: bits 0-3 the type (1 a string), bits 4-7 the padding (0 null-terminated: h5py's
+               string_dtype() is H5T_C_S1 with STR_NULLTERM), bits 8-11 the character set (1 UTF-8): bytes 0x01 0x01
+               0x00, as libhdf5's H5O__dtype_decode_helper reads them (type = flags & 0x0f, pad = flags >> 4 & 0x0f,
+               cset = flags >> 8 & 0x0f) and our reader does; size 16 (H5T__vlen_set_loc on disk: 4 + an address + 4);
+               the base type unsigned 8-bit little-endian fixed point: libhdf5's H5T__set_size makes a variable string
+               a VLEN over H5T_NATIVE_UCHAR and H5O_dtype_encode writes that parent.
+  empty string a zero-size global heap object and a record of length 0 naming it: libhdf5's H5T__vlen_disk_write
+               writes seq_len, then H5VL_blob_put / H5HG_insert of seq_len * 1 = 0 bytes (an object of size 0), so an
+               h5py-written "" is this form; h5py and our reader read length 0 as "" without looking the object up.
+  global heap  "GCOL" version 1, objects 16-byte headers then their bytes padded to 8; a collection at least 4096 bytes:
+               libhdf5 allocates every collection with MAX(H5HG_MINSIZE 4096, need) (H5HG__create) and its cache reads a
+               collection's first H5HG_MINSIZE bytes before its size word (H5HG__cache_heap_get_initial_load_size);
+               the free space is object 0 whose size counts its own header (H5HG__cache_heap_deserialize), or zeros
+               when under 16 bytes remain.
+  chunk B-tree version 1, node type 1, K = 32 (HDF5_BTREE_CHUNK_IK_DEF; a version 2 superblock carries no K, libhdf5
+               uses the default), every node at its full size 24 + 64 * 8 + 65 * key bytes; a key is the chunk's stored
+               bytes (4), filter mask (4), and rank + 1 offsets of 8 bytes, the last the element dimension's. The RIGHT
+               KEY after a node's last chunk: libhdf5's H5D__btree_new_node sets every scaled offset to the chunk's + 1
+               (the element dimension too) and H5D__btree_encode_key writes scaled * dim, so its element dimension is
+               the element size (written so: `_btree`); interior keys are the next node's first chunk's (element
+               dimension 0). A tree of more than 64 chunks has internal levels (each child one level down, as libhdf5's
+               H5B_find descends); each level's nodes are linked by their left / right sibling addresses as libhdf5's
+               splits link them (libhdf5 1.8's H5B_iterate walks the leaves by right sibling).
+  layout       version 3: contiguous = address + size (an empty dataset: the undefined address and 0, as an unwritten
+               late-allocated dataset); chunked = rank + 1, the B-tree's address, rank + 1 four-byte dims (the last the
+               element size). Fill value version 3: flags = allocation time (2 late contiguous, 3 incremental chunked,
+               libhdf5's defaults) | fill write time 2 (if set) << 2, no value defined: 0x0A / 0x0B. Filter pipeline
+               version 2: filter 1 (a predefined id: no name length), flags 1 (H5Z_FLAG_OPTIONAL, as H5Pset_deflate
+               adds it), one client value (the level), no padding (version 2 pads nothing).
+  groups       new-style compact groups need a link info message (version 0, no creation order, the fractal heap and
+               name index undefined) and a group info message (version 0, flags 0): both written; link messages
+               version 1 with the character set stated (flags bit 4) and no link type (a hard link). All of it needs a
+               version 2 superblock and version 2 object headers (libhdf5 1.8's "latest format"), which is what is
+               written; the object header flags 0x02 (chunk 0's size in 4 bytes, no times: bit 5 clear).
+  attributes   version 3 (the name's character set byte; name, datatype and dataspace not padded), datatype and
+               dataspace unshared; an empty array is a version 2 simple dataspace of extent 0 with no value bytes.
 NOT WRITTEN (the reader reads them in files others write; the writer never needs them): superblocks 0 / 1, version 1
   object headers, symbol-table groups, dense links and attributes (fractal heaps, version 2 B-trees), compact datasets,
   the version 4 chunk indexes, the shuffle and other filters, fixed-length strings, compound and other datatypes.
