@@ -2297,7 +2297,7 @@ def cd_fit_traced(
             # lane w689 (selection='random'): this epoch's n_cols draws, once per epoch of a random fit
             cd_fill_random_order(ri, seed, 0, n_iter, n_cols)
         ctx.enqueue_memset(conv, Float32(0.0))
-        for j in range(n_cols):
+        for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
             var ci = ri[j]
             var prev = ri[j - 1] if j > 0 else -1
             ctx.enqueue_function[cd_axpy_pair_kernel](
@@ -2347,7 +2347,7 @@ def cd_fit_traced(
         if shuffle:
             cd_fill_random_order(ri, seed, 0, n_iter, n_cols)
         ctx.enqueue_memset(conv, Float32(0.0))
-        for j in range(n_cols):
+        for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
             var ci = ri[j]
             # remember current coef
             ctx.enqueue_function[cd_remember_coef_kernel](

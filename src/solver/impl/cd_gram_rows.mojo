@@ -324,6 +324,12 @@ def gram_cd_team[T: Int, RANDOM: Bool = False](t: Team, fw: FP, gg: Int, q: Int,
                     dw_max = mv[0]
                 if mv[1] > w_max:
                     w_max = mv[1]
+                comptime if RANDOM:
+                    # audit w689a: a drawn coordinate can repeat at the next visit, whose owner then rewrites W's row
+                    # j (mt_block_update) while the other threads may still read it here (mt_qw_update_row, mt_moves);
+                    # the cyclic order never visits one row twice in a row, so only the drawing instantiation pays
+                    # this barrier (every thread draws the same j, so the whole team reaches it)
+                    t.sync()
         if w_max == 0 or fd(dw_max, w_max) <= tol or it == max_iter - 1:
             t.sync()
             var g = Float32(0)

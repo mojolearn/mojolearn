@@ -15,7 +15,10 @@ not scikit-learn's bits: visit `pos` of epoch `epoch` of descent `call` of a fit
 
     j = (philox4x32_10((pos, epoch, call, CD_SELECTION_SALT), (seed low 32 bits, 0))[0] * d) >> 32
 
-(core/philox.mojo's Philox-4x32-10; the multiply-shift maps the 32-bit word onto [0, d) without a division). It is a
+(core/philox.mojo's Philox-4x32-10; the multiply-shift maps the 32-bit word onto [0, d) without a division; like
+scikit-learn's `our_rand_r % end` it is not exactly uniform: a coordinate's probability is off 1/d by at most
+1/2^32, negligible for any coordinate count). The product u * d is a 64-bit integer multiply on every column (an
+`Int` is 64 bits on the host and in every device kernel), no float enters the draw. It is a
 PURE FUNCTION OF INTEGERS: no state, no allocation, no float, so the device kernels, the host driver loops and the
 host column compute the same coordinate for the same (seed, call, epoch, pos) on every vendor and in every language.
 That is why the order of a random fit is the same on every column: nothing is drawn in one place and copied to
@@ -69,5 +72,5 @@ def cd_fill_random_order(mut order: List[Int], seed: Int, call: Int, epoch: Int,
     """`order[pos] = cd_random_coordinate(seed, call, epoch, pos, d)` for every pos < d: one epoch's visits, into the
     list the caller allocated once per fit (its length is d). The host driver loops of the row sweeps call it once per
     epoch of a random fit only; a cyclic fit keeps the identity order it was built with."""
-    for pos in range(d):
+    for pos in range(d):  # driver-loop: over one epoch's coordinate visits (features), integers only
         order[pos] = cd_random_coordinate(seed, call, epoch, pos, d)
