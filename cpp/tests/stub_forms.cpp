@@ -297,6 +297,14 @@ void a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once() {
         const mojolearn::InOut written = mojolearn::InOut::dlpack(owner);
         CHECK(written.present() && written.input().data() == owner.get() &&
               written.input().dtype() == MOJOLEARN_LAYOUT_DLPACK);
+        // lane w701a: dlpack_lend views an Input, which may be const, so the tensor is lent read-only: the core refuses
+        // it where a call writes the array (a producer's own tensor, above, carries no such mark)
+        CHECK(!has(lw, "read_only=1"));
+        const mojolearn::DLPackTensor lent = mojolearn::dlpack_lend(mojolearn::Input(w, {2, 2}));
+        BlockModel m3("StubBlock", mojolearn::Keywords(), {{"weights", mojolearn::Input::dlpack(lent)}},
+                      mojolearn::Input());
+        CHECK(has(line(last_call(), "array weights"), "layout=dlpack") && has(line(last_call(), "array weights"),
+                                                                              "read_only=1"));
     }
     CHECK(dlpack_deleted == 1);  // the owner, once
     delete managed;

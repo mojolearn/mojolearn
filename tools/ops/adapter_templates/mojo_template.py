@@ -4087,6 +4087,7 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
+    ("CAPI_DLPACK_READ_ONLY", "MOJOLEARN_DLPACK_READ_ONLY"),
     ("CAPI_LAYOUT_DEVICE", "MOJOLEARN_LAYOUT_DEVICE"), ("CAPI_ARRAY_INOUT", "MOJOLEARN_ARRAY_INOUT"),
     # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),

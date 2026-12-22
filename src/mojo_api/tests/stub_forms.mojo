@@ -426,7 +426,7 @@ def main() raises:
     _ = lent_from.rows  # (the lent elements outlive the tensor)
     counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
     check(failures, has(dl_line, "layout=dlpack") and has(dl_line, "dtype=F64") and has(dl_line, "shape=2x2")
-          and has(dl_line, "sum=10") and has(host_line, "dtype=F64") and has(host_line, "shape=2x2")
+          and has(dl_line, "sum=10") and has(dl_line, "read_only=1") and has(host_line, "dtype=F64") and has(host_line, "shape=2x2")
           and has(host_line, "sum=10"), "a lent CPU DLPack tensor in: the host array's elements")
     check(failures, lent_once and counts.get("released")[0] == released_before + 1.0
           and counts.get("lent")[0] == lent_before + 1.0, "a lent CPU DLPack tensor: the deleter once")

@@ -99,15 +99,15 @@ def fresh (a : NDArray) : NDArray :=
   match a.buffer with
   | .bytes b => { a with buffer := .bytes (ByteArray.empty ++ b) }
   | .floats f => { a with buffer := .floats (f.foldl (init := FloatArray.mkEmpty f.size) (fun acc x => acc.push x)) }
-  -- (lane w701: a producer's DLPack tensor is written where it lies, marked as `dlpackOut` marks one; a lent one, the
-  -- view of a Lean value, is refused by the C file, and a read-only one by the core)
+  -- (lane w701: a producer's DLPack tensor is written where it lies, marked as `dlpackOut` marks one; the core refuses a
+  -- read-only one, a lent one included: `DLPackTensor.lend` lends a Lean value read-only)
   | .dlpack t _ => { a with buffer := .dlpack t true }
   | _ => a
 
 /-- Lane w687 (ABI 17): a DLPack tensor where a model's array or X goes (an imported program's `run_torch` / `run` on
 CUDA or ROCm tensors): the tensor goes as itself and Mojolearn's core reads its device, type and shape, refusing in its
-words what it cannot read (this array's own `shape` and `dtype` are not read); a function's array too, on the host. A
-named value takes host data. Synchronize the producer first, or give the run its stream (`stream`, the handle as an integer). -/
+words what it cannot read (this array's own `shape` and `dtype` are not read); a function's array too, on the host (and
+on the device for one it fills, `nn.init`'s tensor). A named value takes host data. Synchronize the producer first, or give the run its stream (`stream`, the handle as an integer). -/
 def ofDLPack (t : DLPackTensor) : NDArray := ⟨.dlpack t false, #[], .f32, -1⟩
 
 /-- The same tensor as one of a run's own outputs, written by the core (after the inputs, one per program output). -/

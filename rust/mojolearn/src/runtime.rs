@@ -6736,8 +6736,6 @@ pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
 pub struct DlpackTensor<'a> {
     managed: *mut c_void,
     versioned: bool,
-    // lane w691a: a lent tensor is a READ VIEW of a shared borrow (`lend`): never handed to the core to write
-    read_view: bool,
     _memory: PhantomData<&'a [u8]>,
 }
 
@@ -6755,7 +6753,7 @@ impl DlpackTensor<'static> {
     /// `managed` must be a live managed tensor that nothing else frees: this owner calls its deleter once. Its memory
     /// is the producer's (it lives until the deleter runs).
     pub unsafe fn from_raw(managed: *mut c_void, versioned: bool) -> DlpackTensor<'static> {
-        DlpackTensor { managed, versioned, read_view: false, _memory: PhantomData }
+        DlpackTensor { managed, versioned, _memory: PhantomData }
     }
 }
 
@@ -6766,7 +6764,8 @@ impl<'a> DlpackTensor<'a> {
     /// ends the core's export. Refused in the core's words: TEXT, date-time and 4-byte logical arrays. For tests and
     /// interchange: give it where an array goes with [`DlpackTensor::as_array`]. The tensor borrows the array's
     /// memory for `'a` (lane w691a: a safe fn; the borrow checker keeps the array alive, no release callback is needed)
-    /// and is a read view: a versioned one is marked READ_ONLY, and [`DlpackTensor::as_output`] refuses it.
+    /// and is a read view of a shared borrow: it is lent read-only, so the core refuses it where a call writes it
+    /// ([`DlpackTensor::as_output`], [`DlpackTensor::as_array_mut`]).
     pub fn lend(array: &ArrayRef<'a>, versioned: bool) -> Result<DlpackTensor<'a>> {
         let d = if array.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 {
             // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor the ArrayRef borrows
@@ -6774,14 +6773,15 @@ impl<'a> DlpackTensor<'a> {
         } else {
             array.described()
         };
-        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED | sys::MOJOLEARN_DLPACK_READ_ONLY } else { 0 };
+        // (lane w701a: READ_ONLY for a 0.x tensor too: the core keeps the mark, so no check here)
+        let flags = sys::MOJOLEARN_DLPACK_READ_ONLY | if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
         let mut managed: i64 = 0;
         // SAFETY: `d` is ours for the call (the core copies the layout); the core writes one word at `managed`; no
         // release callback (NULL), so nothing is called back; the data stays borrowed for 'a (the answer's lifetime)
         check("mojolearn_dlpack_lend", unsafe {
             sys::mojolearn_dlpack_lend(&d, flags, ptr::null_mut(), ptr::null_mut(), &mut managed)
         })?;
-        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned, read_view: true, _memory: PhantomData })
+        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned, _memory: PhantomData })
     }
 
     /// The managed tensor (still owned here).
@@ -6812,28 +6812,20 @@ impl<'a> DlpackTensor<'a> {
     }
 
     /// The tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs, one per
-    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call. A lent tensor
-    /// ([`DlpackTensor::lend`]) is refused: it is a read view of a shared borrow (lane w691a: an unversioned one has no
-    /// READ_ONLY flag for the core to refuse it by).
-    pub fn as_output(&mut self) -> Result<ArrayRef<'_>> {
-        if self.read_view {
-            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
-                borrowed array: the core cannot write it; give a writable tensor as a run's output"));
-        }
+    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call. A read-only
+    /// tensor, a lent one ([`DlpackTensor::lend`]) included, is refused in the core's words.
+    pub fn as_output(&mut self) -> ArrayRef<'_> {
         let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
-        Ok(ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData })
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData }
     }
 
     /// The tensor where a function WRITES an array in place (`nn.init`'s tensor, `clip_grad_norm_`'s gradients, an
     /// `out=`) or an optimizer steps it (lane w701): an [`ArrayMut`] over the tensor in the direct form, borrowed
-    /// mutably for the call. A tensor its producer marked read-only, or one on a device, is refused in the core's
-    /// words; a lent tensor ([`DlpackTensor::lend`]) is refused here, as [`DlpackTensor::as_output`] refuses it.
-    pub fn as_array_mut(&mut self) -> Result<ArrayMut<'_>> {
-        if self.read_view {
-            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
-                borrowed array: the core cannot write it; lend the array itself as an ArrayMut"));
-        }
-        Ok(ArrayMut { array: self.as_array(), _borrow: PhantomData })
+    /// mutably for the call. A CUDA / ROCm tensor is written on the device by a function that fills it (`nn.init`;
+    /// synchronize the producer first). The core refuses in its words a read-only tensor, a lent one
+    /// ([`DlpackTensor::lend`]) included, and a device tensor given to a function that writes host arrays.
+    pub fn as_array_mut(&mut self) -> ArrayMut<'_> {
+        ArrayMut { array: self.as_array(), _borrow: PhantomData }
     }
 }
 
