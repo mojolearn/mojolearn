@@ -248,6 +248,24 @@ comptime W_CLIP_COEF = 79    # one thread: A p1[0] = min(1, f0 / (sqrt(sum of i0
 comptime W_EMB_RUN = 80
 # lane w640 (S5): op_agm_init_normal into float32 p0 (nn.Embedding's N(0, 1)): first i0, seed words i1..i4, std bits i5
 comptime W_INIT_NORMAL32 = 81
+# lane w640b (PyTorch's batch_first=False): W_CAST_IN / W_CAST_IDS over a stepped view (core/cast_in.mojo
+# CastIn.stepped: the caller's (length, batch, inner) X read as the (batch, length * inner) rows), the step stride in
+# f0 and inner in f1 (`_cast_args`); the transpose is the input cast's one launch
+comptime W_CAST_IN_STEPS = 82
+comptime W_CAST_IDS_STEPS = 83
+
+
+@always_inline
+def _w_cast_off[STEPPED: Bool](t: Int, a: WArgs) -> Int:
+    """The byte offset of row-major element t of the cast's view: row r at i4, column c at i5 (a stepped view's
+    column: step j at f0, element e of the step at i5), from element (0, 0) at i3."""
+    var r = t // a.i2
+    var c = t - r * a.i2
+    comptime if STEPPED:
+        var inner = Int(a.f1)
+        var j = c // inner
+        return a.i3 + r * a.i4 + j * Int(a.f0) + (c - j * inner) * a.i5
+    return a.i3 + r * a.i4 + c * a.i5
 
 comptime _TPB = 256
 comptime _FOLD_ROWS = 64
@@ -2156,10 +2174,8 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _sta[A](a.p0, t, _fw[A](a.f0))
     elif OP == W_FILL32:
         a.p0.bitcast[Float32]().unsafe_store(t, bitcast[DType.float32](UInt32(a.i0 & 0xFFFFFFFF)))
-    elif OP == W_CAST_IN:
-        var r = t // a.i2
-        var c = t - r * a.i2
-        var off = a.i3 + r * a.i4 + c * a.i5
+    elif OP == W_CAST_IN or OP == W_CAST_IN_STEPS:
+        var off = _w_cast_off[OP == W_CAST_IN_STEPS](t, a)
         var bits = UInt64(0)
         for b in range(a.i1):
             bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
@@ -2434,12 +2450,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _bn_dparam_body[S, A](t, a)
     elif OP == W_BN_DX:
         _bn_dx_body[S, A](t, a)
-    elif OP == W_CAST_IDS:
+    elif OP == W_CAST_IDS or OP == W_CAST_IDS_STEPS:
         # PyTorch's embedding ids (the float32 path's rule: a negative id counts from the end; a NaN, a fraction or
         # an id outside the table flags the call, refused on the host before any row is read)
-        var r = t // a.i2
-        var c = t - r * a.i2
-        var off = a.i3 + r * a.i4 + c * a.i5
+        var off = _w_cast_off[OP == W_CAST_IDS_STEPS](t, a)
         var bits = UInt64(0)
         for b in range(a.i1):
             bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
@@ -4805,6 +4819,9 @@ def _cast_args(mut a: WArgs, c: CastIn, raw_addr: Int):
     a.i3 = c.origin()
     a.i4 = c.s0
     a.i5 = c.s1
+    if c.steps > 0:  # lane w640b: a stepped view's words (its launches are W_CAST_IN_STEPS / W_CAST_IDS_STEPS)
+        a.f0 = Int64(c.s2)
+        a.f1 = Int64(c.inner)
 
 
 struct WideData(Movable):
@@ -5090,10 +5107,15 @@ def _cast_x[S: DType, A: DType, DEV: Bool](
         rt.launch[S, A, W_FILL32](z, 1)
         ca.p2 = _bp(rt.at(o_flag))
         ca.i6 = plan.num_ids
-        rt.launch[S, A, W_CAST_IDS](ca, X.rows * X.cols)
+        if X.steps > 0:
+            rt.launch[S, A, W_CAST_IDS_STEPS](ca, X.rows * X.cols)  # lane w640b: batch_first=False ids
+        else:
+            rt.launch[S, A, W_CAST_IDS](ca, X.rows * X.cols)
         if _read_flag[DEV](rt, o_flag):
             raise Error("IndexError: index out of range in self (an embedding id is not an integer in [-"
                 + String(plan.num_ids) + ", " + String(plan.num_ids) + "))")
+    elif X.steps > 0:
+        rt.launch[S, A, W_CAST_IN_STEPS](ca, X.rows * X.cols)  # lane w640b: batch_first=False X
     else:
         rt.launch[S, A, W_CAST_IN](ca, X.rows * X.cols)
 

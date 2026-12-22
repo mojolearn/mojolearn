@@ -595,7 +595,14 @@ def check_attention_refusals() raises:
     var dec = seq_new(List[Int]())
     try:
         refused_with(_mha(m, 8, 3, Kw()), "divisible", "multihead_attention(8, 3)")
-        refused_with(_mha(m, 8, 2, kw_bool("batch_first", False)), "batch_first must be True", "batch_first=False")
+        # lane w640b: batch_first=False is served (PyTorch's default; the model's input layout), so it is no refusal:
+        # the refusal case is a model whose sequence layers disagree (autograd/sequential_describe.mojo
+        # seq_note_layout), judged in verify (identity.sequential-batch-first.mixed-refused)
+        var served = seq_new(List[Int]())
+        try:
+            require(_mha(served, 8, 2, kw_bool("batch_first", False)) == "", "batch_first=False is served")
+        finally:
+            pb_free(served)
         refused_with(_mha(m, 8, 2, kw_bool("add_bias_kv", True)), "add_bias_kv", "add_bias_kv=True")
         var kv = kw_int("kdim", 4)
         kv.put_int("vdim", 5)

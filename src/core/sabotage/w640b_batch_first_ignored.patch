@@ -1,0 +1,10 @@
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -478,7 +478,7 @@
+     layer's own form ...]. autograd/sequential_describe.mojo `seq_add_form` notes the layout on the model (every
+     sequence layer of a model must agree) and appends the inner form. Was: batch_first=False refused. Once per layer."""
+-    var time_major = not _flag(batch_first, "batch_first")
++    var time_major = False and not _flag(batch_first, "batch_first")  # SABOTAGE w640b-batch-first-ignored
+     var w = List[Float64](capacity=2 + len(inner))
+     w.append(Float64(SEQ_FORM_LAYOUT))
+     w.append(1.0 if time_major else 0.0)

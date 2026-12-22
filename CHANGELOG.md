@@ -82,6 +82,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `ceil_mode`, `momentum=None`, a LayerNorm over several axes, Embedding's `padding_idx` or given table) is refused in
   words. The model initializes the layer from its own seed; a standalone layer's weights are not carried (load them
   with `load_state_dict`). These classes are also in `mojolearn.nn`.
+- **`batch_first` is served both ways, PyTorch's default `False`.** `lstm`, `gru`, `rnn`, `multihead_attention`,
+  `transformer_encoder_layer` and `transformer_decoder_layer` take `batch_first` (False by default, as PyTorch; it was
+  True only, False refused). It is the input layout of the model's tensor calls, `forward`, `train_step`,
+  `loss_and_grads` and `evaluate`: with False their `X` is `(length, batch, features)` (and a rank-2 `X` of token ids
+  `(length, batch)` when the model begins with an embedding), read transposed by the input's own cast on the
+  device (no copy, no extra pass); with True it is `(batch, length, features)`. `fit`, `predict` and `predict_proba`
+  take one row per sample, `(n_samples, length, features)`, either way, and every output is one row per sample.
+  The sequence layers of one model take one value (mixed values are refused). `train_steps` of a `batch_first=False`
+  model is refused in words (call `train_step` once per batch). Bits are unchanged for `batch_first=True` models.
+- **`lstm`, `gru` and `rnn` take PyTorch's argument order**: `lstm(hidden_size, num_layers=1, bias=True,
+  batch_first=False, dropout=0.0, bidirectional=False, proj_size=0, *, output='sequence')`, `gru(...)` without
+  `proj_size`, `rnn(hidden_size, num_layers=1, nonlinearity='tanh', bias=True, batch_first=False, ...)` (was
+  `(hidden_size, num_layers, bidirectional, dropout, output[, proj_size])`); `bias=False` and
+  `nonlinearity='relu'` are refused in words. `nn.LSTM`, `nn.GRU`, `nn.RNN` (with PyTorch's required
+  `input_size`, checked against the previous layer), `nn.MultiheadAttention`, `nn.TransformerEncoderLayer` and
+  `nn.TransformerDecoderLayer` are layer classes for `Sequential(...)`; as layers of a Sequential they return their
+  output, not PyTorch's `(output, state)` pair.
 - **`Sequential.add(kind)` is `append(module)`**, PyTorch's name; it takes a layer object or a layer method's name.
 - **`Sequential.linear(units)` is `linear(out_features)`**, PyTorch's name; `dropout(p)` defaults to `p=0.5`.
 - **`Sequential(numeric_mode)` is keyword-only** (`Sequential(numeric_mode='fast')`): the positional arguments are the

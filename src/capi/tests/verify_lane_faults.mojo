@@ -247,6 +247,14 @@ def test_sequential_torch_order() raises:
     _matched("identity.sequential-forms.standalone-embedding")
     _matched("identity.sequential-forms.standalone-embedding-builder")
     _matched("identity.sequential-forms.standalone-refused")
+    # lane w640b (S4 item 1; core/schema/verify_lanes.d/nn_sequential_batch_first.json): batch_first both served, the
+    # length-first input read transposed by its cast; arm w640b_batch_first_ignored
+    _matched("identity.sequential-batch-first.batch")
+    _matched("identity.sequential-batch-first.time")
+    _matched("identity.sequential-batch-first.attention-time")
+    _matched("identity.sequential-batch-first.attention-batch")
+    _matched("identity.sequential-batch-first.mixed-refused")
+    _matched("identity.sequential-batch-first.declared")
     # lane w640 (S5; core/schema/verify_lanes.d/nn_sequential_init.json): the seeded initial parameters, PyTorch's
     # distributions; arms w640_init_glorot_linear, w640_init_glorot_embedding
     _matched("identity.sequential-init.linear-conv")

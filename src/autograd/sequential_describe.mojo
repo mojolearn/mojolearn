@@ -23,7 +23,7 @@ Python-free; once per added layer or per built description (never inside a fit's
 from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
-    SEQ_FORM_SPEC, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
+    SEQ_FORM_SPEC, SEQ_FORM_LAYOUT, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
     SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
     SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
     seq_layer_words,
@@ -70,12 +70,40 @@ struct SeqDesc(Copyable, Movable):
     var shape: List[Int]
     var has_shape: Bool
     var declared: List[SeqDeclared]
+    # lane w640b (PyTorch's batch_first at the model boundary): SEQ_LAYOUT_NONE (no sequence layer said),
+    # SEQ_LAYOUT_BATCH (batch_first=True: X is (batch, length, ...)) or SEQ_LAYOUT_TIME (batch_first=False, PyTorch's
+    # default: X is (length, batch, ...), read transposed by the input's cast); `layout_by` the layer that set it
+    var layout: Int
+    var layout_by: String
 
     def __init__(out self):
         self.layers = List[SeqLayer]()
         self.shape = List[Int]()
         self.has_shape = False
         self.declared = List[SeqDeclared]()
+        self.layout = SEQ_LAYOUT_NONE
+        self.layout_by = String("")
+
+    def time_major(self) -> Bool:
+        """Whether the model's sequence inputs are (length, batch, ...) (batch_first=False). One compare a call."""
+        return self.layout == SEQ_LAYOUT_TIME
+
+
+comptime SEQ_LAYOUT_NONE = 0
+comptime SEQ_LAYOUT_BATCH = 1
+comptime SEQ_LAYOUT_TIME = 2
+
+
+def seq_note_layout(mut d: SeqDesc, time_major: Bool, layer: String) raises:
+    """A sequence layer's batch_first noted on the model (lane w640b): every sequence layer of one model reads the
+    same layout (PyTorch's per-module flag; a Sequential's input has one), else refused in words. Once per layer."""
+    var want = SEQ_LAYOUT_TIME if time_major else SEQ_LAYOUT_BATCH
+    if d.layout != SEQ_LAYOUT_NONE and d.layout != want:
+        raise Error("ValueError: " + layer + ": batch_first=" + ("False" if time_major else "True") + " but "
+            + d.layout_by + " has batch_first=" + ("True" if time_major else "False") + "; the sequence layers of "
+            + "one Sequential take one input layout")
+    d.layout = want
+    d.layout_by = layer.copy()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -249,6 +277,22 @@ def seq_transformer_layer(mut d: SeqDesc, w: List[Float64]):
         _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
 
 
+def seq_form_layer_name(w: List[Float64]) -> String:
+    """The layer method a sequence layer's form came from, for the layout refusal (lane w640b)."""
+    var form = Int(w[0]) if len(w) > 0 else 0
+    if form == SEQ_FORM_ENCODER:
+        return "transformer_encoder_layer"
+    if form == SEQ_FORM_DECODER:
+        return "transformer_decoder_layer"
+    if form == SEQ_FORM_RECORD and len(w) > 1 and Int(w[1]) == SEQ_MHA:
+        return "multihead_attention"
+    # a recurrent layer: the stacked form's cell is word 3, a record's a1 (word 3) too: 0 rnn, 1 lstm, 2 gru
+    var cell = Int(w[3]) if len(w) > 3 else 1
+    if cell == 0:
+        return "rnn"
+    return "gru" if cell == 2 else "lstm"
+
+
 def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
     """Append what a layer method's option words describe (module note's FORMS). Once per added layer."""
     if len(w) < 1:
@@ -267,6 +311,15 @@ def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
         seq_transformer_layer(d, w)
     elif form == SEQ_FORM_SPEC:
         seq_add_spec(d, w)
+    elif form == SEQ_FORM_LAYOUT:
+        # lane w640b: [8, time_major, the layer's own form ...] (autograd/sequential_admit.mojo `seq_layout_form`)
+        if len(w) < 3:
+            raise Error("RuntimeError: mojolearn core: a Sequential layout form holds no layer")
+        var inner = List[Float64](capacity=len(w) - 2)
+        for k in range(2, len(w)):  # small-loop(one layer's form words)
+            inner.append(w[k])
+        seq_note_layout(d, w[1] != 0.0, seq_form_layer_name(inner))
+        seq_add_form(d, inner)
     else:
         raise Error("RuntimeError: mojolearn core: unknown Sequential layer form " + String(form))
 

@@ -4397,7 +4397,9 @@ DECLARATION_SIZES = {"in_features": 1, "in_channels": 2, "num_features": 3, "inp
 #: words, nn.Conv2d given to Sequential: no class takes it)
 DECLARATION_KIND_FIRST, DECLARATION_KIND_LAST = 128, 1022
 DECLARATION_WORDS = 26  # SEQ_SPEC_WORDS
-DECLARATION_W_QUERY, DECLARATION_W_FIRST, DECLARATION_W_LAST, DECLARATION_W_SIZE = 15, 16, 17, 18
+# (lane w640b: 22 .. 25, was 15 .. 18: a declaration holds a form of up to 18 words, a sequence layer's behind its
+# layout prefix; autograd/sequential_admit.mojo SEQ_DECL_W_*)
+DECLARATION_W_QUERY, DECLARATION_W_FIRST, DECLARATION_W_LAST, DECLARATION_W_SIZE = 22, 23, 24, 25
 DECLARATION_HOOK = "autograd/sequential_admit.mojo sequential_decl_hook"
 #: the core's list of the layer methods by query, which a declaration names its method by (checked against the rows)
 DECLARATION_NAMES_FILE = SRC / "autograd" / "sequential_admit.mojo"

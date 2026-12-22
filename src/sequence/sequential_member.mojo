@@ -113,6 +113,7 @@ from core.native_json_value import (
     JsonDoc, json_add_null, json_add_int, json_add_float, json_add_string, json_add_array, json_add_object, json_push,
     json_put,
 )
+from core.native_json_value import json_add_bool, json_truthy  # lane w640b: a recipe's batch_first
 # lane recipe-core: the recipe's Sequential form read back (`sequential_recipe_load`)
 from core.native_json_value import (
     JSON_ARRAY, JSON_OBJECT, JSON_NUMBER, json_member, json_kind, json_count, json_item, json_string, json_number_int,
@@ -222,7 +223,10 @@ from autograd.sequential_describe import (
     SEQ_UNET_OUTPUT_MARK,
     # lane w640 (S4): the declared input sizes checked when the program is built
     seq_check_declared,
+    # lane w640b: PyTorch's batch_first at the boundary
+    SEQ_LAYOUT_TIME, SEQ_LAYOUT_NONE,
 )
+from autograd.sequential_admit import SEQ_EMBEDDING  # lane w640b: a time-major model's rank-2 ids
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_UNET_FORM, SEQ_UNET_WORDS,
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
@@ -607,6 +611,35 @@ def _dims_into(view: MemberMatrix, mut dims: List[Int]):
         dims.append(view.cols // view.steps)
     else:
         dims.append(view.cols)
+
+
+def _time_major_x(slot: _SlotP, rank3: Bool) -> Bool:
+    """Whether X is read as (length, batch, ...) (lane w640b: PyTorch's batch_first=False, the default of the model's
+    sequence layers): a sequence X (rank 3 and more), or a rank-2 X of token ids when the model begins with an
+    embedding. Two compares a call."""
+    if not slot[].desc.time_major():
+        return False
+    return rank3 or (len(slot[].desc.layers) > 0 and slot[].desc.layers[0].code == SEQ_EMBEDDING)
+
+
+def _x_block(slot: _SlotP, xa: SeqArray, mut extents: List[Int64]) -> SeqArray:
+    """The tensor calls' X as the model reads it (lane w640b; forward, train_step, train_steps, loss_and_grads,
+    evaluate): as given, or the (length, batch, ...) X of a batch_first=False model as the (batch, length, ...) array
+    the model takes: its first two extents swapped into `extents` (the caller keeps it while the array is read) and
+    its cast reading it transposed (`seq_array_cast_in` of a time-major array: a stepped view, core/cast_in.mojo
+    CastIn.stepped; no copy and no pass of its own: the input cast's one launch moves it). Once per call."""
+    if not xa.given() or xa.rank < 2 or not _time_major_x(slot, xa.rank >= 3):
+        return xa
+    extents.clear()
+    for k in range(xa.rank):  # small-loop(the array's rank, at most 8)
+        extents.append(Int64(xa.dim(k)))
+    var first = extents[0]
+    extents[0] = extents[1]
+    extents[1] = first
+    var v = xa
+    v.extents = Int(extents.unsafe_ptr())
+    v.time_major = True
+    return v
 
 
 def _classifying(loss: Int) -> Bool:
@@ -1814,6 +1847,11 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
                     + "(steps, batch_size, ...)")
             if xa.column_major:
                 raise Error("ValueError: X of 3 or more dimensions must be C-contiguous")
+            if slot[].desc.time_major():
+                # lane w640b: a stacked (steps, length, batch, ...) X has no one row stride: one call per step
+                raise Error("ValueError: Sequential.train_steps takes batch-first steps (steps, batch_size, ...); this "
+                    + "model's sequence layers have batch_first=False: call train_step once per (length, batch, ...) "
+                    + "batch, or build the layers with batch_first=True")
             steps = xa.dim(0)
             batch = xa.dim(1)
             if steps < 1 or batch < 1:
@@ -1836,9 +1874,13 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         else:
             if xa.rank < 2 or xa.rank > 8:
                 raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
-            src[0] = seq_array_cast_in(xa, "X")
+            # lane w640b: a batch_first=False model's (length, batch, ...) X read transposed by its cast
+            var xt_extents = List[Int64]()
+            var xt = _x_block(slot, xa, xt_extents)
+            src[0] = seq_array_cast_in(xt, "X")
             n = src[0].rows
-            seq_array_dims_into(xa, slot[].s_dims)
+            seq_array_dims_into(xt, slot[].s_dims)
+            _ = len(xt_extents)  # (read through xt's extents until here)
         d = src[0].cols
         ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
         if has_params and (d != slot[].n_features or ranked != slot[].ranked or slot[].s_sample != slot[].sample):
@@ -2113,9 +2155,12 @@ def _forward_train(slot: _SlotP, call: _CallP) raises:
     :568-638); the RESULT field `output` (n_samples, n_outputs) float32, written by the entry in place."""
     if not slot[].has_params:
         raise Error("ValueError: call fit, train_step or load_state_dict before forward")
-    var xa = seq_array(call, 0)
-    if xa.rank < 2 or xa.rank > 8:
+    var xg = seq_array(call, 0)
+    if xg.rank < 2 or xg.rank > 8:
         raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    # lane w640b: a batch_first=False model's (length, batch, ...) X read transposed by its cast (`_x_block`)
+    var xa_extents = List[Int64]()
+    var xa = _x_block(slot, xg, xa_extents)
     var x = seq_array_cast_in(xa, "X")
     seq_array_dims_into(xa, slot[].s_dims)
     if not slot[].ranked and xa.rank != 2:
@@ -2128,6 +2173,7 @@ def _forward_train(slot: _SlotP, call: _CallP) raises:
                     same = False
         if not same:
             raise Error("ValueError: X samples have a different shape from the model")
+    _ = len(xa_extents)  # (xa's extents read until here)
     if x.cols != slot[].n_features:
         raise Error("ValueError: X has a different feature count from the model")
     var rows = x.rows
@@ -4543,6 +4589,11 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
                     + "(steps, batch_size, ...)")
             if xa.column_major:
                 raise Error("ValueError: X of 3 or more dimensions must be C-contiguous")
+            if slot[].desc.time_major():
+                # lane w640b: a stacked (steps, length, batch, ...) X has no one row stride: one call per step
+                raise Error("ValueError: Sequential.train_steps takes batch-first steps (steps, batch_size, ...); this "
+                    + "model's sequence layers have batch_first=False: call train_step once per (length, batch, ...) "
+                    + "batch, or build the layers with batch_first=True")
             steps = xa.dim(0)
             batch = xa.dim(1)
             if steps < 1 or batch < 1:
@@ -4557,10 +4608,14 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         else:
             if xa.rank < 2 or xa.rank > 8:
                 raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
-            x = seq_array_cast_in(xa, "X")
+            # lane w640b: a batch_first=False model's (length, batch, ...) X read transposed by its cast
+            var xt_extents = List[Int64]()
+            var xt = _x_block(slot, xa, xt_extents)
+            x = seq_array_cast_in(xt, "X")
             n = x.rows
             batch = n
-            seq_array_dims_into(xa, dims)
+            seq_array_dims_into(xt, dims)
+            _ = len(xt_extents)  # (read through xt's extents until here)
         d = x.cols
         ranked = seq_sample_shape(slot[].desc, dims, sample)
         if has_params and (d != slot[].n_features or ranked != slot[].ranked or sample != slot[].sample):
@@ -4772,11 +4827,15 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
     (dropout at the held step and seed, batch_norm's batch statistics, nothing written back) in the model's dtype."""
     if not slot[].has_params:
         raise Error("ValueError: call fit, train_step or load_state_dict before forward")
-    var xa = seq_array(call, 0)
-    if xa.rank < 2 or xa.rank > 8:
+    var xg = seq_array(call, 0)
+    if xg.rank < 2 or xg.rank > 8:
         raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
+    # lane w640b: a batch_first=False model's (length, batch, ...) X read transposed by its cast (`_x_block`)
+    var xa_extents = List[Int64]()
+    var xa = _x_block(slot, xg, xa_extents)
     var x = seq_array_cast_in(xa, "X")
     seq_array_dims_into(xa, slot[].s_dims)
+    _ = len(xa_extents)  # (xa's extents read until here)
     _sample_check(slot, slot[].s_dims)
     if x.cols != slot[].n_features:
         raise Error("ValueError: X has a different feature count from the model")
@@ -5281,6 +5340,10 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
         json_push(doc, tw, json_add_int(doc, Int(c[SEQ_C_TRAIN + 3])))
         json_put(doc, o, "train_words", tw)
     json_put(doc, o, "weight_decay", json_add_float(doc, c[SEQ_C_WD]))
+    # lane w640b: a model whose sequence layers are batch_first=False records it (keys sorted: before "description");
+    # a batch-first model's recipe has no such key (its bytes unchanged). One compare a recipe.
+    if slot[].desc.time_major():
+        json_put(doc, node, "batch_first", json_add_bool(doc, False))
     json_put(doc, node, "description", description)
     # lane seq-dtypes2: a float64 / float16 model's recipe records its dtype (keys sorted: after "description"); a
     # float32 model's recipe has no such key (its words are unchanged). One Int compare a recipe.
@@ -5328,6 +5391,7 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
     var rows = -1
     var o = -1
     var dn = -1
+    var bf = -1  # lane w640b: "batch_first" (only a batch_first=False model's recipe has it)
     if json_kind(doc, spec) == JSON_OBJECT:
         for q in range(len(doc.names[spec])):  # small-loop(the members of the recipe's sequential object)
             ref nm = doc.names[spec][q]
@@ -5337,6 +5401,8 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
                 o = doc.kids[spec][q]
             elif dn < 0 and nm == "dtype":
                 dn = doc.kids[spec][q]
+            elif bf < 0 and nm == "batch_first":
+                bf = doc.kids[spec][q]
     if json_kind(doc, rows) != JSON_ARRAY or json_kind(doc, o) != JSON_OBJECT:
         raise Error("ValueError: Refused: a sequential model gives exactly one of 'layers' (the method calls) or "
             + "'description' (the model's layer table)")
@@ -5400,6 +5466,8 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         for k in range(json_count(doc, cwj)):  # small-loop(the classes' weights, once per recipe load)
             c.append(_recipe_number(doc, json_item(doc, cwj, k), "class_weight"))
     slot[].desc.layers = layers^
+    # lane w640b: the recipe's input layout (no key: as its layers say nothing, batch first)
+    slot[].desc.layout = SEQ_LAYOUT_TIME if (bf >= 0 and not json_truthy(doc, bf)) else SEQ_LAYOUT_NONE
     slot[].desc.declared.clear()  # lane w640: a recipe's layers carry no declared size still to check
     slot[].compiled = c^
     slot[].groups = List[Float64]()

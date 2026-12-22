@@ -26,6 +26,10 @@ as Python shows it), and packs the method's option words in one of these FORMS (
                            model (`seq_lm_head`), in the door's order
   SEQ_FORM_ENCODER 5 / SEQ_FORM_DECODER 6
                            [form, d, heads, dff, p, gelu, eps, norm_first, self_flags, memory, cross_flags]
+  SEQ_FORM_LAYOUT 8        [8, time_major, the layer's own form ...] (lane w640b): a sequence layer's PyTorch
+                           batch_first (lstm, gru, rnn, multihead_attention, the transformer layers; time_major 1 is
+                           batch_first=False, the default): the model notes it and appends the inner form
+                           (autograd/sequential_describe.mojo `seq_add_form`, `seq_note_layout`)
 
 The member appends a record, or builds the form's records against its description (`seq_add_form`). The
 containers taking Sequential models (residual_block, parallel, gated, transformer_encoder, transformer_decoder) are
@@ -155,6 +159,8 @@ comptime SEQ_FORM_MULTIPLY = 3
 comptime SEQ_FORM_LM_HEAD = 4
 comptime SEQ_FORM_ENCODER = 5
 comptime SEQ_FORM_DECODER = 6
+# (7 is SEQ_FORM_SPEC, below) lane w640b: a sequence layer's batch_first prefix (`seq_layout_form`)
+comptime SEQ_FORM_LAYOUT = 8
 comptime SEQ_RECORD_WORDS = 10
 #: multihead_attention's key/value source words (the door's _NN_SELF, _NN_MEMORY_UNSET)
 comptime SEQ_MHA_SELF = -2
@@ -466,10 +472,18 @@ def _source(v: SchemaValue, absent: Int, name: String) raises -> Int:
     return _int(v)
 
 
-def _batch_first(v: SchemaValue) raises:
-    if not _flag(v, "batch_first"):
-        raise Error("ValueError: batch_first must be True: Sequential samples are (length, features), the batch axis "
-            + "first")
+def seq_layout_form(batch_first: SchemaValue, var inner: List[Float64]) raises -> List[Float64]:
+    """A sequence layer's form behind its LAYOUT prefix (lane w640b; PyTorch's batch_first, served both ways, default
+    False): [SEQ_FORM_LAYOUT, 1: batch_first=False (the model's sequence inputs are (length, batch, ...)), the
+    layer's own form ...]. autograd/sequential_describe.mojo `seq_add_form` notes the layout on the model (every
+    sequence layer of a model must agree) and appends the inner form. Was: batch_first=False refused. Once per layer."""
+    var time_major = not _flag(batch_first, "batch_first")
+    var w = List[Float64](capacity=2 + len(inner))
+    w.append(Float64(SEQ_FORM_LAYOUT))
+    w.append(1.0 if time_major else 0.0)
+    for k in range(len(inner)):  # small-loop(one layer's form words)
+        w.append(inner[k])
+    return w^
 
 
 def _bool_word(v: SchemaValue) -> Int:
@@ -766,27 +780,44 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
                 Float64(_int(o[1])) if _is_int(o[1]) else 0.0, 1.0 if vocab_none else 0.0,
                 1.0 if vocab_bad else 0.0, Float64(_int(o[0])) if (not vocab_none and not vocab_bad) else 0.0]
     if name == "rnn" or name == "lstm" or name == "gru" or name == "projected_lstm":
+        # lane w640b (S4): PyTorch's nn.LSTM / GRU / RNN order without input_size (`_row_recurrent`): hidden_size,
+        # num_layers, [rnn: nonlinearity,] bias, batch_first, dropout, bidirectional, [lstm: proj_size,] output (was
+        # hidden_size, num_layers, bidirectional, dropout, output[, proj_size]); batch_first served both ways (the
+        # LAYOUT prefix, `seq_layout_form`), PyTorch's default False
         var lstm = name == "lstm" or name == "projected_lstm"
         var hidden = _pos(o[0], "hidden_size", 1)
-        var projection = _pos(o[5], "proj_size", 0) if lstm else 0
+        var stack = _pos(o[1], "num_layers", 1)
+        var at = 2
+        if name == "rnn":
+            if o[2].kind != SCHEMA_VALUE_TEXT or o[2].text != "tanh":
+                raise Error("ValueError: nonlinearity must be 'tanh' (Sequential's rnn computes tanh; 'relu' is not "
+                    + "supported)")
+            at = 3
+        if not _flag(o[at], "bias"):
+            raise Error("ValueError: bias=False is not supported: Sequential's recurrent layers learn their biases")
+        var drop_at = at + 2
+        var both_at = at + 3
+        var out_at = at + 5 if lstm else at + 4
+        var projection = _pos(o[at + 4], "proj_size", 0) if lstm else 0
         if projection >= hidden or (name == "projected_lstm" and projection == 0):
             raise Error("ValueError: projected LSTM needs 0 < proj_size < hidden_size")
         var code = SEQ_PROJECTED_LSTM if projection > 0 else SEQ_RECURRENT
         var cell = 0 if name == "rnn" else (1 if lstm else 2)
-        var stack = _pos(o[1], "num_layers", 1)
-        if o[2].kind != SCHEMA_VALUE_BOOL:
+        if o[both_at].kind != SCHEMA_VALUE_BOOL:
             raise Error("ValueError: bidirectional must be True or False")
-        var both = o[2].number != 0.0
-        if not (_ge(o[3], 0.0) and _lt(o[3], 1.0)):
+        var both = o[both_at].number != 0.0
+        if not (_ge(o[drop_at], 0.0) and _lt(o[drop_at], 1.0)):
             raise Error("ValueError: dropout must be in [0, 1)")
-        var form = o[4].text.copy() if o[4].kind == SCHEMA_VALUE_TEXT else String("")
+        var form = o[out_at].text.copy() if o[out_at].kind == SCHEMA_VALUE_TEXT else String("")
         if form != "sequence" and form != "final":
             raise Error("ValueError: output must be 'sequence' or 'final'")
         var final = form == "final"
         if stack > 1 or both or final:
-            return [Float64(SEQ_FORM_RECURRENT), Float64(code), Float64(hidden), Float64(cell), Float64(stack),
-                    1.0 if both else 0.0, _float(o[3]), 1.0 if final else 0.0, Float64(projection)]
-        return _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, 0])
+            var stacked: List[Float64] = [Float64(SEQ_FORM_RECURRENT), Float64(code), Float64(hidden), Float64(cell),
+                                          Float64(stack), 1.0 if both else 0.0, _float(o[drop_at]),
+                                          1.0 if final else 0.0, Float64(projection)]
+            return seq_layout_form(o[at + 1], stacked^)
+        return seq_layout_form(o[at + 1], _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, 0]))
     if name == "batch_norm1d":
         return _bn(o, 1)
     if name == "batch_norm2d":
@@ -1230,16 +1261,22 @@ def _row_norm(code: Int, late: Bool, batch: Bool) -> SeqKindDefaults:
     return t^
 
 
-def _row_recurrent(lstm: Bool) -> SeqKindDefaults:
-    """rnn / gru (hidden_size, num_layers, bidirectional, dropout, output) and lstm / projected_lstm (+ proj_size)."""
+def _row_recurrent(name: String) -> SeqKindDefaults:
+    """PyTorch's nn.LSTM / GRU / RNN order without input_size (lane w640b; was hidden_size, num_layers,
+    bidirectional, dropout, output[, proj_size]): (hidden_size, num_layers, [rnn: nonlinearity,] bias, batch_first,
+    dropout, bidirectional, [lstm: proj_size,] output); `output` Mojolearn's, last."""
     var t = SeqKindDefaults(SEQ_RECURRENT, False)
     t.req("hidden_size")
     t.opt("num_layers", _v_int(1))
-    t.opt("bidirectional", _v_bool(False))
+    if name == "rnn":
+        t.opt("nonlinearity", _v_text("tanh"))
+    t.opt("bias", _v_bool(True))
+    t.opt("batch_first", _v_bool(False))
     t.opt("dropout", _v_float(0.0))
-    t.opt("output", _v_text("sequence"))
-    if lstm:
+    t.opt("bidirectional", _v_bool(False))
+    if name == "lstm" or name == "projected_lstm":
         t.opt("proj_size", _v_int(0))
+    t.opt("output", _v_text("sequence"))
     return t^
 
 
@@ -1368,10 +1405,8 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("vocab", _v_none())
         t.opt("tie", _v_none())
         return t^
-    if name == "rnn" or name == "gru":
-        return _row_recurrent(False)
-    if name == "lstm" or name == "projected_lstm":
-        return _row_recurrent(True)
+    if name == "rnn" or name == "gru" or name == "lstm" or name == "projected_lstm":
+        return _row_recurrent(name)
     if name == "batch_norm1d" or name == "batch_norm2d":
         return _row_norm(SEQ_BATCH_NORM, False, True)
     if name == "leaky_relu":
@@ -1415,7 +1450,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("add_zero_attn", _v_bool(False))
         t.opt("kdim", _v_none())
         t.opt("vdim", _v_none())
-        t.opt("batch_first", _v_bool(True))
+        t.opt("batch_first", _v_bool(False))  # lane w640b: PyTorch's default (was True, False refused)
         t.opt("source", _v_none())
         t.opt("is_causal", _v_bool(False))
         t.opt("attn_mask", _v_none())
@@ -1436,7 +1471,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("dropout", _v_float(0.1))
         t.opt("activation", _v_text("relu"))
         t.opt("layer_norm_eps", _v_float(1e-5))
-        t.opt("batch_first", _v_bool(True))
+        t.opt("batch_first", _v_bool(False))  # lane w640b: PyTorch's default
         t.opt("norm_first", _v_bool(False))
         t.opt("bias", _v_bool(True))
         if decoder:
@@ -1646,7 +1681,7 @@ def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]
         raise Error("ValueError: kdim and vdim must be equal: the keys and values are read from one source")
     if kdim == 0:
         kdim = vdim
-    _batch_first(o[8])
+    _ = _flag(o[8], "batch_first")  # lane w640b: served both ways (the LAYOUT prefix of the return; was True only)
     var source = _source(o[9], SEQ_MHA_SELF, "source")
     if source == SEQ_MHA_SELF and kdim != 0 and kdim != embed:
         raise Error("ValueError: self-attention takes kdim = vdim = embed_dim; give source= to attend to another layer")
@@ -1658,7 +1693,8 @@ def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]
         causal = True
     var kpm = _flag(o[12], "key_padding_mask")
     var flags = (1 if bias else 0) + (2 if causal else 0) + (4 if kpm else 0)
-    return _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed, 0 if kdim == embed else kdim, 0])
+    return seq_layout_form(o[8], _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed,
+                                                                 0 if kdim == embed else kdim, 0]))
 
 
 def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
@@ -1677,7 +1713,7 @@ def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[
     var eps = _nn_float(o[5], "layer_norm_eps")
     if not (eps > 0.0):
         raise Error("ValueError: layer_norm_eps must be positive")
-    _batch_first(o[6])
+    _ = _flag(o[6], "batch_first")  # lane w640b: served both ways (the LAYOUT prefix of the return; was True only)
     var norm_first = _flag(o[7], "norm_first")
     if not _flag(o[8], "bias"):
         raise Error("ValueError: bias=False is not supported: layer_norm always has a bias")
@@ -1688,9 +1724,10 @@ def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[
     if decoder:
         memory = _source(o[9], SEQ_MHA_MEMORY_UNSET, "memory")
         cross_flags = 1 + (4 if _flag(o[12], "memory_key_padding_mask") else 0)
-    return [Float64(SEQ_FORM_DECODER if decoder else SEQ_FORM_ENCODER), Float64(dm), Float64(heads), Float64(dff),
-            p, 1.0 if gelu else 0.0, eps, 1.0 if norm_first else 0.0, Float64(self_flags), Float64(memory),
-            Float64(cross_flags)]
+    var inner: List[Float64] = [Float64(SEQ_FORM_DECODER if decoder else SEQ_FORM_ENCODER), Float64(dm),
+                                Float64(heads), Float64(dff), p, 1.0 if gelu else 0.0, eps,
+                                1.0 if norm_first else 0.0, Float64(self_flags), Float64(memory), Float64(cross_flags)]
+    return seq_layout_form(o[6], inner^)
 
 
 def _transformer_block(o: List[SchemaValue]) raises -> List[Float64]:
@@ -1944,18 +1981,20 @@ def seq_spec_method(kind: Int) -> String:
 #
 # THE DECLARATION'S WORDS (26, as a specification's: Sequential.add / append and Sequential(*layers) read them through
 # the handle, autograd/sequential_describe.mojo `seq_add_spec`): [0] its kind; [1] 1: an explicit input size given;
-# [2] that size; [3] 0; [4 .. 14] the method's form words (`seq_layer_words`; a layer without arguments: zeros, its
-# record taken from the query at add); [15] the method's query, [16] 1: the class has the explicit size parameter
-# first, [17] 1: the class has `inplace` last, [18] the size's name and axis (SEQ_DECL_SIZE_*): words 15 .. 18 are the
+# [2] that size; [3] 0; [4 .. 21] the method's form words (`seq_layer_words`; a layer without arguments: zeros, its
+# record taken from the query at add); [22] the method's query, [23] 1: the class has the explicit size parameter
+# first, [24] 1: the class has `inplace` last, [25] the size's name and axis (SEQ_DECL_SIZE_*): words 22 .. 25 are the
 # class's FIXED words (the generator writes them from the row), read here and at add. Nothing of it is read after
 # the layer is appended: a fit runs the model's records, whichever form built them (Care: once per declaration).
+# (lane w640b: the fixed words moved from 15 .. 18 to 22 .. 25, so a form of up to 18 words fits: a sequence layer's
+# form behind its SEQ_FORM_LAYOUT prefix, a record's 11 words or a transformer layer's 11, plus two)
 comptime SEQ_DECL_FIRST = 128
 comptime SEQ_DECL_LAST = 1023
-comptime SEQ_DECL_W_QUERY = 15
-comptime SEQ_DECL_W_FIRST = 16
-comptime SEQ_DECL_W_LAST = 17
-comptime SEQ_DECL_W_SIZE = 18
-#: the explicit size's name and the input axis it is checked on (word 18)
+comptime SEQ_DECL_W_QUERY = 22
+comptime SEQ_DECL_W_FIRST = 23
+comptime SEQ_DECL_W_LAST = 24
+comptime SEQ_DECL_W_SIZE = 25
+#: the explicit size's name and the input axis it is checked on (word 25)
 comptime SEQ_DECL_SIZE_NONE = 0
 comptime SEQ_DECL_SIZE_IN_FEATURES = 1    # the last axis (Linear)
 comptime SEQ_DECL_SIZE_IN_CHANNELS = 2    # the first sample axis (the convolutions)

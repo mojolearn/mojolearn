@@ -53,6 +53,9 @@ struct SeqArray(ImplicitlyCopyable, Movable):
     var rank: Int
     var extents: Int
     var column_major: Bool
+    # lane w640b: the (length, batch, ...) X of a batch_first=False model, its first two extents swapped (the
+    # member's `_x_block`): its cast reads it transposed (`seq_array_cast_in`); False for every other array
+    var time_major: Bool
 
     def given(self) -> Bool:
         return self.data != 0
@@ -84,12 +87,12 @@ def seq_array(call: _CallP, i: Int) -> SeqArray:
     """Array `i` of the call's array block in the method's declared order (an absent optional array: not given).
     THE ONE READ of the block (the contract's words: a rename there is one line here)."""
     if i < 0 or i >= call[].array_count or call[].arrays == 0:
-        return SeqArray(0, MEMBER_F32, 0, 0, False)
+        return SeqArray(0, MEMBER_F32, 0, 0, False, False)
     var data = _IP(unsafe_from_address=call[].arrays)[i]
     var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 1
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
     var extents = _IP(unsafe_from_address=call[].array_shapes)[i] if call[].array_shapes != 0 else 0
-    return SeqArray(data, word & 255, rank, extents, (word & SEQ_LAYOUT_COLUMN_MAJOR) != 0)
+    return SeqArray(data, word & 255, rank, extents, (word & SEQ_LAYOUT_COLUMN_MAJOR) != 0, False)
 
 
 def seq_array_key(call: _CallP, i: Int) -> String:
@@ -141,9 +144,16 @@ def seq_array_cast_in(a: SeqArray, what: String) raises -> CastIn:
     var rows = a.rows()
     var cols = a.row_width()
     if a.column_major:
-        if a.rank != 2:
+        if a.rank != 2 or a.time_major:
             raise Error("ValueError: " + what + " of 3 or more dimensions must be C-contiguous")
         return CastIn(a.data, kind_size[0], item, rows, cols, item, rows * item)
+    if a.time_major:
+        # lane w640b: the caller's C-ordered (length, batch, inner) array, its extents swapped (batch, length, ...):
+        # rows = batch, a row = length x inner, read as a stepped view (core/cast_in.mojo CastIn.stepped)
+        var length = a.dim(1)
+        var inner = cols // length
+        return CastIn(a.data, kind_size[0], item, rows, cols, inner * item, item).stepped(length,
+                                                                                         rows * inner * item)
     return CastIn(a.data, kind_size[0], item, rows, cols, cols * item, item)
 
 

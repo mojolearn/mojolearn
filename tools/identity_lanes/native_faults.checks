@@ -2114,6 +2114,10 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w640_declared_unchecked.patch	#
 # not read a standalone Conv2d's padding (every column); identity.sequential-forms.standalone WRONG (its records are not
 # .standalone-builder's: the convolution pads 0 where the built one pads 1)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_standalone_padding_dropped.patch	# column: cpu
+# coverage-c-w640b-batch-first-ignored (S4 item 1): autograd/sequential_admit.mojo seq_layout_form reads every
+# sequence layer as batch_first=True (every column); identity.sequential-batch-first.time, .attention-time and
+# .declared WRONG (the length-first X is read batch first: other rows train, the digests are not .batch's)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_batch_first_ignored.patch	# column: cpu
 # coverage-c-w640-init-glorot-linear (S5): autograd/model.mojo model_init_params draws Linear with the Glorot bound of
 # before (every column); checks/native_tests/sequential_init_torch.mojo case 0 FAILS (|w| beyond 1 / sqrt(64)); every
 # Sequential verify test that fits from the seeded init moves
