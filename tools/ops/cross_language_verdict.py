@@ -32,12 +32,20 @@ THE RULES (`verdict`), every finding named:
   3. every language of a column ran on that column's library: its runtime_report's vendor is the column's (cpu, cuda,
      hip, metal), and every language and column ran the SAME library release (version and schema hash);
   4. every case of tools/ops/cross_language_cases.txt is there in every language and column, with the same parts, and
-     none is REFUSED;
+     none is REFUSED (a case gen_adapters.py could not make plain, a CROSS_LANGUAGE GAP note, prints nothing: FAIL);
   5. every digest of a (case, part) is the same 64 hex digits in every language and every column;
-  6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain, the
-     library version, the machine and every digest.
+  5b. every answer (every part but `state`) names the dtype word and the rows x cols of the array the language handed
+     to digest, read from that array in the language: the same in every language and column (a language that saw
+     another dtype or shape FAILS, named, even where a retype would have hidden it); `held=` (R's doubles, the Mojo
+     API's float64 function outputs: an exact retype) is recorded per language, never a pass of its own;
+  6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain, what
+     ran it (`ran_as`: the MATLAB row under GNU Octave is recorded as Octave, never as MATLAB), the library version,
+     the machine and every digest.
 --tamper moves the last hex digit of the first digest of the first column before rule 5: the verdict must then FAIL
-(the rehearsal proves it can). A rehearsal (--form rehearsal) is one machine's columns; `record` refuses it.
+(the rehearsal proves it can). A rehearsal (--form rehearsal) is one machine's columns; `record` refuses it, and it
+refuses a verdict without a date or without the CPU, NVIDIA and AMD columns (the paper's "CPU and GPU vendors").
+PASS: no finding and no language missing. INCOMPLETE: no finding, and a language could not run on a column (named
+with why): never written as passing. FAIL: any finding.
 
 PARALLEL PLAN: none needed; the verdict is a few thousand string compares over files already on disk."""
 import argparse
@@ -59,7 +67,11 @@ COLUMNS = {"cpu": "cpu", "nvidia": "cuda", "amd": "hip", "apple": "metal"}
 #: column is the macOS archive's own choice on a Mac with no name given (its library choice is the Metal library
 #: there), so its rows carry no suffix
 ROW_SUFFIX = {"cpu": "", "nvidia": "-cuda", "amd": "-hip", "apple": ""}
+#: the columns a record must hold (the paper's "GPU and CPU vendors"; Apple's GPU is added on the orchestrator's Mac)
+RECORD_COLUMNS = ("cpu", "nvidia", "amd")
 HEX64 = re.compile(r"[0-9a-f]{64}")
+DTYPES = ("F32", "F64", "I32", "I64")
+SHAPE = re.compile(r"[0-9]+x[0-9]+")
 PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
 
 
@@ -90,9 +102,10 @@ def digest_of(text):
 
 def parse_runner(text):
     """{"report": the runtime_report JSON text or None, "lines": {(case, part): ("digest", hex) | ("refused", why) |
-    ("invalid", text)}, "end": the XLANG_END count or None, "error": the first INSTALL_CHECK error line or None,
-    "repeated": [(case, part)] printed twice}."""
-    out = {"report": None, "lines": {}, "end": None, "error": None, "repeated": []}
+    ("invalid", text)}, "forms": {(case, part): (dtype, "<rows>x<cols>", held or "")} of every digest line that names
+    them (an answer's: tools/ops/adapter_templates/cross_language.py), "end": the XLANG_END count or None, "error": the
+    first INSTALL_CHECK error line or None, "repeated": [(case, part)] printed twice}."""
+    out = {"report": None, "lines": {}, "forms": {}, "end": None, "error": None, "repeated": []}
     for line in text.splitlines():
         if line.startswith("INSTALL_CHECK report ") and out["report"] is None:
             out["report"] = line[len("INSTALL_CHECK report "):]
@@ -115,7 +128,23 @@ def parse_runner(text):
             else:
                 h = digest_of(parts[3])
                 out["lines"][key] = ("digest", h) if h else ("invalid", parts[3])
+                if h and len(parts) >= 6:
+                    held = parts[6][len("held="):] if len(parts) > 6 and parts[6].startswith("held=") else ""
+                    out["forms"][key] = (parts[4].strip(), parts[5].strip(), held.strip())
     return out
+
+
+def ran_as(lang, toolchain):
+    """What ran a language's row: for MATLAB, "GNU Octave" or "MATLAB" from its toolchain line (the job's
+    `toolchains`: Octave when no `matlab` is on the PATH), so a row Octave ran is never recorded as MATLAB; for every
+    other language, the language."""
+    if lang != "matlab":
+        return lang
+    if toolchain.startswith("GNU Octave"):
+        return "GNU Octave"
+    if toolchain.startswith("MATLAB"):
+        return "MATLAB"
+    return "unknown (toolchain line %r)" % toolchain[:60]
 
 
 def report_fields(report):
@@ -156,9 +185,13 @@ def collect(run, column):
         text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
         parsed = parse_runner(text)
         version, schema, vendor = report_fields(parsed["report"])
-        entry = {"rc": rc, "toolchain": tool.get(lang, ""), "library_version": version, "schema_hash": schema,
+        entry = {"rc": rc, "toolchain": tool.get(lang, ""), "ran_as": ran_as(lang, tool.get(lang, "")),
+                 "library_version": version, "schema_hash": schema,
                  "vendor": vendor, "end": parsed["end"], "repeated": ["%s/%s" % k for k in parsed["repeated"]],
                  "digests": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items()) if v[0] == "digest"},
+                 # what the language saw of each answer: its dtype word and rows x cols, and held (an exact retype)
+                 "forms": {"%s/%s" % k: {"dtype": f[0], "shape": f[1], "held": f[2]}
+                           for k, f in sorted(parsed["forms"].items())},
                  "refused": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items()) if v[0] == "refused"},
                  "invalid": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items()) if v[0] == "invalid"}}
         if not log.is_file():
@@ -269,6 +302,35 @@ def rule_digests(columns):
     return agreed, out
 
 
+def rule_forms(columns):
+    """Rule 5b: every answer's digest (every part but `state`) names the dtype word and rows x cols the language handed
+    to digest, and they are the same in every language and column. ({key: {"dtype", "shape"}}, [findings])."""
+    seen, out = {}, []
+    for col in columns:
+        for lang, e in sorted(col["languages"].items()):
+            if e["status"] != "ran":
+                continue
+            forms = e.get("forms") or {}
+            for key in sorted(e["digests"]):
+                if key.split("/", 1)[1] == "state":
+                    continue
+                f = forms.get(key)
+                where = "%s/%s" % (lang, col["column"])
+                if not f or f.get("dtype") not in DTYPES or not SHAPE.fullmatch(str(f.get("shape", ""))):
+                    out.append("%s on %s: %s names no dtype word and rows x cols (%r)" % (lang, col["column"], key, f))
+                    continue
+                seen.setdefault(key, {}).setdefault((f["dtype"], f["shape"]), []).append(where)
+    agreed = {}
+    for key in sorted(seen):
+        if len(seen[key]) == 1:
+            dtype, shape = next(iter(seen[key]))
+            agreed[key] = {"dtype": dtype, "shape": shape}
+        else:
+            out.append("%s's dtype or shape differs: %s" % (key, "; ".join(
+                "%s %s (%s)" % (d, s, ", ".join(w)) for (d, s), w in sorted(seen[key].items()))))
+    return agreed, out
+
+
 def tamper(columns):
     """--tamper: the last hex digit of the first digest of the first column's first ran language moved by one."""
     for col in columns:
@@ -290,17 +352,26 @@ def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language"
     findings += rule_cases(columns, cases)
     agreed, differs = rule_digests(columns)
     findings += differs
+    answers, other_forms = rule_forms(columns)
+    findings += other_forms
     if findings:
         status = FAIL
     elif missing:
         status = INCOMPLETE
     else:
         status = PASS
+    # what ran each language's row, as the record states it (the MATLAB row under GNU Octave is named Octave)
+    ran = {}
+    for col in columns:
+        for lang, e in sorted(col["languages"].items()):
+            if e["status"] == "ran":
+                ran.setdefault(lang, set()).add(e.get("ran_as") or lang)
     return {"format": FORMAT, "form": form, "status": status, "commit": commit, "date": date,
             "cases_sha256": cases_sha256, "cases": list(cases), "columns_claimed": list(claimed),
             "tampered": tampered, "findings": findings,
             "missing": [{"language": l, "column": c, "why": w} for l, c, w in missing],
-            "digests": agreed, "columns": columns}
+            "ran_as": {lang: sorted(v) for lang, v in sorted(ran.items())},
+            "digests": agreed, "answers": answers, "columns": columns}
 
 
 def write_json(path, data):
@@ -328,6 +399,13 @@ def record(verdict_path, commit, target=RECORD):
             verdict_path, data.get("status"))
     if data.get("cases_sha256") != sha256_file(CASES):
         return "%s is of another case list than this checkout's tools/ops/cross_language_cases.txt" % verdict_path
+    # (audit w620a) the record states the run whole: its date, and the CPU, NVIDIA and AMD columns at least
+    if not str(data.get("date") or "").strip():
+        return "%s has no date (verdict --date)" % verdict_path
+    lacking = [c for c in RECORD_COLUMNS if c not in (data.get("columns_claimed") or [])]
+    if lacking:
+        return "%s claims no %s column: the record holds the CPU and GPU vendors' columns" % (
+            verdict_path, ", ".join(lacking))
     write_json(target, data)
     return ""
 
