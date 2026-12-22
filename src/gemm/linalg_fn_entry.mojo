@@ -726,8 +726,16 @@ def _matmul(a: _IntP, q: _IntP) raises:
     # lane w641 (T3): the degenerate shapes of the contract's section 8 (gemm/IDENTICAL_FP32_CONTRACT.md: k == 0 writes
     # +0.0 into every cell, m == 0 or n == 0 writes nothing), as numpy's matmul answers them; were refused. Four
     # compares per call on the accepted path, outside every loop
-    if (q[LINALG_FN_DTYPE0] == MEMBER_F32 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F32 and _rank_at(a, 0) == 2
-            and _rank_at(a, 1) == 2 and (_dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
+    var rank_a = _rank_at(a, 0)
+    var rank_b = _rank_at(a, 1)
+    if rank_a > 2 or rank_b > 2:
+        # lane w649 (item 2; owed by audit w641a): numpy's matmul of stacks, (..., m, k) @ (..., k, n), the leading
+        # axes broadcast; the product's buffer was sized and allocated by the call (core/function_call.mojo
+        # `function_output_lead`). Two compares on the rank-2 path, which is unchanged below
+        _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b)
+        return
+    if (q[LINALG_FN_DTYPE0] == MEMBER_F32 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F32 and rank_a == 2
+            and rank_b == 2 and (_dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
                                          or _dim_at(a, 1, 1) == 0)):
         _matmul_degenerate(a, ta, tb)
         return
@@ -767,7 +775,86 @@ def _matmul_degenerate(a: _IntP, ta: Bool, tb: Bool) raises:
         return
     if not a[LINALG_FN_OUT0]:
         _layout()
-    var dst = _F32P(unsafe_from_address=a[LINALG_FN_OUT0])
+    _zero_product(_F32P(unsafe_from_address=a[LINALG_FN_OUT0]), m, n)
+
+
+def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int, rank_a: Int, rank_b: Int) raises:
+    """numpy's matmul of stacks (lane w649, item 2): a (..., m, k) and b (..., k, n), at least one above rank 2, the
+    leading axes broadcast as numpy broadcasts them (right-aligned, an extent 1 stretched; a mismatch was refused by
+    the call in numpy's words); transpose_a / transpose_b apply to every matrix of the stack. The product is
+    (broadcast ..., m, n), contiguous, row-major, in the buffer the call allocated (or the caller's dst). Each product
+    is ONE GEMM of the column's table (`_gemm_call`: the same op, the same words as a rank-2 call of that matrix, so
+    an item of a stack answers what the rank-2 call answers), parallel inside; the loop over the stack is a driver
+    loop. A 1-D operand beside a stack is refused in words (give it as (1, k) or (k, 1))."""
+    for which in range(2):  # small-loop(the two operands)
+        var name = String("a") if which == 0 else String("b")
+        var rank = rank_a if which == 0 else rank_b
+        _profile_dtype_refuse(name, q[LINALG_FN_DTYPE0 + which])
+        if rank < 2:
+            raise Error("mojolearn.linalg.matmul: " + name + " is " + String(rank) + "-D beside a stack; give it as a "
+                + "2-D matrix ((1, k) for a row, (k, 1) for a column)")
+    var m = _dim_at(a, 0, rank_a - 1) if ta else _dim_at(a, 0, rank_a - 2)
+    var k = _dim_at(a, 0, rank_a - 2) if ta else _dim_at(a, 0, rank_a - 1)
+    var n = _dim_at(a, 1, rank_b - 2) if tb else _dim_at(a, 1, rank_b - 1)
+    var kb = _dim_at(a, 1, rank_b - 1) if tb else _dim_at(a, 1, rank_b - 2)
+    if k != kb:
+        raise Error("mojolearn.linalg.matmul: contracted extents disagree, a gives "
+            + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
+            + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
+            + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
+            + "op are in this function's documentation.")
+    # the broadcast's extents and each operand's stride over it (0 where its axis is 1 or missing: stretched)
+    var la = rank_a - 2
+    var lb = rank_b - 2
+    var lead = max(la, lb)
+    var extents = List[Int](length=lead, fill=1)
+    var step_a = List[Int](length=lead, fill=0)
+    var step_b = List[Int](length=lead, fill=0)
+    var count = 1
+    var sa = 1
+    var sb = 1
+    for back in range(lead):  # small-loop(the broadcast's axes, last first: at most 6)
+        var axis = lead - 1 - back
+        var ea = _dim_at(a, 0, axis - (lead - la)) if axis >= lead - la else 1
+        var eb = _dim_at(a, 1, axis - (lead - lb)) if axis >= lead - lb else 1
+        var e = ea if eb == 1 else eb
+        extents[axis] = e
+        step_a[axis] = sa if ea != 1 else 0
+        step_b[axis] = sb if eb != 1 else 0
+        sa *= ea
+        sb *= eb
+        count *= e
+    if not a[LINALG_FN_OUT0]:
+        _layout()
+    var cells = m * n
+    if count == 0 or cells == 0:
+        return  # an empty product: nothing to write
+    var dst = a[LINALG_FN_OUT0]
+    if k == 0:
+        _zero_product(_F32P(unsafe_from_address=dst), count * m, n)  # every product the empty sum
+        return
+    var left = a[LINALG_FN_IN0]
+    var right = a[LINALG_FN_IN0 + 1]
+    var item_a = m * k
+    var item_b = k * n
+    for t in range(count):  # driver-loop: over the stack's products, each one parallel GEMM of the column
+        var rest = t
+        var at_a = 0
+        var at_b = 0
+        for back in range(lead):  # small-loop(the broadcast's axes, last first: at most 6)
+            var axis = lead - 1 - back
+            var c = rest % extents[axis]
+            rest = rest // extents[axis]
+            at_a += c * step_a[axis]
+            at_b += c * step_b[axis]
+        _gemm_call(lin, LIN_OP_GEMM, dst + t * cells * 4, left + at_a * item_a * 4, right + at_b * item_b * 4, m, n,
+                   k, op)
+
+
+def _zero_product(dst: _F32P, m: Int, n: Int) raises:
+    """+0.0 into the m x n cells at dst (the empty sum of contract section 8), the rows split across the host's cores
+    (matmul's k == 0: `_matmul_degenerate` and, lane w649, a stack's `_matmul_stack` over all its products' rows)."""
+    var cells = m * n
     var tasks = host_predict_task_count_work(m, cells)
     var chunk = host_predict_chunk(m, tasks)
 
