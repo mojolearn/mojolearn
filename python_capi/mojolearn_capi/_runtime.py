@@ -4406,8 +4406,9 @@ def _torch_admitted():
 def _torch_run(est, call, tensors):
     """run_torch (lane old-python-core r2 F4; lane forms-c the device route): host tensors are lent through their
     detached views and the outputs answered as host tensors (`_torch_answer`); arrays on a GPU (PyTorch tensors, MAX
-    buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs allocated by their framework
-    on the first one's device (`_device_run`). One DLPack device probe per input per call decides which; a caller of any
+    buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs made by the core on their
+    device, each wrapped by the framework's from_dlpack (`_device_run`; audit w683a: was "allocated by their
+    framework"). One DLPack device probe per input per call decides which; a caller of any
     other method pays nothing. PyTorch's namespace is admitted first, hook-free (`_torch_admitted`), wherever PyTorch
     answers the call (the host route, the PyTorch device route)."""
     first = next((t for t in tensors if _on_device(t)), None)
