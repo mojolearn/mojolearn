@@ -1963,9 +1963,20 @@ def block_method_lines(e, m):
         # (never packed as a value: its default object stands in the values, so nothing is sent for it)
         into = "into" in values and any(o.get("dst") for o in m.get("outputs") or ())
         shown = ["_D%s[%d]" % (slot, k) if (into and v == "into") else v for k, v in enumerate(values)]
-        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
-                                                             slot, slot, arr if arrays else "()",
-                                                             ", into=into" if into else "")
+        # lane w630 (task L7; manifest "keeps_arrays": the params keying what the method keeps): the core keeps the
+        # caller's arrays past the call (SingleCellData.set borrows them), so the runtime holds the arrays it lent
+        # (the caller's own, or the one conversion it made) on the object under those params' values until the same
+        # key is set again or the object is freed: Python's lifetime rule, nothing for the caller to do
+        # (lane w630a: "keeps_unless", the bool param whose True makes the core copy the arrays: then the key's earlier
+        # holding is let go and nothing new is held, so a copied element keeps no caller array alive; `kept` is
+        # (the key, whether to hold))
+        kept = ""
+        if m.get("keeps_arrays") and arrays:
+            hold = ("not %s" % m["keeps_unless"]) if m.get("keeps_unless") else "True"
+            kept = ", kept=((%s,), %s)" % (", ".join(m["keeps_arrays"]), hold)
+        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
+                                                               slot, slot, arr if arrays else "()",
+                                                               ", into=into" if into else "", kept)
     elif form == "fit_arrays":
         call = "self._fit_arrays(%s, %s)" % (slot, arr)
     else:
@@ -3102,8 +3113,8 @@ def function_lines(f, def_name=None):
     # output's tuple parts, a mapping by name: manifest "core_nested"), read by the one nested reader by name, no dst
     nested_outputs = tuple(o["name"] for o in f["outputs"] if o.get("core_nested"))
     for o in f["outputs"]:
-        if o["fields_by_key"] or o.get("core_nested"):
-            continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
+        if o.get("core_nested"):
+            continue  # its nested answer (`nested_outputs` below), never a "<prefix><i>" list
         if o.get("nested"):
             # lane adapters-thin (rows 2, 20; plan output "nested"): a per-item, list or split_by output arrives as the
             # core's "<output>.<i>" fields (a named list's "<output>.<item name>"), read by its "<output>." prefix
@@ -3152,9 +3163,7 @@ def function_lines(f, def_name=None):
         extra.append("states=%s" % py_value(states))
     # (Deleted, lane adopt-py (behind-c-a E4): the "follows" table, an output allocated in a named input's dtype; the
     # core answers that dtype in mojolearn_function_call_form)
-    if f["by_key_outputs"]:
-        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
-        extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
+    # (Deleted, lane w630a: `by_key=`, read_h5ad's one RESULT field per key; read_h5ad answers a SingleCellData now)
     if nested_outputs:
         # lane thin6-core (item 1; was `containers=`, the runtime's `_contain`, and the forms python_nested /
         # python_fields): the core's nested answer of each such output

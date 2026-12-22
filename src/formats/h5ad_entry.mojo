@@ -12,16 +12,26 @@ THE REQUEST (descriptor; borrowed until return):
   ints (H5AD_FN_INTS 4): 0 path's byte length, 1 keys' byte length, 2 keys' item count, 3 keys given (the schema's
     none_flag_word: 0 for None, every element read)
   floats: none.
-THE RESULT WORD: the RESULT this entry mints: `keys` and `kinds` (TEXT), then one field per element value, named by
-the element's key (core/h5ad_read.mojo, THE ELEMENTS).
+THE RESULT WORD (lane w630, task L7, 2026-12-23: read_h5ad RETURNS THE CONTAINER, the decision of
+~/mojolearn-evidence/briefs-20261221/_xlang_lane.md, one name for one read): the RESULT this entry mints holds ONE
+field, `adata` = int64 [family, handle], a SingleCellData state of this library (family SINGLE_CELL_DATA 80,
+formats/single_cell_data.mojo) the caller owns and frees; the file's elements are MOVED into it (no copy:
+`scd_from_h5ad`). Before, the RESULT held `keys`, `kinds` and one field per element value named by its path; that
+form is removed (docs/MIGRATION_0.9.2.md: read an element with `get(slot, key)`).
 
-CARE: once per call: the texts read once, the file read once, each element decoded once into its field. No state.
-File work only: the same entry on every column and mode."""
+CARE: once per call: the texts read once, the file read once, each element decoded once into its field and moved
+into the container's element by position. File work only: the same entry on every column and mode."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import fn_text, FnIntPtr
+from core.fn_entry_kit import fn_text, FnIntPtr, field_bytes, fields_mint
 from core.fn_words import fn_given
+from core.member_abi import MEMBER_I64
+from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_state_ops import member_state_output_mint
+from core.result_array import ResultArray
 from formats.h5ad_read import h5ad_read
+from formats.single_cell_data import scd_from_h5ad, scd_mint, SCD_FAMILY, SCD_KIND_DATA
+from formats.member_route_rows_scd import scd_route
 
 comptime H5AD_FN_ABI = "mojolearn.h5ad.functions.v1"
 comptime H5AD_FN_OPERATION_COUNT = 1
@@ -77,8 +87,18 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var keys = List[String]()
         if given:
             keys = _keys(a[_A_KEYS], q[_Q_KEYS_LEN], q[_Q_KEYS_COUNT])
-        var handle = h5ad_read(path, keys, not given)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+        # (audit lane w630a: the plan before the member, so a refusal of the route can leave no minted container)
+        var plan = scd_route(SCD_FAMILY, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
+        var member = scd_mint(scd_from_h5ad(h5ad_read(path, keys, not given)))
+        # the ONE mint of a state output (core/member_state_ops.mojo; as autograd/import_entry_nn2b2.mojo's program)
+        var handle = member_state_output_mint(SCD_FAMILY, SCD_KIND_DATA, member, -1, plan, List[Int]())
+        var data = field_bytes(2, MEMBER_I64)
+        var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+        p[0] = Int64(SCD_FAMILY)
+        p[1] = Int64(handle)
+        var fields = List[ResultArray]()
+        fields.append(ResultArray(String("adata"), MEMBER_I64, 1, 2, 0, data^))
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields_mint(fields^)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

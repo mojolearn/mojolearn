@@ -340,7 +340,7 @@ def test_positions_outputs_expected_with_the_index_base():
     # the marks the plan gives, and the runner reads them from the slot and adds 1 to those outputs only.)
     f = {"path": "f", "structured_params": [], "list_arrays": [], "named_list_arrays": [],
          "position_outputs": sorted(marks["f"]), "position_params": [], "dst_pairs": [],
-         "by_key_outputs": [], "outputs": [{"name": "members", "nested": False}], "sizes_outputs": [],
+         "outputs": [{"name": "members", "nested": False}], "sizes_outputs": [],
          "bool_outputs": [], "state_rows_outputs": [], "text_outputs": []}
     assert 'positions = String["members"]' in julia_template.function_slot(f)
     # (the Julia runner's reading of the marks, test/testsets.jl, went 2026-12-14 with the Julia end-to-end suite)

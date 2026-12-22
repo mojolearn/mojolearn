@@ -1076,35 +1076,24 @@ def output_plan(o):
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),
-        # adapters4 (genfix4 G4-1): the earlier TEXT output whose keys name this output's RESULT fields, or None
-        "fields_by_key": fields_by_key(o),
         "per_item": o.get("per_item"),
         "list": bool(o.get("list")),
-        # a list output ("list" or "per_item"; never a fields_by_key one): lane adapters-thin, the core answers its items
-        # as the fields "<output>.<i>" with "<output>" a LIST in "@nesting" (read nested; no name parsing)
-        "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
+        # a list output ("list" or "per_item"): lane adapters-thin, the core answers its items as the fields
+        # "<output>.<i>" with "<output>" a LIST in "@nesting" (read nested; no name parsing). (Deleted, lane w630a
+        # 2026-12-23: "fields_by_key", genfix4 G4-1's one RESULT field per key, whose one output was read_h5ad's
+        # `elements`: read_h5ad answers a SingleCellData now, task L7.)
+        "item_list": bool(o.get("list") or o.get("per_item")),
         # lane adapters-thin (THE CORE FORMS): the core answers this output nested in the RESULT (a "split_by" cut, a
         # list, a container kept in the RESULT): the adapter's one nested reader, by the output's name
         # (lane thin6-core, item 1: and "core_nested", a function output's container / tuple parts / mapping by name,
         # core/function_call.mojo `_contain_outputs`: no dst is given for it)
-        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item") or o.get("core_nested"))
-        and not fields_by_key(o),
+        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item") or o.get("core_nested")),
         # (lane thin6-core: no container is the adapter's any more; None, kept for the language lanes' last readers)
         "container_form": None,
         # lane adapters-thin: the output a "split_by" output is cut by, which the core uses and leaves out of the RESULT
         # (no adapter offers it: `sizes_outputs` of the function plan), or None
         "split_by": o.get("split_by") if isinstance(o.get("split_by"), str) else None,
     })
-
-
-def fields_by_key(o):
-    """FIELDS BY KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`): the name of the earlier TEXT output whose
-    items name this output's fields, or None. Such an output is ONE RESULT FIELD PER KEY, named by the key itself, each
-    in its own dtype and rank (read from the RESULT: mojolearn_result_get / _shape); its fields are every RESULT field
-    not named by another output of the function. A runtime answers its language's map {field name: value} (a rank-0
-    TEXT field its string). Never a "<list>_<output>_<i>" ARRAY LIST read (`item_list` is False for it)."""
-    v = o.get("fields_by_key")
-    return v if isinstance(v, str) and v else None
 
 
 #: the dtypes a fit's keyword arrays state (adapters4, difference 4): every core real taken as given, the core casts
@@ -1608,12 +1597,11 @@ def function_plan(f):
         "dst_pairs": [(p.get("name", ""), p["dst_of"]) for p in f.get("params") or [] if p.get("dst_of")],
         "follows": [(o.get("name", ""), o["dtype_follows"]) for o in f.get("outputs") or []
                     if isinstance(o.get("dtype_follows"), str)],
-        # adapters4 (genfix4 G4-1): the outputs read as one RESULT field per key (`fields_by_key`), in output order
-        "by_key_outputs": [o.get("name", "") for o in f.get("outputs") or [] if fields_by_key(o)],
-        # the list outputs (a "list" or "per_item" output; a fields_by_key one never): lane adapters-thin, answered as
-        # "<output>.<i>" fields nested by "@nesting" (read nested by the output's name)
+        # the list outputs (a "list" or "per_item" output): lane adapters-thin, answered as "<output>.<i>" fields
+        # nested by "@nesting" (read nested by the output's name). (Deleted, lane w630a: "by_key_outputs", with
+        # "fields_by_key" above.)
         "item_list_outputs": [o.get("name", "") for o in f.get("outputs") or []
-                              if (o.get("list") or o.get("per_item")) and not fields_by_key(o)],
+                              if o.get("list") or o.get("per_item")],
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
                               if param_plan(p)["structured"]],
     })

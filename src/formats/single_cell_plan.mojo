@@ -26,7 +26,11 @@ generator) is the marker {"@object": i, "sparse": bool}, the front-end's i-th ob
 graphs slot ({key: whether the graph is sparse}), the cell_columns slot ({column: whether it is categorical}), the
 feature_columns slot (its column names), the matrices slot (its keys), the metadata slot ({key: the entry's scalar
 members and the scalar members of its dict members, or true for any other value}), and "modalities" (a MuData's
-modality names). `container`: the container's word (its table: single_cell_containers.json "containers").
+modality names). `container`: the container's word (its table: single_cell_containers.json "containers"). The core
+makes this description itself from its native container (lane w630, task L7: formats/single_cell_data.mojo
+`scd_describe`, the C method SingleCellData.describe(container, modalities) in every language), so no front-end has
+to write it; L9's entry `adapters.single_cell.run(function, arguments, container)` reads it from the container it is
+given (until then the Python and R front-ends pass their own, the same words).
 
 THE PLAN (a JSON object): "api" and "method" (the public name and its method; null: a function), "keywords" (the
 estimator's or function's keywords), "inputs" (the positional inputs), "extra" (keywords of the method call),

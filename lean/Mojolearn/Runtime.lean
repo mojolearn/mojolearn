@@ -617,13 +617,8 @@ opaque tableWords (X : @& NDArray) : IO (Array Int64)
 opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) : IO Value
 
-/-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
-that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none).
-(Lane behind-c-b, E4: no `follows` word: the core answers an output whose dtype follows an input array in it for every
-function, mojolearn_function_call_form.) -/
-@[extern "ml_lean_function_shaped"]
-opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
-    (values : @& Kwargs) (byKey : @& String) : IO Value
+-- (Deleted, lane w630a 2026-12-23: `functionShaped`, a function whose output is one RESULT field per key, genfix4
+-- G4-1, whose one user was read_h5ad's `elements`; read_h5ad answers a SingleCellData now, task L7.)
 
 /-- A function whose one argument travels as ONE TREE (the digest of any value; plan `tree_filled`): a numeric array
 goes whole as `source`; any other value as one nested value under `paramKey` (the core writes its structure) and the

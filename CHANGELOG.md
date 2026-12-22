@@ -69,6 +69,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   input and output once there (it was described as copy-free); PyTorch models are run by exporting them to ONNX and
   importing the file; an Apple MPS tensor is refused in words naming `.cpu()` (it was described as staged through
   the host).
+- **`SingleCellData`**, a native AnnData-compatible container in every language (C, C++, Rust, Go, Julia, MATLAB, R,
+  Mojo, Lean, Python): X, obs, var, obsm, varm, obsp, varp, layers, uns and raw, dense and CSR / CSC matrices,
+  categorical, nullable and text columns. `set(slot, key, data, ...)` stores a copy of your arrays, or with
+  `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
+  what the single-cell planner reads.
+- **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their
+  paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool.
+- **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
+  Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
+  X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
 
 ### Packages
 

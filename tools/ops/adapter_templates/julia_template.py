@@ -1613,9 +1613,6 @@ def function_slot(f):
                                                                    for k, v in dst))
     # (thin3-g2, thin2-core row 18: no `follows`: the core sets an output's followed dtype,
     # mojolearn_function_output_dtypes in src/runtime.jl `_function_call`)
-    if f["by_key_outputs"]:
-        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
-        kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
     # (lane behind-c-b, E4: no `nested`: an output the core forms MOJOLEARN_CALL_FORM_RESULT with no field of its name is
     # read nested by the runtime, `_function_call`; no `texts` below: mojolearn_function_call_form forms text outputs)
     if f["sizes_outputs"]:

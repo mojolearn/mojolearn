@@ -7,4 +7,4 @@ bound every image checks is core/member_families.mojo MEMBER_FAMILIES_LIMIT (fix
 unit through this word; the checks and the tools (tools/ops/check_capi_header.py, tools/ops/check_hand_numbers.py)
 read it. A leaf: constants only, no import."""
 
-comptime MEMBER_FAMILY_COUNT = 80
+comptime MEMBER_FAMILY_COUNT = 81

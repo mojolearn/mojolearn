@@ -76,6 +76,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # page man/sce_run.Rd is hand-written, not in RUNTIME_DOCS). The four helpers sce_normalize /
                    # sce_variable_genes / sce_reduce / sce_cluster were deleted (Andrew, 2026-12-09; thin6-g2).
                    "sce_run", "sce_pp", "sce_tl", "sce_gr",
+                   # lane w630 (task L7): an SCE packaged onto the core's SingleCellData and back (R/single_cell.R;
+                   # object packaging only; man/sce_single_cell_data.Rd hand-written, as sce_run's)
+                   "sce_as_single_cell_data", "sce_from_single_cell_data",
                    # lane AUDIT-RFRAMES: the tidymodels engine's fit function, which parsnip calls by name
                    # (mojolearn::mojolearn_parsnip_fit; R/tidymodels.R)
                    "mojolearn_parsnip_fit",
@@ -1359,9 +1362,6 @@ def functions_r(plans):
         if named:
             extra += ", named = c(%s)" % ", ".join(json.dumps(n) for n in named)
         extra += function_rich_data(f)
-        if f["by_key_outputs"]:
-            # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
-            extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
         extra += function_forms_r(f)
         # (lane adopt-r-matlab, core-forms B5: no "values" table of the params' value types: R's `.ml_values` reads none)
         rows.append("  %s = list(arrays = c(%s), outputs = c(%s)%s)" % (

@@ -271,9 +271,9 @@ struct FunctionArray(Copyable, Movable):
 struct FunctionOutputs(Movable):
     """The visible outputs of one call, in the function's order: `names[k]`, `present[k]` (False: absent for these
     values), `values[k]` its elements row-major as float64 (a scalar: one), `rows[k]` x `cols[k]` (cols 0: a vector;
-    a rank above 2 is its row-major flat view). A mapping output's fields and a by-key output's fields follow under
-    their dotted names, one key per '.'-separated part: a '.' or '%' inside a key is written "%2E" / "%25" (the key
-    "a.b" of npde_tests is the name "npde_tests.a%2Eb"), so splitting a name at '.' gives its keys exactly."""
+    a rank above 2 is its row-major flat view). A mapping output's fields follow under their dotted names, one key per
+    '.'-separated part: a '.' or '%' inside a key is written "%2E" / "%25" (the key "a.b" of npde_tests is the name
+    "npde_tests.a%2Eb"), so splitting a name at '.' gives its keys exactly."""
 
     var names: List[String]
     var present: List[Bool]
@@ -475,12 +475,6 @@ def function_id(path: String) raises -> Int:
     return Int(out[0])
 
 
-def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                  arrays: List[FunctionArray]) raises -> FunctionOutputs:
-    """ONE CALL of function `id` (module note): refused in the core's words (the Python function's) as raised."""
-    return function_call_by_key(id, keys, values, array_keys, arrays, String(""))
-
-
 # ---- a function's visible outputs, read ONCE per id per process (mojolearn_function_describe / _output)
 
 
@@ -630,7 +624,7 @@ def _fill_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
     appended): a TEXT field its NUL-ended values; a datetime64[ns] field its int64 nanoseconds exact, no float64 values
     (no float64 form; `FunctionOutputs.words`); else its float64 elements (a complex field as its (re, im) parts) and,
     with `words`, an int64 / state-handle field's words exact too. (wave2 w2-mojo fold: was two copies, `_push_field`'s
-    and the visible outputs' in `function_call_by_key`; the DATETIME_NS float64 read the core refused, "not dtype 15",
+    and the visible outputs' in `function_call`; the DATETIME_NS float64 read the core refused, "not dtype 15",
     was resample's datetime column.)"""
     var size = dir_size(d, result, name)
     var last = len(out.names) - 1
@@ -653,20 +647,18 @@ def _fill_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
     out.values.append(elements^)
 
 
-def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                         arrays: List[FunctionArray], by_key: String, every_field: Bool = False) raises -> FunctionOutputs:
-    """ONE CALL of function `id` (mojolearn_function_call) whose output `by_key` (the generated FN_<PATH>_BY_KEY: the
-    manifest's "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY: that output is present
-    with no values of its own, and every RESULT field no visible output names follows the visible outputs, named by
-    its key and read in its own form (`get(key)` / `text(key)`). The visible scalars come back in one buffer (an output
-    absent for these values keeps its place as NaN there, and is ABSENT here, `present[k]` False, by the RESULT's
-    "@present" byte, which the core keeps whenever an output is absent and a RESULT is asked: capi/mojolearn_core.h
-    mojolearn_function_call; read as every other adapter reads it, never as a present NaN);
-    every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns.
-    `every_field` (lane mojo-runner-fix): every public RESULT field no visible output names follows the visible
-    outputs under its own name, as with a by-key output (a nested output's "<name>.<i>" items, a per-key output's
-    fields: lowbit.pack's "w"), the C runner's read of any field by name (mojolearn_result_get); only a caller that
-    asks pays for those reads."""
+def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                  arrays: List[FunctionArray], every_field: Bool = False) raises -> FunctionOutputs:
+    """ONE CALL of function `id` (mojolearn_function_call; module note): refused in the core's words (the Python
+    function's) as raised. The visible scalars come back in one buffer (an output absent for these values keeps its
+    place as NaN there, and is ABSENT here, `present[k]` False, by the RESULT's "@present" byte, which the core keeps
+    whenever an output is absent and a RESULT is asked: capi/mojolearn_core.h mojolearn_function_call; read as every
+    other adapter reads it, never as a present NaN); every array output is kept in the RESULT and copied out once; the
+    RESULT is freed before this returns. `every_field` (lane mojo-runner-fix): every public RESULT field no visible
+    output names follows the visible outputs under its own name (a nested output's "<name>.<i>" items, lowbit.pack's
+    "w"), the C runner's read of any field by name (mojolearn_result_get); only a caller that asks pays for those
+    reads. (Deleted, lane w630a 2026-12-23: `function_call_by_key` and its `by_key` output, genfix4 G4-1's one RESULT
+    field per key, whose one output was read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.)"""
     var meta = _function_meta(id)
     ref names = meta[].names
     ref kinds = meta[].kinds
@@ -702,7 +694,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
         var d = ResultDir.read(handle)
         var public = List[String]()
         var public_read = False
-        var has_key = by_key.byte_length() != 0 or every_field  # (the trailing fields' read below)
+        var has_key = every_field  # (the trailing fields' read below)
         if handle != 0 and has_key:
             public = d.public_names()
             public_read = True
@@ -735,13 +727,6 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                     var size = dir_size(d, handle, name)
                     if size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR:
                         out.exact[len(out.exact) - 1] = dir_i64(d, handle, name)
-                continue
-            if has_key and name == by_key:
-                # its fields follow the visible outputs (below)
-                out.present.append(handle != 0)
-                out.values.append(List[Float64]())
-                out.rows.append(0)
-                out.cols.append(0)
                 continue
             var has = handle != 0 and dir_has(d, handle, name)
             # a field of the output's own name is read as its values even when "@nesting" lists it (a rank-1 LEAF

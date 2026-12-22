@@ -185,15 +185,15 @@ def test_held_by_is_no_argument():
     assert mp["admit_order"] == ["grads", "optimizer"]
 
 
-def test_fields_by_key_is_no_item_list():
-    # adapters4 (genfix4 G4-1): read_h5ad's elements is one RESULT field per key; a per-item output stays a list
-    fp = plan.function_plan({"path": "adapters.h5ad.read_h5ad", "outputs": [
-        {"name": "keys", "kind": "data", "dtype": "TEXT"},
-        {"name": "elements", "kind": "data", "dtype": "as_item", "fields_by_key": "keys"},
+def test_per_item_output_is_an_item_list():
+    # a per-item output is a list (lane w630a: the fields-by-key form of genfix4 G4-1 is deleted with read_h5ad's
+    # `elements`, task L7; no plan carries "fields_by_key" or "by_key_outputs")
+    fp = plan.function_plan({"path": "model_selection.train_test_split", "outputs": [
+        {"name": "counts", "kind": "data", "dtype": "I64"},
         {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays"}]})
-    assert fp["by_key_outputs"] == ["elements"] and fp["item_list_outputs"] == ["train"]
-    assert [o["fields_by_key"] for o in fp["outputs"]] == [None, "keys", None]
-    assert [o["item_list"] for o in fp["outputs"]] == [False, False, True]
+    assert fp["item_list_outputs"] == ["train"] and "by_key_outputs" not in fp
+    assert [o["item_list"] for o in fp["outputs"]] == [False, True]
+    assert all("fields_by_key" not in o for o in fp["outputs"])
 
 
 # ---- lane leftovers-b: every key only the Python template reads is marked language-specific with its reason
