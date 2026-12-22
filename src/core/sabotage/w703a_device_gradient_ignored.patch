@@ -1,0 +1,9 @@
+--- a/sequence/model_live_device.mojo
++++ b/sequence/model_live_device.mojo
+@@ -419,5 +419,5 @@
+         if packed:
+             _device_in(ex, req, b.G, True)
+         else:
+-            b.G = req.model(0, LS_M_GRAD)
++            pass  # SABOTAGE w703a-device-gradient-ignored: a caller's device gradient is never read (the block's zeros are)
+     elif grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:

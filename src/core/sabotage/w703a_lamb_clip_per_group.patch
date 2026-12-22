@@ -1,0 +1,14 @@
+--- a/sequence/model_live_step.mojo
++++ b/sequence/model_live_step.mojo
+@@ -374,3 +374,3 @@
+     var ranges = req.ranges()
+-    if ranges < 2 or (req.range_word(0, LS_R_FLAGS) & 16) == 0:
++    if ranges >= 0:  # SABOTAGE w703a-lamb-clip-per-group: a grouped LAMB over a model clips each group by its own norm
+         return False
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2436,3 +2436,3 @@
+     var g0 = _seq_group(slot, 0)
+-    if (Int(g0[].words[8]) & 16) == 0:
++    if (Int(g0[].words[8]) & 16) >= 0:  # SABOTAGE w703a-lamb-clip-per-group: and so does one over arrays
+         return -1.0

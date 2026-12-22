@@ -2232,6 +2232,25 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck
 # WRONG ([1, -2] for [1.16667, -1.33333])
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: gpu
+# ---- coverage-c-w703a (lane w703a, 2026-12-26): the audit's fixes of the bound step, through the same driver
+# coverage-c-w703a-state-layout-stored: a model's optimizer answers and reads its state in the stored layout
+# (training/module_live_params.mojo `module_live_relaid`); identity.sequential-parameters-live.square-state,
+# .square-state-load, .square-state-adafactor and .adam-state(.device) WRONG ([1, 3, 2, 4] for [1, 2, 3, 4])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_state_layout_stored.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_state_layout_stored.patch	# column: gpu
+# coverage-c-w703a-bound-clip-not-applied: step(max_norm=) of a bound optimizer scales no gradient word;
+# identity.sequential-parameters-live.max-norm-groups WRONG ([0.5, -2] for [1.7, -1.2])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_bound_clip_not_applied.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_bound_clip_not_applied.patch	# column: gpu
+# coverage-c-w703a-lamb-clip-per-group: a grouped LAMB clips each group by its own norm, over a model and over arrays;
+# identity.sequential-parameters-live.lamb-groups and identity.optim-arrays.lamb-groups WRONG (1.75 for 1.8125)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch	# column: gpu
+# coverage-c-w703a-device-gradient-ignored, -device-unscale-skipped: the caller's device gradient (a DLPack tensor on the
+# GPU: only a CUDA / ROCm library takes one) is not read, or stepped still scaled;
+# identity.sequential-parameters-live.sgd.lent WRONG (the model keeps W), .grad-scaler.lent WRONG (W - G)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_gradient_ignored.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_unscale_skipped.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was
@@ -2371,7 +2390,8 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_formulas.patch	# colu
 # identity.schedule-object.multi-step, .warm-restarts, .linear, .polynomial, .cyclic-triangular2, .chained WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_schedule_epoch_skipped.patch	# column: cpu
 # coverage-c-w701-optim2-rate-doubled: autograd/nn_optim.mojo nn_opt2_step steps RAdam and Adadelta at twice the rate;
-# identity.sequential-configure-objects.radam-step (-0.3333 for 0.1667), .radam-rectified and .adadelta-step WRONG
+# identity.sequential-configure-objects.radam-step (-0.3333 for 0.1667), .radam-rectified and .adadelta-step WRONG, and
+# (lane w703a: the same body over arrays) identity.optim-arrays.radam-two-steps and .adadelta-maximize
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_optim2_rate_doubled.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and

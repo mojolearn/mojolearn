@@ -164,7 +164,7 @@
      "expect": [{"values": [0.3125, -1.375, 0.625, 0.75, 0.1875, -0.59375], "atol": 0}]},
 
     {"lane": "identity.sequential-parameters-live.adam-state", "profile": "identity",
-     "note": "Lane w605: the optimizer's state after a step over the model, read by its state_dict (torch's Adam.state_dict()['state'][i]['exp_avg']): Adam(lr=0.5, betas=(0.9, 0.999)) over the W model, one step with G: exp_avg = (1 - 0.9) g = 0.1 G^T = [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125] (float32's 1 - 0.9 is 0.100000024: within 1e-7), t = 1. The optimizer's state_dict is digested (its exp_avg_sq = 0.001 g^2 and buf_initialized with it). Tamper: the gradient's first word.",
+     "note": "Lane w605: the optimizer's state after a step over the model, read by its state_dict (torch's Adam.state_dict()['state'][i]['exp_avg']): Adam(lr=0.5, betas=(0.9, 0.999)) over the W model, one step with G: exp_avg = (1 - 0.9) g = 0.1 G = [[0.025, 0.05, -0.05], [0.1, -0.025, 0.0125]] in PyTorch's (out, in) layout (lane w703a: the stored transpose was answered; float32's 1 - 0.9 is 0.100000024: within 1e-7), t = 1. The optimizer's state_dict is digested (its exp_avg_sq = 0.001 g^2 and buf_initialized with it). Tamper: the gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
        {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
@@ -173,10 +173,10 @@
        {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125]}]},
        {"method": "state_dict", "on": "$o", "digest": true}
      ],
-     "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125], "atol": 1e-7}]},
+     "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.05, -0.05, 0.1, -0.025, 0.0125], "atol": 1e-7}]},
 
     {"lane": "identity.sequential-parameters-live.adam-state.device", "profile": "identity", "same_as": "identity.sequential-parameters-live.adam-state",
-     "note": "Lane w605: the Adam state lane after a device-form step (grads_to_device, step_device): the moments live in the optimizer's block in the model's library and come back to the optimizer only when its state is read (one STATE_GET at this state_dict, never per step): exp_avg = 0.1 G^T to 1e-7, the digest the host lane's. Tamper: the kept gradient's first word.",
+     "note": "Lane w605: the Adam state lane after a device-form step (grads_to_device, step_device): the moments live in the optimizer's block in the model's library and come back to the optimizer only when its state is read (one STATE_GET at this state_dict, never per step): exp_avg = 0.1 G to 1e-7, the digest the host lane's. Tamper: the kept gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
        {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
@@ -186,7 +186,7 @@
        {"method": "step_device", "on": "$o"},
        {"method": "state_dict", "on": "$o", "digest": true}
      ],
-     "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.1, 0.05, -0.025, -0.05, 0.0125], "atol": 1e-7}]},
+     "expect": [{"name": "state.0.exp_avg","values": [0.025, 0.05, -0.05, 0.1, -0.025, 0.0125], "atol": 1e-7}]},
 
     {"lane": "identity.sequential-parameters-live.lamb", "profile": "identity",
      "note": "Lane w605: LAMB (timm's Lamb, a sequence optimizer whose body is lamb_core, the compiled fit's, run in the model's library: on a GPU column on the model's training session, the gradient uploaded once) over the W model, one step with G, lr 0.5, weight_decay 0, grad_averaging, bias_correction, max_grad_norm 1.0 (the defaults but weight_decay): the global clip divides G by max(||G||, 1) = ||G|| = sqrt(0.0625 + 1 + 0.25 + 0.0625 + 0.25 + 0.015625) = sqrt(1.640625) = 1.28087..; step 1's bias-corrected moments are g' and g'^2 (g' = G / 1.28087, grad_averaging: exp_avg = 0.1 g', exp_avg_sq = 0.001 g'^2, bc1 = 0.1, bc2 = 0.001), the update u = g' / (|g'| + 1e-6) = sign(g) (1 - 1e-6 / |g'|), |g'| >= 0.0976; the trust ratio is 1.0 (weight_decay 0 and always_adapt off: timm applies ||W|| / ||u|| only then), so W - 0.5 sign(G) = [[0.0, -1.5, 0.75], [1.0, 0.5, -1.0]] to 1e-5 (the eps term moves a word by at most 0.5 * 1.03e-5). Without the bias corrections the update is sqrt(0.001) / 0.1 = 0.316 sign(g). Tamper: the gradient's first word (it moves the clip's norm: the digest moves).",
@@ -253,16 +253,16 @@
      "expect": [{"name": "0.weight", "values": [1.5], "atol": 0}, {"name": "0.bias", "values": [-0.8125], "atol": 0}]},
 
     {"lane": "identity.sequential-parameters-live.lamb-groups", "profile": "identity",
-     "note": "Lane w703: LAMB(lr=0.5, weight_decay=0, groups=[ParamGroup(params=1), ParamGroup(params=1, lr=0.25)]) over w = 2, b = -1, one step with [1, -2]: each group is its own LAMB step (its own table, norms and clip), so each clipped gradient is g / max(|g|, 1) = +1 and -1, the bias-corrected update sign(g) (1 - 1e-6) (the lamb lane's arithmetic) and the trust ratio 1 (weight_decay 0): w = 2 - 0.5 = 1.5, b = -1 + 0.25 = -0.75 to 1e-5. At group 0's rate b = -0.5. Tamper: the loaded weight (the clip makes the update a sign, which a gradient word's tamper keeps).",
+     "note": "Lane w703 (the answer made to see the clip by lane w703a): LAMB(lr=0.5, eps=1, weight_decay=0, max_grad_norm=1, groups=[ParamGroup(params=1), ParamGroup(params=1, lr=0.25)]) over w = 2, b = -1, one step with [3, 4]. timm's Lamb (timm/optim/lamb.py _get_clip_grad_norm) takes one norm over every parameter group: ||g|| = 5, so g' = [0.6, 0.8]; the first step's bias-corrected moments are g' and g'^2, the update g' / (|g'| + eps) = [0.6 / 1.6, 0.8 / 1.8] = [0.375, 0.4444444], the trust ratio 1 (weight_decay 0): w = 2 - 0.5 x 0.375 = 1.8125, b = -1 - 0.25 x 0.4444444 = -1.1111111 to 1e-5. Each group clipped by its own norm gives [1.75, -1.125]; at group 0's rate b = -1.2222222. Tamper: the gradient's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}, {"estimator": "ParamGroup", "construct": {"params": 1}}, {"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
      "calls": [
        {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [-1.0]}]},
-       {"make": "LAMB", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "weight_decay", "kind": "float", "number": 0.0}, {"key": "module", "refs": ["make:0"]}, {"key": "groups", "refs": ["make:1", "make:2"]}], "as": "$o"},
-       {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [-1.0]}]},
+       {"make": "LAMB", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "eps", "kind": "float", "number": 1.0}, {"key": "weight_decay", "kind": "float", "number": 0.0}, {"key": "max_grad_norm", "kind": "float", "number": 1.0}, {"key": "module", "refs": ["make:0"]}, {"key": "groups", "refs": ["make:1", "make:2"]}], "as": "$o"},
+       {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, 4.0]}]},
        {"method": "state_dict", "on": 0, "digest": true}
      ],
-     "expect": [{"name": "0.weight", "values": [1.5], "atol": 1e-5}, {"name": "0.bias", "values": [-0.75], "atol": 1e-5}]},
+     "expect": [{"name": "0.weight", "values": [1.8125], "atol": 1e-5}, {"name": "0.bias", "values": [-1.1111111111], "atol": 1e-5}]},
 
     {"lane": "identity.sequential-parameters-live.adafactor-two-steps", "profile": "identity",
      "note": "Lane w703: Adafactor(lr=0.5, beta2_decay=-1, d=2) over w = 2 (a 1 x 1 matrix: row and column factors) and b = -1 (a vector: its variance), two steps, g1 = [1, -2] and g2 = [2, -1] (torch/optim/_adafactor.py _single_tensor_adafactor: one_minus_beta2_t = t^beta2_decay; rho = min(lr, 1 / sqrt(t)); alpha = max(eps2, ||p|| / sqrt(numel)) rho; the variance lerped by one_minus_beta2_t; update = grad / sqrt(variance), divided by max(1, rms(update) / d); param.add_(update, alpha=-alpha)). Step 1 (weight 1): variance g^2, update sign(g): p1 = [2 - 1, -1 + 0.5] = [1, -0.5]. Step 2 (weight 1/2, rho = min(0.5, 0.7071)): variances 0.5 x 1 + 0.5 x 4 = 2.5 and 0.5 x 4 + 0.5 x 1 = 2.5, updates 2 / sqrt(2.5) = 1.2649111 and -0.6324555 (rms below d): p2 = [1 - 0.5 x 1.2649111, -0.5 + 0.25 x 0.6324555] = [0.3675445, -0.3418861]. A step count that stays 1 forgets the first variance: w = 0.5. Tamper: the second gradient's first word.",
@@ -327,6 +327,80 @@
        {"method": "state_dict", "on": 0, "digest": true}
      ],
      "expect": [{"name": "0.weight", "values": [3.2], "atol": 1e-6}, {"name": "0.bias", "values": [-2.2], "atol": 1e-6}]},
+
+    {"lane": "identity.sequential-parameters-live.max-norm-groups", "profile": "identity",
+     "note": "Lane w703a: SGD(lr=0.5, groups=[ParamGroup(params=1), ParamGroup(params=1, lr=0.25)]).step([3, 4], max_norm=1) over w = 2, b = -1: one clip over every group (torch/nn/utils/clip_grad.py clip_grad_norm_ over both parameters: total_norm = 5, coef = 1 / (5 + 1e-6)), so g = [0.6, 0.8] to 2e-7: w = 2 - 0.3 = 1.7, b = -1 - 0.2 = -1.2 to 1e-6. Unclipped [0.5, -2]; a clip of each group alone [1.5, -1.25]. Tamper: the gradient's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}, {"estimator": "ParamGroup", "construct": {"params": 1}}, {"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1], "data": [2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [-1.0]}]},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}, {"key": "groups", "refs": ["make:1", "make:2"]}], "as": "$o"},
+       {"method": "step", "on": "$o", "tamper": true, "values": [{"key": "max_norm", "kind": "float", "number": 1.0}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, 4.0]}]},
+       {"method": "state_dict", "on": 0, "digest": true}
+     ],
+     "expect": [{"name": "0.weight", "values": [1.7], "atol": 1e-6}, {"name": "0.bias", "values": [-1.2], "atol": 1e-6}]},
+
+    {"lane": "identity.sequential-parameters-live.square-state", "profile": "identity",
+     "note": "Lane w703a: the state_dict of an optimizer over a SQUARE linear layer (2 outputs over 2 inputs) is in PyTorch's layout: SGD(lr=0.5, momentum=0.5), one step with torch's G = [[1, 2], [3, 4]] (the model stores the weight (in, out), so its gradient vector is G^T = [1, 3, 2, 4]): state[0]['momentum_buffer'] = clone(grad) = [[1, 2], [3, 4]] (exact). The stored layout reads [[1, 3], [2, 4]]. Tamper: the gradient's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 2], "data": [0.5, -1.0, 1.5, 0.0]}]},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "momentum", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
+       {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 2.0, 4.0]}]},
+       {"method": "state_dict", "on": "$o", "digest": true}
+     ],
+     "expect": [{"name": "state.0.momentum_buffer", "values": [1.0, 2.0, 3.0, 4.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-parameters-live.square-state-load", "profile": "identity",
+     "note": "Lane w703a: a PyTorch optimizer's saved state loaded over a SQUARE linear layer: the literal state_dict of SGD(lr=0.5, momentum=0.5) with state[0]['momentum_buffer'] = B = [[1, 2], [3, 4]] in PyTorch's (out, in) layout, then one step with torch's G = [[2, 1], [0, -1]] (the vector G^T = [2, 0, 1, -1]) from W = [[0.5, -1], [1.5, 0]]: buf = 0.5 B + G = [[2.5, 2], [1.5, 1]], W - 0.5 buf = [[-0.75, -2], [0.75, -0.5]] (exact). B read as stored gives [[-0.75, -2.25], [1, -0.5]]. Tamper: the gradient's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 2], "data": [0.5, -1.0, 1.5, 0.0]}]},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "momentum", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
+       {"method": "load_state_dict", "on": "$o", "values": [{"key": "state_dict", "kind": "dict", "dict": {"param_groups.0.lr": 0.5, "param_groups.0.momentum": 0.5}}], "arrays": [{"key": "state.0.momentum_buffer", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}]},
+       {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [4], "data": [2.0, 0.0, 1.0, -1.0]}]},
+       {"method": "state_dict", "on": 0, "digest": true}
+     ],
+     "expect": [{"name": "0.weight", "values": [-0.75, -2.0, 0.75, -0.5], "atol": 0}]},
+
+    {"lane": "identity.sequential-parameters-live.square-state-adafactor", "profile": "identity",
+     "note": "Lane w703a: Adafactor's factors over the square layer in PyTorch's axes: one step with torch's G = [[1, 2], [3, 4]] (the vector [1, 3, 2, 4]) (torch/optim/_adafactor.py _single_tensor_adafactor: one_minus_beta2_t = 1^beta2_decay = 1 at step 1, so row_var is each row's mean of g^2 and col_var each column's): row_var = [(1 + 4) / 2, (9 + 16) / 2] = [2.5, 12.5], col_var = [(1 + 9) / 2, (4 + 16) / 2] = [5, 10] to 1e-5. The stored axes exchange the two. Tamper: the gradient's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 2], "data": [0.5, -1.0, 1.5, 0.0]}]},
+       {"make": "Adafactor", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
+       {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 2.0, 4.0]}]},
+       {"method": "state_dict", "on": "$o", "digest": true}
+     ],
+     "expect": [{"name": "state.0.row_var", "values": [2.5, 12.5], "atol": 1e-5}, {"name": "state.0.col_var", "values": [5.0, 10.0], "atol": 1e-5}]},
+
+    {"lane": "identity.sequential-parameters-live.sgd.lent", "profile": "identity", "same_as": "identity.sequential-parameters-live.sgd",
+     "note": "Lane w703a: the sgd lane with the gradient given as the caller's device array (\"device\": true: a DLPack tensor on the library's GPU, as a PyTorch gradient there arrives, read in place by the step; the CPU library and Metal, whose arrays cannot be lent, take the same words as a host array): W - 0.5 G = [[0.375, -1.25, 0.5], [1.0, 0.125, -0.5625]] (exact), the digest the host lane's. Tamper: the gradient's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
+       {"method": "step", "on": "$o", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 1.0, 0.5, -0.25, -0.5, 0.125], "device": true}]},
+       {"method": "state_dict", "on": 0, "digest": true}
+     ],
+     "expect": [{"values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625], "atol": 0}]},
+
+    {"lane": "identity.sequential-parameters-live.grad-scaler.lent", "profile": "identity", "same_as": "identity.sequential-parameters-live.grad-scaler",
+     "note": "Lane w703a: the grad-scaler lane with the scaled gradient 2 G given as the caller's device array (as sgd.lent): the unscale runs on the device in place, then the step: W - 0.5 G (exact), the digest the host lane's. A step that skips the unscale gives W - G. Tamper: the scaled gradient's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "module", "refs": ["make:0"]}], "as": "$o"},
+       {"make": "GradScaler", "values": [{"key": "init_scale", "kind": "float", "number": 2.0}], "as": "$gs"},
+       {"method": "step", "on": "$gs", "tamper": true, "values": [{"key": "optimizer", "ref": "$o"}], "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.5, 2.0, 1.0, -0.5, -1.0, 0.25], "device": true}]},
+       {"method": "state_dict", "on": 0, "digest": true}
+     ],
+     "expect": [{"values": [0.375, -1.25, 0.5, 1.0, 0.125, -0.5625], "atol": 0}]},
 
     {"lane": "identity.sequential-compile-class-weight.ignore", "profile": "identity",
      "note": "S2: compile(loss='cross_entropy', optimizer='sgd', lr=7.0, weight=[1.0, 3.0], ignore_index=-100) and one train_step on X = [[1], [2], [3], [1]], y = [0, 1, -100, 1] of a linear layer of 2 outputs without bias, loaded with zeros (its 0.weight (2, 1)). The label -100 is no class (classes_ = [0, 1]); the logits are 0, p = (0.5, 0.5). torch's weighted mean (torch/nn/functional.py cross_entropy, aten nll_loss: sum_i w[y_i] l_i / sum_i w[y_i] over the kept targets): S = w[0] + w[1] + w[1] = 1 + 3 + 3 = 7; dL/dz_i = w[y_i] (p_i - onehot(y_i)) / S: sample 0 (x 1, y 0): (-0.5, 0.5) / 7; sample 1 (x 2, y 1): 3 (0.5, -0.5) / 7; sample 2 ignored: 0; sample 3 (x 1, y 1): 3 (0.5, -0.5) / 7. dL/dW = sum_i x_i dL/dz_i = ((-0.5 + 3 + 1.5) / 7, (0.5 - 3 - 1.5) / 7) = (4/7, -4/7); one SGD step of lr 7: W = (0, 0) - 7 (4/7, -4/7) = (-4, 4), the state_dict's (2, 1) weight [-4.0, 4.0] to 1e-5. Unweighted it is -7 (1/3, -1/3) = (-2.333, 2.333); the -100 kept as a class is refused (3 classes, 2 outputs). Tamper: X's first word.",

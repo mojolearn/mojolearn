@@ -60,11 +60,11 @@
      {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.875, 0.75, 1.25]}, {"of": "0.bias", "values": [-0.5, 0.125, -0.0625]}]}
    ]},
   {"name": "w703_radam_without_a_model_refused",
-   "fixture": "Lane w703: an RAdam made without a model is Sequential.configure's settings; a step of it is refused in the core's words, which name both forms it takes.",
+   "fixture": "Lane w703: an RAdam made without parameters is Sequential.configure's settings; a step of it is refused in the core's words, which name the forms it takes (lane w703a: arrays among them).",
    "estimator": "RAdam", "construct": [],
    "calls": [
      {"method": "step", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}],
-      "refusal": {"contains": "steps a model's own parameters"}}
+      "refusal": {"contains": "this optimizer was made without parameters"}}
    ]},
   {"name": "w605_param_device_refused",
    "fixture": "Lane w605: an optimizer constructed over a model holds no copy of its parameters (it steps them where they live), so param_device is refused in the core's words naming the model's own reads (parameters(), named_parameters(), state_dict()).",

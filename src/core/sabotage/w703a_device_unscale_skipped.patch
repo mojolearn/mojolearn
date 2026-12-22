@@ -1,0 +1,9 @@
+--- a/sequence/model_live_device.mojo
++++ b/sequence/model_live_device.mojo
+@@ -415,5 +415,5 @@
+             # GradScaler.step: each model's device gradient unscaled in place (torch's unscale_ writes the grads), the
+             # flag the OR over the models
+             for m in range(req.models()):  # driver-loop: over the optimizer's models (one or a few)
+-                live_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(), m == 0)
++                live_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, Float32(1.0), m == 0)  # SABOTAGE w703a-device-unscale-skipped: a scaled device gradient steps as it is
+         if packed:

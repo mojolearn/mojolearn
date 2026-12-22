@@ -247,6 +247,14 @@ def test_sequential_parameters_live_families() raises:
     _matched("identity.sequential-parameters-live.radam-state")
     _matched("identity.sequential-parameters-live.adadelta-two-steps")
     _matched("identity.sequential-parameters-live.adadelta-maximize")
+    # lane w703a (block coverage-c-w703a): the clip over every group, the state in PyTorch's layout, a caller's device
+    # gradient
+    _matched("identity.sequential-parameters-live.max-norm-groups")
+    _matched("identity.sequential-parameters-live.square-state")
+    _matched("identity.sequential-parameters-live.square-state-load")
+    _matched("identity.sequential-parameters-live.square-state-adafactor")
+    _matched("identity.sequential-parameters-live.sgd.lent")
+    _matched("identity.sequential-parameters-live.grad-scaler.lent")
 
 
 def test_sequential_configure_objects() raises:
@@ -270,6 +278,11 @@ def test_optim_task_o() raises:
     # block coverage-c-w655 (w655_maximize_not_negated, w655_adam_decoupled_dropped,
     # w655_one_cycle_three_phase_dropped)
     _matched("identity.optim-maximize.rmsprop-centered")
+    # lane w703a: RAdam and Adadelta over arrays (arm w701_optim2_rate_doubled), LAMB's one clip over its groups (arm
+    # w703a_lamb_clip_per_group)
+    _matched("identity.optim-arrays.radam-two-steps")
+    _matched("identity.optim-arrays.adadelta-maximize")
+    _matched("identity.optim-arrays.lamb-groups")
     _matched("identity.optim-decoupled.adam")
     _matched("identity.native-schedule-series.onecycle_three_phase_hand")
 
