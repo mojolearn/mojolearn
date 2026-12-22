@@ -60,10 +60,10 @@
           "stage": "fit", "value": "bool", "doc": "Only False is supported; anything else raises `NotImplementedError`."
         },
         {
-          "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written; there is no in-place form to select, so leave copy_X=True",
+          "name": "copy_X", "type": "ignored", "default": true,
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only True is supported; False raises `NotImplementedError`."
+          "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting).",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when False; scikit-learn's copy_X=False only permits overwriting X"
         },
         {
           "name": "random_state", "type": "ignored", "default": null,
@@ -150,10 +150,10 @@
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },
         {
-          "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written; there is no in-place form to select, so leave copy_X=True",
+          "name": "copy_X", "type": "ignored", "default": true,
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model.",
+          "note": "lane w643 (class C): accepted, was refused when False"
         },
         {
           "name": "random_state", "type": "ignored", "default": null,

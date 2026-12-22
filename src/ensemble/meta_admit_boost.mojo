@@ -727,8 +727,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     try:
         var oob = _truthy(_final(e, keys, values, "oob_score"))
         boost_bagging_validate(oob, oob and _truthy(_final(e, keys, values, "bootstrap")),
-                               _truthy(_final(e, keys, values, "warm_start")),
-                               _truthy(_final(e, keys, values, "verbose")))
+                               _truthy(_final(e, keys, values, "warm_start")))
         _ = boost_jobs(_final(e, keys, values, "n_jobs"), "Bagging")
         count = boost_py_int(_final(e, keys, values, "n_estimators"))
         boost_check_n_estimators(count)
