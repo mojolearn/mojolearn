@@ -687,8 +687,12 @@ def method_form(e, m):
         # rows, which the core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or
         # refuses in words (the round-two LEFT "sizing by y's rows" is served by the core already)
         if input_of(m, "sample_weight") is not None:
-            return None, ("C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for "
-                          "SCORE only)")
+            # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads
+            # weights for SCORE only)", AdaBoost's staged_score): the call that carries the weights is
+            # mojolearn_member_call_named, which Go's callSelf, Mojo's call_sized and this runtime's call_result make:
+            # the "result" form (Model::call_result, X, y and sample_weight as given, every output by name). Only
+            # methods that were LEFT reach here (a weighted rows method had no form before)
+            return "result", None
         # rows and columns (a query method's too: the query flags go with the ask) are the core's answer for each call
         # (mojolearn_member_outputs); a size the inputs do not give is refused there in words. A required y (a
         # transform's: RegressOut's covariates, a label transformer's labels) travels with the call (ABI 10)

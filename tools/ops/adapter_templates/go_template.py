@@ -583,8 +583,11 @@ def go_method_reason(m):
         # field: scalarAs), the call the member cases replay (was: "the C call answers one for SCORE")
         return None
     if form == "rows":
-        if y is not None and op != "TRANSFORM":
-            return "Go runtime: takes y on a %s call (the C call reads y for a score or a transform only)" % op
+        # (lane w646b, method parity: deleted the refusal "takes y on a PREDICT call (the C call reads y for a score or
+        # a transform only)", AdaBoost's staged_score: every Go call is ONE mojolearn_member_call_named since lane
+        # behind-c-a (runtime.go Model.call), which carries y beside X for any method whose inputs word names it, as
+        # Mojo's Member.call_sized and C++'s call_result send it; the method's y is its positional argument
+        # (go_positional) and goes as Model.call's y. Only methods that were LEFT reach the new form)
         if not labels_output(o) and o.get("dtype") not in GO_DTYPES:
             return "Go runtime: an output of dtype %s has no Go array type" % o.get("dtype")
         return None

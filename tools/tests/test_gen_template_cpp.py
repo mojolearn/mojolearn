@@ -768,3 +768,16 @@ def test_result_attribute_is_one_attribute_result_read():
     assert 'Outputs cv_results_() { return attribute_result("cv_results_"); }' in text
     assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
     assert "no C++ reader of its fields" not in text
+
+
+def test_weighted_rows_method_takes_the_result_form():
+    # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads weights
+    # for SCORE only)", AdaBoost's staged_score): the call that carries the weights is mojolearn_member_call_named,
+    # Model::call_result; an unweighted rows method keeps its sized rows form
+    inputs = [{"name": "X", "shape": "[n,d]"}, {"name": "y", "shape": "[n]"},
+              {"name": "sample_weight", "shape": "[n]", "optional": True}]
+    staged = method("staged_score", inputs=inputs, query=46)
+    assert cpp.method_form(estimator([fit()]), staged) == ("result", None)
+    assert cpp.method_form(estimator([fit()]), method("predict")) == ("rows", None)
+    text = header(estimator([fit(), staged]))
+    assert "sample_weight for a rows output" not in text
