@@ -480,11 +480,26 @@ def archive_save_agglomerative(plan: MemberPlan, record: MemberSchemaRecord,
     var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
     var n = x.rows
     var admitted = List[NativeArchiveMember]()
+    # lane w695b, THE MERGE TREE: children_ (block FAMILY + 1, int32 merges x 2), distances_ (FAMILY + 3, float32, when
+    # the fit kept them) and the two merge scalars are saved, so a loaded model answers children_, distances_,
+    # n_boruvka_rounds_, n_connected_components_ and linkage_matrix_ as the fitted one does (scikit-learn's pickled
+    # model holds them; the load declared all five not held). Optional members in name order before labels; views of
+    # the state's words (no copy here). Once per save
+    var children = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)
+    var distances = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 3, est)
+    var merges = children.rows
+    var tree = List[Int]()
+    if merges > 0 and children.given():
+        admitted.append(archive_view_member(String("children"), children, [merges, 2]))
+        if distances.given() and distances.rows * distances.cols == merges:
+            admitted.append(archive_view_member(String("distances"), distances, [merges]))
+        tree.append(Int(archive_f64_at(scalars, 1, est)))
+        tree.append(Int(archive_f64_at(scalars, 2, est)))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
     admitted.append(archive_string(String("metric"), metric))
     admitted.append(archive_view_member(String("x"), x, [n, x.cols]))
     var meta: List[Int] = [Int(archive_f64_at(scalars, 0, est)), x.cols, n]
-    return native_archive_agglomerative_members(admitted^, est, archive_is_fast(plan), meta)
+    return native_archive_agglomerative_members(admitted^, est, archive_is_fast(plan), meta, tree)
 
 
 def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
@@ -508,6 +523,18 @@ def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) 
     # n_boruvka_rounds_ and n_connected_components_ are not in the file, nor the merge tree (children_,
     # distances_): AgglomerativeClustering.load sets none of them (bindings/host_archive_native_door.mojo:577-613
     # sets n_clusters_, n_leaves_, labels_, _fit_X, n_features_in_): placeholders for the import, refused after it
+    if len(plan.blocks) >= 4 and len(plan.ints) >= 5:
+        # lane w695b, THE MERGE TREE the file holds (`archive_save_agglomerative`): children_, distances_ (when the
+        # fit kept them) and the two merge scalars imported, so nothing is declared not held and linkage_matrix_ is
+        # built from them at its read as the fitted state builds it. A file written before them takes the branch below
+        var merges = members[plan.blocks[2]].layout.count // 2
+        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[2]], merges, 2))
+        if plan.blocks[3] >= 0:
+            load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], 1, merges))
+        var held: List[Float64] = [Float64(k), Float64(plan.ints[3]), Float64(plan.ints[4])]
+        load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
+        load.fitted_shape(nf, 1, 0)
+        return load^
     var scalars: List[Float64] = [Float64(k), 0.0, 0.0]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     load.not_held(String("children_"))

@@ -1051,6 +1051,24 @@ def native_archive_agglomerative_plan(members: List[NativeArchiveDecoded], numpy
         raise Error(archive_where() + " labels do not match n_leaves_")
     plan.blocks = [x, labels]
     plan.ints = _archive_words_i64(members[meta])
+    # lane w695b, THE MERGE TREE (optional members; a file written before them holds none and loads as before):
+    # blocks [2] children (<i4, two words a merge) and [3] distances (<f4, one a merge; -1: the fit kept none), ints
+    # [3] n_boruvka_rounds_ and [4] n_connected_components_. Present only together with merge_meta
+    if native_archive_field_index(members, "merge_meta") >= 0:
+        var tree = archive_held(members, "merge_meta", "<i8", 2)
+        var children = archive_exact(members, "children", "<i4")
+        ref tree_shape = members[children].layout.shape
+        if len(tree_shape) != 2 or tree_shape[1] != 2:
+            raise Error(archive_where() + " children shape " + archive_shape_text(tree_shape) + " is not (merges, 2)")
+        var distances = -1
+        if native_archive_field_index(members, "distances") >= 0:
+            distances = archive_exact(members, "distances", "<f4")
+            if members[distances].layout.count != tree_shape[0]:
+                raise Error(archive_where() + " distances do not match the merges")
+        plan.blocks.append(children)
+        plan.blocks.append(distances)
+        plan.ints.append(archive_i64(members[tree], 0))
+        plan.ints.append(archive_i64(members[tree], 1))
     return plan^
 
 

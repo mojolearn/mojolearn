@@ -348,13 +348,17 @@ def native_archive_kmeans_members(var admitted: List[NativeArchiveMember], estim
 
 
 def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                                         meta: List[Int]) -> List[NativeArchiveMember]:
+                                         meta: List[Int], tree: List[Int]) -> List[NativeArchiveMember]:
     """AgglomerativeClustering save (`mojolearn-agglomerative-1`; read by
     native_archive_agglomerative_plan). `admitted` in name order: labels,
     metric (text), x. Typed: head, meta <i8 [n_clusters_, n_features_in_,
-    n_leaves_]."""
+    n_leaves_]. Lane w695b, THE MERGE TREE (optional members, as knn's radius: the reader takes a file without them
+    as before): `admitted` may begin with children (<i4 merges x 2) and distances (<f4 merges), and `tree` (two
+    words, or none) is written as merge_meta <i8 [n_boruvka_rounds_, n_connected_components_]."""
     archive_head_named(admitted, "mojolearn-agglomerative-1", estimator, fast)
     archive_add_named(admitted, archive_i64_words("meta", meta))
+    if len(tree) > 0:
+        archive_add_named(admitted, archive_i64_words("merge_meta", tree))
     return admitted^
 
 
