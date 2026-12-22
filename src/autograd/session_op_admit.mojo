@@ -508,12 +508,17 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
     def given(self, i: Int) -> Bool:
         return i < self.count and self.arrays != 0 and _IP(unsafe_from_address=self.arrays)[i] != 0
 
-    def input(self, i: Int, what: String, integer: Bool) raises -> Tuple[CastIn, ShapeN]:
+    def input(self, i: Int, what: String, integer: Bool, keep_rank1: Bool = False) raises -> Tuple[CastIn, ShapeN]:
         """Array i as the session's input descriptor (bindings/autograd_program_pyapi_door.mojo `array_input`, the
         same refusals): rank at most 8, not empty, a dtype the session casts (float16 / bfloat16 / float32 /
         float64, int8 .. int64, uint8 / uint32; `integer`: ids, an integer dtype only), a rank-0 array a (1, 1)
         tensor and a rank-1 array one column; a rank-2 column-major array read through its strides; a column-major
-        array of rank 3 or more refused as Python refuses a non-C-contiguous one."""
+        array of rank 3 or more refused as Python refuses a non-C-contiguous one.
+
+        `keep_rank1` (lane w642, PyTorch alignment N5, defect 10): a rank-1 array keeps its shape (n,), as
+        torch.tensor does (its matrix view one row of n, so it broadcasts as a row): the host arrays that become session
+        tensors (Session.tensor / ids / state / upload, a program's inputs, decode states, VJP seeds). The fits'
+        targets keep the one-column reading (a target per row). One compare per array, at admission."""
         if not self.given(i):
             raise Error("TypeError: " + what + " is required")
         var rank = Int(_I64P(unsafe_from_address=self.ranks)[i]) if self.ranks != 0 else 0
@@ -537,7 +542,10 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         if rank == 0:
             dims = [1, 1]
         elif rank == 1:
-            dims = [Int(extents[0]), 1]
+            if keep_rank1:
+                dims = [Int(extents[0])]
+            else:
+                dims = [Int(extents[0]), 1]
             size = dims[0]
         else:
             for a in range(rank):  # small-loop(rank: at most eight axes): shape metadata

@@ -415,7 +415,7 @@ def _inputs(arrays: SessionArrays, first: Int, mut srcs: List[CastIn], mut shape
     read in place."""
     var k = first
     while arrays.given(k):  # small-loop(one descriptor per program input): argument parsing, no data
-        var made = arrays.input(k, "numeric program input", False)
+        var made = arrays.input(k, "numeric program input", False, True)  # lane w642 (N5): a 1-D input keeps (n,)
         srcs.append(made[0])
         shapes.append(made[1])
         k += 1
