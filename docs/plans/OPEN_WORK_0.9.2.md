@@ -184,27 +184,41 @@ the overstated texts, and wrote the designs and lanes L2-L10 (files named) into 
 (it edits `nn_session.json` and `session_member.mojo`).
 Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only reports. The alignment audits of
 2026-12-21 listed defects as tasks; each of those tasks is now a fix lane with its own audit-and-fix lane.
-- (lane w687, 2026-12-23) THE DEVICE RUN'S END-OF-CALL SYNCHRONIZE: a device run given the caller's stream now waits
-  on it with one event (autograd/program_device_execution.mojo), but still ends with the executor's
-  `ctx.synchronize()`, because DeviceExec releases a call's input copies and temporaries only at a sync
-  (sequence/exec_device.mojo `free` / `sync`). Owed: a stream-ordered release in the executor, then the sync replaced
-  by a second event recorded on the library's stream and waited on by the caller's (`ext.enqueue_wait_for`), the sync
-  kept only for a run given no stream; judged by L5's foreign-stream device-run lane on the GPU.
+- (lane w687, 2026-12-23; settled by audit lane w687a) THE DEVICE RUN'S END-OF-CALL SYNCHRONIZE: NOT OWED. A device
+  run given the caller's stream waits on it with one event (autograd/program_device_execution.mojo) and ends with the
+  executor's one sync, which blocks the calling thread until every write of the call is done: the outputs are complete
+  when the call returns, so a second event for the caller's stream would order nothing. Beside the sync stands the one
+  condition that changes this: removing the sync (a stream-ordered release in DeviceExec) makes the second event
+  REQUIRED in the same change. Judged on the GPU by L5's foreign-stream device-run lane.
 - (lane w687, 2026-12-23) CATBOOST STATUS EVENT: xtrees/tree_import_device.mojo's hashing batch synchronizes twice
   because an old note said DeviceContext had no create_event (wrong: max 26.7.0 has it). Owed: on CUDA / ROCm, the
   status copy's completion as an event the host waits on (DeviceEvent.synchronize) in place of the first whole-queue
   synchronize; Metal keeps the synchronize (no stream()); a same-box A/B decides it (AGENTS.md part 3).
-- (lane w687, 2026-12-23) THE DIRECT DLPACK FORM IN FUNCTIONS: a member call takes a DLPack tensor as itself
-  (MOJOLEARN_LAYOUT_DLPACK); a function's array still goes as mojolearn_dlpack_describe's strided descriptor, because
-  mojolearn_function_call_form sizes the outputs from ranks, extents and dtype words with no array address. Owed (an
-  interface change of every runtime's function sizing call): the sizing call given the arrays' addresses, so it lowers a
-  DLPack array as the call does, then the exported describe deleted; also Python's host tensors (`_dlpack_in`, which
-  builds its records from the description) moved onto the direct form.
-- (lane w687, 2026-12-23) THE CROSS-LANGUAGE CPU DLPACK ELEMENT: the cross-language state case
-  (tools/ops/adapter_templates/cross_language.py) gains no DLPack element yet: R, MATLAB and Lean make no
-  DLManagedTensor without a C producer, and the case runners were lane w620's. Owed: a core-made CPU DLPack tensor (a
-  function that exports an array it is given, `mojolearn_dlpack_lend` over a host array, read back by the same
-  member call in every language) so all ten runners send the same tensor and answer the host array's line.
+- (lane w687, 2026-12-23; audit lane w687a) THE DIRECT DLPACK FORM IN FUNCTIONS, the ONE documented exception to "one
+  public way to hand a DLPack tensor" (header, the device-array note): a member call takes a DLPack tensor as itself
+  (MOJOLEARN_LAYOUT_DLPACK); a function's array goes as mojolearn_dlpack_describe's strided descriptor of a HOST tensor.
+  THE OBSTACLE, exactly: capi/mojolearn_core_capi.mojo `mojolearn_function_call_form` (its `#|` signature above it)
+  takes `ranks`, `shapes` and `array_dtypes` but no `arrays`, so it cannot read a tensor's shape; every runtime sizes a
+  function's outputs through it before the call (go/mojolearn/runtime.go `function_call_form`, rust runtime.rs
+  `mojolearn_function_call_form`, tools/ops/adapter_templates/r_glue.c.in `ML_CHECK("function_call_form"`,
+  lean/c/mojolearn_lean.c `ml_function_call_form`, and the C++, Julia, Python, MATLAB and Mojo runtimes), and four forms
+  tests assert that sizing record (go stub_forms_test.go `TestStubFormsTheSizingCallCarriesEachArraysDtype`, R
+  stub_forms.R "THE SIZING CALL", Lean StubForms.lean, rust stub_forms.rs `stub.form`). The change: an `arrays`
+  argument on mojolearn_function_call_form (the entry lowers a DLPack array with `dlpack_lower_block` as the call
+  does), every runtime's sizing call passes its arrays, mojolearn_function_call lowers instead of
+  `dlpack_function_refused`, then the exported describe and verify's described form (identity.dlpack-in lane, the
+  verify's 24th C entry) move onto the direct form and `mojolearn_dlpack_describe` leaves the header. Ten runtimes and
+  the stand-in in one change, with the regenerated bindings: an agent task of its own.
+- (lane w687, 2026-12-23; corrected by audit lane w687a) THE CROSS-LANGUAGE CPU DLPACK ELEMENT: the cross-language
+  state case (tools/ops/adapter_templates/cross_language.py) gains no DLPack element yet. The producer EXISTS in the
+  core: `mojolearn_dlpack_lend` makes a kDLCPU DLManagedTensor over a caller's host array (Python already exports
+  through it); no language needs a C producer. Owed: each runtime's owner gains the lend (C++ / Rust / Go / Julia / R
+  / Lean / Mojo: `DLPackTensor` of a host array through mojolearn_dlpack_lend), each runner's element lends the case's
+  X, gives it in the direct form to the same member call and prints the host array's answer line; MATLAB (no DLPack
+  owner: gpuArray refused) prints a documented omission line, for which tools/ops/cross_language_verdict.py needs a
+  "not applicable" rule with its test in tools/tests/test_cross_language_once.py. The same lend gives R, Lean and Mojo
+  the forms-test case they lack (a CPU tensor in through the direct form, the deleter once: the stand-in counts
+  `lends` / `lend_releases`, `stub.lends`).
 
 ## E. New capabilities (after B; depth first)
 
