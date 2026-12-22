@@ -407,8 +407,8 @@ def construct_value(c, where):
         value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in v)
                                       if v else "List[String]()")
     elif kind == "dict":
-        # genfix (round 3): a DICT of text keys (the schedules' from_config cfg): keys, numbers (NaN for a None or a
-        # text), texts per key ("" for a number), the form training/schedule_schema.mojo reads
+        # genfix (round 3): a DICT of text keys: keys, numbers (NaN for a None or a text), texts per key ("" for a
+        # number)
         keys = list(v)
         nums = [float("nan") if (v[k] is None or isinstance(v[k], str)) else float(v[k]) for k in keys]
         texts = [v[k] if isinstance(v[k], str) else "" for k in keys]

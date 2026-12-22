@@ -47,7 +47,7 @@
      "note": "One model, two input layouts: lstm(2) (batch_first=False) then multihead_attention(2, 1, batch_first=True) is refused in the core's words when the second layer is added (a Sequential's input has one layout; PyTorch's per-module flag would make the two layers read different axes as the batch).",
      "estimator": "Sequential", "construct": {"input_shape": {"integers": [3, 1]}}, "fit": false,
      "calls": [{"method": "lstm", "values": [{"key": "hidden_size", "kind": "int", "integer": 2}]},
-               {"method": "multihead_attention", "values": [{"key": "embed_dim", "kind": "int", "integer": 2}, {"key": "num_heads", "kind": "int", "integer": 1}, {"key": "batch_first", "kind": "bool", "integer": 1}]}],
+               {"method": "multihead_attention", "digest": true, "values": [{"key": "embed_dim", "kind": "int", "integer": 2}, {"key": "num_heads", "kind": "int", "integer": 1}, {"key": "batch_first", "kind": "bool", "integer": 1}]}],
      "expect_refusal": "ValueError: multihead_attention: batch_first=True but lstm has batch_first=False; the sequence layers of one Sequential take one input layout"},
 
     {"lane": "identity.sequential-batch-first.declared", "profile": "identity",

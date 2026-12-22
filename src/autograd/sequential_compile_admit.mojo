@@ -483,7 +483,7 @@ def _object_of(v: SchemaValue, what: String, takes: String, family: Int) raises 
     it takes; a text is an old loss / optimizer / schedule name, removed in lane w650)."""
     if v.kind == SCHEMA_VALUE_TEXT:
         raise Error("TypeError: Sequential.configure: " + what + " takes " + takes + "; a name such as '" + v.text
-            + "' is not taken (the names were removed: docs/MIGRATION_0.9.2.md)")
+            + "' is not taken: give the object itself")
     if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
         raise Error("TypeError: Sequential.configure: " + what + " takes " + takes)
     ref n = v.nested[0]

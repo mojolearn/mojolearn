@@ -9363,8 +9363,8 @@ def _construct_kind(p, value):
                                                   for r in value) and len({len(r) for r in value}) == 1):
         return "array" if "array" in parts else None
     # genfix (round 3): a list of texts is a TEXTS value (BatchSource inputs=('steps', 'lengths')), a dict of text
-    # keys to numbers / texts / None a DICT value (the schedules' from_config cfg: keys, numbers with NaN for a
-    # None or a text, texts per key, as training/schedule_schema.mojo reads it); the verify table builds both
+    # keys to numbers / texts / None a DICT value (keys, numbers with NaN for a None or a text, texts per key); the
+    # verify table builds both
     # (tools/ops/gen_verify_table.py construct_value_lines); the C smoke cases have no form for them
     if (isinstance(value, dict) and set(value) == {"numeric_dict"} and isinstance(value["numeric_dict"], list)
             and value["numeric_dict"]
@@ -10388,8 +10388,11 @@ def _verify_rank(v):
 
 def _takes_estimator(p):
     """A parameter that takes a state handle (an estimator, a list of them, or a hook / cv / scorer whose value types
-    name estimator), or a seed parameter (a RandomStream's handle)."""
-    return (p.get("type") in ("estimator", "estimator_list") or "estimator" in str(p.get("value", "")).split("|")
+    name estimator or estimator_list), or a seed parameter (a RandomStream's handle)."""
+    # (lane w701a: estimator_list too: Sequential(*layers)'s `layers` is a hook of value "estimator_list|None", which
+    # `_verify_refs` below already reads as a list of handles, but this test refused it first)
+    return (p.get("type") in ("estimator", "estimator_list")
+            or not {"estimator", "estimator_list"}.isdisjoint(str(p.get("value", "")).split("|"))
             or p.get("name") in SEED_PARAMS)
 
 
