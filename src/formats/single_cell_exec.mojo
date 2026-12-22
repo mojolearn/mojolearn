@@ -251,11 +251,12 @@ struct _Vocabulary(Movable):
         var doc = JsonDoc()
         var table = json_parse(doc, _bytes(String(CONTAINERS_TABLE_JSON)))
         var listed = json_member(doc, table, "containers")
-        var own = json_member(doc, json_member(doc, listed, container_type), "slots")
-        var anndata = json_member(doc, json_member(doc, listed, "anndata"), "slots")
-        if own < 0 or anndata < 0:
+        var held = json_member(doc, listed, container_type)
+        if held < 0:
             raise Error("ValueError: run: container_type must be 'anndata', 'mudata' or 'sce', got "
                 + py_str_repr(container_type))
+        var own = json_member(doc, held, "slots")
+        var anndata = json_member(doc, json_member(doc, listed, "anndata"), "slots")
         var roles: List[String] = ["matrices", "embeddings", "graphs", "cell_columns", "feature_columns", "metadata",
                                    "feature_embeddings", "matrix"]
         for r in range(len(roles)):  # small-loop(the eight roles)
