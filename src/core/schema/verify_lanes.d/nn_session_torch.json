@@ -200,6 +200,64 @@
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}], "as": "$t"},
        {"method": "huber_loss", "values": [{"key": "input", "ref": "$p"}, {"key": "target", "ref": "$t"}, {"key": "reduction", "kind": "str", "text": "sum"}, {"key": "delta", "kind": "float", "number": 0.5}], "as": "$l"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.tensor-1d-bias-row", "profile": "identity",
+     "note": "lane w642 (N5, defect 10): a 1-D host array keeps its shape (n,), as torch.tensor, and broadcasts as a ROW: W (2, 2) [[1, 2], [3, 4]] plus the 1-D b [10, 20]; worked by hand in torch's broadcasting: [[11, 22], [13, 24]] (the (n, 1) column reading of before gave [[11, 12], [23, 24]] with no error). Tamper: W's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [11.0, 22.0, 13.0, 24.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [10.0, 20.0]}], "as": "$b"},
+       {"method": "add", "values": [{"key": "a", "ref": "$w"}, {"key": "b", "ref": "$b"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.arange-row", "profile": "identity",
+     "note": "lane w642 (N5, defect 10): Session.arange(3) is torch.arange's 1-D (3,) [0, 1, 2], broadcast as a row over x (2, 3) [[0, 0, 0], [1, 1, 1]]: [[0, 1, 2], [1, 2, 3]], worked by hand (an (n, 1) column cannot broadcast against three columns). Tamper: x's first normal word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.0, 1.0, 2.0, 1.0, 2.0, 3.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}], "as": "$x"},
+       {"method": "arange", "values": [{"key": "start", "kind": "float", "number": 3.0}], "as": "$r"},
+       {"method": "add", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$r"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.argmax-flat", "profile": "identity",
+     "note": "lane w642 (N5, defect 11): Session.argmax(x) with torch's dim=None, the index into the flattened input: x (2, 3) [[7 - 1 ulp, 5, 2], [7, 0, 3]]; worked by hand: the largest of the six is 7 at flat position 3 (the former default axis=-1 gave the row positions [0, 0]). Tamper: x's first word up one ulp, a tie at 7 that the first position wins (0).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [3.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [6.999999523162842, 5.0, 2.0, 7.0, 0.0, 3.0]}], "as": "$x"},
+       {"method": "argmax", "values": [{"key": "input", "ref": "$x"}], "as": "$i"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$i"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.flatten-default", "profile": "identity",
+     "note": "lane w642 (N5, defect 14): Session.flatten(x) with torch's start_dim=0 merges every axis: x (2, 3) [[1, 2, 3], [4, 5, 6]] becomes (6,), added to the 1-D y [10, 20, 30, 40, 50, 60]: [11, 22, 33, 44, 55, 66], worked by hand (the former start=1 left (2, 3), which does not broadcast against six). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [11.0, 22.0, 33.0, 44.0, 55.0, 66.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0]}], "as": "$v"},
+       {"method": "flatten", "values": [{"key": "input", "ref": "$x"}], "as": "$f"},
+       {"method": "add", "values": [{"key": "a", "ref": "$f"}, {"key": "b", "ref": "$v"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.pad-last-axis-pairs", "profile": "identity",
+     "note": "lane w642 (N5, defect 12): Session.pad(x, (1, 0, 0, 1)) with torch.nn.functional.pad's pairs from the LAST axis: the last axis one before, none after; the first axis none before, one after: x (2, 3) [[1, 2, 3], [4, 5, 6]] becomes (3, 4) [[0, 1, 2, 3], [0, 4, 5, 6], [0, 0, 0, 0]], worked by hand (ONNX's reading of the same four counts pads the first axis before and the last axis after). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.0, 1.0, 2.0, 3.0, 0.0, 4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 0.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "as": "$x"},
+       {"method": "pad", "values": [{"key": "input", "ref": "$x"}, {"key": "pad", "kind": "integers", "integers": [1, 0, 0, 1]}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.equal-truth", "profile": "identity",
+     "note": "lane w642 (N5, defect 15): Session.equal(a, b) is torch.equal's one truth value: x [[0.75, 0.25]] against q [[0.75 + 1 ulp, 0.25]] differ in one element: 0.0 (false). Tamper: x's first word up one ulp, which makes the tensors equal: 1.0.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.75, 0.25]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.7500000596046448, 0.25]}], "as": "$q"},
+       {"method": "equal", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$q"}], "digest": true}
     ]}
   ]
 }
