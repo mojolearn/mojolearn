@@ -4,6 +4,7 @@ box round (forest_member_run.mojo `_tree_arrays` before lane w686's keep-alive; 
 address; h5ad_write_check's `ref` into a read-back container), each with its fixed form, which must stay silent, and the
 forms that keep the owner (a move, a borrowed argument, a loop naming, a closure called before the keep-alive). The texts
 are judged in this process; the pool path runs once (test_analyze_all_uses_the_pool)."""
+import re
 import sys
 from pathlib import Path
 
@@ -325,8 +326,8 @@ def test_another_fields_read_is_not_a_use():
     assert found(FIELD_LATE) == [(PATH, 4, "ptr-outlives-owner", "new_state.words")]
 
 
-# the opt-in rule `queued-buffer`: x_neighbors op_lp_knn_product before lane w697 (a device buffer handed to a launch
-# through the file's `_p` helper, last named in the launching statement, before the synchronize)
+# the rule `queued-buffer`: x_neighbors op_lp_knn_product before lane w697 (a device buffer handed to a launch through
+# the file's `_p` helper, last named in the launching statement, before the synchronize)
 QUEUED = (
     "def _p(mut b: DeviceBuffer[DType.float32]) -> FP:\n"
     "    return b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()\n"
@@ -340,10 +341,78 @@ QUEUED = (
 QUEUED_KEPT = QUEUED + "    _ = dv^\n"
 
 
-def test_a_buffer_freed_under_a_queued_launch_is_flagged_on_request():
-    assert found(QUEUED) == []  # not in a default run
-    assert [f[:4] for f in lint.analyze(PATH, QUEUED, True)] == [(PATH, 7, "queued-buffer", "product.dv")]
-    assert [f[:4] for f in lint.analyze(PATH, QUEUED_KEPT, True)] == []
+def test_a_buffer_freed_under_a_queued_launch_is_flagged():
+    assert "queued-buffer" in lint.RULES  # part of the default run (lane w697b)
+    assert found(QUEUED) == [(PATH, 7, "queued-buffer", "product.dv")]
+    assert found(QUEUED_KEPT) == []
+
+
+# lane w697b: the parametric helper, the helper imported from another file, and the helper that answers an Int
+def test_the_pointer_helpers_other_spellings():
+    generic = QUEUED.replace("def _p(mut b: DeviceBuffer[DType.float32]) -> FP:",
+                             "def _p[dt: DType](mut b: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:")
+    assert generic != QUEUED
+    assert found(generic) == [(PATH, 7, "queued-buffer", "product.dv")]
+    body = QUEUED[QUEUED.index("def product"):]
+    assert found(body) == []  # `_p` is nobody's helper here
+    imported = "from x_decomp.device import (\n    _down, _p,\n)\n" + body
+    assert found(imported) == [(PATH, 6, "queued-buffer", "product.dv")]
+    assert found(imported + "    _ = dv^\n") == []
+    # query_x_held.mojo `_buf_addr`: an address compared, no launch
+    address = QUEUED.replace("-> FP:", "-> Int:")
+    assert address != QUEUED
+    assert found(address) == []
+
+
+# lane w697b: the buffer handed to a FUNCTION that only queues (LAUNCH_HELPERS): decomposition/estimator.mojo
+# `inverse_transform_scores_dev` before the lane (`components_t` last named in gemm_nt's argument list)
+HELPER = (
+    "def inverse(ctx: DeviceContext, mut out: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32],\n"
+    "            n: Int, d: Int, k: Int) raises:\n"
+    "    var components_t = ctx.enqueue_create_buffer[DType.float32](d * k)\n"
+    "    var width = d\n"
+    "    gemm_nt(\n"
+    "        ctx, out, scores, components_t, n, width, k,\n"
+    "    )\n"
+    "    ctx.synchronize()\n"
+)
+HELPER_FLAGGED = [(PATH, 5, "queued-buffer", "inverse.components_t")]
+
+
+def test_a_buffer_handed_to_a_helper_that_only_queues_is_flagged():
+    # `width` is a local too, but no buffer; `out` and `scores` are the caller's
+    assert found(HELPER) == HELPER_FLAGGED
+    assert found(HELPER + "    _ = components_t^\n") == []
+    # the keep-alive before the drain is the same defect
+    early = HELPER.replace("    ctx.synchronize()\n", "    _ = components_t^\n    ctx.synchronize()\n")
+    assert found(early) == HELPER_FLAGGED
+    # parameters, and the buffer as a keyword's value
+    assert found(HELPER.replace("gemm_nt(\n", "launch_approximate[False, List[Int](1)](\n")) == HELPER_FLAGGED
+    assert found(HELPER.replace(" components_t, n,", " b=components_t, n=n,")) == HELPER_FLAGGED
+    # a function outside the table (one that waits before it returns), and no drain in the function
+    assert found(HELPER.replace("gemm_nt(", "pca_transform(")) == []
+    assert found(HELPER.replace("    ctx.synchronize()\n", "")) == []
+
+
+def test_a_buffer_named_in_the_drains_loop_lives_to_its_end():
+    # gbdt gls_borders_device.mojo: the scratches are made once, each turn launches and waits
+    text = ("def turns(ctx: DeviceContext, n: Int) raises:\n"
+            "    var scratch = ctx.enqueue_create_buffer[DType.uint32](n)\n"
+            "    for c in range(n):\n"
+            "        launch_segmented_radix_sort(ctx, n, scratch)\n"
+            "        ctx.synchronize()\n")
+    assert found(text) == []
+    outside = text.replace("        ctx.synchronize()\n", "    ctx.synchronize()\n")
+    assert found(outside) == [(PATH, 4, "queued-buffer", "turns.scratch")]
+
+
+def test_the_launch_helpers_exist_in_the_tree():
+    # a renamed or removed helper leaves the table with it
+    defs = set()
+    for p in lint.names.tracked(ROOT):
+        defs.update(re.findall(r"^[ \t]*def[ \t]+(\w+)", (ROOT / p).read_text(errors="replace"), re.M))
+    assert sorted(lint.LAUNCH_HELPERS - defs) == []
+    assert sorted(set(lint.POINTER_HELPERS) - defs) == []
 
 
 def test_the_allow_list_is_judged_with_the_name_lints_reader():

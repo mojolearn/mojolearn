@@ -48,9 +48,12 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       argument of a call (`f(Int(c.unsafe_ptr()), c)`: the borrow lasts through the call).
   ptr-realloc         the owner is appended to, extended, resized, reserved, inserted into or replaced (`OWNER = `)
                       after the address was taken and before the holder's last use: the storage moves.
-  queued-buffer       OPT-IN (`--rule queued-buffer`, not in a default run; lane w697): a local device buffer handed to a
-                      launch through one of the file's pointer helpers (`_p(d_x)`) is not named at or after the
-                      function's next `synchronize()`: the queued work may read it freed (`_queued_findings`).
+  queued-buffer       (lanes w697, w697b) a local device buffer handed to a launch through a HELPER is not named at or
+                      after the function's next `synchronize()`: the queued work may read it freed. Two forms
+                      (`_queued_findings`): a pointer helper, `_p(d_x)` (defined in the file, or one of
+                      POINTER_HELPERS imported into it), and a function that queues launches over the buffers it is
+                      handed and returns without waiting, `gemm_nt(ctx, out, x, d_t, ..)` (LAUNCH_HELPERS). A buffer
+                      named in a launch statement itself (`d_x.unsafe_ptr()`) is not judged.
 A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
 and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
 borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
@@ -81,7 +84,7 @@ import mojo_name_lint as names  # noqa: E402  (strip, _line_depths, _join_contin
 from identity_math_lint import import_rel  # noqa: E402  (src/ files named import-root-relative, as every lint)
 
 ALLOW = "tools/pointer_lifetime_lint_allow.txt"
-RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc")
+RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc", "queued-buffer")
 
 _DEF = re.compile(r"^([ \t]*)def[ \t]+([A-Za-z_]\w*)")
 _LOOP = re.compile(r"^([ \t]*)(?:comptime[ \t]+)?(?:for|while)\b")
@@ -482,13 +485,13 @@ class _Function:
         return None
 
 
-def analyze(path, text, queued=False):
-    """The findings of one file: [(path, line, rule, name, message)] (lines 1-based); `queued` adds the opt-in rule
-    `queued-buffer` (`_queued_findings`)."""
+def analyze(path, text):
+    """The findings of one file: [(path, line, rule, name, message)] (lines 1-based)."""
     code = names.strip(names._join_continued(text))
     lines = code.split("\n")
     depths = names._line_depths(code, len(lines))
     found = []
+    helper_calls = _pointer_helper_calls(code)  # the queued-buffer rule's pointer helpers, read once per file
     for fname, lo, hi in _functions(lines, depths):
         fn = _Function(lines, depths, lo, hi)
         seen = set()
@@ -536,31 +539,92 @@ def analyze(path, text, queued=False):
                                   f"{int(use) + 1}, after `{owner}`'s last named use at line {life_line + 1}: Mojo "
                                   f"frees a local at its last named use (AGENTS.md part 6); name `{owner}` again past "
                                   f"line {int(use) + 1} (`_ = len({owner})`)"))
-        if queued:
-            found.extend(_queued_findings(path, text, fname, fn))
+        found.extend(_queued_findings(path, fname, fn, helper_calls))
     return found
 
 
 #: lane w697 (2026-12-23): a file's own helpers that hand a device buffer's pointer to a launch (`def _p(mut b:
-#: DeviceBuffer[DType.float32]) -> FP`, x_neighbors/iter_device.mojo; `_fp`, `_ip`, `_bp` in other families)
-_DEVICE_HELPER = re.compile(r"^def[ \t]+(_\w*)\((?:mut |read )?\w+: DeviceBuffer\[[^\]]*\]\)\s*->", re.M)
+#: DeviceBuffer[DType.float32]) -> FP`, x_neighbors/iter_device.mojo; `_fp`, `_ip`, `_bp` in other families; lane w697b:
+#: any name, and the parametric form `def _dp[dt: DType](mut b: DeviceBuffer[dt])`). A helper that answers an `Int` hands
+#: nothing to a launch (query_x_held.mojo `_buf_addr`, whose answer is only compared; an address stored and read later
+#: is the first three rules' business)
+_DEVICE_HELPER = re.compile(r"^def[ \t]+(\w+)(?:\[[^\]\n]*\])?\((?:mut |read |imm )?\w+: DeviceBuffer\[[^\]]*\]\)\s*->"
+                            r"(?!\s*Int\b)", re.M)
+#: lane w697b: the pointer helpers other files import (x_decomp/device.mojo `_p`, x_ann/pq_launch_words.mojo `_dp`,
+#: tokenizer/gpu/bpe_gpu.mojo `_p8` / `_p32` / `_p64`): judged in a file that imports the name
+POINTER_HELPERS = ("_p", "_dp", "_p8", "_p32", "_p64")
+_IMPORTED = re.compile(r"^[ \t]*from[ \t]+\S+[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
+#: lane w697b (2026-12-22): the functions that QUEUE launches over the device buffers they are handed and return
+#: without waiting, each read whole and every caller with it (~/mojolearn-evidence/w697/triage.tsv). The contract is
+#: gemm_identical.mojo `identical_gemm_into`'s: "nothing here waits, and the caller must keep every buffer alive past
+#: its own ctx.synchronize()". A helper that waits before it returns (pca_transform, _column_variance, _svd_on) is not
+#: one. A new queue-only helper over a caller's DeviceBuffer gets its name here in the change that adds it.
+LAUNCH_HELPERS = frozenset((
+    # gemm/, decomposition/, glm/, x_decomp/
+    "identical_gemm_into", "gemm_nt", "gemm_tn", "gemm_tn_splitk_into", "gemm_tn_via_transpose", "afn_gemm_bf16_into",
+    "afn_gemm_bf16_bits_into", "qntm_tiled_into", "ts_pack_device",
+    # cluster/
+    "min_cluster_and_distance_compute", "min_cluster_and_distance_compute_unfused", "_assign_to_candidates",
+    "_assign_to_candidates_fast", "_sum_device",
+    # gbdt/
+    "launch_segmented_radix_sort", "launch_stable_partition_routed", "launch_reorder_in_leaves",
+    "compute_partition_stats", "launch_histograms_for_blocks", "launch_bootstrap", "launch_gather_planes_with_mask_f32",
+    "launch_approximate", "launch_approximate_move_eval", "launch_multilogit_value_and_der",
+    "launch_multilogit_value_and_der_search", "launch_multilogit_second_der", "launch_one_vs_all_value_and_der",
+    "launch_one_vs_all_second_der"))
+_LAUNCH_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(LAUNCH_HELPERS)) + r")(?=\s*[\[(])")
+#: a declaration that makes its local the owner of a device buffer: a view (`create_sub_buffer`), a copied handle or a
+#: workspace's block (x_cnn `ws(ctx, ..)`) frees nothing, and a launch helper's other arguments are counts and flags
+_DEVICE_DECL = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b|(?<!\w)_up\w*\(|\bupload\w*\s*[\[(]"
+                          r"|:\s*DeviceBuffer\[")
+_ARGUMENT = re.compile(r"\s*(?:\w+\s*=\s*)?([A-Za-z_]\w*)\s*")
 
 
-def _queued_findings(path, text, fname, fn):
-    """OPT-IN RULE `queued-buffer` (`--rule queued-buffer`; lane w697): a local device buffer handed to a launch through
-    one of the file's pointer helpers (`_p(d_x)`) is read by the QUEUED work until the function's next
+def _pointer_helper_calls(code):
+    """The pattern of a call of one of the file's pointer helpers on a bare name (group 1), or None."""
+    helpers = set(_DEVICE_HELPER.findall(code))
+    for m in _IMPORTED.finditer(code):
+        helpers.update(n for n in re.findall(r"\w+", m.group(1)) if n in POINTER_HELPERS)
+    if not helpers:
+        return None
+    return re.compile(r"(?<![\w.])(?:" + "|".join(sorted(helpers)) + r")\(\s*([A-Za-z_]\w*)\s*\)")
+
+
+def _launch_arguments(stmt):
+    """The bare names a statement hands to a LAUNCH_HELPERS function (its definition hands nothing)."""
+    if _DEF.match(stmt):
+        return
+    for m in _LAUNCH_CALL.finditer(stmt):
+        at = m.end()
+        while at < len(stmt) and stmt[at].isspace():
+            at += 1
+        if stmt[at] == "[":  # its parameters
+            at = names._match_close(stmt, at) + 1
+            while at < len(stmt) and stmt[at].isspace():
+                at += 1
+        if at >= len(stmt) or stmt[at] != "(":
+            continue
+        for arg in names._split_top(stmt[at + 1:names._match_close(stmt, at)]):
+            a = _ARGUMENT.fullmatch(arg)
+            if a:
+                yield a.group(1)
+
+
+def _queued_findings(path, fname, fn, helper_calls):
+    """RULE `queued-buffer` (lanes w697, w697b): a local device buffer handed to a launch through a pointer helper
+    (`_p(d_x)`) or to a function that only queues (LAUNCH_HELPERS) is read by the QUEUED work until the function's next
     `synchronize()`; the buffer must be named at or after that synchronize (`_ = d_x^`), or Mojo may free it while the
     launch is still in the queue (AGENTS.md part 6; x_neighbors op_lp_knn_product, fixed by lane w697). A launch with
     no synchronize after it in the function is not judged (the caller's synchronize; its buffers are the caller's)."""
-    helpers = sorted(set(_DEVICE_HELPER.findall(text)))
-    if not helpers:
-        return []
-    call = re.compile(r"(?<![\w.])(?:" + "|".join(map(re.escape, helpers)) + r")\(\s*([A-Za-z_]\w*)\s*\)")
     out, seen = [], set()
     for s, e in fn.stmts:
-        for m in call.finditer(fn.text[s]):
-            owner = fn.aliases.get(m.group(1), m.group(1))
+        handed = [m.group(1) for m in helper_calls.finditer(fn.text[s])] if helper_calls else []
+        handed.extend(_launch_arguments(fn.text[s]))
+        for name in handed:
+            owner = fn.aliases.get(name, name)
             if owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
+                continue
+            if not _DEVICE_DECL.search(fn.text[fn.owners[owner]]):
                 continue
             seen.add((s, owner))
             sync = next((s2 for s2, _e2 in fn.stmts if s2 > e and "synchronize()" in fn.text[s2]), None)
@@ -577,13 +641,13 @@ def _queued_findings(path, text, fname, fn):
 
 
 def _analyze_job(job):
-    root, path, queued = job
-    return analyze(path, (Path(root) / path).read_text(errors="replace"), queued)
+    root, path = job
+    return analyze(path, (Path(root) / path).read_text(errors="replace"))
 
 
-def analyze_all(root, paths, workers=None, queued=False):
-    """Every file judged, across `workers` processes (default: the host's cores); `queued` adds the opt-in rule."""
-    jobs = [(str(root), p, queued) for p in paths]
+def analyze_all(root, paths, workers=None):
+    """Every file judged, across `workers` processes (default: the host's cores)."""
+    jobs = [(str(root), p) for p in paths]
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers or os.cpu_count() or 1) as ex:
         return [f for part in ex.map(_analyze_job, jobs, chunksize=8) for f in part]
 
@@ -602,7 +666,7 @@ def main():
         changed = names.changed_since(a.root, a.changed_since)
         paths = [p for p in paths if p in changed]
         report_paths = {import_rel(p) for p in changed}
-    found = analyze_all(a.root, paths, a.workers or None, queued="queued-buffer" in a.rule)
+    found = analyze_all(a.root, paths, a.workers or None)
     if a.rule:
         found = [f for f in found if f[2] in a.rule]
     allow_path = Path(a.root) / ALLOW

@@ -74,6 +74,15 @@ tsa/forecast_x_member.mojo:ptr-outlives-owner:_fit.held  # call[].dst is reset a
 x_cluster/xcluster_member.mojo:ptr-outlives-owner:_xcluster_member.home  # call[].x is restored in the finally and the branch returns after `_ = len(home)`
 x_cnn/nn_cnn_layer_member.mojo:addr-in-call:_block_ref.c  # c points into the caller's slot's block (`UnsafePointer(to=slot[].block.conv1)`): the address it answers is the slot's storage, not a local's
 x_cnn/nn_cnn_layer_member.mojo:addr-in-call:_block_ref.b  # b points into the caller's slot's block (`UnsafePointer(to=slot[].block.bn1)`): the slot's storage, not a local's
+# --- lane w697b (2026-12-22): the queued-buffer rule, every finding read at its line; the real ones named past the drain
+# in the source. The rule sees a `synchronize()` of the function itself; the rows below wait inside a callee before the
+# buffer's last naming.
+x_decomp/device.mojo:queued-buffer:lle_local.dc  # DevExec._eigh_batch_on waits (its status word's synchronize) before it returns, and `_ = dc^` follows it
+tokenizer/gpu/bpe_train_gpu.mojo:queued-buffer:_distinct.hkeys  # _read_state(ctx, st) waits for every launch that reads it, and `_ = hkeys^` follows it
+tokenizer/gpu/bpe_train_gpu.mojo:queued-buffer:_distinct.hcnt  # as hkeys: named after _read_state's wait
+tokenizer/gpu/bpe_train_gpu.mojo:queued-buffer:_distinct.flags  # as hkeys: named after _read_state's wait
+tokenizer/gpu/bpe_train_gpu.mojo:queued-buffer:_distinct.gpos  # as hkeys: named after _read_state's wait
+tokenizer/gpu/bpe_train_gpu.mojo:queued-buffer:_distinct.late  # the insert loop reads its words back through _read_state (a wait) each turn; `_ = late^` follows the loop
 # --- lane w697 (2026-12-23): the check programs (`checks/`), every finding read at its line; the real ones fixed in the
 # programs, the rows below are the false ones.
 checks/native_tests/archive_parser.mojo:addr-in-call:_unicode.bytes  # bytes is a Span of text, which is named (`_ = text^`) after the call
