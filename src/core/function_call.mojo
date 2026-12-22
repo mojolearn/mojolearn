@@ -1868,8 +1868,9 @@ struct _Held(Movable):
     var buffers: List[List[UInt8]]
     # lane w3-core (2026-12-12): an IN-PLACE array given in a dtype its spec casts from (R's doubles into
     # clip_grad_norm_'s float32 grads) is cast once into a held buffer and written back into the caller's own buffer
-    # after the entry call: six words per array (held address, its dtype, caller address, caller dtype, elements, the
-    # spec's unchanged_slot)
+    # after the entry call: eight words per array (held address, its dtype, caller address, caller dtype, elements, the
+    # spec's unchanged_slot, and (lane w682a) the caller's rows and columns when an overwrite array was given
+    # column-major, else 0 0)
     var back: List[Int]
 
     def __init__(out self, n: Int):

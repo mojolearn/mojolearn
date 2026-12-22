@@ -210,6 +210,8 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "cast_from", "min_rows", "inplace",
               # lane w3-audit: the int the entry sets to 1 when it left a cast in-place array unchanged (not written back)
               "unchanged_pack",
+              # lane w682a: an in-place array the entry writes whole and never reads (FunctionArraySpec.overwrite)
+              "overwrite",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -1360,6 +1362,16 @@ def check_array(gen, f, a, w, req):
         # schema declaring one would promise a form every call refuses)
         elif "C128" in (a.get("cast_from") or []):
             gen.problem(w, "an inplace array is never cast from C128 (no complex write-back): drop C128 from cast_from")
+    if "overwrite" in a:
+        # lane w682a: an in-place array the entry writes WHOLE and never reads (nn.init's tensor): the core lends it a
+        # buffer of the entry's dtype and order without converting the caller's values in, and writes it back once
+        # (core/function_call.mojo FunctionArraySpec.overwrite); with "unchanged_pack" it would leave the caller's
+        # values unconverted AND unwritten
+        if a["overwrite"] is not True or a.get("inplace") is not True:
+            gen.problem(w, "overwrite takes true, on an inplace array the entry writes whole and never reads")
+        elif "unchanged_pack" in a or a.get("optional") or a.get("list") or a.get("named"):
+            gen.problem(w, "an overwrite array is one required array the entry always writes whole: no "
+                           "unchanged_pack, optional, list or named")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
         # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only. (w408a) It may also
@@ -2588,6 +2600,8 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.min_rows = %d" % (v, a["min_rows"]))
         if a.get("inplace"):
             out.append("    %s.inplace = True" % v)
+        if a.get("overwrite"):
+            out.append("    %s.overwrite = True" % v)  # lane w682a (FunctionArraySpec.overwrite)
         if "unchanged_pack" in a:
             # lane w3-audit: the int the entry sets when it left the in-place array unchanged (no cast write-back)
             out.append("    %s.unchanged_slot = %d" % (v, next(iter(a["unchanged_pack"].values()))))

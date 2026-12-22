@@ -610,6 +610,17 @@ def test_f0_audit_keys_and_ranks(repo):
     assert fn.shape_dims("[a,b,c,d,e,f,g,h,i]") is None and fn.shape_dims("[a,b,c,d,e,f,g,h]")[0] == 8
 
 
+def test_w682a_overwrite_array(repo):
+    # lane w682a (nn.init's tensor): an inplace array the entry writes whole is emitted with `overwrite`, which the
+    # core reads to lend a buffer without converting the caller's values in (core/function_call.mojo)
+    f = wide(arrays=[wide()["arrays"][0], dict(wide()["arrays"][1], overwrite=True)])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+    assert "    a1.inplace = True" in layout and "    a1.overwrite = True" in layout
+    assert "    a0.overwrite = True" not in layout
+
+
 WIDE_RULE_ZERO = [
     ("when on no param", {"outputs": [dict(wide()["outputs"][0], when={"int": 6, "equals": 0})]},
      "when reads int 6, which no param packs"),
@@ -629,6 +640,12 @@ WIDE_RULE_ZERO = [
     ("cast_from without cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], inplace=None,
                                                                       cast_from=["F32"])]},
      "cast_from goes with cast"),
+    # (lane w682a: "overwrite" only on one required inplace array, which the entry always writes whole)
+    ("overwrite without inplace", {"arrays": [dict(wide()["arrays"][0], overwrite=True), wide()["arrays"][1]]},
+     "overwrite takes true, on an inplace array"),
+    ("overwrite optional", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], overwrite=True,
+                                                                 optional=True)]},
+     "an overwrite array is one required array"),
     ("array bound symbol", {"outputs": [dict(wide()["outputs"][0], bound="b // 2 + 1")]},
      "names its shape's first symbol"),
     ("rank above 8", {"arrays": [dict(wide()["arrays"][0], shape="[b,h,w,b,h,w,b,h,w]"), wide()["arrays"][1]]},
