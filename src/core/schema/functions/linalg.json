@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "matmul",
-      "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.",
+      "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN) of two 2-D arrays; by default the identical build is required. A zero extent answers as numpy's matmul does: an inner extent k of 0 gives the (m, n) product of zeros (the empty sum), m or n of 0 an empty product. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product. Differences from numpy: the product is float32 (float64 input is converted once), its sums in one fixed order so the same bits come out on the CPU and on every GPU; stacks of matrices are not taken (2-D operands only).",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "identical", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 0, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
@@ -29,7 +29,7 @@
     },
     {
       "name": "profile",
-      "doc": "The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.",
+      "doc": "The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, has_bf16 (whether to_bf16, from_bf16 and matmul_bf16 run the fast Apple library's own BF16 kernels).",
       "signature": [],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 2, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
@@ -53,7 +53,8 @@
         {"name": "binary", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The loaded library (its column in C)."},
         {"name": "identity_required", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "An experimental profile only: 1."},
         {"name": "qualification", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "doc": "An experimental profile only: 'UNVERIFIED_EXPERIMENT'."},
-        {"name": "experiment_source", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "doc": "An experimental profile only: its record."}
+        {"name": "experiment_source", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "doc": "An experimental profile only: its record."},
+        {"name": "has_bf16", "kind": "data", "entry": true, "dtype": "I64", "doc": "1 where this library is the fast Apple GPU library, whose own BF16 simdgroup kernels serve to_bf16, from_bf16 and matmul_bf16; 0 everywhere else (lane w641: was linalg_fast.has_bf16)."}
       ]
     },
     {
@@ -69,8 +70,8 @@
     },
     {
       "name": "to_bf16",
-      "doc": "Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.",
-      "signature": ["x", "*", "device"],
+      "doc": "Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every column and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).",
+      "signature": ["x", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 4, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
@@ -78,6 +79,7 @@
         {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: to_bf16(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values of any shape, converted to float32 once."}
       ],
       "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own BF16 kernel)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -87,8 +89,8 @@
     },
     {
       "name": "from_bf16",
-      "doc": "Bfloat16 bits to float32, exactly.",
-      "signature": ["bits", "*", "device"],
+      "doc": "Bfloat16 bits to float32, exactly (a bfloat16 is the top half of a float32). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the widening runs on that library's own BF16 kernel, with the same words.",
+      "signature": ["bits", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 5, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"n": null},
@@ -96,6 +98,7 @@
         {"name": "bits", "role": "bits", "dtypes": ["BF16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: from_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
       ],
       "params": [
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own BF16 kernel)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -143,8 +146,9 @@
     },
     {
       "name": "matmul_bf16",
-      "doc": "Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.",
-      "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "device"],
+      "doc": "Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every column). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).",
+      "note": "lane w641 (2026-12-23; T3, decision D5 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): to_bf16, from_bf16 and matmul_bf16 are the one public name of each bf16 operation; the removed linalg_fast.to_bf16 / from_bf16 / matmul_bf16 (the fast Apple library's kernels, gemm/apple_fast_bf16_public_run.mojo) are what these run there (gemm/linalg_fn_entry.mojo ops 4, 5, 8 under `comptime if AFN_GEMM_BF16_MMA`), and linalg_fast.has_bf16 is linalg.profile's field has_bf16. One bf16 rounding on every column (checks/numerics.mojo f32_to_bf16_bits_rne: subnormals kept).",
+      "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 8, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "dims": {"ra": null, "ca": null, "rb": null, "cb": null, "m": null, "n": null},
@@ -157,6 +161,7 @@
         {"name": "transpose_a", "type": "truthy", "default": false, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored a is the transpose of the left operand."},
         {"name": "transpose_b", "type": "truthy", "default": false, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The stored b is the transpose of the right operand; both flags together are refused."},
         {"name": "out", "dst_of": "product", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value", "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "array|None", "doc": "The destination buffer the product is written into."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own BF16 kernel)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -252,28 +257,29 @@
     },
     {
       "name": "qr",
-      "python_bunch": {"name": "QRResult", "tuple": ["Q", "R"]},
-      "doc": "QR decomposition a = Q R as numpy.linalg.qr: mode 'reduced' (the default) gives Q (M, K) and R (K, N), K = min(M, N); 'complete' Q (M, M) and R (M, N); 'r' R only; 'raw' the Householder factor h (N, M, LAPACK geqrf's array as numpy returns it) and its scales tau. The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own). Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: qr([[1, 2], [3, 4]], mode='complete') is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].",
-      "signature": ["a", "mode", "*", "device"],
+      "doc": "Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].",
+      "signature": ["a", "overwrite_a", "lwork", "mode", "pivoting", "check_finite", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 13, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "entry_result": true,
-      "note": "lane gaps-core (2026-12-09): the answer is numpy's / the deleted door's (e8b04101e1^ bindings/mojolearn/_linalg_impl.py:644-673 `qr`): R alone for 'r', (Q, R) for 'reduced' and 'complete', (h, tau) for 'raw'. Each output exists only in the modes that give it (its `when`), so every language's generic reader answers the present outputs: one output itself, several a tuple in this order. mode's second spelling form writes int 1 = 1 (Q is given) beside its code at int 0; int 1 is no other qr word. It was a result object with the four attributes Q, R, h, tau in every mode.",
+      "note": "lane w641 (2026-12-23; T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D1: linalg follows SciPy): scipy.linalg.qr's signature, modes and answers (SciPy 1.18, scipy/linalg/_decomp_qr.py:32-217): the default 'full' (was numpy's 'reduced'), 'economic' (numpy's 'reduced'), 'qr' (SciPy's old spelling of 'full'), 'r' answered as the tuple (R,) with R (M, N) (was R itself, (N, N) for a tall a), 'raw' as ((qr, tau), R) with qr (M, N) (was numpy's (h (N, M), tau)); Python's plain tuples (numpy's QRResult gone); stacks and the empty answer. Q and R are entry outputs the core may answer NESTED (core/result_array.mojo `ResultNesting`): raw's Q is the tuple of its fields Q.0 (qr) and Q.1 (tau), mode 'r''s R the one-item tuple of R.0. mode's second spelling form writes int 1 = 1 (Q is given) beside its code at int 0; int 2 check_finite. gemm/linalg_fn_entry.mojo `_qr`, `_qr_matrix`, `_qr_empty`, `_over_stack`.",
       "dims": {"r": null, "c": null},
       "arrays": [
         {"name": "a", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "cast_from": ["F64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
       ],
       "params": [
-        {"name": "mode", "type": "union", "default": "reduced", "pack": {"int": 0}, "forms": [{"accept": "spelling", "spellings": {"r": 0, "raw": 3}}, {"accept": "spelling", "spellings": {"reduced": 1, "complete": 2}, "words": {"0": "code", "1": 1}, "enum_text": "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"}], "kind_texts": ["ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "", "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"], "stage": "construct", "value": "str", "doc": "'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau)."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "lwork", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for SciPy's signature, where it is deprecated and no longer read (SciPy 1.18); not read here either."},
+        {"name": "mode", "type": "union", "default": "full", "pack": {"int": 0}, "forms": [{"accept": "spelling", "spellings": {"r": 0}}, {"accept": "spelling", "spellings": {"full": 2, "qr": 2, "economic": 1, "raw": 3}, "words": {"0": "code", "1": 1}, "enum_text": "ValueError: Mode argument should be one of ['full', 'qr', 'r', 'raw', 'economic']"}], "kind_texts": ["ValueError: Mode argument should be one of ['full', 'qr', 'r', 'raw', 'economic']", "ValueError: Mode argument should be one of ['full', 'qr', 'r', 'raw', 'economic']", "ValueError: Mode argument should be one of ['full', 'qr', 'r', 'raw', 'economic']", "", "ValueError: Mode argument should be one of ['full', 'qr', 'r', 'raw', 'economic']"], "stage": "construct", "value": "str", "doc": "'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw' (((qr, tau), R))."},
+        {"name": "pivoting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.linalg.qr: pivoting=True (the column-pivoted QR, LAPACK geqp3) is not built in this library; pass pivoting=False", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False: no column pivoting. The column-pivoted factorization is refused."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 1, "equals": 1}, "doc": "Q: (M, K) for 'reduced', (M, M) for 'complete' (K = min(M, N))."},
-        {"name": "R", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 0, "not": 3}, "doc": "R: (N, N) for 'r' of a tall matrix, (M, N) of a wide one; (K, N) for 'reduced', (M, N) for 'complete'."},
-        {"name": "h", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 0, "equals": 3}, "doc": "'raw': the factored matrix transposed, (N, M)."},
-        {"name": "tau", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 0, "equals": 3}, "doc": "'raw': the reflectors' scales, (K,)."}
+        {"name": "Q", "kind": "data", "entry": true, "entry_nested": true, "dtype": "F32", "when": {"int": 1, "equals": 1}, "doc": "Q: (M, M) for 'full', (M, K) for 'economic' (K = min(M, N)); for 'raw' the tuple (qr, tau): qr (M, N) geqrf's factored matrix, tau (K,). Absent for 'r'."},
+        {"name": "R", "kind": "data", "entry": true, "entry_nested": true, "dtype": "F32", "doc": "R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N)."}
       ],
-      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "economic", "text": "ValueError: mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"}}
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "reduced", "text": "ValueError: Mode argument should be one of ['full', 'qr', 'r', 'raw', 'economic']"}}
     },
     {
       "name": "eigh",
@@ -341,8 +347,9 @@
     },
     {
       "name": "svdvals",
-      "doc": "Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example: svdvals([[3, 0], [0, 4]]) is [4, 3].",
-      "signature": ["a", "*", "device"],
+      "doc": "Compute the singular values of a matrix (scipy.linalg.svdvals), in descending order (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. a may be a stack (..., M, N): the values are (..., min(M, N)); an empty a gives an empty (..., 0) array, as SciPy's. Differences from SciPy: the values are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a of fewer than two dimensions or (with check_finite) for an infinity or NaN. Example: svdvals([[3, 0], [0, 4]]) is [4, 3].",
+      "note": "lane w641 (2026-12-23; T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): scipy.linalg.svdvals's signature (overwrite_a, check_finite: int 0), its stacks and its empty answer (gemm/linalg_fn_entry.mojo `_svdvals`, `_over_stack`).",
+      "signature": ["a", "overwrite_a", "check_finite", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 15, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "entry_result": true,
@@ -351,22 +358,23 @@
         {"name": "a", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "cast_from": ["F64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
       ],
       "params": [
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "The min(M, N) singular values, descending."}
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "The min(M, N) singular values, descending ((..., min(M, N)) for a stack)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "svd",
-      "python_bunch": {"name": "SVDResult", "tuple": ["U", "S", "Vh"]},
-      "doc": "Singular value decomposition a = U diag(S) Vh as numpy.linalg.svd: S descending (ties keep the factorization's order); full_matrices=True gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives S only (linalg.svdvals' values); hermitian=True factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], S = [4, 3], Vh = [[0, 1], [-1, 0]].",
-      "signature": ["a", "full_matrices", "compute_uv", "hermitian", "*", "device"],
+      "doc": "Singular value decomposition a = U diag(s) Vh (scipy.linalg.svd), returned as the tuple (U, s, Vh): s descending (ties keep the factorization's order); full_matrices=True (the default) gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives s alone (linalg.svdvals' values). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (s (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and (..., 0, N)). hermitian=True (this library's keyword, numpy's) factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from SciPy: the results are float32 (float64 input is converted once), computed by a one-sided Jacobi SVD in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an a of fewer than two dimensions, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN; TypeError for a lapack_driver that is not a string. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], s = [4, 3], Vh = [[0, 1], [-1, 0]].",
+      "signature": ["a", "full_matrices", "compute_uv", "overwrite_a", "check_finite", "lapack_driver", "*", "hermitian", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 16, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "entry_result": true,
-      "result_object": true,
+      "note": "lane w641 (2026-12-23; T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D1): scipy.linalg.svd's signature (SciPy 1.18, scipy/linalg/_decomp_svd.py:37-212: overwrite_a fourth, check_finite int 3, lapack_driver int 4; numpy's hermitian keyword-only after them, was the fourth positional), its plain tuple (numpy's SVDResult gone), its stacks and its empty answer (gemm/linalg_fn_entry.mojo `_svd`, `_svd_matrix`, `_over_stack`).",
       "dims": {"r": null, "c": null},
       "arrays": [
         {"name": "a", "role": "x", "dtypes": ["F32", "I32", "I64", "BF16", "I8"], "cast": "F32", "cast_from": ["F64"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; FP16, BF16 and TF32 are excluded). A float64 array is cast to float32 once; convert any other dtype yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
@@ -374,7 +382,10 @@
       "params": [
         {"name": "full_matrices", "type": "truthy", "default": true, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "U (M, M) and Vh (N, N) instead of the reduced shapes."},
         {"name": "compute_uv", "type": "truthy", "default": true, "pack": {"int": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return U and Vh as well as S."},
-        {"name": "hermitian", "type": "truthy", "default": false, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Treat a as symmetric (square only)."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan."},
+        {"name": "lapack_driver", "type": "union", "default": "gesdd", "pack": {"int": 4}, "forms": [{"accept": "spelling", "spellings": {"gesdd": 0, "gesvd": 1}, "enum_text": "ValueError: lapack_driver must be \"gesdd\" or \"gesvd\", not \"{str}\""}], "kind_texts": ["TypeError: lapack_driver must be a string", "TypeError: lapack_driver must be a string", "TypeError: lapack_driver must be a string", "", "TypeError: lapack_driver must be a string"], "stage": "construct", "value": "str", "doc": "'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here)."},
+        {"name": "hermitian", "type": "truthy", "default": false, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Treat a as symmetric (square only): this library's keyword (numpy's), keyword-only."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -386,14 +397,15 @@
     },
     {
       "name": "expm",
-      "doc": "Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.",
+      "doc": "Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].",
+      "note": "lane w641 (2026-12-23; T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, defect 10 of part (b)): any order (was refused above 17 x 17: the expm unit's pivots took a stride of PK_MMAX, pkpd/units.mojo `pk_expm_unit`, now n words per matrix; the workspace was already the launch's), any stack rank (was 2 or 3), SciPy's admission and empty answer (scipy/linalg/_matfuncs.py `expm`). The one body is pkpd/expm_bodies.mojo `pk_expm`, which the pharmacometrics engine's propagators call too.",
       "signature": ["A", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 17, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "entry_result": true,
       "dims": {"n": null},
       "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), converted to float32 once."}
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or a stack (..., n, n), converted to float32 once."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -403,35 +415,6 @@
         {"name": "expm", "kind": "data", "entry": true, "dtype": "F32", "doc": "exp(A) for every matrix, A's shape."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
-    },
-    {
-      "name": "expm_multiply",
-      "doc": "The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.",
-      "signature": ["A", "B", "start", "stop", "num", "endpoint", "traceA", "*", "t", "u", "numeric_mode", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 18, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
-      "entry_result": true,
-      "aux_counts": [{"address": 14, "count": {"int": 15}}],
-      "dims": {"n": null, "nb": null, "nu": null},
-      "arrays": [
-        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n, n) or (b, n, n), n up to 16."},
-        {"name": "B", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): B of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "(n,) or (b, n): the initial state of each matrix."},
-        {"name": "u", "role": "x", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nu]", "any_rank": true, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "pack": {"address": 5}, "dtype_text": "TypeError: mojolearn core C API: expm_multiply(): u of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "A constant input rate of B's shape; None is zero."}
-      ],
-      "params": [
-        {"name": "start", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"75": 0}}, {"accept": "number", "words": {"71": "value", "75": 1}}, {"accept": "bool", "words": {"71": "value", "75": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): start takes a number or None, got {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The first time of an evenly spaced grid."},
-        {"name": "stop", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"76": 0}}, {"accept": "number", "words": {"72": "value", "76": 1}}, {"accept": "bool", "words": {"72": "value", "76": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): stop takes a number or None, got {repr}", ""], "stage": "fit_data", "value": "float|None", "doc": "The last time of the grid."},
-        {"name": "num", "type": "union", "default": null, "pack": {"int": 0}, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The number of grid times."},
-        {"name": "endpoint", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"77": 0}}, {"accept": "bool", "words": {"77": 1, "78": "value"}}, {"accept": "number", "words": {"77": 1, "78": "value"}}], "kind_texts": ["", "", "", "TypeError: mojolearn core C API: expm_multiply(): endpoint takes a bool or None, got {repr}", ""], "stage": "fit_data", "value": "bool|None", "doc": "Whether stop is a grid time (None: True)."},
-        {"name": "traceA", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "float|None", "doc": "Accepted for SciPy's signature; the result does not depend on it."},
-        {"name": "t", "type": "union", "default": null, "pack": {"address": 14}, "forms": [{"accept": "none", "words": {"74": 0}}, {"accept": "number", "words": {"73": "value", "74": 1}}, {"accept": "array", "words": {"74": 2}}], "kind_texts": ["", "", "ValueError: expm_multiply: t must be a number or a 1-D array of times", "ValueError: expm_multiply: t must be a number or a 1-D array of times", ""], "stage": "fit_data", "value": "float|array|None", "doc": "The time, or a 1-D array of times, when no grid is given (None: 1)."},
-        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [
-        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "(n,) for one matrix and one time, (m, n) for several times, with a leading b for a stack."}
-      ],
-      "conformance": {"refusal": {"param": "num", "kind": "str", "value": "x", "text": "TypeError: mojolearn core C API: expm_multiply(): num takes an int or None, got 'x'"}}
     },
     {
       "name": "eigh_tridiagonal",
