@@ -711,17 +711,9 @@ def add0(handle: Int, method: String) raises:
     add_ok(handle, method, Kw())
 
 
-def compile_refusal(handle: Int, kw: Kw) raises -> String:
-    return call0_refusal(handle, String("configure"), kw)  # lane w640 (S6): compile renamed configure
-
-
-def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:
-    var kw = Kw()
-    kw.put_text("loss", loss)
-    kw.put_text("optimizer", optimizer)
-    kw.put_float("lr", lr)
-    var said = compile_refusal(handle, kw)
-    require(said.byte_length() == 0, "compile(" + loss + ", " + optimizer + ") refused: " + said)
+# (audit w685a: compile_refusal / compile_ok deleted here: no module importing this copy calls them (w28_compose,
+# parity_c_common2), and compile_ok still sent configure the string form lane w650 removed; the live object form is
+# tests/native/parity_c_common.mojo `compile_ok`)
 
 
 struct Layers(Movable):
