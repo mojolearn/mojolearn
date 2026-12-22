@@ -131,3 +131,23 @@ an object of its own first: `subset = adata[mask].copy()`.
 
 An object opened in backed mode (`anndata.read_h5ad(path, backed="r")`) is refused; load it with
 `adata.to_memory()` first.
+
+## Reading .h5ad files and the native container
+
+`mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file with Mojolearn's own reader (no h5py) and
+returns an `anndata.AnnData`. The same file can be read in every language Mojolearn offers, without Python:
+`mojolearn.adapters.h5ad.read_h5ad(path)` returns a `SingleCellData`, an AnnData-shaped container held by Mojolearn
+itself, whose elements you read with `get(slot, key)` and list with `keys(slot)`:
+
+```python
+from mojolearn.adapters import h5ad, anndata as mla
+
+data = h5ad.read_h5ad("pbmc3k.h5ad")
+pca = data.get("obsm", "X_pca")["data"]     # a NumPy array
+x = data.get("X")                           # kind, data, indices, indptr, shape
+adata = mla.as_anndata(data)                # an anndata.AnnData
+back = mla.as_single_cell_data(adata)       # X and the other arrays lent, not copied
+```
+
+A container built from your own arrays (`SingleCellData()`, then `set(slot, key, data, ...)`) borrows them: it keeps
+no copy, so keep the arrays unchanged while it holds them (Python keeps them alive for you), or pass `copy=True`.
