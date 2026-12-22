@@ -34,6 +34,7 @@ No allocation, no launch: plain functions over a pointer, inlined into the devic
 alike."""
 from x_decomp.ops import FP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmax, fsign, ld, st
 from x_linear.team import Team
+from solver.impl.cd_selection import cd_random_coordinate  # lane w689: selection='random', a pure integer draw
 
 
 @always_inline
@@ -188,11 +189,17 @@ def gram_gap[T: Int](fw: FP, q: Int, qw: Int, w: Int, d: Int, tn: Int, ynorm2: F
     return fs(primal, dual)
 
 
-def gram_cd_serial[T: Int](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d: Int, tn: Int, ynorm2: Float32,
-                           l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool, gap_at: Int) -> Int:
+def gram_cd_serial[T: Int, RANDOM: Bool = False](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d: Int, tn: Int,
+                           ynorm2: Float32, l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool,
+                           gap_at: Int, seed: Int = 0, call: Int = 0) -> Int:
     """The sweep from the warm W at fw[w], Qw recomputed from it at entry: returns the sweeps run (scikit-learn's
     n_iter + 1 at the stop; 0 when the starting gap already passes). T = 0 also leaves the last gap computed at
-    fw[gap_at] and keeps the moved row's previous words at fw[old]."""
+    fw[gap_at] and keeps the moved row's previous words at fw[old].
+
+    RANDOM (lane w689, scikit-learn's selection='random'; the caller chooses the instantiation once per fit): visit
+    `jj` of sweep `it` updates coordinate `cd_random_coordinate(seed, call, it, jj, d)` (solver/impl/cd_selection.mojo,
+    with replacement; `call` the descent's index in the fit, the alpha's along a path) instead of `jj`. Every other
+    statement is the cyclic one's; a coordinate drawn twice in one sweep is updated twice, as scikit-learn's is."""
     var tw = _tw[T](tn)
     for k in range(d):
         for tt in range(tw):
@@ -206,7 +213,10 @@ def gram_cd_serial[T: Int](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d
     for it in range(max_iter):
         var w_max = Float32(0)
         var dw_max = Float32(0)
-        for j in range(d):
+        for jj in range(d):
+            var j = jj
+            comptime if RANDOM:
+                j = cd_random_coordinate(seed, call, it, jj, d)
             var qjj = ld(fw, gg + j * d + j)
             if qjj == 0:
                 continue
@@ -241,16 +251,20 @@ def gram_cd_serial[T: Int](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d
     return max_iter
 
 
-def gram_cd_team[T: Int](t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d: Int, tn: Int,
-                         ynorm2: Float32, l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool,
-                         gap_at: Int) -> Int:
-    """`gram_cd_serial` on the team; a team of one runs the serial form. Coordinate j's row is computed by thread
+def gram_cd_team[T: Int, RANDOM: Bool = False](t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d: Int,
+                         tn: Int, ynorm2: Float32, l1: Float32, l2: Float32, max_iter: Int, tol: Float32,
+                         positive: Bool, gap_at: Int, seed: Int = 0, call: Int = 0) -> Int:
+    """RANDOM / `seed` / `call` (lane w689): `gram_cd_serial`'s; every thread draws the same coordinate for a visit, so
+    the owner rule below (thread j % nt computes row j and owns Qw's row j) holds for a drawn j as for a cyclic one.
+
+    `gram_cd_serial` on the team; a team of one runs the serial form. Coordinate j's row is computed by thread
     j % nt; T = 1 publishes (new w_j, old w_j) through the team's broadcast slot (double buffered by the coordinate
     count), T = 0 keeps the previous row at fw[old + (count & 1) T]; every thread then updates the Qw rows it owns
     (k = tid, tid + nt, ...). The candidate test and the gap read the same words in every thread, so the sweep count
     is uniform and every barrier is reached by the whole team. The gap runs on the lead after a barrier."""
     if t.nt <= 1:
-        return gram_cd_serial[T](fw, gg, q, qw, w, old, d, tn, ynorm2, l1, l2, max_iter, tol, positive, gap_at)
+        return gram_cd_serial[T, RANDOM](fw, gg, q, qw, w, old, d, tn, ynorm2, l1, l2, max_iter, tol, positive, gap_at,
+                                         seed, call)
     var tw = _tw[T](tn)
     var slot = t.slot_at.unsafe_origin_cast[MutAnyOrigin]()
     for k in range(t.tid, d, t.nt):
@@ -269,7 +283,10 @@ def gram_cd_team[T: Int](t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, old:
     for it in range(max_iter):
         var w_max = Float32(0)
         var dw_max = Float32(0)
-        for j in range(d):
+        for jj in range(d):
+            var j = jj
+            comptime if RANDOM:
+                j = cd_random_coordinate(seed, call, it, jj, d)
             var qjj = ld(fw, gg + j * d + j)
             if qjj == 0:
                 continue

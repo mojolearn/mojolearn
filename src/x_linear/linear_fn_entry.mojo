@@ -315,7 +315,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     coordinate-descent body LassoCV / ElasticNetCV run (ALGO_ENETCV with ECV_IP_PATH, no folds), uncentred. ints 8
     alphas' form (0 'warn', the default 100-point grid; 1 a count, at 9; 2 the array at address 3, its count in ints 2;
     3 None, deprecated: the 100-point grid with scikit-learn's FutureWarning), 9 the count, 10 n_alphas given (its
-    value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter; floats 0 l1_ratio (enet_path),
+    value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter, 15 selection (lane w689: 0
+    'cyclic', 1 'random'), 16 random_state (the draws' seed); floats 0 l1_ratio (enet_path),
     1 eps, 2 tol. coef_init at address 4. Returns alphas (descending),
     coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
     The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
@@ -361,8 +362,11 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
                     + " instead.")
     var l1_ratio = 1.0 if lasso else f[0]
     var has_init = a[4] != 0
+    # lane w689: ip[10] selection (ints 15: 0 'cyclic', 1 'random') and ip[11] random_state (ints 16), the
+    # cross-validated fit's ECV_IP_RANDOM / ECV_IP_SEED; each alpha k of the path draws its own order (call k)
     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
-                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0]
+                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0,
+                         1 if fn_word_int(q, _I + 7) != 0 else 0, fn_word_int(q, _I + 8)]
     var fp: List[Float64] = [f[1], f[2], l1_ratio]
     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
         fp.append(explicit[k])
