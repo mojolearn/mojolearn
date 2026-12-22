@@ -1758,7 +1758,16 @@ def named_reason(m):
     # audit-w2-gen: a ROWS method of call form "result" (several outputs, X-less or keyword-sized rows: kneighbors,
     # sample, a forecaster's predict(h)) is served by Member.call_result (every output in the RESULT, sized by the core)
     rows_result = form == "rows" and m["call_form"] == "result"
-    if form not in ("result", "scalar") and not rows_result:
+    # lane w646b (method parity; was LEFT "outputs of form rows / self through call_named: no Mojo form here yet", 47,
+    # and with it most of "a method without X", 85): capi/mojolearn_core.h "mojolearn_member_call_named with n_dst 0
+    # and result != NULL keeps EVERY output of the method in the RESULT (several outputs, outputs a keyword sizes,
+    # methods without X)", so a rows method of any call form is Member.call_result's (its outputs by name), and a
+    # method answering the model (Python's `return self`: a builder, a reset) is that one call with the RESULT dropped
+    # (`_named_method_lines`), as C++'s call_result and Lean's RESULT call make it. Which methods take this form is
+    # mojo_offered's (`named`): only those its method forms LEFT (no X, keywords on a non-fit call, a scalar query);
+    # an array block's method stays the admit form and a label-sets method its own form (never captured here)
+    widened = form in ("rows", "self") and not m.get("label_sets") and not m.get("arrays")
+    if form not in ("result", "scalar") and not rows_result and not widened:
         return "outputs of form %s through call_named: no Mojo form here yet" % form
     names = [i["name"] for i in m["inputs"]]
     # (lane w646, method parity: y and sample_weight are sent as the views `score` sends, named_y_weights; was LEFT
@@ -1772,9 +1781,19 @@ def named_reason(m):
     # (lane w620c: a rank-3 X is served, rows x steps x features: named_method_text's steps_variant)
     if x is not None and x["shape"] and x["shape"].count(",") not in MOJO_RULES["x_commas"]:
         return "takes X of shape %s" % x["shape"]
-    if x is not None and x.get("dtype") not in (None, "F32"):
-        return "takes X of dtype %s: Mojo's X is List[Float32]" % x["dtype"]
+    if x_typed(m) and x_rank3(m):
+        return "takes X of dtype %s and shape %s: Mojo's typed X view is rows x cols" % (x["dtype"], x["shape"])
     return None   # (keywords of no plain Mojo type are left to the core's default: a header line, mojo_offered)
+
+
+def x_typed(m):
+    """Lane w646b (method parity; was LEFT "takes X of dtype given / C64: Mojo's X is List[Float32]", 23 methods): a
+    method whose X is of the caller's dtype (datetimes, complex, the model's own) takes X as a `MemberMatrix`, the
+    typed view the caller makes of its own array (`host_matrix(Int(list.unsafe_ptr()), rows, cols, MEMBER_<DTYPE>)`),
+    as the admit forms take their arrays and Rust / Go pass a typed view: the core admits the dtype (converted once, in
+    core) or refuses it in its words. No copy here; the caller's list stays alive through the call."""
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    return x is not None and x.get("dtype") not in (None, "F32")
 
 
 def op_word(m):
@@ -1798,7 +1817,8 @@ def _named_method_lines(m):
     (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
     name = method_ident(m)
     takes_x = any(i["name"] == "X" for i in m["inputs"])
-    args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
+    typed = x_typed(m)   # (lane w646b: X of the caller's dtype, a MemberMatrix view: x_typed)
+    args = (["x: MemberMatrix"] if typed else ["x: List[Float32]", "rows: Int", "cols: Int"]) if takes_x else []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     taken = named_method_names(m)
     regressors = exog_result(m)
@@ -1852,7 +1872,7 @@ def _named_method_lines(m):
                      '            regressors = f32_matrix(data, len(data) // exog_cols, exog_cols, "exog")']
         if kw:
             args += ["*"] + kw
-    x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
+    x_view = ("x" if typed else 'f32_matrix(x, rows, cols, "X")') if takes_x else "MemberMatrix()"
     if regressors:
         x_view = "regressors"
     query = m["query"] if m.get("query") is not None else -1
@@ -1896,6 +1916,16 @@ def _named_method_lines(m):
     if m["output_form"] == "result":
         return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
             "        return %s" % call]
+    if m["output_form"] == "self":
+        # lane w646b (method parity; named_reason `widened`): a method answering the model (Python's `return self`) is
+        # ONE call (Member.call_result: mojolearn_member_call_named with n_dst 0, as C++'s self_call makes it), its
+        # RESULT freed at once; the Mojo method changes this model in place, as `fit` does (nothing returned)
+        call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
+            op_word(m), query, x_view, y_view, w_view)
+        doc = '        """`%s` (the Python method %s, which returns the model): runs it on this model."""' % (
+            name, m["name"])
+        return ["    def %s(mut self%s) raises:" % (name, "".join(", " + a for a in args)), doc] + body + (
+            ["        _ = %s" % call] + (["        _ = exog"] if regressors else []))
     ret = "Int" if m.get("protocol") == "len" else "Float64"
     return ["    def %s(mut self%s) raises -> %s:" % (name, "".join(", " + a for a in args), ret), doc] + body + [
         "        return %s(%s.value)" % (ret, call)]
@@ -2242,9 +2272,19 @@ def mojo_offered(plans):
                 left += method_left(e, m, fit_params)
                 keep.append(m)
                 continue
+            # (lane w646b, method parity: a scalar QUERY method with X, LEFT by mojo_reason "a scalar query: no Member
+            # call for it", is the named scalar form too: Member.call_named with its query word answers its number;
+            # every other method with X keeps its method form, mojo_reason decides it as before)
+            scalar_query = m["output_form"] == "scalar" and m.get("query") is not None and m["op"] != "SCORE"
+            # (lane w646b: X of the caller's dtype, x_typed, and a rows output of a dtype ELEMENTS has no list for
+            # (C64: was LEFT "an output of dtype C64 has no Mojo form here") are the named forms: the view in, the
+            # RESULT's fields out (NamedOutputs.bytes_of / dtype_of read any dtype as stored))
+            rows_untyped = m["output_form"] == "rows" and m["output_dtype"] not in ELEMENTS \
+                and not m["output_dtype_from_block"]
             named = named_reason(m) is None and (m["call_form"] in ("names", "result") and
                                                  m["output_form"] in ("result", "scalar", "rows") or
-                                                 not any(i["name"] == "X" for i in m["inputs"]))
+                                                 not any(i["name"] == "X" for i in m["inputs"]) or scalar_query
+                                                 or x_typed(m) or rows_untyped)
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)
                 e.setdefault("named_methods", []).append(m)
