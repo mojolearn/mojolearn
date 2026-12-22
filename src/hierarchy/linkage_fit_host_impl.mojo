@@ -7,13 +7,13 @@ when the linkage left the solver bindings for bindings of its own release
 family (cluster). The body is that file's, character for character."""
 from core.hostptr import read_f32
 from hierarchy.checks.linkage_oracle import host_extract_flattened_clusters
-from hierarchy.host.linkage_host import host_dendrogram_fast, host_prim_mst
+from hierarchy.host.linkage_host import host_prim_mst
 from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L2_EXPANDED,
     DISTANCE_L2_SQRT_EXPANDED,
     PAIRWISE_MAX_ROWS,
 )
-from x_cluster.single_order import single_linkage_prim_order
+from x_cluster.single_order import single_linkage_children
 
 
 def linkage_fit_host_into(
@@ -66,26 +66,22 @@ def linkage_fit_host_into(
         )
     var x = read_f32(x_address, n_rows * n_cols)
     # THE FIT: the oracle's four stages, in the oracle's order.
-    # lane cluster-cpu (2026-09-28): the oracle's matrix + Kruskal +
-    # dendrogram, as Prim's walk under the same total order
-    # (hierarchy/host/linkage_host.mojo; same edges, same order, same
-    # children, checked by hierarchy/checks/linkage_host_check.mojo).
+    # lane cluster-cpu (2026-09-28): the oracle's matrix + Kruskal,
+    # as Prim's walk under the same total order
+    # (hierarchy/host/linkage_host.mojo; same edges, same order,
+    # checked by hierarchy/checks/linkage_host_check.mojo).
     var mst = host_prim_mst(x, n_rows, n_cols, metric == DISTANCE_L2_SQRT_EXPANDED)
     if len(mst.lo) != n_rows - 1:
         raise Error(
             "linkage_fit: the host MST has " + String(len(mst.lo))
             + " edges, not n_rows - 1; nothing written"
         )
-    var children = host_dendrogram_fast(mst.lo, mst.hi, n_rows)
+    # lane w702a: the merge tree scikit-learn builds, from the walk over the spanning tree's edges (x_cluster/
+    # single_order.mojo, the device route's body); the labels are cut from it, as the device route's are
+    var children = single_linkage_children(mst.lo, mst.hi, mst.w, n_rows)
     var labels = host_extract_flattened_clusters(children, n_clusters, n_rows)
     if len(children) != (n_rows - 1) * 2 or len(labels) != n_rows:
         raise Error("linkage_fit: the host dendrogram or labels have an unexpected length; nothing written")
-    # lane w702: each merge's children in scikit-learn's order (x_cluster/single_order.mojo, the device route's body)
-    var edges = List[Int32](capacity=2 * (n_rows - 1))
-    for t in range(n_rows - 1):  # driver-loop: over the merges (each edge's two rows side by side)
-        edges.append(mst.lo[t])
-        edges.append(mst.hi[t])
-    single_linkage_prim_order(children, edges, n_rows)
     for i in range((n_rows - 1) * 2):
         chp[i] = children[i]
     for i in range(n_rows):

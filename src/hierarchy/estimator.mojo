@@ -92,12 +92,16 @@ hierarchy lane.
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceContext
 from core.fold_x_device import fold_x_fill
-from x_cluster.single_order import single_linkage_prim_order
+from x_cluster.single_order import single_linkage_children
 
+from hierarchy.impl.cluster.detail.agglomerative import extract_flattened_clusters
 from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L2_SQRT_EXPANDED,
+    LINKAGE_KNN_GRAPH,
+    LINKAGE_PAIRWISE,
 )
-from hierarchy.impl.linkage import LINKAGE_DEFAULT_C, single_linkage
+from hierarchy.impl.cluster.detail.single_linkage import build_dist_mst, single_linkage_clusters_admit
+from hierarchy.impl.linkage import LINKAGE_DEFAULT_C
 
 
 def linkage_fit_host(
@@ -122,9 +126,8 @@ def linkage_fit_host(
 
     `x_ptr` is `n_rows x n_cols` float32, row-major.
     `children_ptr` receives `(n_rows - 1) * 2` Int32 -- the dendrogram, one
-    merge per row, its two children in scikit-learn's order: the cluster
-    Prim's walk from row 0 visits first, then the other (lane w702;
-    x_cluster/single_order.mojo, the host column's body too).
+    merge per row as scikit-learn builds them from Prim's walk from row 0
+    (x_cluster/single_order.mojo, the host column's body too).
     `labels_ptr` receives `n_rows` Int32 in `0..n_clusters-1`, numbered by
     cuVS's `extract_flattened_clusters` (descending root index), which is NOT
     scikit-learn's numbering.
@@ -132,12 +135,8 @@ def linkage_fit_host(
     `linkage.mst.rounds`, an integer stage), `[1]`
     `n_connected_components`.
 
-    `n_connected_components` COMES FROM THE IMPLEMENTATION, NOT FROM HERE. `single_
-    linkage.mojo:156` returns the literal 1, mirroring
-    `single_linkage.cuh:301`, which is sound on the PAIRWISE arm because
-    the graph is complete and Boruvka finishes in one component. It is read
-    back rather than restated in Python so that if the implementation ever computes it
-    the surface follows without an edit.
+    `n_connected_components` is 1, as `single_linkage.cuh:301` returns: the PAIRWISE graph is complete
+    (`build_sorted_mst` refuses a tree that does not join every row).
     """
     if n_rows < 2:
         raise Error(
@@ -148,10 +147,13 @@ def linkage_fit_host(
             "linkage_fit_host needs n_cols >= 1, got " + String(n_cols)
         )
 
-    var n_children = (n_rows - 1) * 2
+    single_linkage_clusters_admit(n_clusters, n_rows)
+    var merges = n_rows - 1
     var x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_cols)
-    # the merges, then each merge's spanning tree edge (lane w702: `edges_too`)
-    var children = ctx.enqueue_create_buffer[DType.int32](2 * n_children)
+    var mst_rows = ctx.enqueue_create_buffer[DType.int32](merges)
+    var mst_cols = ctx.enqueue_create_buffer[DType.int32](merges)
+    var mst_weights = ctx.enqueue_create_buffer[DType.float32](merges)
+    var children = ctx.enqueue_create_buffer[DType.int32](2 * merges)
     var labels = ctx.enqueue_create_buffer[DType.int32](n_rows)
     ctx.synchronize()
 
@@ -161,36 +163,39 @@ def linkage_fit_host(
         ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
     ctx.synchronize()
 
-    var out = single_linkage(
-        ctx, x, n_rows, n_cols, n_clusters, metric, children, labels,
-        use_knn, c, edges_too=True,
+    # the minimum spanning tree on the device; the merge tree from it is the walk of x_cluster/single_order.mojo, serial
+    # by nature, over the n - 1 edges (lane w702a: was the device's dendrogram, then that walk's order over it); the
+    # labels are cut from that tree on the device
+    var rounds = build_dist_mst(
+        ctx, x, n_rows, n_cols, c if use_knn else 0, metric, LINKAGE_KNN_GRAPH if use_knn else LINKAGE_PAIRWISE,
+        mst_rows, mst_cols, mst_weights,
     )
-
-    var hc = ctx.enqueue_create_host_buffer[DType.int32](2 * n_children)
-    var hl = ctx.enqueue_create_host_buffer[DType.int32](n_rows)
+    var edge_rows = List[Int32](length=merges, fill=0)
+    var edge_cols = List[Int32](length=merges, fill=0)
+    var edge_weights = List[Float32](length=merges, fill=0.0)
+    ctx.enqueue_copy(dst_ptr=edge_rows.unsafe_ptr(), src_buf=mst_rows)
+    ctx.enqueue_copy(dst_ptr=edge_cols.unsafe_ptr(), src_buf=mst_cols)
+    ctx.enqueue_copy(dst_ptr=edge_weights.unsafe_ptr(), src_buf=mst_weights)
     ctx.synchronize()
-    ctx.enqueue_copy(dst_ptr=hc.unsafe_ptr(), src_buf=children)
+    var pairs = single_linkage_children(edge_rows, edge_cols, edge_weights, n_rows)
+    ctx.enqueue_copy(dst_buf=children, src_ptr=pairs.unsafe_ptr())
+    extract_flattened_clusters(ctx, labels, children, n_clusters, n_rows)
+    var hl = ctx.enqueue_create_host_buffer[DType.int32](n_rows)
     ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=labels)
     ctx.synchronize()
 
-    var merges = n_rows - 1
-    var pairs = List[Int32](length=n_children, fill=0)
-    var edges = List[Int32](length=n_children, fill=0)
-    unsafe_memcpy(dest=pairs.unsafe_ptr(), src=hc.unsafe_ptr(), count=n_children)
-    for t in range(merges):  # driver-loop: over the merges (each edge's two rows side by side)
-        edges[2 * t] = hc.unsafe_ptr().unsafe_load(n_children + t)
-        edges[2 * t + 1] = hc.unsafe_ptr().unsafe_load(n_children + merges + t)
-    single_linkage_prim_order(pairs, edges, n_rows)
-    unsafe_memcpy(dest=children_ptr, src=pairs.unsafe_ptr(), count=n_children)
-    for i in range(n_rows):
-        labels_ptr.unsafe_store(i, hl.unsafe_ptr().unsafe_load(i))
-    info_ptr.unsafe_store(0, Int32(out.n_boruvka_rounds))
-    info_ptr.unsafe_store(1, Int32(out.n_connected_components))
+    unsafe_memcpy(dest=children_ptr, src=pairs.unsafe_ptr(), count=2 * merges)
+    unsafe_memcpy(dest=labels_ptr, src=hl.unsafe_ptr(), count=n_rows)
+    info_ptr.unsafe_store(0, Int32(rounds))
+    info_ptr.unsafe_store(1, Int32(1))  # `SingleLinkageOutput.n_connected_components`: a complete graph has one
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
-    _ = hc^
+    _ = len(pairs)
     _ = hl^
     _ = x^
+    _ = mst_rows^
+    _ = mst_cols^
+    _ = mst_weights^
     _ = children^
     _ = labels^
-    return out.n_boruvka_rounds
+    return rounds

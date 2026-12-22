@@ -159,3 +159,15 @@ def single_linkage_from_walk(
         node[a] = Int32(n + t)
         last[a] = Int32(z)
         begin[z] = Int32(a)
+
+
+def single_linkage_children(rows: List[Int32], cols: List[Int32], weight: List[Float32], n: Int) raises -> List[Int32]:
+    """The spanning tree routes' `children_` ((n - 1) x 2) from the tree's edges, on every column: the walk over them,
+    then the merge tree of the walk."""
+    var order = List[Int32]()
+    var step = List[Float32]()
+    single_linkage_tree_walk(rows, cols, weight, n, order, step)
+    var children = List[Int32]()
+    var dist = List[Float32]()
+    single_linkage_from_walk(order, step, n, children, dist)
+    return children^
