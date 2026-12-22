@@ -2484,6 +2484,15 @@ def function_call_expects(f, presence, arrays):
                 o = dict(o, shape="[" + ",".join(str(x) for x in tail[2:]) + "]", rank=len(tail) - 2)
             else:
                 o = dict(o, shape=None, rank="any")
+        elif isinstance(o, dict) and o.get("lead_of"):
+            # (lane w695) a "lead_of" output (linalg.matmul's product, lane w649): NumPy's broadcast of its inputs'
+            # leading axes goes in front of the declared "[m,n]", and a 1-D input's added axis is removed again, so
+            # the declared rank 2 holds only when every lead input the call shows is of rank 2; otherwise its shape is
+            # unstated here (the test's own expectation states it). The first verify run (local-units-r9) read 5
+            # WRONG "has rank 3 (1, 0), its case states 2" from the "[m,n]" (identity.fn-linalg-matmul-stack, ...)
+            leads = [given.get(k) for k in o["lead_of"]]
+            if any(s is None or len(s) != 2 for s in leads):
+                o = dict(o, shape=None, rank="any")
         outputs.append(o)
     return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f),
                             constant_feature(f.get("arrays"), arrays))
