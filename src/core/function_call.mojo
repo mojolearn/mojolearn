@@ -403,6 +403,9 @@ struct FunctionArraySpec(Copyable, Movable):
     # is above 2 binds its two symbols from its LAST two axes (numpy's matmul stacks: (..., m, k)); its leading axes
     # are the output's broadcast (`function_output_lead`)
     var lead_axes: Bool
+    # audit w649a: the SECOND input of a "lead_of" output (numpy's matmul's right operand): a 1-D such input is promoted
+    # to a column (k, 1), the first one to a row (1, k), and the product loses that axis (`function_output_lead_shape`)
+    var lead_right: Bool
     # lane P3-F9 SN7, schema "rank_pack": {"int": k}: the array's RANK packed into int k (Python hashes (n,) and
     # (n, 1) differently: runtime digest); -1 none
     var rank_slot: Int
@@ -467,6 +470,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.axes = List[Int]()
         self.column_major = False  # audit P3-F9: schema "order": "F"
         self.lead_axes = False  # lane w649
+        self.lead_right = False  # audit w649a
         self.rank_slot = -1
         self.mismatch_text = String("")
         self.mismatch_dims = List[Int]()
@@ -1597,6 +1601,18 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
                 # an any_rank array not of its declared rank
                 _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.extent(rank - 2))
                 _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(rank - 1))
+            elif spec.lead_axes and rank == 1:
+                # audit w649a (numpy's matmul of a 1-D operand, numpy 2.5.3's matmul docstring in _multiarray_umath:
+                # "If the first argument is 1-D, it is promoted to a matrix by prepending a 1 to its dimensions ... If
+                # the second argument is 1-D, it is promoted to a matrix by appending a 1"): the first input binds (1, k), the
+                # second (k, 1); shape words only, the elements are read where they lie. The product drops the added
+                # axis (`function_output_lead_shape`). Only for an any_rank array not of its declared rank
+                if spec.lead_right:
+                    _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.extent(0))
+                    _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, 1)
+                else:
+                    _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, 1)
+                    _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(0))
             continue  # binds no symbol (the entry reads the rank and extents it was lent)
         if spec.rank == FUNCTION_RANK_2_OR_3:
             # audit-p3-f6a N5: (a, b) of a rank-2 view and its third symbol 1; a rank-3 view binds all three
@@ -2278,16 +2294,63 @@ def _shape_words(v: FunctionView) -> String:
     return text + ")"
 
 
-def function_output_lead(plan: FunctionPlan, which: Int, view_of: List[Int],
-                         arrays: List[FunctionView]) raises -> List[Int]:
+def _numpy_shape_words(vals: List[Int]) -> String:
+    """numpy's `convert_shape_to_string` (numpy/_core/src/multiarray/common.c, the iterator's refusal words): the
+    leading negative entries (newaxis) are left out, a later negative entry prints `newaxis`, one printed entry keeps
+    its comma ("(3,)"), none prints "()". Refusal words only."""
+    var start = 0
+    while start < len(vals) and vals[start] < 0:  # small-loop(refusal words only: at most 8 axes)
+        start += 1
+    if start == len(vals):
+        return String("()")
+    var text = String("(")
+    for axis in range(start, len(vals)):  # small-loop(refusal words only: at most 8 axes)
+        if axis > start:
+            text += ","
+        text += String("newaxis") if vals[axis] < 0 else String(vals[axis])
+    if len(vals) - start == 1:
+        text += ","
+    return text + ")"
+
+
+def function_output_drop(plan: FunctionPlan, which: Int, view_of: List[Int], arrays: List[FunctionView]) -> Int:
+    """The axes a "lead_of" output loses (audit w649a; numpy's matmul of a 1-D operand, which is promoted for the
+    product and the added axis removed after it): bit 1 when its first input is 1-D (the m axis), bit 2 when its second
+    is (the n axis); 0 for every other output and call. Two compares; shape words only."""
+    ref o = plan.layout.outputs[which]
+    if o.lead_a < 0 or view_of[o.lead_a] < 0 or view_of[o.lead_b] < 0:
+        return 0
+    var drop = 0
+    if arrays[view_of[o.lead_a]].rank == 1:
+        drop |= 1
+    if arrays[view_of[o.lead_b]].rank == 1:
+        drop |= 2
+    return drop
+
+
+def function_output_lead_shape(lead: List[Int], drop: Int, m: Int, n: Int) -> List[Int]:
+    """A "lead_of" output's whole shape (audit w649a): its leading axes, then m unless its first input was 1-D, then
+    n unless its second was (numpy's matmul: (k,) @ (k,) is a 0-d array). Once per output per call."""
+    var shape = lead.copy()
+    if (drop & 1) == 0:
+        shape.append(m)
+    if (drop & 2) == 0:
+        shape.append(n)
+    return shape^
+
+
+def function_output_lead(plan: FunctionPlan, which: Int, view_of: List[Int], arrays: List[FunctionView],
+                         dims: List[Int]) raises -> List[Int]:
     """A "lead_of" output's LEADING axes (lane w649, item 2; numpy's matmul stacks): the NumPy broadcast of its two
     inputs' axes before their last two (right-aligned; an extent 1 stretches to the other's), empty when neither input
     is above rank 2, when the output has no lead_of or an input is not given (the plain "[m,n]" form: a rank-2 call
-    pays these two compares and nothing more). Two extents that are neither equal nor 1 are refused in numpy's words
-    (its iterator's "operands could not be broadcast together with remapped shapes [original->remapped]: %S", read from
-    numpy 2.5.3's compiled _multiarray_umath strings; each operand's loop axes, then a newaxis per core axis). No read
-    of data; at most
-    eight axes. For the call's sizing, its dst check, its buffer and its RESULT field, and `mojolearn_function_outputs`."""
+    pays these two compares and nothing more). Two extents that are neither equal nor 1 are refused in numpy's words:
+    its iterator's "operands could not be broadcast together with remapped shapes [original->remapped]: %S and
+    requested shape %S" (numpy 2.5.3's compiled _multiarray_umath strings; the gufunc passes its iteration shape, so
+    the "requested shape" form): per operand its shape, "->", its remapped shape (its loop axes right-aligned under the
+    broadcast, then a newaxis per core axis of the product, leading newaxis left out: `_numpy_shape_words`) and a
+    space; then the product's core shape ((m, n), less an axis a 1-D operand removes). No read of data; at most eight
+    axes. For the call's sizing, its dst check, its buffer and its RESULT field, and `mojolearn_function_outputs`."""
     ref o = plan.layout.outputs[which]
     var lead = List[Int]()
     if o.lead_a < 0 or view_of[o.lead_a] < 0 or view_of[o.lead_b] < 0:
@@ -2301,15 +2364,22 @@ def function_output_lead(plan: FunctionPlan, which: Int, view_of: List[Int],
         var ea = va.extent(axis - (rank - la)) if axis >= rank - la else 1
         var eb = vb.extent(axis - (rank - lb)) if axis >= rank - lb else 1
         if ea != eb and ea != 1 and eb != 1:
-            var remap_a = String("(")
+            var plain = function_output_shape(plan, which, dims)
+            var core = function_output_lead_shape(List[Int](), function_output_drop(plan, which, view_of, arrays),
+                                                  plain[0], max(plain[1], 1))
+            var remap_a = List[Int](length=rank - la, fill=-1)
+            var remap_b = List[Int](length=rank - lb, fill=-1)
             for k in range(la):  # small-loop(refusal words only)
-                remap_a += String(va.extent(k)) + ","
-            var remap_b = String("(")
+                remap_a.append(va.extent(k))
             for k in range(lb):  # small-loop(refusal words only)
-                remap_b += String(vb.extent(k)) + ","
+                remap_b.append(vb.extent(k))
+            for _ in range(len(core)):  # small-loop(refusal words only: the product's core axes)
+                remap_a.append(-1)
+                remap_b.append(-1)
             raise Error("ValueError: operands could not be broadcast together with remapped shapes "
-                + "[original->remapped]: " + _shape_words(va) + "->" + remap_a + "newaxis,newaxis) "
-                + _shape_words(vb) + "->" + remap_b + "newaxis,newaxis)")
+                + "[original->remapped]: " + _shape_words(va) + "->" + _numpy_shape_words(remap_a) + " "
+                + _shape_words(vb) + "->" + _numpy_shape_words(remap_b) + "  and requested shape "
+                + _numpy_shape_words(core))
         lead.append(ea if eb == 1 else eb)
     return lead^
 
@@ -2397,18 +2467,19 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
         if o.lead_a >= 0:
             # lane w649 (item 2): a stack's product dst is (leading axes ..., m, n), row-major; a rank-2 call (no
             # leading axes) keeps the plain check below. One compare for every other output
-            var lead = function_output_lead(plan, plan.visible[k], view_of, arrays)
-            if len(lead) > 0:
+            var lead = function_output_lead(plan, plan.visible[k], view_of, arrays, dims)
+            # audit w649a: a 1-D operand's axis is removed from the product (numpy's matmul); its dst has that rank
+            var drop = function_output_drop(plan, plan.visible[k], view_of, arrays)
+            if len(lead) > 0 or drop != 0:
                 var plain = function_output_shape(plan, plan.visible[k], dims)
-                var same_l = (dsts[k].rank == len(lead) + 2 and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+                var full = function_output_lead_shape(lead, drop, plain[0], max(plain[1], 1))
+                var same_l = (dsts[k].rank == len(full) and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
                               and dsts[k].data != 0)
-                for axis in range(len(lead) if same_l else 0):  # small-loop(the broadcast's axes: at most 6)
-                    same_l = same_l and dsts[k].extent(axis) == lead[axis]
-                same_l = (same_l and dsts[k].extent(len(lead)) == plain[0]
-                          and dsts[k].extent(len(lead) + 1) == max(plain[1], 1))
+                for axis in range(len(full) if same_l else 0):  # small-loop(the product's axes: at most 8)
+                    same_l = same_l and dsts[k].extent(axis) == full[axis]
                 if not same_l:
-                    raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is a "
-                        + "stack of rank " + String(len(lead) + 2) + "; the dst is rank " + String(dsts[k].rank)
+                    raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is "
+                        + "of rank " + String(len(full)) + "; the dst is rank " + String(dsts[k].rank)
                         + ", row-major of its extents (mojolearn_function_outputs gives them)")
                 if result_item_bytes(wanted) == 0 or (wanted != o.dtype and wanted != MEMBER_F32
                                                        and wanted != MEMBER_F64 and wanted != MEMBER_I32
@@ -3388,7 +3459,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # lane w649 (item 2): a stack's product holds its broadcast's count of (m, n) products, contiguous;
                 # the rows are counted over the stack (a rank-2 call: lead count 1, the plain shape). One compare for
                 # every other output
-                var stack = _lead_count(function_output_lead(plan, i, view_of, arrays))
+                # (audit w649a: a 1-D operand bound its axis as 1, so the count is the same with the axis removed)
+                var stack = _lead_count(function_output_lead(plan, i, view_of, arrays, dims))
                 capacity *= stack
                 shape = (shape[0] * stack, shape[1])
             var k = dst_of[i]
@@ -3663,10 +3735,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             shape = (arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0, 0)
         var lead = List[Int]()
         var plain_rows = shape[0]
+        var drop = 0
         if o.lead_a >= 0:
             # lane w649 (item 2): a stack's product, its rows counted over the broadcast (a dst is row-major: the same
-            # words in order); the RESULT field below keeps every axis. One compare for every other output
-            lead = function_output_lead(plan, i, view_of, arrays)
+            # words in order); the RESULT field below keeps every axis. One compare for every other output.
+            # (audit w649a: `drop`, the axis a 1-D operand removes from the field's shape, the words unchanged)
+            lead = function_output_lead(plan, i, view_of, arrays, dims)
+            drop = function_output_drop(plan, i, view_of, arrays)
             shape = (shape[0] * _lead_count(lead), shape[1])
         var rows = shape[0]
         var cols_out = shape[1]
@@ -3746,19 +3821,24 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                     shaped_field.shape.append(full[1 + axis])
             kept.append(shaped_field^)
             continue
-        if len(lead) > 0:
-            # lane w649 (item 2): the stack's field (leading axes ..., m, n), its flat view rows x cols as shape_of's
-            var stack_rank = len(lead) + 2
-            var n_cols = max(cols_out, 1)
-            var rest = plain_rows * n_cols
-            for axis in range(1, len(lead)):  # small-loop(the broadcast's axes: at most 6)
-                rest *= lead[axis]
-            var stack_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), stack_rank, lead[0], rest,
-                                          moved^)
-            for axis in range(len(lead)):  # small-loop(the broadcast's axes: at most 6)
-                stack_field.shape.append(lead[axis])
-            stack_field.shape.append(plain_rows)
-            stack_field.shape.append(n_cols)
+        if len(lead) > 0 or drop != 0:
+            # lane w649 (item 2): the stack's field (leading axes ..., m, n), its flat view rows x cols as shape_of's.
+            # Audit w649a: less the axis a 1-D operand removes (numpy's matmul: (k,) @ (k, n) is (n,), (k,) @ (k,) a
+            # 0-d array), the same words in the same order
+            var full = function_output_lead_shape(lead, drop, plain_rows, max(cols_out, 1))
+            var stack_rank = len(full)
+            var r0 = 1
+            var c0 = 0
+            if stack_rank >= 1:
+                r0 = full[0]
+            if stack_rank >= 2:
+                c0 = 1
+                for axis in range(1, stack_rank):  # small-loop(the product's axes: at most 8)
+                    c0 *= full[axis]
+            var stack_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), stack_rank, r0, c0, moved^)
+            if stack_rank > 2:
+                for axis in range(stack_rank):  # small-loop(the product's axes: at most 8)
+                    stack_field.shape.append(full[axis])
             kept.append(stack_field^)
             continue
         var field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), o.rank, rows, cols_out, moved^)

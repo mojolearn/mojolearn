@@ -2618,6 +2618,11 @@ def layout_lines(gen, i, f, abi, texts):
             # lane w649 (item 2): an input whose leading axes an output broadcasts binds its symbols from its LAST two
             # axes (FunctionArraySpec.lead_axes; numpy's matmul stacks)
             out.append("    %s.lead_axes = True" % v)
+            if any(isinstance(o, dict) and isinstance(o.get("lead_of"), list) and len(o["lead_of"]) == 2
+                   and o["lead_of"][1] == a["name"] for o in f.get("outputs") or []):
+                # audit w649a: the SECOND input (numpy's matmul's right operand): a 1-D one is promoted to a column
+                # (k, 1), the first to a row (1, k); the product drops that axis (FunctionArraySpec.lead_right)
+                out.append("    %s.lead_right = True" % v)
         if "rank_pack" in a:
             out.append("    %s.rank_slot = %d" % (v, next(iter(a["rank_pack"].values()))))  # P3-F9 SN 7
         if "extents_pack" in a:
