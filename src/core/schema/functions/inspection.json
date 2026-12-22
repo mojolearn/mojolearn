@@ -73,8 +73,8 @@
       ],
       "outputs": [
         {"name": "grid_values", "kind": "data", "entry": true, "entry_nested": true, "dtype": "F64", "shape": "[...]", "doc": "A list with each feature's grid, in the order of features."},
-        {"name": "average", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(kind 'average' or 'both') the mean response at each grid point: (n_outputs, the grid's extents); n_outputs is 1 for a regressor or a two-class classifier, the classes for more."},
-        {"name": "individual", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "(kind 'individual' or 'both') each row's response at each grid point: (n_outputs, n_samples, the grid's extents)."}
+        {"name": "average", "kind": "data", "entry": true, "when": {"int": 13, "not": 1}, "dtype": "F64", "shape": "[...]", "doc": "(kind 'average' or 'both') the mean response at each grid point: (n_outputs, the grid's extents); n_outputs is 1 for a regressor or a two-class classifier, the classes for more."},
+        {"name": "individual", "kind": "data", "entry": true, "when": {"int": 13, "not": 0}, "dtype": "F64", "shape": "[...]", "doc": "(kind 'individual' or 'both') each row's response at each grid point: (n_outputs, n_samples, the grid's extents)."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: partial_dependence(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
         "verify": {"makes": [{"estimator": "LinearRegression", "construct": {}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}]}],
