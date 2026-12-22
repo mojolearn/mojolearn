@@ -24,8 +24,13 @@ THE LOSS WORDS (SEQ_LOSS_WORDS, then the class weights' tail):
   [6] MultiMarginLoss p (1 for every other)
   [7] K, the count of per-class weights (CrossEntropyLoss / NLLLoss `weight`; 0: None), then the K weights
 A setting the fit cannot compute is refused here in words naming the parameter (reduction='none', label_smoothing,
-log_target=True, a per-element `weight`, PyTorch's deprecated size_average / reduce). Once per construction; nothing
-of it is read after configure (Care: no word is read in a fit's loop).
+log_target=True, a per-element `weight`). PyTorch's deprecated size_average / reduce are read as torch reads them
+(audit w673). Once per construction; nothing of it is read after configure (Care: no word is read in a fit's loop).
+Why the refusals stay (audit w673): reduction='none' gives one loss per element and a fit trains on one number;
+label_smoothing needs each row's mean log-probability beside -log p[y], a second reduction inside the fused class-code
+cross-entropy bodies (autograd/tape.mojo softmax_cross_entropy, cross_entropy_classes), whose targets are class codes,
+not a one-hot target that could be smoothed: a kernel variant, not a once-per-configure word; log_target=True and a
+per-element weight are other elementwise formulas of the loss kernels.
 
 A leaf: imports the schema value types, the text helpers and the loss codes only.
 """
@@ -162,21 +167,36 @@ def seq_loss_spec_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List
     w[SEQ_LOSS_W_SCALAR] = 1.0
     w[SEQ_LOSS_W_IGNORE] = Float64(_IGNORE_DEFAULT)
     w[SEQ_LOSS_W_P] = 1.0
-    # PyTorch's deprecated size_average / reduce (torch/nn/_reduction.py legacy_get_string): taken by name and refused
-    # when given, naming reduction= (a caller who sets them believes something the fit would not do)
-    var k = _at(e, "size_average")
-    if k >= 0 and f[k].kind != SCHEMA_VALUE_NONE:
-        raise _refused(cls, "size_average is deprecated in PyTorch and not served; give reduction='mean' or 'sum'")
-    k = _at(e, "reduce")
-    if k >= 0 and f[k].kind != SCHEMA_VALUE_NONE:
-        raise _refused(cls, "reduce is deprecated in PyTorch and not served; give reduction='mean' or 'sum'")
     # reduction (every class has it)
-    k = _at(e, "reduction")
+    var k = _at(e, "reduction")
     var reduction = String("mean")
     if k >= 0:
         if f[k].kind != SCHEMA_VALUE_TEXT:
             raise Error("TypeError: " + cls + ": reduction must be a str, got " + schema_text_repr(f[k]))
         reduction = f[k].text.copy()
+    # PyTorch's deprecated size_average / reduce (torch/nn/_reduction.py legacy_get_string, which torch/nn/modules/
+    # loss.py _Loss.__init__ calls when either is not None): audit w673 serves them as torch reads them (a mapping read
+    # once per construction: None is True; both true 'mean', reduce true and size_average false 'sum', reduce false
+    # 'none', refused below as every 'none' is) instead of refusing them; given beside a reduction other than the
+    # default they are two spellings of one setting and refused (torch lets the legacy pair win)
+    var legacy = False
+    var size_average = True
+    var reduce = True
+    k = _at(e, "size_average")
+    if k >= 0 and f[k].kind != SCHEMA_VALUE_NONE:
+        legacy = True
+        size_average = _flag(f[k])
+    k = _at(e, "reduce")
+    if k >= 0 and f[k].kind != SCHEMA_VALUE_NONE:
+        legacy = True
+        reduce = _flag(f[k])
+    if legacy:
+        if reduction != "mean":
+            raise _refused(cls, "give reduction or PyTorch's deprecated size_average / reduce, not both")
+        if not reduce:
+            raise _refused(cls, "reduce=False is PyTorch's reduction='none', one loss per element, and Sequential's "
+                + "fit trains on one number; give reduction='mean' or 'sum'")
+        reduction = String("mean") if size_average else String("sum")
     if reduction == "mean":
         w[SEQ_LOSS_W_REDUCTION] = 0.0
     elif reduction == "sum":
@@ -188,7 +208,7 @@ def seq_loss_spec_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List
             + "give reduction='mean' or 'sum'")
     else:
         raise _refused(cls, "reduction must be 'mean' or 'sum'" + (String(" or 'batchmean'") if code == SEQ_LOSS_KL_DIV
-            else String("")) + ", got " + schema_text_repr(f[k]))
+            else String("")) + ", got '" + reduction + "'")
     # the loss scalar
     if code == SEQ_LOSS_HUBER:
         w[SEQ_LOSS_W_SCALAR] = _number(f[_at(e, "delta")], cls, "delta")
