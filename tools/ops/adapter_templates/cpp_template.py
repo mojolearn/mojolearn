@@ -3265,7 +3265,10 @@ CPP_ELEM = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std:
 CROSS_LANGUAGE_CPP = r'''#include <mojolearn/estimators.hpp>
 #include <mojolearn/functions.hpp>
 
+#include <stdlib.h>  // (lane w651: mkdtemp, POSIX, for the state cases' own temporary directory)
+
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -3469,8 +3472,91 @@ def cross_language_cpp(plans):
             out.append("        function(%s, %s, %s, {%s}, {%s}, %s);" % (
                 cstr(c["case"]), cstr(c["path"]), cstr(c["output_name"]), ", ".join(keys), ", ".join(inputs), values))
         out.append("    }")
+    out += _xl_states_cpp(plans)
     out += ['    std::cout << "XLANG_END\\t" << run << "\\n";', "    return 0;", "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_cpp(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the C++ runner, as a C++
+    user writes them: `mojolearn::SingleCellData data; data.set(Input, ..., {{"slot", ...}, {"key", ...}})`, the
+    generated write_h5ad / read_h5ad (`auto back = mojolearn::adapters::h5ad::read_h5ad(...)`, the container it
+    returns), `back.get(...).array("data")`; `auto program = mojolearn::import_model(...)`, its run on the input by
+    name and the first item of its per-output list. The names are the ones this template wrote (TYPED_FORMS); the h5ad
+    file goes in a directory the runner makes (mkdtemp) and removes."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = TYPED_FORMS["functions"], TYPED_FORMS["estimators"]
+
+    def fn(path, keywords):
+        r = fns[path]
+        return "%s::%s(%s::%s(), mojolearn::Keywords{%s})" % (r["scope"], r["name"], r["scope"], r["struct"],
+                                                               keywords)
+
+    out = ["    {", "        // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file "
+           "there)", "        char dir[] = \"xlang_state_XXXXXX\";", "        const char *made = mkdtemp(dir);"]
+    for c in states:
+        out.append("        // %s" % c["case"])
+        if c["form"] == "h5ad":
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
+                    "SingleCellData" not in classes:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no write_h5ad, read_h5ad or "
+                                                       "SingleCellData"))
+                continue
+            cls = classes["SingleCellData"]["cls"]
+            n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
+            parts = c["elements"]
+            out += ["        {", "            ++run;"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                out.append("            static const %s e%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
+            out += ["            bool written = false;", "            std::string why;",
+                    "            try {",
+                    "                if (made == nullptr) throw mojolearn::Error(\"no temporary directory\");",
+                    "                const std::string path = std::string(made) + \"/\" + %s;" % cstr(c["file"]),
+                    "                mojolearn::%s data;" % cls]
+            for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
+                out.append("                data.set(mojolearn::Input(e%d, {%d, %d}), %smojolearn::Keywords{{\"slot\", %s}, "
+                           "{\"key\", %s}});" % (j, rows, cols, "mojolearn::Input(), " * (n_arrays - 1),
+                                                 _cpp_value("str", slot), _cpp_value("str", key)))
+            out += ["                %s;" % fn("adapters.h5ad.write_h5ad", "{\"filepath\", Value(path)}, "
+                                                                          "{\"adata\", Value(data)}"),
+                    "                auto back = %s;" % fn("adapters.h5ad.read_h5ad", "{\"path\", Value(path)}"),
+                    "                std::remove(path.c_str());",
+                    "                written = true;"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                out += ["                try {",
+                        "                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{\"slot\", %s}, "
+                        "{\"key\", %s}});" % (_cpp_value("str", slot), _cpp_value("str", key)),
+                        "                    line(%s, %s, digest_any(got.array(%s)));" % (
+                            cstr(c["case"]), cstr(part), cstr(c["get_output"])),
+                        "                } catch (const std::exception &e) {",
+                        "                    refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(part)),
+                        "                }"]
+            out += ["            } catch (const std::exception &e) {", "                why = e.what();", "            }",
+                    "            if (!written) {"]
+            out += ["                refused(%s, %s, why);" % (cstr(c["case"]), cstr(p[6])) for p in parts]
+            out += ["            }", "        }"]
+        else:
+            if "import_model" not in fns:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no import_model"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            out += ["        {", "            ++run;", "            try {",
+                    "                auto program = %s;" % fn("import_model", "{\"source\", %s}" % _cpp_value(
+                        "str", c["source"])),
+                    "                const std::vector<float> x(%d, %sf);" % (count, repr(float(c["fill"]))),
+                    "                mojolearn::Outputs answer = program.run({{%s, mojolearn::Input(x.data(), {%s})}});"
+                    % (cstr(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "                line(%s, %s, digest_any(answer.nested(%s)[0].array()));" % (
+                        cstr(c["case"]), cstr(c["output"]), cstr(c["list"])),
+                    "            } catch (const std::exception &e) {",
+                    "                refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(c["output"])),
+                    "            }", "        }"]
+    return out + ["        if (made != nullptr) std::remove(made);", "    }"]
 
 
 def render(manifest, conformance, function_conformance=None):
