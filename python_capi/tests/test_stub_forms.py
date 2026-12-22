@@ -129,8 +129,9 @@ def test_named_values_of_each_kind():
     assert last_call() == rec  # the same record by the symbol
 
 
-# ---- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and element dtype
-# must reach it in its words (a described array's bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+# ---- THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane
+# w691, ABI 17), so each array's real rank, shape and element dtype reach it: the core (and the stand-in) read a
+# described array's element dtype from its descriptor (its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
 
 @pytest.mark.parametrize("a, word, shape", [
     (np.array([[True, False, True], [False, True, True]]), "BOOL", "rank=2 shape=2x3"),
@@ -852,6 +853,38 @@ def test_array_dlpack_export_is_the_cores_and_refuses_what_it_cannot_lend():
     assert lends() == (lent + 2, released + 2)
 
 
+def test_a_lent_cpu_dlpack_tensor_goes_in_as_itself_and_its_deleter_runs_once():
+    # lane w691a (the lend every language has: R dlpack_lend, Lean DLPackTensor.lend, Mojo dlpack_lend, ...):
+    # ml.dlpack_lend makes a kDLCPU tensor over a NumPy array's own memory (mojolearn_dlpack_lend, no copy); given to a
+    # function as itself (the direct form), the stand-in describes it as the core does and records the host array's
+    # elements; close() calls the deleter once (stub.lends: one lent, one released) and lets the array go; a second
+    # close() does nothing; a closed tensor and a tensor given where a value is copied are refused in words
+    import gc
+    x = np.array([[1.0, 2.0], [3.0, 4.0]])
+    host = line(call("stub.echo", (("a", x),)), "array a")
+    gc.collect()
+    lent, released = lends()
+    t = ml.dlpack_lend(x)
+    assert type(t) is ml.DLPackTensor and t.shape == (2, 2)
+    dl = line(call("stub.echo", (("a", t),)), "array a")
+    assert dl.startswith("array a layout=dlpack") and "dtype=F64" in dl and "shape=2x2" in dl, dl
+    assert "dtype=F64" in host and "shape=2x2" in host, host
+    assert lends() == (lent + 1, released)  # (held while the owner lives)
+    with pytest.raises(TypeError, match="where an array argument goes"):
+        rt._array_in(t, "alpha", False)  # (a named value: its value is copied)
+    t.close()
+    assert lends() == (lent + 1, released + 1)  # the deleter, once
+    t.close()
+    assert lends() == (lent + 1, released + 1)  # a second close does nothing
+    with pytest.raises(ValueError, match="was closed"):
+        call("stub.echo", (("a", t),))
+    with pytest.raises(TypeError):
+        ml.DLPackTensor()  # (made by dlpack_lend only)
+    with ml.dlpack_lend([1.0, 2.0, 3.0], versioned=True) as v:  # a list laid out once by NumPy, kept by the lend
+        assert "versioned=1" in line(call("stub.echo", (("a", v),)), "array a")
+    assert lends() == (lent + 2, released + 2)  # (the with block closed it)
+
+
 def test_an_array_exports_the_arrow_pycapsule_interface():
     # (old test_device_arrays.py test_an_array_exports_the_arrow_pycapsule_interface: mojolearn_arrow_lend fills the
     # Arrow structs over the Array's own bytes; pyarrow is in the test environment, a missing one fails here)
@@ -1492,10 +1525,10 @@ def test_a_registered_frameworks_answer_and_the_first_array_decide_the_answers_l
     assert "torch" in rt._HOST_FORM_SAME_LIBRARY and "cupy" not in rt._HOST_FORM_SAME_LIBRARY
 
 
-# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export is described by the library
-# (mojolearn_dlpack_describe: the stand-in copies the tensor's own fields into the descriptor's words, as the core
-# does), then sent as any array; what the core reads and refuses is the native check
-# src/checks/native_tests/interchange_check.mojo
+# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export goes AS ITSELF (lane w691, ABI 17: the
+# direct form, MOJOLEARN_LAYOUT_DLPACK; was described first through mojolearn_dlpack_describe, deleted); the stand-in
+# describes it at the call's entry as the core does and records "layout=dlpack" then the description; what the core
+# reads and refuses is the native check src/checks/native_tests/interchange_check.mojo
 
 class _OnDevice:
     """A framework's array: its DLPack export is `capsule()` (NumPy's own, or a made tensor), its device
@@ -1504,6 +1537,7 @@ class _OnDevice:
 
     def __init__(self, arr, kind=1, ordinal=0, capsule=None):
         self.arr, self.kind, self.ordinal, self.capsule = arr, kind, ordinal, capsule
+        self.shape = arr.shape  # (a framework array's own shape: lane w691, the direct form's rank and extents)
 
     def __dlpack_device__(self):
         type(self).asked += 1
@@ -1550,74 +1584,94 @@ def _tensor(arr, device_type, device_id=0, code=2, bits=32):
     return m, (shape, arr)
 
 
-def _describe(address, flags=0):
-    desc = (ctypes.c_int64 * 22)()
-    info = (ctypes.c_int64 * 4)()
-    rc = rt._dlpack_describe_c(address, flags, desc, info)
-    return rc, desc, info
-
-
 def _device_capsule(m):
     return lambda: rt._CAPSULE_NEW(ctypes.addressof(m), b"dltensor", None)  # (no destructor: `m` is the test's)
 
 
-def test_a_registered_host_tensor_is_its_own_memory_described_by_the_library(registered):
+def test_a_registered_host_tensor_goes_as_itself(registered):
+    # lane w691 (ABI 17): the direct form, the managed tensor's address with MOJOLEARN_LAYOUT_DLPACK (its shape the
+    # object's own, unread by the core); the stand-in describes it at the call's entry, by pointer, as the core does
     a = np.arange(12, dtype=np.float32).reshape(3, 4)
     found = rt._array_in(_OnDevice(a), "X")
-    d = rt._descriptor(found)
-    assert found.dtype == rt.LAYOUT_STRIDED and not found.copied
-    assert d.data == a.__array_interface__["data"][0]  # by pointer: no copy
-    assert (d.dtype, d.rank, tuple(d.extents[:2]), tuple(d.strides[:2])) == (0, 2, (3, 4), (16, 4))
+    assert found.dtype & rt.LAYOUT_DLPACK and not found.copied and found.addr != 0
+    assert (found.ndim, found.rows, found.cols) == (2, 3, 4)
     assert not rt._writable(found.keep[1])  # (old: written in place only where its library lets it be)
     est = ml.Ridge().fit(_OnDevice(a), np.ones(3, np.float32))
-    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
+    assert line(last_call(), "array X").startswith(
+        "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
     est.close()
+    # a named value takes no tensor: the object's numpy layout (its library's own conversion), never the direct form
+    named = rt._array_in(_OnDevice(a), "init", False)
+    assert named.dtype == rt.LAYOUT_STRIDED and not named.dtype & rt.LAYOUT_DLPACK
 
 
-def test_the_device_words_and_the_refusals_of_the_description():
-    a = np.arange(12, dtype=np.float32).reshape(3, 4)
-    m, keep = _tensor(a, 2, device_id=1)
-    rc, d, info = _describe(ctypes.addressof(m))
-    assert rc == 0
-    assert d[0] == a.__array_interface__["data"][0]
-    assert (d[1], d[2], d[3], d[4], d[5]) == (0, 2, 2, 1, 0)  # float32, rank 2, CUDA, ordinal 1, stream 0
-    assert (d[6], d[7], d[14], d[15]) == (3, 4, 16, 4)  # extents, byte strides (NULL strides: C order)
-    assert info[0] == rt.LAYOUT_DEVICE | 0 and info[1] == 1 and info[2] == 2
-    m, keep = _tensor(a, 10)
-    assert _describe(ctypes.addressof(m))[1][3] == 3  # kDLROCM -> MOJOLEARN_VENDOR_HIP
-    for device_type, words in ((8, "Metal"), (9, "device type 9")):
-        m, keep = _tensor(np.zeros(4, dtype=np.float32), device_type)
-        rc, _d, _info = _describe(ctypes.addressof(m))
-        assert rc != 0 and words in rt._text_of_error("describe", rc).text
-    z = np.zeros(4, dtype=np.float64)
-    m, keep = _tensor(z, 1, code=2, bits=64)
-    v = _Versioned(2, 0, None, None, 0, m.tensor)
-    rc, _d, _info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc != 0 and "version 2.0" in rt._text_of_error("describe", rc).text
-    v = _Versioned(1, 0, None, None, 1, m.tensor)  # DLPACK_FLAG_BITMASK_READ_ONLY
-    rc, d, info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc == 0 and info[0] == rt.LAYOUT_STRIDED and info[1] == 0 and d[1] == 1
+# (Deleted, lane w691: test_the_device_words_and_the_refusals_of_the_description, which called the deleted
+# mojolearn_dlpack_describe; the core's refusals of a tensor (a Metal or unknown device, an unknown major version) and its
+# READ_ONLY mark are judged where they are made, src/checks/native_tests/interchange_check.mojo.)
 
 
 def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
     a = np.ones((2, 2), dtype=np.float32)
     m, keep = _tensor(a, 2)
     lent = rt._device_array(_OnDevice(a, kind=2, capsule=_device_capsule(m)))
-    assert lent is not None and lent.desc[3] == 2
+    assert lent is not None and lent.managed != 0
     spec = ("tensors", 0, ("F32",), False, True)
     n, keys, addrs, ranks, shapes, dtypes, held = rt._block_arrays((spec,), ((lent,),))
     assert n == 1 and keys is None
-    assert dtypes[0] == 0 | rt._W["LAYOUT_DEVICE"] and ranks[0] == 2
-    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == ctypes.addressof(lent.desc)
+    # lane w687 (ABI 17): THE DIRECT FORM: the managed tensor's address with MOJOLEARN_LAYOUT_DLPACK, rank 0 (the core
+    # describes the tensor)
+    assert dtypes[0] == rt.LAYOUT_DLPACK | lent.flags and ranks[0] == 0
+    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == lent.managed
     with pytest.raises(TypeError, match="a device array of standin cannot be run here"):
-        rt._torch_run(None, lambda block: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
-    # an estimator is given the device words as they are (a framework with no host form), which the core refuses in
-    # its words (interchange_check.mojo; the stand-in records them)
+        rt._torch_run(None, lambda block, stream: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
+    # an estimator given a device tensor of a framework with no host form: the tensor goes as itself (lane w691, the
+    # direct form) and the core refuses a device X in its words at the call (an estimator reads host arrays: the native
+    # check); the stand-in records what was sent
     b = np.ones((4, 3), dtype=np.float32)
     mb, keep_b = _tensor(b, 2)
     est = ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
-    assert line(last_call(), "array X") == "array X layout=device dtype=F32"
+    assert line(last_call(), "array X").startswith("array X layout=dlpack")
     est.close()
+
+
+def test_a_device_run_lends_the_inputs_synchronizes_once_and_wraps_each_core_output(registered):
+    """Audit w683a (ABI 17): a run on device arrays hands the core the n_in inputs only (the core makes the outputs),
+    synchronizes the framework ONCE before the call, and wraps each output the core answered with the framework's
+    from_dlpack, once each (one output: itself; several: a tuple)."""
+    a = np.ones((2, 2), dtype=np.float32)
+    m, keep = _tensor(a, 2)
+    b = np.ones((2, 2), dtype=np.float32)
+    mb, keep_b = _tensor(b, 2)
+    events, seen = [], []
+
+    def call(block, stream):
+        # lane w687 (ABI 17): the inputs go as their DLPack tensors (the direct form: the managed tensor's address,
+        # its flags word) with the caller's stream handle; nothing is synchronized by the adapter
+        events.append(("call", stream))
+        seen.append([(type(x).__name__, x.managed != 0, x.flags in (0, 1)) for x in block])
+        return ("out0", "out1")
+
+    out = rt._device_run(call, (_OnDevice(a, kind=2, capsule=_device_capsule(m)),
+                                _OnDevice(b, kind=2, capsule=_device_capsule(mb))),
+                         lambda o: ("wrapped", o), 1234)
+    assert events == [("call", 1234)]
+    assert seen == [[("_DeviceArray", True, True), ("_DeviceArray", True, True)]]  # the two inputs, no output array
+    assert out == (("wrapped", "out0"), ("wrapped", "out1"))
+    one = rt._device_run(lambda block, stream: "out0", (_OnDevice(a, kind=2, capsule=_device_capsule(m)),),
+                         lambda o: ("wrapped", o), 0)
+    assert one == ("wrapped", "out0")
+
+
+def test_imported_program_inputs_and_outputs_are_read_from_io_layout():
+    """Audit w683a (the JSON method io deleted): ImportedProgram.inputs / .outputs are io_layout's typed rows and names
+    as [(name, shape, dtype name)] (`_layout_attribute`)."""
+    class _Layout:  # io_layout's answer: rows [rank, extents 0 .. 7, dtype code, element bytes, byte count], names
+        inputs = np.array([[4, 1, 1, 28, 28, 0, 0, 0, 0, 0, 4, 3136]], dtype=np.int64)
+        outputs = np.array([[2, 1, 10, 0, 0, 0, 0, 0, 0, 2, 4, 40]], dtype=np.int64)
+        input_names = ["Input3"]
+        output_names = ["Plus214_Output_0"]
+    assert rt._layout_attribute(_Layout, "inputs", "input_names") == [("Input3", (1, 1, 28, 28), "float32")]
+    assert rt._layout_attribute(_Layout, "outputs", "output_names") == [("Plus214_Output_0", (1, 10), "int32")]
 
 
 def test_a_device_array_of_a_library_with_a_host_form_is_served_through_its_copy(registered):
@@ -1674,16 +1728,19 @@ def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_throu
     xt, yt = torch.from_numpy(x), torch.from_numpy(y)
     got = ml.Ridge().fit(xt, yt).predict(xt)
     assert isinstance(got, torch.Tensor) and got.numpy().tobytes() == want
-    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
+    # (lane w691: the tensor itself, the direct form, described by the stand-in at the call's entry as the core does)
+    assert line(last_call(), "array X").startswith(
+        "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
     g = torch.from_numpy(x.copy()).requires_grad_(True)  # a tensor that requires grad: its detached view is read
     assert ml.Ridge().fit(g, yt).predict(g).numpy().tobytes() == want
     rt._DEVICE_CLASSES[_TorchDevice] = "torch"
     try:
         d = _TorchDevice(x)
         found = rt._array_in(d, "X")
-        assert found.copied and found.dtype == rt.LAYOUT_STRIDED  # PyTorch's .detach().cpu(), read by its own DLPack
-        assert rt._descriptor(found).data == x.__array_interface__["data"][0]
+        # PyTorch's .detach().cpu(), given as its own DLPack tensor (the direct form, lane w691)
+        assert found.copied and found.dtype & rt.LAYOUT_DLPACK and (found.rows, found.cols) == (8, 3)
         out = ml.Ridge().fit(d, y).predict(d)
+        assert line(last_call(), "array X").startswith("array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3")
         assert isinstance(out, torch.Tensor) and out.device.type == "meta" and tuple(out.shape) == (8,)
     finally:
         rt._DEVICE_CLASSES.pop(_TorchDevice, None)

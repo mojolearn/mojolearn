@@ -1099,6 +1099,9 @@ MEMBER_DTYPE_CODES = {w: DTYPE_CODES[w] for w in ("F32", "F64", "I32", "I64", "U
 EXPECT_ABSENT = 1024
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
 VERIFY_CALL_ATTRIBUTES = -2
+#: audit w684a: VerifyLane.expect_calls' word of an entry of a function lane's AFTER call k is VERIFY_CALL_AFTER - k
+#: (core/verify_types.mojo VERIFY_CALL_AFTER: the same number; `function_verify_lines`)
+VERIFY_CALL_AFTER = -16
 #: a member expectation's keys the core judges; an expectation with any other check (a selection, an apply, a
 #: relation, bits, nan, count, distinct, partition, not_in, not_contains, monotone) stays the C runner's alone
 #: ("positions" is a 1-based runner's word: the C runner ignores it)
@@ -2091,16 +2094,28 @@ def array_bytes(a, where):
 _FIXTURES = {}
 #: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
 FILL_RULES = {"nn3_ramp": 1}
+#: audit w683a: the element types a "dlpack": true array may hold (core/verify_run.mojo `_dlpack_in`'s DLPack codes)
+DLPACK_DTYPES = {"F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"}
 
 
 def array_line(owner, attr, a, where):
     """The Mojo line appending one case array (the data form) to `<owner>.<attr>`."""
     raw, shape = array_bytes(a, where)
+    word = (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]]
+    if "dlpack" in a:
+        # audit w683a: "dlpack": true, core VERIFY_ARRAY_DLPACK -11: a dense numeric array handed through DLPack, as a
+        # framework's host tensor arrives (core/verify_run.mojo `_dlpack_in`); its bytes are one little-endian int64
+        # header word, the elements' dtype code, then the elements (the tensor's byte_offset skips the header)
+        if a["dlpack"] is not True or "csr" in a or a["dtype"] not in DLPACK_DTYPES:
+            raise TableError("%s: array %s: \"dlpack\": true takes a dense array of %s" % (
+                where, a.get("key"), ", ".join(sorted(DLPACK_DTYPES))))
+        raw = struct.pack("<q", DTYPE_CODES[a["dtype"]]) + raw
+        word = -11
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
         owner, attr, mojo_string(a["key"]),
         # (lane w484a: "parts": true, core VERIFY_ARRAY_CSR_PARTS -10, handed in the form Python and Julia send)
-        (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]],
+        word,
         "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
         mojo_string(raw.hex()))
 
@@ -2540,6 +2555,24 @@ def function_verify_lines(v, where):
         if digest_k < 0:
             raise TableError("%s: after digests one call (\"digest\": true)" % where)
         lines += after
+        # audit w684a (2026-12-23): THE AFTER CALLS' ANSWER. An after call's "expect" (a conformance case's expectation
+        # list, `expectation_lines`) judges that call's kept RESULT fields (core/verify_run.mojo `_after_expectations`:
+        # check_cv's splitter split, whose folds no other read reaches). Each entry is tagged VERIFY_CALL_AFTER - k in
+        # VerifyLane.expect_calls; they are the lane's FIRST entries (this form's lines come before the lane's own
+        # `expect` and the schema's entries, every one of which stays the function call's: -1 past the list's end)
+        tags = []
+        earlier = any(line.startswith("    lane.expect_forms.append(") for line in lines)
+        for k, call in enumerate(v["after"]):
+            if "expect" not in call:
+                continue
+            expect = call["expect"]
+            if not isinstance(expect, list) or not expect:
+                raise TableError("%s after call %d: expect is a nonempty list of expectations" % (where, k))
+            if earlier:
+                raise TableError("%s after call %d: an after call's entries are the lane's first" % (where, k))
+            lines += expectation_lines(expect, "%s after call %d" % (where, k))
+            tags += [VERIFY_CALL_AFTER - k] * len(expect)
+        lines += ["    lane.expect_calls.append(%d)" % c for c in tags]
     return lines
 
 

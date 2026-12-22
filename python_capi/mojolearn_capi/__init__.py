@@ -34,7 +34,10 @@ from ._runtime import (Array, LibraryError, MojolearnError, NotFittedError, Unde
                        resident,
                        # lane final-adapt: another framework's model description (mojolearn_estimator_new_framework),
                        # as every other adapter offers it
-                       from_framework)
+                       from_framework,
+                       # lane w691a: a host array lent as a CPU DLPack tensor by the core, as every other adapter
+                       # offers it (C++ mojolearn::dlpack_lend, Rust DlpackTensor::lend, Go LendDLPack, ...)
+                       DLPackTensor, dlpack_lend)
 
 __version__ = _constants.__version__
 
@@ -43,7 +46,7 @@ _runtime._resolve_all(_estimators._METHODS, _functions._FUNCTIONS)
 
 _public = ["Array", "LibraryError", "MojolearnError", "NotFittedError", "UndefinedMetricWarning", "column",
            "core_text", "core_version", "estimator_names", "load_model", "model_format", "RocmRuntimeConflict",
-           "resident", "from_framework",
+           "resident", "from_framework", "DLPackTensor", "dlpack_lend",
            "__version__"]
 
 # the estimators, and the maker functions of those made by a module-level function (the manifest's python_def:

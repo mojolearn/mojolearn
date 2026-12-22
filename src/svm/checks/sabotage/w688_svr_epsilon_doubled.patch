@@ -1,0 +1,24 @@
+diff --git a/svm/impl/smosolver.mojo b/svm/impl/smosolver.mojo
+--- a/svm/impl/smosolver.mojo
++++ b/svm/impl/smosolver.mojo
+@@ -299,6 +299,7 @@
+         y_train.unsafe_store(i, Float32(1.0))
+         y_train.unsafe_store(i + n, Float32(-1.0))
+-        f.unsafe_store(i, epsilon_in - yi)
+-        f.unsafe_store(i + n, -epsilon_in - yi)
++        # SABOTAGE w688-svr-epsilon-doubled (lane w688): the SVR tube's half-width twice epsilon (device SvrInit)
++        f.unsafe_store(i, (epsilon_in + epsilon_in) - yi)
++        f.unsafe_store(i + n, -(epsilon_in + epsilon_in) - yi)
+
+
+diff --git a/svm/host/smo_oracle.mojo b/svm/host/smo_oracle.mojo
+--- a/svm/host/smo_oracle.mojo
++++ b/svm/host/smo_oracle.mojo
+@@ -1007,5 +1007,6 @@
+         # input puts both zero signs into one f vector, and fixture R6.zero
+         # is built on it.
+-        var eps_s = Scalar[dt](param.epsilon)
++        # SABOTAGE w688-svr-epsilon-doubled (lane w688): the SVR tube's half-width twice epsilon (host oracle)
++        var eps_s = Scalar[dt](param.epsilon + param.epsilon)
+         var neg_eps = -eps_s
+         for _ in range(n_rows):

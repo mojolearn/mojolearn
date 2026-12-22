@@ -1,0 +1,11 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -561,6 +561,6 @@ def _scores(handle: Int, tool: Bool, rows: Bool) raises -> _Scores:
+     for _ in range(out.tables):  # small-loop(the scorers' tables)
+         var te = List[Float64](capacity=m * folds)
+         for i in range(m * folds):  # driver-loop: over the units (their test scores)
+-            te.append(w[at + i])
++            te.append(w[at + ((i ^ 1) if (i ^ 1) < m * folds else i)])  # SABOTAGE w684-cv-scores-folds-swapped (lane w684): the CV tools read unit i's test score as unit i xor 1's (units 0 and 1, 2 and 3 exchanged)
+         out.test_scores.append(te^)
+         var tr = List[Float64]()

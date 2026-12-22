@@ -47,6 +47,7 @@ from x_linear.cd import (
 )
 # lane w550-a3: enet_path / lasso_path (the path request's words and its one record body)
 from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ECV_IP_WORDS, ecv_record_point
+from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
 
 comptime ECV_TPB = 64
 
@@ -197,11 +198,15 @@ def _ecv_path_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     for j in range(t.tid, dd, t.nt):
         st(ew, w + j, Float32(0))
     t.sync()
+    # lane w689 (selection='random'): the request's two words, once per path (the host's enetcv_fit reads the same)
+    var random = ldi(ip, ECV_IP_RANDOM) != 0
+    var seed = ldi(ip, ECV_IP_SEED)
     for k in range(lay.a_n):
         var alpha = ld(res, dd + 4 + l * lay.a_n + k)
         var l1 = fm(fm(alpha, l1r), rows)
         var l2 = fm(fm(alpha, fs(Float32(1), l1r)), rows)
-        _ = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, yn, l1, l2, ldi(ip, 0), ld(fp, 1), ldi(ip, 6) != 0)
+        _ = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, yn, l1, l2, ldi(ip, 0), ld(fp, 1), ldi(ip, 6) != 0, random, seed,
+                           k)
         if t.lead():
             var b = ym
             for j in range(dd):
@@ -505,6 +510,8 @@ def _ecv_path_team(t: Team, dd: Int, ip: IP, fp: FP, res: FP, ew: FP, lay: _EcvL
     var explicit = ldi(ip, 5) != 0
     var positive = ldi(ip, 6) != 0
     var init = ldi(ip, ECV_IP_COEF_INIT) != 0
+    var random = ldi(ip, ECV_IP_RANDOM) != 0  # lane w689: selection='random', once per path
+    var seed = ldi(ip, ECV_IP_SEED)
     var off = 3 + (a_n if explicit else 0)
     for j in range(t.tid, dd, t.nt):
         st(ew, w + j, ld(fp, off + j) if init else Float32(0))
@@ -518,7 +525,8 @@ def _ecv_path_team(t: Team, dd: Int, ip: IP, fp: FP, res: FP, ew: FP, lay: _EcvL
         var alpha = ld(res, alphas + k)
         var l1 = fm(fm(alpha, l1r), rows)
         var l2 = fm(fm(alpha, fs(Float32(1), l1r)), rows)
-        iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1, l2, ldi(ip, 0), ld(fp, 1), positive)
+        iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1, l2, ldi(ip, 0), ld(fp, 1), positive, random,
+                               seed, k)
         t.sync()
         if t.lead():
             gap = ecv_gap(ew, q, qw, w, dd, ld(ew, sc + 1), l1, l2, positive)
@@ -562,7 +570,7 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
     var l1_refit = fm(fm(alpha, l1r), nf)
     var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), nf)
     var iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1_refit, l2_refit, ldi(ip, 0), ld(fp, 1),
-                               ldi(ip, 6) != 0)
+                               ldi(ip, 6) != 0, ldi(ip, ECV_IP_RANDOM) != 0, ldi(ip, ECV_IP_SEED), 0)
     # dual_gap_ (lane w520-s1a): the host's `_gap` at the final w on the lead, after every thread's last Qw update
     # (x_linear/cd.mojo enetcv_fit's refit; the word after mse_path_)
     t.sync()

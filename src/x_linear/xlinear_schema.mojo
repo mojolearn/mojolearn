@@ -14,7 +14,9 @@ Per kind, what the door derives (bindings/member_xlinear_boundary_door.mojo) and
     bindings/x_linear_cv_unpack.mojo:489-492, :568-571): ElasticNetCV's l1_ratio list packs its count in [9], -1 in
     [10] and its values in the tail; an explicit alphas grid packs [8] = 1, its count in [7] and its values in the
     tail after the l1_ratios' (the params' order). The finish moves the ratios to words 10.. and the alphas, sorted
-    descending (the door's `sorted(..., reverse=True)`), after them: the member's layout.
+    descending (the door's `sorted(..., reverse=True)`), after them: the member's layout. Lane w689: [12] selection
+    (0 'cyclic', 1 'random') and [13] random_state (its low 32 bits) are packed before the tails (which start at
+    word 14) and the finish moves them to the END, after the ratios and the alphas: the member reads them there.
   * 13 LogisticRegressionCV: an int Cs (packed -1 in [6], m in [7]) becomes [6] the grid's count and the grid from
     word 7 (`xlinear_cs_grid`, the door's bindings/x_linear_cv_unpack.mojo:268 `_xl_cs_grid`); an explicit grid
     (parity-main G19: packed its count in [6], its values in the tail after word 7) moves to words 7.., as given.
@@ -173,28 +175,33 @@ def xlinear_schema_finish(kind: Int, mut words: List[Float64]) raises:
             member_cw_balanced_words(words)
         return
     if kind == _LASSO_CV or kind == _ELASTIC_NET_CV:
-        if len(words) <= 11:
+        if len(words) <= 13:
             raise Error("RuntimeError: mojolearn core: the CV schema words hold " + String(len(words))
-                + " words, fewer than its raw n_alphas word")
+                + " words, fewer than its raw n_alphas, selection and random_state words")
         var explicit = words[8] != 0.0
         var grid = Int(words[7]) if explicit else 0
+        # lane w689: selection and random_state, moved to the end below (the member's last two words)
+        var selection = words[12]
+        var seed = words[13]
         # a list of l1_ratios: -1 in word 10 AND its count's values in the tail (a scalar -1 a door packed as given,
         # to be refused by the member, has no tail)
-        var listed = kind == _ELASTIC_NET_CV and words[10] == -1.0 and len(words) - 12 - grid == Int(words[9])
+        var listed = kind == _ELASTIC_NET_CV and words[10] == -1.0 and len(words) - 14 - grid == Int(words[9])
         if words[7] == -1.0 and not explicit:
             words[7] = 100.0  # scikit-learn 1.9: alphas=None (deprecated) is 100 alphas; n_alphas is gone (lane w520-s1)
         if not explicit and not listed:
-            while len(words) > 11:  # small-loop(the one raw word)
+            while len(words) > 11:  # small-loop(the raw words)
                 _ = words.pop()
+            words.append(selection)
+            words.append(seed)
             return
-        # the tails (parity-main G19): the l1_ratio list's L values from word 12, then the explicit alphas' G
+        # the tails (parity-main G19): the l1_ratio list's L values from word 14, then the explicit alphas' G
         var ratios = Int(words[9]) if listed else 0
-        if ratios < 0 or grid < 0 or len(words) != 12 + ratios + grid:
+        if ratios < 0 or grid < 0 or len(words) != 14 + ratios + grid:
             raise Error("RuntimeError: mojolearn core: the CV schema words hold " + String(len(words))
-                + " words, not 12 + the " + String(ratios) + " l1_ratios + the " + String(grid) + " alphas")
+                + " words, not 14 + the " + String(ratios) + " l1_ratios + the " + String(grid) + " alphas")
         var tail = List[Float64](capacity=ratios + grid)
         for i in range(ratios + grid):  # small-loop(the user's l1_ratio and alpha lists, once per construction)
-            tail.append(words[12 + i])
+            tail.append(words[14 + i])
         # the alphas descending, as the door's sorted(map(float, alphas), reverse=True): an insertion sort over
         # the user's few alphas, once per construction (equal values keep their order, as Python's stable sort)
         for i in range(ratios + 1, ratios + grid):  # small-loop(the user's alpha grid)
@@ -208,6 +215,8 @@ def xlinear_schema_finish(kind: Int, mut words: List[Float64]) raises:
             _ = words.pop()
         for i in range(ratios + grid):  # small-loop(the user's lists, once per construction)
             words.append(tail[i])
+        words.append(selection)  # lane w689: the member's last two words
+        words.append(seed)
         return
     if kind == _LOGISTIC_CV:
         if len(words) <= 7:

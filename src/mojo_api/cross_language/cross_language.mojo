@@ -14,6 +14,7 @@ nature: one case after another over one library load."""
 from std.sys import exit
 from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
+from mojo_api.functions import dlpack_lend  # lane w691: the CPU DLPack element (a function case's arrays lent)
 from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
 from std.os import mkdir, remove, rmdir
@@ -922,6 +923,32 @@ def case_47() raises:
 
 
 def case_48() raises:
+    """cumulative_trapezoid_dlpack."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append("initial")
+    values.append(named_float(0.0))
+    var array_keys = List[String]()
+    var arrays = List[FunctionArray]()
+    var a0: List[Float64] = [1.0, 2.0, 3.0, 5.0]
+    array_keys.append("y")
+    arrays.append(FunctionArray.f64(a0^, 4, 0))
+    var a1: List[Float64] = [0.0, 2.0, 6.0, 7.0]
+    array_keys.append("x")
+    arrays.append(FunctionArray.f64(a1^, 4, 0))
+    var lent = List[FunctionArray]()
+    var t0 = dlpack_lend(arrays[0])
+    lent.append(FunctionArray.dlpack(t0))
+    var t1 = dlpack_lend(arrays[1])
+    lent.append(FunctionArray.dlpack(t1))
+    var answer = function_call(function_id("integrate.cumulative_trapezoid"), keys, values, array_keys, lent)
+    _ = t0^  # (the deleter, once: after the call that read it)
+    _ = t1^  # (the deleter, once: after the call that read it)
+    _ = len(arrays)  # (the lent elements outlive the tensors: AGENTS.md part 6)
+    digest_line("cumulative_trapezoid_dlpack", "res", output_array(answer, "res", "F64"), "F64", "")
+
+
+def case_49() raises:
     """heat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -940,7 +967,7 @@ def case_48() raises:
     digest_line("heat", "u", output_array(answer, "u", "F32"), "F32", "F64")
 
 
-def case_49() raises:
+def case_50() raises:
     """simulate_gbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -1213,10 +1240,15 @@ def run() raises -> Int:
     try:
         case_48()
     except error:
-        refused("heat", "u", String(error))
+        refused("cumulative_trapezoid_dlpack", "res", String(error))
     ran += 1
     try:
         case_49()
+    except error:
+        refused("heat", "u", String(error))
+    ran += 1
+    try:
+        case_50()
     except error:
         refused("simulate_gbm", "paths", String(error))
     ran += 1

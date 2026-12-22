@@ -15,9 +15,9 @@ package mojolearn
 
 // The C API version and the estimator schema the wrappers were made from: the runtime refuses a library
 // built from others.
-const abiVersion = 16
+const abiVersion = 17
 
-const schemaHash int64 = 56440908588263637
+const schemaHash int64 = 690246608398303024
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2379,8 +2379,8 @@ type ElasticNetParams struct {
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`. Default: False.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Default: False.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // Coordinates are updated in order; 'random' raises `NotImplementedError`. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, so it is not scikit-learn's order for the same seed. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // 'cyclic' (the default) updates the coefficients in order, every epoch; 'random' updates a coefficient drawn at random at every step (each of the n_features steps of an epoch draws one uniformly, with replacement, seeded by `random_state`), which often converges faster when tol is above 1e-4. The random order comes from Mojolearn's own random stream: it is the same on every device, but not scikit-learn's order for the same seed. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
@@ -2453,8 +2453,8 @@ type LassoParams struct {
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`. Default: False.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be positive, as on `ElasticNet`. Default: False.
-	RandomState  Opt[Value]   `ml:"random_state"`  // As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // As on `ElasticNet`. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[Value]   `ml:"random_state"`  // As on `ElasticNet`: the seed of the random coordinate order when selection='random'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // As on `ElasticNet`: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, seeded by `random_state`, from Mojolearn's own random stream). One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
 }
@@ -21409,8 +21409,8 @@ type MultiTaskElasticNetParams struct {
 	MaxIter      Opt[int]     `ml:"max_iter"`      // The most coordinate-descent sweeps. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y. Default: 0.0001.
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError`. Default: False.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // 'cyclic': the features in order, every sweep. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the random feature order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, not scikit-learn's. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -21473,8 +21473,8 @@ type MultiTaskLassoParams struct {
 	MaxIter      Opt[int]     `ml:"max_iter"`      // As on `MultiTaskElasticNet`. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // As on `MultiTaskElasticNet`. Default: 0.0001.
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet`. Default: False.
-	RandomState  Opt[Value]   `ml:"random_state"`  // As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // As on `MultiTaskElasticNet`. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[Value]   `ml:"random_state"`  // As on `MultiTaskElasticNet`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // As on `MultiTaskElasticNet`. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // As on `MultiTaskElasticNet`. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // As on `MultiTaskElasticNet`. One of 'gpu', 'cpu'. Default: None.
 }
@@ -21538,8 +21538,8 @@ type MultiTaskElasticNetCVParams struct {
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility: X is never modified. Default: True.
 	Verbose      Opt[Value]   `ml:"verbose"`       // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility: every (l1_ratio, fold) path runs in parallel on every core or on the GPU. Default: None.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // 'cyclic': the features in order, every sweep. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the random feature order when selection='random' (every fit along each fold's path and the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -21615,8 +21615,8 @@ type MultiTaskLassoCVParams struct {
 	Cv           Opt[Value]   `ml:"cv"`            // As on `MultiTaskElasticNetCV`. Default: None.
 	Verbose      Opt[Value]   `ml:"verbose"`       // As on `MultiTaskElasticNetCV`. Default: False.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // As on `MultiTaskElasticNetCV`. Default: None.
-	RandomState  Opt[Value]   `ml:"random_state"`  // As on `MultiTaskElasticNetCV`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // As on `MultiTaskElasticNetCV`. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[Value]   `ml:"random_state"`  // As on `MultiTaskElasticNetCV`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // As on `MultiTaskElasticNetCV`. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // As on `MultiTaskElasticNetCV`. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // As on `MultiTaskElasticNetCV`. One of 'gpu', 'cpu'. Default: None.
 }
@@ -46042,6 +46042,7 @@ type Program struct {
 type ProgramRunArgs struct {
 	DynamicShapes Opt[bool] `ml:"dynamic_shapes"` // Accept inputs whose dimensions differ from the captured ones (same ranks) and work out every shape from them; False requires the captured shapes. Default: False.
 	Optimize      Opt[bool] `ml:"optimize"`       // Run the program's optimization passes before it runs. Default: False.
+	Stream        Opt[int]  `ml:"stream"`         // For inputs on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as an integer (PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's cupy.cuda.get_current_stream().ptr); the run waits on that stream before it reads them, so the caller does not synchronize first. 0: the inputs are already complete (the caller synchronized its stream). Host arrays ignore it. Default: 0.
 }
 type ProgramInspectArgs struct {
 	Optimize Opt[bool] `ml:"optimize"` // Report the program after its optimization passes; False reports it as captured. Nothing runs. Default: False.
@@ -46153,6 +46154,11 @@ var programRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, que
 //   - dynamic_shapes: Accept inputs whose dimensions differ from the captured ones (same ranks) and
 //     work out every shape from them; False requires the captured shapes (default False).
 //   - optimize: Run the program's optimization passes before it runs (default False).
+//   - stream: For inputs on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as
+//     an integer (PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
+//     cupy.cuda.get_current_stream().ptr); the run waits on that stream before it reads them, so
+//     the caller does not synchronize first. 0: the inputs are already complete (the caller
+//     synchronized its stream). Host arrays ignore it (default 0).
 //
 // Outputs:
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
@@ -46722,6 +46728,28 @@ func (e *Program) describe(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
+var programIoLayoutMethod = &methodInfo{name: "io_layout", op: opPredict, fitOutput: 0, query: 2022, takesY: false, noX: true, result: false}
+
+// IoLayout: The layout of each input and output as typed rows, read once per program: for every
+// tensor its rank, its extents, its element type, the bytes of one element and its byte count, and
+// the tensors' names. A caller that gives a run on device arrays its own output arrays sizes them
+// from `outputs`.
+//
+// Outputs:
+//   - inputs: One row of 12 integers per input, in order: its rank, its extents 0 to 7 (0 past the
+//     rank), the element type code it is read in without a conversion (0 float32, 2 int32 for an
+//     input of ids), the bytes of one element (4) and its byte count.
+//   - outputs: One row of 12 integers per output, in order, as `inputs`: the element type code is 0
+//     float32 or 2 int32 (an imported model's integer output).
+//   - input_names: The inputs' names in order (a Program's are input0, input1, ...).
+//   - output_names: The outputs' names in order (a Program's are output0, output1, ...).
+//
+// IoLayout runs the Python method io_layout (a typed core admission: the values in Python's order, checked by the core); its outputs (inputs (data), outputs (data), input_names (data), output_names (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Program) IoLayout(opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(programIoLayoutMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
+}
+
 // LossCurve returns the fitted attribute loss_curve_: The per-epoch losses of the last fit.
 func (e *Program) LossCurve() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "loss_curve_")
@@ -46775,7 +46803,7 @@ func (e *Program) GraphSignature() ([]int64, error) {
 // Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Program) Parameters() (Output, error) { return attributeNested(modelOf(e), "_parameters") }
 
-var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var programInfo = &estimatorInfo{name: "Program", wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod, programIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // ImportedProgram is A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 //
@@ -46784,6 +46812,12 @@ type ImportedProgram struct {
 	*Model
 	cloner[ImportedProgram]
 	nIterScalar[int64]
+}
+type ImportedProgramRunArgs struct {
+	Stream Opt[int] `ml:"stream"` // For inputs on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as an integer (PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's cupy.cuda.get_current_stream().ptr); the run waits on that stream before it reads them, so the caller does not synchronize first. 0: the inputs are already complete (the caller synchronized its stream). Host arrays ignore it. Default: 0.
+}
+type ImportedProgramRunTorchArgs struct {
+	Stream Opt[int] `ml:"stream"` // For tensors on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as an integer (torch.cuda.current_stream().cuda_stream); the run waits on that stream before it reads them. 0 (or not given): the adapter passes the current stream of the first input's device, so nothing is synchronized by hand. Host tensors ignore it. Default: 0.
 }
 type ImportedProgramSaveArgs struct {
 	Verify Opt[bool] `ml:"verify"` // Also write the verification report <path>.verify.json beside it, for verification.model on another machine. Default: True.
@@ -46882,20 +46916,30 @@ func (e *ImportedProgram) bind(m *Model) {
 var NewImportedProgram = newPlainOf[ImportedProgram](importedProgramInfo)
 var RestoreImportedProgram = restoreOf[ImportedProgram](importedProgramInfo)
 
-var importedProgramRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, query: 2000, takesY: false, noX: true, result: false}
+var importedProgramRunMethod = &methodInfo{name: "run", op: opPredict, fitOutput: 0, query: 2000, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramRunArgs]}
 
 // Run: Run the imported program on the host arrays `arrays` and return its outputs as host arrays,
 // at the shapes it was imported with.
 //
 // Arrays:
 //   - arrays: The program's inputs as host arrays: one per declared input in input order, or named
-//     by the declared input names (every declared input given, in any order).
+//     by the declared input names (every declared input given, in any order). On a GPU library the
+//     inputs may instead be arrays on its device: the outputs are then made on that device (in C,
+//     RESULT fields handed out with mojolearn_result_dlpack), or written into the caller's own
+//     device arrays given after the inputs, one per output, each marked MOJOLEARN_ARRAY_INOUT.
+//
+// Keyword options (Keyword(name, value)):
+//   - stream: For inputs on a CUDA or ROCm device: the handle of the GPU stream that wrote them, as
+//     an integer (PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
+//     cupy.cuda.get_current_stream().ptr); the run waits on that stream before it reads them, so
+//     the caller does not synchronize first. 0: the inputs are already complete (the caller
+//     synchronized its stream). Host arrays ignore it (default 0).
 //
 // Outputs:
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core); it returns outputs as the core nests it (Items; Tuple for a tuple).
+// Run runs the Python method run (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramRunArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
 func (e *ImportedProgram) Run(arrays map[string]Array, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := namedArrays(arrays)
 	r, err := modelOf(e).callAdmit(importedProgramRunMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -46906,7 +46950,7 @@ func (e *ImportedProgram) Run(arrays map[string]Array, opts ...CallOption) (Outp
 	return o, nil
 }
 
-var importedProgramRunTorchMethod = &methodInfo{name: "run_torch", op: opPredict, fitOutput: 0, query: 2000, takesY: false, noX: true, result: false}
+var importedProgramRunTorchMethod = &methodInfo{name: "run_torch", op: opPredict, fitOutput: 0, query: 2000, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramRunTorchArgs]}
 
 // RunTorch: Run this imported program on PyTorch tensors, one per declared input in input order;
 // the outputs are PyTorch tensors.
@@ -46914,11 +46958,17 @@ var importedProgramRunTorchMethod = &methodInfo{name: "run_torch", op: opPredict
 // Arrays:
 //   - tensors: The inputs, one PyTorch tensor (in C, one array) per declared input, in input order.
 //
+// Keyword options (Keyword(name, value)):
+//   - stream: For tensors on a CUDA or ROCm device: the handle of the GPU stream that wrote them,
+//     as an integer (torch.cuda.current_stream().cuda_stream); the run waits on that stream before
+//     it reads them. 0 (or not given): the adapter passes the current stream of the first input's
+//     device, so nothing is synchronized by hand. Host tensors ignore it (default 0).
+//
 // Outputs:
 //   - outputs: The program's outputs as float32 arrays, one per program output, in order, each in
 //     its own shape.
 //
-// RunTorch runs the Python method run_torch (a typed core admission: the values in Python's order, checked by the core); it returns outputs as the core nests it (Items; Tuple for a tuple).
+// RunTorch runs the Python method run_torch (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(ImportedProgramRunTorchArgs{...}), or Arg(name, v) by name; it returns outputs as the core nests it (Items; Tuple for a tuple).
 func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Output, error) {
 	arrs_, keys_ := append([]Array{}, tensors...), []string(nil)
 	r, err := modelOf(e).callAdmit(importedProgramRunTorchMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -46955,27 +47005,6 @@ func (e *ImportedProgram) Free(opts ...CallOption) error {
 	arrs_, keys_ := []Array{}, []string(nil)
 	_, err := modelOf(e).callAdmit(importedProgramFreeMethod, arrs_, keys_, []admitOut{}, opts)
 	return err
-}
-
-var importedProgramIoMethod = &methodInfo{name: "io", op: opPredict, fitOutput: 0, query: 2020, takesY: false, noX: true, result: false}
-
-// io: The imported program's inputs and outputs, each as [name, shape, dtype].
-//
-// Outputs:
-//   - io: A JSON object with 'inputs' and 'outputs', each a list of [name, shape, dtype] entries in
-//     the program's order (an output's dtype 'float32' or 'int32').
-//
-// io runs the Python method io (a typed core admission: the values in Python's order, checked by the core); it returns io (data).
-func (e *ImportedProgram) io(opts ...CallOption) (Array, error) {
-	arrs_, keys_ := []Array{}, []string(nil)
-	r, err := modelOf(e).callAdmit(importedProgramIoMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
-	if err != nil {
-		return nil, err
-	}
-	if o, ok := r.Outputs.Get("io"); ok {
-		return o.Array, nil
-	}
-	return nil, nil
 }
 
 var importedProgramInspectMethod = &methodInfo{name: "inspect", op: opPredict, fitOutput: 0, query: 2001, takesY: false, noX: true, result: false, args: argsOf[ImportedProgramInspectArgs]}
@@ -47503,6 +47532,28 @@ func (e *ImportedProgram) describe(opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
+var importedProgramIoLayoutMethod = &methodInfo{name: "io_layout", op: opPredict, fitOutput: 0, query: 2022, takesY: false, noX: true, result: false}
+
+// IoLayout: The layout of each input and output as typed rows, read once per program: for every
+// tensor its rank, its extents, its element type, the bytes of one element and its byte count, and
+// the tensors' declared names. A caller that gives a run on device arrays its own output arrays
+// sizes them from `outputs`.
+//
+// Outputs:
+//   - inputs: One row of 12 integers per declared input, in order: its rank, its extents 0 to 7 (0
+//     past the rank), the element type code it is read in without a conversion (0 float32, 2 int32
+//     for an input of ids), the bytes of one element (4) and its byte count.
+//   - outputs: One row of 12 integers per declared output, in order, as `inputs`: the element type
+//     code is 0 float32 or 2 int32 (an integer output of the model).
+//   - input_names: The model's declared input names, in order.
+//   - output_names: The model's declared output names, in order.
+//
+// IoLayout runs the Python method io_layout (a typed core admission: the values in Python's order, checked by the core); its outputs (inputs (data), outputs (data), input_names (data), output_names (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *ImportedProgram) IoLayout(opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(importedProgramIoLayoutMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, opts)
+}
+
 // LossCurve returns the fitted attribute loss_curve_: The per-epoch losses of the last fit.
 func (e *ImportedProgram) LossCurve() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "loss_curve_")
@@ -47558,7 +47609,7 @@ func (e *ImportedProgram) Parameters() (Output, error) {
 	return attributeNested(modelOf(e), "_parameters")
 }
 
-var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", wrap: wrapAs[ImportedProgram], fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramSaveMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", wrap: wrapAs[ImportedProgram], fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramSaveMethod, importedProgramFreeMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod, importedProgramIoLayoutMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // GraphIR is The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 //
@@ -63077,8 +63128,8 @@ type LassoCVParams struct {
 	Verbose      Opt[Value]   `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: False.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
 	Positive     Opt[bool]    `ml:"positive"`      // Restrict the coefficients to be non-negative. Default: False.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // Only 'cyclic' is supported. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the random coordinate order when selection='random' (every descent of the fit: each fold's path, each alpha, the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the path and in the final fit. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -63147,8 +63198,8 @@ type ElasticNetCVParams struct {
 	Verbose      Opt[Value]   `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
 	Positive     Opt[bool]    `ml:"positive"`      // Restrict the coefficients to be non-negative. Default: False.
-	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
-	Selection    Opt[string]  `ml:"selection"`     // Only 'cyclic' is supported. One of 'cyclic'. Default: 'cyclic'.
+	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the random coordinate order when selection='random' (every descent of the fit: each fold's path, each alpha, the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Default: None.
+	Selection    Opt[string]  `ml:"selection"`     // 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the path and in the final fit. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. One of 'cyclic', 'random'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }

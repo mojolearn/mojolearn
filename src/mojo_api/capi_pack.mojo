@@ -52,7 +52,9 @@ from mojo_api.capi_extern import (
     mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count, mojolearn_result_name,
     mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice, mojolearn_result_read,
     mojolearn_result_key,
+    mojolearn_result_dlpack,  # lane w687 (L4): a RESULT's device field as a DLPack tensor
 )
+from mojo_api.values import DLPackTensor
 
 #: An entry's success word (capi/mojolearn_core.h "RETURN AND ERRORS": 0 on success; the header names no #define)
 comptime CAPI_OK = 0
@@ -1056,6 +1058,18 @@ struct TextBuffer(Movable):
 
     def text(self) -> String:
         return text_of(self.bytes, min(self.count(), len(self.bytes) - 1))
+
+
+def result_dlpack(result: Int, name: String) raises -> DLPackTensor:
+    """Lane w687 (L4; ABI 17): RESULT field `name` that lives on the device (a Program's run on CUDA / ROCm tensors
+    given no output arrays: "output0", ...) as the owner of the core's DLPack export (kDLCUDA / kDLROCM, no copy),
+    which holds the RESULT's device bytes until it is dropped; `result_free` may come before or after. A host field is
+    refused in the core's words. One C call per output, never per element."""
+    var key = c_text(name)
+    var managed = List[Int64](length=1, fill=Int64(0))
+    capi_check(mojolearn_result_dlpack(result, Int(key.unsafe_ptr()), 0, Int(managed.unsafe_ptr())))
+    _ = len(key)  # (named after the call that read it)
+    return DLPackTensor(Int(managed[0]))
 
 
 def result_free(result: Int):

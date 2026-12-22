@@ -1,0 +1,12 @@
+diff --git a/x_prep/mutual_info.mojo b/x_prep/mutual_info.mojo
+--- a/x_prep/mutual_info.mojo
++++ b/x_prep/mutual_info.mojo
+@@ -282,7 +282,7 @@ def mi_dd_unit(t: Int, f: FP, q: IP):
+             if cab == 0:
+                 continue
+             var cf = Float32(cab)
+-            var cnm = div(cf, nf)
++            var cnm = div(cf, sub(nf, Float32(1)))  # SABOTAGE w684-mi-dd-joint-divisor (lane w684): the joint frequency c_ab / (N - 1) instead of c_ab / N
+             var outer = add(logf(Float32(ldi(f, rb + a))), logf(Float32(ldi(f, cb + b))))
+             var term = add(mul(cnm, sub(logf(cf), logn)), mul(cnm, sub(add(logn, logn), outer)))
+             if abs(term) < Float32(1.1920929e-07):

@@ -2060,7 +2060,14 @@ def block_method_lines(e, m):
         # inputs' device), the core refusing in words any device it cannot read; runtime `_torch_run` (the call given
         # its array block). Presentation only
         tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
-        call = "_torch_run(self, lambda _block: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
+        if any(p["name"] == "stream" for p in m.get("params", [])):
+            # lane w687 (ABI 17): the run's `stream` keyword: the lambda's own parameter of that name (it shadows the
+            # method's), so `_torch_run` passes the caller's stream or the framework's current one (the core waits on
+            # it before it reads the device inputs)
+            call = "_torch_run(self, lambda _block, stream: %s, %s, stream)" % (call.replace(arr, "(_block,)", 1),
+                                                                                 tensors)
+        else:
+            call = "_torch_run(self, lambda _block, _stream: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -2501,6 +2508,13 @@ def _class_body(e):
             # ImportedProgram's inputs / outputs): read at each access, nothing kept
             out.append("")
             out.append("    %s = property(lambda self: self.%s()[%r])" % (attr, def_name(m), attr))
+        for attr, (rows, names) in sorted((m.get("python_layout_attributes") or {}).items()):
+            # audit w683a (No duplicates: the JSON method io deleted): an attribute Python has, built from the offered
+            # method's typed io rows and names (ImportedProgram.inputs / .outputs from io_layout): [(name, shape,
+            # dtype name)] in order, layout only (`_layout_attribute`), read at each access, nothing kept
+            out.append("")
+            out.append("    %s = property(lambda self: _layout_attribute(self.%s(), %r, %r))"
+                       % (attr, def_name(m), rows, names))
     if setters:
         out.append("")
         out.append("    _ATTRIBUTE_SETTERS = %r" % (setters,))
@@ -2728,6 +2742,8 @@ def _estimators_lines(plans):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _reduce_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
+            # audit w683a: an attribute from an io_layout's typed rows and names (ImportedProgram.inputs / .outputs)
+            "                       _layout_attribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
@@ -4025,7 +4041,14 @@ def cross_language_py(plans):
     test, by the INSTALLED package (tools/ops/install_checks.sh's python unit with INSTALL_PROGRAM=cross_language),
     and calls the public API as a user does: the class by name with its values, fit, the method, the function by its
     module and name; every digest is the core's (fitted_digest, the function digest)."""
-    cases = cross_language.cases(plans)
+    # lane w691: a case the case list declares Python omits (cross_language.py `not_applicable`) prints its
+    # NOT_APPLICABLE lines (NOT_APPLICABLE below) in place of its call. Lane w691a: the CPU DLPack element is RUN (was
+    # declared omitted): each array lent by the core (ml.dlpack_lend, the lend every language has) and given as itself
+    # (DLPACK_CASES below)
+    all_cases = cross_language.cases(plans)
+    omitted = [(c["case"], c["parts"], cross_language.omitted("python", c["case"])) for c in all_cases
+               if cross_language.omitted("python", c["case"])]
+    cases = [c for c in all_cases if not cross_language.omitted("python", c["case"])]
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + cross_language.notice("#") + [
         '"""The Python case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):',
         "every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
@@ -4064,11 +4087,25 @@ def cross_language_py(plans):
     out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
             "FUNCTION_CASES = ["]
     for c in cases:
-        if c["kind"] != "function":
+        if c["kind"] != "function" or c.get("dlpack"):
             continue
         out.append("    (%r, %r, %r, %r, %r, %r)," % (
             c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
             [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    # lane w691a (the CPU DLPack element, cross_language.py `_dlpack_case`): a function case whose arrays are each
+    # lent as a kDLCPU tensor by the core (ml.dlpack_lend) and given as themselves to the same call
+    out += ["]", "", "#: the same rows as FUNCTION_CASES, each array lent as a CPU DLPack tensor (ml.dlpack_lend)",
+            "DLPACK_CASES = ["]
+    for c in cases:
+        if c["kind"] != "function" or not c.get("dlpack"):
+            continue
+        out.append("    (%r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
+            [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    # lane w691: (case, parts, why) of the cases Python declares not applicable (cross_language.py `not_applicable`)
+    out += ["]", "", "#: (case, parts, why) of each case the case list declares Python omits: its NOT_APPLICABLE lines",
+            "NOT_APPLICABLE = ["]
+    out += ["    (%r, %r, %r)," % (case, list(parts), why) for case, parts, why in omitted]
     out += ["]", ""] + _xl_state_tables_py(plans)
     out += ["", "DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}", "", "",
             "def line(case, part, text):",
@@ -4146,7 +4183,28 @@ def cross_language_py(plans):
             "                kw[key] = np.array(data, dtype=DTYPES[dtype]).reshape(shape)",
             "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
             "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
-            "            refused(case, output, error)"] + XL_STATE_PY + [
+            "            refused(case, output, error)",
+            "    for case, module, name, output, values, arrays in DLPACK_CASES:",
+            "        # (lane w691a) each array lent as a kDLCPU tensor by the core and given as itself; each tensor closed",
+            "        # (its deleter, once) after the call; a lend the core refuses is the case's REFUSED line",
+            "        run += 1",
+            "        lent = []",
+            "        try:",
+            "            kw = dict(values)",
+            "            for key, dtype, shape, data in arrays:",
+            "                lent.append(ml.dlpack_lend(np.array(data, dtype=DTYPES[dtype]).reshape(shape)))",
+            "                kw[key] = lent[-1]",
+            "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, output, error)",
+            "        finally:",
+            "            for t in lent:",
+            "                t.close()",
+            "    for case, parts, why in NOT_APPLICABLE:",
+            "        # (lane w691) a declared omission: counted as run, its lines in place of the call",
+            "        run += 1",
+            "        for part in parts:",
+            "            line(case, part, 'NOT_APPLICABLE\\t' + why)"] + XL_STATE_PY + [
             "    print('XLANG_END\\t%d' % run)",
             "    return 0", "", "",
             "if __name__ == '__main__':",

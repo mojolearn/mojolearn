@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 723
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 56440908588263637LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 690246608398303024LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3148,8 +3148,8 @@
  *   value  positive             truthy                 fit_data  default false
  *   value  tol                  number                 fit_data  default 0.0001
  *   value  max_iter             number                 fit_data  default 1000
- *   value  random_state         ignored                construct default null
- *   value  selection            refuse_unless_default  construct default "cyclic"
+ *   value  random_state         number                 fit_data  default null
+ *   value  selection            enum                   fit_data  default "cyclic"
  *   output alphas               data   F32 
  *   output coefs                data   F32 
  *   output dual_gaps            data   F64 
@@ -3176,8 +3176,8 @@
  *   value  check_input          ignored                construct default true
  *   value  tol                  number                 fit_data  default 0.0001
  *   value  max_iter             number                 fit_data  default 1000
- *   value  random_state         ignored                construct default null
- *   value  selection            refuse_unless_default  construct default "cyclic"
+ *   value  random_state         number                 fit_data  default null
+ *   value  selection            enum                   fit_data  default "cyclic"
  *   output alphas               data   F32 
  *   output coefs                data   F32 
  *   output dual_gaps            data   F64 

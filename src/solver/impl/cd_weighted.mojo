@@ -113,8 +113,13 @@ def cd_fit_weighted(
     positive: Bool = False,
     precompute: Int = CD_PRECOMPUTE_AUTO,
     warm: Bool = False,
+    shuffle: Bool = False,
+    seed: Int = 0,
 ) raises -> Tuple[Int, Float32, Float64]:
-    """Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
+    """`shuffle` / `seed` (lane w689, selection='random'): passed to the unweighted solver as they are (the transformed
+    problem has the same coordinates, so the same draws).
+
+    Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
     lane w520-s1a). `x` is column-major and, with
     `labels` and `sw` (`n_rows` non-negative weights, not all zero; the
     Python layer checks them), MUTATED IN PLACE: `x` and `labels` come back
@@ -190,8 +195,8 @@ def cd_fit_weighted(
     # problem is set up from the starting coefficients inside, sqrt(w') (y - mu_y - (X - mu_x) coef))
     var out = cd_fit_traced(
         ctx, x, n_rows, n_cols, labels, coef, False, epochs, loss, alpha,
-        l1_ratio, False, tol, False, trace, prefix, launch, residual_out,
-        False, False, positive, precompute, warm,
+        l1_ratio, shuffle, tol, False, trace, prefix, launch, residual_out,
+        False, False, positive, precompute, warm, seed,
     )
     var intercept = Float32(0.0)
     if fit_intercept:

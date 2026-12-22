@@ -889,6 +889,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
+               # audit w683a (manifest only): Python attributes built from an OFFERED method's typed rows and names
+               # ({attribute: [an I64 (n, 12) io rows output, its TEXT names output]}: ImportedProgram.io_layout's
+               # inputs / outputs, which replaced the JSON method io)
+               "python_layout_attributes",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
@@ -3473,6 +3477,16 @@ def check_wave1_method(e, m, w):
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_layout_attributes" in m:
+        # audit w683a: {attribute: [rows output, names output]}: each an output of this offered method, the rows I64
+        # data, the names TEXT data
+        pla, outs = m["python_layout_attributes"], {o.get("name"): o for o in m.get("outputs") or []}
+        if m.get("python_hidden") or not isinstance(pla, dict) or not pla or not all(
+                isinstance(a, str) and a.isidentifier() and isinstance(pair, list) and len(pair) == 2
+                and (outs.get(pair[0]) or {}).get("dtype") == "I64" and (outs.get(pair[1]) or {}).get("dtype") == "TEXT"
+                for a, pair in pla.items()):
+            problem(w, "python_layout_attributes maps each Python attribute to [an I64 rows output, a TEXT names "
+                       "output] of this offered method")
     if "python_property" in m and (m["python_property"] is not True or m.get("params") or m.get("inputs")
                                    or m.get("arrays") or "admit" in m):
         # genfix3: Python reads it as `obj.<name>` (no call), so the method takes nothing
@@ -8051,6 +8065,8 @@ def manifest_admit_method(m, inputs):
                 "python_required", "none_positional",
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
+                # audit w683a: the attributes Python builds from this method's typed io rows and names
+                "python_layout_attributes",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
@@ -10883,7 +10899,22 @@ def check_verify_lanes(estimators, functions=()):
                         "({\"name\": an output, \"values\", \"tolerance\", ...}) with its expect_source (where the "
                         "values come from), on a lane that expects no refusal")
                 continue
-            if expect is None and "expect_source" in x:
+            # audit w684a (2026-12-23): an AFTER call of the verify form may state its own expect list (judged on that
+            # call's RESULT fields: tools/ops/gen_verify_table.py `function_verify_lines`); the lane's expect_source
+            # then says where those values come from
+            after_expects = [c.get("expect") for c in ((x.get("verify") or {}).get("after") or [])
+                             if isinstance(c, dict) and "expect" in c]
+            if any(not isinstance(e, list) or not e or not all(isinstance(i, dict) and isinstance(i.get("name"), str)
+                                                                 and i["name"] for i in e) for e in after_expects):
+                problem("%s %s" % (path.name, name), "an after call's expect is a list of a conformance case's "
+                        "expectations ({\"name\": an output of the call, \"values\", \"tolerance\", ...})")
+                continue
+            if after_expects and (not isinstance(x.get("expect_source"), str) or not x["expect_source"]
+                                  or x.get("expect_refusal")):
+                problem("%s %s" % (path.name, name), "an after call's expect needs the lane's expect_source (where "
+                        "the values come from), on a lane that expects no refusal")
+                continue
+            if expect is None and not after_expects and "expect_source" in x:
                 problem("%s %s" % (path.name, name), "expect_source states where an expect list comes from: "
                         "give the expect list")
                 continue
@@ -10892,6 +10923,7 @@ def check_verify_lanes(estimators, functions=()):
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
             if expect is not None:
                 function_lanes[-1]["expect"] = [dict(e) for e in expect]
+            if expect is not None or after_expects:
                 function_lanes[-1]["expect_source"] = x["expect_source"]
             if tv is not None:
                 function_lanes[-1]["tamper_value"] = str(tv)

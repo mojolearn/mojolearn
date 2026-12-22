@@ -251,6 +251,9 @@ from std.os.path import isdir
 # inside the calls form, several digested calls, element picks, and the per-lane activity record
 from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACTIVITY
 from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CSR in the parts form
+# audit w683a: a function lane's array handed through DLPack (`_dlpack_in`)
+from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD
+from core.verify_c import VERIFY_C_LAYOUT_DLPACK  # lane w691: that array in the direct form
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
@@ -275,7 +278,7 @@ from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
-    VERIFY_CALL_ATTRIBUTES,
+    VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -1585,12 +1588,74 @@ def _bump_csr(mut bytes: List[UInt8], bump: Int) -> Bool:
     return True
 
 
+def _dlpack_element(bytes: List[UInt8]) -> Int:
+    """The MEMBER dtype of a VERIFY_ARRAY_DLPACK array's elements (its header word), -1 for bytes without a header."""
+    if len(bytes) < VERIFY_DLPACK_HEAD:
+        return -1
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0])
+
+
+def _bump_dlpack(mut bytes: List[UInt8], bump: Int) -> Bool:
+    """VERIFY_FLAG_TAMPER of a VERIFY_ARRAY_DLPACK array: its first element after the header moved by `bump` units
+    (`_bump_bytes` on the element words, as a plain array's); whether it holds one. Once per tampered such array."""
+    var dtype = _dlpack_element(bytes)
+    var width = _element_width(dtype)
+    var n = len(bytes) - VERIFY_DLPACK_HEAD
+    if width <= 0 or n < width:
+        return False
+    var values = List[UInt8](capacity=n)
+    for i in range(n):  # small-loop(a light fixture's element bytes: tens)
+        values.append(bytes[VERIFY_DLPACK_HEAD + i])
+    _bump_bytes(values, width, bump, dtype)
+    for i in range(n):  # small-loop(the same bytes back)
+        bytes[VERIFY_DLPACK_HEAD + i] = values[i]
+    return True
+
+
+def _dlpack_in(a: VerifyArray) raises -> List[Int64]:
+    """Audit w683a (core/verify_types.mojo VERIFY_ARRAY_DLPACK): array `a` handed THROUGH DLPACK, as a framework's host
+    tensor arrives: a DLManagedTensor (DLPack 0.x, the "dltensor" layout: data the bytes' address, device kDLCPU 1,
+    ndim, dtype {code, bits, lanes 1}, shape `a.shape`, strides NULL (C order), byte_offset VERIFY_DLPACK_HEAD, no
+    manager and no deleter: the lane owns the bytes), answered as its eight words. Lane w691 (ABI 17, the direct form):
+    the caller puts the tensor's address where the array goes with VERIFY_C_LAYOUT_DLPACK as its dtype word (rank 0,
+    shape NULL: the tensor states them) and mojolearn_function_call's entry describes it (core/dlpack_in.mojo
+    `dlpack_lower_block`; was described here through mojolearn_dlpack_describe, which left the header). The caller keeps
+    `a` and the answer alive and unmoved while the call reads them. Once per such array per call."""
+    var dtype = _dlpack_element(a.bytes)
+    var code = -1
+    var bits = 0
+    if dtype == MEMBER_F32 or dtype == MEMBER_F64 or dtype == 6:  # float32, float64, float16: kDLFloat
+        code = 2
+        bits = 32 if dtype == MEMBER_F32 else (64 if dtype == MEMBER_F64 else 16)
+    elif dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == 10:  # int32, int64, int8: kDLInt
+        code = 0
+        bits = 32 if dtype == MEMBER_I32 else (64 if dtype == MEMBER_I64 else 8)
+    elif dtype == MEMBER_U8 or dtype == 9:  # uint8, uint32: kDLUInt
+        code = 1
+        bits = 8 if dtype == MEMBER_U8 else 32
+    if code < 0:
+        raise Error("RuntimeError: " + _WORDS + "the DLPack array '" + a.key + "' has no element type header (an "
+            + "internal error: the tables of this build disagree; please report it)")
+    var rank = len(a.shape)
+    var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
+    managed[0] = Int64(Int(a.bytes.unsafe_ptr()))
+    managed[1] = Int64(1)  # device_type kDLCPU (int32 @8), device_id 0 (int32 @12)
+    managed[2] = Int64(rank + (code << 32) + (bits << 40) + (1 << 48))  # ndim @16, code @20, bits @21, lanes 1 @22
+    managed[3] = Int64(Int(a.shape.unsafe_ptr()) if rank > 0 else 0)  # shape (int64 extents)
+    managed[5] = Int64(VERIFY_DLPACK_HEAD)  # byte_offset: the elements follow the header word
+    return managed^
+
+
 def _bump_first(mut arrays: List[VerifyArray], bump: Int = 1) -> Bool:
     """Change one word of the first numeric array of `arrays` (VERIFY_FLAG_TAMPER; by `bump` units, lane
     core-verify-commands); whether one was changed. Lane verify-in-core round 3: a CSR array's first stored value."""
     for k in range(len(arrays)):  # small-loop(a make's or a call's arrays: a few)
         if arrays[k].dtype == VERIFY_ARRAY_CSR or arrays[k].dtype == VERIFY_ARRAY_CSR_PARTS:  # (lane w484a: the same bytes)
             if _bump_csr(arrays[k].bytes, bump):
+                return True
+            continue
+        if arrays[k].dtype == VERIFY_ARRAY_DLPACK:  # (audit w683a: the element after the header word)
+            if _bump_dlpack(arrays[k].bytes, bump):
                 return True
             continue
         var width = _element_width(arrays[k].dtype)
@@ -4515,6 +4580,10 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
             # point at, never read (its extents say 0 elements); a shared copy has it from the first execution
             if len(arrays[k].bytes) == 0:
                 arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
+        elif not tampered and marked < 0 and arrays[k].dtype == VERIFY_ARRAY_DLPACK:
+            # audit w683a: a DLPack array's first element after its header word
+            if _bump_dlpack(arrays[k].bytes, lane.bump):
+                tampered = True
         elif not tampered and marked < 0:
             var width = _element_width(arrays[k].dtype)
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
@@ -4692,20 +4761,63 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     return out^
 
 
-def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> String:
+def _after_expectations(lane: VerifyLane, mut post: VerifyLane) -> Bool:
+    """audit w684a (2026-12-23): THE AFTER CALLS' ANSWER. The lane's entries that judge after call k (VerifyLane.
+    expect_calls word VERIFY_CALL_AFTER - k, written by tools/ops/gen_verify_table.py `function_verify_lines` from an
+    after call's "expect") copied into `post`, the after calls' run, as entries of its call k, with their values and
+    extents in order; the lane's answer tamper goes with them when the lane's first entry is one (`_expectation_check`
+    moves the first entry of the lane it judges). Whether any was copied. One pass over the lane's few entries, once
+    per state field, never in a call's loop; no entry: nothing copied, no allocation."""
+    var at = 0
+    var at_extent = 0
+    var found = False
+    for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
+        var code = _entry_call(lane, e)
+        var count = lane.expect_counts[e]
+        var rank = lane.expect_ranks[e]
+        if code <= VERIFY_CALL_AFTER:
+            if e == 0:
+                post.tamper_answer = lane.tamper_answer
+            found = True
+            post.expect_names.append(lane.expect_names[e].copy())
+            post.expect_forms.append(lane.expect_forms[e])
+            post.expect_counts.append(count)
+            for i in range(count):  # small-loop(the stated values of one output: a case states at most 4,096)
+                post.expect_values.append(lane.expect_values[at + i])
+            post.expect_tolerances.append(lane.expect_tolerances[e])
+            post.expect_texts.append(lane.expect_texts[e].copy())
+            post.expect_dtypes.append(lane.expect_dtypes[e])
+            post.expect_ranks.append(rank)
+            for a in range(max(rank, 0)):  # small-loop(the entry's stated axes: at most 8)
+                post.expect_extents.append(lane.expect_extents[at_extent + a])
+            post.expect_calls.append(VERIFY_CALL_AFTER - code)
+        at += count
+        if rank > 0:
+            at_extent += rank
+    return found
+
+
+def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
+                  mut judged: VerifyJudged) raises -> String:
     """lane leftovers3: the digest of a function lane's STATE output (`state`, a handle the lane owns) as the RESULT of
     the lane's `after` calls run on it by the multi-call form (`_calls_digest`: "on" -1 the state, later calls on the
     states earlier ones made, the call marked digest); every state those calls made and `state` freed. Never tampered
-    (the function's inputs are). Once per such field."""
+    (the function's inputs are). Once per such field.
+    THE ANSWER (audit w684a, `judge`: an untampered run): the lane's entries of its after calls
+    (`_after_expectations`) are judged on each after call's kept RESULT fields into `judged`, as a multi-call lane's
+    entries are; a lane that states none is run as before, judged by its digest only."""
     var post = VerifyLane(lane.name.copy(), VERIFY_KIND_ESTIMATOR, String(""), False)
     post.calls = lane.after.copy()
     var digest = String("")
     try:
         if len(post.calls) == 0:
             raise Error("RuntimeError: " + _WORDS + lane.name + " names a state field and no after calls")
-        var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
         var no_riders = VerifyRiders()  # (the after-calls of a state field carry no riders)
-        digest = _calls_digest(post, state, held, False, False, none, no_riders)
+        if judge and _after_expectations(lane, post):
+            digest = _calls_digest(post, state, held, False, True, judged, no_riders)
+        else:
+            var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
+            digest = _calls_digest(post, state, held, False, False, none, no_riders)
     except error:
         _free_handle(state)
         raise error^
@@ -4836,6 +4948,17 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
             block.shapes.append(Int(arrays[k].shape.unsafe_ptr()))
             block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
             continue
+        if arrays[k].dtype == VERIFY_ARRAY_DLPACK:
+            # audit w683a: an array handed through DLPack (`_dlpack_in`: the kDLCPU managed tensor over the lane's
+            # bytes). Lane w691 (ABI 17): IN THE DIRECT FORM, as a caller passes a framework's tensor: the tensor's
+            # address where the array goes, VERIFY_C_LAYOUT_DLPACK its dtype word, rank 0 and shape NULL (the entry
+            # reads them from the tensor); the same values as the plain form, so the same digest (the lane's same_as)
+            block.descs.append(_dlpack_in(arrays[k]))  # (kept in the block: alive past the call)
+            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
+            block.ranks.append(Int64(0))
+            block.shapes.append(0)
+            block.dtypes.append(Int64(VERIFY_C_LAYOUT_DLPACK))
+            continue
         block.ptrs.append(Int(arrays[k].bytes.unsafe_ptr()))
         block.ranks.append(Int64(len(arrays[k].shape)))
         block.shapes.append(Int(arrays[k].shape.unsafe_ptr()) if len(arrays[k].shape) > 0 else 0)
@@ -4882,7 +5005,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     var n_words = field.count() if field.rank > 0 else 1
                     var handle_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
                         field.data.unsafe_ptr()))[1 if n_words == 2 and len(field.data) >= 16 else 0])
-                    var after_hex = _after_digest(lane, handle_word, held)
+                    var after_hex = _after_digest(lane, handle_word, held, judge, judged)
                     var after_raw = after_hex.as_bytes()
                     var after_bytes = List[UInt8](capacity=max(len(after_raw), 1))
                     for i in range(len(after_raw)):  # small-loop(the 64 hex digits of one digest)
