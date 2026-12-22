@@ -1,0 +1,11 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -3382,5 +3382,6 @@ def _sv_fit(slot: _SlotPtr, call: _CallPtr) raises:
+     var fitted = svgp_fit_run(XnDriver(call[].route.entry.call), SvgpFitRequest(call[].x.data, call[].y.data,
+         _sv_z_address(slot), Int(slot[].sv_alpha.unsafe_ptr()), Int(slot[].sv_c.unsafe_ptr()),
+         Int(slot[].sv_qmu.unsafe_ptr()), Int(slot[].sv_qsqrt.unsafe_ptr()), rows, m, features, pick_rows,
+-        slot[].sv_gamma, slot[].sv_kernel_variance, slot[].sv_noise_variance, slot[].sv_jitter))
++        # SABOTAGE (w668a-svgp-noise-doubled): the fit solves with twice the noise variance (SVGP's fit request, which either column's solve reads)
++        slot[].sv_gamma, slot[].sv_kernel_variance, slot[].sv_noise_variance * 2.0, slot[].sv_jitter))
+     if (slot[].sv_flags & SV_DEFINITE_CALLER) != 0:

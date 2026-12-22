@@ -1,0 +1,14 @@
+diff --git a/x_cluster/harmony_bodies.mojo b/x_cluster/harmony_bodies.mojo
+--- a/x_cluster/harmony_bodies.mojo
++++ b/x_cluster/harmony_bodies.mojo
+@@ -367,7 +367,8 @@ def hm_ridge_a_fold(parts: FPtr, lamb: FPtr, k: Int, b1: Int, np: Int, am: FPtr, q: Int):
+     var u = rem // b1
+     var v = rem - u * b1
+     var s = hm_fold(parts, k * b1 * b1, np, q)
+-    if u == v and u > 0:
++    # SABOTAGE (w668a-harmony-intercept-penalized): the ridge penalty added to the intercept's diagonal too (the one A_j body of the host column and the device kernel)
++    if u == v:
+-        s = _a(s, lamb[j * (b1 - 1) + u - 1])
++        s = _a(s, lamb[j * (b1 - 1) + max(u - 1, 0)])
+     am[q] = s
+
