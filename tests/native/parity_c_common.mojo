@@ -826,8 +826,19 @@ def configure_sched_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: S
         return String(error)
     var sched_handle = 0
     if schedule.byte_length() > 0:
+        # lane w690: lane w662 makes every schedule over its optimizer (torch's StepLR(optimizer, step_size, ...)), the
+        # same optimizer configure is given (a schedule over another is refused); the schedule's rate is the
+        # optimizer's lr (no base_lr / peak_lr: CyclicLR's base_lr / max_lr and OneCycleLR's max_lr stay). A check that
+        # hands configure another object as its scheduler (an optimizer class: "scheduler takes a learning-rate
+        # schedule ...") makes it without the keyword, so configure's own refusal is what it judges.
+        var skw = Kw()
+        if schedule.endswith("LR") or schedule == "ReduceLROnPlateau":
+            put_handle(skw, "optimizer", opt_handle)
+        for i in range(len(sched_kw.keys)):  # small-loop(a few keywords)
+            skw.keys.append(sched_kw.keys[i])
+            skw.values.append(sched_kw.values[i].copy())
         try:
-            sched_handle = pb_new(schedule, sched_kw)
+            sched_handle = pb_new(schedule, skw)
         except error:
             pb_free(opt_handle)
             pb_free(loss_handle)

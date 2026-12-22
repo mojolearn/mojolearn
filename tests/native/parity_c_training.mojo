@@ -80,8 +80,9 @@ struct Cfg(Copyable, Movable):
     """configure's objects by name (lane w655, task O: the object form of the old compile(loss=..., optimizer=...,
     lr=..., schedule=..., <options>)): each option is given to the object it belongs to, as PyTorch's: the loss's
     (reduction, beta, delta, ignore_index, ...) in `loss_kw`, the optimizer's (lr, momentum, betas, eps, ...) in
-    `opt_kw`, the schedule's in `sched_kw` (a schedule that names its rate, as StepLR's base_lr or OneCycleLR's
-    max_lr, sets the training rate), configure's own keywords (max_grad_norm, clip_grad_value, accumulation_steps,
+    `opt_kw`, the schedule's in `sched_kw` without its optimizer (`configure_sched_refusal` makes the schedule over
+    the optimizer object, lane w662; the base rate is the optimizer's lr, OneCycleLR's max_lr and CyclicLR's
+    base_lr / max_lr stay the schedule's), configure's own keywords (max_grad_norm, clip_grad_value, accumulation_steps,
     no_decay, ...) in `extra`. `loss`, `optimizer` and `schedule` are the old names or class names
     (tests/native/parity_c_common.mojo `configure_sched_refusal`); schedule "" is none."""
     var loss: String
@@ -422,11 +423,10 @@ def check_optim_defaults() raises:
     var rp2 = _sched("ReduceLROnPlateau")
     rp2.sched_kw.put_float("factor", 0.1)
     require(_same_training(rp, rp2), "ReduceLROnPlateau's factor is not 0.1")
+    # lane w690: StepLR(optimizer, step_size, gamma) (lane w662): the base rate 0.001 is the optimizer's lr (`_sched`)
     var st = _sched("StepLR")
-    st.sched_kw.put_float("base_lr", 0.001)
     st.sched_kw.put_int("step_size", 1)
     var st2 = _sched("StepLR")
-    st2.sched_kw.put_float("base_lr", 0.001)
     st2.sched_kw.put_int("step_size", 1)
     st2.sched_kw.put_float("gamma", 0.1)
     require(_same_training(st, st2), "StepLR's gamma is not 0.1")
@@ -488,12 +488,10 @@ def check_optim_refusals() raises:
     put_ints(k.sched_kw, "milestones", ints2(3, 2))
     kws.append(k^)
     words.append("ValueError: MultiStepLR: milestones must be 1 to 8 rising whole epochs >= 0")
-    k = _sched("WarmupLinearLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
-    kws.append(k^)
+    # lane w690: no peak_lr (lane w662): the warmup's peak is the optimizer's lr, 0.001 (`_sched`)
+    kws.append(_sched("WarmupLinearLR"))
     words.append("needs total_steps")
     k = _sched("WarmupLinearLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
     k.sched_kw.put_int("warmup_steps", 5)
     k.sched_kw.put_int("total_steps", 5)
     kws.append(k^)
@@ -559,12 +557,9 @@ def check_optim_refusals() raises:
     k.sched_kw.put_text("mode", "sine")
     kws.append(k^)
     words.append("mode must be")
-    k = _sched("WarmupCosineLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
-    kws.append(k^)
+    kws.append(_sched("WarmupCosineLR"))  # (lane w690: no peak_lr, as WarmupLinearLR above)
     words.append("needs total_steps")
     k = _sched("WarmupCosineLR")
-    k.sched_kw.put_float("peak_lr", 0.001)
     k.sched_kw.put_int("total_steps", 4)
     k.sched_kw.put_int("warmup_steps", 4)
     kws.append(k^)
@@ -643,8 +638,7 @@ def check_optim_fits() raises:
     k.opt_kw.put_float("momentum_decay", 0.01)
     _fits_finite(k, "NAdam decoupled")
     k = _opt_lr("radam", 0.01)
-    k.schedule = String("WarmupCosineLR")
-    k.sched_kw.put_float("peak_lr", 0.01)
+    k.schedule = String("WarmupCosineLR")  # (lane w690: the peak is RAdam's lr 0.01; no peak_lr, lane w662)
     k.sched_kw.put_int("warmup_steps", 2)
     k.sched_kw.put_int("total_steps", 12)
     _fits_finite(k, "RAdam WarmupCosineLR")
@@ -714,8 +708,7 @@ def check_optim_fits() raises:
         pb_free(m)
     # the training words survive a checkpoint: a resumed loaded half equals the whole fit
     var tw = _opt_lr("radam", 0.01)
-    tw.schedule = String("WarmupCosineLR")
-    tw.sched_kw.put_float("peak_lr", 0.01)
+    tw.schedule = String("WarmupCosineLR")  # (lane w690: the peak is RAdam's lr 0.01; no peak_lr, lane w662)
     tw.sched_kw.put_int("warmup_steps", 2)
     tw.sched_kw.put_int("total_steps", 12)
     tw.extra.put_float("max_grad_norm", 0.5)
