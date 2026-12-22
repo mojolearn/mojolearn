@@ -38814,7 +38814,7 @@
   },
   {
    "name": "py3_sequential_export_refuses_training_state",
-   "fixture": "test_parity_autograd.py:24-29, test_export_refuses_training_state (archive): Sequential().linear(8).relu().linear(3).compile(loss='cross_entropy', optimizer='momentum', lr=0.05, nesterov=True) fitted (epochs=3, seed=0, batch_size=25) and exported; Sequential.from_checkpoint of the export keeps classes_ (the old test compared their dtype; here the values); fit(resume=True) and save_checkpoint of the exported model ValueError; a fresh fit (epochs=1, seed=0) is allowed. The old 120 x 5 rows were a numpy draw and y3 its two thresholds: lcg rows and labels in {0, 1, 2} here (checks-a missing-python 3)",
+   "fixture": "test_parity_autograd.py:24-29, test_export_refuses_training_state (archive): Sequential().linear(8).relu().linear(3).compile(loss='cross_entropy', optimizer='momentum', lr=0.05, nesterov=True) fitted (epochs=3, seed=0, batch_size=25) and saved with optimizer=False (the old export; lane w685); Sequential.load of that file keeps classes_ (the old test compared their dtype; here the values); fit(resume=True) and save (optimizer=True, its default; the old save_checkpoint) of the loaded model ValueError; a fresh fit (epochs=1, seed=0) is allowed. The old 120 x 5 rows were a numpy draw and y3 its two thresholds: lcg rows and labels in {0, 1, 2} here (checks-a missing-python 3)",
    "estimator": "Sequential",
    "calls": [
     {
@@ -38915,12 +38915,17 @@
      ]
     },
     {
-     "method": "export",
+     "method": "save",
      "values": [
       {
        "key": "path",
        "kind": "str",
        "text": "{case_dir}/conv_c_py3_clf.ckpt"
+      },
+      {
+       "key": "optimizer",
+       "kind": "bool",
+       "integer": 0
       }
      ]
     },
@@ -38930,7 +38935,7 @@
     },
     {
      "make": {
-      "estimator": "Sequential.from_checkpoint",
+      "estimator": "Sequential.load",
       "construct": [
        {
         "param": "path",
@@ -38999,7 +39004,7 @@
      }
     },
     {
-     "method": "save_checkpoint",
+     "method": "save",
      "on": "$s",
      "values": [
       {
