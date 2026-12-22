@@ -39,14 +39,18 @@ layers (token embedding, RMS normalization, the linear head), layer normalizatio
 convolution, a running sum, hierarchical linkage, a matrix inverse, float64 integration, a time-stepped heat equation
 and seeded Monte Carlo paths. Each estimator is made with its schema conformance entry's values and fitted on that
 entry's small fixture (X float32; y the fixture's labels as int32 handed as given, or its float32 targets; every
-fixture value exact in float32, so every language's float32 of it is the same bits); each function is called with its
-first succeeding conformance case, every value (a required one too) passed by its name in the language's generated
-form. The families with no case, and why, are the case file's `family` lines (CSP, SPoC and Xdawn, SIGNAL_SPATIAL,
-fit a rank-3 X, as the SEQUENCE family does). Not covered, though the paper's "Portable inference across vendors"
-names them: import of a neural network exported to ONNX and of a Hugging Face checkpoint. The core has no load of a
-packaged model by its catalog name (`import_model` and `verify_catalog_entry` take a source: an ONNX file's path or a
-graph read from one), the packaged ONNX files are in the Python wheel only, and the answer is a program run in a
-second step; the item is in `docs/plans/OPEN_WORK_0.9.2.md`.
+fixture value exact in float32, so every language's float32 of it is the same bits); a rank-3 X (SPoC's epochs x
+channels x times) is the fixture as rows x 1 x cols, handed as each language's own rank-3 array (MATLAB drops a
+trailing axis of one, so the inner axis is the one of size one). Each function is called with its first succeeding
+conformance case that is plain, every value (a required one too) passed by its name in the language's generated form;
+the seeded Monte Carlo case draws from the core's random stream (sigma 0.5). The families with no case, and why, are
+the case file's `family` lines. Not covered as a case, though the paper's "Portable inference across vendors" names
+them: import of a neural network exported to ONNX and of a Hugging Face checkpoint. The three packaged ONNX models are
+in every language's package (the native archive's `models/`), and `models.verify_catalog_entry(name, inputs=...)`
+with no source reads the entry's packaged file by its catalog name; neither it nor `import_model` has the case's form
+(a list of check arrays of rank 4 in, a JSON report holding the run's time out, or a program state to run in a second
+call). The report's `match` says whether the output digest is the catalog's recorded one, which the core decides in
+every language alike.
 
 ### What each language prints
 

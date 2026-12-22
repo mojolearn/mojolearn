@@ -209,24 +209,37 @@ fits, a judged verify lane, a fault arm, one library unit.
   its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
   file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's
   Checkpoint.open (`Base.open(::Type{Checkpoint}; ...)`), and the Mojo API's X-only fit of every fit whose y is
-  optional (UMAP's and 35 others). STILL OPEN, a whole name missing in one language: C++ `clip_grad_norm_` (grads
-  written in place: the C++ runtime passes arrays read-only); C++, MATLAB and Rust ProphetForecaster (fit takes X of
-  shape [o]); Python FeatureHasher and DictVectorizer ("fit its keyword X is also an input's name"); Lean
-  TfidfTransformer, FeatureHasher and DictVectorizer (a fit answering the model from an operation that is not a fit);
-  Mojo GradientBoosting and ParamGroup (Python **kwargs aliases), Mamba1Block, Mamba2Block, Mamba3Block and
-  TransformerBlock (construction through load_state_dict), and its table constants (chem.DESCRIPTOR_NAMES,
-  stats.STATISTICS, ensemble.LOSSES, models.FAMILIES and the rest: "a table has no comptime form"). The Mojo API also
-  has no rank-3 X in its generated methods (`mojo_template.py` MOJO_RULES: CSP, SPoC, Xdawn and the SEQUENCE family
-  only through Member.call), so the cross-language test names SIGNAL_SPATIAL and SEQUENCE as `family` lines. The
-  per-method and per-attribute entries of the same headers (RESULT attributes with no reader in Julia, Lean, R and
-  C++; Cholesky.profile_jitter in Julia; ...) are the same kind of defect at method level: read each header and fix
-  them in the template, or write the exact reason a language cannot express it.
-- Lane w620b: the cross-language identity test does not cover ONNX import or a Hugging Face checkpoint: the core has
-  no load of a packaged model by its catalog name (`import_model` and `verify_catalog_entry` take a source: an ONNX
-  file's path or a GraphIR), the packaged ONNX files are in the Python wheel only (`python_capi/mojolearn_capi/models/`),
-  and the answer is a program run in a second step. To cover it: a core entry that loads a packaged model by name from
-  the native archive (the files in every language's archive), then a two-step case form (import, run on the catalog's
-  check input) in the ten runners.
+  optional (UMAP's and 35 others). FIXED by w620c (2026-12-23, lane/w620-cross-language-once; each in its template's
+  general mechanism, regenerate and compile): C++ `clip_grad_norm_` (a required in-place array is the caller's own
+  Input, cpp_template `function_reason`); C++ and MATLAB ProphetForecaster (a rank-1 X; Rust already offered it);
+  Python FeatureHasher and DictVectorizer (a keyword is refused only when the method takes an input of its name);
+  Lean TfidfTransformer, FeatureHasher, DictVectorizer and the other 126 methods of another operation returning the
+  model (lean/c/mojolearn_lean.c routes them to the RESULT call); C++ the same 141 methods (`self_call`); Mojo
+  GradientBoosting and ParamGroup (`kwargs_keys` / `kwargs_values`), Mamba1/2/3Block and TransformerBlock (an array
+  block's method is the admit form; `with_arrays`), the 21 table constants (a function of the constant's name:
+  List[String] / List[Int] / List[Float64] or TreeValue), and a rank-3 X in every generated method (rows, steps,
+  features: `steps_variant`, mojo_api/member.mojo `f32_steps`), so the cross-language test has the spoc case
+  (SIGNAL_SPATIAL). STILL OPEN, method-level, each a general mechanism of its template (inventory of every header line:
+  `~/mojolearn-evidence/w620c/not_offered_blocks.txt`, by reason `reasons.txt`): RESULT attributes with no reader
+  (Julia 102, C++ 102, Mojo 101); Mojo's text attributes (34), rows / self through call_named (47), a result-form
+  method taking y (22), X of dtype "given" (21: a "given" X is also a ragged U8 text, so List[Float32] is not its form
+  in general), I64 and C64 outputs (12), method keywords (24: Member's call takes none), "a method without X" (85, less
+  the array-block methods now admit); C++ dtype ESTIMATOR outputs (14) and byte-string lists (5); Julia's Base.close
+  methods (11: the runtime's close frees the model; the core's close of a Checkpoint / session needs its own name) and
+  the 6 names that meet a model field; R's in-place arrays (17: R has copy semantics; the nearest form returns the
+  written arrays); scalar answers of a non-SCORE operation (Julia 5, Lean 5); Go and Rust AdaBoost staged_score (y on a
+  PREDICT call). By a language's own rule, not a defect: BF16 in R and MATLAB (no bfloat16 type: the other dtypes of
+  the same array are passed), R / MATLAB out= (no caller array is written: the product is returned), molecule and
+  term parts in R and Julia (the language passes the whole value, the core reads no separate part), Lean's hidden
+  construction methods (the adapter's own call).
+- Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
+  in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
+  mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
+  `models.verify_catalog_entry(name, inputs=...)` with no source reads the entry's packaged file by its catalog name
+  (core/package_models.mojo, the one resolver, moved out of verify). Still open: a case form for a call whose check
+  inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
+  run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
+  with the catalog's recorded one ("match").
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
