@@ -342,7 +342,7 @@ pick_instance() {  # -> PICK_FLAVORS PICK_VCPU, from the catalog (GraphQL cpuFla
 # new box carries rows by key instead of re-running them and starts from measured peaks. A restored table is safe: a
 # row is carried only while its key is unchanged (tools/ops/verdict_table.py).
 restore_pick() {  # prints "<what> <path>" for table, release and peaks (each the newest found); fetches what it lacks
-    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk='' hist=''
+    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk='' hist='' stg=''
     mkdir -p "$NVC_HOME/restore"
     for j in $(ls -t "$ph"/nvc-"$CPC_LANE"-*/job.txt 2> /dev/null | sed -n "1,${CPC_RESTORE_JOBS:-12}p"); do
         tag=$(basename "$(dirname "$j")"); d=$NVC_HOME/restore/$tag
@@ -357,6 +357,9 @@ restore_pick() {  # prints "<what> <path>" for table, release and peaks (each th
         # the library units' compile history (lane w590: their measured peaks and seconds, tools/ops/compile_sched.py;
         # tools/ops/cpu_box_checks_job.sh MOJOLEARN_COMPILE_HISTORY)
         if [ -z "$hist" ]; then p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || hist=$p; fi
+        # the staging the plan counts (audit w645a; tools/ops/cpu_box_checks_job.sh THE STAGING THE PLAN COUNTS): taken
+        # from the jobs read for the four above, never a reason to fetch one more (a job before it carries none)
+        if [ -z "$stg" ]; then p=$(ls "$d"/*/plan_staging_s 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || stg=$p; fi
         [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || [ -z "$hist" ] || break
     done
     # ONE BOX PER TARGET (lane w645): a box whose lane has no job yet (cpc2, cpc3 at their first `up`) takes the compile
@@ -370,10 +373,14 @@ restore_pick() {  # prints "<what> <path>" for table, release and peaks (each th
                 python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$d" --extract > "$d.log" 2>&1 || { rm -rf "$d"; continue; }
             fi
             p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''
-            if [ -s "$p" ]; then hist=$p; break; fi
+            if [ -s "$p" ]; then
+                hist=$p
+                if [ -z "$stg" ]; then p=$(ls "$d"/*/plan_staging_s 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || stg=$p; fi
+                break
+            fi
         done
     fi
-    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"; echo "history ${hist:--}"
+    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"; echo "history ${hist:--}"; echo "staging ${stg:--}"
 }
 restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HOME_BOX; one line of what came back
     local what p got=''
@@ -387,6 +394,8 @@ restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HO
             peaks) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/peaks.tsv" < "$p" && got="$got unit peaks ($p)," ;;
             history) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/compile_history.tsv" < "$p" \
                          && got="$got library compile history ($p)," ;;
+            staging) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/plan_staging_s" < "$p" \
+                         && got="$got measured staging ($p)," ;;
         esac
     done < <(restore_pick)
     say "restored from R2:${got:- nothing (no persisted job of lane $CPC_LANE carried them)}; cold: the library store (every unit rebuilt by the first job), the pixi environments, the tools seed; per job from R2: the compiled check programs (NC_TS_URLS)"

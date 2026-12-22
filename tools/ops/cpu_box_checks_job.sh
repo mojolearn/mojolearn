@@ -630,7 +630,20 @@ fi
 # 1.5 + 20 min, written to the queue's $GQ_JOB_DIR/cap_min (the queue only raises a cap, never past its plan_max_cap;
 # tools/gpu_queue_box.sh runner). Before, the library counted a fixed 3600 s in main and release, and the compile and
 # affected tiers kept the 180-minute submit cap whatever they had to build.
+# THE CHECK PROGRAMS' COMPILES (audit w645a): the native check programs compile through native_testsuite.sh's own
+# `pixi run mojo build` lines, not through the slot wrapper (a wait there would land in the seconds that size the check
+# programs, and so in their keys); the library compiles count those running compiles as held cores
+# (compile_sched.py THE CHECK PROGRAMS' COMPILES ON THE SAME CORES), so the box runs about $CORES compilers in all.
+# THE STAGING THE PLAN COUNTS (audit w645a): the seconds of this box's last library builds from this point to their
+# first compile (the store's keys and fetch, capi_split's prepare: the longest of the job's builds, which run side by
+# side), measured at the end of each job into $BASE/plan_staging_s (below, after sched_loop) as "<before this point>
+# <after it>"; the plan here takes the second (the minutes before this point are added as elapsed), the submit's plan
+# (tools/cpu_central.sh plan_cap) both. No measurement yet: compile_sched.py STAGING_S.
+PLAN_AT=$(( $(date +%s) - START ))
 SLOTS_DIR="$BASE/compile-slots"; mkdir -p "$SLOTS_DIR"
+STAGING_ARGS=()
+read -r _pre_s staging_s _rest < "$BASE/plan_staging_s" 2> /dev/null || staging_s=''
+[[ "${staging_s:-}" =~ ^[0-9]+$ ]] && STAGING_ARGS=(--staging-s "$staging_s")
 PLAN_BUILDS=()
 for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
     case "${line%%	*}" in
@@ -640,7 +653,7 @@ for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
 done
 if [ ${#PLAN_BUILDS[@]} -gt 0 ]; then
     if python3 tools/ops/compile_sched.py plan --cores "$CORES" "${PLAN_BUILDS[@]}" --tests-s "$PLAN_TESTS_S" \
-            --history "$BASE/compile_history.tsv" --units-map tools/ops/capi_units.json > "$RES/logs/plan.log" 2>&1; then
+            ${STAGING_ARGS[@]+"${STAGING_ARGS[@]}"} --history "$BASE/compile_history.tsv" --units-map tools/ops/capi_units.json > "$RES/logs/plan.log" 2>&1; then
         grep '^PLAN ' "$RES/logs/plan.log" | while IFS= read -r l; do say "$l"; done
         plan_cap=$(sed -n 's/^CAP \([0-9][0-9]*\)$/\1/p' "$RES/logs/plan.log" | tail -n 1)
         if [[ "${plan_cap:-}" =~ ^[0-9]+$ ]] && [ -n "${GQ_JOB_DIR:-}" ] && [ -d "$GQ_JOB_DIR" ]; then
@@ -1179,6 +1192,23 @@ done > "$RES/peaks.tsv"
 # the library units' compile history (THE MEASURED PEAKS OF THE LIBRARY UNITS ON A NEW BOX, above) leaves the box with
 # the results, so `tools/cpu_central.sh up` brings it back to the next box
 [ ! -s "$MOJOLEARN_COMPILE_HISTORY" ] || cp "$MOJOLEARN_COMPILE_HISTORY" "$RES/compile_history.tsv"
+# THE STAGING THE PLAN COUNTS (above the plan): this job's measured staging of its library builds into
+# $BASE/plan_staging_s ("<seconds before the plan> <seconds after it to the first compile>"), the longest of its builds:
+# the store's keys and fetch (unit_store.py's summary line) and capi_split's prepare (its wall line). Written only when
+# a library build said both; kept with the results so the next box's `up` can bring it back
+post_s=0
+for f in "$RES"/logs/lib-cpu.log "$RES"/logs/libcore-cpu.log "$RES"/logs/fastlib-*.log; do
+    [ -f "$f" ] || continue
+    kf=$(sed -n 's/^unit_store: .*: fetched [0-9]* ([0-9.]* MB, \([0-9]*\) s), .*; keys \([0-9]*\) s; total .*/\1 \2/p' "$f" | tail -n 1)
+    pr=$(sed -n 's/^capi_split: wall=[0-9]*s prepare=\([0-9]*\)s .*/\1/p' "$f" | tail -n 1)
+    [ -n "$kf" ] || continue
+    s=$(( ${kf% *} + ${kf#* } + ${pr:-0} ))
+    [ "$s" -le "$post_s" ] || post_s=$s
+done
+if [ "$post_s" -gt 0 ]; then
+    echo "${PLAN_AT:-0} $post_s" > "$BASE/plan_staging_s"; cp "$BASE/plan_staging_s" "$RES/plan_staging_s"
+    say "staging measured for the next plan: ${PLAN_AT:-0} s before the plan, $post_s s after it to the first compile ($BASE/plan_staging_s)"
+fi
 
 # ---- THE EVIDENCE TABLE's update: the rows this job really ran, nothing else; the last sha of every check not run ----
 if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
@@ -1481,7 +1511,7 @@ fi
 # each, so R's 930 failures and the C smoke's were unnamed; tools/ops/capi_release_build_job.sh pins the same paths)
 printf '%s\n' 'tiers/*' 'verdict-table/*' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 # THE UNIT LOGS (header) whole, and the library units' compile history (lane w590)
-printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' >> "$RES/persist-keep.txt"
+printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' 'plan_staging_s' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay
 cd / || true
 ( flock 9; git -C "$SRC" worktree remove --force "$WT" ) 9> "$BASE/src.lock" > /dev/null 2>&1 || true
