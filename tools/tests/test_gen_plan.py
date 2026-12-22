@@ -213,7 +213,9 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              # lane owed-py (marked by its audit): the old package's return forms and the entry-omitted outputs
              "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits",
              # host_model's one loaded model as Python's object
-             "python_one")
+             "python_one",
+             # lane w656 (T9): a distribution module's frozen form, rendered by every language (plan.frozen_modules)
+             "frozen")
 LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
 
 
@@ -393,3 +395,24 @@ def test_the_c_words_header_holds_the_words_and_the_c_files_core_entries():
         found = r_glue.adapter_entries(real, (ROOT / rel).read_text())
         assert {"core_abi_version", "core_schema_hash", "member_call_named", "result_free"} <= set(found), rel
         assert "member_call" not in found, rel  # (the files' own helper ml_member_call)
+
+
+def test_frozen_modules_reads_the_frozen_key():
+    """lane w656 (T9): plan.frozen_modules gives each module whose functions carry the manifest's "frozen" its held
+    names and functions in order; a module whose functions hold different names, or a function whose signature is not
+    its first argument then the held names, is refused."""
+    def fn(module, name, first, holds, frozen=True):
+        sig = [{"name": n, "keyword_only": n == "device", "array": n != "device"} for n in [first] + holds]
+        return {"path": module + "." + name, "module": module, "name": name, "signature": sig,
+                "frozen": list(holds) if frozen else None}
+    holds = ["loc", "scale", "device"]
+    got = plan.frozen_modules([fn("stats.norm", "cdf", "x", holds), fn("stats.norm", "ppf", "q", holds),
+                               fn("stats", "rankdata", "a", ["method"], frozen=False)])
+    assert list(got) == ["stats.norm"]
+    assert got["stats.norm"][0] == holds and [f["name"] for f in got["stats.norm"][1]] == ["cdf", "ppf"]
+    with pytest.raises(ValueError):
+        plan.frozen_modules([fn("stats.t", "cdf", "x", ["df", "loc"]), fn("stats.t", "sf", "x", ["loc", "df"])])
+    bad = fn("stats.t", "cdf", "x", ["df", "loc"])
+    bad["frozen"] = ["loc", "df"]
+    with pytest.raises(ValueError):
+        plan.frozen_modules([bad])
