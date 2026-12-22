@@ -855,6 +855,9 @@ def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises
     var opt_kw = kw_float("lr", lr)
     if optimizer == "adamw":
         opt_kw.put_float("weight_decay", 0.0)
+    if optimizer == "momentum":
+        # audit w673: the old 'momentum' is SGD with momentum 0.9 (its None default); SGD(lr) alone is plain 'sgd'
+        opt_kw.put_float("momentum", 0.9)
     var opt_handle = pb_new(_optimizer_class(optimizer), opt_kw)
     var kw = Kw()
     put_handle(kw, "loss", loss_handle)

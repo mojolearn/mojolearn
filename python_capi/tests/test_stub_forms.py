@@ -2709,7 +2709,8 @@ def test_sequential_configure_takes_objects():
     assert params["scheduler"].default is None
     for gone in ("lr", "momentum", "schedule", "huber_delta", "reduction", "ignore_index", "weight", "milestones"):
         assert gone not in params
-    for name in ("max_grad_norm", "clip_grad_value", "accumulation_steps", "tol", "n_iter_no_change"):
+    for name in ("max_grad_norm", "clip_grad_value", "accumulation_steps", "tol", "n_iter_no_change",
+                 "param_groups", "no_decay"):  # audit w673: param_groups and no_decay keyword-only too
         assert params[name].kind is inspect.Parameter.KEYWORD_ONLY
 
 

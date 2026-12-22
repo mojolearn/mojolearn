@@ -2530,14 +2530,20 @@
      "estimator": "Sequential",
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "float32"}, {"key": "grad_scaler", "kind": "bool", "integer": 0}, {"key": "init_scale", "kind": "float", "number": 65536.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 2000}],
-        "refusal": {"text": "ValueError: autocast must be None, 'float16' or 'bfloat16'"}}
+       {"make": {"estimator": "MSELoss", "construct": []}, "as": "$cfg_loss_1"},
+       {"make": {"estimator": "Adam", "construct": [{"param": "lr", "kind": "float", "value": 0.01}]}, "as": "$cfg_opt_1"},
+       {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_1"}, {"key": "optimizer", "ref": "$cfg_opt_1"}, {"key": "autocast", "kind": "str", "text": "float32"}],
+        "refusal": {"text": "ValueError: autocast must be None, 'float16' or 'bfloat16'"}, "note": "audit w673 (by hand: a refusal case): the old form's grad_scaler False with the scaler's defaults is no GradScaler; autocast is still configure's and refused there"}
      ]},
     {"name": "mixed_precision_autocast_identical", "column": "identical", "fixture": "capi/tests/smoke_mixed_precision.h:174-180 smoke_mixed_precision: an identical library refuses compile(adam, autocast 'bfloat16', grad_scaler True, init_scale 1024, growth_interval 1): autocast is fast-mode training (autograd/amp_words.mojo nn_amp_admit_build)",
      "estimator": "Sequential",
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}],
+       {"make": {"estimator": "MSELoss", "construct": []}, "as": "$cfg_loss_1"},
+       {"make": {"estimator": "Adam", "construct": [{"param": "lr", "kind": "float", "value": 0.01}]}, "as": "$cfg_opt_1"},
+       {"make": {"estimator": "GradScaler", "construct": [{"param": "init_scale", "kind": "float", "value": 1024.0}, {"param": "growth_interval", "kind": "int", "value": 1}]}, "as": "$cfg_scaler_1"},
+       {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_1"}, {"key": "optimizer", "ref": "$cfg_opt_1"}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "ref": "$cfg_scaler_1"}],
+        "note": "audit w673 (by hand: a refusal case): the GradScaler's settings are valid, so its make is served; the identical build's refusal of autocast is configure's",
         "refusal": {"text": "ValueError: autocast is fast-mode training: float16 and bfloat16 products do not give float32's bits, so the identical build does not train with it; use the fast build, or grad_scaler alone"}}
      ]},
     {"name": "mixed_precision_scaler_alone", "fixture": "capi/tests/smoke_mixed_precision.h:143-164 mp_scaler_alone: grad_scaler WITHOUT autocast trains in every library (float32 arithmetic, a power-of-two scale): sgd, adam, lamb and adadelta each fitted 5 epochs (batch 12, seed 0) on the conformance fixture at init_scale 1024, growth_interval 1: five finite steps grow the scale to 1024 x 2^5 = 32768, the tracker 0: grad_scaler_state_ [32768, 2, 0.5, 1, 0]. (nadam, radam, adafactor: served or refused by the column's GPU path, waiting in C)",
@@ -2638,10 +2644,11 @@
      "estimator": "Sequential",
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "float16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 65536.0}, {"key": "growth_factor", "kind": "float", "number": 1.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 2000}],
-        "refusal": {"text": "ValueError: The growth factor must be > 1.0."}},
-       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "float16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 65536.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 1.0}, {"key": "growth_interval", "kind": "int", "integer": 2000}],
-        "refusal": {"text": "ValueError: The backoff factor must be < 1.0."}}
+       {"make": {"estimator": "GradScaler", "construct": [{"param": "growth_factor", "kind": "float", "value": 1.0}]}, "as": "$cfg_scaler_1",
+        "note": "audit w673 (by hand: a refusal case): configure takes a GradScaler object, whose construction refuses the setting in torch.amp.GradScaler.__init__'s words (training/optim_member.mojo amp_scaler_open: autograd/amp_words.mojo amp_scaler_admit), so the refusal moved from configure to the make",
+        "refusal": {"contains": "The growth factor must be > 1.0."}},
+       {"make": {"estimator": "GradScaler", "construct": [{"param": "backoff_factor", "kind": "float", "value": 1.0}]}, "as": "$cfg_scaler_2",
+        "refusal": {"contains": "The backoff factor must be < 1.0."}}
      ]},
     {"name": "new_csp_csp_two_classes", "fixture": "capi/tests/smoke_new_csp.h:178-214 smoke_new_csp: CSP(n_components 2) on four epochs (2 channels x 4 times; labels 3, 3, 7, 7) by MNE's closed forms with the 7/8 unbiasing (module note): filters_ [0, sqrt(7/80); sqrt(7/40), 0], patterns_ [0, sqrt(80/7); sqrt(40/7), 0], eigenvalues_ [0.1, 0.8], all up to sign; mean_ 7/8 [0.5, 0.5], std_ 7/8 [0.4, 0.3]; transform the log band powers (the C read epochs 0 and 3; 1 and 2 are the same classes' by the same form). Tolerances as csp_close (1e-5 x (1 + |want|)); filters_' zeros 1e-6. (inverse_transform's two elements and the two-fit digest that may be refused stay in C)",
      "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],

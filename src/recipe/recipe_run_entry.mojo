@@ -912,10 +912,14 @@ def _make(name: String, keys: List[String], values: List[SchemaValue], mut made:
     return handle
 
 
-def _configure_object(doc: JsonDoc, node: Int, what: String, mut made: _Made) raises -> SchemaValue:
+def _configure_object(doc: JsonDoc, node: Int, what: String, optimizer: SchemaValue,
+                      mut made: _Made) raises -> SchemaValue:
     """A recipe's configure object [class, {arguments}] (lane w650: `nn.MSELoss()`, `optim.SGD(lr=0.01)`, a schedule,
     a GradScaler): made by name and handed over by handle as the C library decodes MOJOLEARN_VALUE_ESTIMATOR (the
-    handle resolved once by `member_state_nested_of`, as a nested Sequential of the layer calls). Once per recipe."""
+    handle resolved once by `member_state_nested_of`, as a nested Sequential of the layer calls). Once per recipe.
+    Audit w673: a schedule takes its optimizer first, as torch's (lane w662; Sequential.configure refuses a schedule
+    made over another optimizer), so the scheduler is made over the recipe's own optimizer object (`optimizer`, an
+    ESTIMATOR value; NONE for every other object), never one named in its arguments."""
     if (json_kind(doc, node) != JSON_ARRAY or json_count(doc, node) < 1 or json_count(doc, node) > 2
             or json_kind(doc, json_item(doc, node, 0)) != JSON_STRING):
         raise _refused("a recipe's configure " + what + " is [class, {arguments}], such as [\"MSELoss\"] or "
@@ -923,11 +927,17 @@ def _configure_object(doc: JsonDoc, node: Int, what: String, mut made: _Made) ra
     var cls = doc.text[json_item(doc, node, 0)].copy()
     var keys = List[String]()
     var values = List[SchemaValue]()
+    if optimizer.kind != SCHEMA_VALUE_NONE:
+        keys.append(String("optimizer"))
+        values.append(optimizer.copy())
     if json_count(doc, node) == 2:
         var kwargs = json_item(doc, node, 1)
         if json_kind(doc, kwargs) != JSON_OBJECT:
             raise _refused("a recipe's configure " + what + "'s arguments are an object of keywords")
         for k in range(len(doc.names[kwargs])):  # small-loop(the object's keywords)
+            if optimizer.kind != SCHEMA_VALUE_NONE and doc.names[kwargs][k] == "optimizer":
+                raise _refused("a recipe's configure scheduler is made over the recipe's configure optimizer; give "
+                    + "it no \"optimizer\" argument")
             keys.append(doc.names[kwargs][k].copy())
             values.append(_value_of(doc, doc.kids[kwargs][k], cls + "'s argument"))
     var made_handle = 0
@@ -1101,14 +1111,29 @@ def _build(doc: JsonDoc, root: Int, mut made: _Made, mut fit_keys: List[String],
                     + "takes")
             var cfg = json_member(doc, seq, "configure")
             if json_kind(doc, cfg) == JSON_OBJECT:
+                # audit w673: the scheduler is made after the loop, over the optimizer object made in it
+                var no_object = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                var scheduler_node = -1
+                var optimizer_at = -1
                 for i in range(len(doc.names[cfg])):  # small-loop(configure's arguments)
                     var key = doc.names[cfg][i].copy()
                     var node = doc.kids[cfg][i]
-                    if key == "loss" or key == "optimizer" or key == "scheduler" or key == "grad_scaler":
-                        cv.append(_configure_object(doc, node, key, made))
+                    if key == "scheduler":
+                        scheduler_node = node
+                        continue
+                    if key == "loss" or key == "optimizer" or key == "grad_scaler":
+                        if key == "optimizer":
+                            optimizer_at = len(cv)
+                        cv.append(_configure_object(doc, node, key, no_object, made))
                     else:
                         cv.append(_value_of(doc, node, "Sequential.configure's " + key))
                     ck.append(key^)
+                if scheduler_node >= 0 and json_kind(doc, scheduler_node) != JSON_NULL:
+                    if optimizer_at < 0:
+                        raise _refused("a recipe's configure scheduler needs the recipe's configure optimizer")
+                    var held = cv[optimizer_at].copy()
+                    cv.append(_configure_object(doc, scheduler_node, String("scheduler"), held, made))
+                    ck.append(String("scheduler"))
             _call_method(handle, String("configure"), ck, cv)
         else:
             # the model's own layer table and compile options (Sequential._mojolearn_device_twin's form)

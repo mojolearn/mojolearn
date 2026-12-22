@@ -231,6 +231,7 @@ def test_sequential_configure_objects() raises:
     _matched("identity.sequential-configure-objects.huber-delta")
     _matched("identity.sequential-configure-objects.smooth-l1-beta")
     _matched("identity.sequential-configure-objects.l1-sum")
+    _matched("identity.sequential-configure-objects.mse-size-average-false")  # audit w673
     _matched("identity.sequential-configure-objects.sgd-step")
 
 

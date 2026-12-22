@@ -45,7 +45,7 @@ same recipe through the core's `verification.recipe`:
   "format": "mojolearn.recipe.v1",
   "model": {"sequential": {"numeric_mode": "identical", "input_shape": [4, 3],
                            "layers": [["linear", 6], ["tanh"], ["flatten"], ["linear", 1]],
-                           "compile": {"loss": "mse", "optimizer": "sgd", "lr": 0.01}}},
+                           "configure": {"loss": ["MSELoss"], "optimizer": ["SGD", {"lr": 0.01}]}}},
   "seed": 0,
   "fit": {"epochs": 2, "batch_size": 8, "shuffle": false},
   "data": {"generator": "sequence", "args": {"rows": 16, "test_rows": 4, "shape": [4, 3], "seed": 7}},
@@ -65,5 +65,5 @@ ml.verification.recipe("fit.json", against="first.json")
 
 The core builds the model, fits it from scratch on the recipe's data (a built-in generator, or an `.npz` file
 named by its SHA-256), and compares the fitted digest, the parameters and the predictions with the record. A
-recipe names either a `Sequential` (its layers and compile options) or any estimator and its parameters. See
+recipe names either a `Sequential` (its layers and its `configure` loss, optimizer and schedule) or any estimator and its parameters. See
 [Verify on your hardware](verify.md#verify-your-own-model).

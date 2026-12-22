@@ -48,6 +48,18 @@
      {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
    ],
    "expect": [{"values": [2.5], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.mse-size-average-false", "profile": "identity",
+   "note": "audit w673: nn.MSELoss(size_average=False), PyTorch's deprecated spelling, read as torch/nn/_reduction.py legacy_get_string reads it (reduce None counts as True, size_average False: 'sum'): r^2 summed, 4.0 + 0.25 = 4.25 (the mean, 2.125, is what a legacy pair not read gives, and what the reduction word not read gives). Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "MSELoss", "values": [{"key": "size_average", "kind": "bool", "integer": 0}], "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
+   ],
+   "expect": [{"values": [4.25], "atol": 0}]},
   {"lane": "identity.sequential-configure-objects.sgd-step", "profile": "identity",
    "note": "nn.MSELoss() with optim.SGD(lr=0.25), one train_step: the gradient of the mean (2 / 2) sum_i r_i x_i = [-0.5, -4.0], so W' = W - 0.25 grad = [0.625, 0.0] (torch/optim/sgd.py _single_tensor_sgd); the model's state_dict answers it. Tamper: X's first word.",
    "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],

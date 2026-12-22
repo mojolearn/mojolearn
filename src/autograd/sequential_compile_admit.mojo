@@ -353,7 +353,9 @@ def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
     cfg.scaler = scaler
     nn_amp_admit_fit(cfg, opt, False, opt == NN_OPT_ADAFACTOR, opt == NN_OPT_LAMB, opt == NN_OPT_RADAM
                      or opt == NN_OPT_ADADELTA)
-    var w: List[Float64] = [Float64(NN_AMP_MARK), Float64(kind), 1.0 if scaler else 0.0]
+    # audit w673: no conditional inside a typed list literal (this session's compile lesson)
+    var scaler_word = Float64(1.0) if scaler else Float64(0.0)
+    var w: List[Float64] = [Float64(NN_AMP_MARK), Float64(kind), scaler_word]
     if scaler:
         w.append(init_scale)
         w.append(growth)
@@ -487,7 +489,7 @@ def _object_of(v: SchemaValue, what: String, takes: String, family: Int) raises 
     ref n = v.nested[0]
     if n.family != family or len(n.words) < 1:
         raise Error("TypeError: Sequential.configure: " + what + " takes " + takes + ", got "
-            + (n.name if n.name.byte_length() > 0 else String("another object")))
+            + (n.name.copy() if n.name.byte_length() > 0 else String("another object")))
     return n.kind
 
 
@@ -789,8 +791,12 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue, optimizer: SchemaVa
         o[_X_TOTAL_ITERS] = _sv_int(_w(n, 2, 5.0))
         _no(_w(n, 3, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
     else:
-        raise Error("TypeError: Sequential.configure: scheduler takes a learning-rate schedule of mojolearn.optim, "
-            + "got " + cls)
+        # audit w673: SequentialLR, ChainedScheduler, LambdaLR and MultiplicativeLR (kinds 14 .. 17) are schedules of
+        # mojolearn.optim too; the words said "takes a learning-rate schedule ..., got SequentialLR", which is one
+        raise Error("ValueError: Sequential.configure: Sequential's fit does not train with " + cls + "; give StepLR, "
+            + "ExponentialLR, MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR, "
+            + "PolynomialLR, ConstantLR, OneCycleLR, CyclicLR, WarmupLinearLR, WarmupCosineLR or "
+            + "ConstantWithWarmupLR(warmup_steps=0), or None")
 
 
 def _scaler_into(mut o: List[SchemaValue], v: SchemaValue) raises:

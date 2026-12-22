@@ -110,9 +110,9 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"},
-                                      {"key": "weight", "kind": "numbers", "tuple": [1.0, 2.0]}],
-      "refusal": {"contains": "takes none"}},
+     {"make": {"estimator": "BCELoss", "construct": [{"param": "weight", "kind": "numbers", "value": [1.0, 2.0]}]}, "as": "$cfg_loss_1",
+      "note": "audit w673 (by hand: a refusal case): MSELoss has no weight (torch's neither); the loss with a weight of another meaning (BCELoss's per-element rescaling) refuses it at its construction (autograd/sequential_loss_spec.mojo seq_loss_spec_words)",
+      "refusal": {"contains": "weight (a per-element rescaling) is not served"}},
      {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"},
                                       {"key": "weight", "kind": "numbers", "tuple": [1.0, 2.0]}]}
    ]},
