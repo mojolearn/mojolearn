@@ -5,46 +5,8 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 --
 -- NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
---   Cholesky.profile_jitter: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
---   LanguageModelTrainer.load_state_dict: Lean: its argument m meets another argument or a name the wrapper uses
---   CausalLM.vendor_used: Lean: the name vendorUsed is taken in CausalLM's namespace
---   CausalLM.numeric_mode_used: Lean: the name numericModeUsed is taken in CausalLM's namespace
---   HFConfig.getitem: Lean: the name get is taken in HFConfig's namespace
---   GEE.model: Lean: the name model is taken in GEE's namespace
---   MixedLM.model: Lean: the name model is taken in MixedLM's namespace
---   MixedGLM.model: Lean: the name model is taken in MixedGLM's namespace
---   Mamba1DecodeSession.load_state: Lean: the name loadState is taken in Mamba1DecodeSession's namespace
---   Mamba2DecodeSession.load_state: Lean: the name loadState is taken in Mamba2DecodeSession's namespace
---   Mamba3DecodeSession.load_state: Lean: the name loadState is taken in Mamba3DecodeSession's namespace
---   TransformerDecodeSession.load_state: Lean: the name loadState is taken in TransformerDecodeSession's namespace
---   Conv2d.forward_tensor: Lean: the name forward is taken in Conv2d's namespace
---   Conv2d.backward_tensor: Lean: the name backward is taken in Conv2d's namespace
---   Conv1d.forward_tensor: Lean: the name forward is taken in Conv1d's namespace
---   Conv1d.backward_tensor: Lean: the name backward is taken in Conv1d's namespace
---   MaxPool2d.forward_tensor: Lean: the name forward is taken in MaxPool2d's namespace
---   MaxPool2d.backward_tensor: Lean: the name backward is taken in MaxPool2d's namespace
---   AvgPool2d.forward_tensor: Lean: the name forward is taken in AvgPool2d's namespace
---   AvgPool2d.backward_tensor: Lean: the name backward is taken in AvgPool2d's namespace
---   MaxPool1d.forward_tensor: Lean: the name forward is taken in MaxPool1d's namespace
---   MaxPool1d.backward_tensor: Lean: the name backward is taken in MaxPool1d's namespace
---   AvgPool1d.forward_tensor: Lean: the name forward is taken in AvgPool1d's namespace
---   AvgPool1d.backward_tensor: Lean: the name backward is taken in AvgPool1d's namespace
---   BatchNorm2d.forward_tensor: Lean: the name forward is taken in BatchNorm2d's namespace
---   BatchNorm2d.backward_tensor: Lean: the name backward is taken in BatchNorm2d's namespace
---   BatchNorm1d.forward_tensor: Lean: the name forward is taken in BatchNorm1d's namespace
---   BatchNorm1d.backward_tensor: Lean: the name backward is taken in BatchNorm1d's namespace
---   Dropout2d.forward_tensor: Lean: the name forward is taken in Dropout2d's namespace
---   Dropout2d.backward_tensor: Lean: the name backward is taken in Dropout2d's namespace
---   AdaptiveAvgPool2d.forward_tensor: Lean: the name forward is taken in AdaptiveAvgPool2d's namespace
---   AdaptiveAvgPool2d.backward_tensor: Lean: the name backward is taken in AdaptiveAvgPool2d's namespace
---   AdaptiveMaxPool2d.forward_tensor: Lean: the name forward is taken in AdaptiveMaxPool2d's namespace
---   AdaptiveMaxPool2d.backward_tensor: Lean: the name backward is taken in AdaptiveMaxPool2d's namespace
---   BasicBlock.forward_tensor: Lean: the name forward is taken in BasicBlock's namespace
---   BasicBlock.backward_tensor: Lean: the name backward is taken in BasicBlock's namespace
---   MoEBlock.forward_tensor: Lean: the name forward is taken in MoEBlock's namespace
---   MoEBlock.backward_tensor: Lean: the name backward is taken in MoEBlock's namespace
---   LayerNorm.forward_tensor: Lean: the name forward is taken in LayerNorm's namespace
---   LayerNorm.backward_tensor: Lean: the name backward is taken in LayerNorm's namespace
+--   CausalLM.vendor_used: Lean: the method vendor_used is the runtime's vendorUsed, which answers it for every model
+--   CausalLM.numeric_mode_used: Lean: the method numeric_mode_used is the runtime's numericModeUsed, which answers it for every model
 --   SGD.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   Adam.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   AdamW.bind_params: the adapter's own call (a hidden method of the construction): no public method
@@ -56,21 +18,9 @@
 --   LAMB.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   Adamax.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   NAdam.bind_params: the adapter's own call (a hidden method of the construction): no public method
---   Sequential.load_state_dict: Lean: its argument state meets another argument or a name the wrapper uses
---   Session.save_state: Lean: the name saveState is taken in Session's namespace
---   Session.load_state: Lean: the name loadState is taken in Session's namespace
---   Session.eye: Lean: its argument m meets another argument or a name the wrapper uses
 --   Program.describe: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.io: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
---   LabelEncoder.inverse_transform: its y is class codes the core does not take as labels here: encoding labels is the core's
---   Sobol.random_base2: Lean: its argument m meets another argument or a name the wrapper uses
---   UnobservedComponents.model: Lean: the name model is taken in UnobservedComponents's namespace
---   DecisionTreeClassifier.get_depth: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
---   DecisionTreeClassifier.get_n_leaves: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
---   DecisionTreeRegressor.get_depth: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
---   DecisionTreeRegressor.get_n_leaves: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
---   EllipticEnvelope.score: its y is class codes the core does not take as labels here: encoding labels is the core's
 import Mojolearn.Generated.Constants
 import Mojolearn.Generated.Estimators.Part00
 import Mojolearn.Generated.Estimators.Part01
@@ -92,5 +42,7 @@ import Mojolearn.Generated.Functions.Part05
 import Mojolearn.Generated.Functions.Part06
 import Mojolearn.Generated.Functions.Part07
 import Mojolearn.Generated.Functions.Part08
+import Mojolearn.Generated.Functions.Part09
+import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Constructors
 import Mojolearn.Generated.Verify

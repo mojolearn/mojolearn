@@ -17196,6 +17196,36 @@ func AdaptersSingleCellSingleCellPlanContents(v string) Option { return With("co
 // AdaptersSingleCellSingleCellPlanContainer sets container: The container's word: 'anndata' (an AnnData object), 'mudata' (a MuData object's own joint slots) or 'sce' (a SingleCellExperiment); it selects the container's slot names, key names and refusal words, never the plan's logic. Another word is refused. Required.
 func AdaptersSingleCellSingleCellPlanContainer(v string) Option { return With("container", Str(v)) }
 
+var fnAdaptersSingleCellRun = &function{path: "adapters.single_cell.run"}
+
+// AdaptersSingleCellRun is adapters.single_cell.run: Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+// Its options: AdaptersSingleCellRunFunction, AdaptersSingleCellRunArguments, AdaptersSingleCellRunContainer, AdaptersSingleCellRunContainerType, AdaptersSingleCellRunModalities, AdaptersSingleCellRunContents.
+// It returns the function's outputs by name: slots (data), keys (data), forms (data).
+func AdaptersSingleCellRun(opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellRun.call(nil, opts)
+}
+
+// AdaptersSingleCellRunFunction sets function: The step, by its namespace and Scanpy / Squidpy name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'. Required.
+func AdaptersSingleCellRunFunction(v string) Option { return With("function", Str(v)) }
+
+// AdaptersSingleCellRunArguments sets arguments: The step's arguments by their Scanpy names, as a dict or its JSON text ({} for every default). A value that is not a JSON value (a matrix given as adjacency=) is set in the container under uns['@object/<i>'] and given here as {"@object": i}; the step removes those entries when it ends. Required.
+func AdaptersSingleCellRunArguments(v string) Option { return With("arguments", Str(v)) }
+
+// AdaptersSingleCellRunContainer sets container: The SingleCellData the step reads and writes (from read_h5ad, or built with set). Its arrays are read where they are, never copied to be read; the results are added to it. Required.
+func AdaptersSingleCellRunContainer(v Estimator) Option { return With("container", Nested(v)) }
+
+// AdaptersSingleCellRunContainerType sets container_type: The naming of the object the container stands for: 'anndata' (an AnnData object), 'mudata' (a MuData object's own slots; give its modalities) or 'sce' (a Bioconductor SingleCellExperiment: the 'logcounts' layer is the matrix, and embeddings are named 'PCA', 'UMAP', ...). It decides the key names and the refusal words, never what is computed. Default: 'anndata'.
+func AdaptersSingleCellRunContainerType(v string) Option { return With("container_type", Str(v)) }
+
+// AdaptersSingleCellRunModalities sets modalities: A MuData object's modality names (with container_type='mudata'), for the refusal of a step that reads a modality's matrix. Default: None.
+func AdaptersSingleCellRunModalities(v ...string) Option { return With("modalities", Texts(v...)) }
+
+// AdaptersSingleCellRunModalitiesNone sets modalities to None.
+func AdaptersSingleCellRunModalitiesNone() Option { return With("modalities", None()) }
+
+// AdaptersSingleCellRunContents sets contents: "" (the default): the step reads what the container holds. Else the JSON text of what the object the container stands for holds, as single_cell_plan takes it, when the container holds only the elements the step reads (single_cell_plan's 'reads'): a front-end that wraps a language object onto a container for one step lends just those and describes the rest. Default: "".
+func AdaptersSingleCellRunContents(v string) Option { return With("contents", Str(v)) }
+
 var fnAdaptersSingleCellNamePositions = &function{path: "adapters.single_cell.name_positions"}
 
 // AdaptersSingleCellNamePositions is adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
@@ -18408,7 +18438,7 @@ func StatsWilcoxonDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTtestInd = &function{path: "stats.ttest_ind"}
 
-// StatsTtestInd is stats.ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+// StatsTtestInd is stats.ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 // Its arrays: a (F32); b (F32).
 // Its options: StatsTtestIndAxis, StatsTtestIndEqualVar, StatsTtestIndNanPolicy, StatsTtestIndAlternative, StatsTtestIndTrim, StatsTtestIndMethod, StatsTtestIndKeepdims, StatsTtestIndDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
@@ -18448,7 +18478,7 @@ func StatsTtestIndDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTtestRel = &function{path: "stats.ttest_rel"}
 
-// StatsTtestRel is stats.ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+// StatsTtestRel is stats.ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 // Its arrays: a (F32); b (F32).
 // Its options: StatsTtestRelAxis, StatsTtestRelNanPolicy, StatsTtestRelAlternative, StatsTtestRelKeepdims, StatsTtestRelDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
@@ -18476,7 +18506,7 @@ func StatsTtestRelDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTtest1samp = &function{path: "stats.ttest_1samp"}
 
-// StatsTtest1samp is stats.ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+// StatsTtest1samp is stats.ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 // Its arrays: a (F32); popmean (F32).
 // Its options: StatsTtest1sampAxis, StatsTtest1sampNanPolicy, StatsTtest1sampAlternative, StatsTtest1sampKeepdims, StatsTtest1sampDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
@@ -18575,7 +18605,7 @@ func StatsTtestConfidenceIntervalAlternative(v string) Option { return With("alt
 
 var fnStatsRankdata = &function{path: "stats.rankdata"}
 
-// StatsRankdata is stats.rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+// StatsRankdata is stats.rankdata: Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
 // Its arrays: a (F32).
 // Its options: StatsRankdataMethod, StatsRankdataAxis, StatsRankdataNanPolicy, StatsRankdataDevice.
 // It returns the function's outputs by name: ranks (data).
@@ -18603,7 +18633,7 @@ func StatsRankdataDeviceNone() Option { return With("device", None()) }
 
 var fnStatsKs2samp = &function{path: "stats.ks_2samp"}
 
-// StatsKs2samp is stats.ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+// StatsKs2samp is stats.ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 // Its arrays: data1 (F32); data2 (F32).
 // Its options: StatsKs2sampAlternative, StatsKs2sampMethod, StatsKs2sampAxis, StatsKs2sampNanPolicy, StatsKs2sampKeepdims, StatsKs2sampDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
@@ -18688,7 +18718,7 @@ func StatsPearsonrConfidenceIntervalAlternative(v string) Option {
 
 var fnStatsSpearmanr = &function{path: "stats.spearmanr"}
 
-// StatsSpearmanr is stats.spearmanr: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+// StatsSpearmanr is stats.spearmanr: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
 // Its arrays: a (F32); b (F32, nil: not given).
 // Its options: StatsSpearmanrAxis, StatsSpearmanrNanPolicy, StatsSpearmanrAlternative, StatsSpearmanrDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), correlation (data).
@@ -18713,7 +18743,7 @@ func StatsSpearmanrDeviceNone() Option { return With("device", None()) }
 
 var fnStatsKendalltau = &function{path: "stats.kendalltau"}
 
-// StatsKendalltau is stats.kendalltau: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+// StatsKendalltau is stats.kendalltau: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
 // Its arrays: x (F32); y (F32).
 // Its options: StatsKendalltauNanPolicy, StatsKendalltauMethod, StatsKendalltauVariant, StatsKendalltauAlternative, StatsKendalltauAxis, StatsKendalltauKeepdims, StatsKendalltauDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), correlation (data).
@@ -18950,6 +18980,38 @@ func StatsBetaSfDevice(v string) Option { return With("device", Str(v)) }
 // StatsBetaSfDeviceNone sets device to None.
 func StatsBetaSfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsBetaLogcdf = &function{path: "stats.beta.logcdf"}
+
+// StatsBetaLogcdf is stats.beta.logcdf: Logarithm of the cumulative distribution function of the beta distribution, as scipy.stats.beta.logcdf(x, a, b, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support, 0 above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logcdf(0.25, 1.0, 1.0) is log(0.25).
+// Its arrays: x (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaLogcdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaLogcdf(x Array, a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaLogcdf.call([]fnArray{{"x", x, rankAsGiven}, {"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaLogcdfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaLogcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaLogcdfDeviceNone sets device to None.
+func StatsBetaLogcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsBetaLogsf = &function{path: "stats.beta.logsf"}
+
+// StatsBetaLogsf is stats.beta.logsf: Logarithm of the survival function of the beta distribution, as scipy.stats.beta.logsf(x, a, b, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support, -inf above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).
+// Its arrays: x (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsBetaLogsfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsBetaLogsf(x Array, a Array, b Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsBetaLogsf.call([]fnArray{{"x", x, rankAsGiven}, {"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsBetaLogsfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsBetaLogsfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsBetaLogsfDeviceNone sets device to None.
+func StatsBetaLogsfDeviceNone() Option { return With("device", None()) }
+
 var fnStatsBetaPpf = &function{path: "stats.beta.ppf"}
 
 // StatsBetaPpf is stats.beta.ppf: Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
@@ -19045,6 +19107,38 @@ func StatsChi2SfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsChi2SfDeviceNone sets device to None.
 func StatsChi2SfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Logcdf = &function{path: "stats.chi2.logcdf"}
+
+// StatsChi2Logcdf is stats.chi2.logcdf: Logarithm of the cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logcdf(2 log(4/3), 2.0) is log(0.25).
+// Its arrays: x (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2LogcdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Logcdf(x Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Logcdf.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2LogcdfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2LogcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2LogcdfDeviceNone sets device to None.
+func StatsChi2LogcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsChi2Logsf = &function{path: "stats.chi2.logsf"}
+
+// StatsChi2Logsf is stats.chi2.logsf: Logarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logsf(2.0, 2.0) is -1.
+// Its arrays: x (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsChi2LogsfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsChi2Logsf(x Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsChi2Logsf.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsChi2LogsfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsChi2LogsfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsChi2LogsfDeviceNone sets device to None.
+func StatsChi2LogsfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChi2Ppf = &function{path: "stats.chi2.ppf"}
 
@@ -19142,6 +19236,38 @@ func StatsFSfDevice(v string) Option { return With("device", Str(v)) }
 // StatsFSfDeviceNone sets device to None.
 func StatsFSfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsFLogcdf = &function{path: "stats.f.logcdf"}
+
+// StatsFLogcdf is stats.f.logcdf: Logarithm of the cumulative distribution function of the F distribution, as scipy.stats.f.logcdf(x, dfn, dfd, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logcdf(3.0, 2.0, 2.0) is log(0.75).
+// Its arrays: x (F64/F32); dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFLogcdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFLogcdf(x Array, dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFLogcdf.call([]fnArray{{"x", x, rankAsGiven}, {"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFLogcdfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFLogcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFLogcdfDeviceNone sets device to None.
+func StatsFLogcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsFLogsf = &function{path: "stats.f.logsf"}
+
+// StatsFLogsf is stats.f.logsf: Logarithm of the survival function of the F distribution, as scipy.stats.f.logsf(x, dfn, dfd, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logsf(3.0, 2.0, 2.0) is log(0.25).
+// Its arrays: x (F64/F32); dfn (F64/F32); dfd (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsFLogsfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsFLogsf(x Array, dfn Array, dfd Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsFLogsf.call([]fnArray{{"x", x, rankAsGiven}, {"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsFLogsfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsFLogsfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsFLogsfDeviceNone sets device to None.
+func StatsFLogsfDeviceNone() Option { return With("device", None()) }
+
 var fnStatsFPpf = &function{path: "stats.f.ppf"}
 
 // StatsFPpf is stats.f.ppf: Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.
@@ -19238,6 +19364,38 @@ func StatsGammaSfDevice(v string) Option { return With("device", Str(v)) }
 // StatsGammaSfDeviceNone sets device to None.
 func StatsGammaSfDeviceNone() Option { return With("device", None()) }
 
+var fnStatsGammaLogcdf = &function{path: "stats.gamma.logcdf"}
+
+// StatsGammaLogcdf is stats.gamma.logcdf: Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).
+// Its arrays: x (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaLogcdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaLogcdf(x Array, a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaLogcdf.call([]fnArray{{"x", x, rankAsGiven}, {"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaLogcdfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaLogcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaLogcdfDeviceNone sets device to None.
+func StatsGammaLogcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsGammaLogsf = &function{path: "stats.gamma.logsf"}
+
+// StatsGammaLogsf is stats.gamma.logsf: Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.
+// Its arrays: x (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsGammaLogsfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsGammaLogsf(x Array, a Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsGammaLogsf.call([]fnArray{{"x", x, rankAsGiven}, {"a", a, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsGammaLogsfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsGammaLogsfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsGammaLogsfDeviceNone sets device to None.
+func StatsGammaLogsfDeviceNone() Option { return With("device", None()) }
+
 var fnStatsGammaPpf = &function{path: "stats.gamma.ppf"}
 
 // StatsGammaPpf is stats.gamma.ppf: Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
@@ -19333,6 +19491,38 @@ func StatsNormSfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsNormSfDeviceNone sets device to None.
 func StatsNormSfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormLogcdf = &function{path: "stats.norm.logcdf"}
+
+// StatsNormLogcdf is stats.norm.logcdf: Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).
+// Its arrays: x (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormLogcdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormLogcdf(x Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormLogcdf.call([]fnArray{{"x", x, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormLogcdfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormLogcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormLogcdfDeviceNone sets device to None.
+func StatsNormLogcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsNormLogsf = &function{path: "stats.norm.logsf"}
+
+// StatsNormLogsf is stats.norm.logsf: Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).
+// Its arrays: x (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsNormLogsfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsNormLogsf(x Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsNormLogsf.call([]fnArray{{"x", x, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsNormLogsfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsNormLogsfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsNormLogsfDeviceNone sets device to None.
+func StatsNormLogsfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNormPpf = &function{path: "stats.norm.ppf"}
 
@@ -19567,6 +19757,38 @@ func StatsTSfDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsTSfDeviceNone sets device to None.
 func StatsTSfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTLogcdf = &function{path: "stats.t.logcdf"}
+
+// StatsTLogcdf is stats.t.logcdf: Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75).
+// Its arrays: x (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTLogcdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTLogcdf(x Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTLogcdf.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTLogcdfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTLogcdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTLogcdfDeviceNone sets device to None.
+func StatsTLogcdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsTLogsf = &function{path: "stats.t.logsf"}
+
+// StatsTLogsf is stats.t.logsf: Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25).
+// Its arrays: x (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
+// Its options: StatsTLogsfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsTLogsf(x Array, df Array, loc Array, scale Array, opts ...Option) (Outputs, error) {
+	return fnStatsTLogsf.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"loc", loc, rankAsGiven}, {"scale", scale, rankAsGiven}}, opts)
+}
+
+// StatsTLogsfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func StatsTLogsfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsTLogsfDeviceNone sets device to None.
+func StatsTLogsfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTPpf = &function{path: "stats.t.ppf"}
 
@@ -20382,6 +20604,325 @@ func VerificationShowPathsFromDocNone() Option { return With("from_doc", None())
 
 // VerificationShowPathsAsJson sets as_json: Print the evidence document as JSON. Default: False.
 func VerificationShowPathsAsJson(v bool) Option { return With("as_json", Bool(v)) }
+
+// StatsBetaFrozen is the frozen form of stats.beta (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the options, and each method is the stats.beta wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsBetaFrozen struct {
+	a_     Array
+	b_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsBeta freezes stats.beta: StatsBeta(a, b, loc, scale, opts...) holds them (nil: an array not given).
+func StatsBeta(aArg Array, bArg Array, locArg Array, scaleArg Array, opts ...Option) StatsBetaFrozen {
+	return StatsBetaFrozen{a_: aArg, b_: bArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsBetaCdf(xArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsBetaCdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsBetaSf(xArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsBetaSf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsBetaLogcdf(xArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsBetaLogcdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsBetaLogsf(xArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsBetaLogsf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsBetaPpf(qArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsBetaPpf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsBetaIsf(qArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsBetaIsf(qArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsBetaPdf(xArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsBetaPdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsBetaLogpdf(xArg, the held arrays, the held options...).
+func (d StatsBetaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsBetaLogpdf(xArg, d.a_, d.b_, d.loc_, d.scale_, d.opts_...)
+}
+
+// StatsChi2Frozen is the frozen form of stats.chi2 (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.chi2 wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsChi2Frozen struct {
+	df_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsChi2 freezes stats.chi2: StatsChi2(df, loc, scale, opts...) holds them (nil: an array not given).
+func StatsChi2(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsChi2Frozen {
+	return StatsChi2Frozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsChi2Cdf(xArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsChi2Cdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsChi2Sf(xArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Sf(xArg Array) (Outputs, error) {
+	return StatsChi2Sf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsChi2Logcdf(xArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsChi2Logcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsChi2Logsf(xArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsChi2Logsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsChi2Ppf(qArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsChi2Ppf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsChi2Isf(qArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Isf(qArg Array) (Outputs, error) {
+	return StatsChi2Isf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsChi2Pdf(xArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsChi2Pdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsChi2Logpdf(xArg, the held arrays, the held options...).
+func (d StatsChi2Frozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsChi2Logpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// StatsFFrozen is the frozen form of stats.f (scipy.stats' frozen distribution): it holds the arrays dfn, dfd, loc, scale and the options, and each method is the stats.f wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsFFrozen struct {
+	dfn_   Array
+	dfd_   Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsF freezes stats.f: StatsF(dfn, dfd, loc, scale, opts...) holds them (nil: an array not given).
+func StatsF(dfnArg Array, dfdArg Array, locArg Array, scaleArg Array, opts ...Option) StatsFFrozen {
+	return StatsFFrozen{dfn_: dfnArg, dfd_: dfdArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsFCdf(xArg, the held arrays, the held options...).
+func (d StatsFFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsFCdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsFSf(xArg, the held arrays, the held options...).
+func (d StatsFFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsFSf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsFLogcdf(xArg, the held arrays, the held options...).
+func (d StatsFFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsFLogcdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsFLogsf(xArg, the held arrays, the held options...).
+func (d StatsFFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsFLogsf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsFPpf(qArg, the held arrays, the held options...).
+func (d StatsFFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsFPpf(qArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsFIsf(qArg, the held arrays, the held options...).
+func (d StatsFFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsFIsf(qArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsFPdf(xArg, the held arrays, the held options...).
+func (d StatsFFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsFPdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsFLogpdf(xArg, the held arrays, the held options...).
+func (d StatsFFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsFLogpdf(xArg, d.dfn_, d.dfd_, d.loc_, d.scale_, d.opts_...)
+}
+
+// StatsGammaFrozen is the frozen form of stats.gamma (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the options, and each method is the stats.gamma wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsGammaFrozen struct {
+	a_     Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsGamma freezes stats.gamma: StatsGamma(a, loc, scale, opts...) holds them (nil: an array not given).
+func StatsGamma(aArg Array, locArg Array, scaleArg Array, opts ...Option) StatsGammaFrozen {
+	return StatsGammaFrozen{a_: aArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsGammaCdf(xArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsGammaCdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsGammaSf(xArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsGammaSf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsGammaLogcdf(xArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsGammaLogcdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsGammaLogsf(xArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsGammaLogsf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsGammaPpf(qArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsGammaPpf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsGammaIsf(qArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsGammaIsf(qArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsGammaPdf(xArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsGammaPdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsGammaLogpdf(xArg, the held arrays, the held options...).
+func (d StatsGammaFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsGammaLogpdf(xArg, d.a_, d.loc_, d.scale_, d.opts_...)
+}
+
+// StatsNormFrozen is the frozen form of stats.norm (scipy.stats' frozen distribution): it holds the arrays loc, scale and the options, and each method is the stats.norm wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsNormFrozen struct {
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsNorm freezes stats.norm: StatsNorm(loc, scale, opts...) holds them (nil: an array not given).
+func StatsNorm(locArg Array, scaleArg Array, opts ...Option) StatsNormFrozen {
+	return StatsNormFrozen{loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsNormCdf(xArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsNormCdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsNormSf(xArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsNormSf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsNormLogcdf(xArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsNormLogcdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsNormLogsf(xArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsNormLogsf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsNormPpf(qArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsNormPpf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsNormIsf(qArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsNormIsf(qArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsNormPdf(xArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsNormPdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsNormLogpdf(xArg, the held arrays, the held options...).
+func (d StatsNormFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsNormLogpdf(xArg, d.loc_, d.scale_, d.opts_...)
+}
+
+// StatsTFrozen is the frozen form of stats.t (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the options, and each method is the stats.t wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsTFrozen struct {
+	df_    Array
+	loc_   Array
+	scale_ Array
+	opts_  []Option
+}
+
+// StatsT freezes stats.t: StatsT(df, loc, scale, opts...) holds them (nil: an array not given).
+func StatsT(dfArg Array, locArg Array, scaleArg Array, opts ...Option) StatsTFrozen {
+	return StatsTFrozen{df_: dfArg, loc_: locArg, scale_: scaleArg, opts_: opts}
+}
+
+// Cdf is StatsTCdf(xArg, the held arrays, the held options...).
+func (d StatsTFrozen) Cdf(xArg Array) (Outputs, error) {
+	return StatsTCdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Sf is StatsTSf(xArg, the held arrays, the held options...).
+func (d StatsTFrozen) Sf(xArg Array) (Outputs, error) {
+	return StatsTSf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logcdf is StatsTLogcdf(xArg, the held arrays, the held options...).
+func (d StatsTFrozen) Logcdf(xArg Array) (Outputs, error) {
+	return StatsTLogcdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logsf is StatsTLogsf(xArg, the held arrays, the held options...).
+func (d StatsTFrozen) Logsf(xArg Array) (Outputs, error) {
+	return StatsTLogsf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Ppf is StatsTPpf(qArg, the held arrays, the held options...).
+func (d StatsTFrozen) Ppf(qArg Array) (Outputs, error) {
+	return StatsTPpf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Isf is StatsTIsf(qArg, the held arrays, the held options...).
+func (d StatsTFrozen) Isf(qArg Array) (Outputs, error) {
+	return StatsTIsf(qArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Pdf is StatsTPdf(xArg, the held arrays, the held options...).
+func (d StatsTFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsTPdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
+
+// Logpdf is StatsTLogpdf(xArg, the held arrays, the held options...).
+func (d StatsTFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsTLogpdf(xArg, d.df_, d.loc_, d.scale_, d.opts_...)
+}
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; runtime.go verifyColumns)
 

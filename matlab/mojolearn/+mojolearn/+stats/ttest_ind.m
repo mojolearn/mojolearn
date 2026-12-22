@@ -1,5 +1,5 @@
 function varargout = ttest_ind(varargin)
-%TTEST_IND  t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+%TTEST_IND  t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 %   [statistic, pvalue, df, standard_error, estimate] = mojolearn.stats.ttest_ind(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).

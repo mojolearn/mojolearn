@@ -9465,6 +9465,22 @@ def _publish_verify_commands() raises:
     verify_publish_c_entries()
 
 
+def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
+    """The published form of `mojolearn_function_find` for a call made from INSIDE the library (the single-cell
+    workflow, formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`): the same find,
+    WITHOUT `_publish_verify_commands`. The exported entry publishes the verify commands first, and that publisher
+    takes this table's addresses: publishing the exported entry's own address there made it reach itself (the name
+    lint's address-cycle: the form that deadlocks the compiler, AGENTS.md part 6). A workflow step names a plain
+    function, never a late-bound verify row, so nothing needs publishing here."""
+    if name == 0 or function == 0:
+        return _arguments("mojolearn_function_find: name and function must not be NULL")
+    try:
+        _put(function, function_find(_c_text(name)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
@@ -9514,7 +9530,7 @@ def verify_publish_c_entries() raises:
     var present: VerifyC3 = mojolearn_estimator_present
     # lane w657 (task L9): a function's id by its path, for the single-cell workflow the core executes
     # (formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`)
-    var function_find: VerifyC2 = mojolearn_function_find
+    var function_find: VerifyC2 = _function_find_inside
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])

@@ -66,8 +66,8 @@
         {
           "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
-          "note": "lane w520-s1: the fit option word 0, read by glm/logistic_member.mojo `_warm_start_option` (THE WARM START, QnFitRequest.warm)",
-          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros."
+          "note": "lane w520-s1: the fit option word 0, read by glm/logistic_member.mojo through core/member_history.mojo `history_asked` (THE WARM START, QnFitRequest.warm; lane w659a: a changed fit_intercept keeps coef_, as scikit-learn's warm_start_coef)",
+          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros."
         },
         {
           "name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 1},
@@ -177,10 +177,10 @@
           "stage": "construct", "value": "str", "doc": "The data-fit loss; any other value raises `ValueError`."
         },
         {
-          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn QNRegressor: warm_start is not implemented (the solver starts from w0 = 0)",
+          "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 1},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "construct", "value": "bool", "doc": "Only False is supported (the solver always starts from zero); True raises `NotImplementedError`."
+          "note": "lane w659 (class A of docs/plans/refused_params_2026-12-23.tsv): the fit option word 1 (word 0 is store_history), read once per fit by glm/qn_regressor_member.mojo (core/member_history.mojo history_asked) into the solver's THE WARM START (QnFitRequest.warm, LogisticRegression's since lane w520-s1); another feature count refused; a changed fit_intercept keeps coef_ (lane w659a: the intercept starts at the old intercept_, 0, or is dropped, as scikit-learn's LogisticRegression warm_start_coef)",
+          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros."
         },
         {
           "name": "l1_strength", "type": "number", "default": 0.0, "pack": {"word": 7},
@@ -274,5 +274,5 @@
       ]
     }
   ],
-  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, dual, C, l1_ratio (elasticnet and the default deprecated penalty) and warm_start (fit option word 0, lane w520-s1) and store_history (fit option word 1, lane w530-t11) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, warm_start, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route) and store_history (fit option word 0, lane w530-t11) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
+  "stages": "LogisticRegression: device at construct; numeric_mode (the route), penalty, solver, dual, C, l1_ratio (elasticnet and the default deprecated penalty) and warm_start (fit option word 0, lane w520-s1) and store_history (fit option word 1, lane w530-t11) at fit before X; class_weight after the sample weights, then fit_intercept, tol, max_iter, linesearch_max_iter as the words are read (fit_data). QNRegressor: loss, the strengths, delta, tol, the three integers and device at construct (`_qn_initialize`); numeric_mode (the route), store_history (fit option word 0, lane w530-t11) and warm_start (fit option word 1, lane w659) at fit before X; fit_intercept and penalty_normalized as the words are read after the weights (fit_data)."
 }

@@ -20,19 +20,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    SLearner.fit: the keywords inference have no Mojo form here
    TLearner.fit: the keywords inference have no Mojo form here
    XLearner.fit: the keywords inference have no Mojo form here
-   GaussianCopula.logpdf: its keywords args are not offered (the core's defaults hold)
-   GaussianCopula.pdf: its keywords args are not offered (the core's defaults hold)
-   StudentTCopula.logpdf: its keywords args are not offered (the core's defaults hold)
-   StudentTCopula.pdf: its keywords args are not offered (the core's defaults hold)
-   ClaytonCopula.logpdf: its keywords args are not offered (the core's defaults hold)
-   ClaytonCopula.pdf: its keywords args are not offered (the core's defaults hold)
-   ClaytonCopula.cdf: its keywords args are not offered (the core's defaults hold)
-   GumbelCopula.logpdf: its keywords args are not offered (the core's defaults hold)
-   GumbelCopula.pdf: its keywords args are not offered (the core's defaults hold)
-   GumbelCopula.cdf: its keywords args are not offered (the core's defaults hold)
-   FrankCopula.logpdf: its keywords args are not offered (the core's defaults hold)
-   FrankCopula.pdf: its keywords args are not offered (the core's defaults hold)
-   FrankCopula.cdf: its keywords args are not offered (the core's defaults hold)
    EmpiricalCovariance.error_norm: a scalar query: no Member call for it
    ShrunkCovariance.error_norm: a scalar query: no Member call for it
    LedoitWolf.error_norm: a scalar query: no Member call for it
@@ -40,7 +27,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RFE.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    SelectFromModel.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    RFECV.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
-   ImportedTreeModel.predict: its keywords output_margin, pred_leaf, iteration_range, raw_score, start_iteration, num_iteration, missing, pred_contribs, pred_interactions, approx_contribs, pred_contrib, validate_features, strict_shape, training are not offered (the core's defaults hold)
    DictVectorizer.inverse_transform: its keywords dict_type have no Mojo form here (the core's defaults hold)
    AutoTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    AutoTheta.forecast: call form "result" (outputs sized by the data or the keywords): a fit through call_named (Member.fit_result): no generated wrapper yet
@@ -61,76 +47,28 @@ One public call is one member operation (serial by nature; the member's RUN is p
    CrostonSBA.predict: its keywords level have no Mojo form here (the core's defaults hold)
    CrostonSBA.forecast: call form "result" (outputs sized by the data or the keywords): a fit through call_named (Member.fit_result): no generated wrapper yet
    VAR.fit: the keywords ic have no Mojo form here
-   VAR.forecast: its keywords steps are not offered (the core's defaults hold)
    AutoARIMA.search: a method without X: Mojo's method forms take X (List[Float32])
    AutoARIMA.predict: its keywords level have no Mojo form here (the core's defaults hold)
    AutoARIMA.forecast: its keywords level have no Mojo form here (the core's defaults hold)
-   GaussianProcessRegressor.sample_y: its keywords n_samples, random_state are not offered (the core's defaults hold)
-   HDBSCAN.membership_vector: its keywords batch_size, device are not offered (the core's defaults hold)
    LanguageModelTrainer.train_steps: call form "result" (losses, loss, step, completed_steps, next_batch_index, flags, flat_gradients): takes X of dtype given and shape [s,b,l]: Mojo's typed X view is rows x cols
    GaussianMixture.bic: a scalar query: no Member call for it
    GaussianMixture.aic: a scalar query: no Member call for it
-   NonlinearMixedEffects.predict: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, kind are not offered (the core's defaults hold)
-   NonlinearMixedEffects.simulate: its keywords AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV, seed, n_replicates are not offered (the core's defaults hold)
-   Mamba1Block.forward: its keywords state, lengths are not offered (the core's defaults hold)
-   Mamba1Block.step: its keywords state are not offered (the core's defaults hold)
-   Mamba2Block.forward: its keywords state, lengths are not offered (the core's defaults hold)
-   Mamba2Block.step: its keywords state are not offered (the core's defaults hold)
-   Mamba3Block.forward: its keywords state, lengths are not offered (the core's defaults hold)
-   Mamba3Block.step: its keywords state are not offered (the core's defaults hold)
-   TransformerBlock.forward: its keywords state, lengths are not offered (the core's defaults hold)
-   TransformerBlock.step: its keywords state are not offered (the core's defaults hold)
-   Sequential.predict: its keywords dtype are not offered (the core's defaults hold)
-   Sequential.predict_proba: its keywords dtype are not offered (the core's defaults hold)
-   PLSRegression.predict: its keywords copy are not offered (the core's defaults hold)
    PLSRegression.fit_transform: call form "result" (x_scores, y_scores): a fit through call_named (Member.fit_result): no generated wrapper yet
-   PLSCanonical.predict: its keywords copy are not offered (the core's defaults hold)
    PLSCanonical.fit_transform: call form "result" (x_scores, y_scores): a fit through call_named (Member.fit_result): no generated wrapper yet
-   CCA.predict: its keywords copy are not offered (the core's defaults hold)
    CCA.fit_transform: call form "result" (x_scores, y_scores): a fit through call_named (Member.fit_result): no generated wrapper yet
-   Binarizer.transform: its keywords copy are not offered (the core's defaults hold)
-   Normalizer.transform: its keywords copy are not offered (the core's defaults hold)
    LabelEncoder.fit_transform: call form "result" (outputs sized by the data or the keywords): a fit through call_named (Member.fit_result): no generated wrapper yet
    LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): a fit through call_named (Member.fit_result): no generated wrapper yet
-   LabelBinarizer.inverse_transform: its keywords threshold are not offered (the core's defaults hold)
-   StandardScaler.transform: its keywords copy are not offered (the core's defaults hold)
-   StandardScaler.inverse_transform: its keywords copy are not offered (the core's defaults hold)
-   CategoricalHMM.score: its keywords lengths are not offered (the core's defaults hold)
-   CategoricalHMM.predict_proba: its keywords lengths are not offered (the core's defaults hold)
-   CategoricalHMM.predict: its keywords lengths are not offered (the core's defaults hold)
-   GaussianHMM.score: its keywords lengths are not offered (the core's defaults hold)
-   GaussianHMM.predict_proba: its keywords lengths are not offered (the core's defaults hold)
-   GaussianHMM.predict: its keywords lengths are not offered (the core's defaults hold)
-   LSTMRegressor.predict: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   LSTMRegressor.score: its keywords lengths are not offered (the core's defaults hold)
-   LSTMClassifier.predict: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   LSTMClassifier.predict_proba: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   LSTMClassifier.score: its keywords lengths are not offered (the core's defaults hold)
-   GRURegressor.predict: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   GRURegressor.score: its keywords lengths are not offered (the core's defaults hold)
-   GRUClassifier.predict: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   GRUClassifier.predict_proba: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   GRUClassifier.score: its keywords lengths are not offered (the core's defaults hold)
-   RNNRegressor.predict: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   RNNRegressor.score: its keywords lengths are not offered (the core's defaults hold)
-   RNNClassifier.predict: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   RNNClassifier.predict_proba: its keywords lengths, h_0, c_0 are not offered (the core's defaults hold)
-   RNNClassifier.score: its keywords lengths are not offered (the core's defaults hold)
    Pelt.fit: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
    Pelt.fit_predict: call form "result" (breakpoints): a fit through call_named (Member.fit_result): no generated wrapper yet
    UnobservedComponents.fit: the keywords callback have no Mojo form here
    UnobservedComponents.model: the estimator itself (misc-b W5): the struct is that object
    RandomTreesEmbedding.fit_transform: call form "result" (embedding): a fit through call_named (Member.fit_result): no generated wrapper yet
    NMF.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
-   FastICA.transform: its keywords copy are not offered (the core's defaults hold)
-   FastICA.inverse_transform: its keywords copy are not offered (the core's defaults hold)
    MinCovDet.error_norm: a scalar query: no Member call for it
    EllipticEnvelope.error_norm: a scalar query: no Member call for it
-   LatentDirichletAllocation.transform: its keywords normalize are not offered (the core's defaults hold)
    LatentDirichletAllocation.perplexity: a scalar query: no Member call for it
    MDS.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
-   BayesianRidge.predict: its keywords return_std are not offered (the core's defaults hold)
-   KernelCenterer.transform: its keywords copy are not offered (the core's defaults hold)
+   BayesianRidge.predict: its keyword return_std selects the method predict_std (Python's predict(X, return_std=True)): a Mojo method form has one return type, so it is predict_std here
    MCMC: save / load: the model file does not serve this class
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
@@ -515,7 +453,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 645846699660598208
+comptime MOJO_API_SCHEMA_HASH = 636347992443743588
 
 
 trait MojolearnModel:
@@ -3820,12 +3758,26 @@ struct GaussianCopula(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]. The log density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there. Keywords: `args` (default []): Parameters to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def pdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def pdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`pdf`: X -> F32[n]. The density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there. Keywords: `args` (default []): Parameters to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def rvs(mut self, *, nobs: Optional[Int] = None, args: Optional[Value] = None, random_state: Optional[Value] = None) raises -> NamedOutputs:
@@ -3893,12 +3845,26 @@ struct StudentTCopula(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]. The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): Parameters to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def pdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def pdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`pdf`: X -> F32[n]. The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): Parameters to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def rvs(mut self, *, nobs: Optional[Int] = None, args: Optional[Value] = None, random_state: Optional[Value] = None) raises -> NamedOutputs:
@@ -3961,16 +3927,37 @@ struct ClaytonCopula(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]. The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def pdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def pdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`pdf`: X -> F32[n]. The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def cdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def cdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`cdf`: X -> F32[n]. The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_DECISION, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def rvs(mut self, *, nobs: Optional[Int] = None, args: Optional[Value] = None, random_state: Optional[Value] = None) raises -> NamedOutputs:
@@ -4037,16 +4024,37 @@ struct GumbelCopula(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]. The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def pdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def pdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`pdf`: X -> F32[n]. The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def cdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def cdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`cdf`: X -> F32[n]. The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_DECISION, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def rvs(mut self, *, nobs: Optional[Int] = None, args: Optional[Value] = None, random_state: Optional[Value] = None) raises -> NamedOutputs:
@@ -4113,16 +4121,37 @@ struct FrankCopula(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def logpdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`logpdf`: X -> F32[n]. The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_SCORE_SAMPLES, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
-    def pdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def pdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`pdf`: X -> F32[n]. The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def cdf(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def cdf(mut self, x: List[Float32], rows: Int, cols: Int, args: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`cdf`: X -> F32[n]. The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if args:
+            fit_keys.append(String("args"))
+            fit_values.append(named_array(args.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_DECISION, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_DECISION, x, rows, cols)
 
     def rvs(mut self, *, nobs: Optional[Int] = None, args: Optional[Value] = None, random_state: Optional[Value] = None) raises -> NamedOutputs:
@@ -9614,12 +9643,104 @@ struct ImportedTreeModel(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, output_margin: Optional[Bool] = None, pred_leaf: Optional[Bool] = None, iteration_range: Optional[List[Float64]] = None, raw_score: Optional[Bool] = None, start_iteration: Optional[Int] = None, num_iteration: Optional[Int] = None, missing: Optional[Float64] = None, pred_contribs: Optional[Bool] = None, pred_interactions: Optional[Bool] = None, approx_contribs: Optional[Bool] = None, pred_contrib: Optional[Bool] = None, validate_features: Optional[Bool] = None, strict_shape: Optional[Bool] = None, training: Optional[Bool] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]. The imported model's prediction for each row of X, as its source library gives it: the transformed output by the model's objective (probabilities for a classifier objective, the class for multi:softmax), or the raw margins with output_margin (raw_score); with pred_leaf each row's leaf index in every tree (int32); with pred_contribs the exact TreeSHAP contributions with the bias last; with pred_interactions the SHAP interaction values. iteration_range, or start_iteration and num_iteration, limit the trees used; missing names an extra missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output, or the leaf ids or contributions per row (flattened per row through C). Raises ValueError when X does not have n_features_in_ columns and validate_features is True, and RuntimeError after close. Keywords: `output_margin` (default false): Return the raw margins; `pred_leaf` (default false): Return each row's leaf index in every tree; `iteration_range` (default null): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration; `raw_score` (default false): LightGBM's word for output_margin; `start_iteration` (default 0): LightGBM's first iteration to use; `num_iteration` (default null): Iterations to use; None, or 0 or less, uses every remaining one; `missing` (default null): An XGBoost model's extra missing value (NaN is always missing); `pred_contribs` (default false): Return the exact TreeSHAP contributions (the bias last); `pred_interactions` (default false): Return the SHAP interaction values; `approx_contribs` (default false): Must be False; `pred_contrib` (default false): LightGBM's contributions layout; `validate_features` (default true): Require exactly n_features_in_ columns; `strict_shape` (default false): Always one column per output; `training` (default false): Must be False."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if output_margin:
+            fit_keys.append(String("output_margin"))
+            fit_values.append(named_bool(output_margin.value()))
+        if pred_leaf:
+            fit_keys.append(String("pred_leaf"))
+            fit_values.append(named_bool(pred_leaf.value()))
+        if iteration_range:
+            fit_keys.append(String("iteration_range"))
+            fit_values.append(named_array(iteration_range.value(), 0))
+        if raw_score:
+            fit_keys.append(String("raw_score"))
+            fit_values.append(named_bool(raw_score.value()))
+        if start_iteration:
+            fit_keys.append(String("start_iteration"))
+            fit_values.append(named_int(start_iteration.value()))
+        if num_iteration:
+            fit_keys.append(String("num_iteration"))
+            fit_values.append(named_int(num_iteration.value()))
+        if missing:
+            fit_keys.append(String("missing"))
+            fit_values.append(named_float(missing.value()))
+        if pred_contribs:
+            fit_keys.append(String("pred_contribs"))
+            fit_values.append(named_bool(pred_contribs.value()))
+        if pred_interactions:
+            fit_keys.append(String("pred_interactions"))
+            fit_values.append(named_bool(pred_interactions.value()))
+        if approx_contribs:
+            fit_keys.append(String("approx_contribs"))
+            fit_values.append(named_bool(approx_contribs.value()))
+        if pred_contrib:
+            fit_keys.append(String("pred_contrib"))
+            fit_values.append(named_bool(pred_contrib.value()))
+        if validate_features:
+            fit_keys.append(String("validate_features"))
+            fit_values.append(named_bool(validate_features.value()))
+        if strict_shape:
+            fit_keys.append(String("strict_shape"))
+            fit_values.append(named_bool(strict_shape.value()))
+        if training:
+            fit_keys.append(String("training"))
+            fit_values.append(named_bool(training.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def predict(mut self, mut x: Table) raises -> List[Float32]:
+    def predict(mut self, mut x: Table, *, output_margin: Optional[Bool] = None, pred_leaf: Optional[Bool] = None, iteration_range: Optional[List[Float64]] = None, raw_score: Optional[Bool] = None, start_iteration: Optional[Int] = None, num_iteration: Optional[Int] = None, missing: Optional[Float64] = None, pred_contribs: Optional[Bool] = None, pred_interactions: Optional[Bool] = None, approx_contribs: Optional[Bool] = None, pred_contrib: Optional[Bool] = None, validate_features: Optional[Bool] = None, strict_shape: Optional[Bool] = None, training: Optional[Bool] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]. The imported model's prediction for each row of X, as its source library gives it: the transformed output by the model's objective (probabilities for a classifier objective, the class for multi:softmax), or the raw margins with output_margin (raw_score); with pred_leaf each row's leaf index in every tree (int32); with pred_contribs the exact TreeSHAP contributions with the bias last; with pred_interactions the SHAP interaction values. iteration_range, or start_iteration and num_iteration, limit the trees used; missing names an extra missing value besides NaN. Returns a float32 array of shape (n_samples, n_outputs), a vector for one output, or the leaf ids or contributions per row (flattened per row through C). Raises ValueError when X does not have n_features_in_ columns and validate_features is True, and RuntimeError after close. Keywords: `output_margin` (default false): Return the raw margins; `pred_leaf` (default false): Return each row's leaf index in every tree; `iteration_range` (default null): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration; `raw_score` (default false): LightGBM's word for output_margin; `start_iteration` (default 0): LightGBM's first iteration to use; `num_iteration` (default null): Iterations to use; None, or 0 or less, uses every remaining one; `missing` (default null): An XGBoost model's extra missing value (NaN is always missing); `pred_contribs` (default false): Return the exact TreeSHAP contributions (the bias last); `pred_interactions` (default false): Return the SHAP interaction values; `approx_contribs` (default false): Must be False; `pred_contrib` (default false): LightGBM's contributions layout; `validate_features` (default true): Require exactly n_features_in_ columns; `strict_shape` (default false): Always one column per output; `training` (default false): Must be False."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if output_margin:
+            fit_keys.append(String("output_margin"))
+            fit_values.append(named_bool(output_margin.value()))
+        if pred_leaf:
+            fit_keys.append(String("pred_leaf"))
+            fit_values.append(named_bool(pred_leaf.value()))
+        if iteration_range:
+            fit_keys.append(String("iteration_range"))
+            fit_values.append(named_array(iteration_range.value(), 0))
+        if raw_score:
+            fit_keys.append(String("raw_score"))
+            fit_values.append(named_bool(raw_score.value()))
+        if start_iteration:
+            fit_keys.append(String("start_iteration"))
+            fit_values.append(named_int(start_iteration.value()))
+        if num_iteration:
+            fit_keys.append(String("num_iteration"))
+            fit_values.append(named_int(num_iteration.value()))
+        if missing:
+            fit_keys.append(String("missing"))
+            fit_values.append(named_float(missing.value()))
+        if pred_contribs:
+            fit_keys.append(String("pred_contribs"))
+            fit_values.append(named_bool(pred_contribs.value()))
+        if pred_interactions:
+            fit_keys.append(String("pred_interactions"))
+            fit_values.append(named_bool(pred_interactions.value()))
+        if approx_contribs:
+            fit_keys.append(String("approx_contribs"))
+            fit_values.append(named_bool(approx_contribs.value()))
+        if pred_contrib:
+            fit_keys.append(String("pred_contrib"))
+            fit_values.append(named_bool(pred_contrib.value()))
+        if validate_features:
+            fit_keys.append(String("validate_features"))
+            fit_values.append(named_bool(validate_features.value()))
+        if strict_shape:
+            fit_keys.append(String("strict_shape"))
+            fit_values.append(named_bool(strict_shape.value()))
+        if training:
+            fit_keys.append(String("training"))
+            fit_values.append(named_bool(training.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, x.matrix(), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x)
 
     def n_features_in_(self) raises -> Int:
@@ -11813,8 +11934,15 @@ struct VAR(MojolearnModel, Movable):
             fit_values.append(named_text(trend.value()))
         self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def forecast(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def forecast(mut self, x: List[Float32], rows: Int, cols: Int, *, steps: Optional[Int] = None) raises -> List[Float32]:
         """`forecast`: X -> F32[t,k]. Forecast steps values of every variable from a history: forecast(y, steps), y an (n, neqs) array whose last k_ar rows start the recursion (at least k_ar rows). Each step applies the intercept and the lag coefficients to the previous k_ar values, forecasts feeding later steps. Returns a float32 array of shape (steps, neqs). Raises NotFittedError before fit, and ValueError when steps is not a whole number of at least 0 or y has fewer than k_ar rows or another width. Keywords: `steps` (required): Number of steps to forecast, a whole number of at least 0 (a whole float such as 3.0 is taken)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if steps:
+            fit_keys.append(String("steps"))
+            fit_values.append(named_int(steps.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def params(self) raises -> List[Float32]:
@@ -15047,8 +15175,18 @@ struct GaussianProcessRegressor(MojolearnModelFile, Movable):
         """`predict`: X -> F32[n]. The posterior predictive mean at the rows of `X`, float32 of length n_samples, in the units of y (the normalize_y shift and scale are applied back). predict_std and predict_cov give the standard deviation or the covariance from the same query. Raises NotFittedError before fit, and ValueError when X has another number of features than the fit saw or a non-finite value."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def sample_y(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def sample_y(mut self, x: List[Float32], rows: Int, cols: Int, n_samples: Optional[Int] = None, random_state: Seed = None) raises -> List[Float32]:
         """`sample_y`: X -> F32[n,s]. Draw `n_samples` joint samples of the posterior at the rows of `X`: a float32 array of shape (number of rows of X, n_samples), one column per draw, in the units of y. random_state seeds the draws: the same value gives the same draws on every device. Raises an error before fit (the unfitted prior is not sampled) and when n_samples is below 1. Keywords: `n_samples` (default 1): Number of joint draws; `random_state` (default 0): Seed of the draws, an int in [0, 2**64). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if n_samples:
+            fit_keys.append(String("n_samples"))
+            fit_values.append(named_int(n_samples.value()))
+        if random_state:
+            fit_keys.append(String("random_state"))
+            fit_values.append(random_state.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, 2, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_PREDICT, 2, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> Float64:
@@ -16128,8 +16266,18 @@ struct HDBSCAN(MojolearnModelFile, Movable):
         """`fit_predict`: X -> I32[n]. Run fit on `X` and return labels_: the cluster of each row, an int32 array with one entry per row, -1 for noise. `y` is ignored."""
         return self.member.fit_output_list[DType.int32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_PREDICT, MEMBER_I32)
 
-    def membership_vector(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def membership_vector(mut self, x: List[Float32], rows: Int, cols: Int, batch_size: Optional[Int] = None, *, device: Optional[String] = None) raises -> List[Float32]:
         """`membership_vector`: X -> F32[n,c]. The soft cluster membership of new points: a float32 array with one row per point of `points_to_predict` and one column per cluster (n_clusters_ columns, none when the fit found no cluster). Each row combines the point's distance to every cluster's exemplars with its outlier membership along the condensed tree, scaled so the row sums to the point's probability of being in some cluster. Each row is computed alone, so batch_size does not change the result. Needs a clusterer fitted with prediction_data=True; raises ValueError for an empty input, a non-finite value, another number of features or a batch_size below 1. Keywords: `batch_size` (default 4096): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive; `device` (default null): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if batch_size:
+            fit_keys.append(String("batch_size"))
+            fit_values.append(named_int(batch_size.value()))
+        if device:
+            fit_keys.append(String("device"))
+            fit_values.append(named_text(device.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 105, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 105, x, rows, cols)
 
     def approximate_predict(mut self, x: List[Float32], rows: Int, cols: Int, *, device: Optional[String] = None) raises -> NamedOutputs:
@@ -24819,12 +24967,83 @@ struct NonlinearMixedEffects(MojolearnModel, Movable):
             fit_values.append(named_array(COV.value(), 0))
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, AMT: Optional[List[Float64]] = None, EVID: Optional[List[Float64]] = None, MDV: Optional[List[Float64]] = None, RATE: Optional[List[Float64]] = None, CMT: Optional[List[Float64]] = None, SS: Optional[List[Float64]] = None, II: Optional[List[Float64]] = None, ADDL: Optional[List[Float64]] = None, COV: Optional[List[Float64]] = None, kind: Optional[String] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n]. The model prediction at every record, given as for `fit` (ID, TIME and the dosing and covariate keyword arrays). `kind='ipred'` uses each fitted subject's empirical Bayes estimates (a subject not seen in the fit gets zero random effects); `kind='pred'` gives the population prediction. Returns float32 of shape (n_records,), in record order. Raises NotFittedError before fit. Keywords: `AMT` (default null): Dose amounts, one per record; `EVID` (default null): Event types, as fit's; `MDV` (default null): Missing dependent variable flags; `RATE` (default null): Infusion rates; `CMT` (default null): Dose compartments; `SS` (default null): Steady-state flags; `II` (default null): Interdose intervals; `ADDL` (default null): Additional doses; `COV` (default null): Covariates, one row per record; `kind` (default \"ipred\"): 'ipred' (each fitted subject's empirical Bayes estimates; a subject not in the fit gets eta = 0) or 'pred' (the population prediction)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if AMT:
+            fit_keys.append(String("AMT"))
+            fit_values.append(named_array(AMT.value(), 0))
+        if EVID:
+            fit_keys.append(String("EVID"))
+            fit_values.append(named_array(EVID.value(), 0))
+        if MDV:
+            fit_keys.append(String("MDV"))
+            fit_values.append(named_array(MDV.value(), 0))
+        if RATE:
+            fit_keys.append(String("RATE"))
+            fit_values.append(named_array(RATE.value(), 0))
+        if CMT:
+            fit_keys.append(String("CMT"))
+            fit_values.append(named_array(CMT.value(), 0))
+        if SS:
+            fit_keys.append(String("SS"))
+            fit_values.append(named_array(SS.value(), 0))
+        if II:
+            fit_keys.append(String("II"))
+            fit_values.append(named_array(II.value(), 0))
+        if ADDL:
+            fit_keys.append(String("ADDL"))
+            fit_values.append(named_array(ADDL.value(), 0))
+        if COV:
+            fit_keys.append(String("COV"))
+            fit_values.append(named_array(COV.value(), 0))
+        if kind:
+            fit_keys.append(String("kind"))
+            fit_values.append(named_text(kind.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def simulate(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def simulate(mut self, x: List[Float32], rows: Int, cols: Int, *, AMT: Optional[List[Float64]] = None, EVID: Optional[List[Float64]] = None, MDV: Optional[List[Float64]] = None, RATE: Optional[List[Float64]] = None, CMT: Optional[List[Float64]] = None, SS: Optional[List[Float64]] = None, II: Optional[List[Float64]] = None, ADDL: Optional[List[Float64]] = None, COV: Optional[List[Float64]] = None, seed: Seed = None, n_replicates: Optional[Int] = None) raises -> List[Float32]:
         """`simulate`: X -> F32[r,n]. Simulate the dependent variable at every record from the model: subject random effects and residual errors are drawn with `seed`, using the fitted estimates when the model is fitted and the initial estimates otherwise. The records are given as for `fit` (ID, TIME and the keyword arrays). Returns float32 values in record order: shape (n_records,) when `n_replicates` is None, else (n_replicates, n_records), one row per replicate of the whole data set; replicate 0 equals the single simulation with the same seed. Keywords: `AMT` (default null): Dose amounts, one per record; `EVID` (default null): Event types, as fit's; `MDV` (default null): Missing dependent variable flags; `RATE` (default null): Infusion rates; `CMT` (default null): Dose compartments; `SS` (default null): Steady-state flags; `II` (default null): Interdose intervals; `ADDL` (default null): Additional doses; `COV` (default null): Covariates, one row per record; `seed` (default 0): Seed of the random effects and residuals. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence; `n_replicates` (default null): Replicates of the whole data set drawn at once (NONMEM's $SIMULATION NSUBPROBLEMS); None: one."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if AMT:
+            fit_keys.append(String("AMT"))
+            fit_values.append(named_array(AMT.value(), 0))
+        if EVID:
+            fit_keys.append(String("EVID"))
+            fit_values.append(named_array(EVID.value(), 0))
+        if MDV:
+            fit_keys.append(String("MDV"))
+            fit_values.append(named_array(MDV.value(), 0))
+        if RATE:
+            fit_keys.append(String("RATE"))
+            fit_values.append(named_array(RATE.value(), 0))
+        if CMT:
+            fit_keys.append(String("CMT"))
+            fit_values.append(named_array(CMT.value(), 0))
+        if SS:
+            fit_keys.append(String("SS"))
+            fit_values.append(named_array(SS.value(), 0))
+        if II:
+            fit_keys.append(String("II"))
+            fit_values.append(named_array(II.value(), 0))
+        if ADDL:
+            fit_keys.append(String("ADDL"))
+            fit_values.append(named_array(ADDL.value(), 0))
+        if COV:
+            fit_keys.append(String("COV"))
+            fit_values.append(named_array(COV.value(), 0))
+        if seed:
+            fit_keys.append(String("seed"))
+            fit_values.append(seed.value().named())
+        if n_replicates:
+            fit_keys.append(String("n_replicates"))
+            fit_values.append(named_int(n_replicates.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, 0, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_PREDICT, 0, x, rows, cols)
 
     def to_nmtran(mut self) raises -> NamedOutputs:
@@ -25097,12 +25316,29 @@ struct Mamba1Block(MojolearnModel, Movable):
         """Python's Mamba1Block(...) with its arrays: made by name from the named values and the arrays handed to load_state_dict (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
         return Mamba1Block(wrapped=Member.with_block(String("Mamba1Block"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
-    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None, *, lengths: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`forward`: X -> F32[n,t,f]. Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place; `lengths` (default null): B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"))
 
-    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None) raises -> List[Float32]:
         """`step`: X -> F32[n,t,f]. Decode one token per sequence: `x` of shape (B, 1, d_model) or (B, d_model) continues the sequences held in `state`, which is required (allocate_state makes a fresh one) and is updated in place. Returns the block's output for that token, float32 in the shape of `x`. Keywords: `state` (required): The state, updated in place. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
     def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
@@ -25269,12 +25505,29 @@ struct Mamba2Block(MojolearnModel, Movable):
         """Python's Mamba2Block(...) with its arrays: made by name from the named values and the arrays handed to load_state_dict (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
         return Mamba2Block(wrapped=Member.with_block(String("Mamba2Block"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
-    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None, *, lengths: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`forward`: X -> F32[n,t,f]. Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None: a self-contained prefill; a Mamba2State is read and updated in place; `lengths` (default null): B lengths in [1, L] for a ragged batch. Not with state. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"))
 
-    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None) raises -> List[Float32]:
         """`step`: X -> F32[n,t,f]. Decode one token per sequence: `x` of shape (B, 1, d_model) or (B, d_model) continues the sequences held in `state`, which is required (allocate_state makes a fresh one) and is updated in place. Returns the block's output for that token, float32 in the shape of `x`. Keywords: `state` (required): The state, updated in place. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
     def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
@@ -25433,12 +25686,29 @@ struct Mamba3Block(MojolearnModel, Movable):
         """Python's Mamba3Block(...) with its arrays: made by name from the named values and the arrays handed to load_state_dict (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
         return Mamba3Block(wrapped=Member.with_block(String("Mamba3Block"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
-    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None, *, lengths: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`forward`: X -> F32[n,t,f]. Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None: a self-contained prefill; a Mamba3State is read and updated in place; `lengths` (default null): B lengths in [1, L] for a ragged batch. Not with state. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"))
 
-    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None) raises -> List[Float32]:
         """`step`: X -> F32[n,t,f]. Decode one token per sequence: `x` of shape (B, 1, d_model) or (B, d_model) continues the sequences held in `state`, which is required (allocate_state makes a fresh one) and is updated in place. Returns the block's output for that token, float32 in the shape of `x`. Keywords: `state` (required): The state, updated in place. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
     def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
@@ -25635,12 +25905,29 @@ struct TransformerBlock(MojolearnModel, Movable):
         """Python's TransformerBlock(...) with its arrays: made by name from the named values and the arrays handed to load_state_dict (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
         return TransformerBlock(wrapped=Member.with_block(String("TransformerBlock"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
-    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def forward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None, *, lengths: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`forward`: X -> F32[n,t,f]. Run the block over a batch of sequences `x`, float32 of shape (B, L, d_model), and return the block's output of the same shape. With `state` None the batch is a self-contained prefill from an empty state; with a state allocated for this block it continues from that state and updates it in place. `lengths` (B values in [1, L], not with a state) marks a right-padded ragged batch: each sequence stops at its length and the padding positions are not mixed into it. Keywords: `state` (default null): None: a fresh prefill; a TransformerState's cache is read and updated; `lengths` (default null): B lengths in [1, L] for a ragged batch. Not with state. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 0, f32_steps(x, rows, steps, features, "X"))
 
-    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def step(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, state: Optional[Value] = None) raises -> List[Float32]:
         """`step`: X -> F32[n,t,f]. Decode one token per sequence: `x` of shape (B, 1, d_model) or (B, d_model) continues the sequences held in `state`, which is required (allocate_state makes a fresh one) and is updated in place. Returns the block's output for that token, float32 in the shape of `x`. Keywords: `state` (required): The state, updated in place. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if state:
+            fit_keys.append(String("state"))
+            fit_values.append(state.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return query_float32(self.member, MEMBER_OP_TRANSFORM, 1, f32_steps(x, rows, steps, features, "X"))
 
     def backward(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises -> NamedOutputs:
@@ -34263,12 +34550,26 @@ struct Sequential(MojolearnModelFile, Movable):
             fit_values.append(named_text(checkpoint_path.value()))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, dtype: Optional[String] = None) raises -> List[Float64]:
         """`predict`: X -> F32[n,o]. The model's output for the rows of `X` in inference mode (dropout off, batch norms on their running statistics): for a classifier one label per row in the dtype of `classes_`, else the last layer's n_outputs values per row. Raises for an `X` whose feature count differs from the fit's. `dtype='float16'` runs a float32 model under float16 autocast. Raises before fit. Arrays: `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid; `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge, counted from this language's first index, for the graph layers; `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1. Keywords: `dtype` (default \"float32\"): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if dtype:
+            fit_keys.append(String("dtype"))
+            fit_values.append(named_text(dtype.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int, dtype: Optional[String] = None) raises -> List[Float64]:
         """`predict_proba`: X -> F32[n,c]. The class probabilities of a classifier model for the rows of `X` in inference mode, shape (n_samples, n_classes), columns in the order of `classes_`. Raises for a model fitted with a loss other than cross_entropy, nll or bce_with_logits. `dtype='float16'` runs a float32 model under float16 autocast. Raises before fit. Arrays: `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid; `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge, counted from this language's first index, for the graph layers; `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1. Keywords: `dtype` (default \"float32\"): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if dtype:
+            fit_keys.append(String("dtype"))
+            fit_values.append(named_text(dtype.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def linear(mut self, *, units: Optional[Value] = None, bias: Optional[Value] = None) raises:
@@ -43345,8 +43646,15 @@ struct PLSRegression(MojolearnModel, Movable):
         """`fit`: X, y -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Bool] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; the input is never modified."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(named_bool(copy.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
@@ -43492,8 +43800,15 @@ struct PLSCanonical(MojolearnModel, Movable):
         """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Bool] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; the input is never modified."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(named_bool(copy.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
@@ -43630,8 +43945,15 @@ struct CCA(MojolearnModel, Movable):
         """`fit`: X, y -> self. Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): finds n_components pairs of directions whose X and Y scores are most related, one pair at a time, deflating both blocks after each. Sets x_weights_, y_weights_, x_rotations_, y_rotations_ and the other fitted attributes, and returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Bool] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,t]. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; the input is never modified."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(named_bool(copy.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
@@ -43945,8 +44267,15 @@ struct Binarizer(MojolearnModel, Movable):
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Value] = None) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]. Keywords: `copy` (default null): Accepted for scikit-learn compatibility; transform always returns a new array."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(copy.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -44008,8 +44337,15 @@ struct Normalizer(MojolearnModel, Movable):
         """`fit`: X -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Value] = None) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]. Keywords: `copy` (default null): Accepted for scikit-learn compatibility; transform always returns a new array."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(copy.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -45679,8 +46015,15 @@ struct LabelBinarizer(MojolearnModel, Movable):
         """`fit`: y -> self. Learn the classes of the labels `y` (one per sample): classes_ becomes their sorted unique values. Returns the binarizer."""
         self.member.fit_text(MemberMatrix(), y, MemberMatrix(), List[String](), List[SchemaValue]())
 
-    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, threshold: Optional[Float64] = None) raises -> List[Float64]:
         """`inverse_transform`: X -> labels[n]. The label of each row of the indicator or score matrix `Y` (n, n_classes): the class of the largest column, or with one column the second class where the value is above `threshold` (halfway between neg_label and pos_label when None). Returns labels of shape (n,). Keywords: `threshold` (default null): Values above this are the positive class; None is halfway between neg_label and pos_label."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if threshold:
+            fit_keys.append(String("threshold"))
+            fit_values.append(named_float(threshold.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
     def transform(mut self, y: List[Int32]) raises -> NamedOutputs:
@@ -46585,8 +46928,15 @@ struct StandardScaler(MojolearnModelFile, Movable):
         """`fit`: X, sample_weight -> self."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Value] = None) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]. Keywords: `copy` (default null): None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(copy.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -46597,8 +46947,15 @@ struct StandardScaler(MojolearnModelFile, Movable):
         """`fit_transform`: X, sample_weight -> F32[n,d]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
-    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Value] = None) raises -> List[Float32]:
         """`inverse_transform`: X -> F32[n,d]. Keywords: `copy` (default null): None uses the constructor's `copy`; False writes the result back into `X` when `X` is a writable C-contiguous float32 buffer."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(copy.value().named())
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
     def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
@@ -47553,16 +47910,37 @@ struct CategoricalHMM(MojolearnModel, Movable):
             fit_values.append(named_array(lengths.value(), 0))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X -> F64. The log-likelihood of the observations X under the fitted model, summed over the sequences given by `lengths` (None: X is one sequence), a float. Takes no y. Raises before fit. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,k]. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int64]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises -> List[Int64]:
         """`predict`: X -> I64[n]. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_I64)
         return self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_I64)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None) raises -> Float64:
@@ -47674,16 +48052,37 @@ struct GaussianHMM(MojolearnModel, Movable):
             fit_values.append(named_array(lengths.value(), 0))
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
-    def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X -> F64. The log-likelihood of the observations X under the fitted model, summed over the sequences given by `lengths` (None: X is one sequence), a float. Takes no y. Raises before fit. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix())
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,k]. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT_PROBA, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int64]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, lengths: Optional[List[Float64]] = None) raises -> List[Int64]:
         """`predict`: X -> I64[n]. Keywords: `lengths` (default null): Length of each sequence in X; None means one sequence."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_I64)
         return self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_I64)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int, *, lengths: Optional[List[Float64]] = None) raises -> Float64:
@@ -48153,16 +48552,43 @@ struct LSTMRegressor(MojolearnModel, Movable):
             fit_values.append(named_int(steps_value.value()))
         self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
@@ -48452,44 +48878,138 @@ struct LSTMClassifier(MojolearnModel, Movable):
             fit_values.append(named_int(steps_value.value()))
         self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Int32]:
+    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Int32]:
         """`predict`: X -> I32[n]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.int32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_I32)
         return apply_int32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_labels(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float64]:
+    def predict_labels(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float64]:
         """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_text(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[String]:
+    def predict_text(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[String]:
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.predict_text(MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"), fit_keys, fit_values)
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`predict_proba`: X -> F32[n,c]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT_PROBA, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, MemberMatrix(), fit_keys, fit_values)
         return self.member.score_text(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score_text(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
@@ -48715,16 +49235,43 @@ struct GRURegressor(MojolearnModel, Movable):
             fit_values.append(named_int(steps_value.value()))
         self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
@@ -49014,44 +49561,138 @@ struct GRUClassifier(MojolearnModel, Movable):
             fit_values.append(named_int(steps_value.value()))
         self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Int32]:
+    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Int32]:
         """`predict`: X -> I32[n]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.int32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_I32)
         return apply_int32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_labels(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float64]:
+    def predict_labels(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float64]:
         """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_text(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[String]:
+    def predict_text(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[String]:
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.predict_text(MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"), fit_keys, fit_values)
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`predict_proba`: X -> F32[n,c]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT_PROBA, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, MemberMatrix(), fit_keys, fit_values)
         return self.member.score_text(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score_text(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
@@ -49277,16 +49918,43 @@ struct RNNRegressor(MojolearnModel, Movable):
             fit_values.append(named_int(steps_value.value()))
         self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`predict`: X -> F32[n,o]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
@@ -49576,44 +50244,138 @@ struct RNNClassifier(MojolearnModel, Movable):
             fit_values.append(named_int(steps_value.value()))
         self.member.partial_fit(f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Int32]:
+    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Int32]:
         """`predict`: X -> I32[n]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.int32](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_I32)
         return apply_int32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_labels(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float64]:
+    def predict_labels(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float64]:
         """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)
         return apply_float64(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_text(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[String]:
+    def predict_text(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[String]:
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.predict_text(MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"), fit_keys, fit_values)
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Float32]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None, h_0: Optional[List[Float64]] = None, c_0: Optional[List[Float64]] = None) raises -> List[Float32]:
         """`predict_proba`: X -> F32[n,c]. Keywords: `lengths` (default null): Each sequence's number of valid steps; `h_0` (default null): Initial hidden state; `c_0` (default null): Initial cell state (LSTM). X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if h_0:
+            fit_keys.append(String("h_0"))
+            fit_values.append(named_array(h_0.value(), 0))
+        if c_0:
+            fit_keys.append(String("c_0"))
+            fit_values.append(named_array(c_0.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_PREDICT_PROBA, -1, f32_steps(x, rows, steps, features, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, f32_steps(x, rows, steps, features, "X"))
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, steps: Int, features: Int, _classes: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
 
-    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, MemberMatrix(), fit_keys, fit_values)
         return self.member.score_text(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, MemberMatrix())
 
-    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, sample_weight: List[Float32]) raises -> Float64:
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, steps: Int, features: Int, sample_weight: List[Float32], lengths: Optional[List[Float64]] = None) raises -> Float64:
         """`score`: X, y, sample_weight -> F64. Keywords: `lengths` (default null): Each sequence's number of valid steps. X is rows x steps x features, row-major."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if lengths:
+            fit_keys.append(String("lengths"))
+            fit_values.append(named_array(lengths.value(), 0))
+        if len(fit_keys) > 0:
+            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
         return self.member.score_text(MEMBER_OP_SCORE, f32_steps(x, rows, steps, features, "X"), y, weights_matrix(sample_weight, rows))
 
     def hidden_sequence(mut self, x: List[Float32], rows: Int, steps: Int, features: Int, *, lengths: Optional[Value] = None, h_0: Optional[Value] = None, c_0: Optional[Value] = None) raises -> NamedOutputs:
@@ -56322,12 +57084,26 @@ struct FastICA(MojolearnModel, Movable):
         """`fit_transform`: X -> F32[n,c]."""
         return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Bool] = None) raises -> List[Float32]:
         """`transform`: X -> F32[n,c]. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; the input is never modified."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(named_bool(copy.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
-    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Bool] = None) raises -> List[Float32]:
         """`inverse_transform`: X -> F32[n,d]. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; the input is never modified."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(named_bool(copy.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
 
     def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
@@ -57224,8 +58000,15 @@ struct LatentDirichletAllocation(MojolearnModel, Movable):
         """`partial_fit`: X -> self."""
         self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int, *, normalize: Optional[Bool] = None) raises -> List[Float32]:
         """`transform`: X -> F32[n,c]. Keywords: `normalize` (default true): Normalize each row of the document-topic distribution to sum to one."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if normalize:
+            fit_keys.append(String("normalize"))
+            fit_values.append(named_bool(normalize.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -60176,8 +60959,15 @@ struct KernelCenterer(MojolearnModel, Movable):
         """`fit`: X -> self. Fit on the kernel matrix K (X, of shape (n_samples, n_samples)): K_fit_rows_, the mean of each column, and K_fit_all_, their mean. A matrix that is not square raises ValueError. Returns the estimator."""
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
-    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int, copy: Optional[Bool] = None) raises -> List[Float32]:
         """`transform`: X -> F32[n,d]. Center the kernel K (X, of shape (n_queries, n_samples)): K - K_fit_rows_ - (each row's mean over the n_samples columns) + K_fit_all_, float32 of K's shape. Keywords: `copy` (default true): Accepted for scikit-learn compatibility; transform always returns a new array and never changes K."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if copy:
+            fit_keys.append(String("copy"))
+            fit_values.append(named_bool(copy.value()))
+        if len(fit_keys) > 0:
+            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:

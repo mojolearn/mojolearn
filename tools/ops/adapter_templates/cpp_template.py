@@ -192,6 +192,8 @@ MODEL_MEMBERS = {
     "nested_attribute", "keyed_states", "call_list",
     # lane w646 (method parity): a RESULT attribute's one read
     "attribute_result",
+    # lane w660 (method parity): an ESTIMATOR attribute's one model, a list of byte strings
+    "estimator_attribute", "byte_items_attribute",
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
@@ -1648,9 +1650,11 @@ def attribute_form(a):
     if a.get("self"):
         return "self", None  # misc-b W5: the estimator itself
     if a.get("ragged_lengths"):
-        # lm1 G5: split by a lengths block the manifest names no reader of
-        return None, ("a list of byte strings split by a lengths block the manifest names no reader of: read its bytes "
-                      "with Model::attribute")
+        # lm1 G5: a list of byte strings the core splits by its lengths block and serves as a LIST attribute; lane w660
+        # (method parity, as Go's attributeByteItems and Rust's attribute_byte_items): read item by item as stored,
+        # Model::byte_items_attribute. Was LEFT: "a lengths block the manifest names no reader of" (5). The branch is
+        # where that refusal was, so only those attributes take the new form
+        return "byte_items", None
     if a.get("text") in ("utf8", "json"):
         # lm1 G2: a U8 attribute of UTF-8 text / a JSON document (the standard library has no JSON value: its text)
         return "u8text", None
@@ -1684,6 +1688,13 @@ def attribute_form(a):
         if rank in (1, 2):
             return "bytes", None
         return None, "C++ runtime: a bool attribute of rank %s has no C++ form in this pass" % rank
+    if dtype == "ESTIMATOR" and rank == 0:
+        # lane w660 (method parity, as Go's attributeEstimator): ONE model the attribute holds (a decode session's
+        # state, an optimizer's lr_schedule), a new one the caller owns, std::nullopt for None
+        # (Model::estimator_attribute). Was LEFT: "dtype ESTIMATOR has no C++ element type" (14). Placed just before that
+        # refusal (ESTIMATOR is no ELEMENT), so only those attributes take the new form; a list of models stays the
+        # "state" form above
+        return "estimator", None
     if dtype not in ELEMENT:
         return None, "C++ runtime: dtype %s has no C++ element type" % dtype
     if rank == 0:
@@ -1763,6 +1774,14 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "state":
         out.append("    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.")
         out.append("    std::vector<Estimator> %s() { return estimators_attribute(%s); }" % (name, key))
+    elif form == "estimator":
+        # lane w660: the one model an ESTIMATOR attribute holds (attribute_form "estimator")
+        out.append("    /// A new model of its own class that the caller owns; std::nullopt when Python holds None.")
+        out.append("    std::optional<Estimator> %s() { return estimator_attribute(%s); }" % (name, key))
+    elif form == "byte_items":
+        # lane w660: a list of byte strings (attribute_form "byte_items")
+        out.append("    /// One byte string per item, as stored.")
+        out.append("    std::vector<std::vector<std::uint8_t>> %s() { return byte_items_attribute(%s); }" % (name, key))
     elif form == "shaped":
         out.append("    /// In its run-time shape (%s by the model's settings), as float64." % " | ".join(
             a.get("shapes") or [str(a.get("shape"))]))
@@ -2649,7 +2668,11 @@ def function_lines(f, scope_names, scope, mode=None):
         TYPED_FORMS["functions"][f["path"]] = {
             "scope": scope, "name": name, "struct": struct,
             "order": [(a, "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "plain")
-                      for a in order]}
+                      for a in order],
+            # lane w656 (T9): the wrapper's return type, formals and value fields, for a frozen distribution's methods
+            # (`frozen_lines`)
+            "ret": ret, "formals": list(params),
+            "fields": [field_name(p["name"], False) for p in value_params]}
     return out
 
 
@@ -2758,9 +2781,70 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "inline std::string check_result_object(const std::string &result_class) {",
                     "    check_params params_;", "    params_.estimator = Value();",
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
+    made = [f for f in offered if f["path"] in TYPED_FORMS["functions"]]
+    for module, (_holds, fs) in plan.frozen_modules(made).items():
+        try:
+            out += frozen_lines(module, fs, top, scopes)
+        except (Refused, KeyError) as why:
+            out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
+
+
+def frozen_lines(module, fs, top, scopes):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a C++
+    value in the module's namespace: `const mojolearn::stats::norm::frozen d(loc, scale);` then `d.cdf(x)`. It holds
+    the arrays the module's wrappers take after their first one (their formals and defaults: `stats::t::frozen d(df)`)
+    and the first wrapper's params struct (`cdf_params`, whose fields every wrapper of the module has); each method is
+    the wrapper of that name called with them (the held fields copied into its own params struct): the same call, so
+    the same answer, bit for bit. Nothing is checked or computed here."""
+    path, scope, names = module_scope(module, "the frozen form of %s" % module, top, scopes)
+    claim(scope, names, "frozen", "the frozen form of %s" % module)
+    first = TYPED_FORMS["functions"][fs[0]["path"]]
+    n_arrays = len(first["order"])
+    held = first["formals"][1:n_arrays]
+
+    def arg_of(formal):
+        return formal.split("=")[0].split("&")[-1].strip()
+    args = [arg_of(x) for x in held]
+    for f in fs:
+        rec = TYPED_FORMS["functions"][f["path"]]
+        if ([a for a, _k in rec["order"][1:]] != [a for a, _k in first["order"][1:]]
+                or [arg_of(x) for x in rec["formals"][1:len(rec["order"])]] != args
+                or rec["fields"] != first["fields"] or bool(rec["struct"]) != bool(first["struct"])):
+            raise Refused("cpp_template: %s's wrappers do not take the same held arguments" % module)
+    struct = first["struct"]
+    ctor = held + (["const %s &params = %s()" % (struct, struct)] if struct else [])
+    inits = ["%s_(%s)" % (a, a) for a in args] + (["params_(params)"] if struct else [])
+    out = ["", ] + open_namespaces(path) + ["",
+           "/// The frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s%s, and each method is "
+           "the function of that name called with them (the same call, so the same answer, bit for bit). The arrays "
+           "are held as views, as every Input is (never copied): they must outlive the object." % (
+               module, ", ".join(args) or "(none)", " and the named values (a %s)" % struct if struct else ""),
+           "struct frozen {"]
+    out += ["    Input %s_;  ///< the held array %s" % (a, a) for a in args]
+    if struct:
+        out.append("    %s params_;  ///< the held named values (every method's params struct has these fields)" % struct)
+    out += ["    /// Freezes %s: the arrays as the functions take them after their first, then the named values." % module,
+            "    explicit frozen(%s)%s {}" % (", ".join(ctor), (" : " + ", ".join(inits)) if inits else "")]
+    for f in fs:
+        rec = TYPED_FORMS["functions"][f["path"]]
+        own = arg_of(rec["formals"][0])
+        target = "::%s::%s" % (rec["scope"], rec["name"])
+        call_args = [own] + ["%s_" % a for a in args]
+        body = []
+        if struct and rec["struct"] == struct:
+            call_args.append("params_")
+        elif struct:
+            body.append("        %s params;" % rec["struct"])
+            body += ["        params.%s = params_.%s;" % (fd, fd) for fd in rec["fields"]]
+            call_args.append("params")
+        body.append("        return %s(%s);" % (target, ", ".join(call_args)))
+        out += ["    /// %s(%s, the held arrays, the held named values)." % (f["path"], own),
+                "    %s %s(%s) const {" % (rec["ret"], rec["name"], rec["formals"][0])] + body + ["    }"]
+    out += ["};", ""] + close_namespaces(path)
+    return out
 
 
 def verify_hpp(verify, top):

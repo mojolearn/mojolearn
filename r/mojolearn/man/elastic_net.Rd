@@ -16,7 +16,7 @@ elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, precompute =
 \item{max_iter}{Maximum number of coordinate-descent epochs (default 1000).}
 \item{copy_X}{Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting) (default TRUE).}
 \item{tol}{The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y (default 0.0001).}
-\item{warm_start}{Only False is supported (every fit starts from zero); True raises `NotImplementedError` (default FALSE).}
+\item{warm_start}{When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError` (default FALSE).}
 \item{positive}{When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation) (default FALSE).}
 \item{random_state}{Accepted for compatibility and unused, as in scikit-learn with selection='cyclic' (default NULL).}
 \item{selection}{Coordinates are updated in order; 'random' raises `NotImplementedError` (default "cyclic").}

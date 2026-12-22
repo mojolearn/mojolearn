@@ -35,7 +35,9 @@ classdef SingleCellData < mojolearn.Model
             %     uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical';
             %     mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array') (str|None,
             %     default null).
-            %   shape: A sparse matrix's (rows, columns) (tuple|None, default null).
+            %   shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the
+            %     C-order matrix its values are (data is read as that matrix, without a copy) (tuple|None, default
+            %     null).
             %   ordered: Whether a categorical's categories are ordered (bool, default false).
             %   copy: True: the container stores its own copy of the arrays (once, at the set). False: it borrows them
             %     without a copy (keep them alive and unchanged while it holds them) (bool, default true).

@@ -1517,6 +1517,32 @@ def _reason_or_none(e):
         return None
 
 
+def frozen_modules(functions):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats' frozen distributions): {module: (held names,
+    [function plans])} of the offered `functions` whose manifest entry carries "frozen" (gen_function_schema.py
+    FILE_KEYS' note: the module is also an object that holds those arguments and whose methods are these functions
+    called with them), in the functions' order. Every language renders the object from this one reading; it adds no
+    entry and no arithmetic: each method is one call of its function form with the held arguments. Refused: a module
+    whose functions hold different names, or a function whose signature is not its first argument then the held
+    names (the schema check refuses both first)."""
+    out = {}
+    for f in functions:
+        # (the manifest's "frozen" is {"holds": [names], "doc": the object's doc line})
+        holds = (f.get("frozen") or {}).get("holds")
+        if not holds or f.get("class_method_of"):
+            continue
+        names = [s["name"] for s in f.get("signature") or []]
+        if names[1:] != list(holds):
+            raise ValueError("%s: frozen holds %s, its signature after its first argument is %s" % (
+                f.get("path"), holds, names[1:]))
+        held, fs = out.setdefault(f.get("module", ""), (list(holds), []))
+        if held != list(holds):
+            raise ValueError("the module %s's functions hold different frozen names (%s, %s)" % (
+                f.get("module"), held, holds))
+        fs.append(f)
+    return out
+
+
 def function_plan(f):
     """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
     returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's
@@ -1803,8 +1829,8 @@ def buffer_method_reason(mp, rules):
     reads every output of a RESULT, and passes the inputs of `rules["inputs"]`; the Julia runtime): why it has no form
     for the method plan, or None. `rules["language"]` names the language in the words. A rich method passes writable arrays by pointer. A method of
     several outputs not read from a RESULT, a scalar input, an input no argument carries, a positional order the head
-    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, one number from a
-    non-SCORE, a rows output of more than two axes or another dtype, another output form: not offered."""
+    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, a rows output of
+    more than two axes or another dtype, another output form: not offered."""
     language = rules["language"]
     if mp["c_pending"]:
         return "C path: %s" % mp["c_pending"]
@@ -1826,19 +1852,25 @@ def buffer_method_reason(mp, rules):
     if mp["head_refusal"]:
         return positional_refusal_text(mp["head_refusal"], language)
     y = next((i for i in mp["inputs"] if i["name"] == "y"), None)
-    if y is not None and y["class_codes"] and not y["labels"]:
-        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS)
+    if y is not None and y["class_codes"] and not y["labels"] and mp["op"] in ("FIT", "PARTIAL_FIT"):
+        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS); audit w660a (method
+        # parity): a FIT's only, as go_template.go_method_reason refuses it: a non-fit method's y of class codes
+        # (LabelEncoder.inverse_transform, EllipticEnvelope.score) is passed as given, the core reading it where the
+        # method does (capi `_y_unread`), as Go's Model.callResult passes it
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     # (lane core9: the "takes y outside fit, score and transform" refusal is deleted: every call passes its y, the
     # core reads it where the method does, capi `_y_unread`)
     if form == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
-    if form == "scalar" and mp["op"] != "SCORE" and mp["route"] == "core":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (Deleted, lane w660: "one number from an operation that is not SCORE: mojolearn_member_call answers a value for
+    # SCORE only". The runtime's call is mojolearn_member_call_named, and such a method is the runtime's scalar call
+    # (julia_template.py `scalar_call`, src/runtime.jl `_one_number`): the RESULT's one field, else the value word, as
+    # Go's `scalarAs` reads it.)
     if form == "rows" and mp["route"] == "core":
         if mp["output_columns"] is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % mp["output_shape"]
-        if mp["output_dtype"] not in BUFFER_ROW_DTYPES:
+        # (audit w660a: the runtime's own rows dtypes when its rules name them, `rules["row_dtypes"]`: Julia's C64)
+        if mp["output_dtype"] not in rules.get("row_dtypes", BUFFER_ROW_DTYPES):
             return "an output of dtype %s has no %s array form here" % (mp["output_dtype"], language)
     if form not in ("self", "rows", "scalar", "result"):
         return "an output of form %s has no %s form" % (form, language)

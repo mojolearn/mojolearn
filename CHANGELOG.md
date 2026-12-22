@@ -34,6 +34,28 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
   `positive` at False runs as before.
+- **`Lasso(warm_start=True)` and `ElasticNet(warm_start=True)`** reuse the solution of the previous call to fit as
+  the starting point, as scikit-learn does: the fitted `coef_` starts the coordinate descent (its residual is set up
+  once from it), on the CPU and every GPU, on every route (the per-coordinate row sweeps, the Gram-matrix sweeps, the
+  weighted fit, the `fast` Gram and multi-device forms). As in scikit-learn, the duality gap of the start is checked
+  before the first sweep, so a refit whose starting point already meets the tolerance runs no sweep (`n_iter_` 0).
+  Before the first fit the start is zero; a refit on data with another number of features raises `ValueError`. A
+  fit with `warm_start=False` runs as before.
+- **`MultiTaskElasticNet(warm_start=True)` and `MultiTaskLasso(warm_start=True)`** start the multi-task coordinate
+  descent from the fitted `coef_`, as scikit-learn does, on the CPU and every GPU; as there, a refit whose starting
+  point already meets the tolerance runs no sweep (`n_iter_` 0). A refit on another number of features or targets
+  raises `ValueError`.
+- **`PoissonRegressor`, `GammaRegressor`, `TweedieRegressor` and `HuberRegressor` take `warm_start=True`**: a refit
+  starts from the fitted `coef_` and `intercept_` (and, for `HuberRegressor`, `scale_`), as scikit-learn does, on
+  the CPU and every GPU; before the first fit the start is the usual cold one. A refit on another number of features
+  raises `ValueError`.
+- **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
+  intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
+  `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
+  coef is of shape ...") when the refit's features or classes differ from the fitted `coef_`, where it started from
+  zero without a word. Both keep the fitted coefficients when only `fit_intercept` changed between the fits (the
+  intercept starts at the previous `intercept_`, at zero after a fit without one, or is dropped), as scikit-learn's
+  `LogisticRegression` does, where they had started from zero.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
@@ -312,6 +334,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - BCa's jackknife of `quantile` and `trimmed_mean` no longer materialises the n leave-one-out samples (its memory is
   O(n) at every n, and the old `n * (n - 1)` limit is gone), and the sort path of those statistics runs in chunks, so
   the old `n_resamples * n` limit is gone too; only one resample of more than 2**22 values is refused.
+- **`stats.rankdata` answers SciPy's dtype**: float64 ranks for float64, integer and bool input, exact at every length,
+  and float32 ranks for float32 input (the float32 nearest the exact rank), as SciPy 1.18 (they were float32 for every
+  input, exact only below 2**23 values). Every method computes twice the rank as an exact integer and halves it in the
+  float64 word itself, so the bits are the same on the CPU and every GPU (bits change). The values are still compared
+  as float32.
+- **Frozen distributions.** `stats.norm(loc, scale)`, `stats.t(df, loc, scale)`, `stats.chi2(df, ...)`,
+  `stats.f(dfn, dfd, ...)`, `stats.gamma(a, ...)` and `stats.beta(a, b, ...)` return SciPy's frozen object: it holds the
+  arguments as given (`args`, `kwds`, `dist`, as SciPy's), a wrong argument name or count is refused when it is made,
+  and its `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf` and `logsf` call the function forms with them (the same
+  call, so the same bits); `stats.norm.cdf(x, loc, scale)` stays. Every language has it in its own idiom: R
+  `stats_norm$frozen(loc = 1)$cdf(x)`, Julia `StatsNorm.cdf(StatsNorm.Frozen(loc = 1.0), x)`, Go `StatsNorm(loc,
+  scale).Cdf(x)`, Rust `norm::frozen().loc(&loc).cdf(&x).call()`, C++ `stats::norm::frozen(loc, scale).cdf(x)`, MATLAB
+  `mojolearn.stats.norm.frozen(loc, scale).cdf(x)`, Lean `({ loc := some l } : Stats.Norm.Frozen).cdf x`, Mojo
+  `StatsNormFrozen(loc=l^, scale=s^).cdf(x^)`.
+- **`stats.<dist>.logcdf` and `stats.<dist>.logsf`** for norm, t, chi2, f, gamma and beta, as SciPy forms them (the
+  normal's through `log_ndtr`; the others the log of the small tail, or `log1p` of minus the other tail past the
+  median), on the one tail body.
+- **`stats.pearsonr` warns for a constant input**, SciPy's ConstantInputWarning (its text and its class: a
+  RuntimeWarning subclass, SciPy's own class when `scipy.stats` is imported), once per call; the answer stays NaN.
+- The docstrings of `ttest_ind`, `ttest_rel`, `ttest_1samp`, `ks_2samp`, `spearmanr` and `kendalltau` state that the
+  samples are taken as float32.
 
 ### Linear algebra
 

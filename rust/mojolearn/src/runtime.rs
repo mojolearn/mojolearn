@@ -3317,6 +3317,8 @@ pub enum WarningCategory {
     /// SciPy's `OptimizeWarning` (`optimize::minimize`'s unknown solver options, an initial guess outside the
     /// bounds).
     Optimize,
+    /// SciPy's `ConstantInputWarning` (`stats::pearsonr` of a constant input: the correlation is not defined).
+    ConstantInput,
     /// A category word this crate does not name.
     Other(i64),
 }
@@ -3333,6 +3335,7 @@ impl WarningCategory {
             sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED => WarningCategory::NumericProfileSpeed,
             sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED => WarningCategory::FitFailed,
             sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE => WarningCategory::Optimize,
+            sys::MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT => WarningCategory::ConstantInput,
             other => WarningCategory::Other(other),
         }
     }
@@ -3349,6 +3352,7 @@ impl WarningCategory {
             WarningCategory::NumericProfileSpeed => sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED,
             WarningCategory::FitFailed => sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED,
             WarningCategory::Optimize => sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE,
+            WarningCategory::ConstantInput => sys::MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT,
             WarningCategory::Other(other) => other,
         }
     }
@@ -8015,6 +8019,39 @@ fn verify_column(read: &ResultRead, name: &CStr) -> Result<VerifyColumn> {
     Ok(VerifyColumn::Ints(read.field_as::<i64>(&shown)?.unwrap_or_default()))
 }
 
+/// lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): the optional arguments a frozen distribution holds
+/// (`stats::norm::frozen().loc(..)`): its setters write here what a function builder's setters write into its call (the
+/// same `array` / `value` statements), and each of its methods hands them to the function's builder (`apply`), so the
+/// call is the function form's with those arguments. Nothing is checked or computed here.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Held<'a> {
+    arrays: Vec<(&'static CStr, ArrayRef<'a>)>,
+    values: Vec<(&'static CStr, Value)>,
+}
+
+impl<'a> Held<'a> {
+    #[allow(dead_code)] // a target of the GENERATED frozen distributions
+    pub(crate) fn array(&mut self, key: &'static CStr, array: ArrayRef<'a>) {
+        self.arrays.push((key, array));
+    }
+
+    #[allow(dead_code)] // a target of the GENERATED frozen distributions
+    pub(crate) fn value(&mut self, key: &'static CStr, value: Value) {
+        self.values.push((key, value));
+    }
+
+    /// The held arguments into a function call, in the order they were given.
+    #[allow(dead_code)] // a target of the GENERATED frozen distributions
+    pub(crate) fn apply(&self, call: &mut FunctionCall<'a>) {
+        for &(key, array) in &self.arrays {
+            call.array(key, array);
+        }
+        for (key, value) in &self.values {
+            call.value(*key, value.clone());
+        }
+    }
+}
+
 /// The values and arrays of one function call (the generated wrappers fill it).
 #[derive(Debug, Default)]
 pub(crate) struct FunctionCall<'a> {
@@ -9263,7 +9300,7 @@ mod table_tests {
 
     #[test]
     fn notice_categories_are_named() {
-        let names: Vec<&str> = (1..=9).map(|w| WarningCategory::from_word(w).as_str()).collect();
+        let names: Vec<&str> = (1..=10).map(|w| WarningCategory::from_word(w).as_str()).collect();
         assert_eq!(
             names,
             [
@@ -9275,7 +9312,8 @@ mod table_tests {
                 "ComplexWarning",
                 "NumericProfileSpeedWarning",
                 "FitFailedWarning",
-                "OptimizeWarning"
+                "OptimizeWarning",
+                "ConstantInputWarning"
             ]
         );
     }

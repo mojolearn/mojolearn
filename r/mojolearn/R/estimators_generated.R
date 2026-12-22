@@ -752,7 +752,7 @@
 # LEFT: SingleCellData.keys: Python's positional keywords (slot) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "645846699660598208"
+.ml_schema_hash <- "636347992443743588"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -761,7 +761,7 @@
 .ml_roles <- c(values = 0L, class_codes = 1L, cluster_labels = 2L)
 # A warning's Python class by its notice category code 1, 2, ... (the manifest's notice_categories, read
 # from the core's own lines; "Warning" where it names none): R/frames.R .ml_warn's condition class.
-.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning", "OptimizeWarning")
+.ml_warning_classes <- c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning", "OptimizeWarning", "ConstantInputWarning")
 # `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).
 .ml_classes_labels <- -1L
 # ABI 11 (lane W2-GEN, decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at
@@ -8296,6 +8296,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "signal.psd_array_multitaper" = list(arrays = c("x"), outputs = c(psd = "array", spectra = "array", freqs = "array", weights = "array", warnings = "scalar")),
   "signal.multitaper_ftest" = list(arrays = c("x"), outputs = c(f_statistic = "array", amplitude = "array", freqs = "array")),
   "adapters.single_cell.single_cell_plan" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "adapters.single_cell.run" = list(arrays = c(), outputs = c(slots = "data", keys = "data", forms = "data")),
   "adapters.single_cell.name_positions" = list(arrays = c("mask"), outputs = c(positions = "data"), position_outputs = c("positions")),
   "adapters.single_cell.category_codes" = list(arrays = c(), outputs = c(codes = "data")),
   "adapters.single_cell.intersect_names" = list(arrays = c("counts"), outputs = c(keep = "data", starts = "data", subset = "data"), texts = list("keep" = "bool", "subset" = "bool")),
@@ -8369,30 +8370,40 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.zscore" = list(arrays = c("a"), outputs = c(result = "data")),
   "stats.beta.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.logcdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.logsf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.ppf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.logsf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.ppf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.cdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.sf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.logcdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.logsf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.ppf" = list(arrays = c("q", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.isf" = list(arrays = c("q", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.pdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.logpdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.logcdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.logsf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.ppf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
@@ -8401,6 +8412,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.permutation_test" = list(arrays = c("data"), outputs = c(statistic = "scalar", pvalue = "scalar", null_distribution = "data", count_less = "scalar", count_greater = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
   "stats.t.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.logsf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.ppf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -10227,6 +10240,9 @@ signal$multitaper_ftest <- function(x, sfreq, fmin = 0.0, fmax = Inf, bandwidth 
 # The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
 adapters_single_cell$single_cell_plan <- function(`function`, arguments, contents, ..., container) .ml_function_call("adapters.single_cell.single_cell_plan", list(), list(`function` = `function`, arguments = arguments, contents = contents, container = container)[c(!missing(`function`), !missing(arguments), !missing(contents), !missing(container))], list(...))
 
+# Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+adapters_single_cell$run <- function(`function`, arguments, container, ..., container_type = "anndata", modalities = NULL, contents = "") .ml_function_call("adapters.single_cell.run", list(), list(`function` = `function`, arguments = arguments, container = container, container_type = container_type, modalities = modalities, contents = contents)[c(!missing(`function`), !missing(arguments), !missing(container), !missing(container_type), !missing(modalities), !missing(contents))], list(...))
+
 # The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given. Positions count from 1 as R counts (answered: positions); 0 and negative positions are refused.
 adapters_single_cell$name_positions <- function(index, ..., names = NULL, mask = NULL, missing_text = NULL) .ml_function_call("adapters.single_cell.name_positions", list(mask = mask), list(index = index, names = names, missing_text = missing_text)[c(!missing(index), !missing(names), !missing(missing_text))], list(...))
 
@@ -10386,13 +10402,13 @@ stats$ranksums <- function(x, y, alternative = "two-sided", ..., axis = 0, nan_p
 # Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
 stats$wilcoxon <- function(x, y = NULL, zero_method = "wilcox", correction = FALSE, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.wilcoxon", list(x = x, y = y), list(zero_method = zero_method, correction = correction, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(zero_method), !missing(correction), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
-# t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+# t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 stats$ttest_ind <- function(a, b, ..., axis = 0, equal_var = TRUE, nan_policy = "propagate", alternative = "two-sided", trim = 0, method = NULL, keepdims = FALSE, device = NULL) .ml_function_call("stats.ttest_ind", list(a = a, b = b), list(axis = axis, equal_var = equal_var, nan_policy = nan_policy, alternative = alternative, trim = trim, method = method, keepdims = keepdims, device = device)[c(!missing(axis), !missing(equal_var), !missing(nan_policy), !missing(alternative), !missing(trim), !missing(method), !missing(keepdims), !missing(device))], list(...))
 
-# t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+# t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 stats$ttest_rel <- function(a, b, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL) .ml_function_call("stats.ttest_rel", list(a = a, b = b), list(axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(keepdims), !missing(device))], list(...))
 
-# t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+# t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 stats$ttest_1samp <- function(a, popmean, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., keepdims = FALSE, device = NULL) .ml_function_call("stats.ttest_1samp", list(a = a, popmean = popmean), list(axis = axis, nan_policy = nan_policy, alternative = alternative, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(keepdims), !missing(device))], list(...))
 
 # Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
@@ -10404,10 +10420,10 @@ stats$multipletests <- function(pvals, alpha = 0.05, method = "hs", maxiter = 1,
 # Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
 stats$ttest_confidence_interval <- function(df, standard_error, estimate, confidence_level = 0.95, ..., alternative = "two-sided") .ml_function_call("stats.ttest_confidence_interval", list(df = df, standard_error = standard_error, estimate = estimate), list(confidence_level = confidence_level, alternative = alternative)[c(!missing(confidence_level), !missing(alternative))], list(...))
 
-# Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+# Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
 stats$rankdata <- function(a, method = "average", ..., axis = NULL, nan_policy = "propagate", device = NULL) .ml_function_call("stats.rankdata", list(a = a), list(method = method, axis = axis, nan_policy = nan_policy, device = device)[c(!missing(method), !missing(axis), !missing(nan_policy), !missing(device))], list(...))
 
-# Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+# Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 stats$ks_2samp <- function(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.ks_2samp", list(data1 = data1, data2 = data2), list(alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
@@ -10416,10 +10432,10 @@ stats$pearsonr <- function(x, y, ..., alternative = "two-sided", method = NULL, 
 # Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
 stats$pearsonr_confidence_interval <- function(statistic, n, confidence_level = 0.95, method = NULL, ..., alternative = "two-sided") .ml_function_call("stats.pearsonr_confidence_interval", list(statistic = statistic, n = n), list(confidence_level = confidence_level, method = method, alternative = alternative)[c(!missing(confidence_level), !missing(method), !missing(alternative))], list(...))
 
-# Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+# Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
 stats$spearmanr <- function(a, b = NULL, axis = 0, nan_policy = "propagate", alternative = "two-sided", ..., device = NULL) .ml_function_call("stats.spearmanr", list(a = a, b = b), list(axis = axis, nan_policy = nan_policy, alternative = alternative, device = device)[c(!missing(axis), !missing(nan_policy), !missing(alternative), !missing(device))], list(...))
 
-# Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+# Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
 stats$kendalltau <- function(x, y, ..., nan_policy = "propagate", method = "auto", variant = "b", alternative = "two-sided", axis = NULL, keepdims = FALSE, device = NULL) .ml_function_call("stats.kendalltau", list(x = x, y = y), list(nan_policy = nan_policy, method = method, variant = variant, alternative = alternative, axis = axis, keepdims = keepdims, device = device)[c(!missing(nan_policy), !missing(method), !missing(variant), !missing(alternative), !missing(axis), !missing(keepdims), !missing(device))], list(...))
 
 # One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
@@ -10446,6 +10462,12 @@ stats_beta$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL
 # Survival function (1 - cdf) of the beta distribution, as scipy.stats.beta.sf(x, a, b, loc=0, scale=1): betaincc computed directly. Example: stats.beta.sf(0.25, 2.0, 2.0) is 1 - (3/16 - 2/64) = 0.84375.
 stats_beta$sf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.sf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Logarithm of the cumulative distribution function of the beta distribution, as scipy.stats.beta.logcdf(x, a, b, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support, 0 above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logcdf(0.25, 1.0, 1.0) is log(0.25).
+stats_beta$logcdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.logcdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the beta distribution, as scipy.stats.beta.logsf(x, a, b, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support, -inf above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).
+stats_beta$logsf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.logsf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
 # Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
 stats_beta$ppf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.ppf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -10463,6 +10485,12 @@ stats_chi2$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) 
 
 # Survival function (1 - cdf) of the chi-squared distribution, as scipy.stats.chi2.sf(x, df, loc=0, scale=1): gammaincc(df / 2, z / 2) computed directly (the p-value of a chi-square statistic). Example: stats.chi2.sf(2.0, 2.0) is exp(-1) = 0.36787944117144233.
 stats_chi2$sf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.sf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logcdf(2 log(4/3), 2.0) is log(0.25).
+stats_chi2$logcdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.logcdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logsf(2.0, 2.0) is -1.
+stats_chi2$logsf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.logsf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
 # Percent point function (inverse of cdf) of the chi-squared distribution, as scipy.stats.chi2.ppf(q, df, loc=0, scale=1): loc + 2 scale gammaincinv(df / 2, q); loc and +inf at q = 0 and 1. Example: stats.chi2.ppf(0.5, 2.0) is 2 log 2 = 1.3862943611198906.
 stats_chi2$ppf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.ppf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -10482,6 +10510,12 @@ stats_f$cdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NUL
 # Survival function (1 - cdf) of the F distribution, as scipy.stats.f.sf(x, dfn, dfd, loc=0, scale=1): fdtrc computed directly (the p-value of an F statistic). Example: stats.f.sf(1.0, 1.0, 2.0) is 0.42264973081037427.
 stats_f$sf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.sf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Logarithm of the cumulative distribution function of the F distribution, as scipy.stats.f.logcdf(x, dfn, dfd, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logcdf(3.0, 2.0, 2.0) is log(0.75).
+stats_f$logcdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.logcdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the F distribution, as scipy.stats.f.logsf(x, dfn, dfd, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logsf(3.0, 2.0, 2.0) is log(0.25).
+stats_f$logsf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.logsf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
 # Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.
 stats_f$ppf <- function(q, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.ppf", list(q = q, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -10500,6 +10534,12 @@ stats_gamma$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) 
 # Survival function (1 - cdf) of the gamma distribution, as scipy.stats.gamma.sf(x, a, loc=0, scale=1): gammaincc(a, z) computed directly. Example: stats.gamma.sf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
 stats_gamma$sf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.sf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).
+stats_gamma$logcdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.logcdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.
+stats_gamma$logsf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.logsf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
 # Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
 stats_gamma$ppf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.ppf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -10517,6 +10557,12 @@ stats_norm$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_
 
 # Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.
 stats_norm$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).
+stats_norm$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).
+stats_norm$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
 # Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054.
 stats_norm$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -10541,6 +10587,12 @@ stats_t$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml
 
 # Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25.
 stats_t$sf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.sf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75).
+stats_t$logcdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.logcdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25).
+stats_t$logsf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.logsf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
 # Percent point function (inverse of cdf) of Student's t distribution, as scipy.stats.t.ppf(q, df, loc=0, scale=1): loc + scale stdtrit(df, q); -inf and +inf at q = 0 and 1. Example: stats.t.ppf(0.75, 1.0) is 1.0.
 stats_t$ppf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.ppf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -10643,6 +10695,102 @@ verification$partitioned_program <- function(..., compare = NULL, output = NULL)
 
 # Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
 verification$show_paths <- function(lanes = NULL, ..., out = NULL, from_doc = NULL, as_json = FALSE) .ml_function_call("verification.show_paths", list(), list(lanes = lanes, out = out, from_doc = from_doc, as_json = as_json)[c(!missing(lanes), !missing(out), !missing(from_doc), !missing(as_json))], list(...))
+
+# The frozen form of stats.beta (scipy.stats' frozen distribution): stats_beta$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_beta$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    cdf = function(x) do.call(stats_beta$cdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_beta$sf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_beta$logcdf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_beta$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_beta$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_beta$isf, c(list(q), held_)),
+    pdf = function(x) do.call(stats_beta$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_beta$logpdf, c(list(x), held_)),
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.chi2 (scipy.stats' frozen distribution): stats_chi2$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_chi2$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(df, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    cdf = function(x) do.call(stats_chi2$cdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_chi2$sf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_chi2$logcdf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_chi2$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_chi2$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_chi2$isf, c(list(q), held_)),
+    pdf = function(x) do.call(stats_chi2$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_chi2$logpdf, c(list(x), held_)),
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.f (scipy.stats' frozen distribution): stats_f$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_f$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(dfn, dfd, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    cdf = function(x) do.call(stats_f$cdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_f$sf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_f$logcdf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_f$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_f$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_f$isf, c(list(q), held_)),
+    pdf = function(x) do.call(stats_f$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_f$logpdf, c(list(x), held_)),
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.gamma (scipy.stats' frozen distribution): stats_gamma$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_gamma$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    cdf = function(x) do.call(stats_gamma$cdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_gamma$sf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_gamma$logcdf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_gamma$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_gamma$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_gamma$isf, c(list(q), held_)),
+    pdf = function(x) do.call(stats_gamma$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_gamma$logpdf, c(list(x), held_)),
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.norm (scipy.stats' frozen distribution): stats_norm$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_norm$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    cdf = function(x) do.call(stats_norm$cdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_norm$sf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_norm$logcdf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_norm$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_norm$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_norm$isf, c(list(q), held_)),
+    pdf = function(x) do.call(stats_norm$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_norm$logpdf, c(list(x), held_)),
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.t (scipy.stats' frozen distribution): stats_t$frozen(...) takes the arguments the functions take after their first, holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_t$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(df, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    cdf = function(x) do.call(stats_t$cdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_t$sf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_t$logcdf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_t$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_t$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_t$isf, c(list(q), held_)),
+    pdf = function(x) do.call(stats_t$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_t$logpdf, c(list(x), held_)),
+    args = held_), class = "mojolearn_frozen")
+}
 
 chem$DESCRIPTOR_NAMES <- c("MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons")  # The columns of molecular_descriptors, in order (RDKit's descriptor names).
 astro$GM_EARTH <- 398600441800000.0  # The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).

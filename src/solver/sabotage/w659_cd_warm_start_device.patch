@@ -1,0 +1,12 @@
+diff --git a/solver/estimator.mojo b/solver/estimator.mojo
+--- a/solver/estimator.mojo
++++ b/solver/estimator.mojo
+@@ -200,7 +200,7 @@
+     if warm:
+         # lane w659 (warm_start=True): the starting coefficients over the zero fill, one upload of n_cols words per
+         # fit on every branch above (the caller's buffer, read once); a cold fit skips this one Bool test
+-        ctx.enqueue_copy(dst_buf=coef, src_ptr=coef_ptr)
++        ctx.enqueue_memset(coef, Float32(0.0))  # SABOTAGE w659-cd-warm-start-device: the warm start's vector is zeroed, so a warm fit restarts cold
+         ctx.synchronize()
+
+     # The trace reads MOJOLEARN_IDENTITY_TRACE and is disabled unless it is

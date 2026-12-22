@@ -40,8 +40,8 @@ comptime _L224: StaticString = "i3859697331;s18:orthogonal_mp_grams31:linear_mod
 comptime _E455: StaticString = "i3254603273;s19:isotonic_regressioni-1;i0;i48;i1;s0:i18;i3;i19;i3;i21;i0;i12;s10:increasingi1;i3;i3;i2;i0;i2;d1;s0:i176;t825;i4;i2;i5;i8;i169;i0;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i23;t301;.."
 comptime _L455: StaticString = "i3859697331;s19:isotonic_regressions28:optimize.isotonic_regressions35:mojolearn.linear_model.functions.v1i8;i0;i8;i40;i8;i8;s1:ni9;i0;i10;s1:yi1;i0;i1;i0;i1;s1:yi6;i0;i12;t11930;i13;i14;.i10;s7:weightsi1;i0;i1;i2;i1;t928;i5;i1;i6;i0;i12;t12022;i13;i14;i22;t12022;.i11;s1:xi2;i0;i13;i-1;i22;i1;.i11;s7:weightsi2;i0;i13;i-1;i22;i1;.i11;s6:blocksi2;i3;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # svm.l1_min_c
-comptime _E688: StaticString = "i3254603273;s8:l1_min_ci-1;i0;i48;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i23;t301;.i12;s4:lossi3;i3;i3;i2;i0;i3;d0;t12099;i176;t12336;i4;i2;i5;i8;i170;i64;i17;t12099;i18;d0;i17;s3:logi18;d1;i23;t12387;.i12;s13:fit_intercepti1;i3;i3;i2;i0;i2;d1;s0:i176;t825;i4;i2;i5;i9;i169;i0;.i12;s17:intercept_scalingi2;i3;i3;i2;i0;i1;d1;s0:i176;t6360;i4;i1;i5;i40;i169;i0;i9;i1;i10;d0;i11;i0;i12;t12502;.."
-comptime _L688: StaticString = "i3859697331;s8:l1_min_cs12:svm.l1_min_cs35:mojolearn.linear_model.functions.v1i7;i0;i8;i40;i8;i8;s1:ni9;i0;i8;s1:di9;i1;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i13;i14;.i10;s1:yi2;i1;i1;i1;i1;s1:yi6;i0;i12;t12624;i13;i13;i22;t1227;.i11;s8:l1_min_ci2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _E701: StaticString = "i3254603273;s8:l1_min_ci-1;i0;i48;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t273;i170;i64;i23;t301;.i12;s4:lossi3;i3;i3;i2;i0;i3;d0;t12099;i176;t12336;i4;i2;i5;i8;i170;i64;i17;t12099;i18;d0;i17;s3:logi18;d1;i23;t12387;.i12;s13:fit_intercepti1;i3;i3;i2;i0;i2;d1;s0:i176;t825;i4;i2;i5;i9;i169;i0;.i12;s17:intercept_scalingi2;i3;i3;i2;i0;i1;d1;s0:i176;t6360;i4;i1;i5;i40;i169;i0;i9;i1;i10;d0;i11;i0;i12;t12502;.."
+comptime _L701: StaticString = "i3859697331;s8:l1_min_cs12:svm.l1_min_cs35:mojolearn.linear_model.functions.v1i7;i0;i8;i40;i8;i8;s1:ni9;i0;i8;s1:di9;i1;i10;s1:Xi1;i0;i2;i0;i1;s1:xi6;i0;i7;i1;i13;i14;.i10;s1:yi2;i1;i1;i1;i1;s1:yi6;i0;i12;t12624;i13;i13;i22;t1227;.i11;s8:l1_min_ci2;i1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_linear(index: Int, params: Bool) raises -> PackedText:
@@ -87,8 +87,8 @@ def function_schema_rows_linear(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E455, _P0)
         return packed_text(_L455, _P0)
-    if index == 688:
+    if index == 701:
         if params:
-            return packed_text(_E688, _P0)
-        return packed_text(_L688, _P0)
+            return packed_text(_E701, _P0)
+        return packed_text(_L701, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the linear rows (an internal error: the tables of this build disagree; please report it)")

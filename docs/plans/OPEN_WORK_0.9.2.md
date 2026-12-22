@@ -198,6 +198,23 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
+  `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
+  distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
+  `moment`, `entropy`, `expect`, `rvs`. Owed, as function forms `stats.<dist>.<method>` of the one tail body and then
+  as frozen methods through the schema: (1) the tail table's codes (core/special_tails_eval.mojo: 8 a distribution,
+  all used since logcdf / logsf) widened to 16 a distribution, every `"operation"` of the six stats_<dist>.json files
+  renumbered with it; (2) a method that takes no argument of its own (mean, var, std, median, support): every
+  template's frozen emitter (plan.frozen_modules and the ten `frozen_*` functions) taught a method whose signature is
+  exactly the held names, and gen_function_schema.py `frozen_problems` admitting it; (3) a pair answer (support,
+  interval): the tail entry (core/special_tails_entry.mojo `_run`) minting two fields of one broadcast. `rvs` needs
+  the seeded samplers (core/seed_none.mojo's group) and is the C9 capability.
+- (audit w656a, 2026-12-23) The frozen form's call is checked against its function form's call record in the Python,
+  Julia and C++ forms tests (they read stub_last_call); the Go, Rust, R, MATLAB, Lean and Mojo forms tests read no
+  call record (their stub reaches no symbol outside the glue), so their frozen forms are compiled and constructed
+  there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
+  "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
+
 - (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
   `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
   constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/
@@ -285,6 +302,18 @@ fits, a judged verify lane, a fault arm, one library unit.
   Lean (273); C++ ESTIMATOR / byte-string attributes (19); non-SCORE scalars in Julia and Lean (10); y on a rows call in
   Go, Rust and C++ (6); a shared cross-language case that reads an attribute (the case runners run methods only: lane
   w632 owns them).
+- Lane w660 (2026-12-23, lane/w660-parity-rest), THE LAST FOUR OPEN GROUPS of `method_parity_2026-12-23.tsv`, each
+  a mechanism of its template and runtime (regenerate Julia, Lean, C++, Mojo and compile): one number from a non-SCORE
+  call in Julia (julia_template `scalar_call`, runtime.jl `_one_number`) and Lean (the stale reason deleted: the C shim
+  already reads the RESULT); C++ ESTIMATOR attributes and byte-string lists (Model::estimator_attribute,
+  Model::byte_items_attribute); Mojo keywords on non-fit methods (mojo_template `call_keywords` / `_keyword_lines`,
+  Member.call_keyworded / score_keyworded, NamedOutputs.into); Lean taken names (the core name for `public_taken`, a
+  trailing "_" for any other, `taken_name`). Audit w660a closed what w660 left: Lean's 4 binder clashes (Session.eye,
+  Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict: the argument escaped by the
+  same trailing "_", lean_template `method_binder_map`), Mojo's `_labels` / `_text` companions with the keywords, Julia's
+  C64 rows (RealSHT) and Julia / Lean's non-fit class-code y (as Go). Left by rule only (method_parity row "WHAT EACH OF
+  THE FOUR LANGUAGES STILL LEAVES OUT"). Owed: the orchestrator's generator run, tool tests and the compile of the
+  regenerated Julia, Lean, C++ and Mojo adapters.
 - Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
   in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
   mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c

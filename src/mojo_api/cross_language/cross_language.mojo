@@ -126,6 +126,12 @@ def state_case_0() raises:
         _ = data.set(MemberMatrix(Int(e0.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("X"), key=String(""))
         _ = data.set(MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("obsm"), key=String("X_pca"))
         _ = data.set(MemberMatrix(Int(e2.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("layers"), key=String("counts"))
+        var step_keys: List[String] = ["function", "arguments", "container"]
+        var step_values = List[SchemaValue]()
+        step_values.append(named_text(String("pp.normalize_total")))
+        step_values.append(named_text(String("{\"target_sum\": 12.0, \"layer\": \"counts\"}")))
+        step_values.append(data.member.estimator_value())
+        _ = function_call(function_id("adapters.single_cell.run"), step_keys, step_values, List[String](), List[FunctionArray]())
         var write_keys: List[String] = ["filepath", "adata"]
         var write_values = List[SchemaValue]()
         write_values.append(named_text(path))

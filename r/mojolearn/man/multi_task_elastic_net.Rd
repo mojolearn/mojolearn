@@ -15,7 +15,7 @@ multi_task_elastic_net(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE,
 \item{copy_X}{Accepted for scikit-learn compatibility: X is never modified (default TRUE).}
 \item{max_iter}{The most coordinate-descent sweeps (default 1000).}
 \item{tol}{The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y (default 0.0001).}
-\item{warm_start}{False only: every fit starts from zero coefficients (default FALSE).}
+\item{warm_start}{When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError` (default FALSE).}
 \item{random_state}{Accepted for scikit-learn compatibility; unused (selection is 'cyclic') (default NULL).}
 \item{selection}{'cyclic': the features in order, every sweep (default "cyclic").}
 \item{numeric_mode}{Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

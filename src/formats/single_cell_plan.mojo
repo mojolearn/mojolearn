@@ -1104,14 +1104,14 @@ def _collect_reads(mut doc: JsonDoc, cx: Int, node: Int, reads: Int, mut seen: L
         return
     if kind != JSON_OBJECT or json_member(doc, node, "@object") >= 0:
         return
-    var read = json_member(doc, node, "@read")
-    if read < 0:
+    var read_at = json_member(doc, node, "@read")
+    if read_at < 0:
         for i in range(json_count(doc, node)):  # small-loop(a plan object's members)
             var kid = doc.kids[node][i]
             _collect_reads(doc, cx, kid, reads, seen)
         return
     # (each slot and key held in a local before `doc` is lent mutably to _read_pair, as `_add_slot` does)
-    var what = json_string(doc, read)
+    var what = json_string(doc, read_at)
     if what == "structure":
         var graph = json_member(doc, node, "graph")
         if json_member(doc, graph, "@object") < 0:

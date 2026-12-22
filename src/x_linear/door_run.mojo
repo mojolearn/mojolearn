@@ -367,13 +367,17 @@ struct XlCdFitRequest(Movable):
     var tol: Float64
     var positive: Bool  # lane w643: scikit-learn's positive=True (coefficients >= 0)
     var precompute: Int  # lane w643b / w643a: the route word (solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*)
+    # lane w659: scikit-learn's warm_start=True: the n_cols words at `coef` are the fit's starting coefficients
+    # (the member's previous solution); False starts from zero and the words are never read
+    var warm: Bool
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, y: Int, coef: Int, info: Int, sample_weight: Int,
                  n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, shuffle: Bool, row_major: Bool,
                  alpha: Float64, l1_ratio: Float64, tol: Float64, positive: Bool = False,
-                 precompute: Int = CD_PRECOMPUTE_AUTO):
+                 precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False):
         self.positive = positive
         self.precompute = precompute
+        self.warm = warm
         self.entry = entry
         self.x = x
         self.y = y
@@ -397,7 +401,7 @@ def xl_cd_fit_run(request: XlCdFitRequest) raises -> Int:
     return solver_cd_fit_call(request.entry, request.x, request.y, request.coef, request.info,
                               request.sample_weight, request.n_rows, request.n_cols, request.fit_intercept,
                               request.epochs, request.shuffle, request.row_major, request.alpha, request.l1_ratio,
-                              request.tol, request.positive, request.precompute)
+                              request.tol, request.positive, request.precompute, request.warm)
 
 
 struct XlCdPredictRequest(Movable):

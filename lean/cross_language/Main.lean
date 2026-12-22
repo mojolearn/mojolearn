@@ -118,6 +118,7 @@ def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
     let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 32, 64, 0, 0, 64, 192, 0, 0, 128, 64, 0, 0, 0, 0, 0, 0, 200, 64]) .f32 #[1, 6]) (slot := (Arg.given (.text "X"))) (key := (Arg.given (.text "")))
     let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 224, 63, 0, 0, 0, 0, 0, 0, 248, 191]) .f64 #[1, 2]) (slot := (Arg.given (.text "obsm"))) (key := (Arg.given (.text "X_pca")))
     let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 64, 64, 0, 0, 0, 0]) .f32 #[1, 6]) (slot := (Arg.given (.text "layers"))) (key := (Arg.given (.text "counts")))
+    let _ ← Mojolearn.Adapters.SingleCell.run (function := Arg.given (.text "pp.normalize_total")) (arguments := Arg.given (.text "{\"target_sum\": 12.0, \"layer\": \"counts\"}")) (container := Arg.given (.estimator d.model))
     let path := (dir / "xlang_round_trip.h5ad").toString
     let _ ← Mojolearn.Adapters.H5ad.writeH5ad (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))
     let back ← Mojolearn.Adapters.H5ad.readH5ad (path := Arg.given (.text path))

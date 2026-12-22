@@ -18,6 +18,7 @@ from std.memory import bitcast
 from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
 from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
+from x_linear.dispatch import ALGO_HUBER  # lane w659: the Huber fit's warm word
 from x_linear.sgd import SGD_IP_WORDS
 from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
 from x_linear.isotonic import ISO_IP_WORDS  # lane w550-a3a: the isotonic fit's ordered word
@@ -100,6 +101,12 @@ def x_linear_fit_host(
         # THE WARM START's words (x_linear/sgd.mojo, lane w520-s1): a 14-word
         # request (the checks' callers) is a cold start; once per fit
         while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the three warm-start words)
+            ipl.append(Int32(0))
+    if a == ALGO_GLM or a == ALGO_HUBER:
+        # THE WARM START's word (lane w659: x_linear/glm_host.mojo ip[4], x_linear/huber_host.mojo ip[3]; the start's
+        # words follow the three float words): a shorter request (the checks' callers) is a cold start; once per fit
+        var warm_words = 5 if a == ALGO_GLM else 4
+        while len(ipl) < warm_words:  # small-loop(at most the one warm word)
             ipl.append(Int32(0))
     if a == ALGO_LARS:
         # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a) and the flags and sample-count words (ip[5],

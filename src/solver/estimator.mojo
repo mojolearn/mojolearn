@@ -103,8 +103,13 @@ def cd_fit_host(
     row_major: Bool = False,
     positive: Bool = False,
     precompute: Int = CD_PRECOMPUTE_AUTO,
+    warm: Bool = False,
 ) raises -> Int:
     """`cdFit` over host pointers. Returns `n_iter` (the epochs actually run).
+
+    `warm` (lane w659, scikit-learn's warm_start=True): the `n_cols` words at `coef_ptr` are the starting
+    coefficients, uploaded once in place of the zero fill below; `cd_fit_traced` (and the weighted fit) set the
+    residual up from them. A cold fit (the default) never reads `coef_ptr` and fills zeros as before.
 
     `positive` (lane w643, scikit-learn's positive=True): every coefficient is kept >= 0 (`cd_fit_traced`'s
     `positive`, the weighted fit's too). `precompute` (lane w643b; three-valued, lane w643a: CD_PRECOMPUTE_FALSE,
@@ -124,13 +129,10 @@ def cd_fit_host(
     `info_ptr[1]` the duality gap of the last check over the rows
     (scikit-learn's dual_gap_; lane w520-s1a): `info_ptr` holds two words.
 
-    THE COEFFICIENT VECTOR IS ZEROED HERE, AND THAT IS A DECISION.
-    `cdFit` READS `coef` as its starting point and never zeroes it
-    (`cd.cuh` has no memset); cuML's Python passes `cp.zeros` on every fit
-    because `warm_start=True` is refused in the reference (`_params_from_cpu`).
-    This surface does the same, so a fit is a pure function of `(X, y,
-    params)` and not of whatever was in the caller's output array. Warm
-    starting is therefore NOT reachable from Python, which matches cuML.
+    THE COEFFICIENT VECTOR IS ZEROED HERE UNLESS `warm` SAYS OTHERWISE.
+    A cold fit is a pure function of `(X, y, params)` and not of whatever was in the caller's output array; a warm
+    fit (lane w659) is a pure function of `(X, y, params, the starting coefficients)`, which the member passes
+    explicitly (its own fitted coef_), so neither reads stale words.
     """
     if n_rows < 1 or n_cols < 1:
         raise Error(
@@ -195,6 +197,11 @@ def cd_fit_host(
         fold_x_fill(ctx, y, Int(y_ptr), n_rows)  # THE FOLD WORD for y too (lane vdf-scope-linear3): host y, or a fold slot
         ctx.enqueue_memset(coef, Float32(0.0))
         ctx.synchronize()
+    if warm:
+        # lane w659 (warm_start=True): the starting coefficients over the zero fill, one upload of n_cols words per
+        # fit on every branch above (the caller's buffer, read once); a cold fit skips this one Bool test
+        ctx.enqueue_copy(dst_buf=coef, src_ptr=coef_ptr)
+        ctx.synchronize()
 
     # The trace reads MOJOLEARN_IDENTITY_TRACE and is disabled unless it is
     # set. `cd_fit_traced` writes its own header line, so none is written
@@ -223,7 +230,7 @@ def cd_fit_host(
         var wout = cd_fit_weighted(
             ctx, x, n_rows, n_cols, y, coef, sw, fit_intercept, epochs,
             LOSS_SQRD_LOSS, alpha, l1_ratio, tol, trace, "cd",
-            CdLaunch.default(), positive, precompute,
+            CdLaunch.default(), positive, precompute, warm,
         )
         n_iter = wout[0]
         intercept = wout[1]
@@ -234,7 +241,7 @@ def cd_fit_host(
             ctx, x, n_rows, n_cols, y, coef,
             fit_intercept, epochs, LOSS_SQRD_LOSS, alpha, l1_ratio, shuffle,
             tol, has_sample_weight, trace, "cd", CdLaunch.default(),
-            residual_out, False, rm_grid, positive, precompute,
+            residual_out, False, rm_grid, positive, precompute, warm,
         )
         n_iter = out[0]
         intercept = out[1]

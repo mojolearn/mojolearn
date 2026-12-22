@@ -23,7 +23,7 @@ logistic_regression(penalty = "deprecated", ..., C = 1.0, l1_ratio = 0.0, dual =
 \item{solver}{'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError (default "lbfgs").}
 \item{max_iter}{Maximum number of solver iterations (default 100).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default 0).}
-\item{warm_start}{When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros (default FALSE).}
+\item{warm_start}{When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros (default FALSE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (default NULL).}
 \item{linesearch_max_iter}{A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration (default 50).}
 \item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}

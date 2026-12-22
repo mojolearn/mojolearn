@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 645846699660598208
+const schemaHash int64 = 636347992443743588
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -54,6 +54,8 @@ func categoryName(category int64) string {
 		return "FitFailedWarning"
 	case 9:
 		return "OptimizeWarning"
+	case 10:
+		return "ConstantInputWarning"
 	}
 	return "Warning"
 }
@@ -2375,7 +2377,7 @@ type ElasticNetParams struct {
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Default: True.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`. Default: False.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Default: False.
 	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // Coordinates are updated in order; 'random' raises `NotImplementedError`. One of 'cyclic'. Default: 'cyclic'.
@@ -2449,7 +2451,7 @@ type LassoParams struct {
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Default: True.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // As on `ElasticNet`. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`. Default: False.
 	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be positive, as on `ElasticNet`. Default: False.
 	RandomState  Opt[Value]   `ml:"random_state"`  // As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // As on `ElasticNet`. One of 'cyclic'. Default: 'cyclic'.
@@ -19426,7 +19428,7 @@ type LogisticRegressionParams struct {
 	Solver            Opt[string]  `ml:"solver"`              // 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError. One of 'lbfgs'. Default: 'lbfgs'.
 	MaxIter           Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations. Default: 100.
 	Verbose           Opt[int]     `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
-	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros. Default: False.
+	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros. Default: False.
 	NJobs             Opt[int]     `ml:"n_jobs"`              // Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: None.
 	LinesearchMaxIter Opt[int]     `ml:"linesearch_max_iter"` // A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Default: 50.
 	StoreHistory      Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
@@ -19505,7 +19507,7 @@ type QNRegressorParams struct {
 	Delta             Opt[float64] `ml:"delta"`               // Tolerance on the change of the objective, non-negative; None means tol * 0.01. Default: None.
 	LinesearchMaxIter Opt[int]     `ml:"linesearch_max_iter"` // Maximum number of line-search steps per iteration, a positive integer. Default: 50.
 	LbfgsMemory       Opt[int]     `ml:"lbfgs_memory"`        // Number of past updates kept by L-BFGS, a positive integer. Default: 5.
-	WarmStart         Opt[bool]    `ml:"warm_start"`          // Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. Default: False.
+	WarmStart         Opt[bool]    `ml:"warm_start"`          // When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros. Default: False.
 	PenaltyNormalized Opt[bool]    `ml:"penalty_normalized"`  // Whether to divide both penalty strengths by the number of samples. Default: True.
 	StoreHistory      Opt[bool]    `ml:"store_history"`       // When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
 	NumericMode       Opt[string]  `ml:"numeric_mode"`        // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -21406,7 +21408,7 @@ type MultiTaskElasticNetParams struct {
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility: X is never modified. Default: True.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // The most coordinate-descent sweeps. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // False only: every fit starts from zero coefficients. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError`. Default: False.
 	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // 'cyclic': the features in order, every sweep. One of 'cyclic'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
@@ -21470,7 +21472,7 @@ type MultiTaskLassoParams struct {
 	CopyX        Opt[bool]    `ml:"copy_X"`        // As on `MultiTaskElasticNet`. Default: True.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // As on `MultiTaskElasticNet`. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // As on `MultiTaskElasticNet`. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // As on `MultiTaskElasticNet`. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet`. Default: False.
 	RandomState  Opt[Value]   `ml:"random_state"`  // As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // As on `MultiTaskElasticNet`. One of 'cyclic'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // As on `MultiTaskElasticNet`. One of 'fast', 'identical'. Default: None.
@@ -62315,7 +62317,7 @@ type PoissonRegressorParams struct {
 	Solver       Opt[string]  `ml:"solver"`        // Both values run the same L-BFGS fit. One of 'lbfgs', 'newton-cholesky'. Default: 'lbfgs'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of solver iterations. Default: 100.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // Only False is supported. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`. Default: False.
 	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -62362,7 +62364,7 @@ type GammaRegressorParams struct {
 	Solver       Opt[string]  `ml:"solver"`        // Both values run the same L-BFGS fit. One of 'lbfgs', 'newton-cholesky'. Default: 'lbfgs'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of solver iterations. Default: 100.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // Only False is supported. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`. Default: False.
 	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -62411,7 +62413,7 @@ type TweedieRegressorParams struct {
 	Solver       Opt[string]  `ml:"solver"`        // Both values run the same L-BFGS fit. One of 'lbfgs', 'newton-cholesky'. Default: 'lbfgs'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of solver iterations. Default: 100.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // Only False is supported. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`. Default: False.
 	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -62456,7 +62458,7 @@ type HuberRegressorParams struct {
 	Epsilon      Opt[float64] `ml:"epsilon"`       // The threshold between the squared and the absolute loss, >= 1. Default: 1.35.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of L-BFGS iterations. Default: 100.
 	Alpha        Opt[float64] `ml:"alpha"`         // The l2 penalty strength. Default: 0.0001.
-	WarmStart    Opt[bool]    `ml:"warm_start"`    // Only False is supported. Default: False.
+	WarmStart    Opt[bool]    `ml:"warm_start"`    // When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`, `intercept_` and `scale_`); otherwise, or before the first fit, start from zero coefficients and a scale of 1. A refit on data with a different number of features raises `ValueError`. Default: False.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 1e-05.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -64519,7 +64521,7 @@ type SingleCellData struct {
 }
 type SingleCellDataSetArgs struct {
 	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
-	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns). Default: None.
+	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy). Default: None.
 	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
 	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them). Default: True.
 	Release        Opt[int]       `ml:"release"`         // The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none. Default: 0.
@@ -64585,7 +64587,9 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //     'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr:
 //     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a
 //     scalar: 'numeric-scalar'; else 'array') (default None).
-//   - shape: A sparse matrix's (rows, columns) (default None).
+//   - shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows,
+//     columns) of the C-order matrix its values are (data is read as that matrix, without a copy)
+//     (default None).
 //   - ordered: Whether a categorical's categories are ordered (default False).
 //   - copy: True: the container stores its own copy of the arrays (once, at the set). False: it
 //     borrows them without a copy (keep them alive and unchanged while it holds them) (default

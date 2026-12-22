@@ -19,7 +19,7 @@ qn_regressor(..., loss = "squared_error", fit_intercept = TRUE, l1_strength = 0.
 \item{delta}{Tolerance on the change of the objective, non-negative; None means tol * 0.01 (default NULL).}
 \item{linesearch_max_iter}{Maximum number of line-search steps per iteration, a positive integer (default 50).}
 \item{lbfgs_memory}{Number of past updates kept by L-BFGS, a positive integer (default 5).}
-\item{warm_start}{Only False is supported (the solver always starts from zero); True raises `NotImplementedError` (default FALSE).}
+\item{warm_start}{When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros (default FALSE).}
 \item{penalty_normalized}{Whether to divide both penalty strengths by the number of samples (default TRUE).}
 \item{store_history}{When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
