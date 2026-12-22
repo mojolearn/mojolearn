@@ -1256,6 +1256,28 @@ test_that("a DLPack tensor's owner: refused without an address, its form the dir
   expect_identical(mojolearn:::.ml_function_array(fake)[[2]], integer(0))  # rank 0: the core reads the tensor's shape
 })
 
+test_that("a lent CPU DLPack tensor goes in as itself, the host array's elements, its deleter once (lane w691)", {
+  # dlpack_lend(): the core makes a kDLCPU tensor over R's own doubles (mojolearn_dlpack_lend, no copy); given to a
+  # function as itself (the direct form), the stand-in describes it as the core does and records the same elements as
+  # the host vector's own record; dlpack_free() calls the deleter once (stub.lends: one lent, one released), a second
+  # free does nothing
+  x <- c(1, 2, 3, 4)
+  host <- record_line(echo(list(a = x)), "array a")
+  before <- stub_call("stub.lends")
+  t <- dlpack_lend(x)
+  dl <- record_line(echo(list(a = t)), "array a")
+  expect_true(has(dl, "layout=dlpack", "dtype=F64", "shape=4", "sum=10"), info = dl)
+  expect_true(has(host, "dtype=F64", "shape=4", "sum=10"), info = host)
+  mid <- stub_call("stub.lends")
+  expect_equal(as.numeric(mid$lent), as.numeric(before$lent) + 1)
+  expect_equal(as.numeric(mid$released), as.numeric(before$released))
+  dlpack_free(t)
+  dlpack_free(t)
+  after <- stub_call("stub.lends")
+  expect_equal(as.numeric(after$lent), as.numeric(before$lent) + 1)
+  expect_equal(as.numeric(after$released), as.numeric(before$released) + 1)
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)

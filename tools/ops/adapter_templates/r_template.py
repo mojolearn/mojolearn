@@ -99,6 +99,8 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "as_float32", "as_float16",
                    # lane w687 (L4): a DLPack tensor's owner (R/model.R): the direct form in, a run's device outputs out
                    "dlpack_tensor", "dlpack_out", "dlpack_free", "dlpack_release",
+                   # lane w691 (ABI 17): an R array lent as a CPU DLPack tensor, made by the core (R/model.R)
+                   "dlpack_lend",
                    # CRAN preparation (2026-12-15): the library is found and opened at load, or installed by the user
                    # after the package (R/library.R)
                    "mojolearn_available", "mojolearn_library", "install_mojolearn", "uninstall_mojolearn"]
@@ -2028,14 +2030,18 @@ RUNTIME_DOCS = [
      "writes. A run on device tensors given no outputs answers each output as such an owner, over memory on the device "
      "(no copy). The owner calls the tensor's deleter exactly once: dlpack_free(), or when it is garbage collected; "
      "dlpack_release() hands the tensor to another DLPack consumer, which then frees it. Synchronize the producer "
-     "before the call, or give the run its stream as `stream` (the stream handle as a number).",
+     "before the call, or give the run its stream as `stream` (the stream handle as a number). dlpack_lend() makes a "
+     "CPU DLPack tensor over a double or integer vector, matrix or array as R holds it (no copy), owned the same way; "
+     "the owner keeps x while the tensor lives. It goes where an array goes, a function's array included.",
      [("dlpack_tensor", None, "ptr, versioned = FALSE"), ("dlpack_out", None, "tensor"),
-      ("dlpack_free", None, "tensor"), ("dlpack_release", None, "tensor")],
+      ("dlpack_free", None, "tensor"), ("dlpack_release", None, "tensor"), ("dlpack_lend", None, "x")],
      [("ptr", "an external pointer to a DLManagedTensor (or a DLManagedTensorVersioned)."),
       ("versioned", "TRUE for a DLManagedTensorVersioned (DLPack 1.x)."),
-      ("tensor", "a DLPack tensor's owner (class mojolearn_dlpack).")],
-     "dlpack_tensor: the owner (class mojolearn_dlpack); dlpack_out: the tensor marked as a run's output; dlpack_free: "
-     "NULL, invisibly; dlpack_release: an external pointer to the managed tensor, no longer owned."),
+      ("tensor", "a DLPack tensor's owner (class mojolearn_dlpack)."),
+      ("x", "a double or integer vector, matrix or array.")],
+     "dlpack_tensor and dlpack_lend: the owner (class mojolearn_dlpack); dlpack_out: the tensor marked as a run's "
+     "output; dlpack_free: NULL, invisibly; dlpack_release: an external pointer to the managed tensor, no longer "
+     "owned."),
     # CRAN preparation (2026-12-15): the library, found at load or installed after the package (R/library.R)
     ("mojolearn_available", "Is the Mojolearn library loaded?",
      "The package fits and calls models through the Mojolearn library, a compiled library installed apart from the "

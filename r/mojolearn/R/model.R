@@ -2693,6 +2693,9 @@ dlpack_out <- function(tensor) {
   structure(list(tensor), class = "mojolearn_dlpack_out")
 }
 dlpack_free <- function(tensor) invisible(.Call(C_ml_dlpack_close, tensor))
+# lane w691 (ABI 17): a CPU DLPack tensor over a double or integer vector, matrix or array as R holds it, made by the
+# core (src/mojolearn_glue.c ml_dlpack_lend, mojolearn_dlpack_lend: no copy); the owner keeps x while the tensor lives
+dlpack_lend <- function(x) .Call(C_ml_dlpack_lend, x)
 dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
 .ml_function_array <- function(a) {

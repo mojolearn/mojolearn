@@ -1724,6 +1724,35 @@ SEXP ml_dlpack_own(SEXP ptr, SEXP versioned) {
     return ml_dlpack_owner(R_ExternalPtrAddr(ptr), Rf_asLogical(versioned) == TRUE ? MOJOLEARN_DLPACK_VERSIONED : 0);
 }
 
+/* lane w691 (ABI 17): dlpack_lend(x): a CPU DLPack tensor over R's own double or integer vector, matrix or array `x`
+ * (its memory as R holds it, column-major: one descriptor, ml_strided), made by the CORE (mojolearn_dlpack_lend: no
+ * copy, the tensor's layout written by the core), as an owner (`ml_dlpack_owner`: the deleter once) that keeps `x` in
+ * its protected slot, so R's memory stays while the tensor lives. Lifetime plumbing only; no release callback. */
+SEXP ml_dlpack_lend(SEXP x) {
+    if (TYPEOF(x) != REALSXP && TYPEOF(x) != INTSXP) {
+        Rf_error("mojolearn: dlpack_lend() takes a double or integer vector, matrix or array");
+    }
+    SEXP dim = Rf_getAttrib(x, R_DimSymbol);
+    int64_t rank = Rf_isNull(dim) ? 1 : (int64_t)XLENGTH(dim);
+    if (rank > MOJOLEARN_FUNCTION_RANK_MAX) {
+        Rf_error("mojolearn: dlpack_lend() takes at most %d extents", MOJOLEARN_FUNCTION_RANK_MAX);
+    }
+    int64_t *extents = (int64_t *)ml_alloc(rank > 0 ? rank : 1, sizeof(int64_t));
+    for (int64_t k = 0; k < rank; k++) {
+        extents[k] = Rf_isNull(dim) ? (int64_t)XLENGTH(x) : (int64_t)INTEGER(dim)[k];
+    }
+    int ints = TYPEOF(x) == INTSXP;
+    mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(x) : (const void *)REAL(x),
+                                      ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, 0, rank, extents,
+                                      ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+    int64_t managed = 0;
+    ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, 0, NULL, NULL, &managed));
+    SEXP owner = PROTECT(ml_dlpack_owner((void *)(intptr_t)managed, 0));
+    R_SetExternalPtrProtected(owner, x);
+    UNPROTECT(1);
+    return owner;
+}
+
 /* dlpack_free(tensor): the deleter now, once (a freed owner does nothing). */
 SEXP ml_dlpack_close(SEXP owner) {
     if (TYPEOF(owner) == EXTPTRSXP) ml_dlpack_finalize(owner);
