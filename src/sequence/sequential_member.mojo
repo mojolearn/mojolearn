@@ -194,6 +194,8 @@ from autograd.sequential_compile_words import (  # lane untangle3: the words lea
 )
 from autograd.model import FS_EPOCH, LAYER_SOFTMAX, LAYER_SIGMOID
 from autograd.model_checkpoint import model_checkpoint_wide_append, model_checkpoint_wide_read
+# lane w677a (record version 6): each record's state_dict module index and num_batches_tracked, saved and read back
+from autograd.model_checkpoint import model_checkpoint_modules_append
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
@@ -229,6 +231,8 @@ from autograd.sequential_describe import (
     SeqDesc, SeqLayer, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
     # lane w677 (S6): the records one call adds are one module (state_dict's keys; seq_add_form is called through it)
     seq_add_module, seq_module_close,
+    # lane w677a: the one rule for "a layer takes its size from the sample's shape" (was a copy of its loop, twice)
+    seq_needs_shape,
     SEQ_UNET_OUTPUT_MARK,
     # lane w640 (S4): the declared input sizes checked when the program is built
     seq_check_declared,
@@ -393,6 +397,10 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     # lane w677 (S6): num_batches_tracked a load_state_dict gave each record (or a new training state kept from the
     # last, `_bn_restart`), one word per record (empty: all 0); state_dict answers it plus the batches trained since
     var bn_base: List[Int]
+    # lane w677a: the training forwards the held state's batch counter (FS_STEP) does not count, one word for the whole
+    # model: +1 a loss_and_grads (a training forward, no step), -1 an apply_gradients (a step, no forward); written
+    # once per such call, never per layer or batch; folded into bn_base when a new training state starts
+    var bn_shift: Int
     var params: List[Float32]
     var moment: List[Float32]
     var variance: List[Float32]
@@ -493,6 +501,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.has_params = False
         self.training = True
         self.bn_base = List[Int]()
+        self.bn_shift = 0
         self.params = List[Float32]()
         self.moment = List[Float32]()
         self.variance = List[Float32]()
@@ -570,7 +579,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out; V4 (merge with lane seq-dtypes): the wide model's
 # fields as well; V5 (lane audit-wide): the wide session's token and the kept wide plan and compile words (a slot
-# layout change takes a new name and version together); V6 (rt4r2-walk): fit_form; V8 (lane w677, S6): bn_base, and the
+# layout change takes a new name and version together); V6 (rt4r2-walk): fit_form; V8 (lane w677, S6; audit w677a: bn_shift): bn_base, and the
 # description's records' module / path / suffix (autograd/sequential_describe.mojo SeqLayer); with them the layout
 # changes lanes w640 / w640b made without a bump (SeqDesc's declared / layout / layout_by, the slot's training word)
 comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV8", 8, "Sequential", _CHUNK, _INDEX_SPAN]
@@ -2156,6 +2165,12 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].session_count = n_params
             slot[].session_devices = plan_words.devices.copy()  # lane driver-gaps
             slot[].session_shards = plan_words.shards
+    # lane w677a: num_batches_tracked counts training forwards (`_tracked`): loss_and_grads ran one that the batch
+    # counter does not count, apply_gradients counted a step that ran none (one Int write per such call)
+    if part == STEP_PART_GRADS:
+        slot[].bn_shift += 1
+    elif apply:
+        slot[].bn_shift -= 1
     if apply:
         return
     if stacked:
@@ -2384,7 +2399,7 @@ def _path_rank(path: String) -> Int:
     var dot = path.rfind(".")
     if dot < 0:
         return 0
-    var last = String(path[dot + 1:])
+    var last = String(path[byte = dot + 1 :])  # (lane w677a: the byte= slice the compiled tree uses)
     if last == "self_attn":
         return 1
     if last == "multihead_attn":
@@ -2437,12 +2452,16 @@ def _record_suffix(layer: SeqLayer, code: Int) -> String:
     return String("")
 
 
-def _checkpoint_names(slot: _SlotP, mut ck: Checkpoint) raises:
+def _checkpoint_names(slot: _SlotP, mut ck: Checkpoint) raises -> Bool:
     """A saved checkpoint's tensor names made the model's state_dict keys (lane w677, S6), so a model read back from
     the file keeps its modules' names (`_restore_names`): every params_ slot in the layout's order (the records', each
-    record's slots), a MultiheadAttention's whole in_proj and zero biases under their own names. The builder's
-    `l<i>` names are kept when the description and the layout disagree in count. Once per save."""
+    record's slots), a MultiheadAttention's whole in_proj and zero biases under their own names. True when written;
+    the builder's `l<i>` names are kept (False) when the description and the layout disagree in count (lane w677a:
+    the records are read by the program's layer index, so a count that differs is refused before any is read, not
+    read past the description's end). Once per save."""
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    if spec.n_layers() != len(slot[].desc.layers):
+        return False
     var names = List[String]()
     for i in range(spec.n_layers()):  # driver-loop: over the records (model structure, once per save)
         var n = _slots(spec, i)
@@ -2451,23 +2470,31 @@ def _checkpoint_names(slot: _SlotP, mut ck: Checkpoint) raises:
         ref layer = slot[].desc.layers[i]
         var tensor = _layer_tensor_names(layer)
         if len(tensor) != n:
-            return
+            return False
         var stem = String(layer.module) + layer.path
         var suffix = _record_suffix(layer, spec.kinds[i])
         for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
             names.append(stem + tensor[s] + suffix)
-    if len(names) == len(ck.names):
-        ck.names = names^
+    if len(names) != len(ck.names):
+        return False
+    ck.names = names^
+    return True
 
 
-def _restore_names(mut desc: SeqDesc, names: List[String]):
-    """The records' module, path and suffix from a checkpoint's tensor names (`_checkpoint_names`; lane w677): each
-    record with tensors from its first tensor's name (module index, path, the name, suffix); a record without tensors
-    joins the module of the record before it when the next named record is in that module too (a bidirectional or
-    stacked recurrent layer's branch and concat, a transformer layer's dropout), else starts its own. A file with
-    the builder's `l<i>` names leaves every record its own module. Once per load."""
+def _restore_names(mut desc: SeqDesc, names: List[String], modules: List[Int]):
+    """The records' module, path and suffix of a loaded checkpoint (lane w677; audit w677a: STORED, never guessed):
+    every record's module index from the file's modules record (record version 6, `_checkpoint`), records without
+    tensors included (a bidirectional or stacked recurrent layer's branch and concat, a container's joins: the
+    neighbours' names guessed them before, and a trailing concat took the next module's index, so the next layer added
+    after the load was named one too high); each record with tensors its path and suffix from its first tensor's
+    state_dict key, which is that module index, the path, the tensor's name and the suffix (`_checkpoint_names`). A
+    file without the modules record (written by no Sequential save) leaves every record its own module, as
+    seq_append made them. Once per load."""
     var n = len(desc.layers)
-    var known = List[Bool](length=n, fill=False)
+    if len(modules) != n:
+        return
+    for i in range(n):  # driver-loop: over the records (model structure, once per load)
+        desc.layers[i].module = modules[i]
     var j = 0
     for i in range(n):  # driver-loop: over the records (model structure, once per load)
         var tensor = _layer_tensor_names(desc.layers[i])
@@ -2477,35 +2504,15 @@ def _restore_names(mut desc: SeqDesc, names: List[String]):
             return
         var held = names[j].copy()
         j += len(tensor)
-        var at = held.find(tensor[0])
-        if at <= 0:
+        var stem = String(modules[i])
+        if not held.startswith(stem):
+            continue  # the builder's `l<i>` name: no path, no suffix
+        var rest = String(held[byte = stem.byte_length() :])
+        var at = rest.find(tensor[0])
+        if at < 0 or (at > 0 and not rest.startswith(".")):
             continue
-        var stem = String(held[:at])
-        var dot = stem.find(".")
-        var head = String(stem[:dot]) if dot >= 0 else stem.copy()
-        var module = 0
-        try:
-            module = Int(atol(head))
-        except:
-            continue
-        desc.layers[i].module = module
-        desc.layers[i].path = String(stem[dot:]) if dot >= 0 else String("")
-        desc.layers[i].suffix = String(held[at + tensor[0].byte_length():])
-        known[i] = True
-    var ahead = List[Int](length=n, fill=-1)
-    var seen = -1
-    for back in range(n):  # driver-loop: over the records, from the last (once per load)
-        var i = n - 1 - back
-        ahead[i] = seen
-        if known[i]:
-            seen = desc.layers[i].module
-    for i in range(n):  # driver-loop: over the records (once per load)
-        if known[i]:
-            continue
-        var before = -1
-        if i > 0:
-            before = desc.layers[i - 1].module
-        desc.layers[i].module = before if (before >= 0 and ahead[i] == before) else before + 1
+        desc.layers[i].path = String(rest[byte = 0 : at])
+        desc.layers[i].suffix = String(rest[byte = at + tensor[0].byte_length() :])
 
 
 def _order_word(group: Int, rank: Int, index: Int) -> Int:
@@ -2535,7 +2542,7 @@ def _key_plan(slot: _SlotP, spec: ModelSpec, lead: String, renamed: Dict[Int, St
         var rank = _path_rank(layer.path)
         var group = stem.copy()
         if rank > 0:
-            group = String(stem[: stem.rfind(".")])
+            group = String(stem[byte = 0 : stem.rfind(".")])
         var place = len(groups)
         if group in groups:
             place = groups[group]
@@ -2560,7 +2567,7 @@ def _key_plan(slot: _SlotP, spec: ModelSpec, lead: String, renamed: Dict[Int, St
             if names[s].endswith("running_var"):
                 # PyTorch's _NormBase buffer after running_var (track_running_stats=True: Sequential's batch norms
                 # always, its instance norms when they track)
-                var stats = String(names[s][: names[s].byte_length() - 11])
+                var stats = String(names[s][byte = 0 : names[s].byte_length() - 11])
                 keys.append(_Key(i, _SLOT_TRACKED, _PART_WHOLE, stem + stats + "num_batches_tracked", List[Int](), 0))
                 order.append(_order_word(place, rank, len(keys) - 1))
     for k in range(1, len(order)):  # driver-loop: over the entries (an insertion sort, once per call)
@@ -2591,21 +2598,28 @@ def _trained_batches(slot: _SlotP) -> Int:
 
 
 def _tracked(slot: _SlotP, layer: Int) -> Int:
-    """num_batches_tracked of record `layer`: the count a load_state_dict gave it (or carried from an earlier training
-    state, `_bn_restart`), plus the batches trained since (every training forward of a fit or step updates the running
-    statistics once)."""
+    """num_batches_tracked of record `layer` as PyTorch counts it (+1 per training-mode forward of the module,
+    torch/nn/modules/batchnorm.py _BatchNorm.forward): the count a load_state_dict or a checkpoint gave it (or carried
+    from an earlier training state, `_bn_restart`), plus the batches the held training state trained (FS_STEP: one per
+    batch of a fit, train_step or train_steps, gradient accumulation or not: autograd/model.mojo's `step += 1` after
+    each batch's forward and backward), plus `bn_shift` (lane w677a: a loss_and_grads is a training forward that
+    FS_STEP does not count, an apply_gradients a step FS_STEP counts with no forward). One counter for the model: a
+    Sequential's every batch norm sees every training forward. Read once per state_dict entry (a call, not a loop of
+    the fit)."""
     var base = slot[].bn_base[layer] if layer < len(slot[].bn_base) else 0
-    return base + _trained_batches(slot)
+    return base + _trained_batches(slot) + slot[].bn_shift
 
 
 def _bn_restart(slot: _SlotP, kept: Bool):
     """A fit or step that starts a new training state (no resume): with the parameters re-initialised (`kept` False)
     every count starts at 0; with them kept (load_state_dict's weights, a step after a fit) the counts so far are kept
     in bn_base. Once per such call: a loop over the records only when there is a count to keep."""
+    var shift = slot[].bn_shift
+    slot[].bn_shift = 0
     if not kept:
         slot[].bn_base.clear()
         return
-    var old = _trained_batches(slot)
+    var old = _trained_batches(slot) + shift
     if old == 0:
         return
     var n = len(slot[].desc.layers)
@@ -3255,6 +3269,7 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     slot[].curve = List[Float32]()
     slot[].fit_state = List[Int64]()
     slot[].bn_base = bn^
+    slot[].bn_shift = 0  # (folded into bn above, `_tracked`)
     slot[].imported = True
     slot[].fitted = True
     slot[].token = seq_resident_token()
@@ -3636,7 +3651,18 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
                    item]
     var ck = model_checkpoint_build(slot[].prog, addrs, ip, fp, classes)
     _ = slot[].params.unsafe_ptr()
-    _checkpoint_names(slot, ck)  # lane w677: the tensors under the model's state_dict keys
+    # lane w677: the tensors under the model's state_dict keys; w677a (record version 6): with them every record's
+    # module index and num_batches_tracked, stored (a load read the tensor-less records' modules off their neighbours'
+    # names before, and dropped a loaded count); neither when the records are not the program's layers. Once per save
+    if not _checkpoint_names(slot, ck):
+        return ck^
+    var n = len(slot[].desc.layers)
+    var modules = List[Int](capacity=n)
+    var tracked = List[Int](capacity=n)
+    for k in range(n):  # driver-loop: over the records (model structure, once per save)
+        modules.append(slot[].desc.layers[k].module)
+        tracked.append(_tracked(slot, k))
+    model_checkpoint_modules_append(ck, modules, tracked)
     return ck^
 
 
@@ -3826,7 +3852,8 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
             args[j] = info.layer_args[n_args * k + j]
         _ = seq_append(desc, info.layer_ints[3 * k], info.layer_ints[3 * k + 1], info.layer_ints[3 * k + 2],
                        info.layer_floats[k], args)
-    _restore_names(desc, ck.names)  # lane w677: the modules' state_dict names, from the file's tensor names
+    # lane w677: the modules' state_dict names (w677a: the module indices stored in the file's modules record)
+    _restore_names(desc, ck.names, info.modules)
     var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
     c[SEQ_C_LOSS] = Float64(ip[0] % 256)
     c[SEQ_C_REDUCTION] = Float64(ip[0] // 256)
@@ -3900,7 +3927,8 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     _ = params.unsafe_ptr()
     _ = classes.unsafe_ptr()
     slot[].desc = desc^
-    slot[].bn_base = List[Int]()  # lane w677: num_batches_tracked is the file's training batches (FS_STEP)
+    slot[].bn_base = List[Int]()  # (set from the file's counts below, once the training state is read)
+    slot[].bn_shift = 0
     slot[].compiled = c^
     slot[].groups = groups^
     slot[].pg_words = List[Float64]()  # a loaded checkpoint carries its groups resolved (`groups`)
@@ -3909,6 +3937,14 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     var ranked = len(sample) > 0
     _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, 0 if export else ip[12], ip[9], ip[10],
             sample^, ranked, ip[0] % 256, ip[1], ip[7], ip[8] != 0, ip[11] != 0)
+    # lane w677a: num_batches_tracked as saved (the modules record): the part the file's training state does not count
+    # (`_tracked` adds that state's batches back); a file without the record counts its training state's batches only
+    if len(info.tracked) == len(slot[].desc.layers):
+        var trained = _trained_batches(slot)
+        var base = List[Int](length=len(info.tracked), fill=0)
+        for k in range(len(info.tracked)):  # driver-loop: over the records (model structure, once per load)
+            base[k] = info.tracked[k] - trained
+        slot[].bn_base = base^
     slot[].classes = classes^
     slot[].class_count = class_count
     slot[].class_dtype = class_dtype
@@ -5390,6 +5426,11 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].y_1d = False
         slot[].scalars = [Float64(slot[].n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
                           Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+    # lane w677a: num_batches_tracked's forwards the batch counter does not count, as `_step` (one Int write a call)
+    if part == STEP_PART_GRADS:
+        slot[].bn_shift += 1
+    elif apply:
+        slot[].bn_shift -= 1
     if apply:
         return
     if stacked:
