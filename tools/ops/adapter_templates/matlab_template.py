@@ -1546,7 +1546,7 @@ def cross_language_m(plans, estimators, functions):
 
     for c in cases:
         out.append("    %% %s" % c["case"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["estimator"]))
                 continue
@@ -1570,6 +1570,15 @@ def cross_language_m(plans, estimators, functions):
             if c["method"]:
                 body.append("        part = %s;" % m_str(c["method"]))
                 body += digest_line(c["case"], "m.%s(X)" % c["method"])
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): the attribute read by name (the class's accessor, the core's one
+                # attribute answer), a composed one's fields by their Python names, each digested
+                attr = c["attribute"]
+                body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, c["attribute_fields"][0])))
+                body.append("        V = m.%s;" % attr)
+                for f in c["attribute_fields"]:
+                    body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, f)))
+                    body += digest_line(c["case"], "V" if f == attr else "V.%s" % f)
         else:
             f = by_path.get(c["path"])
             if f is None:

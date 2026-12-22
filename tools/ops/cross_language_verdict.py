@@ -76,13 +76,17 @@ PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
 
 
 def case_names(path=CASES):
-    """The cases of the list in its order (estimator and function lines; family lines name no case)."""
+    """The cases of the list in its order (estimator, function, attribute and state lines; family lines name no
+    case)."""
     names = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split("\t")
-        if len(parts) == 5 and parts[1] in ("estimator", "function"):
+        # (lane w646b: the attribute kind, a fitted attribute read by name, cross_language.py `_attribute_case`)
+        # (lane w651: the state kind, cross_language.py `state_cases`: every runner prints them, the C runner's lines
+        # were "not in the case list" and its XLANG_END count one the list did not hold)
+        if len(parts) == 5 and parts[1] in ("estimator", "function", "attribute", "state"):
             names.append(parts[0])
     return names
 

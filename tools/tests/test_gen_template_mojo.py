@@ -287,6 +287,58 @@ def test_held_by_owner_is_a_member_sent_as_its_estimator_value():
     assert "params: List[MemberMatrix]" not in text
 
 
+def test_result_attribute_is_one_attribute_answer_read():
+    # lane w646 (method parity): a RESULT attribute (cv_results_, a meta-estimator's estimator_) is ONE
+    # Member.attribute_answer read (AttributeAnswer: its fields by name and the fitted states it holds); was LEFT ("no
+    # Member reader of its fields here yet")
+    # (lane w646b audit: an existing state attribute beside it keeps its Member form: the new branch is reached only by
+    # what mojo_offered LEFT before)
+    attrs = [{"name": "estimator_", "result": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "The fit."},
+             {"name": "best_estimator_", "state": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "B."}]
+    text = render(manifest([estimator(methods=[method()], attributes=attrs)]))[OUT]
+    assert '        return self.member.attribute_state(String("best_estimator_"), item)' in text
+    assert "    def estimator_(self) raises -> AttributeAnswer:\n" in text
+    assert '        return self.member.attribute_answer(String("estimator_"))' in text
+    assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
+
+
+def test_query_method_with_y_sends_y_and_weights_and_int64_rows_are_sized():
+    # lane w646 (the orchestrator's generator run): AdaBoost's staged_score (op PREDICT, a query word, X, y,
+    # sample_weight?) sends y and the weights (Member.call_sized), one overload per y x weights form, none identical;
+    # an int64 rows output (a forest's apply) is the same sized call with no y (was LEFT)
+    y = x_input(name="y", shape="[n]", class_codes=True, labels=True)
+    w = x_input(name="sample_weight", shape="[n]", optional=True)
+    staged = method("staged_score", "PREDICT", "rows", inputs=[x_input(), y, w], query=46)
+    staged["output"]["dtype"] = "F64"
+    apply_ = method("apply", "PREDICT", "rows")
+    apply_["output"]["dtype"] = "I64"
+    # (lane w646b audit: an X-only float32 rows method beside them keeps its apply form, byte for byte)
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), staged, apply_, plain])]))[OUT]
+    assert "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)" in text
+    assert "self.member.call_sized[DType.float64](MEMBER_OP_PREDICT, 46, " in text
+    assert 'weights_matrix(sample_weight, rows)' in text and 'i32_matrix(y, rows, "y")' in text
+    assert "query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)" not in text
+    assert ('self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), '
+            'MemberMatrix(), MemberMatrix(), MEMBER_I64)') in text
+    defs = [line for line in text.splitlines() if line.startswith("    def staged_score(")]
+    assert len(defs) == len(set(defs)) == 4
+
+
+def test_named_method_takes_y_and_optional_weights():
+    # lane w646 (method parity): a named (RESULT) method with y and sample_weight sends both (was LEFT "the Mojo
+    # call_named wrapper passes X only")
+    y = x_input(name="y", shape="[n]")
+    w = x_input(name="sample_weight", shape="[n]", optional=True)
+    m = method("split", "PREDICT", "result", inputs=[x_input(), y, w], call_form="result")
+    reason = mojo_template.named_reason(dict(m, output_form="result", call_form="result", c_pending=None))
+    assert reason is None
+    pos, kw, body, y_view, w_view = mojo_template.named_y_weights(m)
+    assert pos == ["y: List[Float32]"] and kw == ["sample_weight: Optional[List[Float32]] = None"]
+    assert (y_view, w_view) == ("y_view", "w_view")
+    assert '        var y_view = f32_matrix(y, len(y) // 1, 1, "y")' in body
+
+
 def test_none_attribute_and_protocol_call():
     attrs = [{"name": "gone_", "none": True, "dtype": "F64", "rank": 0, "shape": "[]", "doc": "Always None."}]
     call = method("__call__", "PREDICT", "rows", protocol="call")
@@ -1005,3 +1057,24 @@ def test_two_forms_of_one_signature_fail_generation():
         assert "two forms of fit" in str(why)
     else:
         raise AssertionError("two forms of one signature were written")
+
+
+def test_widened_named_forms_take_only_what_was_left():
+    # lane w646b (method parity): an X-less rows method and a method answering the model (call_named n_dst 0:
+    # Member.call_result), a non-SCORE scalar query, and X of the caller's dtype (a MemberMatrix view) are named forms;
+    # each was LEFT. An X-only rows method beside them keeps its apply form, byte for byte.
+    sample = method("sample", "PREDICT", "rows", inputs=[])
+    reset = method("reset", "TRANSFORM", "self", inputs=[])
+    depth = method("depth_at", "PREDICT", "scalar", query=12)
+    dated = method("project", "TRANSFORM", "rows", inputs=[x_input(dtype="given")])
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), sample, reset, depth, dated, plain])]))[OUT]
+    assert "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)" in text
+    assert "    def sample(mut self) raises -> NamedOutputs:\n" in text
+    assert "    def reset(mut self) raises:\n" in text
+    assert "        _ = self.member.call_result(MEMBER_OP_TRANSFORM, -1, MemberMatrix(), MemberMatrix(), " in text
+    assert "    def depth_at(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:\n" in text
+    assert "    def project(mut self, x: MemberMatrix) raises -> NamedOutputs:\n" in text
+    assert "self.member.call_result(MEMBER_OP_TRANSFORM, -1, x, MemberMatrix(), MemberMatrix(), keys, values)" in text
+    assert "a method without X" not in text and "a scalar query: no Member call" not in text
+    assert "takes X of dtype given" not in text

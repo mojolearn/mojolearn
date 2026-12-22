@@ -428,3 +428,48 @@ def test_an_x_of_another_rank_or_form_is_a_gap():
     cl = _cl()
     assert "another rank" in cl._estimator_case("s", "S", "transform", _plans("[n,c,t]", "[n,f]"))[1]
     assert "rank-2 or rank-3" in cl._estimator_case("s", "S", "transform", _plans("[n,f]", "[n,f]"))[1]
+
+
+def test_a_rank3_function_array_is_handed_in_its_stated_extents():
+    # lane w646 (the generator printed "CROSS_LANGUAGE GAP spectral_conv1d: array x is of shape (1, 1, 2)"): a rank-3
+    # case array is handed in its stated extents; a rank-4 one, or extents that do not hold its values, stays a gap
+    cl = _cl()
+    plan = {"params": [], "python_required": [], "signature": [{"name": "x", "array": True}],
+            "arrays": [{"name": "x", "list": False, "named": False, "held": False, "part_of": None,
+                        "adapter_filled": False, "optional": False, "none_positional": False}]}
+
+    def case(shape):
+        return {"values": [], "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "shape": shape,
+                                          "data": [1.0, 2.0]}]}
+    values, arrays, why = cl._function_case_inputs("f", plan, case([1, 1, 2]))
+    assert why is None and arrays[0][2] == (1, 1, 2)
+    assert "rank 4" in cl._function_case_inputs("f", plan, case([1, 1, 1, 2]))[2]
+    assert "rank 3" in cl._function_case_inputs("f", plan, case([1, 2, 2]))[2]
+
+
+def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fields():
+    # lane w646b (the attribute kind): the model fitted as an estimator case with no method, then the attribute read by
+    # name; a dense attribute is its own part, a composed one each float field's "<attribute>.<field>" (an integer
+    # field, which R and MATLAB cannot hold as int64, is not read); a state or list attribute stays a gap
+    cl = _cl()
+    plans = _plans("[n,f]", "[n,f]", fit_form="xy")
+    plans["estimators"][0]["attributes"] = [
+        {"name": "coef_", "dtype": "F32", "rank": 1},
+        {"name": "history_", "dtype": "F64", "rank": 1}, {"name": "iter_", "dtype": "F64", "as": "I64", "rank": 0},
+        {"name": "monitor_", "dtype": "F64", "rank": 0, "compose_given": True,
+         "compose": {"fields": [("history", "history_"), ("iter", "iter_")], "params": [], "class": "M"}},
+        {"name": "best_", "state": True, "dtype": "I64", "rank": 0}]
+    case, why = cl._attribute_case("a", "S", "coef_", plans)
+    assert why is None and case["kind"] == "attribute" and case["method"] is None
+    assert case["attribute_fields"] == ["coef_"] and case["parts"] == ["state", "coef_"]
+    assert case["attribute_dtypes"] == ["F32"]
+    case, why = cl._attribute_case("m", "S", "monitor_", plans)
+    assert why is None and case["attribute_fields"] == ["history"] and case["parts"] == ["state", "monitor_.history"]
+    assert cl.attribute_part("monitor_", "history") == "monitor_.history" and cl.attribute_part("coef_", "coef_") == "coef_"
+    assert "not one dense array" in cl._attribute_case("b", "S", "best_", plans)[1]
+    assert "no attribute" in cl._attribute_case("n", "S", "nothing_", plans)[1]
+
+
+def test_the_attribute_cases_are_listed_and_read():
+    names = xv.case_names(CASES)
+    assert {"ridge_coef", "hmm_monitor"} <= set(names)

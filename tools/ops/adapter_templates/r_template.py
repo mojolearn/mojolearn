@@ -662,6 +662,28 @@ def is_rich(m):
     return m["rich"]
 
 
+#: lane w646 (method parity): the Rd note of a generic one of whose methods returns the arrays it writes (returned_inout)
+RETURNED_INOUT_DOC = ("A method that writes the caller's arrays in place in Python (zero_grad's gradients, an "
+                      "optimizer step's parameters) returns the written arrays instead: R values are copy-on-modify, so "
+                      "assign the answer (`grads <- zero_grad(opt, grads)`); several such arrays come back as a named "
+                      "list beside the method's other outputs, each as a float32 value.")
+
+
+def returned_inout(m):
+    """Lane w646 (method parity): the arrays a rich method writes in place that it RETURNS in R (a method whose only
+    effect is on the caller's arrays: zero_grad, an optimizer step over the caller's params; no held array of the
+    model's): R/model.R `.ml_call_rich` sends each as the call's own float32 copy and answers it (rich$returns). Was
+    LEFT "R writes no caller's array in place". A method that updates held arrays keeps its other in-place arrays as
+    before (the copies the core may write, unreturned)."""
+    m = _method_of(m)
+    if not m.get("rich"):
+        return []
+    held = set(m.get("held_names") or ())
+    if any(a["name"] in held for a in m["arrays"]):
+        return []
+    return [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in held]
+
+
 def rich_order(m):
     """The method's Python positions R fills from unnamed arguments, in order: an admit method's (plan "admit_order")
     or any other's (plan "block_positional_order": its positional inputs without the unused names, then its arrays)."""
@@ -702,6 +724,10 @@ def rich_data(m):
     inout = [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in set(held or ())]
     if inout:
         parts.append("inout = c(%s)" % ", ".join(json.dumps(n) for n in inout))
+    returned = returned_inout(m)
+    if returned:
+        # lane w646 (method parity): the arrays the call writes and returns (R/model.R `.ml_call_rich` rich$returns)
+        parts.append("returns = c(%s)" % ", ".join(json.dumps(n) for n in returned))
     if m["held_by"]:
         # adapters4 (genfix4 G4-2, plan "held_by"): array = the param whose model's held arrays it is (R/model.R
         # `.ml_call_rich`), no argument of the caller's
@@ -794,10 +820,10 @@ def r_method_reason(m):
         # the core writes them in place), never the caller's; a method that updates held arrays takes its other in-place
         # arrays (step's grads, clipped in place by max_norm) as R values, copies the core may write (the total norm
         # it answers says the clip). A method whose only effect is on the caller's arrays (zero_grad) stays out
-        held = set(m.get("held_names") or ())
-        inout = [a["name"] for a in m["arrays"] if a["role"] == "inout" and a["name"] not in held]
-        if inout and not any(a["name"] in held for a in m["arrays"]):
-            return "writes %s in place: R writes no caller's array in place" % ", ".join(inout)
+        # lane w646 (method parity): a method whose only effect is on the caller's arrays (zero_grad, an optimizer
+        # step over the caller's params) is offered in R's idiom: the call writes its own float32 copies and RETURNS
+        # them (`returned_inout`, R/model.R `.ml_call_rich` rich$returns); was LEFT "R writes no caller's array in
+        # place" (17 methods)
         return None
     names = [i["name"] for i in m["inputs"]]
     if any(i["scalar"] for i in m["inputs"]):
@@ -2149,6 +2175,8 @@ def man_pages(plans):
     pages = {}
     generics = generic_names(plans)
     forms = fit_forms(estimators)
+    # lane w646 (method parity): the generics one of whose methods returns the arrays it writes (RETURNED_INOUT_DOC)
+    writers = {_method_of(m)["name"] for e in estimators for m in e["offered_methods"] if returned_inout(m)}
     for name, m in extra_methods(estimators).items():
         r = generics[name]
         if r_fit_like(m) and len(forms[name]) == 1:
@@ -2173,7 +2201,7 @@ def man_pages(plans):
                                     "the data X, one row per sample, and the true targets or labels y where the method "
                                     "takes them, then its keywords by name.")],
                            "a vector, a matrix or one number, as the method's output; several outputs as a named "
-                           "list. " + INT_OUTPUT_DOC)
+                           "list. " + INT_OUTPUT_DOC + (" " + RETURNED_INOUT_DOC if name in writers else ""))
     protos = [(g, "mojolearn_" + snake(e["name"]), name, first) for e in estimators
               for g, name, first in protocol_methods(e)]
     if protos:
@@ -2435,6 +2463,20 @@ def cross_language_r(plans):
         "    if (!is.null(method)) {", "      part <- method",
         "      answer_line(name, method, call(m, X), dtype)", "    }",
         "  }, error = function(e) refused(name, part, e))", "}", "",
+        # lane w646b (the attribute kind): fitted, then the attribute read by name (attribute(), the core's one
+        # attribute answer: a dense attribute its value, a composed one a list of its fields by Python name)
+        "attribute_case <- function(name, make, X, y, attr, fields, parts, dtypes) {",
+        "  run <<- run + 1L", "  part <- \"state\"",
+        "  tryCatch({", "    m <- make()",
+        "    m <- if (is.null(y)) fit(m, X) else fit(m, X, y)",
+        "    line(name, \"state\", fitted_digest(m))",
+        "    part <- parts[[1L]]",
+        "    v <- mojolearn:::attribute(m, attr)",
+        "    for (k in seq_along(fields)) {",
+        "      part <- parts[[k]]",
+        "      answer_line(name, part, if (identical(fields[[k]], attr)) v else v[[fields[[k]]]], dtypes[[k]])",
+        "    }",
+        "  }, error = function(e) refused(name, part, e))", "}", "",
         "function_case <- function(name, output, call, dtype) {", "  run <<- run + 1L",
         "  tryCatch(answer_line(name, output, call(), dtype),",
         "           error = function(e) refused(name, output, e))", "}", "",
@@ -2453,7 +2495,7 @@ def cross_language_r(plans):
         "  cat(\"INSTALL_CHECK report \", text, \"\\n\", sep = \"\")"]
     for c in cases:
         out.append("  # %s" % c["case"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the R adapter offers no %s" % c["estimator"]))
                 continue
@@ -2470,6 +2512,15 @@ def cross_language_r(plans):
                 call = "NULL"
             steps = c.get("x_steps", 0)
             xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute_case` above
+                vec = lambda items: "c(%s)" % ", ".join(_r_text(i) for i in items)  # noqa: E731
+                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
+                    _r_text(c["case"]), r_name(c["estimator"]), args, _r_array("F32", xshape, xdata), y,
+                    _r_text(c["attribute"]), vec(c["attribute_fields"]),
+                    vec([cross_language.attribute_part(c["attribute"], f) for f in c["attribute_fields"]]),
+                    vec(c["attribute_dtypes"])))
+                continue
             out.append("  estimator(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
                 _r_text(c["case"]), r_name(c["estimator"]), args, "TRUE" if c["fit"] else "FALSE",
                 _r_array("F32", xshape, xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,

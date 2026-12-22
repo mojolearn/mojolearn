@@ -1925,6 +1925,32 @@ def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit 
     | Option.none => pure ()
   catch e => refusedLine name part (toString e)
 
+/-- lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+(Runtime.attr, the core's one attribute answer: a dense attribute its array, a composed one a `Value.fields` by Python
+name), each listed (field, part) digested -/
+def attributeCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (X : NDArray) (y : Option NDArray)
+    (attr : String) (fields : Array (String × String)) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let m ← Runtime.construct cls values Option.none
+    let _ ← Runtime.call m Runtime.noSlot "fit" (Option.some X) y Option.none #[]
+    line name "state" (← Runtime.digest m 0)
+    let first := (fields[0]?.map (·.2)).getD attr
+    try
+      let v ← Runtime.attr m attr
+      for (field, part) in fields do
+        if field == attr then
+          digestOf name part v
+        else
+          match v with
+          | .fields fs =>
+            match fs.find? (·.1 == field) with
+            | Option.some (_, x) => digestOf name part x
+            | Option.none => refusedLine name part s!"the attribute's answer has no field {field}"
+          | other => refusedLine name part s!"the attribute is {other}, not fields by name"
+    catch e => refusedLine name first (toString e)
+  catch e => refusedLine name "state" (toString e)
+
 def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × Option NDArray))
     (values : Kwargs) : IO Unit := do
   ran.modify (· + 1)
@@ -1985,7 +2011,7 @@ def cross_language_lean(plans):
     for c in cases:
         out.append("  -- %s" % c["case"])
         kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             y = "Option.none"
             if c["y"] is not None:
@@ -1995,6 +2021,14 @@ def cross_language_lean(plans):
             # rank-3 strided descriptor)
             steps = c.get("x_steps", 0)
             xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attributeCase` above, (field, part) per listed field
+                fields = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(f), lean_string(cross_language.attribute_part(
+                    c["attribute"], f))) for f in c["attribute_fields"])
+                out.append("  attributeCase ran %s %s %s %s %s %s %s" % (
+                    lean_string(c["case"]), lean_string(c["estimator"]), kwargs, _lean_bytes("F32", xshape, xdata),
+                    y, lean_string(c["attribute"]), fields))
+                continue
             out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
                 _lean_bytes("F32", xshape, xdata), y,
