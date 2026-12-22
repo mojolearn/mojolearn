@@ -139,6 +139,7 @@ from core.result_store import result_fields_publish  # the one NaN word of the c
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
 # lane w682c (THE WRITE-BACK of an in-place array copied for its layout; the same module, no new edge)
 from core.admission_array import admission_write_back, admission_writable_refusal, admission_byte_span
+from core.admission_array import ADMIT_STRIDED_INT_NA  # audit w682d: the words of an in-place R integer with NA
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
 # admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
@@ -2975,9 +2976,16 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
             # array's own dtype words (as `_admit_view` refuses a dense one). One Bool for every other described array
             if (a.dtype & 255) != Int(words[1]):
                 ref spec_w = plan.layout.arrays[named_at]
-                var text = spec_w.dtype_text.copy() if spec_w.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
-                raise Error(_fill(text, plan.layout.name, spec_w.name).replace("{dtype}", String(Int(words[1])))
-                    .replace("{dtype_name}", _dtype_name(Int(words[1]))))
+                if spec_w.dtype_text.byte_length() == 0:
+                    # audit w682d: the generic _DTYPE_TEXT says "int32 and int64 arrays are" accepted, wrong words for
+                    # an R integer holding NA (converted to float64) given to clip_grad_norm_'s grads: these name the
+                    # conversion that stops the write-back. Refusal path only
+                    raise Error("TypeError: " + plan.layout.name + "(): " + spec_w.name + " is written in place, and "
+                        + "its elements (" + _dtype_name(Int(words[1])) + (String(", holding NA") if (
+                        Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0 else String("")) + ") would be converted to "
+                        + "another type, which cannot be written back: give it as float32 or float64 (R: as.double)")
+                raise Error(_fill(spec_w.dtype_text, plan.layout.name, spec_w.name)
+                    .replace("{dtype}", String(Int(words[1]))).replace("{dtype_name}", _dtype_name(Int(words[1]))))
             back.append(a.address)
             back.append(desc)
         held.append(one^)
