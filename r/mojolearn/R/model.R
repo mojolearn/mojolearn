@@ -775,7 +775,7 @@ print.mojolearn_tensor <- function(x, ...) {
   if (is.null(name) || !nzchar(name)) name <- .ml_state_class(state)
   .Call(C_ml_name_state, state, name)
   # lane w64-r-misc-core (box job cpc1-0006, conv_c.py3_sequential_export_refuses_training_state call 11: the fresh fit
-  # of Sequential.from_checkpoint's model refused "add at least one layer before fit"; call 9's expected ValueError was
+  # of Sequential.load's model (lane w685: was from_checkpoint) refused "add at least one layer before fit"; call 9's expected ValueError was
   # the same refusal): a state the CORE made (a named constructor's: a checkpoint's layers; an output's: a session's
   # program) holds what no named value describes, and the core's clone remakes a state from the named values alone
   # (core/member_host_door.mojo member_host_clone), so `.ml_fit`'s refit-by-clone dropped the layers. Such a model is
