@@ -33,20 +33,25 @@ n_obs values, a var column n_vars; obsm rows n_obs, varm rows n_vars; obsp (n_ob
 raw.X (n_obs, n_raw), raw.var n_raw, raw.varm rows n_raw. A set that breaks it is refused in AnnData's words. One
 compare per element, never per value.
 
-BORROWED AND OWNED BUFFERS (the mojolearn_dlpack_lend rule, capi/mojolearn_core.h "OUT"). A part SET FROM A CALLER'S
-ARRAY IS BORROWED: the container keeps its address and descriptor (dtype, shape), never copies it to wrap it, and
-reads it in place. The caller keeps it alive and unchanged while the container holds it; `release(release_context)`,
-when given (a C function pointer `void (*)(void *)` as an integer, 0 none), is called EXACTLY ONCE when the container
-lets the element go (the element set again, the element taken by get(take=True), the container freed), and never on
-a refused set (the caller still owns its arrays then). `copy=True` makes the container own a copy instead (one copy
-at the set; a release given is called at once). A part MADE BY THE CORE (read_h5ad, a later operation's output) is
-OWNED by the container. THE LIFETIME RULE PER LANGUAGE (the generated classes; core/schema/single_cell_data.json
-`set` says it in each language's docs): C, C++, Rust, Mojo and Lean keep the array alive until the release is called
-or the container is freed (or pass copy=True); Python keeps a reference to every array it lent on the object until
-the element is set again or the object is freed (python_template `keeps_arrays`: nothing for the caller to do);
-Julia keeps the array referenced while the container holds it or passes copy=True; R, MATLAB and Go pass copy=True
-(R's glue and MATLAB's MEX lend their arrays for one call; cgo forbids C keeping Go memory past a call; the R
-packaging r/mojolearn/R/single_cell.R does so).
+OWNED AND BORROWED BUFFERS (capi/mojolearn_core.h OWNERSHIP AND LIFETIME: an input is borrowed for the call only,
+with named exceptions the caller opts into; this is one). By default (`copy` True) a part set from the caller's array
+is COPIED once at the set and OWNED by the container (a release given is called at once). With copy=False it is
+BORROWED (the mojolearn_dlpack_lend rule): the container keeps its address and descriptor (dtype, shape), never copies
+it to wrap it, and reads it in place; the caller keeps it alive and unchanged while the container holds it, and
+`release(release_context)`, when given (a C function pointer `void (*)(void *)` as an integer, 0 none), is called
+EXACTLY ONCE when the container lets the element go (the element set again, the element taken by get(take=True), the
+container freed), never on a refused set (the caller still owns its arrays then). Each set is its own lend: an array
+set under two keys, or into two containers, is let go (and released) once per set; setting a key again lets the
+element it replaces go first. An array the core CONVERTED for the call (another dtype, layout or stride:
+MemberCall.array_copied) is never borrowed: that part is made owned at the set (audit lane w630a: it died with the
+call and was read after it). A part MADE BY THE CORE (read_h5ad, a later operation's output) is OWNED.
+THE LIFETIME RULE PER LANGUAGE (core/schema/single_cell_data.json `set` says it in each language's docs): with the
+default every language is safe (the core's copy). copy=False: Python holds every array it lent on the object until
+the element's key is set again or the object is freed (python_template `keeps_arrays` / `keeps_unless`: nothing for
+the caller to do; a get(take=True) leaves the holding until then); C, C++, Rust, Mojo and Lean keep the array alive
+until the release is called or the container is freed; Julia keeps it referenced as long; R, MATLAB and Go keep the
+default (their glue lends an array for one call only: R's and MATLAB's may convert it, and cgo forbids C keeping an
+unpinned Go pointer past a call; r/mojolearn/R/single_cell.R passes copy = TRUE).
 
 A PART READ OUT (`get`) is a RESULT field of its own (exportable through mojolearn_result_dlpack / _arrow): an owned
 part is copied into it once (memcpy), or with take=True MOVED into it (no copy; the element leaves the container); a
@@ -451,7 +456,20 @@ def _rows_cols(e: ScdElement) -> Tuple[Int, Int]:
 
 
 def _check_shape(mut s: ScdState, e: ScdElement) raises:
-    """THE SHAPE RULE (module note) for element `e`: once per element, no read of a value."""
+    """THE SHAPE RULE (module note) for element `e`: once per element, no read of a value. All or nothing (audit lane
+    w630a): the dimensions are fixed on copies and stored only when every check passed, so a refused element (an obsp
+    entry of two different extents, an X whose rows fit and columns do not) fixes none of them."""
+    var n_obs = s.n_obs
+    var n_vars = s.n_vars
+    var n_raw = s.n_raw
+    _check_dims(n_obs, n_vars, n_raw, e)
+    s.n_obs = n_obs
+    s.n_vars = n_vars
+    s.n_raw = n_raw
+
+
+def _check_dims(mut n_obs: Int, mut n_vars: Int, mut n_raw: Int, e: ScdElement) raises:
+    """`_check_shape`'s body over copies of the container's three dimensions (no element value is read)."""
     if e.slot == SCD_SLOT_UNS:
         return
     var rc = _rows_cols(e)
@@ -462,63 +480,68 @@ def _check_shape(mut s: ScdState, e: ScdElement) raises:
         if not matrix:
             raise Error("ValueError: SingleCellData: " + scd_slot_word(e.slot) + " must be a two-dimensional array "
                 + "or sparse matrix, got " + String(len(e.shape)) + " dimensions")
-        _fix(s.n_obs, rows, e.slot, e.key, "0")
-        _fix(s.n_vars, cols, e.slot, e.key, "1")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+        _fix(n_vars, cols, e.slot, e.key, "1")
     elif e.slot == SCD_SLOT_RAW_X:
         if not matrix:
             raise Error("ValueError: SingleCellData: raw.X must be a two-dimensional array or sparse matrix")
-        _fix(s.n_obs, rows, e.slot, e.key, "0")
-        _fix(s.n_raw, cols, e.slot, e.key, "1")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+        _fix(n_raw, cols, e.slot, e.key, "1")
     elif e.slot == SCD_SLOT_OBS:
         if len(e.shape) != 1:
             raise Error("ValueError: SingleCellData: an obs column or index is one-dimensional, got "
                 + String(len(e.shape)) + " dimensions")
-        _fix(s.n_obs, rows, e.slot, e.key, "0")
+        _fix(n_obs, rows, e.slot, e.key, "0")
     elif e.slot == SCD_SLOT_VAR:
         if len(e.shape) != 1:
             raise Error("ValueError: SingleCellData: a var column or index is one-dimensional, got "
                 + String(len(e.shape)) + " dimensions")
-        _fix(s.n_vars, rows, e.slot, e.key, "0")
+        _fix(n_vars, rows, e.slot, e.key, "0")
     elif e.slot == SCD_SLOT_RAW_VAR:
         if len(e.shape) != 1:
             raise Error("ValueError: SingleCellData: a raw.var column or index is one-dimensional")
-        _fix(s.n_raw, rows, e.slot, e.key, "0")
+        _fix(n_raw, rows, e.slot, e.key, "0")
     elif e.slot == SCD_SLOT_OBSM:
         if len(e.shape) < 1:
             raise Error("ValueError: SingleCellData: an obsm entry has at least one dimension")
-        _fix(s.n_obs, rows, e.slot, e.key, "0")
+        _fix(n_obs, rows, e.slot, e.key, "0")
     elif e.slot == SCD_SLOT_VARM:
         if len(e.shape) < 1:
             raise Error("ValueError: SingleCellData: a varm entry has at least one dimension")
-        _fix(s.n_vars, rows, e.slot, e.key, "0")
+        _fix(n_vars, rows, e.slot, e.key, "0")
     elif e.slot == SCD_SLOT_RAW_VARM:
         if len(e.shape) < 1:
             raise Error("ValueError: SingleCellData: a raw.varm entry has at least one dimension")
-        _fix(s.n_raw, rows, e.slot, e.key, "0")
+        _fix(n_raw, rows, e.slot, e.key, "0")
     elif e.slot == SCD_SLOT_OBSP:
         if not matrix:
             raise Error("ValueError: SingleCellData: an obsp entry is a two-dimensional array or sparse matrix")
-        _fix(s.n_obs, rows, e.slot, e.key, "0")
-        _fix(s.n_obs, cols, e.slot, e.key, "1")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+        _fix(n_obs, cols, e.slot, e.key, "1")
     elif e.slot == SCD_SLOT_VARP:
         if not matrix:
             raise Error("ValueError: SingleCellData: a varp entry is a two-dimensional array or sparse matrix")
-        _fix(s.n_vars, rows, e.slot, e.key, "0")
-        _fix(s.n_vars, cols, e.slot, e.key, "1")
+        _fix(n_vars, rows, e.slot, e.key, "0")
+        _fix(n_vars, cols, e.slot, e.key, "1")
 
 
 # ---------------------------------------------------------------------------------------------------- the call
 
 struct _Arr(Copyable, Movable):
-    """One array of the set's block: the caller's address (0: not given), its dtype code and extents."""
+    """One array of the set's block: its address (0: not given), its dtype code and extents, and `copied`: the address
+    is the core's conversion of the caller's array for this call (another dtype, layout or stride:
+    MemberCall.array_copied, core/member_array_block.mojo THE LIFETIME RULE), which dies with the call, so it is never
+    borrowed (audit lane w630a)."""
     var address: Int
     var dtype: Int
     var shape: List[Int]
+    var copied: Bool
 
     def __init__(out self):
         self.address = 0
         self.dtype = -1
         self.shape = List[Int]()
+        self.copied = False
 
     def given(self) -> Bool:
         return self.address != 0
@@ -555,6 +578,7 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
             a.shape.append(Int(extents[k]))
     a.address = address
     a.dtype = dtype
+    a.copied = call[].array_is_copy(i)  # (one bit test)
     return a^
 
 
@@ -911,6 +935,11 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("ValueError: SingleCellData.set: kind 'string' holds one value, got " + String(e.data.count()))
         if kind != SCD_STRING:
             e.shape.append(e.data.count())
+    elif kind == SCD_DATAFRAME and (offsets.given() or data.dtype == MEMBER_U8):
+        # a data frame in uns: data its index, text here as a frame's index read from a file is (audit lane w630a:
+        # was kept as uint8 numbers, so get answered a set frame's index as bytes and a read one's as text)
+        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        e.shape.append(e.data.count())
     else:
         if offsets.given():
             raise Error("TypeError: SingleCellData.set: offsets are given with a text column only (kind "
@@ -941,10 +970,13 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("ValueError: SingleCellData.set: the mask has " + String(mask.count()) + " values, the array "
                 + String(e.data.count()))
         e.mask = _numbers(mask)
-    _check_shape(s[], e)
+    # (audit lane w630a: every final is read BEFORE the shape rule commits n_obs / n_vars / the raw width, so a set
+    # refused for its release or copy word fixes no dimension; the shape rule is the set's last refusal)
     var release = _word(call, _SET_RELEASE, "release")
     var context = _word(call, _SET_CONTEXT, "release_context")
-    if _flag(call, _SET_COPY, "copy"):
+    var own = _flag(call, _SET_COPY, "copy")
+    _check_shape(s[], e)
+    if own:
         _owned_copy(e.data)
         _owned_copy(e.indices)
         _owned_copy(e.indptr)
@@ -957,6 +989,20 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         done.context = context
         _let_go(done)
         return
+    # copy=False BORROWS, but never the core's own conversion of an array for this call (audit lane w630a: a strided,
+    # column-major or other-dtype array the admission converted lives in the call's block and dies with the call; it
+    # was kept by address, a read of freed storage at the next get): such a part is made the container's own, one copy
+    # of the conversion (the caller's array was not usable in place anyway). Five flag tests, once per set.
+    if data.copied or offsets.copied:
+        _owned_copy(e.data)
+    if indices.copied:
+        _owned_copy(e.indices)
+    if indptr.copied:
+        _owned_copy(e.indptr)
+    if categories.copied or category_offsets.copied:
+        _owned_copy(e.categories)
+    if mask.copied:
+        _owned_copy(e.mask)
     e.release = release
     e.context = context
     _put(s[], e^)

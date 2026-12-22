@@ -1966,7 +1966,13 @@ def block_method_lines(e, m):
         # caller's arrays past the call (SingleCellData.set borrows them), so the runtime holds the arrays it lent
         # (the caller's own, or the one conversion it made) on the object under those params' values until the same
         # key is set again or the object is freed: Python's lifetime rule, nothing for the caller to do
-        kept = (", kept=(%s,)" % ", ".join(m["keeps_arrays"])) if m.get("keeps_arrays") and arrays else ""
+        # (lane w630a: "keeps_unless", the bool param whose True makes the core copy the arrays: then the key's earlier
+        # holding is let go and nothing new is held, so a copied element keeps no caller array alive; `kept` is
+        # (the key, whether to hold))
+        kept = ""
+        if m.get("keeps_arrays") and arrays:
+            hold = ("not %s" % m["keeps_unless"]) if m.get("keeps_unless") else "True"
+            kept = ", kept=((%s,), %s)" % (", ".join(m["keeps_arrays"]), hold)
         call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
                                                                slot, slot, arr if arrays else "()",
                                                                ", into=into" if into else "", kept)

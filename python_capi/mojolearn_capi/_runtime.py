@@ -6823,10 +6823,11 @@ class _Estimator:
         tuple, none the estimator ("self") or None. Lane interchange: its arrays answered in the library of the first
         array of `arrays` when it is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`); every other call
         as before. (Audit interchange: at the return, never in a wrapper frame, which moved `_block_call`'s warnings
-        off the user's line.) Lane w630 (task L7): `kept` (the generated method's "keeps_arrays" values: SingleCellData.
-        set's (slot, key)) names a call whose arrays the core keeps past it; the arrays the call lent (the caller's own,
-        or the one conversion `_block_arrays` made) are held on the object under that key until it is set again or the
-        object is freed (Python's lifetime rule for a borrowed element). None for every other call: nothing held."""
+        off the user's line.) Lane w630 (task L7): `kept` ((the generated method's "keeps_arrays" values, whether to
+        hold): SingleCellData.set's ((slot, key), not copy)) names a call whose arrays the core may keep past it; when
+        held, the arrays the call lent (the caller's own, or the one conversion `_block_arrays` made) are held on the
+        object under that key until it is set again or the object is freed (Python's lifetime rule for a borrowed
+        element); a copied element holds nothing and lets the key's earlier holding go. None for every other call."""
         root = _answer_library(_first_array(arrays))
         _usable(slot)
         d = self.__dict__
@@ -6913,8 +6914,14 @@ class _Estimator:
             if kept is not None and text is None:
                 # lane w630 (task L7): the core keeps these arrays (a borrowed SingleCellData element): held here under
                 # the element's key, the earlier holding of that key let go (the core released it); a refused call
-                # holds nothing. One compare for every other call
-                d.setdefault("_kept_arrays", {})[kept] = akeep
+                # holds nothing. One compare for every other call. (lane w630a: `kept` is (key, hold): a copied
+                # element, hold False, holds nothing and lets the key's earlier holding go)
+                key, hold = kept
+                held = d.setdefault("_kept_arrays", {})
+                if hold:
+                    held[key] = akeep
+                else:
+                    held.pop(key, None)
             notes = ()
             fields = {}
             gone = ()  # the outputs whose condition failed for this call (the core's "@present"), read below
