@@ -742,8 +742,9 @@ checks/native_tests/training_primitives.mojo	training/sabotage/nn2b_accumulate_l
 # C smoke: capi/tests/smoke_p3nn1.h predict_relu and sgd_relu against checks/oracle_fixtures/blocks/Sequential.oracle
 # catch it
 checks/native_tests/session_admit_check.mojo	autograd/sabotage/nn1_linear_relu_code.patch
-# faults-nn2b-kaiming-bound: training/generator_draw_run.mojo:112 generator_kaiming_uniform_bound over 3.5 / fan_in (every
-# column); training.Generator.kaiming_uniform (the C member and the Python door share the RUN)
+# faults-nn2b-kaiming-bound: training/generator_draw_run.mojo generator_kaiming_uniform_bound sqrt(3.5) for sqrt(3) (every
+# column); lane w682: the patch re-cut for the gain-taking body, mojolearn.nn.init.kaiming_uniform_'s bound (the Generator
+# method kaiming_uniform is deleted, W682_GENERATOR_INITIALIZER_METHODS); the driver's kaiming scale cases catch it
 # C smoke: smoke_p3nn2b.h draws uniform only (would not catch); the driver's scale cases do
 checks/native_tests/oracle_generator.mojo	training/sabotage/nn2b_kaiming_bound.patch
 # faults-nn2b-step-exponent: sequence/lr_table.mojo:214 pow_values one decay further (every column); StepLR,
@@ -2250,6 +2251,25 @@ checks/native_tests/sequential_init_torch.mojo	core/sabotage/w640_init_glorot_em
 # the embedding arm
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_linear.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_embedding.patch	# column: cpu
+
+# ---- coverage-c-w682 (lane w682, 2026-12-22; PYTORCH_ALIGNMENT_2026-12-21 task I): mojolearn.nn.init. The scalars the
+# arms change are host binary64 once per call, the same code on every column (training/generator_draw_run.mojo,
+# training/nn_init_run.mojo), so one arm serves both columns (no device twin: no device code computes them)
+# coverage-c-w682-init-fan-out-for-fan-in: generator_draw_run.mojo generator_correct_fan answers fan_out for 'fan_in' and
+# fan_in for 'fan_out'; checks/native_tests/nn_init_check.mojo case 1 FAILS (fan 72 for 144: |w| beyond sqrt(6 / 144))
+# and case 0 (fan 64 for 32: the largest |w| below b (1 - 10 / n))
+checks/native_tests/nn_init_check.mojo	core/sabotage/w682_init_fan_out_for_fan_in.patch	# column: cpu
+# coverage-c-w682-init-kaiming-slope-sqrt5: nn_init_run.mojo nn_init_kaiming reads a = sqrt(5) for torch's default 0
+# (the Generator method's old default, finding 2); case 0 FAILS (the bound 1 / sqrt(32) for sqrt(6 / 32))
+checks/native_tests/nn_init_check.mojo	core/sabotage/w682_init_kaiming_slope_sqrt5.patch	# column: cpu
+# coverage-c-w682-init-gain-dropped: generator_draw_run.mojo generator_kaiming_normal_std leaves the gain out (1 /
+# sqrt(fan)); case 0 FAILS (the bound sqrt(3 / 32)) and case 3 (the variance 1 / 64 for 2 / 64)
+checks/native_tests/nn_init_check.mojo	core/sabotage/w682_init_gain_dropped.patch	# column: cpu
+# the same three arms against the verify tests of core/schema/verify_lanes.d/nn_init.json (the draws' digests move):
+# identity.nn-init.kaiming-uniform DIFFERS under all three, .kaiming-normal.fan-out-relu under the fan and gain arms
+capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_fan_out_for_fan_in.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_kaiming_slope_sqrt5.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_gain_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and
 # train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
 # the training forward zeroes or doubles the hidden values: not 321)

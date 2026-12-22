@@ -306,6 +306,16 @@ def test_sequential_torch_order() raises:
     _matched("identity.sequential-modes.train-false-forward")
 
 
+def test_nn_init_functions() raises:
+    # lane w682 (task I; core/schema/verify_lanes.d/nn_init.json): mojolearn.nn.init's draws from their own Generators;
+    # arms of native_faults.checks block coverage-c-w682 (w682_init_fan_out_for_fan_in: both kaiming lanes move;
+    # w682_init_kaiming_slope_sqrt5 and w682_init_gain_dropped: the kaiming lanes move; the others keep their cells)
+    _matched("identity.nn-init.kaiming-uniform")
+    _matched("identity.nn-init.kaiming-normal.fan-out-relu")
+    _matched("identity.nn-init.xavier-uniform")
+    _matched("identity.nn-init.uniform.unit-stream")
+
+
 def test_signal_integrate_functions() raises:
     # lane w530-t15: signal.detrend / convolve / correlate / zpk2tf / zpk2sos / sos2tf and integrate.trapezoid /
     # cumulative_trapezoid / simpson on their one bodies (their arms: signal/sabotage/c_detrend_*.patch,
