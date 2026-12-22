@@ -427,37 +427,54 @@ def nn_cyclic_value(base: Float64, args: List[Float64], it_in: Int) -> Float64:
     return base + height
 
 
+@always_inline
+def nn_step_spec(sched: Int, lr: Float32, args: List[Float64]) -> LrSpec:
+    """THE TABLE SPEC OF A PER-STEP SCHEDULE (lane w662, task O: one body for the fit's rates, `nn_step_lrs`, and a
+    standalone schedule object's step, training/schedule_member.mojo `_rate`): linear_warmup LR_LINEAR [warmup_steps,
+    total_steps, min_lr (the fit's args[2] is 0: compile never sets it)], warmup_cosine LR_COSINE [warmup_steps,
+    total_steps, eta_min], one_cycle LR_ONECYCLE [total_steps, pct_start, div_factor, final_div_factor, linear,
+    three_phase]; the rate `lr` is the base (one_cycle's max_lr). The same words nn_step_lrs built in place before."""
+    if sched == NN_SCHED_LINEAR_WARMUP:
+        return LrSpec(LR_LINEAR, Int(args[0]), Int(args[1]), 0, Float64(lr), args[2], 0.0, 0.0)
+    if sched == NN_SCHED_ONE_CYCLE:
+        return LrSpec(LR_ONECYCLE, 1 if args[4] != 0.0 else 0, 1 if args[5] != 0.0 else 0, Int(args[0]),
+                      Float64(lr), args[2], args[3], args[1])
+    return LrSpec(LR_COSINE, Int(args[0]), Int(args[1]), 0, Float64(lr), args[2], 0.0, 0.0)
+
+
+@always_inline
+def nn_cyclic_rate(base: Float64, args: List[Float64], it: Int) raises -> Float32:
+    """CyclicLR's rate at its iteration `it` (nn_cyclic_value) rounded once to float32, refused out of float32 range:
+    the fit's per-step fill (`nn_step_lrs`) and a standalone CyclicLR's step (lane w662: one body)."""
+    var v = nn_cyclic_value(base, args, it)
+    if not _finite(v) or v < 0.0 or v > 3.4028234663852886e38:
+        raise Error("model fit: the cyclic schedule's rate at step " + String(it + 1) + " is out of float32 range")
+    return Float32(v)
+
+
 def nn_step_lrs(sched: Int, lr: Float32, args: List[Float64], first: Int, count: Int) raises -> List[Float32]:
     """The rates of one-based optimizer steps first .. first + count - 1 of a
     per-step schedule, filled ONCE per fit (lr_table's lr_spec_fill)."""
     var rates = List[Float32](length=max(count, 1), fill=lr)
     if count < 1:
         return rates^
-    var spec: LrSpec
-    if sched == NN_SCHED_LINEAR_WARMUP:
-        spec = LrSpec(LR_LINEAR, Int(args[0]), Int(args[1]), 0, Float64(lr), 0.0, 0.0, 0.0)
-    elif sched != NN_SCHED_ONE_CYCLE:
-        # lane p090n-optim: warmup_cosine (the public WarmupCosineLR's table: lr t / w over the warmup, then
-        # eta_min + (lr - eta_min)(1 + cos(pi (t - w) / (total - w))) / 2, eta_min from total_steps on) and cyclic
-        # (nn_cyclic_value, one float64 rate a step rounded to float32), tested after the older two
-        if sched == NN_SCHED_CYCLIC:
-            var base = Float64(lr) if args[0] == -1.0 else args[0]
-            for k in range(count):  # driver-loop: over the fit's optimizer steps (once per fit, host scalars)
-                var v = nn_cyclic_value(base, args, first + k - 1)
-                if not _finite(v) or v < 0.0 or v > 3.4028234663852886e38:
-                    raise Error("model fit: the cyclic schedule's rate at step " + String(first + k)
-                                + " is out of float32 range")
-                rates[k] = Float32(v)
-            return rates^
-        spec = LrSpec(LR_COSINE, Int(args[0]), Int(args[1]), 0, Float64(lr), args[2], 0.0, 0.0)
-    else:
+    if sched == NN_SCHED_CYCLIC:
+        # lane p090n-optim: cyclic (nn_cyclic_value, one float64 rate a step rounded to float32); lane w662: the
+        # rounding and range refusal are nn_cyclic_rate's (one body with a standalone CyclicLR), base hoisted as before
+        var base = Float64(lr) if args[0] == -1.0 else args[0]
+        for k in range(count):  # driver-loop: over the fit's optimizer steps (once per fit, host scalars)
+            rates[k] = nn_cyclic_rate(base, args, first + k - 1)
+        return rates^
+    if sched == NN_SCHED_ONE_CYCLE:
         var total = Int(args[0])
         if first + count - 1 > total:
             raise Error("ValueError: model fit: one_cycle's total_steps is " + String(total)
                         + " and this fit runs optimizer steps " + String(first) + " to "
                         + String(first + count - 1))
-        spec = LrSpec(LR_ONECYCLE, 1 if args[4] != 0.0 else 0, 1 if args[5] != 0.0 else 0, total,
-                      Float64(lr), args[2], args[3], args[1])
+    # lane p090n-optim: warmup_cosine (the public WarmupCosineLR's table: lr t / w over the warmup, then eta_min +
+    # (lr - eta_min)(1 + cos(pi (t - w) / (total - w))) / 2, eta_min from total_steps on); lane w662: the spec of
+    # every table schedule is nn_step_spec's (one body with a standalone schedule's step)
+    var spec = nn_step_spec(sched, lr, args)
     var t0 = first
     comptime if NN_SAB_SCHED:
         t0 += 1
@@ -486,8 +503,12 @@ struct NnPlateau(Copyable, Movable):
     def epoch_end(mut self, metric: Float64, args: List[Float64]):
         """torch's step(metrics): improve test rel(min) a < best (1 - threshold);
         the cooldown zeroes the bad count; past patience the rate becomes
-        max(lr factor, min_lr) when that changes it by more than eps."""
-        if metric < pinned_mul_f64(self.best, 1.0 - args[2]):
+        max(lr factor, min_lr) when that changes it by more than eps. Lane
+        w662: the improve test and the reduction are `nn_plateau_better` /
+        `nn_plateau_lr` (one body with a standalone ReduceLROnPlateau's step,
+        training/schedule_member.mojo); here at mode 'min', threshold_mode
+        'rel', compile-time words, so the fit's epoch end does the same work."""
+        if nn_plateau_better[False, False](metric, self.best, args[2]):
             self.best = metric
             self.bad = 0
         else:
@@ -496,11 +517,35 @@ struct NnPlateau(Copyable, Movable):
             self.cool -= 1
             self.bad = 0
         if self.bad > Int(args[1]):
-            var new_lr = max(pinned_mul_f64(self.lr, args[0]), args[4])
-            if self.lr - new_lr > args[5]:
-                self.lr = new_lr
+            self.lr = nn_plateau_lr(self.lr, args[0], args[4], args[5])
             self.cool = Int(args[3])
             self.bad = 0
+
+
+@always_inline
+def nn_plateau_better[MAX: Bool, ABS: Bool](metric: Float64, best: Float64, threshold: Float64) -> Bool:
+    """torch ReduceLROnPlateau's `_is_better` (torch 2.11 lr_scheduler.py:1757-1768): min rel a < best (1 -
+    threshold), min abs a < best - threshold, max rel a > best (threshold + 1), max abs a > best + threshold. The mode
+    is a compile-time word (the fit's is min / rel; a standalone schedule picks one of four once per step)."""
+    comptime if MAX:
+        comptime if ABS:
+            return metric > best + threshold
+        else:
+            return metric > pinned_mul_f64(best, threshold + 1.0)
+    else:
+        comptime if ABS:
+            return metric < best - threshold
+        else:
+            return metric < pinned_mul_f64(best, 1.0 - threshold)
+
+
+@always_inline
+def nn_plateau_lr(lr: Float64, factor: Float64, min_lr: Float64, eps: Float64) -> Float64:
+    """torch's `_reduce_lr` of one group: max(lr factor, min_lr), taken only when it changes lr by more than eps."""
+    var new_lr = max(pinned_mul_f64(lr, factor), min_lr)
+    if lr - new_lr > eps:
+        return new_lr
+    return lr
 
 
 # ---------------------------------------------------------------- the step

@@ -33,9 +33,12 @@ writes once (one member call, one pass over the groups). The words and the buffe
 
 SECOND BINARY: none of its own; it keeps no state (the words and the buffer are the caller's `OptimRates`).
 """
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call, member_call_of
+from core.member_abi import (
+    MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY, member_call,
+    member_call_of,
+)
 from core.member_state_entry import member_state_find
-from core.member_families import MEMBER_FAMILY_NN_OPTIM
+from core.member_families import MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_NN_SCHEDULE
 
 #: the optimizer member's query (training/optim_member.mojo Q_RATES; clear of its public queries 0 .. 51)
 comptime OPTIM_RATES_QUERY = 60
@@ -142,3 +145,23 @@ def optim_rates_write(mut r: OptimRates, with_momentum: Bool, owner: String) rai
     """Each of the `r.groups` groups' lr (and its momentum word when `with_momentum`) written into the optimizer
     through its one setter. One member call per schedule step."""
     _call(r, OPTIM_RATES_WRITE, r.momentum if with_momentum else RATES_MOMENTUM_NONE, owner)
+
+
+#: a schedule's `base_lrs` export block (training/schedule_member.mojo SCHED_BLOCK_BASE_LRS: each group's initial_lr,
+#: float64), read by a receiver that trains with a schedule's rates on its own loop (the recurrent estimators'
+#: `lr_schedule`, sequence/sequence_schedule_schema.mojo) without importing the schedule member
+comptime SCHEDULE_BLOCK_BASE_LRS = MEMBER_BLOCK_FAMILY + 11
+
+
+def schedule_base_lr(handle: Int, owner: String) raises -> Float64:
+    """The first group's initial_lr (torch's `scheduler.base_lrs[0]`) of the schedule state `handle`: one export call
+    of the schedule's own member. Once per construction of a receiver."""
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
+        raise Error("TypeError: " + owner + ": a learning-rate schedule of mojolearn.optim is required")
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = SCHEDULE_BLOCK_BASE_LRS
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    if call.dst.data == 0 or call.dst.cols < 1:
+        raise Error("RuntimeError: mojolearn core: " + owner + ": the schedule has no base rate")
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0]
