@@ -359,6 +359,20 @@ restore_pick() {  # prints "<what> <path>" for table, release and peaks (each th
         if [ -z "$hist" ]; then p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || hist=$p; fi
         [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || [ -z "$hist" ] || break
     done
+    # ONE BOX PER TARGET (lane w645): a box whose lane has no job yet (cpc2, cpc3 at their first `up`) takes the compile
+    # history of the newest job of ANY CPU box lane: its rows are keyed by target, mode and unit (tools/ops/
+    # compile_sched.py THE HISTORY), so they order and plan this box's builds and decide nothing else. The evidence
+    # table, the release record and the peaks stay the box's own lane's
+    if [ -z "$hist" ]; then
+        for j in $(ls -t "$ph"/nvc-cpuchk*-*/job.txt 2> /dev/null | sed -n "1,${CPC_RESTORE_JOBS:-12}p"); do
+            tag=$(basename "$(dirname "$j")"); d=$NVC_HOME/restore/$tag
+            if [ ! -d "$d" ]; then
+                python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$d" --extract > "$d.log" 2>&1 || { rm -rf "$d"; continue; }
+            fi
+            p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''
+            if [ -s "$p" ]; then hist=$p; break; fi
+        done
+    fi
     echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"; echo "history ${hist:--}"
 }
 restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HOME_BOX; one line of what came back
