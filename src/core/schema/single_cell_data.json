@@ -10,7 +10,7 @@
       "doc": "An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get.",
       "signature": [],
       "words": 1, "fixed": {"0": 0.0},
-      "conformance_verify": {"none": "Its verify tests are core/schema/verify_lanes.d/single_cell_data.json (construction, a borrowed dense X, an owned copy, a CSR layer, a categorical obs column, a text index, uns scalars, keys, describe and the refusals), and its member cases capi/tests/member_cases_w630.json, which every language's forms test replays."},
+      "conformance_verify": {"none": "Its verify tests are core/schema/verify_lanes.d/single_cell_data.json (construction, a borrowed dense X, an owned copy, a CSR layer, a categorical obs column, a text index, uns scalars, keys, describe and the refusals), and its member cases capi/tests/member_cases_w630.json, which every language's forms test replays; a list of str set and got back, and its write_h5ad / read_h5ad round trip, are capi/tests/member_cases_w669_text_list.json and the verify test identity.single-cell-data.text-list."},
       "params": [],
       "methods": [
         {"name": "set", "op": "PREDICT", "admit": "formats/single_cell_data.mojo scd_member_v1", "query": 0,
