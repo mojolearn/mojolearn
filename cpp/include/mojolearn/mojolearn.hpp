@@ -1147,20 +1147,21 @@ struct DLManagedTensorVersioned {
 /// lane w687 (L4): THE OWNER OF ONE DLPACK MANAGED TENSOR, move-only. It is how a tensor crosses this adapter in both
 /// directions:
 ///   - IN: wrap a producer's export (PyTorch C++ `at::toDLPack(t)`, CuPy, CUDA, any DLPack producer) and pass
-///     `Input::dlpack(owner)` where an array goes: the core describes it ONCE per Input (mojolearn_dlpack_describe: a
-///     host tensor by pointer, a CUDA / ROCm tensor as the core's device array, which a Program's run reads device to
-///     device). The owner calls the tensor's deleter EXACTLY ONCE when it is destroyed, on every path, exceptions
-///     included (RAII; the core never calls it). Keep the owner alive until the call returns.
+///     `Input::dlpack(owner)` where an array goes: the tensor itself (MOJOLEARN_LAYOUT_DLPACK), which the core describes
+///     once per call at the call's entry and forgets when the call returns (a host tensor by pointer, a CUDA / ROCm
+///     tensor device to device in a Program's run). The owner calls the tensor's deleter EXACTLY ONCE when it is
+///     destroyed, on every path, exceptions included (RAII; the core never calls it); the same owner may be lent to any
+///     number of calls. Keep the owner alive until the last call that reads it returns.
 ///   - OUT: a device output of a Program's run (`run_torch` on device tensors: the RESULT fields output0, output1, ...
 ///     that live on the device) is exported by the core (mojolearn_result_dlpack, kDLCUDA / kDLROCM, writable, no copy)
 ///     and handed out as an owner: `outputs.take_dlpack("output0")`. Its deleter releases the core's device memory.
 ///   - TO A FRAMEWORK: `release()` gives the raw `DLManagedTensor *` to a consumer (`at::fromDLPack`, CuPy's
 ///     fromDlpack) and disarms this owner: DLPack's consume-once rule, the consumer then calls the deleter. `get()`
 ///     only looks.
-/// SYNCHRONIZATION: the adapter cannot synchronize a foreign framework. The caller synchronizes its framework's stream
-/// (e.g. `torch::cuda::synchronize()` / `cudaStreamSynchronize`) BEFORE a call that reads its device tensors; the core
-/// synchronizes its own queue after its last copy, so an output is complete when the call returns. Nothing here sleeps
-/// or polls.
+/// SYNCHRONIZATION: give the run the producer's stream (its `stream` keyword, a CUstream / hipStream_t as an integer:
+/// the core makes its queue wait on that stream before it reads), or synchronize the producer first and give 0. The
+/// core synchronizes its own queue after its last copy, so an output is complete when the call returns. Nothing here
+/// sleeps or polls.
 class DLPackTensor {
 public:
     DLPackTensor() noexcept = default;
@@ -3063,7 +3064,8 @@ public:
     /// output that is no device field is refused here in words.
     DLPackTensor take_dlpack(std::string_view name) {
         for (Entry &e : entries_) {  // small-loop(the answer's few fields)
-            if (e.name == name && e.dlpack) return std::move(*e.dlpack);
+            // (lane w687a: an export taken once is gone: a second take is refused below, never an empty owner)
+            if (e.name == name && e.dlpack && *e.dlpack) return std::move(*e.dlpack);
         }
         throw Error("KeyError: mojolearn: no device output '" + std::string(name) + "' (a device output is a run's "
                     "output on CUDA / ROCm tensors given no output arrays)");

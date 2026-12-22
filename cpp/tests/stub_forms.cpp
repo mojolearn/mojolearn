@@ -285,6 +285,13 @@ void a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once() {
         const std::string lw = line(last_call(), "array weights");
         CHECK(has(lw, "layout=dlpack") && has(lw, "dtype=F32") && has(lw, "shape=2x2") && has(lw, "sum=10"));
         CHECK(dlpack_deleted == 0);  // borrowed for the call: the core never calls the deleter
+        // lane w687a: the same owner lent to a SECOND call works (the core's description is per call, the tensor the
+        // owner's until it dies)
+        BlockModel m2("StubBlock", mojolearn::Keywords(), {{"weights", mojolearn::Input::dlpack(owner)}},
+                      mojolearn::Input());
+        CHECK(has(line(last_call(), "array weights"), "layout=dlpack") && has(line(last_call(), "array weights"),
+                                                                              "sum=10"));
+        CHECK(dlpack_deleted == 0);
     }
     CHECK(dlpack_deleted == 1);  // the owner, once
     delete managed;
