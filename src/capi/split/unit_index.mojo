@@ -15,6 +15,8 @@ from core.split_unit import SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit
 from core.split_unit_names import SPLIT_UNIT_INDEX
 from core.seam_ids_schema import SEAM_SCHEMA_DIRECTORY
 from core.member_schema_directory import schema_directory_here
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_base import BASE_GUARDS_OK
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -51,6 +53,9 @@ from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
 @export
 def mjunit_index_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    # every library unit refuses an invalid experiment configuration at compile time (tools/experiment_guards.py)
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
     try:
         _answer(operation, aa, na, pp, np, result)

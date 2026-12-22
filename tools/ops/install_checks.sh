@@ -67,7 +67,7 @@
 #           Anywhere else (the Linux release build, where the box runs as root and has no Homebrew) the unit is not
 #           run: its rc word is `elsewhere` and its SUMMARY line says "not on this machine", never green, never red
 #   c       INSTALL_PROGRAM=cross_language only (the one-time cross-language identity test's C row, never a release row):
-#           src/capi/cross_language/cross_language.c compiled by cc against the core archive's include/ and the library
+#           src/capi/tests/cross_language/cross_language.c compiled by cc against the core archive's include/ and the library
 #           its lib/mojolearn_select chooses (rpath), run with no variable set
 #   env INSTALL_PROGRAM  install_check (default) | cross_language: which program every unit builds and runs from
 #                        <its directory>/<program>/ (below, where PROG is set; the install steps are the same)
@@ -827,7 +827,7 @@ unit_mojo() {
 }
 unit_c() {
     # THE C CALLER (INSTALL_PROGRAM=cross_language only: the one-time cross-language identity test's C row; the release's
-    # C row is brew's formula test): src/capi/<program>/<program>.c, generated, calls only, compiled against the core
+    # C row is brew's formula test): src/capi/tests/<program>/<program>.c, generated, calls only, compiled against the core
     # archive's header and the library its lib/mojolearn_select chooses, as a user's C program is (no variable set)
     from "the release's native archive alone: include/mojolearn_core.h and the library lib/mojolearn_select chooses"
     need cc || return 1
@@ -835,7 +835,7 @@ unit_c() {
     local name
     name=$(env -u MOJOLEARN_LIB_NAME "$LIB/mojolearn_select" "$LIB") || return 1
     echo "INSTALL_CHECK c library $name"
-    mkdir -p "$W/c" && cp "$TREE/src/capi/$PROG/$PROG.c" "$W/c/" || return 1
+    mkdir -p "$W/c" && cp "$TREE/src/capi/tests/$PROG/$PROG.c" "$W/c/" || return 1
     local rpath=(-Wl,-rpath,"$LIB"); [ "$(uname -s)" = Linux ] && rpath=(-Wl,--disable-new-dtags -Wl,-rpath,"$LIB")
     ( cd "$W/c" && cc -std=c11 -O1 -Wall -Wextra -I"$INC" -o "$W/c/$PROG" "$W/c/$PROG.c" -L"$LIB" -l"$name" \
         "${rpath[@]}" -lm ) || return 1

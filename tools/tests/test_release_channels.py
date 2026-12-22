@@ -531,7 +531,7 @@ def test_the_install_checks_use_an_archive_that_is_already_here_and_a_cache_the_
     assert "julia_assets_are_local" in checks and "julia_local_urls" in checks
     assert 'select(.name == \\"$name\\") | .digest' in checks       # GitHub's own digest of the published asset
     assert '[ "$u" != julia ] || secs=$(julia_download_seconds)' in checks
-    assert "unit_mojo unit_brew julia_assets_are_local julia_local_urls" in checks
+    assert "unit_mojo unit_c unit_brew julia_assets_are_local julia_local_urls" in checks
     cache = (ROOT / "tools" / "ops" / "adapter_toolchains.sh").read_text()
     assert "$HOME/Library/Caches/mojolearn-toolchains" in cache and '[ "$(id -u)" = 0 ]' in cache
     source = RC.source()
