@@ -2616,7 +2616,7 @@ def layer_norm_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Sequential.from_checkpoint / Sequential.load (lane NN2a2; grammar C56 named constructors of family 63): the path's
+# Sequential.load (lane NN2a2; grammar C56 named constructor of family 63; lane w685: from_checkpoint removed): the path's
 # UTF-8 bytes as the Sequential member's NEW words of the checkpoint form, [0] 3 (fixed), [1] the byte count, [2 ..]
 # the bytes eight a word (core/cluster_member_words.mojo `member_words_append_text`); the member reads the file with
 # the core's one reader (sequence/sequential_member.mojo `_new`).

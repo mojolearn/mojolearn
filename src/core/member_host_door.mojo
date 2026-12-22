@@ -5124,7 +5124,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     # removed with the option: a schedule holds its optimizer and has no device)
     var record: MemberSchemaRecord
     if e.constructs >= 0:
-        # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.from_checkpoint,
+        # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.load,
         # lack-b3 W-NM NonlinearMixedEffects.from_nmtran): its own params were read and packed above (its hook wrote
         # the NEW words the member reads); the state IS the constructed class's (same family and kind, GEN checks):
         # its record is that class's as a construction with no values builds it (`member_host_adopt`'s form), so its

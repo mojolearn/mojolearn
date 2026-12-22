@@ -392,8 +392,8 @@ def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSc
     # model's words, are where the programs were saved, not settings; hashed, they gave the verify lane
     # identity.fn-seqmc-user three digests in three runs (its programs are saved in the scratch directory, named by the
     # process id) and would differ between hosts. Lane w6-core: the same for every hook that packs a file path
-    # (SCVI.load, Sequential.from_checkpoint / .load, ImportedTreeModel's model_file: core/settings_path_words.mojo, one
-    # table for all four): the path's words are not hashed; an imported model's file is hashed by its content instead,
+    # (SCVI.load, Sequential.load, ImportedTreeModel's model_file: core/settings_path_words.mojo, one
+    # table for all three): the path's words are not hashed; an imported model's file is hashed by its content instead,
     # the SHA-256 its member took once at NEW (w7-audit: was the file read again here, once per digest)
     var cut_start = 0
     var cut_end = 0
