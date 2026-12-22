@@ -38,7 +38,7 @@
       {"method": "sum", "values": [{"key": "x", "ref": "$mp"}], "as": "$s1"},
       {"method": "interpolate", "values": [{"key": "x", "ref": "$x"}, {"key": "size", "kind": "integers", "integers": [2, 2]}, {"key": "mode", "kind": "str", "text": "bicubic"}, {"key": "antialias", "kind": "bool", "integer": 1}], "as": "$it"},
       {"method": "sum", "values": [{"key": "x", "ref": "$it"}], "as": "$s2"},
-      {"method": "pad", "values": [{"key": "x", "ref": "$x"}, {"key": "pads", "kind": "integers", "integers": [0, 0, 0, 1, 0, 0, 0, 1]}, {"key": "mode", "kind": "str", "text": "circular"}], "as": "$pd"},
+      {"method": "pad", "values": [{"key": "input", "ref": "$x"}, {"key": "pad", "kind": "integers", "integers": [1, 1]}, {"key": "mode", "kind": "str", "text": "circular"}], "as": "$pd"},
       {"method": "sum", "values": [{"key": "x", "ref": "$pd"}], "as": "$s3"},
       {"method": "reshape", "values": [{"key": "x", "ref": "$x"}, {"key": "shape", "kind": "integers", "integers": [1, 16]}], "as": "$row"},
       {"method": "ids", "arrays": [{"key": "x", "dtype": "I64", "shape": [1, 3], "data": [1, 1, 5]}], "as": "$idx"},
