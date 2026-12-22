@@ -32,7 +32,7 @@
              {"on": 0, "method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 2]}], "as": "$x3"},
              {"on": 0, "method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.25, -0.5, 0.125, 0.375, -0.25, 0.5]}], "as": "$t3"},
              {"on": 0, "method": "linear", "values": [{"key": "x", "ref": "$x3"}, {"key": "weight", "ref": "$a2"}, {"key": "activation", "kind": "str", "text": "tanh"}], "as": "$h3"},
-             {"on": 0, "method": "mse", "values": [{"key": "prediction", "ref": "$h3"}, {"key": "target", "ref": "$t3"}], "as": "$l3"},
+             {"on": 0, "method": "mse_loss", "values": [{"key": "input", "ref": "$h3"}, {"key": "target", "ref": "$t3"}], "as": "$l3"},
              {"on": 0, "method": "backward", "values": [{"key": "loss", "ref": "$l3"}]},
              {"on": 0, "method": "step", "values": [{"key": "optimizer", "ref": "$opt2"}, {"key": "params", "ref": "$a2"}]},
              {"on": 0, "method": "numpy", "values": [{"key": "h", "ref": "$a2"}], "digest": true}]},
