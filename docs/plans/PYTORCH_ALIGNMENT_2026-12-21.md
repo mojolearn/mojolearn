@@ -279,6 +279,13 @@ change on every column together where stated; every changed default and name goe
     `export`, `from_checkpoint`, `upsample3d`, `global_max_pool`). Verify: one test per loss with reduction none / sum /
     mean; state_dict key list of a model with linear, batch_norm, lstm, attention; fault arms: one loss's reduction, one
     renamed key. Fixtures: torch loss values and gradients on a 6 x 4 batch; torch's `state_dict().keys()` and shapes.
+    - 2026-12-23, lane w677 (model state, code only, nothing run): state_dict in PyTorch's keys, order and shapes
+      (module index per added layer, `weight_ih_l<k>[_reverse]`, `num_batches_tracked`, MultiheadAttention's
+      in_proj / in_proj_bias / out_proj order and q/k/v_proj_weight with kdim, transformer layers' submodule names),
+      state_dict before a fit (input size known), load_state_dict(state_dict, strict=True, assign=False) answering
+      (missing_keys, unexpected_keys) in PyTorch's words; train() / eval() were lane w640's. STILL OPEN in S6: the
+      one save / load pair (save_checkpoint + export into one save, from_checkpoint into load) and upsample3d into
+      upsample (`global_max_pool` is graph pooling over nodes, another answer than adaptive_max_pool: no duplicate).
   - S7 (the table's "T5 Tensor wrapper" of the Session rows) the Python adapter's Tensor-like object over session handles
     (`tools/ops/adapter_templates/python_template.py`): methods and operators (`+`, `@`, `__getitem__`, `.shape`,
     `.numpy()`, `.item()`, `.grad`, `.backward()`) each one call of the same C functions, no second implementation.
