@@ -1,0 +1,9 @@
+--- a/xtrees/catboost_hash.mojo
++++ b/xtrees/catboost_hash.mojo
+@@ -55,5 +55,5 @@ def cb_hash_key(key: UInt64) -> UInt64:
+     var length = 20 - end
+     var text = Span(unsafe_ptr=(digits + end).as_imm(), length=length)
+     if length <= 16:
+-        return UInt64(UInt32(_hash_len_0_to_16(text, length)))
++        return UInt64(UInt32(_hash_len_0_to_16(text, length)) ^ UInt32(1))  # SABOTAGE coverage-xtrees-catboost-hash-int (lane w621): every short integer category's hash one bit off
+     return UInt64(UInt32(_hash_len_17_to_32(text, length)))

@@ -1,0 +1,11 @@
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -1533,6 +1533,6 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
+     bindings/causal_lm_construct_door.mojo:1296-1297, lane deleted-doors-audit): the stream would decode the new
+     weights over a state the old ones built."""
+-    if slot[].heap != 0 and _generating(_ModelPtr(unsafe_from_address=slot[].heap)[].model_id):
+-        raise Error("RuntimeError: CausalLM.load_state_dict: the model is generating; load after the generation ends")
++    if False and slot[].heap != 0 and _generating(_ModelPtr(unsafe_from_address=slot[].heap)[].model_id):  # SABOTAGE coverage-transformer-causal-load-while-generating (lane w621): the refusal of a load during a generation is gone
++        raise Error("RuntimeError: CausalLM.load_state_dict: the model is generating; load after the generation ends")
+     var p = causal_plan_view(slot[].config_text)
+     var names = causal_plan_checkpoint_names(p)
