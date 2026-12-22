@@ -10,15 +10,3 @@ diff --git a/x_prep/select_blocked.mojo b/x_prep/select_blocked.mojo
      var score = canonical_nan()
      var pv = canonical_nan()
      if K < 2:
-diff --git a/x_prep/stats.mojo b/x_prep/stats.mojo
---- a/x_prep/stats.mojo
-+++ b/x_prep/stats.mojo
-@@ -86,7 +86,7 @@ def anova_f(ssb: Float32, ssw: Float32, K: Int, n: Int) -> Float32:
-     if K < 2:
-         return canonical_nan()
-     if ssw > Float32(0):
--        return div(div(ssb, Float32(K - 1)), div(ssw, Float32(n - K)))
-+        return div(div(ssb, Float32(K - 1)), div(ssw, Float32(n)))  # SABOTAGE w681-f-classif-dfw-n (lane w681): the within-class degrees of freedom n instead of n - K
-     if ssb > Float32(0):
-         return pos_inf()
-     return canonical_nan()
