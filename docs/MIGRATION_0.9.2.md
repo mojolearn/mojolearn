@@ -6,6 +6,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 |---|---|---|
+| `ccp_alpha` other than 0.0 raised `NotImplementedError` (`DecisionTree*`, `RandomForest*`, `ExtraTrees*`) | each tree is pruned by minimal cost-complexity pruning, scikit-learn's rule; one output, `criterion='squared_error'` for a regressor; `RandomForest*` refuses `oob_score=True` with it. The pruning's sums run in this library's node order, so the words are ours on every device, not scikit-learn's bit for bit | nothing |
+| parsnip `decision_tree(cost_complexity)` other than 0 was refused | it is `ccp_alpha` (on the scale of the weighted impurity, not rpart's `cp`) | rescale a `cost_complexity` tuned for rpart |
 | `Lasso(positive=True)`, `ElasticNet(positive=True)` raised `NotImplementedError` | the coefficients are forced positive, by scikit-learn's rule | nothing |
 | `verbose` other than its default raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, gradient and histogram boosting, `SVC`, `SVR`, the MLPs, voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`, `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings) | accepted; nothing is printed and the result is the same | nothing |
 | `n_jobs` other than None raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`) | accepted; the result does not depend on it | nothing |

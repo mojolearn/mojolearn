@@ -6,6 +6,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Parameters scikit-learn code passes
 
+- **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
+  `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
+  cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
+  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. It is served for a fit
+  on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
+  `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  runs as before.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves

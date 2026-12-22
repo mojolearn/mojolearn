@@ -73,12 +73,12 @@ forecast_x.json	170	VAR	ic	lag order by criterion	B	implement later (aic/bic/hqi
 forecast_x.json	342	AutoARIMA	level	prediction interval levels	B	implement later (AutoARIMA intervals)
 forecast_x.json	346	AutoARIMA	level	prediction interval levels	B	as the row above
 forest.json	243	RandomForestClassifier	warm_start	add trees to fitted forest	A	implement (E1: keep the fitted trees, grow n_estimators - len(estimators_) more on the continued stream)
-forest.json	260	RandomForestClassifier	ccp_alpha	cost-complexity pruning strength	A	implement (E1: weakest-link pruning of each grown tree, the tree family's one pruning body)
+forest.json	260	RandomForestClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b: fit option word 0, ensemble/forest_member_run.mojo `_ccp_prune` (one task a tree) after the export; verify identity.ccp-alpha.*; one output; oob_score=True with it refused
 forest.json	300	RandomForestClassifier	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst
 forest.json	317	RandomForestClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 forest.json	334	RandomForestClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
 forest.json	980	RandomForestRegressor	warm_start	add trees to fitted forest	A	implement with RandomForestClassifier.warm_start
-forest.json	997	RandomForestRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body
+forest.json	997	RandomForestRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b, with RandomForestClassifier.ccp_alpha (squared_error only: the fit keeps no sums of log y for the other criteria' impurity)
 forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst
 forest.json	1031	RandomForestRegressor	n_jobs	parallel tree jobs	C	accept: as RandomForestClassifier.n_jobs
 forest.json	1048	RandomForestRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
@@ -281,9 +281,9 @@ survx.json	521	LogNormalAFTFitter	ancillary	ancillary regression design	B	as Wei
 survx.json	607	LogLogisticAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
 survx.json	610	LogLogisticAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
 survx.json	626	LogLogisticAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
-tree.json	238	DecisionTreeClassifier	ccp_alpha	cost-complexity pruning strength	A	implement (E1: minimal cost-complexity pruning after growth, scikit-learn's _prune_tree)
+tree.json	238	DecisionTreeClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b (the one pruning body; cost_complexity_pruning_path not yet exposed: a method row is owed)
 tree.json	278	DecisionTreeClassifier	monotonic_cst	per-feature monotonic constraints	A	implement (E1: split filter and child value bounds during growth)
-tree.json	774	DecisionTreeRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with DecisionTreeClassifier.ccp_alpha (one body)
+tree.json	774	DecisionTreeRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b, with DecisionTreeClassifier.ccp_alpha
 tree.json	791	DecisionTreeRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with DecisionTreeClassifier.monotonic_cst
 trees_extra.json	99	RandomTreesEmbedding	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 trees_extra.json	110	RandomTreesEmbedding	verbose	print tree progress	C	accept: prints nothing, does not change the result
