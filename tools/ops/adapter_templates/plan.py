@@ -1803,8 +1803,8 @@ def buffer_method_reason(mp, rules):
     reads every output of a RESULT, and passes the inputs of `rules["inputs"]`; the Julia runtime): why it has no form
     for the method plan, or None. `rules["language"]` names the language in the words. A rich method passes writable arrays by pointer. A method of
     several outputs not read from a RESULT, a scalar input, an input no argument carries, a positional order the head
-    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, one number from a
-    non-SCORE, a rows output of more than two axes or another dtype, another output form: not offered."""
+    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, a rows output of
+    more than two axes or another dtype, another output form: not offered."""
     language = rules["language"]
     if mp["c_pending"]:
         return "C path: %s" % mp["c_pending"]
@@ -1833,8 +1833,10 @@ def buffer_method_reason(mp, rules):
     # core reads it where the method does, capi `_y_unread`)
     if form == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
-    if form == "scalar" and mp["op"] != "SCORE" and mp["route"] == "core":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (Deleted, lane w660: "one number from an operation that is not SCORE: mojolearn_member_call answers a value for
+    # SCORE only". The runtime's call is mojolearn_member_call_named, and such a method is the runtime's scalar call
+    # (julia_template.py `scalar_call`, src/runtime.jl `_one_number`): the RESULT's one field, else the value word, as
+    # Go's `scalarAs` reads it.)
     if form == "rows" and mp["route"] == "core":
         if mp["output_columns"] is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % mp["output_shape"]

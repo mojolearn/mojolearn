@@ -2811,6 +2811,14 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
         r = _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
         names = r isa NamedTuple ? r.names : r
         return names === nothing ? String[] : Vector{String}(names)
+    elseif s.call === :scalar
+        # lane w660 (julia_template.py `scalar_call`): ONE NUMBER from an operation that is not SCORE (a tree's
+        # get_depth / get_n_leaves, Cholesky's profile_jitter). The core keeps it in the RESULT's one field (a count as
+        # one rank-0 Int64, else one Float64: core/member_host_door.mojo), read by `_result_value`; the value word when
+        # it kept none, as Go's runtime_params.go `scalarAs` reads it. Once per call; SCORE keeps the branch below
+        # (no RESULT asked), so no existing method pays for this one.
+        value = Ref{Float64}(NaN)
+        return _one_number(_call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, true), value[])
     elseif s.output == _OUTPUT.scalar && s.call !== :result
         value = Ref{Float64}(0.0)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, false)
@@ -2826,6 +2834,17 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
     # the column cut; lane behind-c-b: the X-less rows rule, the `xform` choice of the ask and the keywords rule.)
     # (audit of lane behind-c-b, the collapse: THE FORMED CALL, `_formed_call`, the one copy `_fit!` shares)
     return _serially(() -> _formed_call(m, h, s.op, flags, xa, ya, wa, kw), m)
+end
+
+# lane w660: the one number of a `:scalar` call (`_apply`): the RESULT's one field as `_result_value` read it (a rank-0
+# field is its element; a one-field NamedTuple its value; a one-element array its element), else `value` (the call's
+# value word: the core kept no RESULT). Anything else is no single number, refused as Go's `scalarAs` refuses it.
+function _one_number(got, value::Float64)
+    got === nothing && return value
+    got = _list_or_value(got)
+    got isa Number && return got
+    got isa AbstractArray && length(got) == 1 && return first(got)
+    throw(MojolearnError(:TypeError, "TypeError: mojolearn: the core answered no single number for this call"))
 end
 
 # Python's positional keywords given positionally (the generated method's optional arguments after its inputs, the

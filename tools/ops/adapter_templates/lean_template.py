@@ -456,15 +456,17 @@ def lean_method_reason(m, rules=LEAN_RULES):
     y = next((i for i in m["inputs"] if i["name"] == "y"), None)
     if y is not None and y["class_codes"] and not y["labels"]:
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    op = m["op"]
     form = m["output_form"]
     # (lane w620c, a parity defect: "returns the model from an operation that is not a fit: the runtime has no such
     # call" left 129 methods out of Lean, TfidfTransformer / FeatureHasher / DictVectorizer whole (their fit is such an
     # operation): the C shim answers such a call through the RESULT call, lean/c/mojolearn_lean.c `to_result0`, and the
     # wrapper returns nothing, as a fit's does (method_text))
-    cf = m["call_form"] if m["call_form_known"] else form
-    if form == "scalar" and op != "SCORE" and cf != "result":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (Deleted, lane w660: "one number from an operation that is not SCORE: mojolearn_member_call answers a value for
+    # SCORE only", which left Cholesky.profile_jitter and the trees' get_depth / get_n_leaves out of Lean. Every Lean
+    # call is mojolearn_member_call_named, and lean/c/mojolearn_lean.c `ml_lean_call` already asks a scalar output's
+    # call for its value AND a RESULT (`scalar ? &value : NULL, (scalar || to_result) ? &result : NULL`), answering the
+    # RESULT's one field (`ml_result_value`: a count one rank-0 Int64, else one Float64, core/member_host_door.mojo) and
+    # the value word when the core kept none: Go's `scalarAs` read. No C change; a SCORE's call is unchanged.)
     if form not in rules["forms"]:
         return "an output of form %s has no Lean form" % form
     return None

@@ -241,9 +241,12 @@ def method_name(m):
 
 def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
-    :core), or :self for the model from an operation that is not a fit (`self_call`)."""
+    :core), :self for the model from an operation that is not a fit (`self_call`), or :scalar for one number from an
+    operation that is not SCORE (`scalar_call`, lane w660)."""
     mp = _plan_of(m)
-    return ":self" if self_call(mp) else ":" + mp["route"]
+    if self_call(mp):
+        return ":self"
+    return ":scalar" if scalar_call(mp) else ":" + mp["route"]
 
 
 def keyword(name):
@@ -409,6 +412,8 @@ def julia_method_reason(m):
         # thin6-g2b: the model from an operation that is not a fit (Sequential.add and its layer verbs, a module's
         # load_state_dict) is `_apply`'s :self call: the call, then the model (src/runtime.jl `_apply`)
         return None
+    # (lane w660: one number from an operation that is not SCORE, which the buffer rule no longer leaves out, is
+    # `_apply`'s :scalar call, `scalar_call`)
     return reason
 
 
@@ -417,6 +422,14 @@ def self_call(mp):
     output form "self", its op neither FIT nor PARTIAL_FIT, not rich, the core route."""
     return (mp["output_form"] == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT") and not mp["rich"]
             and mp["route"] == "core")
+
+
+def scalar_call(mp):
+    """True for a method the runtime answers as one number from an operation that is not SCORE (call form :scalar, lane
+    w660): its output form "scalar", its op not SCORE, not rich, the core route: exactly the methods
+    plan.buffer_method_reason left out before lane w660 as "one number from an operation that is not SCORE", so no
+    method offered before changes form. A SCORE keeps :core (its value word, no RESULT asked)."""
+    return (mp["output_form"] == "scalar" and mp["op"] != "SCORE" and not mp["rich"] and mp["route"] == "core")
 
 
 def rows_of_three(mp):

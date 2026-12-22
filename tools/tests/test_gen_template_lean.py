@@ -105,6 +105,18 @@ def test_result_object_fit_answers_it():
     assert line.endswith(": IO Unit := do"), line
 
 
+def test_one_number_from_a_non_score_is_offered():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 37; was LEFT "one number from an operation
+    that is not SCORE"): a tree's get_depth (no X, one number, op PREDICT) is the plain call, which lean/c/
+    mojolearn_lean.c `ml_lean_call` answers from the RESULT's one field (else the value word), as a SCORE's: the score
+    form below is unchanged (test_estimator_forms_and_slots pins it)."""
+    depth = method("get_depth", form="scalar", inputs=[])
+    text, left = offered_text(estimator([fit(), method("predict"), depth]))
+    assert not left
+    assert ('def getDepth (m : Toy) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "get_depth" Option.none Option.none Option.none kwargs') in text
+
+
 def test_estimator_forms_and_slots():
     params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
               {"name": "from", "value": "str", "default": "a", "choices": ["a", "b"], "doc": "Where -/ from."}]
