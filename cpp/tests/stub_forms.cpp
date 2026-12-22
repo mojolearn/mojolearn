@@ -260,6 +260,38 @@ void a_construction_with_an_array_block_and_x_is_one_call() {
     CHECK(stub_live_states() == before);  // a refused construction made no state
 }
 
+// lane w687 (L4; ABI 17, the direct DLPack form): a CPU DLPack tensor (kDLCPU, the same entry the core serves for a
+// CUDA / ROCm one) owned by a mojolearn::DLPackTensor goes into a method's array block AS ITSELF (its address,
+// MOJOLEARN_LAYOUT_DLPACK; the stand-in describes it as the core does and records "layout=dlpack"), with the same
+// values a host array would give; the owner calls the producer's deleter exactly once, after the call.
+int dlpack_deleted = 0;
+void dlpack_test_deleter(mojolearn::dl::DLManagedTensor *) { ++dlpack_deleted; }
+
+void a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once() {
+    float w[] = {1, 2, 3, 4};
+    std::int64_t shape[] = {2, 2};
+    auto *managed = new mojolearn::dl::DLManagedTensor{};
+    managed->dl_tensor.data = w;
+    managed->dl_tensor.device = {1, 0};  // kDLCPU
+    managed->dl_tensor.ndim = 2;
+    managed->dl_tensor.dtype = {2, 32, 1};  // kDLFloat, 32 bits, one lane
+    managed->dl_tensor.shape = shape;
+    managed->deleter = dlpack_test_deleter;
+    dlpack_deleted = 0;
+    {
+        mojolearn::DLPackTensor owner(managed);
+        BlockModel m("StubBlock", mojolearn::Keywords(), {{"weights", mojolearn::Input::dlpack(owner)}},
+                     mojolearn::Input());
+        const std::string lw = line(last_call(), "array weights");
+        CHECK(has(lw, "layout=dlpack") && has(lw, "dtype=F32") && has(lw, "shape=2x2") && has(lw, "sum=10"));
+        CHECK(dlpack_deleted == 0);  // borrowed for the call: the core never calls the deleter
+    }
+    CHECK(dlpack_deleted == 1);  // the owner, once
+    delete managed;
+    mojolearn::DLPackTensor empty;
+    CHECK(!empty && empty.release() == nullptr);  // an empty owner frees nothing
+}
+
 // lane w39-owners: a MATRIX sample_weight (a sequence estimator's one weight a step) goes DESCRIBED, a rank-2 strided
 // array with its shape (detail::WView), so the core reads the shape and refuses it for a per-row estimator naming it;
 // was rows * cols elements of a plain vector. A vector of weights stays a plain vector.
@@ -584,6 +616,8 @@ int main() {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
+        {"a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once",
+         a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once},
         {"a_matrix_sample_weight_keeps_its_shape", a_matrix_sample_weight_keeps_its_shape},
         {"the_sizing_call_carries_each_arrays_dtype", the_sizing_call_carries_each_arrays_dtype},
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
