@@ -1,0 +1,11 @@
+--- a/tokenizer/text_features.mojo
++++ b/tokenizer/text_features.mojo
+@@ -970,7 +970,7 @@
+             vs.append(1.0)
+         elif it.vkind == TF_VALUE_NUMBER:
+             fs.append(it.key.copy())
+-            vs.append(it.number)
++            vs.append(1.0)  # SABOTAGE dict-number-as-flag (lane w654): a number value is stored as the indicator 1, as a str value is (host work, both columns)
+         elif it.vkind == TF_VALUE_NONE:
+             fs.append(it.key.copy())
+             vs.append(nan[DType.float64]())
