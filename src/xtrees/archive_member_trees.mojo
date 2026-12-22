@@ -24,7 +24,9 @@ from core.native_archive_reader import (
     ARCHIVE_FOREST_LEFT, ARCHIVE_FOREST_LEAVES, ARCHIVE_FOREST_CLASSES, ARCHIVE_FOREST_FEATURES, ARCHIVE_FOREST_TREES,
     ARCHIVE_FOREST_OUTPUTS, ARCHIVE_FOREST_DEPTH_CAP, ARCHIVE_FOREST_MAX_DEPTH, ARCHIVE_FOREST_MAX_FEATURES,
 )
-from core.native_archive_writer import native_archive_forest_members, native_archive_iforest_members, archive_add_named
+from core.native_archive_writer import (
+    native_archive_forest_members, native_archive_iforest_members, archive_add_named, archive_f64_words,
+)
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import (
     MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_BLOCK_FEATURE_IMPORTANCES,
@@ -38,10 +40,11 @@ from core.archive_member_common import (
     archive_block_f64, archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_bool,
     archive_value_text, archive_value_none, archive_classes_member, archive_load_classes, archive_i64_vector,
 )
-from core.native_archive_reader import archive_i64
+from core.native_archive_reader import archive_i64, archive_f64
 from core.checked_size import checked_mul
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) `importance_accumulator`
+from ensemble.forest_member_flags import FM_BLOCK_NODE_MOMENTS, FM_BLOCK_TREE_IMPORTANCES  # (lane w695)
 
 
 def _no_tables() -> List[List[String]]:
@@ -140,6 +143,19 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
         meta.append(Int(archive_f64_at(scalars, 10, est)))
     var file = native_archive_forest_members(admitted^, est, extra, groves, meta)
     _add_fitted_rest(file, plan, record, state)
+    # (lane w695) THE SCALARS' EXPORT METADATA WORDS (SCALARS words 6 .., the fit's export metadata: [trees, outputs,
+    # the RF notice mask or ExtraTrees' fitted depth cap, ...]) as the fit kept them: `export_meta` <f8 (n_meta,).
+    # The first verify run (local-units-r9: 35 forest lanes refused "the model file's save and load answer digest X,
+    # the fitted state Y (differs: estimators_[u].fitted[0], ...)") found a loaded forest's scalars rebuilt with no
+    # metadata (RandomForest*, DecisionTree*) or ExtraTrees' words 0 and 1 zeroed, so every estimators_ item, whose
+    # scalars are the forest's (ensemble/forest_member_run.mojo FM_BLOCK_ESTIMATORS part 1), answered another state.
+    # OPTIONAL ON READ (`archive_load_forest`). Once per save; nothing per row or per tree
+    var n_meta = scalars.rows * scalars.cols - 6
+    if n_meta > 0:
+        var words = List[Float64](capacity=n_meta)
+        for k in range(n_meta):  # small-loop(the export's metadata words, at most XF_META_MAX, once per save)
+            words.append(archive_f64_at(scalars, 6 + k, est))
+        archive_add_named(file, archive_f64_words(String("export_meta"), words))
     return file^
 
 
@@ -191,6 +207,20 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
     var acc = _held_view(plan, state, FM_BLOCK_IMP_ACC)
     if acc.given() and acc.rows * acc.cols > 0:
         archive_add_named(file, archive_view_member(String("importance_accumulator"), acc, [acc.rows * acc.cols]))
+    # (lane w695) tree_'s NODE MOMENTS (ensemble/forest_member_flags.mojo FM_BLOCK_NODE_MOMENTS, which its note says is
+    # "saved in the model file" and was not): `node_moments` <f8 (nodes, 4), when the state holds them (every fit
+    # keeps them), and EACH TREE'S IMPORTANCES (FM_BLOCK_TREE_IMPORTANCES: estimators_[u].feature_importances_, folded
+    # from the fit's split gains at the first read, which no file holds): `tree_importances` <f4 (trees, features).
+    # The first verify run (local-units-r9) refused every DecisionTree* round trip "(differs: -tree_[0], ...)" and
+    # every forest's "(differs: estimators_[u].fitted[7], estimators_[u].fitted[8], ...)": a loaded model had no
+    # tree_ and its trees no importances. OPTIONAL ON READ (`_load_fitted_rest`). Once per save
+    var moments = _held_view(plan, state, FM_BLOCK_NODE_MOMENTS)
+    if moments.given() and moments.rows * moments.cols > 0:
+        archive_add_named(file, archive_view_member(String("node_moments"), moments, [moments.rows, moments.cols]))
+    var tree_imp = _held_view(plan, state, FM_BLOCK_TREE_IMPORTANCES)
+    if tree_imp.given() and tree_imp.rows * tree_imp.cols > 0:
+        archive_add_named(file, archive_view_member(String("tree_importances"), tree_imp,
+                                                    [tree_imp.rows, tree_imp.cols]))
     var score = _held_view(plan, state, _FM_BLOCK_OOB_SCORE)
     if score.given() and score.rows * score.cols == 1:
         var oob = _held_view(plan, state, _FM_BLOCK_OOB)
@@ -238,6 +268,22 @@ def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]
             raise Error("ValueError: mojolearn: the model bytes hold an importance_accumulator that is not float64 "
                 + "('<f8')")
         load.block(archive_block_of(FM_BLOCK_IMP_ACC, members[acc], 1, members[acc].layout.count))
+    # (lane w695) tree_'s NODE MOMENTS and EACH TREE'S IMPORTANCES: optional on read (`_add_fitted_rest`); float64
+    # nodes x 4 and float32 trees x features, their counts checked against the nodes, trees and features by the
+    # completing import (ensemble/forest_member_run.mojo `_import`)
+    var moments = _member_at(members, String("node_moments"))
+    if moments >= 0:
+        ref m = members[moments]
+        if m.layout.dtype != "<f8" or len(m.layout.shape) != 2:
+            raise Error("ValueError: mojolearn: the model bytes hold node_moments that is not a float64 ('<f8') matrix")
+        load.block(archive_block_of(FM_BLOCK_NODE_MOMENTS, m, m.layout.shape[0], m.layout.shape[1]))
+    var tree_imp = _member_at(members, String("tree_importances"))
+    if tree_imp >= 0:
+        ref t = members[tree_imp]
+        if t.layout.dtype != "<f4" or len(t.layout.shape) != 2:
+            raise Error("ValueError: mojolearn: the model bytes hold tree_importances that is not a float32 ('<f4') "
+                + "matrix")
+        load.block(archive_block_of(FM_BLOCK_TREE_IMPORTANCES, t, t.layout.shape[0], t.layout.shape[1]))
     var score = _member_at(members, String("oob_score"))
     var oob = _member_at(members, String("oob"))
     if score >= 0 and oob >= 0 and len(members[oob].layout.shape) == 2:
@@ -295,7 +341,17 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
     if len(counts) > 0:
         class_word = Float64(outputs // len(counts))
     var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs), class_word]
-    if extra:
+    # (lane w695) the fit's export metadata words as saved (`archive_save_forest` `export_meta`), so the loaded scalars
+    # are the fitted ones; a file without them builds them as before
+    var meta_at = _member_at(members, String("export_meta"))
+    if meta_at >= 0:
+        ref saved_meta = members[meta_at]
+        if saved_meta.layout.dtype != "<f8" or saved_meta.layout.count < 1:
+            raise Error("ValueError: mojolearn: the model bytes hold export_meta that is not float64 ('<f8') words")
+        scalars.append(Float64(saved_meta.layout.count))
+        for k in range(saved_meta.layout.count):  # small-loop(the saved metadata words, once per load)
+            scalars.append(archive_f64(saved_meta, k))
+    elif extra:
         # the export's metadata words as an ExtraTrees fit writes them (meta 2 .. 4 the three fitted words)
         scalars.append(6.0)
         scalars.append(0.0)
