@@ -134,5 +134,67 @@ def test_plan_sce() raises:
             "an unknown container refused: " + words)
 
 
+def _read_is(doc: JsonDoc, reads: Int, i: Int, slot: String, key: String) -> Bool:
+    var pair = json_item(doc, reads, i)
+    return json_string_is(doc, json_item(doc, pair, 0), slot) and json_string_is(doc, json_item(doc, pair, 1), key)
+
+
+def test_plan_reads() raises:
+    # lane w657a: the plan's "reads", every element the run reads, once, in the container's slot words (the elements a
+    # front-end lends for one step); expected pairs written out from the rows' inputs and packs
+    var doc = JsonDoc()
+    var pca = _plan(String("pp.pca"), String("{}"), String(_EMPTY), String("anndata"), doc)
+    var reads = json_member(doc, pca, "reads")
+    require(json_count(doc, reads) == 1 and _read_is(doc, reads, 0, String("X"), String("")), "pp.pca reads X only")
+    var box = String("{\"obsm\": [\"X_pca\"], \"obsp\": {\"connectivities\": true, \"distances\": true}, \"obs\": "
+        + "{\"leiden\": true, \"batch\": true}, \"var\": [], \"layers\": [\"counts\"], \"uns\": {\"neighbors\": "
+        + "{\"params\": {\"n_neighbors\": 12}}}}")
+    var umap = _plan(String("tl.umap"), String("{\"init_pos\": \"pca\"}"), box, String("anndata"), doc)
+    reads = json_member(doc, umap, "reads")
+    require(json_count(doc, reads) == 2, "tl.umap with init_pos 'pca' reads two elements")
+    var graph = _read_is(doc, reads, 0, String("obsp"), String("connectivities")) or _read_is(
+        doc, reads, 1, String("obsp"), String("connectivities"))
+    var rows = _read_is(doc, reads, 0, String("obsm"), String("X_pca")) or _read_is(
+        doc, reads, 1, String("obsm"), String("X_pca"))
+    require(graph and rows, "the connectivities graph and X_pca, each once")
+    var layered = _plan(String("pp.normalize_total"), String("{\"layer\": \"counts\"}"), box, String("anndata"), doc)
+    reads = json_member(doc, layered, "reads")
+    require(json_count(doc, reads) == 1 and _read_is(doc, reads, 0, String("layers"), String("counts")),
+            "layer= reads that layer, not X")
+    var ranked = _plan(String("tl.rank_genes_groups"), String("{\"groupby\": \"leiden\"}"), box, String("anndata"), doc)
+    reads = json_member(doc, ranked, "reads")
+    var groupby = False
+    var names = False
+    for i in range(json_count(doc, reads)):  # small-loop(the elements the step reads)
+        groupby = groupby or _read_is(doc, reads, i, String("obs"), String("leiden"))
+        names = names or _read_is(doc, reads, i, String("var"), String(""))
+    require(groupby and names, "rank_genes_groups reads its groupby column and the gene names (its frames' layout)")
+    var sce = String("{\"reducedDims\": [], \"colPairs\": {}, \"colData\": {}, \"rowData\": [], \"assays\": "
+        + "[\"logcounts\"], \"metadata\": {}}")
+    var on_sce = _plan(String("pp.pca"), String("{}"), sce, String("sce"), doc)
+    reads = json_member(doc, on_sce, "reads")
+    require(json_count(doc, reads) == 1 and _read_is(doc, reads, 0, String("assays"), String("logcounts")),
+            "an SCE's pp.pca reads the logcounts assay, in the sce table's words")
+
+
+def test_plan_scvi() raises:
+    # lane w657a: tl.scvi exposed (SCVI left docs-site/api_exclude.txt): SCVI.fit_transform on X, batch_key's codes as
+    # the batch array, labels absent; obsm['X_scVI'] written (scvi-tools' key)
+    var doc = JsonDoc()
+    var box = String("{\"obsm\": [], \"obsp\": {}, \"obs\": {\"batch\": true}, \"var\": [], \"layers\": [], \"uns\": {}}")
+    var plan = _plan(String("tl.scvi"), String("{\"batch_key\": \"batch\", \"max_epochs\": 2}"), box,
+                     String("anndata"), doc)
+    require(json_string_is(doc, json_member(doc, plan, "api"), "SCVI"), "tl.scvi runs SCVI")
+    require(json_string_is(doc, json_member(doc, plan, "method"), "fit_transform"), "its fit_transform")
+    var inputs = json_member(doc, plan, "inputs")
+    require(json_count(doc, inputs) == 3, "X, batch and labels")
+    require(json_string_is(doc, json_member(doc, json_item(doc, inputs, 1), "@read"), "codes"), "batch_key's codes")
+    var first = json_item(doc, json_member(doc, plan, "outputs"), 0)
+    require(json_string_is(doc, json_member(doc, first, "slot"), "obsm")
+            and json_string_is(doc, json_member(doc, first, "key"), "X_scVI"), "obsm['X_scVI']")
+    require(json_number_int(doc, json_member(doc, json_member(doc, plan, "keywords"), "max_epochs")) == 2,
+            "max_epochs to SCVI")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
