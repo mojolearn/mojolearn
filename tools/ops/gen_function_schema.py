@@ -330,6 +330,12 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # lane thin5-core (D3; was python_capi `_unchain`): a "[c]" array output answered in the shape of a
                # "fold_tail" array's axes past the second (a scalar for a rank-2 array) (FunctionOutputSpec.tail_of)
                "tail_of",
+               # lane w649 (item 2; numpy's matmul stacks): ["a", "b"], two any_rank inputs of rank-2 shape: the "[m,n]"
+               # ARRAY output gains, in front of its axes, the NumPy broadcast of the two inputs' leading axes (all but
+               # their last two), and those inputs bind their symbols from their LAST two axes (FunctionOutputSpec
+               # lead_a / lead_b, FunctionArraySpec.lead_axes). The call sizes and allocates it before the entry runs;
+               # a rank-2 call has no leading axes and is the plain form, unchanged
+               "lead_of",
                # audit-p3-f1b THE ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / _categories / _texts): the
                # notices an I64 "result" word's bits stand for, left on the RESULT ("notices", "notice_categories")
                "notices",
@@ -1593,6 +1599,18 @@ def check_output(gen, f, o, w, req, outs):
                 or "shape" in o or "bound" in o or "pack" not in o:
             gen.problem(w, "shape_of names an array of the function, on an array output with a pack and no shape / "
                            "bound of its own")
+    if "lead_of" in o:
+        # lane w649 (item 2): the broadcast of two inputs' leading axes in front of a plain "[m,n]" packed output
+        lo = o["lead_of"]
+        named = {x.get("name"): x for x in f["arrays"] if isinstance(x, dict)}
+        if (not isinstance(lo, list) or len(lo) != 2 or lo[0] == lo[1] or not all(n in named for n in lo)
+                or not all(named[n].get("any_rank") is True and (shape_dims(named[n].get("shape") or "") or (0,))[0] == 2
+                           for n in lo)
+                or kind != "array" or entry or "pack" not in o or "shape_of" in o or "tail_of" in o
+                or "per_item" in o or not isinstance(o.get("shape"), str)
+                or (shape_dims(o["shape"]) or (0,))[0] != 2):
+            gen.problem(w, "lead_of is [<array>, <array>], two any_rank inputs of a rank-2 shape, on a packed \"[m,n]\" "
+                           "array output (no entry, shape_of, tail_of or per_item)")
     shape = o.get("shape")
     if kind == "scalar" and shape is not None:
         gen.problem(w, "a scalar output has no shape (it goes to `values`)")
@@ -2338,7 +2356,7 @@ def manifest_output(gen, f, o):
             out[key] = True
     if "per_item" in o:
         out["per_item"] = o["per_item"]
-    for key in ("count_axis", "shape_of", "tail_of"):  # (lane thin5-core: tail_of, the core's layout)
+    for key in ("count_axis", "shape_of", "tail_of", "lead_of"):  # (lane thin5-core: tail_of; lane w649: lead_of)
         if key in o:
             out[key] = o[key]
     if o["kind"] == "array" and isinstance(o.get("bound"), str):
@@ -2596,6 +2614,10 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.unchanged_slot = %d" % (v, next(iter(a["unchanged_pack"].values()))))
         if a.get("order") == "F":
             out.append("    %s.column_major = True" % v)  # audit-p3-f9 SN A3 (FunctionArraySpec.column_major)
+        if any(isinstance(o, dict) and a["name"] in (o.get("lead_of") or []) for o in f.get("outputs") or []):
+            # lane w649 (item 2): an input whose leading axes an output broadcasts binds its symbols from its LAST two
+            # axes (FunctionArraySpec.lead_axes; numpy's matmul stacks)
+            out.append("    %s.lead_axes = True" % v)
         if "rank_pack" in a:
             out.append("    %s.rank_slot = %d" % (v, next(iter(a["rank_pack"].values()))))  # P3-F9 SN 7
         if "extents_pack" in a:
@@ -2723,6 +2745,10 @@ def layout_lines(gen, i, f, abi, texts):
         if "tail_of" in o:
             # lane thin5-core (D3; FunctionOutputSpec.tail_of: the fold_tail array's index)
             out.append("    %s.tail_of = %d" % (v, [a["name"] for a in f["arrays"]].index(o["tail_of"])))
+        if "lead_of" in o:
+            # lane w649 (item 2; FunctionOutputSpec.lead_a / lead_b: the two inputs whose leading axes broadcast)
+            out.append("    %s.lead_a = %d" % (v, [a["name"] for a in f["arrays"]].index(o["lead_of"][0])))
+            out.append("    %s.lead_b = %d" % (v, [a["name"] for a in f["arrays"]].index(o["lead_of"][1])))
         if "dtype_follows" in o:
             # lane wire6 (fast-kernels2 W2; FunctionOutputSpec.dtype_follows / dtype_word)
             out.append("    %s.dtype_follows = %d" % (v, [a["name"] for a in f["arrays"]].index(

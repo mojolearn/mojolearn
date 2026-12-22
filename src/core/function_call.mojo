@@ -399,6 +399,10 @@ struct FunctionArraySpec(Copyable, Movable):
     # audit-p3-f9 A1, schema "order": "F": the entry takes the matrix COLUMN-major (a column-major array is borrowed,
     # every other one cast or copied once into column order)
     var column_major: Bool
+    # lane w649 (item 2), set for an input an output's "lead_of" names: an any_rank array of a rank-2 shape whose rank
+    # is above 2 binds its two symbols from its LAST two axes (numpy's matmul stacks: (..., m, k)); its leading axes
+    # are the output's broadcast (`function_output_lead`)
+    var lead_axes: Bool
     # lane P3-F9 SN7, schema "rank_pack": {"int": k}: the array's RANK packed into int k (Python hashes (n,) and
     # (n, 1) differently: runtime digest); -1 none
     var rank_slot: Int
@@ -462,6 +466,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.unchanged_slot = -1
         self.axes = List[Int]()
         self.column_major = False  # audit P3-F9: schema "order": "F"
+        self.lead_axes = False  # lane w649
         self.rank_slot = -1
         self.mismatch_text = String("")
         self.mismatch_dims = List[Int]()
@@ -527,6 +532,11 @@ struct FunctionOutputSpec(Copyable, Movable):
     # lane thin5-core (D3; was python_capi `_unchain`), "tail_of": a "[c]" ARRAY output answered in the shape of a
     # `fold_tail` array's axes past the second (its index; rank 0, a number, for a rank-2 array). -1 none
     var tail_of: Int
+    # lane w649 (item 2), "lead_of": a "[m,n]" ARRAY output with the NumPy broadcast of inputs lead_a's and lead_b's
+    # leading axes (all but their last two) in front of its axes (numpy's matmul stacks), sized and allocated by the
+    # call before the entry runs (`function_output_lead`). -1 none; a call whose inputs are both rank 2 is the plain form
+    var lead_a: Int
+    var lead_b: Int
     # audit-p3-f1b THE ONE LIST row 2: an I64 result-word output's notice bits, each set bit one notice on the RESULT
     var notice_bits: List[Int]
     var notice_categories: List[Int]
@@ -624,6 +634,8 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.per_item = -1
         self.shape_of = -1
         self.tail_of = -1
+        self.lead_a = -1  # lane w649
+        self.lead_b = -1
         self.notice_bits = List[Int]()
         self.notice_categories = List[Int]()
         self.notice_texts = List[String]()
@@ -1054,6 +1066,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         if o.tail_of >= len(layout.arrays) or (o.tail_of >= 0 and (o.kind != FUNCTION_OUTPUT_ARRAY or o.rank != 1
                                                                     or not layout.arrays[o.tail_of].fold_tail)):
             raise Error(what + "lays output " + o.name + " out in the tail of an array that folds none")
+        if (o.lead_a >= 0 or o.lead_b >= 0) and (
+                o.lead_a < 0 or o.lead_b < 0 or o.lead_a >= len(layout.arrays) or o.lead_b >= len(layout.arrays)
+                or o.kind != FUNCTION_OUTPUT_ARRAY or o.rank != 2 or not layout.arrays[o.lead_a].lead_axes
+                or not layout.arrays[o.lead_b].lead_axes):
+            # lane w649 (item 2): the generator's lead_of rule, restated where the layout is read (once per plan)
+            raise Error(what + "broadcasts output " + o.name + " over the leading axes of arrays that bind none")
         var on_frame = not slotless and (o.kind == FUNCTION_OUTPUT_SCALAR
                                          or (o.hidden and o.kind != FUNCTION_OUTPUT_DATA))
         if on_frame:
@@ -1573,6 +1591,12 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             raise Error(_fill(text, lay.name, spec.name).replace("{expected}", String(spec.rank))
                 .replace("{got}", String(rank)).replace("{got_shape}", _view_shape(v)))
         if spec.rank == FUNCTION_RANK_ANY or (spec.any_rank and rank != spec.rank):
+            if spec.lead_axes and rank > 2:
+                # lane w649 (item 2; numpy's matmul stacks): a stack (..., r, c) binds its two symbols from its LAST two
+                # axes; its leading axes are the output's broadcast (`function_output_lead`). One Bool test, only for
+                # an any_rank array not of its declared rank
+                _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.extent(rank - 2))
+                _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(rank - 1))
             continue  # binds no symbol (the entry reads the rank and extents it was lent)
         if spec.rank == FUNCTION_RANK_2_OR_3:
             # audit-p3-f6a N5: (a, b) of a rank-2 view and its third symbol 1; a rank-3 view binds all three
@@ -2242,6 +2266,62 @@ def function_output_tail(plan: FunctionPlan, which: Int, view_of: List[Int], arr
     return shape^
 
 
+def _shape_words(v: FunctionView) -> String:
+    """`(2,2,3)`: a view's shape in numpy's printed form, no spaces (refusal words only)."""
+    var text = String("(")
+    for axis in range(v.rank):  # small-loop(the array's axes: at most 8)
+        if axis > 0:
+            text += ","
+        text += String(v.extent(axis))
+    if v.rank == 1:
+        text += ","
+    return text + ")"
+
+
+def function_output_lead(plan: FunctionPlan, which: Int, view_of: List[Int],
+                         arrays: List[FunctionView]) raises -> List[Int]:
+    """A "lead_of" output's LEADING axes (lane w649, item 2; numpy's matmul stacks): the NumPy broadcast of its two
+    inputs' axes before their last two (right-aligned; an extent 1 stretches to the other's), empty when neither input
+    is above rank 2, when the output has no lead_of or an input is not given (the plain "[m,n]" form: a rank-2 call
+    pays these two compares and nothing more). Two extents that are neither equal nor 1 are refused in numpy's words
+    (its iterator's "operands could not be broadcast together with remapped shapes [original->remapped]: %S", read from
+    numpy 2.5.3's compiled _multiarray_umath strings; each operand's loop axes, then a newaxis per core axis). No read
+    of data; at most
+    eight axes. For the call's sizing, its dst check, its buffer and its RESULT field, and `mojolearn_function_outputs`."""
+    ref o = plan.layout.outputs[which]
+    var lead = List[Int]()
+    if o.lead_a < 0 or view_of[o.lead_a] < 0 or view_of[o.lead_b] < 0:
+        return lead^
+    var va = arrays[view_of[o.lead_a]]
+    var vb = arrays[view_of[o.lead_b]]
+    var la = max(va.rank - 2, 0)
+    var lb = max(vb.rank - 2, 0)
+    var rank = max(la, lb)
+    for axis in range(rank):  # small-loop(the broadcast's axes: at most 6)
+        var ea = va.extent(axis - (rank - la)) if axis >= rank - la else 1
+        var eb = vb.extent(axis - (rank - lb)) if axis >= rank - lb else 1
+        if ea != eb and ea != 1 and eb != 1:
+            var remap_a = String("(")
+            for k in range(la):  # small-loop(refusal words only)
+                remap_a += String(va.extent(k)) + ","
+            var remap_b = String("(")
+            for k in range(lb):  # small-loop(refusal words only)
+                remap_b += String(vb.extent(k)) + ","
+            raise Error("ValueError: operands could not be broadcast together with remapped shapes "
+                + "[original->remapped]: " + _shape_words(va) + "->" + remap_a + "newaxis,newaxis) "
+                + _shape_words(vb) + "->" + remap_b + "newaxis,newaxis)")
+        lead.append(ea if eb == 1 else eb)
+    return lead^
+
+
+def _lead_count(lead: List[Int]) -> Int:
+    """The product of a "lead_of" output's leading extents (1 for none: the plain form)."""
+    var count = 1
+    for axis in range(len(lead)):  # small-loop(the broadcast's axes: at most 6)
+        count *= lead[axis]
+    return count
+
+
 def _takes_no_dst(lay: FunctionLayout, which: Int) -> Bool:
     """Output `which` is kept in the RESULT, never written into a caller's dst (lane final-core): a data-sized output
     (kind DATA: its count is known after the call; a TEXT one), an entry-made one (`by_entry`, `from_result`, an
@@ -2314,6 +2394,28 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
                     + "of " + lay.arrays[o.shape_of].name + " (rank " + String(full[0]) + "); the dst is rank "
                     + String(dsts[k].rank) + " (mojolearn_function_outputs gives its extents)")
             continue
+        if o.lead_a >= 0:
+            # lane w649 (item 2): a stack's product dst is (leading axes ..., m, n), row-major; a rank-2 call (no
+            # leading axes) keeps the plain check below. One compare for every other output
+            var lead = function_output_lead(plan, plan.visible[k], view_of, arrays)
+            if len(lead) > 0:
+                var plain = function_output_shape(plan, plan.visible[k], dims)
+                var same_l = (dsts[k].rank == len(lead) + 2 and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+                              and dsts[k].data != 0)
+                for axis in range(len(lead) if same_l else 0):  # small-loop(the broadcast's axes: at most 6)
+                    same_l = same_l and dsts[k].extent(axis) == lead[axis]
+                same_l = (same_l and dsts[k].extent(len(lead)) == plain[0]
+                          and dsts[k].extent(len(lead) + 1) == max(plain[1], 1))
+                if not same_l:
+                    raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is a "
+                        + "stack of rank " + String(len(lead) + 2) + "; the dst is rank " + String(dsts[k].rank)
+                        + ", row-major of its extents (mojolearn_function_outputs gives them)")
+                if result_item_bytes(wanted) == 0 or (wanted != o.dtype and wanted != MEMBER_F32
+                                                       and wanted != MEMBER_F64 and wanted != MEMBER_I32
+                                                       and wanted != MEMBER_I64):
+                    raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64 "
+                        + "(or its own dtype), not dtype " + String(wanted))
+                continue
         var tail = function_output_tail(plan, plan.visible[k], view_of, arrays)
         var shape = function_output_shape(plan, plan.visible[k], dims)
         if len(tail) > 0:
@@ -3282,6 +3384,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # audit-p3-f3a S-SHAPE-OF: the array's full element count
                 capacity = arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0
                 shape = (capacity, 0)
+            if o.lead_a >= 0:
+                # lane w649 (item 2): a stack's product holds its broadcast's count of (m, n) products, contiguous;
+                # the rows are counted over the stack (a rank-2 call: lead count 1, the plain shape). One compare for
+                # every other output
+                var stack = _lead_count(function_output_lead(plan, i, view_of, arrays))
+                capacity *= stack
+                shape = (shape[0] * stack, shape[1])
             var k = dst_of[i]
             var odt = _out_dtype(out_dtype, i, o.dtype)
             comptime if MEMBER_ROUTE_MODE == 0:
@@ -3552,6 +3661,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         var shape = function_output_shape(plan, i, dims)
         if o.shape_of >= 0:
             shape = (arrays[view_of[o.shape_of]].count() if view_of[o.shape_of] >= 0 else 0, 0)
+        var lead = List[Int]()
+        var plain_rows = shape[0]
+        if o.lead_a >= 0:
+            # lane w649 (item 2): a stack's product, its rows counted over the broadcast (a dst is row-major: the same
+            # words in order); the RESULT field below keeps every axis. One compare for every other output
+            lead = function_output_lead(plan, i, view_of, arrays)
+            shape = (shape[0] * _lead_count(lead), shape[1])
         var rows = shape[0]
         var cols_out = shape[1]
         var counted = -1
@@ -3629,6 +3745,21 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 for axis in range(full[0]):  # small-loop(the array's axes: at most 8)
                     shaped_field.shape.append(full[1 + axis])
             kept.append(shaped_field^)
+            continue
+        if len(lead) > 0:
+            # lane w649 (item 2): the stack's field (leading axes ..., m, n), its flat view rows x cols as shape_of's
+            var stack_rank = len(lead) + 2
+            var n_cols = max(cols_out, 1)
+            var rest = plain_rows * n_cols
+            for axis in range(1, len(lead)):  # small-loop(the broadcast's axes: at most 6)
+                rest *= lead[axis]
+            var stack_field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), stack_rank, lead[0], rest,
+                                          moved^)
+            for axis in range(len(lead)):  # small-loop(the broadcast's axes: at most 6)
+                stack_field.shape.append(lead[axis])
+            stack_field.shape.append(plain_rows)
+            stack_field.shape.append(n_cols)
+            kept.append(stack_field^)
             continue
         var field = ResultArray(o.name.copy(), _out_dtype(out_dtype, i, o.dtype), o.rank, rows, cols_out, moved^)
         if o.rank > 2:
