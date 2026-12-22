@@ -250,6 +250,7 @@ def _feed_case() raises:
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
     _member(MEMBER_OP_NEW, call)
+    _ = len(words)  # lane w697: read by NEW through call.params (it was last named before the call)
     var state = call.state
     var batches = List[Int32](length=12, fill=Int32(0))
     for i in range(12):  # small-loop(the fixture's words)
