@@ -37,9 +37,10 @@ SCAN_KIND_*), never a copy of the scan:
 converted to it once (numpy's cast of the input: float64 to float32 rounded to nearest, an integer to a float rounded
 to nearest, an integer to another integer modulo its width). A narrower integer dtype is summed in the 64-bit words and
 its low bytes kept: a sum or product modulo 2**k is the 64-bit one modulo 2**k, so the values are numpy's own. A
-floating input with an integer dtype is refused in words (numpy truncates it, and leaves NaN and infinity to the
-platform). Integer sums and products are exact modulo 2**64, so they equal numpy's in any order and agree on every
-column trivially.
+floating input with an integer dtype is truncated toward zero, as numpy's cast does (lane w653a; `_f64_trunc_int`:
+in the result type's range numpy's value; outside it, NaN and infinity included, numpy's answer is the platform's and
+this one is stated there). Integer sums and products are exact modulo 2**64, so they equal numpy's in any order and
+agree on every column trivially.
 
 THE OPERATIONS: 0 cumsum, 1 cumprod.
 THE REQUEST (descriptor; every word borrowed for the call):
@@ -52,16 +53,18 @@ THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), one fie
 a's shape along an axis, the flattened (n,) for axis None (a scalar gives (1,)).
 
 CARE: once per call: the plan (a few words and compares), the conversion of an input not already in the accumulator's
-words (one pass over the host's cores, `_admit`; a float32 input to a float32 sum, a float64 one to a float64 sum and an
-int64 / uint64 one to an integer sum are read in place, as the float32 path always was), one upload of a and one
-download of the answer on a GPU, the launches (cumsum: one per scan level, at most 2 log64(L) + 1; cumprod:
-ceil(log2 L)), each item one thread or one host item, split over the host's cores on the CPU column
-(core/host_parallel.mojo), and for a narrower integer result one pass keeping the low bytes (`_narrow`). The float32
-path does exactly the work it did. No state: the device context is the process's one context of this module's slot
-(core/neural_context.mojo `process_ctx`).
+words (`_acc_word`: on the host column one pass over the host's cores, `_admit`; on a GPU the caller's items uploaded
+as they are and converted by one launch, `_admit_device`, never widened on the host; a float32 input to a float32 sum,
+a float64 one to a float64 sum and an int64 / uint64 one to an integer sum are read in place, as the float32 path
+always was), one upload of a and one download of the answer on a GPU, the launches (cumsum: one per scan level, at
+most 2 log64(L) + 1; cumprod: ceil(log2 L)), each item one thread or one host item, split over the host's cores on the
+CPU column (core/host_parallel.mojo), and for a narrower integer result one pass keeping the low bytes (`_low`: a host
+pass, `_narrow`, or one launch before the download on a GPU, `_narrow_device`, which then downloads the narrow
+items). The float32 path does exactly the work it did. No state: the device context is the process's one context of
+this module's slot (core/neural_context.mojo `process_ctx`).
 """
 from std.math import ceildiv
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -69,7 +72,7 @@ from core.neural_context import process_ctx
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, fn_array, fn_item_bytes, FnIntPtr
+from core.fn_entry_kit import FnResult, fn_array, fn_item_bytes, fn_cast_kind, FnIntPtr
 from core.fn_words import fn_given, fn_word_int
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_F16, MEMBER_BOOL,
@@ -276,17 +279,100 @@ def _scan_device[D: DType, K: Int](ctx: DeviceContext, src: MutPointer[Scalar[D]
     _launch[D, K, _ST_FINAL](ctx, outer * line * inner, src, dst, scanned, line, inner, 1, 0)
 
 
-def _run_device[D: DType, K: Int](op: Int, x: Int, y: Int, outer: Int, line: Int, inner: Int) raises:
-    """The call on this library's GPU: one upload of a, the launches, one download of the answer, one synchronize."""
+def cum_admit_kernel[D: DType, K: Int, W: DType, SIZE: Int, KIND: Int](
+        src: MutPointer[Scalar[W], MutUntrackedOrigin], dst: MutPointer[Scalar[D], MutUntrackedOrigin], count: Int64):
+    """One thread per item: the caller's item (SIZE bytes, read as the unsigned word W) as the accumulator's word
+    (`_acc_word`, the host's `_admit` statements; the input kind KIND fixed at compile time, so no kernel chooses a
+    conversion by a run-time code: AGENTS.md part 6)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(count):
+        return
+    dst.unsafe_store(t, _acc_word[D, K](src.unsafe_load(t).cast[DType.uint64](), KIND, SIZE))
+
+
+def cum_narrow_kernel[W: DType](src: MutPointer[UInt64, MutUntrackedOrigin],
+                                dst: MutPointer[Scalar[W], MutUntrackedOrigin], count: Int64):
+    """One thread per item: a 64-bit integer word's low bytes as a W item (`_low`, the host's `_narrow`)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(count):
+        return
+    dst.unsafe_store(t, _low[W](src.unsafe_load(t)))
+
+
+def _admit_device[D: DType, K: Int, W: DType, SIZE: Int, KIND: Int](
+        ctx: DeviceContext, x: Int, dst: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int) raises:
+    """The caller's n items uploaded as they are (SIZE bytes each: an int8 array moves one byte an item, never a
+    widened 8-byte copy) and converted on the device into the accumulator's words at `dst`: one upload, one launch.
+    Waits for both, so the uploaded items are freed past the launch that reads them. Only for an input whose words
+    are not the accumulator's (`_in_place`)."""
+    var raw = ctx.enqueue_create_buffer[W](max(n, 1))
+    ctx.enqueue_copy(dst_buf=raw, src_ptr=MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=x))
+    var pr = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))
+    ctx.enqueue_function[cum_admit_kernel[D, K, W, SIZE, KIND]](
+        pr, dst, Int64(n), grid_dim=ceildiv(n, CUM_TPB), block_dim=CUM_TPB,
+    )
+    ctx.synchronize()
+    _ = raw^  # read by the launch above: named past the wait
+
+
+def _admit_device_any[D: DType, K: Int](ctx: DeviceContext, x: Int, in_code: Int,
+                                        dst: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int) raises:
+    """`_admit_device` at the input's item size and kind (one compare chain per call; the dtypes the schema lists)."""
+    if in_code == MEMBER_F32:
+        _admit_device[D, K, DType.uint32, 4, CAST_KIND_FLOAT](ctx, x, dst, n)
+    elif in_code == MEMBER_F64:
+        _admit_device[D, K, DType.uint64, 8, CAST_KIND_FLOAT](ctx, x, dst, n)
+    elif in_code == MEMBER_F16:
+        _admit_device[D, K, DType.uint16, 2, CAST_KIND_FLOAT](ctx, x, dst, n)
+    elif in_code == MEMBER_BOOL:
+        _admit_device[D, K, DType.uint8, 1, CAST_KIND_BOOL](ctx, x, dst, n)
+    elif in_code == MEMBER_I8:
+        _admit_device[D, K, DType.uint8, 1, CAST_KIND_SIGNED](ctx, x, dst, n)
+    elif in_code == MEMBER_I16:
+        _admit_device[D, K, DType.uint16, 2, CAST_KIND_SIGNED](ctx, x, dst, n)
+    elif in_code == MEMBER_I32:
+        _admit_device[D, K, DType.uint32, 4, CAST_KIND_SIGNED](ctx, x, dst, n)
+    elif in_code == MEMBER_I64:
+        _admit_device[D, K, DType.uint64, 8, CAST_KIND_SIGNED](ctx, x, dst, n)
+    elif in_code == MEMBER_U8:
+        _admit_device[D, K, DType.uint8, 1, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+    elif in_code == MEMBER_U16:
+        _admit_device[D, K, DType.uint16, 2, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+    elif in_code == MEMBER_U32:
+        _admit_device[D, K, DType.uint32, 4, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+    else:
+        _admit_device[D, K, DType.uint64, 8, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+
+
+def _narrow_device[W: DType](ctx: DeviceContext, src: MutPointer[UInt64, MutUntrackedOrigin], y: Int, n: Int) raises:
+    """A narrower integer result on the device: one launch keeping each word's low bytes into a W buffer, one download
+    of that buffer into the result (n items of W: the download moves the result's own bytes), one wait."""
+    var dn = ctx.enqueue_create_buffer[W](max(n, 1))
+    var pn = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=Int(dn.unsafe_ptr()))
+    ctx.enqueue_function[cum_narrow_kernel[W]](src, pn, Int64(n), grid_dim=ceildiv(n, CUM_TPB), block_dim=CUM_TPB)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=y), src_buf=dn)
+    ctx.synchronize()
+    _ = dn^  # read by the launch and the download above: named past the wait
+
+
+def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, outer: Int, line: Int,
+                                  inner: Int) raises:
+    """The call on this library's GPU: one upload of a (its own items: converted to the accumulator's words on the
+    device when they are not those words already), the launches, one download of the answer (a narrower integer
+    result's low bytes kept on the device first), one synchronize. Nothing runs on the host between the upload and
+    the download."""
     var n = outer * line * inner
     var ctx = process_ctx[CUM_CTX_SLOT]()
     var da = ctx.enqueue_create_buffer[D](max(n, 1))
-    ctx.enqueue_copy(dst_buf=da, src_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=x))
+    var pa = _wp[D](Int(da.unsafe_ptr()))
+    if _in_place(K, in_code):
+        ctx.enqueue_copy(dst_buf=da, src_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=x))
+    else:
+        _admit_device_any[D, K](ctx, x, in_code, pa, n)
     var dy = ctx.enqueue_create_buffer[D](max(n, 1))
     var words = _scan_words(outer, line, inner) if op == CUM_OP_SUM else n
     var dt = ctx.enqueue_create_buffer[D](max(words, 1))
     # every pointer an untracked word (sequence/ops.mojo's form): the scratch levels are views of one buffer
-    var pa = _wp[D](Int(da.unsafe_ptr()))
     var py = _wp[D](Int(dy.unsafe_ptr()))
     var pt = _wp[D](Int(dt.unsafe_ptr()))
     var copy_input = False
@@ -303,7 +389,17 @@ def _run_device[D: DType, K: Int](op: Int, x: Int, y: Int, outer: Int, line: Int
             _launch[D, K, _ST_PROD](ctx, n, src, into, src, line, inner, 0, step)
             src = into
             step *= 2
-    if copy_input:
+    var out_size = fn_item_bytes(out_code)
+    if K == SCAN_KIND_INT and out_size < 8:
+        # a narrower integer dtype= (lane w653a): the low bytes kept on the device, the W buffer downloaded
+        var answer = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(pa) if copy_input else Int(py))
+        if out_size == 1:
+            _narrow_device[DType.uint8](ctx, answer, y, n)
+        elif out_size == 2:
+            _narrow_device[DType.uint16](ctx, answer, y, n)
+        else:
+            _narrow_device[DType.uint32](ctx, answer, y, n)
+    elif copy_input:
         ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=y), src_buf=da)
     else:
         ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=y), src_buf=dy)
@@ -347,22 +443,19 @@ def _dtype_name(code: Int) -> String:
 
 
 def _cast_kind(code: Int) -> Int:
-    """core/cast_in.mojo's kind of a served input dtype; -1 for one not served (a complex or text array: the schema
-    lists the dtypes taken, so the core refuses those before the call)."""
-    if code == MEMBER_F32 or code == MEMBER_F64 or code == MEMBER_F16:
-        return CAST_KIND_FLOAT
-    if code == MEMBER_BOOL:
-        return CAST_KIND_BOOL
-    if code == MEMBER_I8 or code == MEMBER_I16 or code == MEMBER_I32 or code == MEMBER_I64:
-        return CAST_KIND_SIGNED
-    if code == MEMBER_U8 or code == MEMBER_U16 or code == MEMBER_U32 or code == MEMBER_U64:
-        return CAST_KIND_UNSIGNED
+    """core/cast_in.mojo's kind of a served input dtype (core/fn_entry_kit.mojo `fn_cast_kind`, the one table); -1 for
+    one not served (a complex or text array: the schema lists the dtypes taken, so the core refuses those before the
+    call)."""
+    if (code == MEMBER_F32 or code == MEMBER_F64 or code == MEMBER_F16 or code == MEMBER_BOOL or code == MEMBER_I8
+            or code == MEMBER_I16 or code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_U8
+            or code == MEMBER_U16 or code == MEMBER_U32 or code == MEMBER_U64):
+        return fn_cast_kind(code)
     return -1
 
 
 def _out_dtype(name: String, in_code: Int, dtype_word: Int) raises -> Int:
-    """The result dtype (THE DTYPES, module note): numpy's for dtype=None, else the dtype asked for; a floating input
-    with an integer dtype is refused. Once per call."""
+    """The result dtype (THE DTYPES, module note): numpy's for dtype=None, else the dtype asked for (a floating input
+    with an integer dtype is truncated, `_f64_trunc_int`). Once per call."""
     var kind = _cast_kind(in_code)
     if kind < 0:
         raise Error("TypeError: mojolearn." + name + ": an array of dtype " + _dtype_name(in_code)
@@ -376,13 +469,8 @@ def _out_dtype(name: String, in_code: Int, dtype_word: Int) raises -> Int:
             return MEMBER_U64
         return MEMBER_I64  # bool and the signed integers: numpy's platform integer
     var out = dtype_word - 1
-    var out_kind = _cast_kind(out)
-    if out_kind < 0 or out == MEMBER_F16 or out == MEMBER_BOOL:
+    if _cast_kind(out) < 0 or out == MEMBER_F16 or out == MEMBER_BOOL:
         raise Error("TypeError: mojolearn." + name + ": dtype code " + String(dtype_word) + " is not served")
-    if kind == CAST_KIND_FLOAT and out_kind != CAST_KIND_FLOAT:
-        raise Error("TypeError: mojolearn." + name + ": a " + _dtype_name(in_code) + " array is not converted to the "
-            + "integer dtype " + _dtype_name(out) + " here (numpy truncates each value and leaves NaN and infinity to "
-            + "the platform); convert it first, for example a.astype('" + _dtype_name(out) + "')")
     return out
 
 
@@ -407,66 +495,99 @@ def _f64_word(raw: UInt64, kind: Int, size: Int) -> UInt64:
     return sf64_from_u64(raw)
 
 
-def _admit[K: Int, SIZE: Int](src: Int, dst: Int, count: Int, kind: Int):
-    """The `count` items of SIZE bytes at `src` as the accumulator's words at `dst` (numpy's cast of the input to the
-    accumulator's dtype, THE DTYPES), the items split over the host's cores: float32 words (core/cast_in.mojo
-    `cast_f32_bits`: float16 exact, float64 and integers rounded to nearest), float64 words (`_f64_word`), or 64-bit
-    integer words (`cast_w64_bits`: signed sign-extended, unsigned zero-extended, bool 0 / 1)."""
+@always_inline
+def _f64_trunc_int(w: UInt64) -> UInt64:
+    """The 64-bit integer word of the float64 `w` truncated toward zero (numpy's cast of a float to an integer dtype,
+    C's conversion: 2.7 -> 2, -3.9 -> -3, -0.5 -> 0), by shifts only, the same on every column. In range of the result
+    type this is numpy's value. Out of range numpy's answer is the platform's (it warns "invalid value encountered in
+    cast"): here a value in [2**63, 2**64) is its exact unsigned word, and NaN, an infinity and anything else outside
+    [-2**63, 2**64) is -2**63 (0x8000000000000000, x86-64's answer for int64), a narrower result its low bytes."""
+    var p = Int((w >> 52) & UInt64(0x7FF)) - 1023
+    if p >= 64:
+        return UInt64(0x8000000000000000)  # NaN, an infinity (p 1024), or |x| >= 2**64
+    if p < 0:
+        return UInt64(0)  # |x| < 1 (zero and the subnormals included)
+    var m = (w & UInt64(0xFFFFFFFFFFFFF)) | (UInt64(1) << 52)
+    var mag = m
+    if p >= 52:
+        mag = m << UInt64(p - 52)
+    else:
+        mag = m >> UInt64(52 - p)
+    if (w >> 63) != 0:
+        if p == 63:
+            return UInt64(0x8000000000000000)  # -2**63 itself, or below the int64 range
+        return ~mag + UInt64(1)
+    return mag
+
+
+@always_inline
+def _acc_word[D: DType, K: Int](raw: UInt64, kind: Int, size: Int) -> Scalar[D]:
+    """One input item (`raw`, its `size` bytes zero-extended; `kind` core/cast_in.mojo's) as the accumulator's word
+    (numpy's cast of the input to the accumulator's dtype, THE DTYPES): float32 (core/cast_in.mojo `cast_f32_bits`:
+    float16 exact, float64 and integers rounded to nearest), float64 (`_f64_word`), or a 64-bit integer
+    (`cast_w64_bits`: signed sign-extended, unsigned zero-extended, bool 0 / 1; a float truncated, `_f64_trunc_int`).
+    THE ONE BODY of the conversion: the host's `_admit` items and the device's `cum_admit_kernel` threads call it
+    (where the kernel's kind and size are compile-time constants, its branches fold away)."""
+    comptime if K == SCAN_KIND_F32:
+        return rebind[Scalar[D]](bitcast[DType.float32](cast_f32_bits(raw, kind, size)))
+    elif K == SCAN_KIND_F64:
+        return rebind[Scalar[D]](_f64_word(raw, kind, size))
+    else:
+        var w = cast_w64_bits(raw, kind, size)
+        if kind == CAST_KIND_FLOAT:
+            w = _f64_trunc_int(w)  # float16 / float32 widened exactly first, so one truncation serves all three
+        return rebind[Scalar[D]](w)
+
+
+@always_inline
+def _low[W: DType](w: UInt64) -> Scalar[W]:
+    """A 64-bit integer word's low bytes as a W item (an integer cast narrows by truncation). A narrower integer
+    dtype= is accumulated in the 64-bit words and narrowed once here: two's-complement addition and multiplication
+    commute with truncation (the sum or product modulo 2**64, taken modulo 2**k, is the sum or product of the values
+    modulo 2**k), so this equals numpy's accumulation in the narrow type itself, step by step, wrap included (int8
+    [100, 100, -128] with dtype='int8': 100, -56, 72 both ways). THE ONE BODY of `_narrow` and `cum_narrow_kernel`."""
+    return w.cast[W]()
+
+
+def _admit[D: DType, K: Int, W: DType, SIZE: Int](src: Int, dst: Int, count: Int, kind: Int):
+    """The `count` items of SIZE bytes at `src` (read as the unsigned word W) as the accumulator's words at `dst`
+    (`_acc_word`), the items split over the host's cores. The host column only (a GPU call converts on the device,
+    `_admit_device`)."""
     if count <= 0:
         return
 
     def task(t: Int) {imm src, imm dst, imm kind}:
-        var raw = UInt64(0)
-        comptime if SIZE == 1:
-            raw = UInt64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t))
-        elif SIZE == 2:
-            raw = UInt64(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t))
-        elif SIZE == 4:
-            raw = UInt64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t))
-        else:
-            raw = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t)
-        comptime if K == SCAN_KIND_F32:
-            MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(
-                t, cast_f32_bits(raw, kind, SIZE))
-        elif K == SCAN_KIND_F64:
-            MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, _f64_word(raw, kind, SIZE))
-        else:
-            MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(
-                t, cast_w64_bits(raw, kind, SIZE))
+        var raw = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t).cast[DType.uint64]()
+        _wp[D](dst).unsafe_store(t, _acc_word[D, K](raw, kind, SIZE))
 
     host_parallelize(task, count, count * SIZE)
 
 
-def _admit_any[K: Int](src: Int, in_code: Int, dst: Int, count: Int):
+def _admit_any[D: DType, K: Int](src: Int, in_code: Int, dst: Int, count: Int):
     """`_admit` at the input's item size (one compare chain per call)."""
     var size = fn_item_bytes(in_code)
     var kind = _cast_kind(in_code)
     if size == 1:
-        _admit[K, 1](src, dst, count, kind)
+        _admit[D, K, DType.uint8, 1](src, dst, count, kind)
     elif size == 2:
-        _admit[K, 2](src, dst, count, kind)
+        _admit[D, K, DType.uint16, 2](src, dst, count, kind)
     elif size == 4:
-        _admit[K, 4](src, dst, count, kind)
+        _admit[D, K, DType.uint32, 4](src, dst, count, kind)
     else:
-        _admit[K, 8](src, dst, count, kind)
+        _admit[D, K, DType.uint64, 8](src, dst, count, kind)
 
 
-def _narrow[SIZE: Int](src: Int, dst: Int, count: Int):
-    """The low SIZE bytes of each of `count` 64-bit integer words at `src` into `count` items at `dst` (a narrower
-    integer result: the sum modulo 2**(8 SIZE)), the items split over the host's cores."""
+def _narrow[W: DType](src: Int, dst: Int, count: Int):
+    """The low bytes (`_low`) of each of `count` 64-bit integer words at `src` into `count` W items at `dst`, the items
+    split over the host's cores. The host column only (a GPU call narrows on the device, `_narrow_device`)."""
     if count <= 0:
         return
 
     def task(t: Int) {imm src, imm dst}:
         var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src).unsafe_load(t)
-        comptime if SIZE == 1:
-            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, UInt8(w & 0xFF))
-        elif SIZE == 2:
-            MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, UInt16(w & 0xFFFF))
-        else:
-            MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, UInt32(w & 0xFFFFFFFF))
+        MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=dst).unsafe_store(t, _low[W](w))
 
-    host_parallelize(task, count, count * SIZE)
+    host_parallelize(task, count, count * 8)
 
 
 def _in_place(scan_kind: Int, in_code: Int) -> Bool:
@@ -482,12 +603,24 @@ def _in_place(scan_kind: Int, in_code: Int) -> Bool:
 def _run_kind[D: DType, K: Int, DEVICE: Bool](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, n: Int, outer: Int,
                                               line: Int, inner: Int) raises:
     """One call in word kind K: the input converted once when its words are not the accumulator's, the scan or
-    product on the column, and a narrower integer result's low bytes kept."""
+    product on the column, and a narrower integer result's low bytes kept. On a GPU (DEVICE) both the conversion and
+    the narrowing run on the device inside `_run_device` (AGENTS.md "The GPU path": no host pass over the elements
+    between the upload and the download); on the host column they are one pass each over the host's cores."""
+    comptime if DEVICE:
+        _run_device[D, K](op, x, in_code, y, out_code, outer, line, inner)
+    else:
+        _run_host_kind[D, K](op, x, in_code, y, out_code, n, outer, line, inner)
+
+
+def _run_host_kind[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, n: Int, outer: Int,
+                                     line: Int, inner: Int):
+    """`_run_kind` on the host column: `_admit` (only for an input not in the accumulator's words), the scan or
+    product, `_narrow` (only for a narrower integer result)."""
     var src = x
     var held = List[Scalar[D]]()
     if not _in_place(K, in_code):
         held = List[Scalar[D]](unsafe_uninit_length=n)
-        _admit_any[K](x, in_code, Int(held.unsafe_ptr()), n)
+        _admit_any[D, K](x, in_code, Int(held.unsafe_ptr()), n)
         src = Int(held.unsafe_ptr())
     var out_size = fn_item_bytes(out_code)
     var dst = y
@@ -495,17 +628,14 @@ def _run_kind[D: DType, K: Int, DEVICE: Bool](op: Int, x: Int, in_code: Int, y: 
     if K == SCAN_KIND_INT and out_size < 8:
         wide = List[Scalar[D]](unsafe_uninit_length=n)
         dst = Int(wide.unsafe_ptr())
-    comptime if DEVICE:
-        _run_device[D, K](op, src, dst, outer, line, inner)
-    else:
-        _run_host[D, K](op, src, dst, outer, line, inner)
+    _run_host[D, K](op, src, dst, outer, line, inner)
     if dst != y:
         if out_size == 1:
-            _narrow[1](dst, y, n)
+            _narrow[DType.uint8](dst, y, n)
         elif out_size == 2:
-            _narrow[2](dst, y, n)
+            _narrow[DType.uint16](dst, y, n)
         else:
-            _narrow[4](dst, y, n)
+            _narrow[DType.uint32](dst, y, n)
     _ = len(held)  # read by the column above
     _ = len(wide)  # read by the narrowing above
 
