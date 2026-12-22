@@ -842,9 +842,8 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_get_window`: float64 (Nx,)."""
     var fname = String("get_window")
     var nx = q[_Q_N]
-    if nx < 1:
-        # lane w678: SciPy 1.18.1's words and order: Nx is checked before the window (_windows.py :2540-2541)
-        raise Error("ValueError: Parameter Nx=" + String(nx) + " is not a positive integer")
+    # Nx >= 1 is the schema's (signal.json get_window Nx `min`, SciPy 1.18.1's words with Python's repr, so Nx=False
+    # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
     var spec = _window_spec_only(_window(a, q, f, fname), fname)
     var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
