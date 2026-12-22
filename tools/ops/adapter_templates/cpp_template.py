@@ -3500,10 +3500,10 @@ def _xl_states_cpp(plans):
     for c in states:
         out.append("        // %s" % c["case"])
         if c["form"] == "h5ad":
-            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
-                    "SingleCellData" not in classes:
-                cross_language.GAPS.append((c["case"], "the C++ adapter writes no write_h5ad, read_h5ad or "
-                                                       "SingleCellData"))
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
+                                          "adapters.single_cell.run")) or "SingleCellData" not in classes:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData"))
                 continue
             cls = classes["SingleCellData"]["cls"]
             n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
@@ -3520,6 +3520,11 @@ def _xl_states_cpp(plans):
                 out.append("                data.set(mojolearn::Input(e%d, {%d, %d}), %smojolearn::Keywords{{\"slot\", %s}, "
                            "{\"key\", %s}});" % (j, rows, cols, "mojolearn::Input(), " * (n_arrays - 1),
                                                  _cpp_value("str", slot), _cpp_value("str", key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            out += ["                %s;" % fn("adapters.single_cell.run", "{\"function\", %s}, {\"arguments\", %s}, "
+                                                                          "{\"container\", Value(data)}" % (
+                                                                              _cpp_value("str", c["step"]["function"]),
+                                                                              _cpp_value("str", c["step"]["arguments"])))]
             out += ["                %s;" % fn("adapters.h5ad.write_h5ad", "{\"filepath\", Value(path)}, "
                                                                           "{\"adata\", Value(data)}"),
                     "                auto back = %s;" % fn("adapters.h5ad.read_h5ad", "{\"path\", Value(path)}"),
