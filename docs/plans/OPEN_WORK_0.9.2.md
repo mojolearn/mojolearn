@@ -148,6 +148,9 @@ IN the archive, whole: `docs/tests/latest/` (2,098 files: every test's verdict),
 `src/core/verify_references/` (the identity references), `experiments/removed/` (2,592 restore patches),
 `docs/measurements/`. Nothing git-ignored is evidence the repository claims (ignored evidence lives in
 `~/mojolearn-evidence` and R2 and is not cited as being in the repository).
+LANE w621 (2026-12-23): the map is `docs/verification/PAPER_EVIDENCE.md` with `paper_evidence.tsv` (35 rows, its run
+list in order); (ii) is `tools/tests/test_evidence_in_archive.py`; the model-import lanes (49) run in the `main` tier's
+verify smoke, each with a fault arm; `/verification/records/* export-ignore` removed. Not yet run.
 TO DO: (i) Andrew decides whether the measurement boards under `bench/results/` go into the archive (they were
 excluded on 2026-10-08 for a 24 MiB cap of the release legs' tree archive: 21.7 MB today); (ii) a tool test that
 FAILS when any file under an evidence home (`docs/verification/`, `docs/tests/latest/`, `src/core/verify_references/`,
