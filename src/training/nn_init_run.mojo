@@ -173,6 +173,12 @@ def nn_init_uniform(prim: EntryRef, dst: Int, n: Int, low: Float64, high: Float6
                     + schema_float_repr(low) + " > to=" + schema_float_repr(high))
     var lo = Float32(low)
     var span = generator_uniform_span(lo, Float32(high))
+    if not isfinite(span):
+        # lane w682a: torch's uniform_ refuses a range wider than its dtype (aten's check of to - from against
+        # std::numeric_limits<float>::max()); the float32 span was +inf here and every draw infinite
+        raise Error("RuntimeError: uniform_ expects to-from <= std::numeric_limits<float>::max(), but found to="
+                    + schema_float_repr(high) + " and from=" + schema_float_repr(low)
+                    + " which result in to-from to exceed the limit")
     if n == 0:
         return
     rng.take(1)
@@ -213,6 +219,13 @@ def nn_init_trunc_kernel(dst: _DevP, n_in: Int32, seed_lo_in: Int32, seed_hi_in:
     nn_init_trunc_cell(dst, Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), Int(n_in),
                        seed_lo_in.cast[DType.uint32](), seed_hi_in.cast[DType.uint32](),
                        stream_in.cast[DType.uint32](), lo, span, sd, mean, a, b)
+
+
+def nn_init_trunc_far(mean: Float64, std: Float64, a: Float64, b: Float64) -> Bool:
+    """torch's warning test in `_no_grad_trunc_normal_`: `(mean < a - 2 * std) or (mean > b + 2 * std)`, in binary64
+    (the product pinned: it feeds a subtraction). Once per call."""
+    var two_std = pinned_mul_f64(2.0, std)
+    return mean < a - two_std or mean > b + two_std
 
 
 def nn_init_trunc_normal(dst: Int, n: Int, mean: Float64, std: Float64, a: Float64, b: Float64,
@@ -666,6 +679,10 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     elif which == NN_INIT_NORMAL:
         nn_init_normal(_primitive(a), dst, n, f[0], f[1], rng)
     elif which == NN_INIT_TRUNC_NORMAL:
+        if nn_init_trunc_far(f[0], f[1], f[2], f[3]):
+            # torch's warnings.warn (a UserWarning), before its draw (lane w682a: was not given)
+            r.notice(1, String("mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of "
+                               + "values may be incorrect."))
         nn_init_trunc_normal(dst, n, f[0], f[1], f[2], f[3], rng)
     elif which == NN_INIT_CONSTANT:
         nn_init_fill(dst, n, Float32(f[0]))
@@ -680,6 +697,9 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     elif which == NN_INIT_XAVIER_UNIFORM or which == NN_INIT_XAVIER_NORMAL:
         nn_init_xavier(_primitive(a), dst, dims, f[0], which == NN_INIT_XAVIER_UNIFORM, rng)
     elif which == NN_INIT_KAIMING_UNIFORM or which == NN_INIT_KAIMING_NORMAL:
+        if n == 0:
+            # torch's `if 0 in tensor.shape: warnings.warn(...)`, the tensor returned as it is (lane w682a: was silent)
+            r.notice(1, String("Initializing zero-element tensors is a no-op"))
         nn_init_kaiming(_primitive(a), dst, dims, f[0], q[_Q_MODE], q[_Q_NONLINEARITY],
                         which == NN_INIT_KAIMING_UNIFORM, rng)
     elif which == NN_INIT_ORTHOGONAL:
