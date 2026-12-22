@@ -3041,11 +3041,20 @@ fn text_of(o: &Outputs) -> Result<String, String> {
     }
 }
 
-/// THE DIGEST of one answer: the core's function digest, ONE call
-fn digest(name: &str, part: &str, answer: ArrayRef<'_>) {
-    match call_function("digest", &[("value", answer)], &[]) {
+/// One answer as this program holds it: the rank-2 view handed to digest, its dtype word and rows x cols
+struct Answer<'a> {
+    array: ArrayRef<'a>,
+    dtype: &'static str,
+    rows: usize,
+    cols: usize,
+}
+
+/// THE DIGEST of one answer: the core's function digest, ONE call; the line names the dtype and rows x cols handed over
+fn digest(name: &str, part: &str, answer: Answer<'_>) {
+    let Answer { array, dtype, rows, cols } = answer;
+    match call_function("digest", &[("value", array)], &[]) {
         Ok(o) => match text_of(&o) {
-            Ok(t) => line(name, part, &t),
+            Ok(t) => line(name, part, &format!("{t}\t{dtype}\t{rows}x{cols}")),
             Err(t) => refused(name, part, &t),
         },
         Err(e) => refused(name, part, e.text()),
@@ -3053,21 +3062,23 @@ fn digest(name: &str, part: &str, answer: ArrayRef<'_>) {
 }
 
 /// THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1)
-fn shaped<T: mojolearn::Element>(data: &[T], rows: usize, cols: usize) -> Result<ArrayRef<'_>, String> {
-    ArrayRef::new(data, &[rows, cols]).map_err(|e| e.text().to_owned())
+fn shaped<'a, T: mojolearn::Element>(data: &'a [T], rows: usize, cols: usize, dtype: &'static str)
+                                     -> Result<Answer<'a>, String> {
+    let array = ArrayRef::new(data, &[rows, cols]).map_err(|e| e.text().to_owned())?;
+    Ok(Answer { array, dtype, rows, cols })
 }
 
-fn output_ref(o: &Output) -> Result<ArrayRef<'_>, String> {
+fn output_ref(o: &Output) -> Result<Answer<'_>, String> {
     match o {
-        Output::F32(m) => shaped(m.as_slice(), m.rows(), m.cols()),
-        Output::F64(m) => shaped(m.as_slice(), m.rows(), m.cols()),
-        Output::I32(m) => shaped(m.as_slice(), m.rows(), m.cols()),
-        Output::I64(m) => shaped(m.as_slice(), m.rows(), m.cols()),
+        Output::F32(m) => shaped(m.as_slice(), m.rows(), m.cols(), "F32"),
+        Output::F64(m) => shaped(m.as_slice(), m.rows(), m.cols(), "F64"),
+        Output::I32(m) => shaped(m.as_slice(), m.rows(), m.cols(), "I32"),
+        Output::I64(m) => shaped(m.as_slice(), m.rows(), m.cols(), "I64"),
         _ => Err("the answer is not one dense array".to_owned()),
     }
 }
 
-fn nd_ref(a: &NdArray) -> Result<ArrayRef<'_>, String> {
+fn nd_ref(a: &NdArray) -> Result<Answer<'_>, String> {
     let s = a.shape();
     if s.len() > 2 {
         return Err(format!("the output is of rank {} (the test digests rank 2 at most)", s.len()));
@@ -3075,10 +3086,10 @@ fn nd_ref(a: &NdArray) -> Result<ArrayRef<'_>, String> {
     let rows = if s.is_empty() { 1 } else { s[0] };
     let cols = if s.len() == 2 { s[1] } else { 1 };
     match a.data() {
-        ArrayData::F32(v) => shaped(v, rows, cols),
-        ArrayData::F64(v) => shaped(v, rows, cols),
-        ArrayData::I32(v) => shaped(v, rows, cols),
-        ArrayData::I64(v) => shaped(v, rows, cols),
+        ArrayData::F32(v) => shaped(v.as_slice(), rows, cols, "F32"),
+        ArrayData::F64(v) => shaped(v.as_slice(), rows, cols, "F64"),
+        ArrayData::I32(v) => shaped(v.as_slice(), rows, cols, "I32"),
+        ArrayData::I64(v) => shaped(v.as_slice(), rows, cols, "I64"),
         ArrayData::U8(_) => Err("the output is bytes, not one dense array".to_owned()),
     }
 }
