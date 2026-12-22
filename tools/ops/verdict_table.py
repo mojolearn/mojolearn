@@ -131,7 +131,7 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         reach and the library build keys and seams (one staging per job) for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
-        run-units.txt, carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
+        run-units.txt, run.tsv (every row run with its cause), carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
         w131-tools-off-box); the carried native checks' results into --results (marked `reused:`);
         prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the tree-hash fallbacks
     update --table DIR --keys FILE --run RES --sha S --job TAG [--units U]   the rows RES really ran, nothing else
@@ -1409,6 +1409,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     alone."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify, by_bytes = [], 0, 0, 0, 0, 0
+    causes = []
     bytes_now = bytes_now or {}
     for (kind, name), key in sorted(keys.items()):
         if kind == "native" and native is not None and name not in native:
@@ -1432,12 +1433,19 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
             carried.append(dict(row, by="bytes") if same_bytes else row)
             by_bytes += 1 if same_bytes else 0
             continue
+        # (lane w679: each row run with its cause, run.tsv, for the plan before a box is rented and the job's summary)
         if row is None or key == NO_KEY:
             missing += 1
+            causes.append((kind, name, "missing: " + ("no key at this commit" if key == NO_KEY else "no recorded run")))
         elif row["key"] == key and row["verdict"] == "failed" and not everything:
             failed += 1
+            causes.append((kind, name, "failed before: a failed row always runs again (at %s)" % row["ran_sha"][:10]))
         else:
             stale += 1
+            causes.append((kind, name, "every row (--all)" if everything and (same_key or same_bytes) else
+                           "stale: its key moved since its last run at %s%s" % (
+                               row["ran_sha"][:10], "" if not row.get(BYTES_FIELD) or (kind, name) not in bytes_now
+                               else ", and its built library's bytes are not the ones it passed on")))
         if (kind, name) == SMOKE:
             run["verify"].append(smoke)
         else:
@@ -1446,14 +1454,16 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     for name in sorted(set(native or ()) - {n for k, n in keys if k == "native"}):
         run["native"].append(name)
         missing += 1
+        causes.append(("native", name, "missing: no line in the keys file"))
     if run["verify"] and "c" not in run["adapter"]:
         run["adapter"].append("c")
         by_bytes -= sum(1 for r in carried if (r["kind"], r["name"]) == ("adapter", "c") and r.get("by") == "bytes")
         carried = [r for r in carried if (r["kind"], r["name"]) != ("adapter", "c")]
         for_verify = 1
+        causes.append(("adapter", "c", "for the verify lanes: the C runner runs them"))
     run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
     return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify,
-                          "by_bytes": by_bytes}
+                          "by_bytes": by_bytes, "causes": causes}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -1514,6 +1524,8 @@ def cmd_plan(a) -> int:
     (out / "run-native.txt").write_text("".join(n + "\n" for n in run["native"]))
     (out / "run-adapters.txt").write_text(",".join(run["adapter"]) + "\n")
     (out / "run-units.txt").write_text((",".join(run["verify"]) or "none") + "\n")
+    # (lane w679) every row to run with its cause: tools/ops/compile_sched.py plan --explain reads it
+    (out / "run.tsv").write_text("".join(f"{k}\t{n}\t{why}\n" for k, n, why in counts["causes"]))
     (out / "carried.txt").write_text("".join(
         f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}"
         + (" by the built library's bytes (its key moved)" if r.get("by") == "bytes" else "") + "\n" for r in carried))
