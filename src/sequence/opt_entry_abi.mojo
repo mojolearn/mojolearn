@@ -18,6 +18,7 @@ arguments as plain words (sequence/opt_public.mojo documents them):
     SO_EXPORT          seq_optimizer_export   a = addrs, p = [words, handles, ip...]
     SO_IMPORT          seq_optimizer_import   (as SO_EXPORT)
     SO_CLOSE           seq_optimizer_close    p = [words, handles, nh]
+    SO_STEP_MAXIMIZE   seq_optimizer_step     (as SO_STEP; maximize=True, the gradient negated in the kernel)
 
 The result is the entry's count. The caller owns every buffer until the
 synchronous call returns; nothing is retained and no Python object crosses.
@@ -35,7 +36,12 @@ comptime SO_STATE = 4
 comptime SO_EXPORT = 5
 comptime SO_IMPORT = 6
 comptime SO_CLOSE = 7
-comptime SO_OP_COUNT = 8
+#: lane w661 (task O, item 1): SO_STEP for an optimizer built with maximize=True (RMSprop, Adagrad, Adamax, NAdam):
+#: the same words, the step's op_opt launches its compile-time variant OP_OPT_NEG (the gradient negated in the
+#: kernel's register, on every column). The member picks the code once, at construction, so a minimizing step's
+#: dispatch is SO_STEP's as before and pays nothing.
+comptime SO_STEP_MAXIMIZE = 8
+comptime SO_OP_COUNT = 9
 
 
 def seq_opt_rest(p: List[Int], first: Int) raises -> List[Int]:

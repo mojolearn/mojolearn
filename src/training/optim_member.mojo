@@ -113,7 +113,7 @@ from training.schedule_member import nn2b_schedule_spec, nn2b_schedule_door_kind
 from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
 from sequence.opt_entry_abi import (
-    SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT, SO_IMPORT, SO_CLOSE,
+    SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT, SO_IMPORT, SO_CLOSE,
 )
 from training.param_group_spec import ParamGroupSpec, param_group_read
 from autograd.nn_pg import pg_admit_key, pg_check_membership
@@ -151,7 +151,7 @@ from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vect
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
-from training.maximize import maximize_negate  # lane w655 (task O): the sequence optimizers' maximize
+# lane w661 (task O item 1): training.maximize's import removed with `_seq_negate` (the kernel negates: OP_OPT_NEG)
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
 comptime OPTIM_SGD = 0
@@ -420,9 +420,11 @@ struct OptimSlot(Movable, Defaultable):
     var fp: List[Float64]     # the six element-wise scalars (`_fp`), or Adafactor's / LAMB's
     var seq_kind: Int         # `_kind` (sequence/ops OPT_*)
     var flags: Int            # `_flags`
-    # lane w655 (task O, hunk "negate"): RMSprop / Adagrad / Adamax / NAdam maximize=True (torch's `-grad`, read once at
-    # NEW): the step's gradients are negated into the kept scratch (`_seq_negate`); False costs one Bool test per step
-    var negate: Bool
+    # lane w661 (task O item 1, hunk "step_op"): the step's table code, chosen ONCE at NEW (and at a load that replaces
+    # maximize): SO_STEP, or SO_STEP_MAXIMIZE for RMSprop / Adagrad / Adamax / NAdam maximize=True, whose op_opt launch
+    # negates the gradient in the kernel's register on every column (was lane w655's `negate`: a host pass into a copy
+    # of every gradient per step, and one Bool test per gradient tensor per step for every caller)
+    var step_op: Int
     var options: List[String]  # the stored option names (state_dict's "options")
     var option_values: List[Float64]
     var n_total: Int
@@ -495,7 +497,7 @@ struct OptimSlot(Movable, Defaultable):
         self.fp = List[Float64]()
         self.seq_kind = 0
         self.flags = 0
-        self.negate = False
+        self.step_op = SO_STEP
         self.options = List[String]()
         self.option_values = List[Float64]()
         self.n_total = 0
@@ -550,7 +552,8 @@ def _is_nan(x: Float64) -> Bool:
 # OptimSlot gained `device_word` (old-python-core r2 F13); V2 / 2: lane concurrency. V5 / 5 (lane w600, S1): OptimSlot
 # gained `live`, the binding to a Sequential's own parameters (lane w600a: ModuleLive's fields are the model's handle,
 # its layout and the views' kept lists; the export buffer is gone; V5 was never released with the earlier layout).
-# Lane w655 (task O): OptimSlot gained `negate` inside V5, which is still unreleased (0.9.1 shipped V4).
+# Lane w655 (task O): OptimSlot gained `negate` inside V5, which is still unreleased (0.9.1 shipped V4); lane w661
+# replaced it with `step_op` (an Int), still inside the unreleased V5.
 comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
@@ -966,7 +969,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(4, 0.0)
         slot.fp[4] = w.word(5, 0.0)
         slot.flags = 1 if w.word(6, 0.0) != 0.0 else 0
-        slot.negate = w.word(7, 0.0) != 0.0  # lane w655 (task O): maximize, word 7
+        slot.step_op = _seq_step_op(w.word(7, 0.0) != 0.0)  # maximize, word 7 (lane w655; the code: lane w661)
         slot.seq_kind = 3
         slot.options = ["alpha", "eps", "weight_decay", "momentum", "centered"]
         slot.option_values = [slot.fp[1], slot.fp[2], slot.fp[3], slot.fp[4], Float64(slot.flags)]
@@ -975,7 +978,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(3, 0.0)
         slot.fp[5] = w.word(4, 0.0)
         slot.fp[2] = w.word(5, 1e-10)
-        slot.negate = w.word(6, 0.0) != 0.0  # lane w655 (task O): maximize, word 6
+        slot.step_op = _seq_step_op(w.word(6, 0.0) != 0.0)  # maximize, word 6 (lane w655; the code: lane w661)
         slot.seq_kind = 4
         slot.options = ["lr_decay", "weight_decay", "initial_accumulator_value", "eps"]
         slot.option_values = [slot.fp[0], slot.fp[3], slot.fp[5], slot.fp[2]]
@@ -992,7 +995,7 @@ def _new(call: _CallPtr) raises:
             slot.fp[2] = w.word(4, 1e-8)
             slot.fp[3] = w.word(5, 0.0)
             # lane w655 (task O): maximize, Adamax's word 6, NAdam's word 8
-            slot.negate = w.word(8 if kind == OPTIM_NADAM else 6, 0.0) != 0.0
+            slot.step_op = _seq_step_op(w.word(8 if kind == OPTIM_NADAM else 6, 0.0) != 0.0)
             if kind == OPTIM_NADAM:
                 slot.fp[4] = w.word(6, 4e-3)
                 if slot.fp[4] < 0:
@@ -1756,15 +1759,20 @@ def _cast_f32_into(arr: _Arrays, i: Int, n: Int, what: String, mut out: List[Flo
             dst[k] = Float32(p[k])
 
 
-def _seq_negate(mut grad: List[Float32], n: Int):
-    """Lane w655 (task O, hunk "negate"): maximize=True of RMSprop, Adagrad, Adamax and NAdam: torch's
-    `grad = grads[i] if not maximize else -grads[i]` (torch/optim/rmsprop.py `_single_tensor_rmsprop`, adagrad.py,
-    adamax.py, nadam.py: the first statement of the per-tensor body), the sign bit flipped (training/maximize.mojo
-    DEVIATION 6200: exact, `-(+0.0)` is `-0.0`), in the step's kept scratch. Paid only by a caller who asked for
-    maximize: the step bodies (sequence/ops.mojo op_opt) are not touched, so a minimizing step is unchanged."""
-    var p = _F32P(unsafe_from_address=Int(grad.unsafe_ptr()))
-    for k in range(n):  # one pass per gradient tensor per step, only under maximize=True
-        p[k] = maximize_negate(p[k])
+@always_inline
+def _seq_step_op(maximize: Bool) -> Int:
+    """Lane w661 (task O item 1, hunk "step_op"): the sequence optimizers' step table code, chosen once per optimizer
+    (at NEW, and at a load_state_dict that replaces maximize). maximize=True of RMSprop, Adagrad, Adamax and NAdam is
+    torch's `grad = grads[i] if not maximize else -grads[i]` (torch/optim/rmsprop.py `_single_tensor_rmsprop`,
+    adagrad.py, adamax.py, nadam.py: the first statement of the per-tensor body): SO_STEP_MAXIMIZE runs op_opt's
+    compile-time variant OP_OPT_NEG, the sign bit flipped in the kernel's register (training/maximize.mojo DEVIATION
+    6200: exact, `-(+0.0)` is `-0.0`) on the host column and inside the device kernel alike."""
+    return SO_STEP_MAXIMIZE if maximize else SO_STEP
+
+
+# TOMBSTONE: `_seq_negate` (lane w655's maximize=True: a host pass negating a copy of every gradient per step, also on
+# the GPU column; not an experiment) deleted 2026-12-23 by lane w661 (task O item 1): op_opt's OP_OPT_NEG variant
+# negates in the kernel; code recoverable at 28d3b25059 (docs/TOMBSTONES.md "The sequence optimizers' host negation").
 
 
 # TOMBSTONE: `_cast_i32` (the flat checkpoint's buf_initialized words; not an experiment) deleted 2026-12-23 by lane
@@ -1993,7 +2001,9 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
         var code = arr.dtype(gi)
         # (Andrew, 2026-12-14: a float64 gradient is accepted through the common conversion below, as an integer one
         # is: this step reads its gradients and writes nothing into them. Deleted: the float64 refusal here)
-        if code == MEMBER_F32 and not slot[].negate:
+        # lane w661 (task O item 1): maximize=True no longer copies the gradient (the kernel negates it; op_opt never
+        # writes its gradient slot, so the caller's gradient is read, never written, as torch); the test is the old one
+        if code == MEMBER_F32:
             slot[].a.append(arr.address(gi))
         else:
             # the door's seq_cast (a non-float32 real gradient converted once, into the slot's kept scratch)
@@ -2001,10 +2011,6 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].cast.append(List[Float32]())
             # audit-nn: cast into the kept scratch (was a new List per cast tensor per step)
             _cast_f32_into(arr, gi, arr.elements(gi), "gradient", slot[].cast[casts])
-            if slot[].negate:
-                # lane w655 (task O, hunk "negate"): maximize=True, torch's `grad = -grad` before the update: the
-                # caller's gradient is read, never written (as torch), the scratch negated by the sign bit
-                _seq_negate(slot[].cast[casts], arr.elements(gi))
             slot[].a.append(Int(slot[].cast[casts].unsafe_ptr()))
             casts += 1
     slot[].p.append(Int(slot[].words.unsafe_ptr()))
@@ -2049,8 +2055,9 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].f.append(slot[].lr)
     for k in range(len(slot[].fp)):  # small-loop(the optimizer's scalars: at most six)
         slot[].f.append(slot[].fp[k])
+    # lane w661: the element-wise kinds' code (SO_STEP or SO_STEP_MAXIMIZE) is the slot's, chosen once at NEW
     _ = _table(_seq_table(), slot, SO_ADAFACTOR_STEP if kind == OPTIM_ADAFACTOR else (
-        SO_LAMB_STEP if kind == OPTIM_LAMB else SO_STEP))
+        SO_LAMB_STEP if kind == OPTIM_LAMB else slot[].step_op))
     _ = arr
 
 
@@ -2156,7 +2163,8 @@ def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
     _ = v.dict_number(0, "param_groups.1.lr", found)
     if found:
         raise Error("ValueError: loaded state dict has a different number of parameter groups (Adafactor has one)")
-    _seq_options_agree(slot, v, String("Adafactor"))
+    # lane w661 (task O): the saved options are taken, as torch's load does (was refused when they differed)
+    var options = _seq_options_saved(slot, v, String("Adafactor"))
     var t = 0
     var saved_any = False
     var copies = List[List[Float32]]()
@@ -2186,6 +2194,7 @@ def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
             c += 1
     slot[].words[0] = Int64(Int(t))
     slot[].lr = lr
+    _seq_options_take(slot, options)  # lane w661: after the last refusal
     slot[].words[4] = 1
     slot[].words[5] = 1
     slot[].words[6] = 0
@@ -2297,7 +2306,7 @@ def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, mut nesting: 
         _put_f64(call, gp + "weight_decay", slot[].fp[4])
         _put_u8(call, gp + "maximize", slot[].flags != 0)
     elif slot[].kind != OPTIM_LION:
-        _put_u8(call, gp + "maximize", slot[].negate)
+        _put_u8(call, gp + "maximize", slot[].step_op == SO_STEP_MAXIMIZE)  # lane w661: the step code says it
     var J = len(slot[].sizes) if slot[].kind != OPTIM_ADAFACTOR else len(slot[].ranks)
     var indices = List[Int](capacity=J)
     for i in range(J):  # driver-loop: over the parameter tensors (their indices)
@@ -2339,44 +2348,100 @@ def _seq_state_names(slot: _SlotPtr) -> List[String]:
     return names^
 
 
-def _seq_options_agree(slot: _SlotPtr, v: _Vals, name: String) raises:
-    """A load's saved options other than lr must be this optimizer's own (lane w655, task O): the sequence
-    optimizers read their options once, at construction (their step words), so a saved group with other options is
-    refused in words, never loaded half (torch's load_state_dict takes them; here make the optimizer with them).
-    Once per load: one lookup per stored option."""
+def _seq_option_word(kind: Int, i: Int) -> Int:
+    """The step word (`fp` index) of stored option i of an element-wise sequence optimizer, -1 for the flag word
+    (`_new` stores them in this order: RMSprop alpha eps weight_decay momentum centered; Adagrad lr_decay weight_decay
+    initial_accumulator_value eps; Lion betas weight_decay; Adamax betas eps weight_decay; NAdam betas eps
+    weight_decay momentum_decay decoupled_weight_decay). Lane w661 (task O)."""
+    if kind == OPTIM_RMSPROP:
+        return i + 1 if i < 4 else -1
+    if kind == OPTIM_ADAGRAD:
+        var adagrad: List[Int] = [0, 3, 5, 2]
+        return adagrad[i]
+    if kind == OPTIM_LION:
+        return i if i < 2 else 3
+    return i if i < 5 else -1
+
+
+def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String) raises -> List[Float64]:
+    """The options a load takes (lane w661, task O; was lane w655's `_seq_options_agree`, which refused saved options
+    that differ): torch's `Optimizer.load_state_dict` REPLACES every group's options with the saved ones (torch 2.11
+    torch/optim/optimizer.py `update_group`: `new_group["params"] = group["params"]`, every other key the saved
+    group's), so the load takes them: the stored options in their order, then Adafactor's / LAMB's step words, then
+    maximize (0 / 1), each the saved value or, when the saved group lacks the key, this optimizer's own. Read and
+    checked here, before any state is taken (never loaded half); `_seq_options_take` applies them after the last
+    refusal. A saved RMSprop momentum on / off or centered that differs is refused in words: it changes which buffers
+    the state holds (momentum_buffer, grad_avg), which torch only creates at a parameter's first step, so torch's own
+    next step fails on such a dict too. Once per load: one lookup per option."""
     var gp = String("param_groups.0.")
     var found = False
+    var kind = slot[].kind
+    var saved = List[Float64](capacity=len(slot[].options) + 6)
     for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
         var x = v.dict_number(0, gp + slot[].options[i], found)
-        if found and x != slot[].option_values[i]:
-            raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved " + slot[].options[i]
-                + " is " + String(x) + ", this optimizer's " + String(slot[].option_values[i])
-                + "; make the optimizer with the saved options")
+        saved.append(x if found else slot[].option_values[i])
     # Adafactor's and LAMB's options are their step words (`_seq_group_options` writes them from there)
     var keys = List[String]()
-    var mine_words = List[Float64]()
-    if slot[].kind == OPTIM_ADAFACTOR:
+    if kind == OPTIM_ADAFACTOR:
         keys = ["beta2_decay", "eps.0", "eps.1", "d", "weight_decay"]
-        mine_words = [slot[].fp[0], slot[].fp[1], slot[].fp[2], slot[].fp[3], slot[].fp[4]]
-    elif slot[].kind == OPTIM_LAMB:
+    elif kind == OPTIM_LAMB:
         keys = ["betas.0", "betas.1", "eps", "weight_decay"]
-        mine_words = [slot[].fp[0], slot[].fp[1], slot[].fp[2], slot[].fp[3]]
     for i in range(len(keys)):  # small-loop(at most five step words)
         var y = v.dict_number(0, gp + keys[i], found)
-        if found and y != mine_words[i]:
-            raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved " + keys[i] + " is "
-                + String(y) + ", this optimizer's " + String(mine_words[i]) + "; make the optimizer with the saved "
-                + "options")
+        saved.append(y if found else slot[].fp[i])
+    var mine = slot[].flags != 0 if kind == OPTIM_ADAFACTOR else slot[].step_op == SO_STEP_MAXIMIZE
     var saved_max = v.dict_number(0, gp + "maximize", found)
-    var mine = slot[].flags != 0 if slot[].kind == OPTIM_ADAFACTOR else slot[].negate
-    if found and (saved_max != 0.0) != mine:
-        raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved maximize differs from this "
-            + "optimizer's; make the optimizer with the saved options")
+    saved.append((1.0 if saved_max != 0.0 else 0.0) if found else (1.0 if mine else 0.0))
+    # the construction's checks, on the saved values (`_new`)
+    if kind == OPTIM_RMSPROP:
+        var momentum_changes = (saved[3] > 0.0) != (slot[].option_values[3] > 0.0)
+        if momentum_changes or (saved[4] != 0.0) != (slot[].option_values[4] != 0.0):
+            raise Error("ValueError: mojolearn.RMSprop.load_state_dict: the saved momentum / centered change which "
+                + "buffers the state holds (momentum_buffer, grad_avg); make the optimizer with momentum > 0 and "
+                + "centered as saved")
+    elif kind == OPTIM_ADAMAX:
+        if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
+            raise Error("ValueError: Adamax betas must lie in [0, 1)")
+    elif kind == OPTIM_NADAM:
+        if saved[4] < 0:
+            raise Error("ValueError: NAdam momentum_decay must be >= 0")
+    elif kind == OPTIM_ADAFACTOR:
+        if saved[0] > 0 or saved[3] < 1 or saved[4] < 0:
+            raise Error("ValueError: Adafactor requires beta2_decay <= 0, d >= 1 and nonnegative lr/weight_decay")
+    elif kind == OPTIM_LAMB:
+        if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
+            raise Error("ValueError: LAMB betas must lie in [0, 1)")
+    return saved^
+
+
+def _seq_options_take(slot: _SlotPtr, saved: List[Float64]):
+    """`_seq_options_saved`'s values into the optimizer (lane w661, task O): the stored options and their step words
+    (or the flag word), Adafactor's / LAMB's step words, and maximize (Adafactor's flag; the element-wise kinds'
+    step code, `_seq_step_op`: chosen here once, never per step). Once per load."""
+    var kind = slot[].kind
+    var m = len(slot[].options)
+    for i in range(m):  # small-loop(the stored options: at most six)
+        slot[].option_values[i] = saved[i]
+        var word = _seq_option_word(kind, i)
+        if word >= 0:
+            slot[].fp[word] = saved[i]
+        else:
+            slot[].flags = 1 if saved[i] != 0.0 else 0
+    var words = 5 if kind == OPTIM_ADAFACTOR else (4 if kind == OPTIM_LAMB else 0)
+    for i in range(words):  # small-loop(at most five step words)
+        slot[].fp[i] = saved[m + i]
+    var maximize = saved[m + words] != 0.0
+    if kind == OPTIM_ADAFACTOR:
+        # Adafactor's ascent flag is its state word W_FLAGS (8; sequence/opt_public.mojo), which its step reads
+        slot[].flags = 1 if maximize else 0
+        slot[].words[8] = Int64(slot[].flags)
+    elif kind != OPTIM_LION and kind != OPTIM_LAMB:
+        slot[].step_op = _seq_step_op(maximize)
 
 
 def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     """`load_state_dict(sd)` in torch's layout, as `_seq_state_dict` answers it (lane w655, task O): param_groups[0]'s
-    lr (its other options must be this optimizer's: `_seq_options_agree`), then every parameter's step and buffers,
+    lr and the other saved options (taken, as torch's load: `_seq_options_saved` / `_seq_options_take`, lane w661), then every parameter's step and buffers,
     each checked against its parameter's size before any is taken and placed at the parameter's offset in the flat
     slot (SO_IMPORT); the parameters carry one step here, so a saved state is every parameter's or none (an empty
     "state" is a fresh optimizer: step 0, zero buffers, Adagrad's sum at initial_accumulator_value). A buffer torch
@@ -2400,9 +2465,11 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     if found:
         raise Error("ValueError: loaded state dict has a different number of parameter groups (" + name
             + " has one)")
-    _seq_options_agree(slot, v, name)
+    # lane w661 (task O): the saved options are taken, as torch's load does (was refused when they differed)
+    var options = _seq_options_saved(slot, v, name)
     var names = _seq_state_names(slot)
-    var fill = Float32(slot[].fp[5]) if slot[].kind == OPTIM_ADAGRAD else Float32(0)
+    # an empty saved state is a fresh optimizer: Adagrad's sum at the SAVED initial_accumulator_value (option 2)
+    var fill = Float32(options[2]) if slot[].kind == OPTIM_ADAGRAD else Float32(0)
     var saved = List[List[Float32]]()
     for s in range(k):  # small-loop(the state slots)
         saved.append(List[Float32](length=max(n, 1), fill=fill if s == 1 else Float32(0)))
@@ -2441,6 +2508,7 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     var sc_t = 0.0
     var sc = slot[].sc.copy()
     slot[].lr = lr
+    _seq_options_take(slot, options)  # lane w661: after the last refusal, before the replay reads them
     slot[].a.clear()
     slot[].p.clear()
     slot[].f.clear()

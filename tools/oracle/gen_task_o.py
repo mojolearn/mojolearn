@@ -64,10 +64,68 @@ def torch_values():
     return out
 
 
+#: lane w661 (task O): the member cases of src/capi/tests/member_cases_w661.json (compared only: a member case's hand
+#: work is fixed by hand, never rewritten). Each: the torch optimizer, the parameter, the step gradients, the buffers.
+#: LAMB has no torch class (timm's Lamb; its case is hand-worked only).
+MEMBER_CASES = ROOT / "src" / "capi" / "tests" / "member_cases_w661.json"
+
+
+def _steps(make, p0, grads, names):
+    """`make(params)` over one float32 tensor p0; one step per gradient; the state's `names` as float32 lists."""
+    import torch
+    p = torch.nn.Parameter(torch.tensor(p0, dtype=torch.float32))
+    opt = make([p])
+    for g in grads:
+        p.grad = torch.tensor(g, dtype=torch.float32)
+        opt.step()
+    state = opt.state[p]
+    return {name: [float(x) for x in state[name].to(torch.float32).tolist()] for name in names}
+
+
+def member_case_values():
+    """{case: {state name: values}} from torch."""
+    import torch
+    o = torch.optim
+    return {
+        "w661_adam_two_steps": _steps(lambda ps: o.Adam(ps, lr=0.5, betas=(0.5, 0.75), eps=2.0, foreach=False),
+                                      [1.0, -2.0], [[2.0, -6.0], [2.0, -6.0]], ["exp_avg", "exp_avg_sq"]),
+        "w661_rmsprop_maximize_momentum": _steps(
+            lambda ps: o.RMSprop(ps, lr=0.5, alpha=0.75, momentum=0.5, maximize=True, foreach=False),
+            [1.0, -2.0], [[2.0, -6.0]], ["square_avg", "momentum_buffer"]),
+        "w661_adagrad_maximize_weight_decay": _steps(
+            lambda ps: o.Adagrad(ps, lr=0.5, weight_decay=0.5, maximize=True, foreach=False),
+            [2.0, -4.0], [[2.0, -6.0]], ["sum"]),
+        "w661_adamax_maximize_two_steps": _steps(
+            lambda ps: o.Adamax(ps, lr=0.5, betas=(0.5, 0.75), maximize=True, foreach=False),
+            [1.0, -2.0], [[2.0, -6.0], [4.0, -2.0]], ["exp_avg", "exp_inf"]),
+        "w661_nadam_maximize_two_steps": _steps(
+            lambda ps: o.NAdam(ps, lr=0.5, betas=(0.5, 0.75), momentum_decay=0.0, maximize=True, foreach=False),
+            [1.0, -2.0], [[2.0, -6.0], [4.0, -2.0]], ["exp_avg", "exp_avg_sq"]),
+    }
+
+
+def member_case_problems():
+    """Every w661 member case expectation that differs from torch's value."""
+    doc = json.loads(MEMBER_CASES.read_text())
+    want = member_case_values()
+    problems = []
+    for case in doc["cases"]:
+        got = want.get(case["name"])
+        if got is None:
+            continue
+        for call in case["calls"]:
+            for e in call.get("expect", []):
+                key = e["of"].rsplit(".", 1)[-1]
+                if e["values"] != got.get(key):
+                    problems.append("%s %s: case %s, torch %s" % (case["name"], e["of"], e["values"], got.get(key)))
+    return problems
+
+
 def main(argv):
     write = "--write" in argv
     doc = json.loads(LANES.read_text())
     want = torch_values()
+    member = member_case_problems()
     problems = []
     for lane in doc["lanes"]:
         got = want.get(lane["lane"], {})
@@ -81,9 +139,9 @@ def main(argv):
                     e["values"] = got[key]
     if write and problems:
         LANES.write_text(json.dumps(doc, indent=1) + "\n")
-    for line in problems:
+    for line in problems + member:
         print(line)
-    return 1 if problems and not write else 0
+    return 1 if member or (problems and not write) else 0
 
 
 if __name__ == "__main__":
