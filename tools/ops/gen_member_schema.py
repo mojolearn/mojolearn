@@ -605,6 +605,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane integ2: COPY_KEYS (`expand_copies`, before the checks) and the defaults over copied params;
                   # p1c2's cross_vendor trainer whose operations run on a GPU column only (manifest)
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
+                  # lane w655 (task O): the copied params a class does not take (AdamW: Adam's decoupled_weight_decay)
+                  "same_params_omit",
                   "gpu_only_operations",
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
@@ -4385,6 +4387,17 @@ def expand_copies(doc, path):
                 for f in fields:
                     if not e.get(f) and src.get(f):
                         e[f] = copy.deepcopy(src[f])
+    for e in ests:
+        # lane w655 (task O): "same_params_omit" [names] drops copied params the class does not take (torch's AdamW has
+        # no decoupled_weight_decay; Adam has); each name must be one of the copied params
+        omit = e.get("same_params_omit")
+        if omit is None:
+            continue
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if "same_params_as" not in e or not isinstance(omit, list) or not all(k in names for k in omit):
+            problem("%s %s" % (path.name, e.get("name")), "same_params_omit lists params copied by same_params_as")
+            continue
+        e["params"] = [p for p in e["params"] if not (isinstance(p, dict) and p.get("name") in omit)]
     for e in ests:
         if "param_defaults" not in e:
             continue

@@ -571,16 +571,19 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
             o[_O_MOMENTUM] = _sv_float(momentum)
             o[_O_NESTEROV] = _sv_bool(_w(n, 5, 0.0) != 0.0)
     elif kind == _K_ADAM or kind == _K_ADAMW:
-        # [2] beta1 [3] beta2 [4] eps [5] weight_decay [14] amsgrad (-1 None)
-        _no(_w(n, 14, -1.0) > 0.0, cls, "amsgrad=True is not served by Sequential's fit")
-        o[_O_OPTIMIZER] = _sv_text(String("adam") if kind == _K_ADAM else String("adamw"))
+        # [2] beta1 [3] beta2 [4] eps [5] weight_decay [14] amsgrad (0 / 1) [20] Adam's decoupled_weight_decay
+        # (lane w655, task O: Adam(decoupled_weight_decay=True) is AdamW's rule, so the fit's 'adamw')
+        _no(_w(n, 14, 0.0) > 0.0, cls, "amsgrad=True is not served by Sequential's fit")
+        var decoupled = kind == _K_ADAMW or _w(n, 20, 0.0) != 0.0
+        o[_O_OPTIMIZER] = _sv_text(String("adamw") if decoupled else String("adam"))
         o[_O_BETA1] = _sv_float(_w(n, 2, 0.9))
         o[_O_BETA2] = _sv_float(_w(n, 3, 0.999))
         o[_O_EPS] = _sv_float(_w(n, 4, 1e-8))
         o[_O_WD] = _sv_float(_w(n, 5, 0.0))
     elif kind == _K_RMSPROP:
-        # [2] alpha [3] eps [4] weight_decay [5] momentum [6] centered [12 ..] module
+        # [2] alpha [3] eps [4] weight_decay [5] momentum [6] centered [7] maximize (lane w655) [12 ..] module
         _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
+        _no(_w(n, 7, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
         o[_O_OPTIMIZER] = _sv_text("rmsprop")
         o[_O_ALPHA] = _sv_float(_w(n, 2, 0.99))
         o[_O_EPS] = _sv_float(_w(n, 3, 1e-8))
@@ -588,8 +591,9 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
         o[_O_MOMENTUM] = _sv_float(_w(n, 5, 0.0))
         o[_O_CENTERED] = _sv_bool(_w(n, 6, 0.0) != 0.0)
     elif kind == _K_ADAGRAD:
-        # [2] lr_decay [3] weight_decay [4] initial_accumulator_value [5] eps [12 ..] module
+        # [2] lr_decay [3] weight_decay [4] initial_accumulator_value [5] eps [6] maximize (lane w655) [12 ..] module
         _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
+        _no(_w(n, 6, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
         o[_O_OPTIMIZER] = _sv_text("adagrad")
         o[_O_LR_DECAY] = _sv_float(_w(n, 2, 0.0))
         o[_O_WD] = _sv_float(_w(n, 3, 0.0))
@@ -623,7 +627,9 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
     elif kind == _K_ADAMAX or kind == _K_NADAM or kind == _K_RADAM:
         # [2] beta1 [3] beta2 [4] eps [5] weight_decay; NAdam [6] momentum_decay [7] decoupled_weight_decay; RAdam
         # [6] decoupled_weight_decay [7] maximize; Adamax / NAdam [12 ..] module
-        _no((kind != _K_RADAM and _w(n, 12, 0.0) != 0.0) or (kind == _K_RADAM and _w(n, 7, 0.0) != 0.0), cls,
+        # lane w655 (task O): Adamax's maximize is word 6, NAdam's word 8 (RAdam's word 7, as before)
+        var maximize_word = 7 if kind == _K_RADAM else (8 if kind == _K_NADAM else 6)
+        _no((kind != _K_RADAM and _w(n, 12, 0.0) != 0.0) or _w(n, maximize_word, 0.0) != 0.0, cls,
             "an optimizer given to configure is made without parameters and minimizes (no module=, no maximize)")
         o[_O_OPTIMIZER] = _sv_text(String("adamax") if kind == _K_ADAMAX else (String("nadam") if kind == _K_NADAM
                                    else String("radam")))

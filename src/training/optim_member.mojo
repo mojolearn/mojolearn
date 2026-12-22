@@ -150,6 +150,7 @@ from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vect
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
+from training.maximize import maximize_negate  # lane w655 (task O): the sequence optimizers' maximize
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)
 comptime OPTIM_SGD = 0
@@ -417,6 +418,9 @@ struct OptimSlot(Movable, Defaultable):
     var fp: List[Float64]     # the six element-wise scalars (`_fp`), or Adafactor's / LAMB's
     var seq_kind: Int         # `_kind` (sequence/ops OPT_*)
     var flags: Int            # `_flags`
+    # lane w655 (task O, hunk "negate"): RMSprop / Adagrad / Adamax / NAdam maximize=True (torch's `-grad`, read once at
+    # NEW): the step's gradients are negated into the kept scratch (`_seq_negate`); False costs one Bool test per step
+    var negate: Bool
     var options: List[String]  # the stored option names (state_dict's "options")
     var option_values: List[Float64]
     var n_total: Int
@@ -489,6 +493,7 @@ struct OptimSlot(Movable, Defaultable):
         self.fp = List[Float64]()
         self.seq_kind = 0
         self.flags = 0
+        self.negate = False
         self.options = List[String]()
         self.option_values = List[Float64]()
         self.n_total = 0
@@ -543,6 +548,7 @@ def _is_nan(x: Float64) -> Bool:
 # OptimSlot gained `device_word` (old-python-core r2 F13); V2 / 2: lane concurrency. V5 / 5 (lane w600, S1): OptimSlot
 # gained `live`, the binding to a Sequential's own parameters (lane w600a: ModuleLive's fields are the model's handle,
 # its layout and the views' kept lists; the export buffer is gone; V5 was never released with the earlier layout).
+# Lane w655 (task O): OptimSlot gained `negate` inside V5, which is still unreleased (0.9.1 shipped V4).
 comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
@@ -917,21 +923,24 @@ def _new(call: _CallPtr) raises:
             g.hyper = OptHyper(kind, 1 if nesterov else 0, maximize, w.word(1, 1e-3), 0.9, 0.999, 1e-8, w.word(4, 0.0),
                                w.word(2, 0.0), w.word(3, 0.0), 0.0)
         else:
-            g.hyper = OptHyper(kind, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
+            # lane w655 (task O, hunk "decoupled"): Adam(decoupled_weight_decay=True) (word 20, torch's argument) is
+            # AdamW's rule: the group takes AdamW's kind, so the one AdamW body steps it (no second body); read once
+            var body = OPTIM_ADAMW if kind == OPTIM_ADAM and w.word(20, 0.0) != 0.0 else kind
+            g.hyper = OptHyper(body, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
                                w.word(5, 0.0), 0.0, 0.0, 0.0)
-            # fast-kernels2 (2026-12-07): amsgrad (word 14: None -1, False 0, True 1). An identical library refuses
-            # any given value with the words the schema refused it with before (identical unchanged); so does the
+            # fast-kernels2 (2026-12-07): amsgrad (word 14). Lane w655 (task O, hunk "amsgrad"): torch's sixth
+            # positional, default False, packed 0 / 1 (was None -1 by default, any given value refused in an identical
+            # library); only True is refused here: by an identical library, in the words the schema used, and by the
             # CPU column, whose optimizer table has no amsgrad step. A fast GPU library runs
             # training/adam_amsgrad_fast.mojo for True. Read once here, never per step.
-            var ams = w.word(14, -1.0)
-            if ams >= 0.0:
+            if w.word(14, 0.0) != 0.0:
                 comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
                     optimizer_keyword_refusal("amsgrad", "Adam")
                 elif MEMBER_ROUTE_COLUMN_HOST:
-                    raise Error("TypeError: mojolearn." + name + ": amsgrad= is served by a fast GPU library; "
-                        + "this CPU library has no amsgrad step")
+                    raise Error("TypeError: mojolearn." + name + ": amsgrad=True is served by a fast GPU library; "
+                        + "this CPU library has no amsgrad step (amsgrad=False is the plain step)")
                 else:
-                    slot.amsgrad = ams != 0.0
+                    slot.amsgrad = True
         slot.accumulation = accumulation
         slot.resident_wanted = w.int_word(8, -1)
         slot.lr = g.hyper.lr
@@ -958,6 +967,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(4, 0.0)
         slot.fp[4] = w.word(5, 0.0)
         slot.flags = 1 if w.word(6, 0.0) != 0.0 else 0
+        slot.negate = w.word(7, 0.0) != 0.0  # lane w655 (task O): maximize, word 7
         slot.seq_kind = 3
         slot.options = ["alpha", "eps", "weight_decay", "momentum", "centered"]
         slot.option_values = [slot.fp[1], slot.fp[2], slot.fp[3], slot.fp[4], Float64(slot.flags)]
@@ -966,6 +976,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(3, 0.0)
         slot.fp[5] = w.word(4, 0.0)
         slot.fp[2] = w.word(5, 1e-10)
+        slot.negate = w.word(6, 0.0) != 0.0  # lane w655 (task O): maximize, word 6
         slot.seq_kind = 4
         slot.options = ["lr_decay", "weight_decay", "initial_accumulator_value", "eps"]
         slot.option_values = [slot.fp[0], slot.fp[3], slot.fp[5], slot.fp[2]]
@@ -981,6 +992,8 @@ def _new(call: _CallPtr) raises:
         else:
             slot.fp[2] = w.word(4, 1e-8)
             slot.fp[3] = w.word(5, 0.0)
+            # lane w655 (task O): maximize, Adamax's word 6, NAdam's word 8
+            slot.negate = w.word(8 if kind == OPTIM_NADAM else 6, 0.0) != 0.0
             if kind == OPTIM_NADAM:
                 slot.fp[4] = w.word(6, 4e-3)
                 if slot.fp[4] < 0:
@@ -1665,6 +1678,17 @@ def _cast_f32_into(arr: _Arrays, i: Int, n: Int, what: String, mut out: List[Flo
             dst[k] = Float32(p[k])
 
 
+def _seq_negate(mut grad: List[Float32], n: Int):
+    """Lane w655 (task O, hunk "negate"): maximize=True of RMSprop, Adagrad, Adamax and NAdam: torch's
+    `grad = grads[i] if not maximize else -grads[i]` (torch/optim/rmsprop.py `_single_tensor_rmsprop`, adagrad.py,
+    adamax.py, nadam.py: the first statement of the per-tensor body), the sign bit flipped (training/maximize.mojo
+    DEVIATION 6200: exact, `-(+0.0)` is `-0.0`), in the step's kept scratch. Paid only by a caller who asked for
+    maximize: the step bodies (sequence/ops.mojo op_opt) are not touched, so a minimizing step is unchanged."""
+    var p = _F32P(unsafe_from_address=Int(grad.unsafe_ptr()))
+    for k in range(n):  # one pass per gradient tensor per step, only under maximize=True
+        p[k] = maximize_negate(p[k])
+
+
 def _cast_i32(arr: _Arrays, i: Int, n: Int) raises -> List[Int32]:
     if arr.elements(i) != n:
         raise Error("ValueError: buf_initialized does not match the optimizer parameter registry")
@@ -1875,7 +1899,7 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
         var code = arr.dtype(gi)
         # (Andrew, 2026-12-14: a float64 gradient is accepted through the common conversion below, as an integer one
         # is: this step reads its gradients and writes nothing into them. Deleted: the float64 refusal here)
-        if code == MEMBER_F32:
+        if code == MEMBER_F32 and not slot[].negate:
             slot[].a.append(arr.address(gi))
         else:
             # the door's seq_cast (a non-float32 real gradient converted once, into the slot's kept scratch)
@@ -1883,6 +1907,10 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].cast.append(List[Float32]())
             # audit-nn: cast into the kept scratch (was a new List per cast tensor per step)
             _cast_f32_into(arr, gi, arr.elements(gi), "gradient", slot[].cast[casts])
+            if slot[].negate:
+                # lane w655 (task O, hunk "negate"): maximize=True, torch's `grad = -grad` before the update: the
+                # caller's gradient is read, never written (as torch), the scratch negated by the sign bit
+                _seq_negate(slot[].cast[casts], arr.elements(gi))
             slot[].a.append(Int(slot[].cast[casts].unsafe_ptr()))
             casts += 1
     slot[].p.append(Int(slot[].words.unsafe_ptr()))
