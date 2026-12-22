@@ -419,6 +419,15 @@ def _need(what: String, have: Int, inputs: Int, ints: Int, have_ints: Int, float
                     + " integers and " + String(floats) + " floats")
 
 
+def _normalized_shape_check(what: String, last: Int, normalized: Int) raises:
+    """lane w642 (PyTorch alignment N4): torch's normalized_shape of Session.layer_norm / rms_norm, one compare with
+    the input's last axis (the only normalized axis the bodies serve)."""
+    if normalized != last:
+        raise Error("ValueError: " + what + ": normalized_shape (" + String(normalized) + ",) must be the length of "
+                    + "input's last axis, " + String(last) + "; normalizing over more than the last axis is not "
+                    + "supported (reshape so the normalized axes are one)")
+
+
 def _seed(lo: Int, hi: Int) raises -> UInt64:
     if lo < 0 or hi < 0 or lo > 0xFFFFFFFF or hi > 0xFFFFFFFF:
         raise Error("ops: the seed words must be 32-bit non-negative values")
@@ -2058,9 +2067,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 t = rn_as_shape(self.tape, self.ex, t, rn_shape(ld, "ops: linear"))
         elif code == OPS_LAYER_NORM:
             _need("layer_norm", n, 3, 0, ni, 1, nf)
+            # lane w642 (N4): an optional int word, torch's normalized_shape (Session.layer_norm), checked against the
+            # last axis the body reads anyway; absent (the importer, scVI, a recorded program of before): no check
+            if ni > 0:
+                _normalized_shape_check("layer_norm", self.tape.cols(x[0]), ints[0])
             t = layer_norm(self.tape, self.ex, x[0], x[1], x[2], fs[0])
         elif code == OPS_RMS_NORM:
             _need("rms_norm", n, 2, 0, ni, 1, nf)
+            if ni > 0:
+                _normalized_shape_check("rms_norm", self.tape.cols(x[0]), ints[0])
             t = graph_rms_norm(self.tape, self.ex, x[0], x[1], fs[0])
         elif code == OPS_TRANSFORMER_SOFTMAX:
             _need("transformer_softmax", n, 1, 0, ni, 0, nf)

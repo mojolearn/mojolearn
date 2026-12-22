@@ -814,6 +814,37 @@ def session_h(a: SessionArgs, k: Int, what: String = "handle") raises -> Int:
     return a.integer(k, what, 1)
 
 
+# lane w642 (N4): torch's default eps of F.rms_norm for float32 input, torch.finfo(torch.float32).eps = 2**-23
+comptime _FLOAT32_EPS = Float32(1.1920928955078125e-07)
+
+
+def _normalized_features(a: SessionArgs, k: Int, name: String) raises -> Int:
+    """lane w642 (PyTorch alignment N4): torch's normalized_shape of layer_norm / rms_norm, an int or a list of one
+    int (the last axis, the one axis the bodies normalize over); a longer list is refused in words. Once per call."""
+    if a.is_int(k):
+        return a.integer(k, "normalized_shape", 1)
+    if not a.is_list(k):
+        raise Error("TypeError: " + name + ": normalized_shape must be an int or a list of one int")
+    if a.count(k) != 1:
+        raise Error("ValueError: " + name + ": normalized_shape lists " + String(a.count(k)) + " axes; normalizing "
+                    + "over more than the last axis is not supported (reshape so the normalized axes are one)")
+    return a.item(k, 0, "normalized_shape", 1)
+
+
+def _norm_affine[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], a: SessionArgs, k: Int, what: String, features: Int, fill: Float32,
+) raises -> Int:
+    """lane w642 (N4): the weight / bias tensor of slot k, or, when the caller gave None (torch's default), a new
+    constant (1, features) tensor of `fill` (ones for a weight, zeros for a bias). The constant is made only for a
+    caller who leaves the tensor out; one given tensor costs one kind read, as before."""
+    if not a.nil(k):
+        return a.integer(k, what, 1)
+    var no_handles = List[Int]()
+    var shape: List[Int] = [1, features]
+    var value: List[Float32] = [fill]
+    return s.op(30, no_handles, shape, value)
+
+
 def session_embedding_refusals(a: SessionArgs) raises:
     """lane w642 (PyTorch alignment N4): Session.embedding's torch options this operation does not serve, refused by
     name (finals 3 max_norm, 5 scale_grad_by_freq, 6 sparse; 4 norm_type is read by torch only with max_norm). Three
@@ -2197,13 +2228,22 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if len(ints) != len(indices):
             raise Error("ValueError: index takes one axis for each index tensor")
     elif op == _SOP_LAYER_NORM:
+        # lane w642 (PyTorch alignment N4): torch's F.layer_norm(input, normalized_shape, weight=None, bias=None,
+        # eps=1e-5): slots 0-4. normalized_shape goes to the op as its one int word (the op compares it with the last
+        # axis it reads anyway); a weight or bias given as None is a constant (1, features) of ones or zeros made here,
+        # paid only by the caller who leaves it out
         code = 20
-        hs.append(a.integer(0, "input", 1))
-        hs.append(a.integer(1, "weight", 1))
-        hs.append(a.integer(2, "bias", 1))
-        var eps = a.f32(3, "eps")
+        var features = _normalized_features(a, 1, "layer_norm")
+        var eps = a.f32(4, "eps")
         if not eps > 0:
             raise Error("ValueError: eps must be positive")
+        var ln_input = a.integer(0, "input", 1)
+        var ln_weight = _norm_affine(s, a, 2, "weight", features, Float32(1))
+        var ln_bias = _norm_affine(s, a, 3, "bias", features, Float32(0))
+        hs.append(ln_input)
+        hs.append(ln_weight)
+        hs.append(ln_bias)
+        ints.append(features)
         fs.append(eps)
     elif op == _SOP_TRANSFORMER_SOFTMAX:
         if not a.is_int(0):
@@ -2217,14 +2257,20 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(a.integer(0, "input", 1))
         hs.append(a.integer(1, "weight", 1))
     elif op == _SOP_RMS_NORM:
-        if not a.is_int(0) or not a.is_int(1):
+        # lane w642 (PyTorch alignment N4): torch's F.rms_norm(input, normalized_shape, weight=None, eps=None):
+        # slots 0-3; eps None is float32's machine epsilon (torch.finfo(torch.float32).eps, 2**-23)
+        if not a.is_int(0) or not (a.nil(2) or a.is_int(2)):
             raise Error("TypeError: transformer handles must be exact native integers")
-        if not (a.is_float(2) or a.is_int(2)):
+        if not (a.nil(3) or a.is_float(3) or a.is_int(3)):
             raise Error("TypeError: RMSNorm epsilon must be an exact native scalar")
         code = 77
-        hs.append(a.integer(0, "input", 1))
-        hs.append(a.integer(1, "weight", 1))
-        fs.append(Float32(a.real(2, "")))
+        var rms_features = _normalized_features(a, 1, "rms_norm")
+        var rms_input = a.integer(0, "input", 1)
+        var rms_weight = _norm_affine(s, a, 2, "weight", rms_features, Float32(1))
+        hs.append(rms_input)
+        hs.append(rms_weight)
+        ints.append(rms_features)
+        fs.append(_FLOAT32_EPS if a.nil(3) else Float32(a.real(3, "")))
     elif op == _SOP_ROTARY:
         if not a.is_int(0) or not a.is_int(1) or not a.is_int(2):
             raise Error("TypeError: rotary handles and positions must be exact native integers")
