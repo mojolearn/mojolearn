@@ -594,12 +594,23 @@ class CrossVendorMismatch(RuntimeError):
     refusal; parity-par W-PAR4)."""
 
 
+if _np is not None:
+    # lane w641a (T14 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): the core's class word "LinAlgError" (linalg's
+    # refusals in SciPy's words) is numpy.linalg.LinAlgError, the class scipy.linalg.LinAlgError also is
+    # (scipy/linalg/_misc.py:2), so `except np.linalg.LinAlgError:` written for SciPy catches it
+    LinAlgError = _np.linalg.LinAlgError
+else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatching
+    class LinAlgError(ValueError):
+        """A linear-algebra refusal (a singular or not positive-definite matrix, a shape linalg refuses): NumPy's and
+        SciPy's LinAlgError, a ValueError there too, when NumPy is not installed."""
+
+
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
-                     "CrossVendorMismatch": ("cross_vendor",)}
+                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
-                      "CrossVendorMismatch": CrossVendorMismatch}
+                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError}
 
 
 class _CoreKeyError(KeyError):

@@ -290,6 +290,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank.
   - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
   Results and their bits change wherever a default or a result changed, on every device together.
+- **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
+  `scipy.linalg.LinAlgError` is, a ValueError; also `mojolearn.linalg.LinAlgError`), where they raised
+  `MojolearnError`.
 - **`expm_multiply` is in `sparse.linalg`.** `linalg.expm_multiply` is now `sparse.linalg.expm_multiply`, SciPy's
   place for it, in every language. The old name is gone.
 - **One bfloat16 rounding; `linalg_fast` is gone.** Every conversion to bfloat16 rounds to nearest even with

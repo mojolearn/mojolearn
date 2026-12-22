@@ -881,7 +881,10 @@ def test_the_exception_text_rules_of_the_adapter():
     e = rt._exception("KeyError: no such key 'x'")
     assert isinstance(e, KeyError) and str(e) == "no such key 'x'"
     e = rt._exception("LinAlgError: the matrix is singular")
-    assert isinstance(e, ml.MojolearnError) and e.kind == "LinAlgError"
+    # lane w641a (T14): SciPy's and NumPy's class (numpy.linalg.LinAlgError, a ValueError), in linalg too
+    assert isinstance(e, ml.linalg.LinAlgError) and isinstance(e, ValueError) and str(e) == "the matrix is singular"
+    if rt._np is not None:
+        assert ml.linalg.LinAlgError is rt._np.linalg.LinAlgError
     assert ml.core_text(e) == "LinAlgError: the matrix is singular"
     e = rt._exception(rt._Refusal("ValueError", "bad file", "ValueError: bad file",
                                   "ValueError: bad file\n@source: /tmp/m.onnx", {"source": "/tmp/m.onnx"}))

@@ -63,6 +63,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `linalg.lu_solve(lu_and_piv, b, *, ..., trans=0, ...)` | `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True, *, ...)` | Nothing; `trans` may be passed third |
 | `linalg.solve(a, b, *, numeric_mode, device)` (numpy's); a singular a gave non-finite x with a warning | `solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None, transposed=False, *, ...)` (SciPy's); a singular a raises `LinAlgError` | Catch the error where you tested x for non-finite values |
 | `linalg.lstsq(a, b, rcond=None, ...)`, the cut eps * max(M, N) | `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None, *, ...)`, the cut eps (SciPy's) | Rename `rcond=` to `cond=`; pass `cond=eps * max(M, N)` for the old cut |
+| Python: linalg's `LinAlgError` refusals raised `mojolearn.MojolearnError` (a RuntimeError) | `numpy.linalg.LinAlgError` (SciPy's `scipy.linalg.LinAlgError`, a ValueError), also `mojolearn.linalg.LinAlgError` | Catch `numpy.linalg.LinAlgError` or `ValueError`, as with SciPy |
 | `lstsq` residuals empty when rank < N < M | NaN, one per column (SciPy's) | Test the residues for NaN |
 | `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd`, `svdvals` refused stacks and empty arrays | stacks (..., M, N) and empty inputs answered as SciPy's | Nothing |
 | `linalg.expm` refused above 17 x 17 and stacks of rank above 3 | any order and any stack rank | Nothing |
