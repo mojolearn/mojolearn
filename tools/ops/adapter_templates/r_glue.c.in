@@ -526,6 +526,13 @@ static void *ml_alloc(int64_t count, size_t elem);  /* below */
  * columns are the data frame's, an argument of the .Call: all alive until the C call returns (the core copies what a
  * fitted model keeps). Reached only for a table (one TYPEOF test in `ml_x`). */
 
+/* lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+ * one): R's API does not promise that REAL() / INTEGER() / RAW() / LOGICAL() / COMPLEX() of a length-0 vector is
+ * non-NULL, so a given array's element pointer goes through ml_given: NULL becomes this byte, which the core never
+ * reads (it reads no element of an empty array). One compare per array per call. */
+static const unsigned char ml_empty_given = 0;
+static const void *ml_given(const void *p) { return p != NULL ? p : (const void *)&ml_empty_given; }
+
 /* THE ONE DESCRIBER of R memory (lane thin8-g2, item 3: X of rank 1, 2 (int32) and 3 .. 8, a table's number pieces, a
  * date-time array and an ARRAY / INTEGERS matrix value were each laid out by their own copy of these lines): ONE
  * mojolearn_strided over `data`, `rank` (<= 8) `extents` in the caller's axis order, `item`-byte elements, byte strides
@@ -535,7 +542,7 @@ static mojolearn_strided *ml_strided(const void *data, int64_t dtype, int64_t fl
                                      const int64_t *extents, int64_t item, int colmajor) {
     mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
     memset(d, 0, sizeof(mojolearn_strided));
-    d->data = data;
+    d->data = ml_given(data);  /* (every strided descriptor the glue builds describes a given array) */
     d->dtype = dtype;
     d->flags = flags;
     d->rank = rank;
@@ -1848,6 +1855,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         } else {
             Rf_error("mojolearn: %s: an array is a double or integer vector", akeys[i]);
         }
+        /* (lane w675a: a given array's address is never NULL, ml_given; only the "none" form above is absent) */
+        if (strcmp(form, "none") != 0) adata[i] = ml_given(adata[i]);
     }
     ab->n = na;
     ab->keys = akeys;
