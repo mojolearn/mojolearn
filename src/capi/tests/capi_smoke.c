@@ -337,14 +337,16 @@ static void named_case(void) {
      * the door's refusal order is unchanged, and its matrix words must be laid out before init's array form writes
      * the same words (an unread init_centroids packs "not given" into them). init is parameter 1, a union (reads 14).
      * Lane w694: init_centroids is gone (lane w520-s3, 61aeee0b37: an array given AS init is scikit-learn's one form;
-     * docs/MIGRATION_0.9.2.md KMeans row) and parameter 0 is devices (lane w520-d2, 681e05c859: the state's
-     * named value, no pack word, default None). The C parameter index is the schema's pack and refusal order, never
-     * the signature's: the signature keeps devices keyword-only and last, after scikit-learn's */
+     * docs/MIGRATION_0.9.2.md KMeans row). Lane w696: Mojolearn's own devices (lane w520-d2, 681e05c859: the state's
+     * named value, no pack word, default None) is the table's LAST parameter, after scikit-learn's, for every row
+     * (tools/ops/gen_member_schema.py `own_params_last`), so parameter 0 is scikit-learn's init again: a union
+     * (reads 14) */
     OK(mojolearn_estimator_param(MOJOLEARN_EST_KMEANS, 0, pname, sizeof pname, &reads, &dkind, &dnum, NULL, 0));
-    CHECK(strcmp(pname, "devices") == 0 && dkind == MOJOLEARN_VALUE_NONE, "KMeans parameter 0: %s", pname);
-    OK(mojolearn_estimator_param(MOJOLEARN_EST_KMEANS, 1, pname, sizeof pname, &reads, &dkind, &dnum, NULL, 0));
-    CHECK(strcmp(pname, "init") == 0 && dkind == MOJOLEARN_VALUE_TEXT && reads == 14, "KMeans parameter 1: %s reads %lld",
+    CHECK(strcmp(pname, "init") == 0 && dkind == MOJOLEARN_VALUE_TEXT && reads == 14, "KMeans parameter 0: %s reads %lld",
           pname, (long long)reads);
+    OK(mojolearn_estimator_param(MOJOLEARN_EST_KMEANS, MOJOLEARN_EST_KMEANS_PARAMS - 1, pname, sizeof pname, &reads,
+                                 &dkind, &dnum, NULL, 0));
+    CHECK(strcmp(pname, "devices") == 0 && dkind == MOJOLEARN_VALUE_NONE, "KMeans last parameter: %s", pname);
 
     /* StandardScaler: defaults; then with_mean=1 (an int) is refused as the door refuses it */
     float x[SN * SD], dst[SN * SD];

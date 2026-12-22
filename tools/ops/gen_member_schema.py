@@ -1108,6 +1108,32 @@ def problem(where, text):
     _PROBLEMS.append("%s: %s" % (where, text))
 
 
+def own_multi_device(p):
+    """`p` is one of Mojolearn's own multi-device parameters (lane w520-d2): `devices` and its `*_per_shard` words."""
+    return isinstance(p, dict) and isinstance(p.get("name"), str) and (
+        p["name"] == "devices" or p["name"].endswith("_per_shard"))
+
+
+def own_params_last(params, where):
+    """THE TABLE ORDER OF MOJOLEARN'S OWN PARAMETERS (lane w696; AGENTS.md "Parameters are what people expect" and "The
+    interface hierarchy": the reference's parameters first, Mojolearn's own after them): `params` with every
+    `own_multi_device` parameter moved after all the others (each group in its JSON order). Lane w520-d2 listed devices
+    (and the shard words) FIRST in 45 rows, so mojolearn_estimator_param(family, 0) answered devices instead of a
+    scikit-learn parameter. Their place is only a table order: they carry no pack word (the state's named values, read
+    by core/member_devices.mojo) and every saved state names its values by name (core/archive_member_module.mojo
+    `archive_params_text`), so the C parameter index, the Mojo rows' pack walk and the construction's refusal order take
+    them last and no stored layout moves. Applied to every row as it is read, so no row can put them first again; a
+    pack word on one of them is a problem (its move would reorder the packed words)."""
+    if not isinstance(params, list):
+        return params
+    own = [p for p in params if own_multi_device(p)]
+    for p in own:
+        if "pack" in p:
+            problem(where, "param %s is Mojolearn's own multi-device parameter: it takes no pack word (its table place "
+                    "is after the reference's parameters, `own_params_last`)" % p.get("name"))
+    return [p for p in params if not own_multi_device(p)] + own
+
+
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
@@ -4508,6 +4534,8 @@ def load_all():
                 continue
             e["_family"] = families[fam]
             e["_family_name"] = fam
+            # lane w696: MOJOLEARN'S OWN MULTI-DEVICE PARAMETERS LAST, for every row (`own_params_last`)
+            e["params"] = own_params_last(e.get("params"), "%s %s" % (path.name, e.get("name")))
             e["_devices"] = list(e.get("devices", doc.get("devices", [])))
             e["_modes"] = list(doc.get("modes", []))
             e["_file_doc"] = {"devices": doc.get("devices", [])}
