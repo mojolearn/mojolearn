@@ -1827,9 +1827,9 @@ function dlpack_lend(A::AbstractArray; versioned::Bool = false)
     out = Ref{Int64}(0)
     rc = GC.@preserve d A ccall(_fp_dlpack_lend[], Int64, (Ptr{Int64}, Int64, Ptr{Cvoid}, Ptr{Cvoid}, Ref{Int64}),
                                 pointer(d.words), versioned ? _DLPACK_VERSIONED : Int64(0), C_NULL, C_NULL, out)
-    _check("mojolearn_dlpack_lend", rc)
-    t = DLPackOwner(Ptr{Cvoid}(reinterpret(UInt64, out[])); versioned = versioned)
-    t.keep = (A, d)
+    _check("dlpack_lend", rc)  # (lane w691a: named as every _check names its entry)
+    t = DLPackOwner(Ptr{Cvoid}(UInt(out[])); versioned = versioned)  # (as result_dlpack's owner below)
+    t.keep = (A, d)  # A and its descriptor (with any one layout `_describe` made) reachable while the tensor lives
     return t
 end
 
