@@ -71,11 +71,14 @@ kept in every scope where any unit changed (a miss would skip a case the change 
         the tool test files a change reaches (select_tools; .github/workflows/tool-tests.yml): FILE one a line, empty
         when none; --all or no --since: every file
     lib --store DIR --out-dir DIR [--target host] [--mode identical] [--all] [--unit-keys FILE] [--unit-reach FILE]
-        the column's split library with only its changed libraries rebuilt, by their BUILD keys (plan_build; a lock
-        unit's body: the caller holds the box's build lock); OUT/changed-units.txt the units rebuilt and the units
-        reaching them ("all" / "none" / a comma list; "all" when the front was rebuilt: changed_scope); --unit-keys,
-        --unit-reach: the unit (verify) keys and the seam reach verdict_table.py keys already computed for this
-        checkout (not computed twice)
+        [--lib-facts FILE] [--reference FILE] [--system-out FILE]
+        the column's split library, each library the box's store lacks at its BUILD key (plan_build; a lock unit's
+        body: the caller holds the box's build lock) fetched by its store key where a store holds it, else compiled;
+        OUT/changed-units.txt the libraries whose CODE changed against the evidence (--reference: the record of the
+        library the C runner last replayed every case over, evidence_scope) and the units reaching them ("all" /
+        "none" / a comma list; "all" when the front's code changed); --unit-keys, --unit-reach, --lib-facts: the unit
+        (verify) keys, the seam reach and the library facts verdict_table.py keys already computed for this checkout
+        (not computed twice; the facts' verify keys write the directory's key record)
     since --store DIR [--set SHA --tier T]        the last recorded release run on this box (one small file)
     units --since SHA [--sha S]
         one comma line: the library units (front included) whose staged closure holds a file changed since SHA
@@ -859,10 +862,28 @@ def tree_identity(repo) -> dict:
     return {"repo": str(root), "commit": head, "generated": generated}
 
 
-def write_lib_facts(path, target: str, mode: str, build: dict, seams: dict, repo) -> None:
-    Path(path).write_text(json.dumps({"schema": LIB_FACTS, "target": target, "mode": mode, "env": key_environment(),
-                                      "tree": tree_identity(repo), "build": build, "seams": seams},
-                                     sort_keys=True, indent=1))
+def write_lib_facts(path, target: str, mode: str, build: dict, seams: dict, repo, verify: dict | None = None) -> None:
+    """THE LIBRARY FACTS of the keys step (above). VERIFY (lane w679): capi_split.verify_keys's rows of the same tree and
+    key environment (the keys step computes them for the evidence keys), so `lib` writes the directory's key record
+    from them (unit_store.write_unit_keys units=) instead of staging and walking a second time."""
+    doc = {"schema": LIB_FACTS, "target": target, "mode": mode, "env": key_environment(), "tree": tree_identity(repo),
+           "build": build, "seams": seams}
+    if verify:
+        doc["verify"] = verify
+    Path(path).write_text(json.dumps(doc, sort_keys=True, indent=1))
+
+
+def read_lib_verify(path) -> dict | None:
+    """The verify keys' rows a LIB_FACTS file carries (write_lib_facts VERIFY), None when it has none or cannot be read.
+    Only read after read_lib_facts accepted the same file for this tree, column and key environment."""
+    try:
+        doc = json.loads(Path(path).read_text()) if path else None
+    except (OSError, ValueError):
+        return None
+    verify = doc.get("verify") if isinstance(doc, dict) else None
+    if not isinstance(verify, dict) or not verify or not all(isinstance(v, dict) and v.get("key") for v in verify.values()):
+        return None
+    return verify
 
 
 def read_lib_facts(path, target: str, mode: str, repo) -> tuple[dict, dict] | None:
@@ -968,6 +989,41 @@ def changed_scope(plan: str, reach: dict | None = None) -> str:
     rebuilt = {u for u in plan.split(",") if u}
     scope = rebuilt | {u for u, r in reach.items() if rebuilt & set(r)}
     return "all" if set(reach) <= scope else ",".join(sorted(scope))
+
+
+# CHANGED AGAINST THE EVIDENCE, NOT AGAINST THE BOX (lane w679, 2026-12-23). Round 6 (box-r6-4d2f5ce6fa, a new box):
+# every library was FETCHED from R2 and the step said "rebuilt: all; scope ... all": `plan` (plan_build / plan_units
+# against the box store's own record, build-keys.json) is what the box must PLACE, and on a new box with an empty store
+# that is everything, so every case of the C runner was in scope. The other direction was wrong too: a box whose store
+# already held this tree's keys (built by a job that never reached its adapters) planned "none", and the scope of a
+# scoped replay was then empty although no replay had ever run on those bytes. The scope of the C records that follow a
+# library is therefore decided against THE EVIDENCE'S BYTES: the record of the built library the C runner last replayed
+# EVERY case over and passed (tools/ops/verdict_table.py LIBRARY BYTES: <table>/library-bytes.json, written by
+# `update` with that row, carried into docs/tests/latest/ so a new box seeds it). A library whose code digest
+# (tools/ops/built_bytes.py) equals the evidence's is the code the evidence ran on; any other is changed. The front
+# changed, or a helper library (the owned host math, the selector: every case loads them): every case. No evidence
+# record, or a digest missing on either side: every case (nothing is known to be unchanged).
+def evidence_scope(now: dict | None, evidence: dict | None, reach: dict | None) -> tuple[str, str]:
+    """(changed-units.txt's scope, why) of the library just placed (`now`, built_bytes.directory_record) against the
+    record of the library the evidence ran on (`evidence`, the same form; CHANGED AGAINST THE EVIDENCE above), widened
+    by THE SEAM REACH (changed_scope)."""
+    import built_bytes
+    if not now or not evidence:
+        return "all", "no record of the library the C runner's evidence last ran on: every case"
+    have, then = now.get("libraries") or {}, evidence.get("libraries") or {}
+    if (now.get("target"), now.get("mode"), now.get("front")) != (evidence.get("target"), evidence.get("mode"),
+                                                                   evidence.get("front")):
+        return "all", "the evidence's library is of another column: every case"
+    if not built_bytes.same(have.get("front"), then.get("front")):
+        return "all", "the front's code is not the code the evidence ran on: every case"
+    helpers_now, helpers_then = now.get("helpers") or {}, evidence.get("helpers") or {}
+    if helpers_now != helpers_then or any(not h or h == built_bytes.NO_DIGEST for h in helpers_now.values()):
+        return "all", "a helper library (owned host math, selector) is not the evidence's: every case"
+    changed = sorted(n for n in set(have) | set(then) if n != "front" and not built_bytes.same(have.get(n), then.get(n)))
+    if not changed:
+        return "none", "every library's code is the code the evidence ran on"
+    scope = changed_scope(",".join(changed), reach) if reach else ",".join(changed)
+    return scope, "code changed against the evidence's library: %s" % ",".join(changed)
 
 
 #: the peak of a library unit never measured in the store, GiB: box job cpc1-0101's largest library compile (lib-cpu,
@@ -1245,6 +1301,7 @@ def cmd_lib(a) -> int:
 
 
 def _lib(a, claim) -> int:
+    t_start = time.time()
     repo = Path(a.repo).resolve()
     store, out = Path(a.store), Path(a.out_dir)
     store.mkdir(parents=True, exist_ok=True)
@@ -1284,15 +1341,20 @@ def _lib(a, claim) -> int:
     if facts_path and reach is not None and held is None:
         print(f"check_tiers lib: the keys step's library facts ({facts_path}) are absent or not of this tree, column "
               f"and key environment: staging here")
+    # THE VERIFY KEYS ONCE PER JOB (lane w679; unit_store.write_unit_keys UNITS): the keys step's verify rows of this
+    # same tree, taken only with the build keys of the same accepted file; none: the key record stages as before
+    verify = None
     if held is not None:
         try:
             keys = unit_store.Keys(a.target, a.mode, held[0], held[1], capi_split.target_flags(a.target, a.mode))
             built = dict(keys.build)
+            verify = read_lib_verify(facts_path)
             print(f"check_tiers lib: the library build keys and seams of the keys step ({facts_path}): no second "
-                  f"staging")
+                  f"staging" + ("; its verify keys write the key record" if verify else
+                                "; no verify keys in it: the key record stages its own"))
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             print(f"check_tiers lib: WARNING: the keys step's library facts are not usable here ({exc}): staging here")
-            keys, held = None, None
+            keys, held, verify = None, None, None
     if held is None:
         if subprocess.run(["pixi", "run", "bash", "tools/ops/write_build_sources.sh", "check_tiers"], cwd=repo,
                           env=env).returncode:
@@ -1337,9 +1399,13 @@ def _lib(a, claim) -> int:
             plan = with_missing(plan, ["front"], names)
     if claim is not None:   # the claim from the first second (early_claim) narrowed to the plan
         claim.want(library_need_kb(store, plan, now) if plan != "none" else {})
+    t_facts = time.time() - t_start
     t0 = time.time()
     by = ("the build keys of %d libraries" % len(built)) if built is not None and "build" in kept else "the verify keys"
-    print(f"check_tiers lib: {a.target} {a.mode}: libraries to build: {plan} (by {by}; store {store})")
+    # (lane w679: what this box must PLACE, each fetched by its store key where a store holds it, else compiled; it says
+    # nothing about what changed against the evidence: CHANGED AGAINST THE EVIDENCE, at the end)
+    print(f"check_tiers lib: {a.target} {a.mode}: libraries to place in this box's store: {plan} (by {by} against this "
+          f"box's record; store {store}; each fetched by its store key, else compiled)")
     doc = {"target": a.target, "mode": a.mode, "units": now}
     if built is not None:
         doc["build"] = built
@@ -1371,7 +1437,9 @@ def _lib(a, claim) -> int:
         rc = unit_store.assemble(a.target, a.mode, store, repo=repo, env=env, prefix=("pixi", "run"),
                                  put_all=by_build or plan == "all",
                                  wanted=None if plan == "all" else plan.split(","), keys=keys, generated=True,
-                                 run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)))
+                                 run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)),
+                                 record=(lambda d, k, r, e: unit_store.write_unit_keys(d, k, r, e, units=verify))
+                                 if verify else None)
         if rc != 0:
             # every library of the column, kept ones included, counts only when the store holds the bytes its record
             # names (a unit's units.json row, the front's recorded sha256): a kept unit the build refused (its library
@@ -1406,32 +1474,68 @@ def _lib(a, claim) -> int:
                 print(f"check_tiers lib: the store's libraries into the shared store: {unit_store.put_summary(said)}")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:  # the library stands; only the put is lost
                 print(f"check_tiers lib: WARNING: nothing put into the shared store ({exc})")
+    t_place = time.time() - t0
+    # what this job compiled: the placed libraries the store's fetched record does not hold under this key
+    # (unit_store FETCHED); informational, for the line below
+    compiled = []
+    if plan != "none" and keys is not None:
+        fetched = unit_store.read_fetched(store)
+        compiled = [n for n in (names if plan == "all" else plan.split(","))
+                    if (fetched.get(unit_store.library_file(n, a.target, a.mode)) or {}).get("key") != keys.key.get(n)]
+    t1 = time.time()
     copied = out.resolve() != store.resolve()
     if copied:
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(store, out, symlinks=True)
+    t_copy = time.time() - t1
     # THE BUILT BYTES of the library this job's checks run in (tools/ops/built_bytes.py; tools/ops/verdict_table.py
     # CARRIED BY BUILT BYTES): each library's digest as its build recorded it, taken only for a file of this directory
     # that still has its row's bytes, so read here, BEFORE the copy's runtime directory is repointed (other bytes).
     # A library without a digest leaves the rows that run in it to their keys; a failure here does the same for all
+    t1 = time.time()
+    import built_bytes
+    bytes_now = None
     try:
-        import built_bytes
-        record = built_bytes.directory_record(out, unit_store.library_file("front", a.target, a.mode), names,
-                                              a.target, a.mode)
-        built_bytes.write_record(out, record)
-        without = sorted(n for n, d in record["libraries"].items() if not built_bytes.usable(d))
-        print(f"check_tiers lib: built bytes of {len(record['libraries']) - len(without)} of "
-              f"{len(record['libraries'])} libraries recorded ({out / built_bytes.RECORD_NAME})"
+        bytes_now = built_bytes.directory_record(out, unit_store.library_file("front", a.target, a.mode), names,
+                                                 a.target, a.mode)
+        built_bytes.write_record(out, bytes_now)
+        without = sorted(n for n, d in bytes_now["libraries"].items() if not built_bytes.usable(d))
+        print(f"check_tiers lib: built bytes of {len(bytes_now['libraries']) - len(without)} of "
+              f"{len(bytes_now['libraries'])} libraries recorded ({out / built_bytes.RECORD_NAME})"
               + (f"; no digest: {','.join(without)}" if without else ""))
     except (OSError, ValueError) as exc:
+        bytes_now = None
         (out / "built-bytes.json").unlink(missing_ok=True)
         print(f"check_tiers lib: WARNING: no built-bytes record ({exc}): no row is carried by built bytes")
+    t_bytes = time.time() - t1
+    t1 = time.time()
     if copied:
         repoint_runtime(out, repo)
-    scope = changed_scope(plan, reach)
+    t_repoint = time.time() - t1
+    # THE BOX'S STORE FIELDS (lane w679; compile_sched.py plan --explain): the system fields every store key of this box
+    # holds (unit_store.system_fields: OS, glibc, linker, C compiler, build environment), so the laptop can say before a
+    # box is rented which libraries a store holds for a box of this kind
+    if getattr(a, "system_out", "") and keys is not None:
+        try:
+            Path(a.system_out).write_text(json.dumps({"schema": "mojolearn.store-system.v1", "target": a.target,
+                                                      "mode": a.mode, "system": keys.system}, sort_keys=True, indent=1))
+        except OSError as exc:
+            print(f"check_tiers lib: WARNING: the box's store fields were not written ({exc})")
+    # CHANGED AGAINST THE EVIDENCE (evidence_scope): the scope of the C records that follow is the libraries whose code is
+    # not the code the C runner's evidence last ran on (--reference: the evidence table's library-bytes.json), never what
+    # this box had to place. Without --reference (a caller outside the tiers) the box's own plan, as before
+    if getattr(a, "reference", ""):
+        evidence = built_bytes.read_record(a.reference) if Path(a.reference).is_file() else None
+        scope, why = evidence_scope(bytes_now, evidence, reach)
+    else:
+        scope, why = changed_scope(plan, reach), "against this box's own record (no --reference)"
     (out / "changed-units.txt").write_text(scope + "\n")
-    print(f"check_tiers lib: ready in {out} after {int(time.time() - t0)}s (rebuilt: {plan}; scope of the verify lanes "
-          f"and C records that follow, the rebuilt units and the units reaching them: {scope})")
+    print(f"check_tiers lib: TIMES facts {t_facts:.0f} s; place {t_place:.0f} s (fetch, compile, the directory's own "
+          f"steps, the key record and the put: the unit_store line above names each); copy {t_copy:.0f} s; built bytes "
+          f"{t_bytes:.0f} s; repoint {t_repoint:.0f} s; total {time.time() - t_start:.0f} s")
+    print(f"check_tiers lib: ready in {out} after {int(time.time() - t0)}s (placed: {plan}; compiled here: "
+          f"{','.join(compiled) or 'none'}; scope of the verify lanes and C records that follow, the libraries whose "
+          f"code changed against the evidence and the units reaching them: {scope} ({why}))")
     return 0
 
 
@@ -1655,7 +1759,17 @@ def fast_reach(repo, names, since: str, sha: str) -> tuple[bool, str]:
     that was never compiled for fast: that is not seen here; the release tier compiles every program of the cover."""
     repo = Path(repo).resolve()
     if not since:
-        return True, "no recorded release run and no --since: every fast program compiles"
+        # THE INCREMENTAL REFERENCE IS EACH PROGRAM'S KEY (lane w679). Round 6 (box-r6-4d2f5ce6fa, a new box, tier main:
+        # logs/fast-select.log "no recorded release run and no --since: every fast program compiles"): the box job takes
+        # <since> from the box's own last release run (cpu_box_checks_job.sh `check_tiers.py since --store $TIERS`),
+        # which a new box does not have, and the main tier is given none. No <since> is still "reached": nothing is
+        # known unchanged by the diff. But reached is not compiled: the set is taken whole from the set store by its
+        # content key (fast_check_sets.py), and each program by its own key from the box's program cache, then R2,
+        # where every job now puts the fast programs it compiles (tools/ops/fast_checks_build.sh, lane w679), as the CPU
+        # programs; only a program whose key no store holds compiles. With no store holding any key: every one does
+        return True, ("no <since> (no release run recorded on this box, none given): every fast program is planned and "
+                      "taken by its key where a store holds it (the set store, the program cache, R2); only the "
+                      "programs whose key no store holds compile")
     if not names:
         return False, "the cover names no check"
     changed = changed_files(repo, since, sha)
@@ -1823,6 +1937,11 @@ def main(argv=None) -> int:
     s.add_argument("--unit-reach", default="", help="the unit reach verdict_table.py keys wrote (THE SEAM REACH)")
     s.add_argument("--lib-facts", default="",
                    help="the library build keys and seams verdict_table.py keys wrote (LIB_FACTS: one staging per job)")
+    s.add_argument("--reference", default="",
+                   help="the record of the library the C runner's evidence last ran on (the evidence table's "
+                        "library-bytes.json): changed-units.txt is decided against it (CHANGED AGAINST THE EVIDENCE)")
+    s.add_argument("--system-out", default="",
+                   help="write this box's store fields (unit_store.system_fields) here, for compile_sched.py plan --explain")
     s = sub.add_parser("since")
     s.add_argument("--store", required=True)
     s.add_argument("--set", default="")
