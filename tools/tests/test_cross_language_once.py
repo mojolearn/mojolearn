@@ -331,6 +331,26 @@ def test_a_case_with_other_parts_or_not_printed_fails():
     assert any("c on nvidia: case f1 printed nothing" in f for f in _verdict(cols)["findings"])
 
 
+def test_the_state_cases_are_required_from_every_language():
+    """Audit w651a: the verdict's case list holds the two state cases (case_names reads the state kind), so a language
+    that prints no line of one, or fewer parts of the h5ad round trip, FAILS naming it; all ten printing both PASSES."""
+    names = xv.case_names(CASES)
+    state = ["state_h5ad_round_trip", "state_import_model"]
+    assert all(n in names for n in state)
+    digests = {"state_h5ad_round_trip/X": D1, "state_h5ad_round_trip/obsm.X_pca": D2,
+               "state_h5ad_round_trip/layers.counts": D1, "state_import_model/Plus214_Output_0": D2}
+    cols = [_column("cpu", digests)]
+    assert xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)["status"] == xv.PASS
+    del cols[0]["languages"]["mojo"]["digests"]["state_import_model/Plus214_Output_0"]
+    v = xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)
+    assert v["status"] == xv.FAIL
+    assert "mojo on cpu: case state_import_model printed nothing" in v["findings"], v["findings"]
+    cols = [_column("cpu", digests)]
+    del cols[0]["languages"]["lean"]["digests"]["state_h5ad_round_trip/layers.counts"]
+    v = xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)
+    assert v["status"] == xv.FAIL and any("case state_h5ad_round_trip has parts" in f for f in v["findings"])
+
+
 def test_the_runner_lines_parse():
     text = "\n".join(["INSTALL_CHECK report {\"version\": \"0.9.2\", \"vendor\": \"cpu\", \"schema_hash\": 7}",
                       "XLANG\tk1\tstate\t" + D1, "XLANG\tk1\tpredict\t\"%s\"\tI32\t6x1" % D2,
