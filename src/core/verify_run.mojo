@@ -1753,10 +1753,29 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 # lane with only call c marked: `_call_part` on the same call of the same run). Kept aside until the
                 # whole run succeeds (`riders.reached` below), since the rider's own run runs every call too
                 var ridden_part = _call_part(lane, c, handle, done)
+                # (lane w695) THE RIDER'S ANSWER, judged on the same call as its own run judges it: a digested fit of
+                # the lane's own state by its fitted attributes (`_attributes_judge`, a fit-only lane's form), any
+                # other call by its RESULT fields (`_judge`: the digested call's entries and the entries of call c).
+                # Before, a multi-call owner's riders were never judged: the first verify run (local-units-r9)
+                # reported the seven distributed.driver_* fit riders and identity.hf-causal-lm.generate-scores WRONG
+                # "its run gave a digest and judged none of the expectations its case states". Once per rider
+                var own_fit = (lane.calls[c].method == "fit" and lane.calls[c].on == VERIFY_ON_LANE
+                               and lane.calls[c].on_call < 0 and lane.calls[c].function.byte_length() == 0
+                               and lane.calls[c].make.byte_length() == 0)
                 for r in range(len(riders.lanes)):  # small-loop(the owner's riders: a few)
                     if _calls_rider_index(riders.lanes[r]) == c:
                         riders.digests[r] = ridden_part.copy()
                         riders.refusals[r] = String("")
+                        if judge and riders.lanes[r].states_answer() and len(done.made) == 0:
+                            var rider_judged = VerifyJudged()
+                            if own_fit:
+                                _attributes_judge(riders.lanes[r], handle, rider_judged)
+                            else:
+                                _judge(riders.lanes[r], done.scalars, done.kept, rider_judged)
+                                if _has_call_entries(riders.lanes[r], c):
+                                    _judge(riders.lanes[r], done.scalars, done.kept, rider_judged, c)
+                            riders.answers[r] = rider_judged.answer
+                            swap(riders.answer_texts[r], rider_judged.text)
             if digested:
                 var part = _call_part(lane, c, handle, done)
                 # lane verify-in-core round 3 (sub-lane P3; the old step-at-a-time against one predict, transform with
