@@ -1,6 +1,6 @@
 --- a/core/device_nan_words.mojo
 +++ b/core/device_nan_words.mojo
-@@ -34,7 +34,7 @@
+@@ -35,6 +35,6 @@
      `ctx` (in its queue order: after the work that wrote them). One thread a word; nothing for `count` <= 0. The one
      launch of the kernel (its native check: checks/native_tests/publish_nan_words.mojo)."""
 -    if count <= 0:
