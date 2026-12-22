@@ -6794,6 +6794,18 @@ impl<'a, T: Element> From<&'a Vec<T>> for ArrayRef<'a> {
     }
 }
 
+/// (lane w669, task L2 (A)) A list of texts where an array goes (`SingleCellData::set`'s `data` or `categories`: a
+/// text column): the [`PackedText`]'s one buffer as a TEXT array of rank 1, [count] (capi/mojolearn_core.h "THE LABELS
+/// RULE"), borrowed for the call; nothing is copied here (the packing was the one copy) and the core copies it once
+/// into its container.
+impl<'a> From<&'a PackedText> for ArrayRef<'a> {
+    fn from(t: &'a PackedText) -> ArrayRef<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
+        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
+    }
+}
+
 impl<'a, T: Element> From<MatrixView<'a, T>> for ArrayRef<'a> {
     fn from(m: MatrixView<'a, T>) -> ArrayRef<'a> {
         let mut shape = [0i64; 8];
