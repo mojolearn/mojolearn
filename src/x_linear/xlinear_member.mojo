@@ -197,6 +197,7 @@ from core.member_abi import (
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_DECISION, MEMBER_CAN_CLASSIFIER,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_XLINEAR
@@ -684,6 +685,44 @@ def _keep_block(slot: _SlotP, result: List[Float32], d: Int):
     slot[].features = d
 
 
+#: warm_start (lane w659): the FIT option word 0 of PoissonRegressor, GammaRegressor, TweedieRegressor and
+#: HuberRegressor (core/schema/xlinear.json "pack": {"fit_option": 0}); no other kind of this member sends fit options
+comptime _FIT_OPTION_WARM = 0
+
+
+def _warm_start_option(call: _CallP) -> Bool:
+    """warm_start: the FIT option word _FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_WARM:
+        return False
+    return _F64P(unsafe_from_address=call[].params)[_FIT_OPTION_WARM] != 0.0
+
+
+def _warm_start_words(slot: _SlotP, call: _CallP, kind: Int, d: Int, fi: Bool, estimator: String) raises -> List[Float64]:
+    """The warm start's words for the GLM kinds (0-2) and HuberRegressor (3), empty for a cold start (no option, an
+    unfitted state, any other kind). scikit-learn 1.9.1: the GLMs start L-BFGS at (coef_, intercept_) (coef_ alone
+    without an intercept), Huber at (coef_, intercept_, scale_); here the GLM words are [coef | intercept, 0 without
+    one] (x_linear/glm_host.mojo's d + 1 start words) and Huber's [coef | intercept with fit_intercept | log(scale_)]
+    (huber_fit's theta, whose last word is the log of the scale; the log is pinned, `identical_log64`, so every
+    column starts from the same word). A fitted state of another feature count is refused (scikit-learn's minimizer
+    fails on the shape). Once per fit; the loop is over the coefficients."""
+    var words = List[Float64]()
+    if kind > XL_MEMBER_HUBER or not slot[].fitted or not _warm_start_option(call):
+        return words^
+    if slot[].features != d or len(slot[].block) < d or len(slot[].scalars) < 2:
+        raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has " + String(slot[].features)
+            + " features but X has " + String(d) + "; fit with warm_start=False to start from zero")
+    words.reserve(d + 2)
+    for j in range(d):  # driver-loop: over the coefficients (model structure), once per warm fit
+        words.append(Float64(slot[].block[j]))
+    if kind == XL_MEMBER_HUBER:
+        if fi:
+            words.append(slot[].scalars[0])
+        words.append(identical_log64(slot[].scalars[1]))
+    else:
+        words.append(slot[].scalars[0] if fi else 0.0)
+    return words^
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     var kind = _kind(slot)
@@ -715,6 +754,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var y_size = n * (1 + has_sw)
     var p = slot[].params.copy()
     var intercept = 1 if p[1] != 0.0 else 0
+    # warm_start (lane w659; PoissonRegressor, GammaRegressor, TweedieRegressor, HuberRegressor): the FIT option word
+    # 0, read once per fit, the start taken from the state before it is forgotten (empty: the cold start)
+    var start = _warm_start_words(slot, call, kind, d, intercept == 1, estimator)
+    var warm = 1 if len(start) > 0 else 0
     slot[].forget()
     if kind == XL_MEMBER_ISOTONIC:
         _isotonic_fit(slot, call, p, n, y, y_size, has_sw)
@@ -726,8 +769,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         # The request words of bindings/x_linear_regressors_unpack.mojo
         # `xl_fit_huber_unpack`; the outlier flags come from the same session.
         var width = d + 2 if intercept == 1 else d + 1
-        var ip: List[Int] = [Int(p[2]), intercept, has_sw]
+        var ip: List[Int] = [Int(p[2]), intercept, has_sw, warm]
         var fp: List[Float64] = [p[3], p[4], p[5]]
+        fp.extend(start.copy())  # lane w659: the warm start's `width` words after the three (none for a cold fit)
         var result = List[Float32](length=d + 4 + width, fill=0.0)
         var flags = List[UInt8](length=n, fill=0)
         var request = XlFitRequest(call[].route.entry.call, ALGO_HUBER, call[].x.data, n * d, n, d, y, y_size, ip^,
@@ -759,8 +803,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         return
     # GLM: the request words of `xl_fit_glm_unpack`.
     var m = d + 1
-    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw]
+    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw, warm]
     var fp: List[Float64] = [p[4], p[5], p[6]]
+    fp.extend(start^)  # lane w659: the warm start's d + 1 words after the three (none for a cold fit)
     var result = List[Float32](length=d + 3, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_GLM, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
         d + 3, 3 * n + m * m + 3 * m, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)

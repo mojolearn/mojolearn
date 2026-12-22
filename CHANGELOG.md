@@ -43,6 +43,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   descent from the fitted `coef_`, as scikit-learn does, on the CPU and every GPU; as there, a refit whose starting
   point already meets the tolerance runs no sweep (`n_iter_` 0). A refit on another number of features or targets
   raises `ValueError`.
+- **`PoissonRegressor`, `GammaRegressor`, `TweedieRegressor` and `HuberRegressor` take `warm_start=True`**: a refit
+  starts from the fitted `coef_` and `intercept_` (and, for `HuberRegressor`, `scale_`), as scikit-learn does, on
+  the CPU and every GPU; before the first fit the start is the usual cold one. A refit on another number of features
+  raises `ValueError`.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,

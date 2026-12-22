@@ -90,7 +90,10 @@ def _objective(t: Team, x: FP, y: FP, n: Int, d: Int, fi: Bool, power: Float32, 
 
 
 def glm_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
-    """ip: [max_iter, fit_intercept, link, sample_weight]; fp: [power, alpha, tol].
+    """ip: [max_iter, fit_intercept, link, sample_weight, warm]; fp: [power, alpha, tol | the start's d + 1 words].
+    warm (lane w659, scikit-learn's warm_start=True: `coef = (coef_, intercept_)`): the start [coef d | intercept]
+    is copied from fp[3:] in place of the zero start and the intercept's link(mean y); x_linear/x_linear_host_impl.mojo
+    pads a four-word request (a cold start).
     With sample_weight, y = targets n | weights n and the objective is
     (1 / sum w) sum w_i loss_i + alpha/2 |w|^2 (theirs, glm.py).
     res: coef d, intercept 1, n_iter 1, converged 1.
@@ -120,9 +123,12 @@ def glm_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     var s2 = s1 + n
     var gr = t.row(1)
     var hr = t.row(2)
+    var warm = ldi(ip, 4) != 0  # lane w659: once per fit
     if t.lead():
         fill(res, 0, d + 3, Float32(0))
-        if fi:
+        if warm:
+            copy(res, 0, fp, 3, d + 1)  # the previous fit's coef | intercept (0 without an intercept)
+        elif fi:
             st(res, d, glm_start(y, n, den, link, sw))
     t.sync()
     var iters = 0

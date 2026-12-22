@@ -292,10 +292,10 @@ tsne.json	74	TSNE	n_iter_without_progress	stop after stalled iterations	A	implem
 tsne.json	78	TSNE	min_grad_norm	stop below gradient norm	A	implement with n_iter_without_progress
 xdecomp.json	490	DictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback; the error history is error_
 xdecomp.json	595	MiniBatchDictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback
-xlinear.json	16	PoissonRegressor	warm_start	start from previous coef_	A	implement with the warm_start rows (previous coef_ as the L-BFGS start)
-xlinear.json	46	GammaRegressor	warm_start	start from previous coef_	A	implement with PoissonRegressor.warm_start
-xlinear.json	77	TweedieRegressor	warm_start	start from previous coef_	A	implement with PoissonRegressor.warm_start
-xlinear.json	108	HuberRegressor	warm_start	start from previous coef_	A	implement with PoissonRegressor.warm_start
+xlinear.json	16	PoissonRegressor	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/xlinear_member.mojo _warm_start_option / _warm_start_words: [coef | intercept] taken before the state is forgotten; another feature count refused, ValueError); the request's ip[4] and the start's d + 1 float words after the three; x_linear/glm_host.mojo glm_fit (host) and x_linear/device.mojo _glm_fit_grid (one upload over the init kernel's start) start the Newton iteration there; verify identity.glm-warm-start.poisson; member case w659_poisson_warm_start_continues; arms w659-glm-warm-start-host / -device
+xlinear.json	46	GammaRegressor	warm_start	start from previous coef_	A	DONE lane w659 with PoissonRegressor.warm_start (the one GLM fit; member case w659_gamma_warm_start_shape_change)
+xlinear.json	77	TweedieRegressor	warm_start	start from previous coef_	A	DONE lane w659 with PoissonRegressor.warm_start (the one GLM fit)
+xlinear.json	108	HuberRegressor	warm_start	start from previous coef_	A	DONE lane w659: the start [coef | intercept | log(scale_)] (the member's pinned log), ip[3] and the P float words after the three; x_linear/huber_host.mojo huber_fit (host), x_linear/huber_grid.mojo huber_fit_grid and the fast x_linear/huber_fast.mojo (theta uploaded once over the zero fill); verify identity.glm-warm-start.huber; member case w659_huber_warm_start_start; arms w659-huber-warm-start-host / -device
 xlinear.json	220	Lars	jitter	noise added to y	B	implement later (uniform noise on y from random_state, scikit-learn's form)
 xlinear.json	257	LassoLars	jitter	noise added to y	B	as Lars.jitter
 xlinear.json	299	QuantileRegressor	solver_options	HiGHS solver option dict	B	implement later (with linprog's HiGHS names, task 20)
