@@ -12,7 +12,7 @@ written for them needs a new import and little else.
 | Convolve, correlate, detrend | `convolve`, `correlate`, `detrend` |
 | Change the sampling rate | `resample_poly`, `upfirdn` |
 | Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |
-| Multitaper spectra | `dpss`, `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
+| Multitaper spectra | `windows.dpss` (in `mojolearn.signal.windows`, as SciPy), `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
 | Wavelets | `dwt`, `idwt`, `wavedec`, `waverec`, `cwt`, `WaveletPacket` |
 | Change points | `cusum`, `online_changepoint_detection`, `Pelt` |
 
@@ -37,10 +37,10 @@ continues the filter on the next block. For a steep filter, design second-order 
 ## Convolve, correlate and detrend
 
 `convolve` and `correlate` take arrays of any rank, with SciPy's modes (`'full'`, `'same'`, `'valid'`) and
-methods (`'direct'`, `'fft'`, and `'auto'`, which chooses by SciPy's rule for float and bool arrays and takes
-`'direct'` for integer arrays, whose exact answer the float32 FFT cannot promise). `detrend` removes the mean or the
-least-squares line, piece by piece between breakpoints. Each output is summed in one fixed order, so the CPU and
-every GPU give the same bits; the answers are float32.
+methods (`'direct'`, `'fft'`, and `'auto'`, which chooses by SciPy's rule for float arrays). Two integer or bool
+arrays are summed exactly and come back in NumPy's result type, as SciPy's do: int64, int32, or bool for two bool
+arrays. `detrend` removes the mean or the least-squares line, piece by piece between breakpoints. Each output is
+summed in one fixed order, so the CPU and every GPU give the same bits; float answers are float32.
 
 ```python
 import numpy as np

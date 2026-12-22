@@ -57,11 +57,12 @@ THE REQUEST (descriptor; borrowed until return):
     density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
     truth); 51 padded; 52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its
     int / truth when int 79 is 0, the spelling's code 0 lowpass, 1 bandstop, 2 bandpass, 3 highpass when it is 1);
-    54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level; 60
+    54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level (filtfilt:
+    irlen, lane w671); 60
     time_axis; 61 freq_axis; 62 precision; 63 the window text's bytes; 64 the wavelet text's bytes; 65 list A's
     count; 66 the window values' count; 67 reserved; 68 istft Zxx's dtype (dtype_pack); 69 reserved;
     the absent-value flags (nonzero: given): 70 padlen, 71 Nx / numtaps / N / nperseg, 72 noverlap, 73 nfft,
-    74 level, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
+    74 level / irlen, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
   floats (SIGNAL_FN_FLOATS): 0 fs, 1 width, 2 rp, 3 rs, 4 cval, 5 the window as a number (written by the union's
     number form into word SIGNAL_FN_INTS + 5), 6 target, 7 k, 8 sampling_period, 9 lam, 10 alpha, 11 beta, 12
     kappa, 13 mu
@@ -98,13 +99,16 @@ from signal.sig_plan import (
     SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF, welch_centre,
     welch_sxx,
 )
-from signal.sig_body import TREND_CHUNK
+from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32, CONV_OUT_BOOL
+from core.admitted_cast_elements import admitted_cast_elements
+from core.hotpath_impl import HP_I32, HP_I64, HP_U8
 from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
+from signal.gust import gust_tables
 from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER, WIN_EXPONENTIAL,
-    WIN_BOXCAR,
+    WIN_BOXCAR, window_suffix, window_base_name,
 )
 from signal.design import (
     window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
@@ -467,7 +471,11 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
     given as None). Audit P3-F4: the lane split on commas, a form of its own; a TEXT LIST of ("kaiser", "8.6") is
     the one settled form."""
     var parts = text.split("\x1f")
-    var name = String(parts[0])
+    var given_name = String(parts[0])
+    # lane w671 (T6): SciPy 1.18's '_symmetric' / '_periodic' suffix fixes the symmetry and is stripped before the
+    # name is looked up (scipy/signal/windows/_windows.py get_window :2556-2561); once per call
+    var sym_force = window_suffix(given_name)
+    var name = window_base_name(given_name, sym_force)
     var code = window_code(name)
     if code == -1:
         raise Error("ValueError: Unknown window type.")
@@ -495,7 +503,7 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
             p0 = _window_param(t0, fname)
     if count >= 2:
         p1 = _window_param(String(parts[2]), fname)
-    return WinSpec(code, p0, p1, count, center_none)
+    return WinSpec(code, p0, p1, count, center_none, sym_force)
 
 
 def _window_param(text: String, fname: String) raises -> Float64:
@@ -626,16 +634,17 @@ def _padtype(q: FnIntPtr) -> Int:
 
 
 def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
-    """`_filtfilt` (method 'pad'; 'gust' refused in the door's words; irlen is not read, as scipy's 'pad')."""
+    """`_filtfilt`: method 'pad' (irlen is not read, as scipy's 'pad'), or (lane w671, T6) 'gust': Gustafsson's
+    initial conditions (signal/gust.mojo's tables, once per call; padtype and padlen not read, as SciPy's)."""
     var fname = String("filtfilt")
-    if q[_Q_METHOD] == 1:
-        raise Error("ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not "
-                    + "available; use method='pad'")
     var b = List[Float64]()
     var av = List[Float64]()
     var lb = 0
     var la = 0
     _ba(a, q, fname, b, av, lb, la)
+    if q[_Q_METHOD] == 1:
+        _filtfilt_gust(a, q, b, av, fname)
+        return
     var padtype = _padtype(q)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var edge = _edge(q, padtype, max(la, lb), sig.n, fname)
@@ -647,6 +656,35 @@ def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
     job.words[13] = Int64(padtype)
     _set_tables(job, _f32(b), _f32(av), _f32(zi))
     _run(a, job)
+
+
+def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64], fname: String) raises:
+    """filtfilt(method='gust') (lane w671): the tables P and W of signal/gust.mojo (float64 on the host, once per
+    call, rounded once to float32), one FILTFILT program with p2 = 1 (signal/sig_plan.mojo), the lines on the call's
+    column (signal/sig_body.mojo `gust_line`). irlen by its absent-value flag (int 74; its word 59)."""
+    var sig = _signal(a, q, _A_X, _Q_X, fname)
+    var has_irlen = fn_given(q, _Q_LEVEL_GIVEN)
+    var irlen = q[_Q_LEVEL] if has_irlen else 0
+    if has_irlen and irlen < 1:
+        raise Error("ValueError: mojolearn.signal.filtfilt: irlen must be a positive integer, got " + String(irlen))
+    var y = _out(a, 0, sig.dims.copy())
+    if sig.outer * sig.n * sig.inner == 0:
+        return  # audit w671a: an empty signal answers an empty array of its shape, as SciPy's _filtfilt_gust
+    var tables = gust_tables(b, av, sig.n, has_irlen, irlen)
+    var nc = len(av)
+    var job = _filter_job(SIG_OP_FILTFILT, sig, y, sig.n, nc)
+    job.words[14] = Int64(1)  # the Gustafsson form
+    # the tables' float32 words were rounded in parallel by gust_tables (P and W hold O(n order) words; the serial
+    # `_f32` stays for the coefficients' few); taken by swaps, no copy, `tables` stays destructible (AGENTS.md part 6)
+    var wt = List[Float32]()
+    var pt = List[Float32]()
+    swap(wt, tables.w32)
+    swap(pt, tables.p32)
+    _set_tables(job, _f32(b), _f32(av), pt^)
+    job.words[19] = Int64(Int(wt.unsafe_ptr()))
+    job.words[21] = Int64(tables.m)
+    _run(a, job)
+    _ = len(wt)  # read by RUN
 
 
 def _sosfiltfilt(a: FnIntPtr, q: FnIntPtr) raises:
@@ -782,7 +820,7 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nx = q[_Q_N]
     if nx < 1:
         raise Error("ValueError: mojolearn.signal.get_window: Nx must be a positive integer, got " + String(nx))
-    var sym = q[_Q_FFTBINS] == 0
+    var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
     var d = _design_program(DS_WINDOW, nx)
     _design_window_words(d, spec)
@@ -831,10 +869,14 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     else:
         raise Error("RuntimeError: mojolearn core: signal function entry: pass_zero code " + String(pz))
     var edges = firwin_edges(numtaps, cut, pass_zero)
-    window_check(spec, numtaps, True)
+    # SciPy's firwin takes get_window(window, numtaps, fftbins=False): symmetric unless the name says '_periodic'
+    # (lane w671; the design's word 21, 0 symmetric, so every existing program keeps its words)
+    var sym = spec.sym_for(True)
+    window_check(spec, numtaps, sym)
     var d = _design_program(DS_FIRWIN, numtaps)
     _design_window_words(d, spec)
     d.words[15] = Int64(1 if q[_Q_SCALE] != 0 else 0)
+    d.words[21] = Int64(0 if sym else 1)
     _design_input(d, edges^)
     d.words[2] = Int64(_out(a, 0, [numtaps]))
     _design_run(a, d)
@@ -981,6 +1023,16 @@ struct _Seg(Movable):
         self.nfft = 0
 
 
+def _empty_out(a: FnIntPtr, sig: _Sig, fields: Int) raises -> Bool:
+    """lane w671 (T6): an empty signal answers empty arrays of its shape, one per field, as SciPy's spectral functions
+    do (scipy/signal/_spectral_py.py :486-487, :888-889, :2183-2184); True when it did."""
+    if sig.outer * sig.n * sig.inner != 0:
+        return False
+    for k in range(fields):  # small-loop(the call's output fields)
+        _ = _out(a, k, sig.dims.copy())
+    return True
+
+
 def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int, fname: String) raises -> _Seg:
     """`_seg_params`: the window (given values, or the spec's periodic values of nperseg), nperseg, noverlap, nfft."""
     var sp = _Seg()
@@ -997,6 +1049,17 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
     else:
         var has_nperseg = _opt(q, _Q_N)
         sp.nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
+        var asked = q[_Q_N] if has_nperseg else 256
+        if asked > n:
+            # lane w671 (T6): SciPy's UserWarning when nperseg is cut to the signal's length, its words, once per
+            # call (category 1): welch / csd's (scipy/signal/_spectral_py.py csd :897-900), stft / spectrogram's
+            # (`_triage_segments` :2443-2447)
+            if fname == "welch" or fname == "csd":
+                _fields_at(a)[].notice(1, "nperseg=" + String(asked) + " is greater than signal length max(len(x), "
+                                       + "len(y)) = " + String(n) + ", using nperseg = " + String(n))
+            else:
+                _fields_at(a)[].notice(1, "nperseg = " + String(asked) + " is greater than input length  = "
+                                       + String(n) + ", using nperseg = " + String(n))
         sp.win = window_values(_window_spec_only(w, fname), sp.nperseg, False)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var has_nfft = _opt(q, _Q_NFFT)
@@ -1036,6 +1099,8 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 2):
+        return
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
@@ -1050,6 +1115,8 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 2):
+        return
     var n = sig.n
     var nperseg = n
     var nfft = n
@@ -1108,6 +1175,8 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var padded = q[_Q_PADDED] != 0
     var psd = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 3):
+        return
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     if detrend != SIG_DETREND_NONE and padtype != PAD_NONE:
         raise Error("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only")
@@ -1142,6 +1211,8 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 3):
+        return
     var sp = _seg_params(a, q, f, sig.n, 8, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
@@ -1171,6 +1242,8 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     if not same:
         raise Error("ValueError: mojolearn.signal.csd: x and y must have the same shape, got "
                     + fn_shape_text(sig.dims) + " and " + fn_shape_text(other.dims))
+    if _empty_out(a, sig, 2):
+        return
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
@@ -1196,9 +1269,10 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     rank and emptiness refused first, then a real array in that function's words."""
     var fname = String("istft")
     var fs = f[_F_FS]
-    if q[_Q_ONESIDED] == 0:
-        raise Error("ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided "
-                    + "STFT of a real signal")
+    # lane w671 (T6): input_onesided=False is served as SciPy serves it (scipy/signal/_spectral_py.py istft
+    # :1816-1820, :1871, :1910): nperseg defaults to the frequency count, the inverse is the complex ifft and the
+    # signal comes back complex (complex64 here); it was refused
+    var onesided = q[_Q_ONESIDED] != 0
     var boundary = q[_Q_BOUNDARY] != 0
     var psd = q[_Q_SCALING] == 1
     var zx = fn_array(a, q, _A_X, _Q_X, _Q_ZXX_DTYPE)
@@ -1233,7 +1307,8 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var has_nfft = _opt(q, _Q_NFFT)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var lens = sig_istft_lengths(nfreq, has_nperseg, q[_Q_N] if has_nperseg else 0, has_nfft,
-                                 q[_Q_NFFT] if has_nfft else 0, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0)
+                                 q[_Q_NFFT] if has_nfft else 0, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0,
+                                 onesided)
     var nperseg = lens.nperseg
     var nfft = lens.nfft
     var step = nperseg - lens.noverlap
@@ -1246,11 +1321,17 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     else:
         win = window_values(_window_spec_only(w, fname), nperseg, False)
     var tables = sig_istft_tables(win, nperseg, nseg, step, boundary, fs, psd)
+    if not tables.nola:
+        # SciPy's UserWarning (scipy/signal/_spectral_py.py istft :1902-1907), its words, once per call (category 1)
+        _fields_at(a)[].notice(1, String("NOLA condition failed, STFT may not be invertible.")
+                               + (String("") if boundary else String(" Possibly due to missing boundary")))
     var n_out = tables.n_out
     var shape = lead.copy()
     shape.append(n_out)
     var tlen = shape[0]
     _write64(_out(a, 0, [tlen]), sig_sample_times(tlen, fs))
+    if not onesided:
+        _fields_at(a)[].dtypes[1] = FN_C64  # the schema's "entry" dtype: float32, complex64 for a two-sided input
     var y = _out(a, 1, shape^)
     var job = _Job()
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
@@ -1266,6 +1347,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[13] = Int64(step)
     job.words[14] = Int64(nfft)
     job.words[20] = Int64(tables.crop)
+    job.words[21] = Int64(0 if onesided else 1)
     _set_tables(job, _f32(tables.fac), List[Float32](), _f32(tables.norm))
     _run(a, job)
 
@@ -1827,9 +1909,35 @@ def _fft_faster(s1: List[Int], s2: List[Int], mode: Int) -> Bool:
     return identical_mul64(c_fft, fft_ops) < identical_mul64(c_direct, direct) + offset
 
 
+struct _I64Words(Movable):
+    """An integer or bool array's int64 words: the caller's own (int64) or a widened copy (`held`)."""
+    var address: Int
+    var held: List[Int64]
+
+    def __init__(out self, address: Int, var held: List[Int64]):
+        self.address = address
+        self.held = held^
+
+
+def _as_i64(x: FnArray) raises -> _I64Words:
+    """lane w671: the int64 words of an int32, int64 or bool array (numpy's exact widening; a bool is 0 / 1), once
+    per call: an int64 array as given, otherwise one conversion split across the host's cores
+    (core/admitted_cast_elements.mojo)."""
+    var n = x.count()
+    if x.dtype == FN_I64:
+        return _I64Words(x.address, List[Int64]())
+    var held = List[Int64](length=max(n, 1), fill=Int64(0))
+    var src = HP_I32 if x.dtype == FN_I32 else HP_U8  # a bool's bytes are 0 / 1
+    if admitted_cast_elements(x.address, src, Int(held.unsafe_ptr()), HP_I64, n) != 0:
+        raise Error("RuntimeError: mojolearn core: signal function entry: an integer input could not be widened")
+    var address = Int(held.unsafe_ptr())
+    return _I64Words(address, held^)
+
+
 def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
-    """`convolve` / `correlate` -> out (field 0, float32): the geometry of the mode, the method (SciPy's choice rule
-    for 'auto'), one CONV or FFTCONV program."""
+    """`convolve` / `correlate` -> out (field 0: float32, or for two integer / bool inputs int64, int32 or bool, the
+    exact sum: lane w671): the geometry of the mode, the method (SciPy's choice rule for 'auto'), one CONV or FFTCONV
+    program."""
     var fname = String("correlate") if corr else String("convolve")
     var x1 = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
     var x2 = fn_array(a, q, _A_Y, _Q_Y, _Q_DT2)
@@ -1857,23 +1965,44 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     var int2 = fn_is_integer(x2.dtype)
     var bool1 = x1.dtype == MEMBER_BOOL
     var bool2 = x2.dtype == MEMBER_BOOL
-    # scipy.signal.convolve rounds the FFT's answer when the inputs' result type is integral: integer with integer or
-    # bool (two bools give bool there, never rounded)
-    var integers = (int1 or bool1) and (int2 or bool2) and not (bool1 and bool2)
-    var use_fft = method == 2
-    if method == 0 and r > 0:
-        # scipy.signal.choose_conv_method (SciPy 1.18), and the one place we differ from it, with the reason:
-        # - two bool inputs: 'direct', as SciPy;
-        # - an integer input: SciPy goes 'direct' only when max|in1| max|in2| min(size) > 2**52 - 1, the point past
-        #   which its float64 FFT can no longer round back to the exact integer answer; otherwise the operation-count
-        #   rule. Our FFT runs in float32, so the same exactness test against OUR precision would be a bound near
-        #   2**23 / log2(size), met by almost every integer input, and it would need a pass over both arrays' values
-        #   before the choice. Every integer input therefore goes 'direct' here (its float32 sums are exact while they
-        #   stay below 2**24, where the FFT's rounding already is not), the result SciPy's rule is after: the exact
-        #   integer answer. method='fft' still runs the FFT (rounded, as SciPy rounds).
-        # - otherwise (floats, a float with a bool) the operation-count rule, as SciPy.
-        if not (int1 or int2 or (bool1 and bool2)):
-            use_fft = _fft_faster(x2.dims, x1.dims, mode) if swap else _fft_faster(x1.dims, x2.dims, mode)
+    # lane w671 (T6): two integer or bool inputs are summed EXACTLY in int64 (signal/sig_body.mojo "INTEGERS"; an
+    # integer sum is order-free, so identity needs no float32) and answered in the reference's dtype, numpy's
+    # result_type of the two (scipy.signal.convolve / correlate direct, scipy/signal/_signaltools.py:259-308,
+    # :1530-1539): bool for two bools (True where the sum is nonzero), int64 when either is int64, else int32 (its sum
+    # wrapped modulo 2**32, as numpy's). Every method gives this answer: SciPy's own FFT rounds back to the same
+    # integers while they stay within float64's exact range, and SciPy chooses 'direct' past it. Before, they were
+    # summed in float32 (rounded above 2**24) and answered float32.
+    # THE RULE FOR LARGE INTEGER INPUTS (audit w671a, from sizes and precision, no benchmark shape): our FFT is the
+    # float32 one, whose rounding error on an output word is of order eps32 log2(L) ||in1||_2 ||in2||_2 (three
+    # transforms and a product; eps32 = 2**-24, L the padded length); rounding back to the exact integer needs that
+    # below 1/2, i.e. ||in1||_2 ||in2||_2 below about 2**23 / (13 log2 L + 3), which holds only for inputs small enough
+    # that the direct sum (parallel over output words on every column) costs as little. No size gets an exact answer
+    # faster from the float32 FFT, so 'fft' and 'auto' sum two integer inputs directly; the old rounded float32 FFT
+    # was a correctness compromise, not a measured winner (no EXPERIMENTS.md row). A non-quadratic exact method (an
+    # integer-exact transform: split-precision FFT or a number-theoretic transform) is a task of
+    # docs/plans/OPEN_WORK_0.9.2.md (signal: exact integer convolution below O(n m)).
+    var integers = (int1 or bool1) and (int2 or bool2)
+    var out_kind = CONV_OUT_F32
+    var out_dtype = FN_F32
+    if integers:
+        if bool1 and bool2:
+            out_kind = CONV_OUT_BOOL
+            out_dtype = MEMBER_BOOL
+        elif x1.dtype == FN_I64 or x2.dtype == FN_I64:
+            out_kind = CONV_OUT_I64
+            out_dtype = FN_I64
+        else:
+            out_kind = CONV_OUT_I32
+            out_dtype = FN_I32
+    var use_fft = method == 2 and not integers
+    if method == 0 and r > 0 and not (int1 or int2 or integers):
+        # scipy.signal.choose_conv_method (SciPy 1.18), and the one place we differ from it, with the reason: a float
+        # with an integer input goes 'direct' here, where SciPy goes 'direct' only when max|in1| max|in2| min(size)
+        # > 2**52 - 1 (its float64 FFT's exact range) and otherwise uses the operation-count rule: our FFT runs in
+        # float32, so the same test against OUR precision would be met by almost every integer input and would need a
+        # pass over both arrays' values before the choice. Two integer / bool inputs take the exact integer sum above.
+        # Otherwise (floats, a float with a bool) the operation-count rule, as SciPy.
+        use_fft = _fft_faster(x2.dims, x1.dims, mode) if swap else _fft_faster(x1.dims, x2.dims, mode)
     if r == 0:
         use_fft = False  # two scalars: SciPy returns their product
     var g = List[Int64](length=1 + 5 * r, fill=Int64(0))
@@ -1905,8 +2034,7 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     if use_fft and 2 * fft_words > 2147483647:
         raise Error("ValueError: mojolearn.signal." + fname + ": method='fft' needs more than 2**31 - 1 words; use "
                     + "method='direct'")
-    var a1 = fn_as_f32(x1)
-    var a2 = fn_as_f32(x2)
+    _fields_at(a)[].dtypes[0] = out_dtype  # the schema's "entry" dtype: float32, or the integers' (lane w671)
     var y = _out(a, 0, out_dims.copy())
     var total = 1
     for d in range(r):  # small-loop(the axes)
@@ -1914,7 +2042,6 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     var job = _Job()
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
     job.words[0] = Int64(SIG_OP_FFTCONV if use_fft else SIG_OP_CONV)
-    job.words[1] = Int64(a1.address)
     job.words[2] = Int64(y)
     job.words[3] = Int64(Int(g.unsafe_ptr()))
     job.words[7] = Int64(1)
@@ -1924,12 +2051,25 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     job.words[11] = Int64(r)
     job.words[12] = Int64(1 if corr else 0)
     job.words[13] = Int64(x2.count())
-    job.words[14] = Int64(1 if (use_fft and integers) else 0)
-    job.words[22] = Int64(a2.address)
-    _run(a, job)
+    job.words[15] = Int64(out_kind)
+    if integers:
+        # the int64 words of each input: an int64 array as given, an int32 / bool one widened once (in parallel)
+        var w1 = _as_i64(x1)
+        var w2 = _as_i64(x2)
+        job.words[1] = Int64(w1.address)
+        job.words[22] = Int64(w2.address)
+        _run(a, job)
+        _ = len(w1.held)
+        _ = len(w2.held)
+    else:
+        var a1 = fn_as_f32(x1)
+        var a2 = fn_as_f32(x2)
+        job.words[1] = Int64(a1.address)
+        job.words[22] = Int64(a2.address)
+        _run(a, job)
+        _ = len(a1.held)
+        _ = len(a2.held)
     _ = len(g)  # read by RUN
-    _ = len(a1.held)
-    _ = len(a2.held)
     if use_fft:
         # SciPy's RuntimeWarning when the first output word is NaN or infinite (its exponent bits all ones)
         var v0 = _F32P(unsafe_from_address=y)[0]
@@ -2237,6 +2377,8 @@ def _fields(operation: Int) -> FnResult:
         names = [String("ret")]
         dtypes = [FN_F32]
     elif operation == _OP_CONVOLVE or operation == _OP_CORRELATE:
+        # the dtype is decided per call (`_conv_fn`: float32, or the integers' int64 / int32 / bool; the schema's
+        # "entry" dtype, lane w671)
         names = [String("out")]
         dtypes = [FN_F32]
     elif operation == _OP_ZPK2TF or operation == _OP_SOS2TF:

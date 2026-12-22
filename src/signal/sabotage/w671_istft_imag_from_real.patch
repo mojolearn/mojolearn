@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -603,7 +603,7 @@ def istft_point[W: Int = 1, PART: Int = 0](xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: Si
+     var acc = Float32(0)
+     for s in range(s_lo, s_hi + 1):  # the overlap-add, segments ascending
+         var i = p - s * step
+-        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load(W * ((line * nfft + i) * nseg + s) + PART)),
++        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load(W * ((line * nfft + i) * nseg + s))),  # SABOTAGE w671-istft-imag-from-real (lane w671, 2026-12-23): a two-sided inverse's imaginary words are overlap-added from the real ones, both columns (signal.istft input_onesided=False)
+                                 ftz(fac.unsafe_load(i))))
+     y.unsafe_store(W * (line * n_out + j) + PART, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
+

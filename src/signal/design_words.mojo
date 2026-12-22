@@ -425,9 +425,10 @@ def _dsinc(x: D64) -> D64:
 
 @always_inline
 def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p1: D64, count: Int,
-                 center_none: Bool) -> D64:
+                 center_none: Bool, sym: Bool) -> D64:
     """Tap i of firwin before the scale: the bands' sums in band order (+ right sinc(right m), - left sinc(left m)),
-    times the symmetric window's point i."""
+    times the window's point i: symmetric (SciPy's fftbins=False), periodic (`sym` False) only for a '_periodic'
+    window name (lane w671)."""
     var alpha = dmul(D64_HALF, dfrom_int(numtaps - 1))
     var m = dsub(dfrom_int(i), alpha)
     var v = D64_ZERO
@@ -436,7 +437,7 @@ def fir_tap_unit(i: Int, numtaps: Int, edges: DW, ne: Int, code: Int, p0: D64, p
         var right = edges[2 * b + 1]
         v = dadd(v, dmul(right, _dsinc(dmul(right, m))))
         v = dsub(v, dmul(left, _dsinc(dmul(left, m))))
-    return dmul(v, win_value_unit(i, code, p0, p1, count, center_none, numtaps, True))
+    return dmul(v, win_value_unit(i, code, p0, p1, count, center_none, numtaps, sym))
 
 
 @always_inline

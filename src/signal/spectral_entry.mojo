@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SPECTRAL ESTIMATORS' FUNCTION ENTRY (lane new-signal, 2026-12-06): one Python-free `NativeDescriptorCall` per
-column for the public functions signal.dpss (scipy.signal.windows.dpss), signal.psd_array_multitaper (MNE),
+column for the public functions signal.windows.dpss (SciPy's module; lane w671), signal.psd_array_multitaper (MNE),
 signal.multitaper_ftest (Thomson's harmonic F-test), signal.lombscargle (SciPy, with frequency_unit),
 signal.lombscargle_model and signal.lombscargle_false_alarm_probability (astropy). The host entry
 (signal/host/spectral_entry_host.mojo `signal_spectral_host_v1`) runs the host column, the device entry
@@ -23,7 +23,8 @@ floats (binary64), per operation:
                 i0 S, i1 T, i2 adaptive, i3 low_bias, i4 normalization (0 'length', 1 'full'), i5 output (0 'power',
                 1 'complex'), i6 remove_dc, i7 max_iter, i8 bandwidth given (0: None), i9 estimate capacity,
                 i10 freqs capacity, i11 weights (amplitudes) capacity;  f0 sfreq, f1 fmin, f2 fmax, f3 bandwidth
-  LOMBSCARGLE   a0 x, a1 y, a2 freqs, a3 weights (0: None), a4 out (F64: F, or F x 2 for 'amplitude')
+  LOMBSCARGLE   a0 x, a1 y, a2 freqs, a3 weights (0: None), a4 out (F64: F, or F complex128 for 'amplitude': the
+                (re, im) float64 words; lane w671)
                 i0 N, i1 F, i2 precenter, i3 normalize (0 'power', 1 'normalize', 2 'amplitude'), i4 floating_mean,
                 i5 frequency_unit (0 'angular', 1 'cycles'), i6 out capacity
   LS_MODEL      a0 x, a1 y, a2 x_fit, a3 weights, a4 out (F64, M);  i0 N, i1 M, i2 precenter, i4 floating_mean,
@@ -42,7 +43,6 @@ from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST
 from signal.host.dpss_host import dpss_host
 from signal.design_words import DW
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
-from signal.lombscargle import LS_NORM_AMPLITUDE
 from signal.spectral_admit import (
     dpss_admit, ls_admit_shapes, ls_admit_weights, ls_admit_dy, ls_admit_fap, mt_admit,
 )
@@ -277,7 +277,10 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
         r.precenter = w.q[2] != 0
         r.norm = w.q[3]
         r.floating = w.q[4] != 0
-        _need(w.q[6], r.nfreq * (2 if r.norm == LS_NORM_AMPLITUDE else 1), "the periodogram")
+        # lane w671 (T6): 'amplitude' is complex128 (f,) as SciPy's (scipy/signal/_spectral_py.py lombscargle
+        # returns a complex array); a capacity counts ELEMENTS (the schema note), one complex128 = the kernel's
+        # (re, im) float64 pair, so both forms need f elements
+        _need(w.q[6], r.nfreq, "the periodogram")
     elif operation == SPECTRAL_OP_LS_MODEL:
         r.op = LS_OP_MODEL
         r.y = w.a[1]
