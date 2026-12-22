@@ -61,6 +61,11 @@ def sources(root, entries, adapter_tops=None, generated=(), also=()):
         adapter_tops = ADAPTER_TOPS
     pending = [root / entry for entry in entries]
     seen = set()
+    # One directory listing per directory for this walk (the tree does not change under it; bincache `_names_in`):
+    # without it every import listed its directories again (122,902 listings and 19 million path operations for one
+    # stage on 2026-12-23: 92 s on the laptop and 39 to 70 minutes at one busy core on the box, where three library
+    # builds staged at once before any compiler started: round 5).
+    listings = {}
     while pending:
         path = pending.pop().resolve()
         rel = rel_of(path, roots)  # refuse a dependency outside the source roots
@@ -93,7 +98,7 @@ def sources(root, entries, adapter_tops=None, generated=(), also=()):
                 candidate.is_dir() or candidate.with_suffix(".mojo").is_file() for candidate in candidates
             ):
                 raise ValueError(f"unresolved import in {rel}: {module}")
-            found = resolve(module, names, path, list(roots))
+            found = resolve(module, names, path, list(roots), listings)
             if found is None:
                 raise ValueError(f"unresolved import in {rel}: {module}")
             pending.extend(found - seen)
