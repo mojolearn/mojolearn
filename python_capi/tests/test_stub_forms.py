@@ -1182,10 +1182,30 @@ def test_numpy_text_scalars_and_zero_dimensional_arrays_are_their_plain_values()
     assert calls == []
 
 
+def test_a_list_of_texts_is_one_text_column_whatever_holds_it():
+    # lane w663 (task L2, native string columns): a list of str, a NumPy U / S array and an Arrow string array (its own
+    # buffers, no copy; pyarrow is in the test environment, a missing one fails here) all go as ONE TEXT COLUMN
+    # (offsets + bytes); a NUL inside a value is an ordinary byte (it was sent as a TREE list), an empty value an empty
+    # range, multi-byte UTF-8 its bytes
+    got = _echoed(["x", "y", "z"])
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "width=8" in got and "texts=x|y|z" in got, got
+    got = _echoed(["a\0b", "", "\u00e9", "c"])
+    assert "kind=TEXT_COLUMN" in got and "count=4" in got and "kind=TREE" not in got, got
+    got = _echoed(np.array(["p", "qq", ""]))
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=p|qq|" in got, got
+    got = _echoed(np.array([b"p", b"qq"]))
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=p|qq" in got, got
+    import pyarrow as pa
+    got = _echoed(pa.array(["m", "nn", "o"]).slice(1))
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "width=4" in got and "texts=nn|o" in got, got
+    got = _echoed(pa.array(["m", "nn"], type=pa.large_string()))
+    assert "kind=TEXT_COLUMN" in got and "width=8" in got and "texts=m|nn" in got, got
+
+
 def test_an_object_array_of_texts_is_texts_and_one_of_numbers_is_refused_here():
     # (old test_boundary_parameter_admission.py test_a_two_element_object_array_is_refused_where_one_value_is_taken)
     got = _echoed(np.array(["auto", "scale"], dtype=object))
-    assert "kind=TEXTS" in got and "count=2" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got, got
     with pytest.raises(TypeError, match="holds elements of type"):
         call("stub.echo", values=(("v", np.array([1, 2], dtype=object)),))
 
@@ -3473,7 +3493,7 @@ def test_partial_fit_sends_its_classes_as_given():
     assert rec.startswith("member op=%d" % rt.OP_PARTIAL_FIT) and "value classes" in rec, rec
     t = ml.GaussianNB().partial_fit(_FX, np.array(["no", "yes"] * 3), classes=["no", "yes"])
     rec = last_call()
-    assert "kind=TEXTS" in line(rec, "value classes") and "no|yes" in line(rec, "value classes"), rec
+    assert "kind=TEXT_COLUMN" in line(rec, "value classes") and "no|yes" in line(rec, "value classes"), rec
     assert "dtype=TEXT" in line(rec, "array y"), rec
     assert type(t).__name__ == "GaussianNB"
 
@@ -3536,7 +3556,7 @@ def test_a_dataframes_names_are_sent_and_a_notice_is_the_callers_warning_an_erro
     model = make()
     model.fit(frame, y) if isinstance(model, ml.Ridge) else model.fit(frame)
     got = line(last_call(), "value feature_names_in")
-    assert "kind=TEXTS" in got and "count=3" in got and "a|b|c" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "a|b|c" in got, got
     want = np.asarray(model.predict(frame)).tobytes()
     assert "a|b|c" in line(last_call(), "value feature_names_in")
     words = "X does not have valid feature names, but %s was fitted with feature names" % type(model).__name__

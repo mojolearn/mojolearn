@@ -112,10 +112,14 @@ def intersect_obs(mdata):
     for name, adata in modalities:  # over the modalities
         if not isinstance(adata, _ad._anndata.AnnData):
             _refuse(_CONTAINERS["pp.intersect_obs"]["refusals"][0]["text"], name=name, type=type(adata).__name__)
-    names, counts = [], []
-    for _, adata in modalities:  # over the modalities: their obs names, as texts, one list after another
-        names.extend(adata.obs_names.astype(str).tolist())
+    # lane w663 (task L2): every modality's obs names as ONE NumPy str array, one list after another (NumPy converts
+    # each Index once, in C: no Python str list), which the runtime lends as ONE TEXT COLUMN (`_numpy_texts_value`:
+    # encoded once, offsets by one running sum). Was `.astype(str).tolist()`, a Python str per name
+    columns, counts = [], []
+    for _, adata in modalities:  # over the modalities
+        columns.append(_ad._np.asarray(adata.obs_names, dtype=str))
         counts.append(adata.n_obs)
+    names = _ad._np.concatenate(columns) if columns else _ad._np.zeros(0, dtype=str)
     keep, starts, subset = _ad._core("intersect_names")(names, _ad._np.asarray(counts, dtype=_ad._np.int64))
     keep = _ad._np.asarray(keep).view(_ad._np.bool_)  # one byte per name: a view, no copy
     starts, subset = _ad._np.asarray(starts), _ad._np.asarray(subset)
