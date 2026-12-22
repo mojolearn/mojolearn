@@ -135,6 +135,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   calls) and answer a run's device outputs as such owners. MATLAB refuses a `gpuArray` in words naming `gather`. The
   Triton backend lends Triton's GPU buffers the same way. A run given `stream=` with host arrays is refused in words,
   and a refused device run finishes its queued copies before it returns.
+- **One way to hand a DLPack tensor over, functions included.** A function's array takes the tensor itself too
+  (`MOJOLEARN_LAYOUT_DLPACK`), so `mojolearn_dlpack_describe` and the per-language described types (C++
+  `Input::dlpack(managed, versioned)`, Rust `Dlpack`, Go `DescribeDLPack`, Julia `DLPackTensor`) are removed:
+  every language's DLPack owner goes wherever an array goes. `mojolearn_function_call_form` takes the call's array
+  addresses and reads each tensor's shape itself. Every language makes a CPU DLPack tensor over its own host array
+  through the library (C++ `mojolearn::dlpack_lend`, Rust `DlpackTensor::lend`, Go `LendDLPack`, Julia, R and Mojo
+  `dlpack_lend`, Lean `DLPackTensor.lend`; Python's `Array.__dlpack__`), owned and freed once like any tensor.
 - **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
   type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
   without reading a JSON description. It replaces `ImportedProgram.io`, the same description as a JSON document,

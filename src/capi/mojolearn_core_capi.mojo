@@ -10406,8 +10406,8 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
 
 # (Deleted, lane w691, ABI 17: mojolearn_dlpack_describe, the exported description of a host DLPack tensor, a second
 # way to hand one over beside the direct form; every array argument, a function's included, takes the tensor itself
-# with MOJOLEARN_LAYOUT_DLPACK, lowered at the entry: core/dlpack_in.mojo "THE DIRECT FORM". It never shipped: ABI 17
-# is unreleased.)
+# with MOJOLEARN_LAYOUT_DLPACK, lowered at the entry: core/dlpack_in.mojo "THE DIRECT FORM". It shipped with ABI 15
+# (0.9.1); its removal is docs/MIGRATION_0.9.2.md's row. An interface entry, not an experiment: no tombstone.)
 
 
 #| int64_t mojolearn_dlpack_free(void *managed, int64_t flags);

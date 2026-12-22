@@ -194,31 +194,19 @@ Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only r
   because an old note said DeviceContext had no create_event (wrong: max 26.7.0 has it). Owed: on CUDA / ROCm, the
   status copy's completion as an event the host waits on (DeviceEvent.synchronize) in place of the first whole-queue
   synchronize; Metal keeps the synchronize (no stream()); a same-box A/B decides it (AGENTS.md part 3).
-- (lane w687, 2026-12-23; audit lane w687a) THE DIRECT DLPACK FORM IN FUNCTIONS, the ONE documented exception to "one
-  public way to hand a DLPack tensor" (header, the device-array note): a member call takes a DLPack tensor as itself
-  (MOJOLEARN_LAYOUT_DLPACK); a function's array goes as mojolearn_dlpack_describe's strided descriptor of a HOST tensor.
-  THE OBSTACLE, exactly: capi/mojolearn_core_capi.mojo `mojolearn_function_call_form` (its `#|` signature above it)
-  takes `ranks`, `shapes` and `array_dtypes` but no `arrays`, so it cannot read a tensor's shape; every runtime sizes a
-  function's outputs through it before the call (go/mojolearn/runtime.go `function_call_form`, rust runtime.rs
-  `mojolearn_function_call_form`, tools/ops/adapter_templates/r_glue.c.in `ML_CHECK("function_call_form"`,
-  lean/c/mojolearn_lean.c `ml_function_call_form`, and the C++, Julia, Python, MATLAB and Mojo runtimes), and four forms
-  tests assert that sizing record (go stub_forms_test.go `TestStubFormsTheSizingCallCarriesEachArraysDtype`, R
-  stub_forms.R "THE SIZING CALL", Lean StubForms.lean, rust stub_forms.rs `stub.form`). The change: an `arrays`
-  argument on mojolearn_function_call_form (the entry lowers a DLPack array with `dlpack_lower_block` as the call
-  does), every runtime's sizing call passes its arrays, mojolearn_function_call lowers instead of
-  `dlpack_function_refused`, then the exported describe and verify's described form (identity.dlpack-in lane, the
-  verify's 24th C entry) move onto the direct form and `mojolearn_dlpack_describe` leaves the header. Ten runtimes and
-  the stand-in in one change, with the regenerated bindings: an agent task of its own.
-- (lane w687, 2026-12-23; corrected by audit lane w687a) THE CROSS-LANGUAGE CPU DLPACK ELEMENT: the cross-language
-  state case (tools/ops/adapter_templates/cross_language.py) gains no DLPack element yet. The producer EXISTS in the
-  core: `mojolearn_dlpack_lend` makes a kDLCPU DLManagedTensor over a caller's host array (Python already exports
-  through it); no language needs a C producer. Owed: each runtime's owner gains the lend (C++ / Rust / Go / Julia / R
-  / Lean / Mojo: `DLPackTensor` of a host array through mojolearn_dlpack_lend), each runner's element lends the case's
-  X, gives it in the direct form to the same member call and prints the host array's answer line; MATLAB (no DLPack
-  owner: gpuArray refused) prints a documented omission line, for which tools/ops/cross_language_verdict.py needs a
-  "not applicable" rule with its test in tools/tests/test_cross_language_once.py. The same lend gives R, Lean and Mojo
-  the forms-test case they lack (a CPU tensor in through the direct form, the deleter once: the stand-in counts
-  `lends` / `lend_releases`, `stub.lends`).
+- (lane w691, 2026-12-23; written for its audit-and-fix lane; the two entries above it, the direct DLPack form in
+  functions and the cross-language CPU DLPack element, are DONE in lane w691 and removed: plan
+  CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, the L3 amendment's w691 note) WHAT IS LEFT OF THEM, each decided or
+  owed: (1) Python's runner of the cross-language test DECLARES the CPU DLPack element not applicable
+  (tools/ops/cross_language_cases.txt): Python takes a DLPack tensor in only from an admitted framework's own object
+  and the install check's venv holds numpy only. Decision for the orchestrator: add a CPU torch wheel to the Python
+  unit of tools/ops/install_checks.sh for INSTALL_PROGRAM=cross_language (then the runner lends through
+  `torch.from_numpy` and the declaration goes), or keep the declaration. (2) mojolearn_function_outputs and
+  mojolearn_function_output_dtypes (public, folded into mojolearn_function_call_form and called by no runtime) still
+  take no array addresses: a DLPack array given to them is sized by its unread words; owed: take `arrays` the same way
+  or leave the header (no runtime calls them; verify does not). (3) tools/ops/hand_numbers_slots.tsv records the verify
+  C slot under its V3 names; the code holds V5 (23 entries): re-record with tools/ops/check_hand_numbers.py
+  --record-slots.
 
 ## E. New capabilities (after B; depth first)
 

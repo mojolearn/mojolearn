@@ -489,6 +489,29 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   what they can without a C producer (refusals, forms, words); MATLAB names the omission. The cross-language runner
   element (a CPU DLPack tensor in, the host array's answer line) is NOT added: R, MATLAB and Lean cannot make a
   DLManagedTensor without a C producer, and the case-runner parts are lane w620's; listed in OPEN_WORK D.
+  DONE BY LANE w691 (2026-12-23; ABI 17 unchanged in number, unreleased), the three OPEN_WORK D items: (1) ONE WAY IN:
+  mojolearn_function_call_form takes `arrays` (after array_keys; the one signature change), lowers the block
+  (core/dlpack_in.mojo `dlpack_lower_sizing`: a direct-form tensor's rank and extents read from it, a strided
+  descriptor's element dtype from its word 1; one compare per array for a dense block) and mojolearn_function_call
+  lowers its block as a member call's (`dlpack_function_refused` deleted). Every runtime's sizing call passes its
+  block's addresses and its own copy of the dtype words ("THE SIZING CALL'S DTYPE WORDS": Go, Rust, C++, Julia, Python,
+  the R glue template, MATLAB) is deleted; the described types (C++ `Input::dlpack(managed, versioned)`, Rust
+  `Dlpack`, Go `DLPack` / `DescribeDLPack`, Julia `DLPackTensor`, Python `_dlpack_described`) are deleted; Python's
+  admitted host tensor goes in the direct form where the core takes one and as NumPy's view (numpy.from_dlpack) where a
+  value is copied (a named value, an assigned attribute). mojolearn_dlpack_describe, MOJOLEARN_DLPACK_INFO_WORDS, the
+  verify C slot's entry 23 (slot names V5) and the stand-in's export are deleted. (The brief said the entry never
+  shipped; it did: ABI 15, 0.9.1, lane interchange. Its removal is a row of docs/MIGRATION_0.9.2.md; an interface
+  entry is no experiment, so no tombstone parts.) Verify's lane identity.dlpack-in.array-astype.f64-to-i32 hands its kDLCPU tensor to
+  mojolearn_function_call in the direct form (core/verify_run.mojo `_dlpack_in`); its arm
+  coverage-dlpack-byte-offset-dropped still patches core/dlpack_in.mojo `dlpack_describe`, now reached through the
+  call's lowering. (2) THE LEND IN EVERY LANGUAGE: C++ `mojolearn::dlpack_lend(Input)`, Rust `DlpackTensor::lend`, Go
+  `LendDLPack`, Julia `dlpack_lend`, R `dlpack_lend` (glue template `ml_dlpack_lend`, the owner keeps x), Lean
+  `DLPackTensor.lend` (the C shim's owner holds the NDArray), Mojo `dlpack_lend` with `FunctionArray.dlpack`; MATLAB's
+  omission named in its forms test; R, Lean and Mojo forms tests send a lent tensor to a function as itself and count
+  the deleter once (stub.lends). (3) THE CROSS-LANGUAGE ELEMENT: the case `cumulative_trapezoid_dlpack` (kind dlpack:
+  cumulative_trapezoid's two float64 arrays lent and given as themselves), declared not applicable for MATLAB and
+  Python (kind not_applicable); the verdict's rules 5c (NOT APPLICABLE listed, never agreement, an undeclared omission
+  fails) and 5d (a dlpack case answers its target's digests). What is left: OPEN_WORK D's w691 entry.
 - L5 the cross-language workflow cases (item 4): verify lanes at the C interface, which every language's verify entry
   runs from its installed package: the single-cell plan (exists: `identity.extras-single-cell-plan.*`, G23.json, plus
   the spatial-autocorr lane added by w603), import and run a model (exists: `identity.sequence-onnx-import.*`), read
