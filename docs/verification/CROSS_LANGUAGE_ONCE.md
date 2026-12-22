@@ -32,29 +32,37 @@ isolation forest, a neural network trained end to end (MLPClassifier: gradients,
 variational autoencoder (SCVI), linear, robust, greedy and quasi-Newton regressions, kernel ridge, a Gaussian process,
 a kernel feature map, naive Bayes, a Gaussian mixture, mini-batch K-means, a kernel density, PCA, factor analysis,
 kernel PCA, UMAP, scaling, PLS, CSP, ComBat, a one-class SGD, a shrunk covariance, a Cholesky factorization, PageRank,
-and MODEL IMPORT (an XGBoost model's JSON text, imported and predicted). Functions: the language model's step as its
+and MODEL IMPORT (an XGBoost model's JSON text, a LightGBM model's text and a CatBoost model's JSON, each imported
+and predicted; the last two as their verify lanes make them, `ImportedTreeModel@<lane>`). Functions: the language model's step as its
 layers (token embedding, RMS normalization, the linear head), layer normalization, a graph convolution, a spectral
 convolution, a running sum, hierarchical linkage, a matrix inverse, float64 integration, a time-stepped heat equation
 and seeded Monte Carlo paths. Each estimator is made with its schema conformance entry's values and fitted on that
 entry's small fixture (X float32; y the fixture's labels as int32 handed as given, or its float32 targets); each
 function is called with its first succeeding conformance case. The families with no case, and why, are the case file's
-`family` lines.
+`family` lines. Not covered, though the paper's "Portable inference across vendors" names them: import of a neural
+network exported to ONNX and of a Hugging Face checkpoint (their verify lanes make the model from a file the verify run
+writes, which no plain case passes).
 
 ### What each language prints
 
 ```
 INSTALL_CHECK report <runtime_report's JSON: the library's version, vendor and schema hash>
-XLANG	<case>	<part>	<the core's digest>
+XLANG	<case>	state	<the core's fitted digest>
+XLANG	<case>	<part>	<the digest>	<dtype>	<rows>x<cols>[	held=<dtype>]
 XLANG	<case>	<part>	REFUSED	<the error, one line>
 XLANG_END	<the number of cases run>
 ```
 
-A part is `state` (the core's fitted digest, `mojolearn_member_digest`, after the fit) or the method or output name
-(the core's public function `digest` of that answer). Every language hands `digest` each answer as a rank-2 rows x
-cols array in its own dtype (a vector n x 1): the one form every language can hold (MATLAB has no rank-1 array). Only
-the shape words are set; R hands a float32 answer as `as_float32` of its doubles and Mojo's API answers a function's
-outputs as float64, so the runner restores the declared dtype, exactly. The adapters compute nothing; the digest is
-one core call per answer.
+A part is `state` (the core's fitted digest, `mojolearn_member_digest`, of the model the language built: it proves the
+language handed the core the same values, X and y) or the method or output name: the core's public function `digest`
+of the answer AS THE LANGUAGE RECEIVED AND HOLDS IT, handed back from the language's own array, so ten languages agree
+only when each received the same bytes. Every language hands `digest` each answer as a rank-2 rows x cols array (a
+vector n x 1): the one form every language can hold (MATLAB has no rank-1 array). Only the shape words are set: a
+column-major matrix (R, Julia, MATLAB) goes with its layout word or strides and the core reads the same logical
+row-major elements. The line also names the dtype word and rows x cols of that array, read in the language. R cannot
+hold float32 and hands a float32 answer as `as_float32` of its doubles, and the Mojo API holds a function's outputs as
+float64: those lines say `held=F64` (an exact retype). Every other language hands the core's own dtype, so a retype
+never hides an answer of the wrong dtype. The adapters compute nothing; the digest is one core call per answer.
 
 ## The verdict
 
@@ -65,19 +73,28 @@ one core call per answer.
    could not run makes the record INCOMPLETE, naming the language, the column and why, and it is not written;
 3. every language of a column ran on that column's library (its vendor word: cpu, cuda, hip, metal), and the whole run
    on one library release (version and schema hash);
-4. every case is there in every language and column with the same parts, none refused;
+4. every case is there in every language and column with the same parts, none refused (a case the generator could
+   not make plain, its `CROSS_LANGUAGE GAP` note, prints nothing and fails here);
 5. every digest of a case and part is the same in every language and column;
+5b. every answer names the dtype and rows x cols the language handed to `digest`, the same in every language and
+   column (a language that saw another dtype or shape fails, named);
 6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain version,
-   the library version, the machine (GPU model, driver, OS, CPU) and every digest.
+   what ran it (`ran_as`: the MATLAB row run by GNU Octave, where no MATLAB licence is on the machine, is recorded as
+   GNU Octave, never as MATLAB), the library version, the machine (GPU model, driver, OS, CPU), every digest and what
+   each language saw of each answer.
 
-`--tamper` moves one digest by one hex digit: the verdict must then FAIL, and the command stops if it does not.
+PASS: no finding and every language ran on every column. INCOMPLETE: no finding, and a language could not run on a
+column (named, with why): never written. FAIL: any finding. `--tamper` moves one digest by one hex digit: the verdict
+must then FAIL, and the command stops if it does not.
 
 ## The record
 
 `docs/verification/cross-language-identity.json`: the verdict of the real run, unchanged, written only when it
 passes (`format` `mojolearn-cross-language-identity/1`, `form` `cross-language`, `status` `PASS`, `commit`, `date`,
-`cases_sha256`, `cases`, `digests`: the one digest of every case and part, and `columns`: per column its machine and
-per language its toolchain, library version, schema hash, vendor and digests). `docs/verification/` is tracked and in
+`cases_sha256`, `cases`, `digests`: the one digest of every case and part, `answers`: the one dtype and rows x cols of
+every answer, `ran_as`: what ran each language, and `columns`: per column its machine and per language its toolchain,
+`ran_as`, library version, schema hash, vendor, digests and `forms`). `record` refuses a verdict that is not PASS, is
+a rehearsal or tampered, is of another commit or case list, has no date, or lacks the CPU, NVIDIA or AMD column. `docs/verification/` is tracked and in
 the release archive: it is neither git-ignored nor export-ignored (`.gitignore` ignores `/verification/**` at the root
 only; `.gitattributes` export-ignores `bench/results` and `verification/records`, not `docs/`), so the release archive,
 and so Zenodo, holds the record.
@@ -87,8 +104,9 @@ and so Zenodo, holds the record.
 It runs only when Andrew asks for it. The commit's packages must exist first: the release build's Linux packages
 (`tools/ops/capi_release_build_job.sh` with the native archives, `CAPI_NATIVE=1`, published as a GitHub release of a
 candidate, whose download base `run --url` takes) and the Apple build's `dist/macos` and `native/macos` (the laptop's).
-The runners are generated files: `python3 tools/ops/gen_adapters.py` writes them (it fails on a case it cannot make
-plain, naming it).
+The runners are generated files: `python3 tools/ops/gen_adapters.py` writes them; a case it cannot make plain is a
+`CROSS_LANGUAGE GAP` note (never a failure of the generator, whose `--check` the merge check runs: this test never
+holds a merge), left out of the runners and failed by the verdict: read the notes before the rehearsal.
 
 1. The rehearsal, on one machine, before anything is rented (the laptop: its Apple column; a Linux box: its CPU
    column), every language that machine has:
@@ -115,6 +133,7 @@ adapter suites use): C and C++ need `cc`, `c++` and CMake (apt); Go and Julia ar
 on Linux; Rust through rustup (the install check packs the crates with cargo 1.90); Lean through elan, at
 `lean/lean-toolchain`'s version; R from apt (`r-base`, with `R CMD check`); MATLAB runs where `matlab` is on the PATH
 with its licence (a MATLAB licence on the box is needed for a MATLAB row: without it the row runs under GNU Octave
-from apt, and its toolchain line says so); Mojo is the checkout's pixi environment; Python is the box's `python3`
+from apt, its toolchain line says so and the record names that row GNU Octave, never MATLAB); Mojo is the checkout's
+pixi environment; Python is the box's `python3`
 (3.10 or later) with numpy from PyPI. A language whose toolchain is missing is a row that says so, and the record is
 then incomplete, never passing.
