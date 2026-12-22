@@ -6,5 +6,17 @@
    "values": [{"key": "rr_units", "kind": "str", "text": "seconds"}],
    "arrays": [{"key": "rr", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 0.5]}],
    "expect": [{"name": "mean_hr", "values": [80.0], "tolerance": 0}],
-   "expect_source": "worked by hand (wfdb.processing.calc_mean_hr: 60 / mean(rr) for rr_units 'seconds'): mean(1.0, 0.5) = 0.75, 60 / 0.75 = 80, exact in float64"}
+   "expect_source": "worked by hand (wfdb.processing.calc_mean_hr: 60 / mean(rr) for rr_units 'seconds'): mean(1.0, 0.5) = 0.75, 60 / 0.75 = 80, exact in float64"},
+  {"lane": "identity.halving-grid.two-iterations", "old_case": "lane w654: HalvingGridSearchCV's own test (cv 3, factor 2, a classifier on the 12 shared rows) has min_resources_ = 3 * 2 * 2 = 12 = max_resources_, so it runs ONE iteration and no schedule or survivor fault can move it", "profile": "identity",
+   "note": "HalvingGridSearchCV(Ridge(), alpha [0.1, 1, 10, 100], factor=2, min_resources=4, cv=2) on the shared fixture's 12 rows; n_resources_ read (model_selection/meta_halving.mojo halving_schedule). By hand (scikit-learn 1.6 BaseSuccessiveHalving._run_search): n_required_iterations = 1 + floor(log2(4)) = 3, n_possible_iterations = 1 + floor(log2(12 // 4)) = 2, n_iterations = min(2, 3) = 2, n_resources = [4 * 2**0, 4 * 2**1] = [4, 8]. Under core/sabotage/halving_power_off_by_one.patch it reads [8, min(16, 12)] = [8, 12], so the test moves.",
+   "estimator": "HalvingGridSearchCV", "make": [{"estimator": "Ridge"}], "refs": {"estimator": 0},
+   "construct": {"cv": 2, "factor": 2, "min_resources": 4}, "grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0, 100.0]}],
+   "fixture": "shared", "call": {"method": "attribute:n_resources_"},
+   "expect": {"values": [4.0, 8.0], "atol": 0.0}},
+  {"lane": "identity.halving-random.two-iterations", "old_case": "lane w654: HalvingRandomSearchCV's own test has min_resources_ = 12 = max_resources_ (one iteration), as HalvingGridSearchCV's", "profile": "identity",
+   "note": "HalvingRandomSearchCV(Ridge(), alpha [0.1, 1, 10, 100], n_candidates=4, factor=2, min_resources=4, cv=2, random_state=0) on the shared fixture; n_resources_ read. By hand as identity.halving-grid.two-iterations (4 candidates: n_required 3, n_possible 2): [4, 8]; under core/sabotage/halving_power_off_by_one.patch [8, 12].",
+   "estimator": "HalvingRandomSearchCV", "make": [{"estimator": "Ridge"}], "refs": {"estimator": 0},
+   "construct": {"cv": 2, "factor": 2, "min_resources": 4, "n_candidates": 4, "random_state": 0}, "grid": [{"key": "alpha", "values": [0.1, 1.0, 10.0, 100.0]}],
+   "fixture": "shared", "call": {"method": "attribute:n_resources_"},
+   "expect": {"values": [4.0, 8.0], "atol": 0.0}}
  ]}
