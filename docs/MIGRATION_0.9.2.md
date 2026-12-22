@@ -19,6 +19,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `Session.backward(loss, accumulate=False, create_graph=False)` replaced the stored gradients | `backward(loss, *, create_graph=False)`, PyTorch's signature, adds the new gradients to the stored ones, as PyTorch's `.grad`; the `accumulate` keyword is gone (give no `accumulate=True`; `zero_grad()` then `backward` replaces); `create_graph=True` still replaces them | call `zero_grad()` before each step's backward when the session is not `reset()` between steps (a loop with `reset()` needs nothing); `create_graph` is keyword-only now (a positional option raises); drop `accumulate=True`, and write `accumulate=False` as `zero_grad()` before the backward |
 | `Session.zero_grad()` | `zero_grad(set_to_none=True)`, PyTorch's; `set_to_none=False` sets the gradients to zeros | nothing |
 | `mojolearn.cross_entropy`: `weight=` refused by an identical library; every target ignored under `'mean'` refused; NaN or infinite logits refused | `weight=` served everywhere (one body with `Session.cross_entropy`); the mean over no kept target is NaN and a NaN logit gives a NaN loss, as PyTorch | nothing; check for NaN where the refusal was caught |
+| Go: `Session.Run`, `Program.Run`, `Program.RunIf`, `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` returned `(Array, error)`, and the `Array` was always nil | they return `(Output, error)`: the program's outputs are its `Items`, one per program output, in order | read `out.Items[k].Array` for output `k` |
+| Mojo: a method's array argument (an imported model's `run` input) was of rank 1 or 2 only | `MemberMatrix(...).with_shape(extents)` gives an array of rank 3 to 8 to any such method | nothing; drop any by-hand `Member.call_admit_arrays` call made for a higher rank |
 
 ## Single-cell front-ends
 
@@ -32,6 +34,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | every language: `adapters.h5ad.read_h5ad(path, keys=...)` returned `keys`, `kinds` and one field per element named by its path (`"X.data"`, `"obsm/X_pca"`, `"obs/cell_type.codes"`) | it returns a `SingleCellData` container; each element is read with `get(slot, key)`, whose parts are `kind`, `data`, `indices`, `indptr`, `categories`, `mask`, `shape`, `ordered` | `r["obsm/X_pca"]` -> `data.get("obsm", "X_pca")["data"]`; `r["X.data"]` / `r["X.indices"]` / `r["X.indptr"]` / `r["X.shape"]` -> `data.get("X")` parts `data` / `indices` / `indptr` / `shape`; `r["obs/cell_type.codes"]` and `.categories` -> `data.get("obs", "cell_type")` parts `data` and `categories`; `r["obs.index"]` -> `data.get("obs")["data"]`; `r["uns/neighbors/params/n_neighbors"]` -> `data.get("uns", "neighbors/params/n_neighbors")["data"]`; `r["keys"]` -> `data.keys(slot)` per slot |
 | `read_h5ad`: a bool dataset was read as uint8 | it is read as bool | nothing (the same bytes); code that tested for uint8 tests for bool |
 | Python: `mojolearn.adapters.anndata` had no reader | `mojolearn.adapters.anndata.read_h5ad(filename)` returns an `anndata.AnnData` read by Mojolearn's reader; `as_single_cell_data(adata)` / `as_anndata(data)` convert | nothing |
+| (new in 0.9.2) | `SingleCellData.set(slot, key, data, ...)`: `key` is required (`""` for X and a data frame's index), in every language | pass the key in every `set` call: `set("X", "", x)` |
 
 ## Resampling and statistics
 
@@ -50,4 +53,3 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `permutation_test` p-values always from random permutations, `(count + 1) / (n_resamples + 1)` | exact when the distinct rearrangements number at most `n_resamples`: `count / n_max`, the null every rearrangement once | Nothing; a small sample's p-value is now SciPy's exact one |
 | `mojolearn.resample.STATISTICS`, `METHODS`, `ALTERNATIVES` | `mojolearn.stats.STATISTICS`, `METHODS`, `ALTERNATIVES` | Import from `stats` |
 | `resample.monte_carlo_integrate(..., i_first, numeric_mode)` and `resample.resample_indices(..., numeric_mode)` positional | keyword-only | Pass `i_first=` and `numeric_mode=` by keyword |
-| (new in 0.9.2) | `SingleCellData.set(slot, key, data, ...)`: `key` is required (`""` for X and a data frame's index) | pass the key in every `set` call: `set("X", "", x)` |

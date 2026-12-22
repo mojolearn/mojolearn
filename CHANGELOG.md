@@ -53,6 +53,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
   fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+- **Go: a program's `Run` returns its outputs.** `Session.Run`, `Program.Run`, `Program.RunIf`,
+  `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` return an `Output` whose `Items` are
+  the program's outputs in order (they returned an `Array` that was always nil).
+- **Mojo: an array of any rank for a method.** `MemberMatrix(...).with_shape(extents)` gives a method an array of
+  rank 3 to 8, such as the `(1, 1, 28, 28)` input of an imported model's `run`.
 
 ### Single-cell front-ends
 
