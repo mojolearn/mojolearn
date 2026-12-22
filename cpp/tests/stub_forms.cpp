@@ -11,6 +11,7 @@
 //
 // What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
 #include <mojolearn/mojolearn.hpp>
+#include <mojolearn/functions.hpp>  // audit w656a: the frozen distributions' case (stats::norm::frozen)
 
 #include <cstdio>
 #include <cstring>
@@ -551,6 +552,30 @@ void the_verify_call_and_its_rows() {
           cov[1].ints == std::vector<std::int64_t>({1}));
 }
 
+// audit w656a (SCIPY_NUMPY_ALIGNMENT T9): a frozen distribution's method makes exactly the C call of its function form
+// with the held arrays and named values (the same record), so its answer is that call's, bit for bit; a held shape
+// parameter (stats.t's df) and a held named value (device) too
+void a_frozen_distribution_makes_its_function_forms_call() {
+    const std::vector<double> x = {0.0, 1.0, 2.0};
+    const std::vector<double> loc = {1.0};
+    const std::vector<double> scale = {2.0};
+    (void)mojolearn::stats::norm::cdf(x, loc, scale);
+    const std::string want = last_call();
+    const mojolearn::stats::norm::frozen d(loc, scale);
+    (void)d.cdf(x);
+    CHECK(last_call() == want && want.rfind("function stats.norm.cdf\n", 0) == 0);
+    const std::vector<double> df = {3.0};
+    mojolearn::stats::t::cdf_params params;
+    params.device = mojolearn::Value("cpu");
+    mojolearn::stats::t::logsf_params logsf_params;
+    logsf_params.device = mojolearn::Value("cpu");
+    (void)mojolearn::stats::t::logsf(x, df, loc, mojolearn::Input(), logsf_params);
+    const std::string want_t = last_call();
+    const mojolearn::stats::t::frozen dt(df, loc, mojolearn::Input(), params);
+    (void)dt.logsf(x);
+    CHECK(last_call() == want_t && want_t.rfind("function stats.t.logsf\n", 0) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -566,7 +591,8 @@ int main() {
         {"a_method_output_marked_absent_is_left_out", a_method_output_marked_absent_is_left_out},
         {"a_sparse_shape_goes_over_as_given", a_sparse_shape_goes_over_as_given},
         {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
-        {"the_verify_call_and_its_rows", the_verify_call_and_its_rows}};
+        {"the_verify_call_and_its_rows", the_verify_call_and_its_rows},
+        {"a_frozen_distribution_makes_its_function_forms_call", a_frozen_distribution_makes_its_function_forms_call}};
     for (const auto &t : tests) {
         const int before = failures;
         try {
