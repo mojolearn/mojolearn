@@ -1067,8 +1067,10 @@ def _new(call: _CallPtr) raises:
     elif kind == OPTIM_LION or kind == OPTIM_ADAMAX or kind == OPTIM_NADAM:
         slot.fp[0] = w.word(2, 0.9)
         slot.fp[1] = w.word(3, 0.99 if kind == OPTIM_LION else 0.999)
-        if kind == OPTIM_ADAMAX and not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
-            raise Error("ValueError: Adamax betas must lie in [0, 1)")
+        # audit lane w676: NAdam's betas checked as Adamax's (torch 2.11 nadam.py:54-57 refuses a beta outside [0, 1),
+        # as adamax.py:49-52 does; NAdam's took any value)
+        if (kind == OPTIM_ADAMAX or kind == OPTIM_NADAM) and not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
+            raise Error("ValueError: " + optim_kind_name(kind) + " betas must lie in [0, 1)")
         if kind == OPTIM_LION:
             slot.fp[3] = w.word(4, 0.0)
             slot.options = ["betas.0", "betas.1", "weight_decay"]
@@ -1362,6 +1364,7 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
         if len(v.numbers) != 2:
             raise Error("ValueError: " + where + ": betas must be a pair (beta1, beta2)")
         if not (0.0 <= v.numbers[0] < 1.0 and 0.0 <= v.numbers[1] < 1.0) and (kind == OPTIM_ADAMAX
+                                                                                 or kind == OPTIM_NADAM
                                                                                  or kind == OPTIM_LAMB):
             raise Error("ValueError: " + optim_kind_name(kind) + " betas must lie in [0, 1)")
         if kind == OPTIM_LAMB:
@@ -2756,6 +2759,8 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -
         if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
             raise Error("ValueError: Adamax betas must lie in [0, 1)")
     elif kind == OPTIM_NADAM:
+        if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
+            raise Error("ValueError: NAdam betas must lie in [0, 1)")  # (audit lane w676: as Adamax's, torch's check)
         if saved[4] < 0:
             raise Error("ValueError: NAdam momentum_decay must be >= 0")
     elif kind == OPTIM_ADAFACTOR:
