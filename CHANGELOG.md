@@ -73,6 +73,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   when the model is first fitted or used (it was refused when the input was not known). A layer object declares a
   layer; the model owns its parameters. A module with its own Python `forward` is refused, naming `torch.onnx.export`.
   `len(model)` and `model[i]` read `model.layers`. In R the classes are `nn_linear()`, `nn_relu()`, `nn_lazy_conv2d()`, ...
+- **The standalone layers are `Sequential` layers too** (one class per layer name, as PyTorch's one `nn.Conv2d`):
+  `nn.Conv2d`, `nn.Conv1d`, `nn.MaxPool2d` / `AvgPool2d` / `MaxPool1d` / `AvgPool1d`, `nn.BatchNorm2d` /
+  `BatchNorm1d`, `nn.AdaptiveAvgPool2d` / `AdaptiveMaxPool2d`, `nn.LayerNorm` and `nn.Embedding` keep their own
+  `forward`, `backward` and `state_dict` and, given to `Sequential(...)` or `append`, declare the Sequential layer of
+  the same operation (`in_channels` and `normalized_shape` checked as a declared size). A setting the Sequential layer
+  does not serve (a non-square kernel, unequal padding, a padding mode other than `'zeros'`, padding of a 2-D pool,
+  `ceil_mode`, `momentum=None`, a LayerNorm over several axes, Embedding's `padding_idx` or given table) is refused in
+  words. The model initializes the layer from its own seed; a standalone layer's weights are not carried (load them
+  with `load_state_dict`). These classes are also in `mojolearn.nn`.
 - **`Sequential.add(kind)` is `append(module)`**, PyTorch's name; it takes a layer object or a layer method's name.
 - **`Sequential.linear(units)` is `linear(out_features)`**, PyTorch's name; `dropout(p)` defaults to `p=0.5`.
 - **`Sequential(numeric_mode)` is keyword-only** (`Sequential(numeric_mode='fast')`): the positional arguments are the
