@@ -141,6 +141,12 @@
 #              tools/cpu_central.sh wait "$a" & tools/cpu_central.sh wait "$b" & tools/cpu_central.sh wait "$c" & wait
 #              (then `main` on cpc1 with --targets host; each box goes down by itself on its lease, or
 #              MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh --box cpcN down)
+#   which:     one box unless its plan says otherwise (audit w645a). The plan (`check` prints its PLAN lines) is the
+#              schedule of every unit on the box's cores, longest first: on the round-4 history (host 11,664 compiler
+#              seconds, sm_80 14,183, gfx942 15,038, longest unit 1,412 s) the three libraries take about 25 minutes of
+#              compiles on one 32-core box and about 24 on three (each box then waits on its longest unit), so the
+#              second and third box are rented only when one box's planned compile wall is well past its longest unit
+#              (a cold history, a much larger unit map). Every box rented is reported with its busy cores of total.
 #
 # Parallel plan: one box of >= 32 vCPU at CPC_MIN_RAM_PER_VCPU=8 GB a vCPU (2026-11-20: on 32 vCPU / 64 GB the
 # memory-admitted parse groups, 5-15 GiB each, kept 3.5 of 32 cores busy). Check jobs at once (queue slots) = the box's
