@@ -2955,14 +2955,15 @@ def _sgd_ps_kernel_body[AVG: Bool = False](
                     wj = ws_mul(wj, fhi, flo)
                 if update != 0:
                     wj = fmad(cu, ld(x, ixd + j), wj)
+                comptime if AVG:
+                    # before the L1 truncation (the host's `sgd_one` order, scikit-learn's `_plain_sgd`)
+                    if amf > 0:
+                        st(avg, woff + j, sgd_avg_into(ld(avg, woff + j), ws_mul(wj, whi, wlo), amf, awf))
                 if do_l1:
                     var rq = ws_clip(wj, u, ld(q, woff + j), whi)
                     st(q, woff + j, rq[1])
                     wj = rq[0]
                 st(w, woff + j, wj)
-                comptime if AVG:
-                    if amf > 0:
-                        st(avg, woff + j, sgd_avg_into(ld(avg, woff + j), ws_mul(wj, whi, wlo), amf, awf))
             t += 1
         team_barrier()
     if tid == 0:

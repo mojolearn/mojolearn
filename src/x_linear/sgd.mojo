@@ -514,7 +514,11 @@ def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
     read by them alone): AVG keeps the running average of the weights and
     the intercept after every step from the ext.avg_a-th sample on
     (`sgd_avg_span`, `sgd_avg_into`; scikit-learn's ASGD in the dense form,
-    taken after the step's L1 clip, so the average is of the iterates);
+    taken where `_plain_sgd` calls `add_average`: after the L2 shrink and
+    the update, before the L1 truncation. With an L1 term scikit-learn's
+    lazy (a, b) bookkeeping then also adds every later truncation to the
+    whole past of the average, a drift that grows with the steps and is no
+    average of iterates; it is not reproduced here);
     ES trains on the ext.n_tr training rows only, computes no training
     objective (scikit-learn's `_plain_sgd` with early_stopping) and stops
     on the held-out score (`sgd_val_score_host`, `sgd_es_patience`); its
@@ -659,12 +663,10 @@ def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
                         il = ia[1]
                     else:
                         intercept = fa(intercept, iu)
-            if penalty == P_L1 or penalty == P_EN:
-                u = fa(u, fm(fm(l1_ratio, eta), alpha))
-                _l1_clip(w, woff, q, u, d, whi)
             comptime if AVG:
                 # the average of the iterates (lane w698): sample t is averaged from t = ext.avg_a on, after its
-                # step (a passive-aggressive row skipped above is not a step, as in theirs)
+                # shrink and its update and BEFORE its L1 truncation below, `_plain_sgd`'s statement order (a
+                # passive-aggressive row skipped above is not a step, as in theirs)
                 var span = sgd_avg_span(t, 1, ext.avg_a)
                 if span[0] > 0:
                     var mf = i2f(span[0])
@@ -672,6 +674,9 @@ def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
                     sgd_avg_weights(FP(unsafe_from_address=ext.avg), w, woff, d, whi, wlo, mf, wf)
                     var ab = FP(unsafe_from_address=ext.avg_b)
                     st(ab, 0, sgd_avg_into(ld(ab, 0), fa(intercept, il) if one_class else intercept, mf, wf))
+            if penalty == P_L1 or penalty == P_EN:
+                u = fa(u, fm(fm(l1_ratio, eta), alpha))
+                _l1_clip(w, woff, q, u, d, whi)
             t += 1
         # their floating-point under-/overflow check
         var finite = intercept == intercept and fabs(intercept) < Float32(3.0e38)
