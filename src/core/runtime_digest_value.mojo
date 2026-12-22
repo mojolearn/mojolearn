@@ -50,6 +50,7 @@ from core.native_archive_write import NativeArchiveMember, archive_owned, archiv
 from core.fitted_digest import fitted_digest_hex
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
 from core.member_schema_text import schema_parse_float
+from core.text_utf8 import text_utf8_first_invalid  # lane w669: the text rule of a list of str digested as a TEXT array
 
 comptime DIGEST_NODE_NONE = 0
 comptime DIGEST_NODE_BOOL = 1
@@ -517,6 +518,50 @@ def _leaf_member(name: String, nodes: DigestNodes, node: Int, items: DigestItems
             bytes[i] = nodes.text[node][i]
         return _one(name, "|S" + String(width), width, bytes^)
     return _list_member(name, nodes, node)
+
+
+def runtime_digest_texts(data: Int, count: Int) raises -> String:
+    """THE TEXT DIGEST (lane w669, task L2 (B)): `mojolearn.digest(list_of_str)` of a list of str given as a TEXT
+    array (`count` values, each value's UTF-8 followed by one NUL: every language's list of str where an array goes;
+    core/runtime_fn_entry.mojo RUNTIME_OP_DIGEST), the SAME 64 hex digits the structure walk above gives the same list
+    (a flat list of str is ONE leaf `value_`, numpy's str array of it: `_list_member`), so Python's digest of a list,
+    which travels as its structure, and every other language's, which travels as a TEXT array, agree.
+
+    What is hashed, in this order (core/fitted_digest.mojo, a `Result` of the one field `value_`): the dtype word
+    '<U<w>' (w the most code points of any value, at least 1), the shape (count,) (a list of str has one axis however
+    the language holds it), then each value's code points as little-endian uint32, zero padded to w (numpy's layout).
+    So the count, each value's length and its characters all enter: ["a", "bb"] ('<U2': a 0 b b) and ["ab", "b"]
+    ('<U2': a b b 0) differ, and two equal lists give one digest in every language. An empty list is numpy's empty
+    float64 array (Python's np.array([])), as the walk hashes it.
+
+    One pass over the bytes cuts the values (serial by nature: value k starts after value k - 1's NUL; a TEXT array
+    carries no byte count) and decodes each value's code points once; the hash is the parallel part. Once per call."""
+    var name = String("value_")
+    var members = List[NativeArchiveMember]()
+    var shape: List[Int] = [max(count, 0)]
+    if count <= 0:
+        members.append(archive_owned(name, "<f8", shape^, 8, List[UInt8]()))
+        return fitted_digest_hex(String("Result"), members)
+    var src = _U8P(unsafe_from_address=data)
+    var strings = List[List[UInt32]](capacity=count)
+    var at = 0
+    for _ in range(count):  # serial by nature: value k starts after value k - 1's NUL
+        var raw = List[UInt8]()
+        while src[at] != 0:  # this value's bytes
+            raw.append(src[at])
+            at += 1
+        at += 1
+        strings.append(_code_points(raw))
+    if text_utf8_first_invalid(data, at) >= 0:
+        # a missing value or a value that is no str (the adapters' marks, bytes 0xFF / 0xFE: never UTF-8) has no
+        # characters to hash; refused in words, never hashed as something else (one check, once per call)
+        raise Error("ValueError: digest(): a list of str holds a value that is not valid UTF-8 text (a missing value "
+            + "or a value that is no str); give the list as its str values")
+    var member = archive_unicode(name, strings)
+    member.strides = archive_contiguous_strides(shape, member.width, False)
+    member.shape = shape^
+    members.append(member^)
+    return fitted_digest_hex(String("Result"), members)
 
 
 def runtime_digest_value(structure: Int, length: Int, items_table: Int) raises -> String:

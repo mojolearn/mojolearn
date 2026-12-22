@@ -2601,9 +2601,12 @@ def function_lines(f, scope_names, scope, mode=None):
     if mode == "array" and not dst_params:
         # thin-g1 audit: only a float32 / float64 / int32 / int64 array is the source's own array path (Python's, the
         # Rust and Go runtimes'); any other array (a bool one) is ONE ARRAY node of a TREE, as it was before the lane
+        # (lane w669, task L2 (B): a TEXT array, a std::vector<std::string> given as the Input, is the source's own
+        # path too: the core's text digest, the same as Python's digest of the list)
         src = argname[filled[0]]
         out.append("    if (%s.dtype() != MOJOLEARN_DTYPE_F32 && %s.dtype() != MOJOLEARN_DTYPE_F64 && "
-                   "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64) {" % ((src,) * 4))
+                   "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64 && "
+                   "%s.dtype() != MOJOLEARN_DTYPE_TEXT) {" % ((src,) * 5))
         # (the TREE overload: declared above the array overload, defined just below it)
         out.append("        return %s(Value::array_item(%s)%s, keywords);" % (name, src, ", params" if struct else ""))
         out.append("    }")

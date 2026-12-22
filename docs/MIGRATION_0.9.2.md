@@ -68,6 +68,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | R `sce_run`: `pp.pca`'s loadings were a `rowData` matrix column `PCs` written from a transposed copy | the same `rowData` matrix column, made by the core | nothing |
 | every language: a list of strings was sent as `MOJOLEARN_VALUE_TEXTS` (each value followed by a NUL); a list holding a string with a NUL was sent as a nested value, or refused (Julia, R) | it is sent as one text column, `MOJOLEARN_VALUE_TEXT_COLUMN` (the strings' bytes and their offsets); a NUL inside a string is kept by `name_positions`, `category_codes` and `intersect_names` and refused, naming the string, by every other parameter that takes a list of strings; the C interface version is 16 | nothing in Python, R, Julia, Go, Rust, C++, MATLAB, Lean or Mojo code; a C caller may keep sending `MOJOLEARN_VALUE_TEXTS` (still accepted) and must rebuild against the version-16 header |
 | a list of strings whose bytes are not valid UTF-8 (a NumPy `S` array, C bytes) had each bad byte replaced by U+FFFD | it is refused, naming the value | pass valid UTF-8 |
+| `SingleCellData.set` refused a list of strings as `data` or `categories` ("element type code 5, which is no number or bool"); a text column was given as its UTF-8 bytes with `offsets`, or NUL-ended | a list of strings is a text column (kind `string-array` when no kind is given), always copied once into the container | pass the list itself; the bytes-and-offsets form is unchanged |
 
 ## Resampling and statistics
 

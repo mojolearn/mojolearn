@@ -1323,6 +1323,12 @@ def function_text(f):
                 "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
                     r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                # lane w669 (task L2 (B)): a character vector (a list of str, as the tree reads one of other than one
+                # value) goes as ONE TEXT array, packed once by the glue: the core's text digest, the same digest the
+                # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words)
+                "  if (is.character(%s) && is.null(dim(%s)) && length(%s) != 1L && !anyNA(%s)) "
+                "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 "  tree_ <- .ml_digest_tree(%s)" % r_sym(src),
                 "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
                     path, r_sym(items), r_sym(structure)),
