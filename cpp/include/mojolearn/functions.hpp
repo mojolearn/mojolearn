@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(53788651858617409LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(636347992443743588LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -16027,7 +16027,7 @@ struct ttest_ind_params {
     detail::Pack pack() const { return detail::pack_fields<ttest_ind_params>(*this, false, {{"axis", &ttest_ind_params::axis}, {"equal_var", &ttest_ind_params::equal_var}, {"nan_policy", &ttest_ind_params::nan_policy}, {"alternative", &ttest_ind_params::alternative}, {"trim", &ttest_ind_params::trim}, {"method", &ttest_ind_params::method}, {"keepdims", &ttest_ind_params::keepdims}, {"device", &ttest_ind_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+/// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 /// Python: ttest_ind(a, b, *, axis=0, equal_var=True, nan_policy='propagate', alternative='two-sided', trim=0, method=None, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
 inline Outputs ttest_ind(const Input &a, const Input &b, const ttest_ind_params &params = ttest_ind_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ttest_ind");  // found once per process
@@ -16053,7 +16053,7 @@ struct ttest_rel_params {
     detail::Pack pack() const { return detail::pack_fields<ttest_rel_params>(*this, false, {{"axis", &ttest_rel_params::axis}, {"nan_policy", &ttest_rel_params::nan_policy}, {"alternative", &ttest_rel_params::alternative}, {"keepdims", &ttest_rel_params::keepdims}, {"device", &ttest_rel_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+/// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 /// Python: ttest_rel(a, b, axis=0, nan_policy='propagate', alternative='two-sided', *, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
 inline Outputs ttest_rel(const Input &a, const Input &b, const ttest_rel_params &params = ttest_rel_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ttest_rel");  // found once per process
@@ -16079,7 +16079,7 @@ struct ttest_1samp_params {
     detail::Pack pack() const { return detail::pack_fields<ttest_1samp_params>(*this, false, {{"axis", &ttest_1samp_params::axis}, {"nan_policy", &ttest_1samp_params::nan_policy}, {"alternative", &ttest_1samp_params::alternative}, {"keepdims", &ttest_1samp_params::keepdims}, {"device", &ttest_1samp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+/// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 /// Python: ttest_1samp(a, popmean, axis=0, nan_policy='propagate', alternative='two-sided', *, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), df (data), standard_error (data), estimate (data).
 inline Outputs ttest_1samp(const Input &a, const Input &popmean, const ttest_1samp_params &params = ttest_1samp_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ttest_1samp");  // found once per process
@@ -16178,8 +16178,8 @@ struct rankdata_params {
     detail::Pack pack() const { return detail::pack_fields<rankdata_params>(*this, false, {{"method", &rankdata_params::method}, {"axis", &rankdata_params::axis}, {"nan_policy", &rankdata_params::nan_policy}, {"device", &rankdata_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
-/// Python: rankdata(a, method='average', *, axis=None, nan_policy='propagate', device=None). Returns the array ranks (F32 [...]).
+/// Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
+/// Python: rankdata(a, method='average', *, axis=None, nan_policy='propagate', device=None). Returns the array ranks (entry [...]).
 inline AnyArray rankdata(const Input &a, const rankdata_params &params = rankdata_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.rankdata");  // found once per process
     static const char *const names[] = {"a"};
@@ -16205,7 +16205,7 @@ struct ks_2samp_params {
     detail::Pack pack() const { return detail::pack_fields<ks_2samp_params>(*this, false, {{"alternative", &ks_2samp_params::alternative}, {"method", &ks_2samp_params::method}, {"axis", &ks_2samp_params::axis}, {"nan_policy", &ks_2samp_params::nan_policy}, {"keepdims", &ks_2samp_params::keepdims}, {"device", &ks_2samp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 /// Python: ks_2samp(data1, data2, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
 inline Outputs ks_2samp(const Input &data1, const Input &data2, const ks_2samp_params &params = ks_2samp_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ks_2samp");  // found once per process
@@ -16279,7 +16279,7 @@ struct spearmanr_params {
     detail::Pack pack() const { return detail::pack_fields<spearmanr_params>(*this, false, {{"axis", &spearmanr_params::axis}, {"nan_policy", &spearmanr_params::nan_policy}, {"alternative", &spearmanr_params::alternative}, {"device", &spearmanr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+/// Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
 /// Python: spearmanr(a, b=None, axis=0, nan_policy='propagate', alternative='two-sided', *, device=None). Returns the outputs by name: statistic (data), pvalue (data), correlation (data).
 inline Outputs spearmanr(const Input &a, const Input &b = Input(), const spearmanr_params &params = spearmanr_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.spearmanr");  // found once per process
@@ -16307,7 +16307,7 @@ struct kendalltau_params {
     detail::Pack pack() const { return detail::pack_fields<kendalltau_params>(*this, false, {{"nan_policy", &kendalltau_params::nan_policy}, {"method", &kendalltau_params::method}, {"variant", &kendalltau_params::variant}, {"alternative", &kendalltau_params::alternative}, {"axis", &kendalltau_params::axis}, {"keepdims", &kendalltau_params::keepdims}, {"device", &kendalltau_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+/// Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
 /// Python: kendalltau(x, y, *, nan_policy='propagate', method='auto', variant='b', alternative='two-sided', axis=None, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), correlation (data).
 inline Outputs kendalltau(const Input &x, const Input &y, const kendalltau_params &params = kendalltau_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.kendalltau");  // found once per process
@@ -16537,6 +16537,54 @@ inline AnyArray sf(const Input &x, const Input &a, const Input &b, const Input &
 namespace stats {
 namespace beta {
 
+/// The parameters of logcdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logcdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logcdf_params>(*this, false, {{"device", &logcdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the cumulative distribution function of the beta distribution, as scipy.stats.beta.logcdf(x, a, b, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support, 0 above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logcdf(0.25, 1.0, 1.0) is log(0.25).
+/// Python: logcdf(x, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logcdf(const Input &x, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const logcdf_params &params = logcdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.beta.logcdf");  // found once per process
+    static const char *const names[] = {"x", "a", "b", "loc", "scale"};
+    const Input arrays[] = {x, a, b, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace beta
+} // namespace stats
+
+namespace stats {
+namespace beta {
+
+/// The parameters of logsf (Python's names); a field left unset is not sent: the core's default applies.
+struct logsf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logsf_params>(*this, false, {{"device", &logsf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the survival function of the beta distribution, as scipy.stats.beta.logsf(x, a, b, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support, -inf above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).
+/// Python: logsf(x, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logsf(const Input &x, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const logsf_params &params = logsf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.beta.logsf");  // found once per process
+    static const char *const names[] = {"x", "a", "b", "loc", "scale"};
+    const Input arrays[] = {x, a, b, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace beta
+} // namespace stats
+
+namespace stats {
+namespace beta {
+
 /// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
 struct ppf_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -16667,6 +16715,54 @@ struct sf_params {
 /// Python: sf(x, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray sf(const Input &x, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi2.sf");  // found once per process
+    static const char *const names[] = {"x", "df", "loc", "scale"};
+    const Input arrays[] = {x, df, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace chi2
+} // namespace stats
+
+namespace stats {
+namespace chi2 {
+
+/// The parameters of logcdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logcdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logcdf_params>(*this, false, {{"device", &logcdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logcdf(2 log(4/3), 2.0) is log(0.25).
+/// Python: logcdf(x, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logcdf(const Input &x, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const logcdf_params &params = logcdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.chi2.logcdf");  // found once per process
+    static const char *const names[] = {"x", "df", "loc", "scale"};
+    const Input arrays[] = {x, df, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace chi2
+} // namespace stats
+
+namespace stats {
+namespace chi2 {
+
+/// The parameters of logsf (Python's names); a field left unset is not sent: the core's default applies.
+struct logsf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logsf_params>(*this, false, {{"device", &logsf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logsf(2.0, 2.0) is -1.
+/// Python: logsf(x, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logsf(const Input &x, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const logsf_params &params = logsf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.chi2.logsf");  // found once per process
     static const char *const names[] = {"x", "df", "loc", "scale"};
     const Input arrays[] = {x, df, loc, scale};
     detail::Pack values = params.pack();
@@ -16825,6 +16921,54 @@ inline AnyArray sf(const Input &x, const Input &dfn, const Input &dfd, const Inp
 namespace stats {
 namespace f {
 
+/// The parameters of logcdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logcdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logcdf_params>(*this, false, {{"device", &logcdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the cumulative distribution function of the F distribution, as scipy.stats.f.logcdf(x, dfn, dfd, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logcdf(3.0, 2.0, 2.0) is log(0.75).
+/// Python: logcdf(x, dfn, dfd, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logcdf(const Input &x, const Input &dfn, const Input &dfd, const Input &loc = Input(), const Input &scale = Input(), const logcdf_params &params = logcdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.f.logcdf");  // found once per process
+    static const char *const names[] = {"x", "dfn", "dfd", "loc", "scale"};
+    const Input arrays[] = {x, dfn, dfd, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace f
+} // namespace stats
+
+namespace stats {
+namespace f {
+
+/// The parameters of logsf (Python's names); a field left unset is not sent: the core's default applies.
+struct logsf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logsf_params>(*this, false, {{"device", &logsf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the survival function of the F distribution, as scipy.stats.f.logsf(x, dfn, dfd, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logsf(3.0, 2.0, 2.0) is log(0.25).
+/// Python: logsf(x, dfn, dfd, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logsf(const Input &x, const Input &dfn, const Input &dfd, const Input &loc = Input(), const Input &scale = Input(), const logsf_params &params = logsf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.f.logsf");  // found once per process
+    static const char *const names[] = {"x", "dfn", "dfd", "loc", "scale"};
+    const Input arrays[] = {x, dfn, dfd, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace f
+} // namespace stats
+
+namespace stats {
+namespace f {
+
 /// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
 struct ppf_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -16969,6 +17113,54 @@ inline AnyArray sf(const Input &x, const Input &a, const Input &loc = Input(), c
 namespace stats {
 namespace gamma {
 
+/// The parameters of logcdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logcdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logcdf_params>(*this, false, {{"device", &logcdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).
+/// Python: logcdf(x, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logcdf(const Input &x, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const logcdf_params &params = logcdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.gamma.logcdf");  // found once per process
+    static const char *const names[] = {"x", "a", "loc", "scale"};
+    const Input arrays[] = {x, a, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace gamma
+} // namespace stats
+
+namespace stats {
+namespace gamma {
+
+/// The parameters of logsf (Python's names); a field left unset is not sent: the core's default applies.
+struct logsf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logsf_params>(*this, false, {{"device", &logsf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.
+/// Python: logsf(x, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logsf(const Input &x, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const logsf_params &params = logsf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.gamma.logsf");  // found once per process
+    static const char *const names[] = {"x", "a", "loc", "scale"};
+    const Input arrays[] = {x, a, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace gamma
+} // namespace stats
+
+namespace stats {
+namespace gamma {
+
 /// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
 struct ppf_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -17099,6 +17291,54 @@ struct sf_params {
 /// Python: sf(x, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray sf(const Input &x, const Input &loc = Input(), const Input &scale = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.norm.sf");  // found once per process
+    static const char *const names[] = {"x", "loc", "scale"};
+    const Input arrays[] = {x, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace norm
+} // namespace stats
+
+namespace stats {
+namespace norm {
+
+/// The parameters of logcdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logcdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logcdf_params>(*this, false, {{"device", &logcdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).
+/// Python: logcdf(x, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logcdf(const Input &x, const Input &loc = Input(), const Input &scale = Input(), const logcdf_params &params = logcdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.norm.logcdf");  // found once per process
+    static const char *const names[] = {"x", "loc", "scale"};
+    const Input arrays[] = {x, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace norm
+} // namespace stats
+
+namespace stats {
+namespace norm {
+
+/// The parameters of logsf (Python's names); a field left unset is not sent: the core's default applies.
+struct logsf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logsf_params>(*this, false, {{"device", &logsf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).
+/// Python: logsf(x, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logsf(const Input &x, const Input &loc = Input(), const Input &scale = Input(), const logsf_params &params = logsf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.norm.logsf");  // found once per process
     static const char *const names[] = {"x", "loc", "scale"};
     const Input arrays[] = {x, loc, scale};
     detail::Pack values = params.pack();
@@ -17334,6 +17574,54 @@ struct sf_params {
 /// Python: sf(x, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray sf(const Input &x, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.t.sf");  // found once per process
+    static const char *const names[] = {"x", "df", "loc", "scale"};
+    const Input arrays[] = {x, df, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace t
+} // namespace stats
+
+namespace stats {
+namespace t {
+
+/// The parameters of logcdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logcdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logcdf_params>(*this, false, {{"device", &logcdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75).
+/// Python: logcdf(x, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logcdf(const Input &x, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const logcdf_params &params = logcdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.t.logcdf");  // found once per process
+    static const char *const names[] = {"x", "df", "loc", "scale"};
+    const Input arrays[] = {x, df, loc, scale};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace t
+} // namespace stats
+
+namespace stats {
+namespace t {
+
+/// The parameters of logsf (Python's names); a field left unset is not sent: the core's default applies.
+struct logsf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logsf_params>(*this, false, {{"device", &logsf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25).
+/// Python: logsf(x, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logsf(const Input &x, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const logsf_params &params = logsf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.t.logsf");  // found once per process
     static const char *const names[] = {"x", "df", "loc", "scale"};
     const Input arrays[] = {x, df, loc, scale};
     detail::Pack values = params.pack();
@@ -18097,6 +18385,379 @@ inline std::string show_paths(const show_paths_params &params = show_paths_param
 }
 
 } // namespace verification
+
+namespace stats {
+namespace beta {
+
+/// The frozen form of stats.beta (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input a_;  ///< the held array a
+    Input b_;  ///< the held array b
+    Input loc_;  ///< the held array loc
+    Input scale_;  ///< the held array scale
+    cdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.beta: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params()) : a_(a), b_(b), loc_(loc), scale_(scale), params_(params) {}
+    /// stats.beta.cdf(x, the held arrays, the held named values).
+    AnyArray cdf(const Input &x) const {
+        return ::mojolearn::stats::beta::cdf(x, a_, b_, loc_, scale_, params_);
+    }
+    /// stats.beta.sf(x, the held arrays, the held named values).
+    AnyArray sf(const Input &x) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::sf(x, a_, b_, loc_, scale_, params);
+    }
+    /// stats.beta.logcdf(x, the held arrays, the held named values).
+    AnyArray logcdf(const Input &x) const {
+        logcdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::logcdf(x, a_, b_, loc_, scale_, params);
+    }
+    /// stats.beta.logsf(x, the held arrays, the held named values).
+    AnyArray logsf(const Input &x) const {
+        logsf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::logsf(x, a_, b_, loc_, scale_, params);
+    }
+    /// stats.beta.ppf(q, the held arrays, the held named values).
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::ppf(q, a_, b_, loc_, scale_, params);
+    }
+    /// stats.beta.isf(q, the held arrays, the held named values).
+    AnyArray isf(const Input &q) const {
+        isf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::isf(q, a_, b_, loc_, scale_, params);
+    }
+    /// stats.beta.pdf(x, the held arrays, the held named values).
+    AnyArray pdf(const Input &x) const {
+        pdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::pdf(x, a_, b_, loc_, scale_, params);
+    }
+    /// stats.beta.logpdf(x, the held arrays, the held named values).
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::beta::logpdf(x, a_, b_, loc_, scale_, params);
+    }
+};
+
+} // namespace beta
+} // namespace stats
+
+namespace stats {
+namespace chi2 {
+
+/// The frozen form of stats.chi2 (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input df_;  ///< the held array df
+    Input loc_;  ///< the held array loc
+    Input scale_;  ///< the held array scale
+    cdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.chi2: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &df, const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params()) : df_(df), loc_(loc), scale_(scale), params_(params) {}
+    /// stats.chi2.cdf(x, the held arrays, the held named values).
+    AnyArray cdf(const Input &x) const {
+        return ::mojolearn::stats::chi2::cdf(x, df_, loc_, scale_, params_);
+    }
+    /// stats.chi2.sf(x, the held arrays, the held named values).
+    AnyArray sf(const Input &x) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::sf(x, df_, loc_, scale_, params);
+    }
+    /// stats.chi2.logcdf(x, the held arrays, the held named values).
+    AnyArray logcdf(const Input &x) const {
+        logcdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::logcdf(x, df_, loc_, scale_, params);
+    }
+    /// stats.chi2.logsf(x, the held arrays, the held named values).
+    AnyArray logsf(const Input &x) const {
+        logsf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::logsf(x, df_, loc_, scale_, params);
+    }
+    /// stats.chi2.ppf(q, the held arrays, the held named values).
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::ppf(q, df_, loc_, scale_, params);
+    }
+    /// stats.chi2.isf(q, the held arrays, the held named values).
+    AnyArray isf(const Input &q) const {
+        isf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::isf(q, df_, loc_, scale_, params);
+    }
+    /// stats.chi2.pdf(x, the held arrays, the held named values).
+    AnyArray pdf(const Input &x) const {
+        pdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::pdf(x, df_, loc_, scale_, params);
+    }
+    /// stats.chi2.logpdf(x, the held arrays, the held named values).
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::chi2::logpdf(x, df_, loc_, scale_, params);
+    }
+};
+
+} // namespace chi2
+} // namespace stats
+
+namespace stats {
+namespace f {
+
+/// The frozen form of stats.f (scipy.stats' frozen distribution): it holds the arrays dfn, dfd, loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input dfn_;  ///< the held array dfn
+    Input dfd_;  ///< the held array dfd
+    Input loc_;  ///< the held array loc
+    Input scale_;  ///< the held array scale
+    cdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.f: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &dfn, const Input &dfd, const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params()) : dfn_(dfn), dfd_(dfd), loc_(loc), scale_(scale), params_(params) {}
+    /// stats.f.cdf(x, the held arrays, the held named values).
+    AnyArray cdf(const Input &x) const {
+        return ::mojolearn::stats::f::cdf(x, dfn_, dfd_, loc_, scale_, params_);
+    }
+    /// stats.f.sf(x, the held arrays, the held named values).
+    AnyArray sf(const Input &x) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::sf(x, dfn_, dfd_, loc_, scale_, params);
+    }
+    /// stats.f.logcdf(x, the held arrays, the held named values).
+    AnyArray logcdf(const Input &x) const {
+        logcdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::logcdf(x, dfn_, dfd_, loc_, scale_, params);
+    }
+    /// stats.f.logsf(x, the held arrays, the held named values).
+    AnyArray logsf(const Input &x) const {
+        logsf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::logsf(x, dfn_, dfd_, loc_, scale_, params);
+    }
+    /// stats.f.ppf(q, the held arrays, the held named values).
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::ppf(q, dfn_, dfd_, loc_, scale_, params);
+    }
+    /// stats.f.isf(q, the held arrays, the held named values).
+    AnyArray isf(const Input &q) const {
+        isf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::isf(q, dfn_, dfd_, loc_, scale_, params);
+    }
+    /// stats.f.pdf(x, the held arrays, the held named values).
+    AnyArray pdf(const Input &x) const {
+        pdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::pdf(x, dfn_, dfd_, loc_, scale_, params);
+    }
+    /// stats.f.logpdf(x, the held arrays, the held named values).
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::f::logpdf(x, dfn_, dfd_, loc_, scale_, params);
+    }
+};
+
+} // namespace f
+} // namespace stats
+
+namespace stats {
+namespace gamma {
+
+/// The frozen form of stats.gamma (scipy.stats' frozen distribution): it holds the arrays a, loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input a_;  ///< the held array a
+    Input loc_;  ///< the held array loc
+    Input scale_;  ///< the held array scale
+    cdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.gamma: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &a, const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params()) : a_(a), loc_(loc), scale_(scale), params_(params) {}
+    /// stats.gamma.cdf(x, the held arrays, the held named values).
+    AnyArray cdf(const Input &x) const {
+        return ::mojolearn::stats::gamma::cdf(x, a_, loc_, scale_, params_);
+    }
+    /// stats.gamma.sf(x, the held arrays, the held named values).
+    AnyArray sf(const Input &x) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::sf(x, a_, loc_, scale_, params);
+    }
+    /// stats.gamma.logcdf(x, the held arrays, the held named values).
+    AnyArray logcdf(const Input &x) const {
+        logcdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::logcdf(x, a_, loc_, scale_, params);
+    }
+    /// stats.gamma.logsf(x, the held arrays, the held named values).
+    AnyArray logsf(const Input &x) const {
+        logsf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::logsf(x, a_, loc_, scale_, params);
+    }
+    /// stats.gamma.ppf(q, the held arrays, the held named values).
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::ppf(q, a_, loc_, scale_, params);
+    }
+    /// stats.gamma.isf(q, the held arrays, the held named values).
+    AnyArray isf(const Input &q) const {
+        isf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::isf(q, a_, loc_, scale_, params);
+    }
+    /// stats.gamma.pdf(x, the held arrays, the held named values).
+    AnyArray pdf(const Input &x) const {
+        pdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::pdf(x, a_, loc_, scale_, params);
+    }
+    /// stats.gamma.logpdf(x, the held arrays, the held named values).
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::gamma::logpdf(x, a_, loc_, scale_, params);
+    }
+};
+
+} // namespace gamma
+} // namespace stats
+
+namespace stats {
+namespace norm {
+
+/// The frozen form of stats.norm (scipy.stats' frozen distribution): it holds the arrays loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input loc_;  ///< the held array loc
+    Input scale_;  ///< the held array scale
+    cdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.norm: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params()) : loc_(loc), scale_(scale), params_(params) {}
+    /// stats.norm.cdf(x, the held arrays, the held named values).
+    AnyArray cdf(const Input &x) const {
+        return ::mojolearn::stats::norm::cdf(x, loc_, scale_, params_);
+    }
+    /// stats.norm.sf(x, the held arrays, the held named values).
+    AnyArray sf(const Input &x) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::sf(x, loc_, scale_, params);
+    }
+    /// stats.norm.logcdf(x, the held arrays, the held named values).
+    AnyArray logcdf(const Input &x) const {
+        logcdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::logcdf(x, loc_, scale_, params);
+    }
+    /// stats.norm.logsf(x, the held arrays, the held named values).
+    AnyArray logsf(const Input &x) const {
+        logsf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::logsf(x, loc_, scale_, params);
+    }
+    /// stats.norm.ppf(q, the held arrays, the held named values).
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::ppf(q, loc_, scale_, params);
+    }
+    /// stats.norm.isf(q, the held arrays, the held named values).
+    AnyArray isf(const Input &q) const {
+        isf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::isf(q, loc_, scale_, params);
+    }
+    /// stats.norm.pdf(x, the held arrays, the held named values).
+    AnyArray pdf(const Input &x) const {
+        pdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::pdf(x, loc_, scale_, params);
+    }
+    /// stats.norm.logpdf(x, the held arrays, the held named values).
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::norm::logpdf(x, loc_, scale_, params);
+    }
+};
+
+} // namespace norm
+} // namespace stats
+
+namespace stats {
+namespace t {
+
+/// The frozen form of stats.t (scipy.stats' frozen distribution): it holds the arrays df, loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input df_;  ///< the held array df
+    Input loc_;  ///< the held array loc
+    Input scale_;  ///< the held array scale
+    cdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.t: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &df, const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params()) : df_(df), loc_(loc), scale_(scale), params_(params) {}
+    /// stats.t.cdf(x, the held arrays, the held named values).
+    AnyArray cdf(const Input &x) const {
+        return ::mojolearn::stats::t::cdf(x, df_, loc_, scale_, params_);
+    }
+    /// stats.t.sf(x, the held arrays, the held named values).
+    AnyArray sf(const Input &x) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::sf(x, df_, loc_, scale_, params);
+    }
+    /// stats.t.logcdf(x, the held arrays, the held named values).
+    AnyArray logcdf(const Input &x) const {
+        logcdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::logcdf(x, df_, loc_, scale_, params);
+    }
+    /// stats.t.logsf(x, the held arrays, the held named values).
+    AnyArray logsf(const Input &x) const {
+        logsf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::logsf(x, df_, loc_, scale_, params);
+    }
+    /// stats.t.ppf(q, the held arrays, the held named values).
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::ppf(q, df_, loc_, scale_, params);
+    }
+    /// stats.t.isf(q, the held arrays, the held named values).
+    AnyArray isf(const Input &q) const {
+        isf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::isf(q, df_, loc_, scale_, params);
+    }
+    /// stats.t.pdf(x, the held arrays, the held named values).
+    AnyArray pdf(const Input &x) const {
+        pdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::pdf(x, df_, loc_, scale_, params);
+    }
+    /// stats.t.logpdf(x, the held arrays, the held named values).
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::t::logpdf(x, df_, loc_, scale_, params);
+    }
+};
+
+} // namespace t
+} // namespace stats
 
 // ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; mojolearn.hpp detail::verify_columns)
 

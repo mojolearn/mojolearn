@@ -4,26 +4,6 @@
 // The estimator classes of the C++ adapter (tools/ops/adapter_templates/cpp_template.py). Regenerate with
 // python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   CountVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   TfidfVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   DictVectorizer.feature_names_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   DictVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   TrainedBpeVocabulary.tokens (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   Mamba1DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Mamba2DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Mamba3DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   TransformerDecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   SGD.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Adam.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   AdamW.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   RMSprop.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Adagrad.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Lion.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Adafactor.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   LAMB.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Adamax.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   NAdam.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 #ifndef MOJOLEARN_CPP_ESTIMATORS_HPP
 #define MOJOLEARN_CPP_ESTIMATORS_HPP
 
@@ -40,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 53788651858617409LL;
+inline constexpr std::int64_t schema_hash = 636347992443743588LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -754,7 +734,7 @@ public:
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting).
         std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported (every fit starts from zero); True raises `NotImplementedError`.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`.
         std::optional<Value> positive;  ///< bool, default False: When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation).
         std::optional<Value> random_state;  ///< int or None, default None: Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'.
         std::optional<Value> selection;  ///< str, default 'cyclic': Coordinates are updated in order; 'random' raises `NotImplementedError`.
@@ -792,7 +772,7 @@ public:
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
         std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.
-        std::optional<Value> warm_start;  ///< bool, default False: As on `ElasticNet`.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`.
         std::optional<Value> positive;  ///< bool, default False: When True, forces the coefficients to be positive, as on `ElasticNet`.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> selection;  ///< str, default 'cyclic': As on `ElasticNet`.
@@ -3506,6 +3486,7 @@ public:
     Outputs fit_transform(const std::vector<std::string> &raw_documents, const Keywords &keywords = Keywords()) { return call_ragged(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, raw_documents, keywords); }  ///< fit, then the document-term matrix of the same documents (counted once). Outputs: - indptr: Row starts. - indices: Columns, ascending within a row. - data: The counts. - shape: (rows, columns). fit_transform(raw_documents): answers, every output by name (Outputs: indptr I64, indices I32, data F64, shape I64). raw_documents: one byte string per item (each lent for the call; the core joins them).
     Outputs inverse_transform(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The terms of each row's nonzero entries of `X` (a matrix of the vocabulary's columns, dense or sparse), one list per row in column order. Outputs: - data: Every term, back to back. - lengths: Each term's byte count. - counts: Each row's term count. inverse_transform(X): answers, every output by name, in the outputs' order (Outputs: data U8, lengths I64, counts I64).
     Outputs get_feature_names_out(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The features' names in column order (the vocabulary), as a list of str. `input_features` is ignored. Outputs: - data: The names, back to back. - lengths: Each name's byte count. get_feature_names_out(): answers, every output by name, in the outputs' order (Outputs: data U8, lengths I64). Keywords (by name): input_features (list of texts (Value::texts) or None, default None): Not used, present for API consistency..
+    std::vector<std::vector<std::uint8_t>> vocabulary_() { return byte_items_attribute("vocabulary_"); }  ///< vocabulary_: The vocabulary's terms in column order: a term's column index is its position (scikit-learn's mapping term -> index). One byte string per item, as stored.
     bool fixed_vocabulary_() { return flag_attribute("fixed_vocabulary_"); }  ///< fixed_vocabulary_: True when the vocabulary was given.
 };
 
@@ -3551,6 +3532,7 @@ public:
     Outputs fit_transform(const std::vector<std::string> &raw_documents, const Keywords &keywords = Keywords()) { return call_ragged(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_RAW, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, raw_documents, keywords); }  ///< fit, then the TF-IDF matrix of the same documents. Outputs: - indptr: Row starts. - indices: Columns, ascending within a row. - data: The TF-IDF weights. - shape: (rows, columns). fit_transform(raw_documents): answers, every output by name (Outputs: indptr I64, indices I32, data F64, shape I64). raw_documents: one byte string per item (each lent for the call; the core joins them).
     Outputs inverse_transform(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< The terms of each row's nonzero entries of `X`, one list per row. Outputs: - data: Every term, back to back. - lengths: Each term's byte count. - counts: Each row's term count. inverse_transform(X): answers, every output by name, in the outputs' order (Outputs: data U8, lengths I64, counts I64).
     Outputs get_feature_names_out(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The features' names in column order, as a list of str. Outputs: - data: The names, back to back. - lengths: Each name's byte count. get_feature_names_out(): answers, every output by name, in the outputs' order (Outputs: data U8, lengths I64). Keywords (by name): input_features (list of texts (Value::texts) or None, default None): Not used..
+    std::vector<std::vector<std::uint8_t>> vocabulary_() { return byte_items_attribute("vocabulary_"); }  ///< vocabulary_: The vocabulary's terms in column order (a term's index is its position). One byte string per item, as stored.
     bool fixed_vocabulary_() { return flag_attribute("fixed_vocabulary_"); }  ///< fixed_vocabulary_: True when the vocabulary was given.
     template <class T = double> Matrix<T> idf_() { return attribute<T>("idf_"); }  ///< idf_: The inverse document frequency of each column (use_idf=True), float32 values.
 };
@@ -3667,6 +3649,8 @@ public:
     Outputs inverse_transform(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_SPARSE, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< Each row of `X` (dense or sparse, the fitted columns) back to its features and values: one mapping per row of its nonzero entries, given as the names, their values and each row's count. Outputs: - data: Every row's feature names, back to back. - lengths: Each name's byte count. - values: Each name's value. - counts: Each row's entry count. inverse_transform(X): answers, every output by name, in the outputs' order (Outputs: data U8, lengths I64, values F64, counts I64). Keywords (by name): dict_type (None, default None): Only the default: each row is a dict..
     Outputs get_feature_names_out(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The feature names in column order, as a list of str. Outputs: - data: The names, back to back. - lengths: Each name's byte count. get_feature_names_out(): answers, every output by name, in the outputs' order (Outputs: data U8, lengths I64). Keywords (by name): input_features (list of texts (Value::texts) or None, default None): Not used..
     DictVectorizer &restrict(const Input &X, const Value &indices = Value(), const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, 5, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords, {{"indices", &indices}}); return *this; }  ///< Keep only the features of `support`: a boolean mask over the columns, or with indices=True their positions. Returns the vectorizer. restrict(X, indices): runs the method on the model and returns the model. Keywords (by name): indices (bool, default False): support holds column positions..
+    std::vector<std::vector<std::uint8_t>> feature_names_() { return byte_items_attribute("feature_names_"); }  ///< feature_names_: The feature names in column order. One byte string per item, as stored.
+    std::vector<std::vector<std::uint8_t>> vocabulary_() { return byte_items_attribute("vocabulary_"); }  ///< vocabulary_: The feature names in column order (a name's column index is its position). One byte string per item, as stored.
 };
 
 /// Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
@@ -6977,6 +6961,7 @@ public:
     std::int64_t n_ties_broken() { return integer_attribute("n_ties_broken"); }  ///< n_ties_broken: How many merge selections had two or more pairs at the top count.
     std::string tie_break() { return text_attribute("tie_break"); }  ///< tie_break: The rule that settles equal counts.
     std::string identity() { const Matrix<std::uint8_t> b = bytes_attribute("identity"); return std::string(reinterpret_cast<const char *>(b.data()), b.size()); }  ///< identity: The BpeTokenizer.identity of this vocabulary, without loading it. A JSON document's text (the core's bytes).
+    std::vector<std::vector<std::uint8_t>> tokens() { return byte_items_attribute("tokens"); }  ///< tokens: Token byte strings in rank order (rank = id), the 256 single bytes first. One byte string per item, as stored.
     template <class T = std::int64_t> Matrix<T> merges() { return attribute<T>("merges"); }  ///< merges: (left_id, right_id, new_id) in the order the merges were made.
     std::string stats() { const Matrix<std::uint8_t> b = bytes_attribute("stats"); return std::string(reinterpret_cast<const char *>(b.data()), b.size()); }  ///< stats: Training statistics, including n_ties_broken and tie_break. A JSON document's text (the core's bytes).
 };
@@ -7059,7 +7044,7 @@ public:
         std::optional<Value> solver;  ///< str, default 'lbfgs': 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError.
         std::optional<Value> max_iter;  ///< int, default 100: Maximum number of solver iterations.
         std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
-        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros.
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device.
         std::optional<Value> linesearch_max_iter;  ///< int, default 50: A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration.
         std::optional<Value> store_history;  ///< bool, default False: A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work.
@@ -7110,7 +7095,7 @@ public:
         std::optional<Value> delta;  ///< float or None, default None: Tolerance on the change of the objective, non-negative; None means tol * 0.01.
         std::optional<Value> linesearch_max_iter;  ///< int, default 50: Maximum number of line-search steps per iteration, a positive integer.
         std::optional<Value> lbfgs_memory;  ///< int, default 5: Number of past updates kept by L-BFGS, a positive integer.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported (the solver always starts from zero); True raises `NotImplementedError`.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros.
         std::optional<Value> penalty_normalized;  ///< bool, default True: Whether to divide both penalty strengths by the number of samples.
         std::optional<Value> store_history;  ///< bool, default False: When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -7947,7 +7932,7 @@ public:
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility: X is never modified.
         std::optional<Value> max_iter;  ///< int, default 1000: The most coordinate-descent sweeps.
         std::optional<Value> tol;  ///< float, default 0.0001: The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y.
-        std::optional<Value> warm_start;  ///< bool, default False: False only: every fit starts from zero coefficients.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError`.
         std::optional<Value> random_state;  ///< int or None, default None: Accepted for scikit-learn compatibility; unused (selection is 'cyclic').
         std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic': the features in order, every sweep.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -7984,7 +7969,7 @@ public:
         std::optional<Value> copy_X;  ///< bool, default True: As on `MultiTaskElasticNet`.
         std::optional<Value> max_iter;  ///< int, default 1000: As on `MultiTaskElasticNet`.
         std::optional<Value> tol;  ///< float, default 0.0001: As on `MultiTaskElasticNet`.
-        std::optional<Value> warm_start;  ///< bool, default False: As on `MultiTaskElasticNet`.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet`.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> selection;  ///< str, default 'cyclic': As on `MultiTaskElasticNet`.
         std::optional<Value> numeric_mode;  ///< str or None, default None: As on `MultiTaskElasticNet`. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -8882,6 +8867,7 @@ public:
     Mamba1DecodeSession &sync_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 3, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the session's held state into the state object's arrays, so the state can be read or saved; the session stays open. Returns the state. sync_state(): runs the method on the model and returns the model.
     Mamba1DecodeSession &load_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Reload the session's held state from the state object's arrays, after they were changed outside the session. Returns the state. load_state(): runs the method on the model and returns the model.
     Mamba1DecodeSession &close(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 5, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the held state back into the state object and release the session's resources; closing a closed session does nothing. Returns the state. close(): runs the method on the model and returns the model.
+    std::optional<Estimator> state() { return estimator_attribute("state"); }  ///< state: The Mamba1State this session decodes from (its C handle). A new model of its own class that the caller owns; std::nullopt when Python holds None.
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is open.
 };
 
@@ -8909,6 +8895,7 @@ public:
     Mamba2DecodeSession &sync_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 3, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the session's held state into the state object's arrays, so the state can be read or saved; the session stays open. Returns the state. sync_state(): runs the method on the model and returns the model.
     Mamba2DecodeSession &load_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Reload the session's held state from the state object's arrays, after they were changed outside the session. Returns the state. load_state(): runs the method on the model and returns the model.
     Mamba2DecodeSession &close(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 5, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the held state back into the state object and release the session's resources; closing a closed session does nothing. Returns the state. close(): runs the method on the model and returns the model.
+    std::optional<Estimator> state() { return estimator_attribute("state"); }  ///< state: The Mamba2State this session decodes from. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is open.
 };
 
@@ -8936,6 +8923,7 @@ public:
     Mamba3DecodeSession &sync_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 3, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the session's held state into the state object's arrays, so the state can be read or saved; the session stays open. Returns the state. sync_state(): runs the method on the model and returns the model.
     Mamba3DecodeSession &load_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Reload the session's held state from the state object's arrays, after they were changed outside the session. Returns the state. load_state(): runs the method on the model and returns the model.
     Mamba3DecodeSession &close(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 5, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the held state back into the state object and release the session's resources; closing a closed session does nothing. Returns the state. close(): runs the method on the model and returns the model.
+    std::optional<Estimator> state() { return estimator_attribute("state"); }  ///< state: The Mamba3State this session decodes from. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is open.
 };
 
@@ -8966,6 +8954,7 @@ public:
     TransformerDecodeSession &load_state(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 4, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Reload the session's held state from the state object's arrays, after they were changed outside the session. Returns the state. load_state(): runs the method on the model and returns the model.
     TransformerDecodeSession &close(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 5, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Copy the held state back into the state object and release the session's resources; closing a closed session does nothing. Returns the state. close(): runs the method on the model and returns the model.
     TransformerDecodeSession &discard(const Keywords &keywords = Keywords()) { (void)call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, 6, MOJOLEARN_ROLE_VALUES, -1}, Input(), Input(), Input(), keywords); return *this; }  ///< Release the session without copying its cache back: the state object keeps the values it had when last synchronized. discard(): runs the method on the model and returns the model.
+    std::optional<Estimator> state() { return estimator_attribute("state"); }  ///< state: The TransformerState this session decodes. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     bool is_open() { return flag_attribute("is_open"); }  ///< is_open: Whether the session is still open.
 };
 
@@ -11188,6 +11177,7 @@ public:
     template <class T = float> Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }  ///< exp_avg: First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale).
     template <class T = float> Matrix<T> exp_avg_sq() { return attribute<T>("exp_avg_sq"); }  ///< exp_avg_sq: Second moment, flat over all parameters.
     template <class T = std::int32_t> Matrix<T> buf_initialized() { return attribute<T>("buf_initialized"); }  ///< buf_initialized: Per tensor: whether its momentum buffer was initialized.
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule given, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     Value momentum() { return param_attribute("momentum"); }  ///< momentum: As constructed. The construction value (get_params()["momentum"]: the record, no fitted read).
     Value dampening() { return param_attribute("dampening"); }  ///< dampening: As constructed. The construction value (get_params()["dampening"]: the record, no fitted read).
     Value weight_decay() { return param_attribute("weight_decay"); }  ///< weight_decay: As constructed. The construction value (get_params()["weight_decay"]: the record, no fitted read).
@@ -11450,6 +11440,7 @@ public:
     template <class T = float> Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }  ///< exp_avg: First moment.
     template <class T = float> Matrix<T> exp_avg_sq() { return attribute<T>("exp_avg_sq"); }  ///< exp_avg_sq: Second moment.
     template <class T = std::int32_t> Matrix<T> buf_initialized() { return attribute<T>("buf_initialized"); }  ///< buf_initialized: Per-tensor init words.
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule given, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     Value betas() { return param_attribute("betas"); }  ///< betas: As constructed. The construction value (get_params()["betas"]: the record, no fitted read).
     Value eps() { return param_attribute("eps"); }  ///< eps: As constructed. The construction value (get_params()["eps"]: the record, no fitted read).
     Value weight_decay() { return param_attribute("weight_decay"); }  ///< weight_decay: As constructed. The construction value (get_params()["weight_decay"]: the record, no fitted read).
@@ -11711,6 +11702,7 @@ public:
     template <class T = float> Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }  ///< exp_avg: First moment.
     template <class T = float> Matrix<T> exp_avg_sq() { return attribute<T>("exp_avg_sq"); }  ///< exp_avg_sq: Second moment.
     template <class T = std::int32_t> Matrix<T> buf_initialized() { return attribute<T>("buf_initialized"); }  ///< buf_initialized: Per-tensor init words.
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule given, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     Value betas() { return param_attribute("betas"); }  ///< betas: As constructed. The construction value (get_params()["betas"]: the record, no fitted read).
     Value eps() { return param_attribute("eps"); }  ///< eps: As constructed. The construction value (get_params()["eps"]: the record, no fitted read).
     Value weight_decay() { return param_attribute("weight_decay"); }  ///< weight_decay: As constructed. The construction value (get_params()["weight_decay"]: the record, no fitted read).
@@ -11855,6 +11847,7 @@ public:
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     template <class T = float> Matrix<T> square_avg() { return attribute<T>("square_avg"); }  ///< square_avg: Running average of squared gradients.
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers, synchronized from the device. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
     std::int64_t n_total() { return integer_attribute("n_total"); }  ///< n_total: Floats over all parameters.
 };
 
@@ -11992,6 +11985,7 @@ public:
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     template <class T = float> Matrix<T> sum() { return attribute<T>("sum"); }  ///< sum: Accumulated squared gradients.
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
 /// Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
@@ -12126,6 +12120,7 @@ public:
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     template <class T = float> Matrix<T> exp_avg() { return attribute<T>("exp_avg"); }  ///< exp_avg: Momentum buffer.
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
 /// Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
@@ -12265,6 +12260,7 @@ public:
     template <class T = float> Matrix<T> step_state_() { return attribute<T>("step_state_"); }  ///< step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     NestedValue state() { return nested_attribute("state"); }  ///< state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
 /// LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
@@ -12415,6 +12411,7 @@ public:
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     std::int64_t flags() { return integer_attribute("flags"); }  ///< flags: bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip.
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
 /// Adamax, as torch.optim.Adamax, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
@@ -12549,6 +12546,7 @@ public:
     template <class T = float> Matrix<T> step_state_() { return attribute<T>("step_state_"); }  ///< step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
 /// NAdam, as torch.optim.NAdam, over float32 arrays updated in place. Computation is float32: the parameters are float32 arrays; a float64 gradient is converted once.
@@ -12685,6 +12683,7 @@ public:
     template <class T = float> Matrix<T> step_state_() { return attribute<T>("step_state_"); }  ///< step_state_: The whole step state the next step reads, as float32 words (float64 values as their two halves).
     bool resident_() { return flag_attribute("resident_"); }  ///< resident_: Whether the state is resident on the device.
     NestedValue state() { return nested_attribute("state"); }  ///< state: The state buffers. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }  ///< lr_schedule: The schedule set, or None. A new model of its own class that the caller owns; std::nullopt when Python holds None.
 };
 
 /// Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
@@ -20231,7 +20230,7 @@ public:
         std::optional<Value> solver;  ///< str, default 'lbfgs': Both values run the same L-BFGS fit.
         std::optional<Value> max_iter;  ///< int, default 100: Maximum number of solver iterations.
         std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`.
         std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -20265,7 +20264,7 @@ public:
         std::optional<Value> solver;  ///< str, default 'lbfgs': Both values run the same L-BFGS fit.
         std::optional<Value> max_iter;  ///< int, default 100: Maximum number of solver iterations.
         std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`.
         std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -20301,7 +20300,7 @@ public:
         std::optional<Value> solver;  ///< str, default 'lbfgs': Both values run the same L-BFGS fit.
         std::optional<Value> max_iter;  ///< int, default 100: Maximum number of solver iterations.
         std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`.
         std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -20333,7 +20332,7 @@ public:
         std::optional<Value> epsilon;  ///< float, default 1.35: The threshold between the squared and the absolute loss, >= 1.
         std::optional<Value> max_iter;  ///< int, default 100: Maximum number of L-BFGS iterations.
         std::optional<Value> alpha;  ///< float, default 0.0001: The l2 penalty strength.
-        std::optional<Value> warm_start;  ///< bool, default False: Only False is supported.
+        std::optional<Value> warm_start;  ///< bool, default False: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`, `intercept_` and `scale_`); otherwise, or before the first fit, start from zero coefficients and a scale of 1. A refit on data with a different number of features raises `ValueError`.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> tol;  ///< float, default 1e-05: The stopping tolerance.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).

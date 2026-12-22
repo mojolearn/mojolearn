@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 53788651858617409LL
+#define MOJOLEARN_SCHEMA_HASH 636347992443743588LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -56,6 +56,7 @@
 #define MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7
 #define MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED 8
 #define MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE 9
+#define MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT 10
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -650,7 +651,7 @@
  *   selection                  enum                   fit       default "cyclic"
  *   l1_ratio                   number                 fit       default 0.5
  *   positive                   truthy                 fit       default false
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   precompute                 union                  fit       default "auto"
  *   copy_X                     ignored                fit       default true
  *   random_state               ignored                fit       default null
@@ -683,7 +684,7 @@
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
  *   positive                   truthy                 fit       default false
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   precompute                 union                  fit       default "auto"
  *   copy_X                     ignored                fit       default true
  *   random_state               ignored                fit       default null
@@ -5698,7 +5699,7 @@
 #define MOJOLEARN_EST_QNREGRESSOR_MODES 3
 /* QNRegressor parameters:
  *   loss                       enum                   construct default "squared_error"
- *   warm_start                 refuse_unless_default  construct default false
+ *   warm_start                 truthy                 fit       default false
  *   l1_strength                number                 construct default 0.0
  *   l2_strength                number                 construct default 0.0
  *   delta                      number                 construct default null
@@ -6391,7 +6392,7 @@
  *   copy_X                     ignored                fit       default true
  *   max_iter                   number                 fit       default 1000
  *   tol                        number                 fit       default 0.0001
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   random_state               ignored                fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   numeric_mode               mode                   fit       default null
@@ -6421,7 +6422,7 @@
  *   copy_X                     ignored                fit       default true
  *   max_iter                   number                 fit       default 1000
  *   tol                        number                 fit       default 0.0001
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   random_state               ignored                fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   numeric_mode               mode                   fit       default null
@@ -13907,7 +13908,7 @@
 /* PoissonRegressor parameters:
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "lbfgs"
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   alpha                      number                 fit       default 1.0
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 100
@@ -13934,7 +13935,7 @@
 /* GammaRegressor parameters:
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "lbfgs"
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   alpha                      number                 fit       default 1.0
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 100
@@ -13961,7 +13962,7 @@
 /* TweedieRegressor parameters:
  *   numeric_mode               mode                   fit       default null
  *   solver                     enum                   fit       default "lbfgs"
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   alpha                      number                 fit       default 1.0
  *   power                      number                 fit_xy    default 0.0
  *   link                       enum                   fit_xy    default "auto"
@@ -13990,7 +13991,7 @@
 /* HuberRegressor parameters:
  *   numeric_mode               mode                   fit       default null
  *   epsilon                    number                 fit       default 1.35
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 100
  *   alpha                      number                 fit_data  default 0.0001

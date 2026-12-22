@@ -24,8 +24,8 @@ NearestNeighborMatch	estimator	1	4	NearestNeighborMatch[call:match]; identity.fn
 SLearner	estimator	1	1	SLearner[fit,roundtrip,answer]		-
 TLearner	estimator	1	1	TLearner[fit,roundtrip,answer]		-
 XLearner	estimator	1	2	XLearner[fit,roundtrip,answer]; identity.fn-causal-uplift.xlearner-propensity[fit,answer]		-
-ElasticNet	estimator	1	5	ElasticNet[fit,roundtrip,answer]; identity.elasticnet-l2end-no-intercept[fit,roundtrip,answer]; identity.elasticnet-score[fit,call:score,roundtrip,answer]; identity.cd-positive.gram[call:fit,call:predict,oracle,answer]; identity.cd-precompute.gram[call:fit,call:predict,answer]		-
-Lasso	estimator	1	7	Lasso[fit,roundtrip,answer]; identity.lasso-score[fit,call:score,roundtrip,answer]; identity.x-lasso-short[fit,roundtrip,answer]; identity.cd-positive.rows[call:fit,call:predict,oracle,answer]; identity.cd-precompute.worked[fit,answer]; identity.cd-precompute.false[fit,answer]; distributed.driver_coordinate_descent[call:fit]		-
+ElasticNet	estimator	1	6	ElasticNet[fit,roundtrip,answer]; identity.elasticnet-l2end-no-intercept[fit,roundtrip,answer]; identity.elasticnet-score[fit,call:score,roundtrip,answer]; identity.cd-positive.gram[call:fit,call:predict,oracle,answer]; identity.cd-precompute.gram[call:fit,call:predict,answer]; identity.cd-warm-start.weighted[call:fit,call:predict,oracle,answer]		-
+Lasso	estimator	1	9	Lasso[fit,roundtrip,answer]; identity.lasso-score[fit,call:score,roundtrip,answer]; identity.x-lasso-short[fit,roundtrip,answer]; identity.cd-positive.rows[call:fit,call:predict,oracle,answer]; identity.cd-precompute.worked[fit,answer]; identity.cd-precompute.false[fit,answer]; identity.cd-warm-start.rows[call:fit,call:predict,oracle,answer]; identity.cd-warm-start.gram[call:fit,call:predict,oracle,answer]; distributed.driver_coordinate_descent[call:fit]		-
 Cholesky	estimator	1	4	Cholesky[fit,roundtrip,answer]; identity.cholesky-profile-jitter[fit,call:profile_jitter,roundtrip,answer]; distributed.driver_cholesky_solve[call:fit,call:solve,answer]; distributed.driver_cholesky[call:fit,call:solve,answer]		-
 CNNClassifier	estimator	1	6	CNNClassifier[fit,roundtrip,answer]; identity.x-cnn-trainer[fit,roundtrip,answer]; identity.x-cnn-trainer-options[fit,roundtrip,answer]; identity.x-cnn-trainer-options.adamw[fit,roundtrip,answer]; identity.x-cnn-trainer-options.nesterov[fit,roundtrip,answer]; identity.x-cnn-trainer-options.dampening[fit,roundtrip,answer]		-
 FeatureUnion	estimator	1	1	FeatureUnion[fit,call:transform,batch,answer]		-
@@ -188,7 +188,7 @@ TrainedBpeVocabulary	estimator	1	6	BpeVocabularyTrainer[call:train]; TrainedBpeV
 TokenizedCorpus	estimator	1	1	TokenizedCorpus[call:batches,call:ids,files]		-
 TokenBatches	estimator	1	2	TokenizedCorpus[call:batches,call:ids,files]; TokenBatches[call:batches,call:prefetch,files]		-
 LogisticRegression	estimator	1	42	SplitConformalClassifier[call:fit,call:conformalize,call:predict_set,answer]; GridSearchCV[fit,call:predict,call:predict_log_proba,grid,answer]; RandomizedSearchCV[fit,call:predict,batch,grid,answer]; HalvingGridSearchCV[fit,call:predict,batch,grid,answer]; HalvingRandomSearchCV[fit,call:predict,batch,grid,answer]; VotingClassifier[fit,call:predict_proba,batch,answer]; StackingClassifier[fit,call:predict_proba,batch,answer]; OneVsRestClassifier[fit,call:decision_function,batch,answer]; MultiOutputClassifier[fit,call:predict,batch,answer]; LogisticRegression[call:fit,call:predict_proba,answer]; OneVsOneClassifier[fit,call:decision_function,batch,answer]; OutputCodeClassifier[fit,call:predict,batch,answer]; ClassifierChain[fit,call:predict,batch,answer]; SelfTrainingClassifier[fit,call:predict_proba,batch,answer]; FixedThresholdClassifier[fit,call:predict,batch,answer]; TunedThresholdClassifierCV[fit,call:predict,batch,answer]; FrozenEstimator[fit,call:predict_proba,batch,answer]; Pipeline[fit,call:predict_proba,batch,answer]; make_scorer[fit,call:predict,batch,grid,answer]; GridSearchCV.score_scoring[fit,call:score,grid,answer]; identity.logistic.balanced[fit,call:predict_proba,roundtrip,batch,answer]; identity.logistic-l1[fit,call:predict_proba,roundtrip,batch,answer]; identity.logistic-multiclass[fit,answer]; identity.logistic-elasticnet[fit,call:predict_proba,roundtrip,batch,answer]; identity.logistic-unpenalized-no-intercept[fit,call:predict_proba,roundtrip,batch,answer]; identity.public-scorer-factories.kappa[fit,grid,answer]; identity.public-scorer-factories.accuracy_count[fit,grid,answer]; identity.public-scorer-factories.balanced_adjusted[fit,grid,answer]; identity.api.CalibratedClassifierCV.logistic[fit,call:predict_proba,batch,answer]; identity.api.RFE.logistic[fit,call:predict,batch,answer]; identity.api.LogisticRegression.predict_log_proba[fit,call:predict_log_proba,roundtrip,batch,answer]; identity.doors.scorer-pos-label[fit,grid,answer]; identity.meta-more.ovo-3class[call:fit,call:decision_function,tamper,answer]; identity.meta-more.ecoc-3class[call:fit,call:predict,tamper,answer]; identity.meta-more.classifier-chain-cv[call:fit,call:predict_proba,tamper,answer]; identity.meta-more.self-training-unlabeled[call:fit,call:predict_proba,tamper,answer]; identity.meta-more.tuned-threshold-f1[fit,call:predict,batch,answer]; distributed.driver_logistic[call:fit]; distributed.driver_logistic_binary[call:fit]; identity.history.LogisticRegression[fit,roundtrip,answer]; identity.history.LogisticRegression.l1[fit,roundtrip,answer]; logistic_inference[answer]		-
-QNRegressor	estimator	1	5	QNRegressor[fit,roundtrip,answer]; identity.qn-squared[fit,roundtrip,answer]; identity.qn-absolute[fit,roundtrip,answer]; identity.qn-absolute-score[fit,call:score,roundtrip,answer]; identity.history.QNRegressor[fit,roundtrip,answer]		-
+QNRegressor	estimator	1	6	QNRegressor[fit,roundtrip,answer]; identity.qn-squared[fit,roundtrip,answer]; identity.qn-absolute[fit,roundtrip,answer]; identity.qn-absolute-score[fit,call:score,roundtrip,answer]; identity.qn-warm-start.regressor[call:fit,call:predict,answer]; identity.history.QNRegressor[fit,roundtrip,answer]		-
 UMAP	estimator	1	11	UMAP[fit,roundtrip,answer]; identity.umap-supplied-graph.precomputed[fit,answer]; identity.umap-supplied-graph.connectivities[fit,answer]; identity.umap-supplied-graph.fit-transform-result[fit:fit_transform,answer]; identity.umap-fit-transform[fit:fit_transform,answer]; identity.umap-neighbors-graph.graph[fit,roundtrip,answer]; identity.umap-neighbors-graph-ivf.graph[fit,roundtrip,answer]; identity.x-decomp-umap-options[fit,roundtrip,answer]; identity.x-decomp-umap-options.multi_component[fit,roundtrip,answer]; identity.x-decomp-umap-graph-knn[fit,roundtrip,answer]; distributed.driver_umap_transform[call:fit,call:transform,answer]		-
 OneVsOneClassifier	estimator	1	3	OneVsOneClassifier[fit,call:decision_function,batch,answer]; identity.meta-more.ovo-3class[call:fit,call:decision_function,tamper,answer]; identity.meta-more.ovo-partial-fit[call:partial_fit,call:predict,tamper,answer]		-
 OutputCodeClassifier	estimator	1	2	OutputCodeClassifier[fit,call:predict,batch,answer]; identity.meta-more.ecoc-3class[call:fit,call:predict,tamper,answer]		-
@@ -210,7 +210,7 @@ Autoregressive	estimator	1	3	Autoregressive[fit,answer]; identity.fn-mixed-gee.p
 GaussianMixture	estimator	1	10	GaussianMixture[fit,roundtrip,answer]; identity.gmm-random-init[fit,call:predict_proba,roundtrip,batch,answer]; identity.gmm-fit-predict[fit:fit_predict,answer]; identity.gmm-methods[fit,call:score,roundtrip,batch,answer]; identity.gmm-methods.aic[fit,call:aic,roundtrip,batch,answer]; identity.gmm-methods.bic[fit,call:bic,roundtrip,batch,answer]; identity.x-cluster-gmm-options[fit,roundtrip,answer]; identity.x-cluster-gmm-options.inits[fit,roundtrip,answer]; distributed.driver_gaussian_mixture_predict[call:fit,call:predict_proba,answer]; distributed.driver_gaussian_mixture[call:fit,call:predict_proba,answer]		-
 MLPRegressor	estimator	1	3	MLPRegressor[fit,roundtrip,answer]; identity.sequence-mlp-regressor-partial.twice[fit,partial_fit,partial_fits,roundtrip,answer]; identity.sequence-mlp[fit,roundtrip,answer]		-
 MLPClassifier	estimator	1	6	MLPClassifier[fit,roundtrip,answer]; seed.mlp_unseeded[fit,roundtrip,answer]; seed.mlp_unseeded_again[fit,roundtrip,same_as,answer]; identity.sequence-mlp-classifier-partial.twice[fit,partial_fit,partial_fits,roundtrip,answer]; identity.sequence-mlp.classifier[fit,roundtrip,answer]; identity.sequence-mlp.logistic[fit,call:predict_log_proba,roundtrip,batch,answer]		-
-MultiTaskElasticNet	estimator	1	2	MultiTaskElasticNet[fit,roundtrip,answer]; identity.linext-mten-group[call:fit,call:predict,oracle,answer]		-
+MultiTaskElasticNet	estimator	1	3	MultiTaskElasticNet[fit,roundtrip,answer]; identity.mt-warm-start[call:fit,call:predict,oracle,answer]; identity.linext-mten-group[call:fit,call:predict,oracle,answer]		-
 MultiTaskLasso	estimator	1	2	MultiTaskLasso[fit,roundtrip,answer]; identity.linext-mtlasso-group[call:fit,call:predict,oracle,answer]		-
 MultiTaskElasticNetCV	estimator	1	2	MultiTaskElasticNetCV[fit,roundtrip,answer]; identity.linext-mten-cv-grid[call:fit,call:predict,answer]		-
 MultiTaskLassoCV	estimator	1	2	MultiTaskLassoCV[fit,roundtrip,answer]; identity.linext-mtlasso-cv[call:fit,call:predict,oracle,answer]		-
@@ -437,10 +437,10 @@ LocallyLinearEmbedding	estimator	1	3	LocallyLinearEmbedding[fit,roundtrip,answer
 MDS	estimator	1	3	MDS[fit,roundtrip,answer]; identity.x-decomp-manifold.nonmetric_mds[fit,roundtrip,answer]; identity.history.MDS[fit,roundtrip,answer]		-
 ClassicalMDS	estimator	1	1	ClassicalMDS[fit,roundtrip,answer]		-
 AlternatingLeastSquares	estimator	1	4	AlternatingLeastSquares[fit,roundtrip,answer]; identity.x-decomp-als[fit,roundtrip,answer]; identity.x-decomp-als.recommend-batch[call:fit,call:recommend,tamper,answer]; identity.x-decomp-als.cg[fit,roundtrip,answer]		-
-PoissonRegressor	estimator	1	4	PoissonRegressor[fit,roundtrip,answer]; identity.x-glm-poisson[fit,roundtrip,answer]; identity.x-glm-poisson-score[fit,call:score,roundtrip,answer]; identity.x-glm-poisson-sw[call:fit,call:predict,tamper,answer]		-
+PoissonRegressor	estimator	1	5	PoissonRegressor[fit,roundtrip,answer]; identity.x-glm-poisson[fit,roundtrip,answer]; identity.x-glm-poisson-score[fit,call:score,roundtrip,answer]; identity.x-glm-poisson-sw[call:fit,call:predict,tamper,answer]; identity.glm-warm-start.poisson[call:fit,call:predict,answer]		-
 GammaRegressor	estimator	1	3	GammaRegressor[fit,roundtrip,answer]; identity.x-glm-gamma[fit,roundtrip,answer]; identity.x-glm-gamma-score[fit,call:score,roundtrip,answer]		-
 TweedieRegressor	estimator	1	3	TweedieRegressor[fit,roundtrip,answer]; identity.x-glm-tweedie[fit,roundtrip,answer]; identity.x-glm-tweedie-score[fit,call:score,roundtrip,answer]		-
-HuberRegressor	estimator	1	8	HuberRegressor[fit,roundtrip,answer]; identity.public-set-params.huber-refit[fit,roundtrip,set_params,same_as,answer]; identity.public-set-params.huber-constructed[fit,roundtrip,answer]; identity.public-set-params.huber-refit-two[fit,roundtrip,set_params,same_as,answer]; identity.public-set-params.huber-constructed-two[fit,roundtrip,answer]; identity.m-huber-score[fit,call:score,roundtrip,answer]; identity.x-huber-outliers[fit,roundtrip,answer]; identity.x-huber-sw[call:fit,call:predict,tamper,answer]		-
+HuberRegressor	estimator	1	9	HuberRegressor[fit,roundtrip,answer]; identity.public-set-params.huber-refit[fit,roundtrip,set_params,same_as,answer]; identity.public-set-params.huber-constructed[fit,roundtrip,answer]; identity.public-set-params.huber-refit-two[fit,roundtrip,set_params,same_as,answer]; identity.public-set-params.huber-constructed-two[fit,roundtrip,answer]; identity.m-huber-score[fit,call:score,roundtrip,answer]; identity.x-huber-outliers[fit,roundtrip,answer]; identity.x-huber-sw[call:fit,call:predict,tamper,answer]; identity.glm-warm-start.huber[call:fit,call:predict,answer]		-
 BayesianRidge	estimator	1	3	BayesianRidge[fit,roundtrip,answer]; identity.x-bayes-ridge-score[fit,call:score,roundtrip,answer]; identity.x-bayes-ridge-sw[call:fit,call:predict,tamper,answer]		-
 ARDRegression	estimator	1	2	ARDRegression[fit,roundtrip,answer]; identity.x-ard-score[fit,call:score,roundtrip,answer]		-
 Lars	estimator	1	2	Lars[fit,roundtrip,answer]; identity.x-lars-score[fit,call:score,roundtrip,answer]		-
@@ -1114,30 +1114,40 @@ stats.iqr	function	1	1	stats.iqr[answer]		-
 stats.zscore	function	1	1	stats.zscore[answer]		-
 stats.beta.cdf	function	1	1	stats.beta.cdf[answer]		-
 stats.beta.sf	function	1	1	stats.beta.sf[answer]		-
+stats.beta.logcdf	function	1	1	stats.beta.logcdf[answer]		-
+stats.beta.logsf	function	1	1	stats.beta.logsf[answer]		-
 stats.beta.ppf	function	1	1	stats.beta.ppf[answer]		-
 stats.beta.isf	function	1	1	stats.beta.isf[answer]		-
 stats.beta.pdf	function	1	1	stats.beta.pdf[answer]		-
 stats.beta.logpdf	function	1	1	stats.beta.logpdf[answer]		-
 stats.chi2.cdf	function	1	1	stats.chi2.cdf[answer]		-
 stats.chi2.sf	function	1	1	stats.chi2.sf[answer]		-
+stats.chi2.logcdf	function	1	1	stats.chi2.logcdf[answer]		-
+stats.chi2.logsf	function	1	1	stats.chi2.logsf[answer]		-
 stats.chi2.ppf	function	1	1	stats.chi2.ppf[answer]		-
 stats.chi2.isf	function	1	1	stats.chi2.isf[answer]		-
 stats.chi2.pdf	function	1	1	stats.chi2.pdf[answer]		-
 stats.chi2.logpdf	function	1	1	stats.chi2.logpdf[answer]		-
 stats.f.cdf	function	1	1	stats.f.cdf[answer]		-
 stats.f.sf	function	1	1	stats.f.sf[answer]		-
+stats.f.logcdf	function	1	1	stats.f.logcdf[answer]		-
+stats.f.logsf	function	1	1	stats.f.logsf[answer]		-
 stats.f.ppf	function	1	1	stats.f.ppf[answer]		-
 stats.f.isf	function	1	1	stats.f.isf[answer]		-
 stats.f.pdf	function	1	1	stats.f.pdf[answer]		-
 stats.f.logpdf	function	1	1	stats.f.logpdf[answer]		-
 stats.gamma.cdf	function	1	1	stats.gamma.cdf[answer]		-
 stats.gamma.sf	function	1	1	stats.gamma.sf[answer]		-
+stats.gamma.logcdf	function	1	1	stats.gamma.logcdf[answer]		-
+stats.gamma.logsf	function	1	1	stats.gamma.logsf[answer]		-
 stats.gamma.ppf	function	1	1	stats.gamma.ppf[answer]		-
 stats.gamma.isf	function	1	1	stats.gamma.isf[answer]		-
 stats.gamma.pdf	function	1	1	stats.gamma.pdf[answer]		-
 stats.gamma.logpdf	function	1	1	stats.gamma.logpdf[answer]		-
 stats.norm.cdf	function	1	1	stats.norm.cdf[answer]		-
 stats.norm.sf	function	1	1	stats.norm.sf[answer]		-
+stats.norm.logcdf	function	1	1	stats.norm.logcdf[answer]		-
+stats.norm.logsf	function	1	1	stats.norm.logsf[answer]		-
 stats.norm.ppf	function	1	1	stats.norm.ppf[answer]		-
 stats.norm.isf	function	1	1	stats.norm.isf[answer]		-
 stats.norm.pdf	function	1	1	stats.norm.pdf[answer]		-
@@ -1146,6 +1156,8 @@ stats.bootstrap	function	1	16	stats.bootstrap[answer]; identity.bootstrap.std_ba
 stats.permutation_test	function	1	12	stats.permutation_test[answer]; identity.permutation-test.less[answer]; identity.permutation-test.greater[answer]; identity.fn-stats-permutation-test[answer]; identity.resample-perm-samples[answer]; distributed.driver_permutation_test[answer]; identity.fn-stats-permutation-test.exact-hand[answer]; identity.fn-stats-permutation-test.ties-less[answer]; identity.fn-stats-permutation-test.greater[answer]; identity.fn-stats-permutation-test.samples-exact[answer]; identity.fn-stats-permutation-test.exact-boundary[answer]; identity.fn-stats-permutation-test.sampled-boundary[answer]		-
 stats.t.cdf	function	1	1	stats.t.cdf[answer]		-
 stats.t.sf	function	1	1	stats.t.sf[answer]		-
+stats.t.logcdf	function	1	1	stats.t.logcdf[answer]		-
+stats.t.logsf	function	1	1	stats.t.logsf[answer]		-
 stats.t.ppf	function	1	1	stats.t.ppf[answer]		-
 stats.t.isf	function	1	1	stats.t.isf[answer]		-
 stats.t.pdf	function	1	1	stats.t.pdf[answer]		-

@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 53788651858617409;
+pub const SCHEMA_HASH: i64 = 636347992443743588;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -59,6 +59,7 @@ pub(crate) fn category_word(code: i64) -> &'static str {
         7 => "NumericProfileSpeedWarning",
         8 => "FitFailedWarning",
         9 => "OptimizeWarning",
+        10 => "ConstantInputWarning",
         _ => "Warning",
     }
 }
@@ -1008,7 +1009,7 @@ impl ElasticNetBuilder {
         #[doc = " Maximum number of coordinate-descent epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Coordinates are updated in order; 'random' raises `NotImplementedError`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
@@ -1061,7 +1062,7 @@ impl LassoBuilder {
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " Maximum number of coordinate-descent epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " As on `ElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " When True, forces the coefficients to be positive, as on `ElasticNet`. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " As on `ElasticNet`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
@@ -10247,7 +10248,7 @@ impl LogisticRegressionBuilder {
         #[doc = " 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError. Python default: `'lbfgs'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " Maximum number of solver iterations. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration. Python default: `50`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
@@ -10315,7 +10316,7 @@ impl QNRegressorBuilder {
         #[doc = " Tolerance on the change of the objective, non-negative; None means tol * 0.01. Python default: `None`."] delta(Option<f64>) c"delta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Maximum number of line-search steps per iteration, a positive integer. Python default: `50`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " Number of past updates kept by L-BFGS, a positive integer. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
-        #[doc = " Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Whether to divide both penalty strengths by the number of samples. Python default: `True`."] penalty_normalized(bool) c"penalty_normalized" => |value| Value::Bool(value);
         #[doc = " When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -11442,7 +11443,7 @@ impl MultiTaskElasticNetBuilder {
         #[doc = " Accepted for scikit-learn compatibility: X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " The most coordinate-descent sweeps. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " False only: every fit starts from zero coefficients. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " 'cyclic': the features in order, every sweep. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -11492,7 +11493,7 @@ impl MultiTaskLassoBuilder {
         #[doc = " As on `MultiTaskElasticNet`. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " As on `MultiTaskElasticNet`. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " As on `MultiTaskElasticNet`. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " As on `MultiTaskElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " As on `MultiTaskElasticNet`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " As on `MultiTaskElasticNet`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -33250,7 +33251,7 @@ impl PoissonRegressorBuilder {
         #[doc = " Both values run the same L-BFGS fit. Python default: `'lbfgs'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " Maximum number of solver iterations. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -33296,7 +33297,7 @@ impl GammaRegressorBuilder {
         #[doc = " Both values run the same L-BFGS fit. Python default: `'lbfgs'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " Maximum number of solver iterations. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -33344,7 +33345,7 @@ impl TweedieRegressorBuilder {
         #[doc = " Both values run the same L-BFGS fit. Python default: `'lbfgs'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " Maximum number of solver iterations. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -33388,7 +33389,7 @@ impl HuberRegressorBuilder {
         #[doc = " The threshold between the squared and the absolute loss, >= 1. Python default: `1.35`."] epsilon(f64) c"epsilon" => |value| Value::Float(value);
         #[doc = " Maximum number of L-BFGS iterations. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The l2 penalty strength. Python default: `0.0001`."] alpha(f64) c"alpha" => |value| Value::Float(value);
-        #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`, `intercept_` and `scale_`); otherwise, or before the first fit, start from zero coefficients and a scale of 1. A refit on data with a different number of features raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " The stopping tolerance. Python default: `1e-05`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };

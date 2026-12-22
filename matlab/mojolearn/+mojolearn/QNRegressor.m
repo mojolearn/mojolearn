@@ -15,7 +15,7 @@ classdef QNRegressor < mojolearn.Model
 %     delta: Tolerance on the change of the objective, non-negative; None means tol * 0.01 (float|None, default null).
 %     linesearch_max_iter: Maximum number of line-search steps per iteration, a positive integer (int, default 50).
 %     lbfgs_memory: Number of past updates kept by L-BFGS, a positive integer (int, default 5).
-%     warm_start: Only False is supported (the solver always starts from zero); True raises `NotImplementedError` (bool, default false).
+%     warm_start: When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros (bool, default false).
 %     penalty_normalized: Whether to divide both penalty strengths by the number of samples (bool, default true).
 %     store_history: When True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (bool, default false).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.

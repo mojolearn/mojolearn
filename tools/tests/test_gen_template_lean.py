@@ -192,10 +192,12 @@ def test_estimator_forms_and_slots():
 
 
 def test_left_out_with_reasons():
-    clash = method("clone")
+    # (lane w660: a name taken in the class's namespace is no longer left out: it is offered with a trailing "_";
+    # the schema gives every method its doc, as this one has)
+    clash = method("clone", doc="A copy.")
     text, left = offered_text(estimator([fit(), clash, method("__neg__", protocol="neg")], model_file=False))
     reasons = {m: why for _, m, why in left}
-    assert "taken" in reasons["clone"]
+    assert "clone" not in reasons and "def clone_ " in text
     assert "protocol" in reasons["__neg__"]
     assert "mojolearn_model_file" not in text
     _, left = offered_text(estimator([method("predict")]))

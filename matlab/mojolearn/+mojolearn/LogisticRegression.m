@@ -18,7 +18,7 @@ classdef LogisticRegression < mojolearn.Model
 %     solver: 'lbfgs' (the default and the one solver): limited-memory BFGS with 5 stored updates (scikit-learn's keeps 10), switching to OWL-QN for an l1 or elastic-net penalty, which scikit-learn's 'lbfgs' does not fit. The other scikit-learn solvers raise NotImplementedError (str, default "lbfgs").
 %     max_iter: Maximum number of solver iterations (int, default 100).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
-%     warm_start: When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros (bool, default false).
+%     warm_start: When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros (bool, default false).
 %     n_jobs: Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (int|None, default null).
 %     linesearch_max_iter: A Mojolearn parameter scikit-learn does not have (cuML's): the maximum number of line-search steps per iteration (int, default 50).
 %     store_history: A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (bool, default false).
