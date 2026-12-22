@@ -935,7 +935,8 @@ static int digest_field(const char *name, const char *part, int64_t result, cons
     }
     if (dtype == MOJOLEARN_DTYPE_TEXT) {
         /* (lane w669) a list of str: its `rows` values NUL-ended in `cols` bytes (mojolearn_result_get's TEXT words),
-         * handed to digest as that TEXT array, rows x 1 (the core's text digest) */
+         * handed to digest as that TEXT array of rank 1, [rows] (the core's text digest; audit lane w669a: was rank 2
+         * [rows, 1], which THE LAYOUT reads as [values, bytes] when rows is 1, one byte); printed rows x 1 */
         const int64_t text_form[2] = {rows, 1};
         char *bytes = (char *)calloc((size_t)(cols > 0 ? cols : 1), 1);
         int text_rc = 0;
@@ -943,7 +944,7 @@ static int digest_field(const char *name, const char *part, int64_t result, cons
             refused(name, part);
             text_rc = -1;
         } else {
-            print_digest(name, part, bytes, 2, text_form, MOJOLEARN_DTYPE_TEXT);
+            print_digest(name, part, bytes, 1, text_form, MOJOLEARN_DTYPE_TEXT);
         }
         free(bytes);
         return text_rc;

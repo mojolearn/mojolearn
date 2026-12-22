@@ -93,7 +93,7 @@ def test_c(states):
     assert ("static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32, "
             "MOJOLEARN_DTYPE_TEXT};") in text
     assert "static const int64_t sr0[] = {1, 1, 1, 6};" in text and "static const int64_t sc0[] = {6, 2, 6, 1};" in text
-    assert "print_digest(name, part, bytes, 2, text_form, MOJOLEARN_DTYPE_TEXT);" in text
+    assert "print_digest(name, part, bytes, 1, text_form, MOJOLEARN_DTYPE_TEXT);" in text
     assert 'case MOJOLEARN_DTYPE_TEXT: return "TEXT";' in text
     # (lane w657a) the workflow step between the sets and the write
     assert 'call_function("adapters.single_cell.run", 3, step_keys, step_kinds, step_integers, step_texts' in text
