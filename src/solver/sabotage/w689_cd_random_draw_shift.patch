@@ -1,0 +1,12 @@
+diff --git a/solver/impl/cd_selection.mojo b/solver/impl/cd_selection.mojo
+--- a/solver/impl/cd_selection.mojo
++++ b/solver/impl/cd_selection.mojo
+@@ -52,7 +52,7 @@
+     var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(0))
+     var u = Int(philox4x32_10(ctr, key)[0])
+     # u < 2^32 and d < 2^31: the product fits a signed 64-bit Int
+-    return (u * d) >> 32
++    return (u * d) >> 33  # SABOTAGE w689-cd-random-draw-shift: the multiply-shift keeps one bit too few, so every draw lands in the lower half of [0, d)
+
+
+ @always_inline
