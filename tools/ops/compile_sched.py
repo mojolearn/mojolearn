@@ -1211,17 +1211,16 @@ def expected_stages(plan_lines, evidence_lines=()):
     """[(stage, its unit, expected end in seconds after the plan)] from plan_text's lines (each build's `done at about
     N min`) and the evidence plan's `EVIDENCE seconds N` (the tests: their compiles and runs over the cores, after the
     host library), the tests last."""
-    out, done = [], {}
+    done = {}   # (a label planned again, the job's later plans with the check programs: its last line counts)
     for line in plan_lines:
         m = _PLAN_DONE.match(line.strip())
         if m:
             done[m.group(1)] = 60.0 * int(m.group(2))
-            out.append((m.group(1), STAGE_UNITS.get(m.group(1), "-"), 60.0 * int(m.group(2))))
-    for line in evidence_lines:
-        m = _EVIDENCE_S.match(line.strip())
-        if m:
-            out.append(("tests (checks, adapters, verify smoke)", "shard-*,link-cpu,adapters",
-                        done.get("host identical", 0.0) + float(m.group(1))))
+    out = [(label, STAGE_UNITS.get(label, "-"), secs) for label, secs in done.items()]
+    tests = [float(m.group(1)) for m in (_EVIDENCE_S.match(line.strip()) for line in evidence_lines) if m]
+    if tests:   # (the last plan's: the job's second plan, by the built bytes, when there is one)
+        out.append(("tests (checks, adapters, verify smoke)", "shard-*,link-cpu,adapters",
+                    done.get("host identical", 0.0) + tests[-1]))
     return out
 
 

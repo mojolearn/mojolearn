@@ -1512,15 +1512,14 @@ def _lib(a, claim) -> int:
     if copied:
         repoint_runtime(out, repo)
     t_repoint = time.time() - t1
-    # THE BOX'S STORE FIELDS (lane w679; compile_sched.py plan --explain): the system fields every store key of this box
-    # holds (unit_store.system_fields: OS, glibc, linker, C compiler, build environment), so the laptop can say before a
-    # box is rented which libraries a store holds for a box of this kind
+    # THE STORE KEYS RECORD (lane w679; unit_store.write_store_keys, read by unit_store.py decide for compile_sched.py
+    # plan --explain): this commit, the box's system fields, each library's build key and store key, so the laptop can
+    # say before the next box is rented which libraries R2 still holds for a box of this kind
     if getattr(a, "system_out", "") and keys is not None:
         try:
-            Path(a.system_out).write_text(json.dumps({"schema": "mojolearn.store-system.v1", "target": a.target,
-                                                      "mode": a.mode, "system": keys.system}, sort_keys=True, indent=1))
+            unit_store.write_store_keys(a.system_out, keys, repo)
         except OSError as exc:
-            print(f"check_tiers lib: WARNING: the box's store fields were not written ({exc})")
+            print(f"check_tiers lib: WARNING: the store keys record was not written ({exc})")
     # CHANGED AGAINST THE EVIDENCE (evidence_scope): the scope of the C records that follow is the libraries whose code is
     # not the code the C runner's evidence last ran on (--reference: the evidence table's library-bytes.json), never what
     # this box had to place. Without --reference (a caller outside the tiers) the box's own plan, as before
@@ -1874,31 +1873,37 @@ def cmd_units(a) -> int:
     (library_facts: one staging and one walk, core_reach.tree_facts, the walk every library build key and THE SEAM
     REACH read; audit w590a: the lane staged and walked a second way here): run it in a checkout at <sha> whose
     build-written sources exist (bash tools/ops/write_build_sources.sh). Compiles nothing."""
+    units, why = units_since(Path(a.repo).resolve(), a.since, a.sha)
+    print(",".join(units) if units else "none")
+    print("check_tiers units: %s (since %s)" % (why, a.since[:10]), file=sys.stderr)
+    return 0
+
+
+def units_since(repo: Path, since: str, sha: str, target: str = "host", mode: str = "identical"
+                ) -> tuple[list[str], str]:
+    """cmd_units' answer for one column (the library build keys' own staged closures of TARGET and MODE: a fast column
+    holds its fast-only files, which an identical key skips); also tools/ops/unit_store.py decide's (lane w679)."""
     import capi_split
     import core_reach
     import native_testsuite_cache as ntc
-    repo = Path(a.repo).resolve()
     keyed = capi_split.KEY_TOOLCHAIN + core_reach.build_steps()   # what every library build key reads of a step
     changed = []
-    for p in changed_files(repo, a.since, a.sha):
+    for p in changed_files(repo, since, sha):
         # a build step or the pin as the keys read it (capi_split.key_file_bytes: without its comments): a comment-only
         # edit of capi_split.py moves no key, so it rebuilds nothing and is no reason to compile every unit here
         if p in keyed:
             try:
                 old, new = (subprocess.run(["git", "-C", str(repo), "show", f"{rev}:{p}"], check=True,
                                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
-                            for rev in (a.since, a.sha))
+                            for rev in (since, sha))
                 if capi_split.key_file_bytes(p, old) == capi_split.key_file_bytes(p, new):
                     continue
             except (subprocess.CalledProcessError, OSError, ValueError, UnicodeDecodeError):
                 pass   # added, removed or unreadable: counted as changed
         changed.append(p)
     m = capi_split.load_map()
-    _keys, sets = library_facts(m, "host", "identical")
-    units, why = changed_units(changed, sets, ntc.generated_inputs(), keyed)
-    print(",".join(units) if units else "none")
-    print("check_tiers units: %s (since %s)" % (why, a.since[:10]), file=sys.stderr)
-    return 0
+    _keys, sets = library_facts(m, target, mode)
+    return changed_units(changed, sets, ntc.generated_inputs(), keyed)
 
 
 def cmd_since(a) -> int:
@@ -1944,7 +1949,7 @@ def main(argv=None) -> int:
                    help="the record of the library the C runner's evidence last ran on (the evidence table's "
                         "library-bytes.json): changed-units.txt is decided against it (CHANGED AGAINST THE EVIDENCE)")
     s.add_argument("--system-out", default="",
-                   help="write this box's store fields (unit_store.system_fields) here, for compile_sched.py plan --explain")
+                   help="write THE STORE KEYS RECORD here (unit_store.write_store_keys), for unit_store.py decide")
     s = sub.add_parser("since")
     s.add_argument("--store", required=True)
     s.add_argument("--set", default="")

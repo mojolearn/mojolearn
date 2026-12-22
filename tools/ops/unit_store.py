@@ -1470,6 +1470,12 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
             return run(cmd + ["--no-generate"] + (["--split-args", args] if args else []), env,
                        ",".join(wanted) if wanted else "all")
     t_keys = time.time() - began
+    # THE STORE KEYS RECORD (decide, lane w679): where the caller asks (the box job's fast library units)
+    if env.get("MOJOLEARN_UNIT_STORE_KEYS_OUT"):
+        try:
+            write_store_keys(env["MOJOLEARN_UNIT_STORE_KEYS_OUT"], keys, repo)
+        except OSError as exc:
+            say("WARNING: no store keys record (%s)" % exc)
     names = keys.names if wanted is None else [n for n in keys.names if n in set(wanted)]
     hits = fetch(stores, keys, names, out_dir, repo, repoint, workers)
     t_fetch = time.time() - began - t_keys
@@ -1572,9 +1578,94 @@ def run_watched(early: EarlyPut, build) -> int:
 # tools/ops/capi_release_build_job.sh after its builds; every build step now puts what it compiled itself (`assemble`),
 # and tools/ops/check_tiers.py lib calls `put` the function. No job and no document named the command any more.)
 
+# ---------------------------------------------------------------- decide (lane w679)
+# THE PLAN BEFORE A BOX IS RENTED (tools/ops/compile_sched.py plan --explain, tools/ops/round_explain.sh). The laptop
+# cannot compute a box's store key: it holds the box's flags (the host column's target CPU is the platform's), C
+# compiler, linker, glibc and platform (THE KEY above). What it can know: which libraries' staged closures hold a file
+# changed since the commit of the last box job (tools/ops/check_tiers.py units_since, the one reading of a change; a
+# library whose closure, seam and build steps did not change has the build key it had there, on a box of the same kind),
+# and whether R2 still lists the store key that job recorded for it (THE STORE KEYS RECORD, write_store_keys: every
+# library step of a box job writes one into its results). So, per library: `compile` when the change reaches it, or when
+# R2 lacks the key the last job had; `fetch` otherwise; every library `compile` with no record. A prediction for the
+# orchestrator: on the box every library is still decided by its own key (a wrong guess here costs a compile, never a
+# stale library). Compiles and fetches nothing.
+STORE_KEYS_SCHEMA = "mojolearn.store-keys.v1"
+
+
+def write_store_keys(path, keys: Keys, repo: Path = REPO) -> None:
+    """THE STORE KEYS RECORD of one column on this box (module note above): the commit, the system fields, each
+    library's build key and store key."""
+    try:
+        commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        commit = ""
+    doc = {"schema": STORE_KEYS_SCHEMA, "target": keys.target, "mode": keys.mode, "commit": commit,
+           "system": keys.system, "build": dict(keys.build), "keys": dict(keys.key)}
+    Path(path).write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")
+
+
+def decide(names, reached, why_reached: str, recorded: dict | None, listed: set | None, since: str
+           ) -> list[tuple[str, str, str]]:
+    """[(library, "fetch" | "compile", why)] (module note above). NAMES: the column's libraries; REACHED: those whose
+    staged closure holds a change since SINCE (the last job's commit); RECORDED: {library: the store key the last job
+    had}; LISTED: the store keys R2 lists (None: no listing)."""
+    out = []
+    for name in names:
+        if recorded is None:
+            out.append((name, "compile", "no record of the last box job's store keys: not known to be stored"))
+        elif name in reached:
+            out.append((name, "compile", "the change since %s reaches it (%s)" % (since[:10], why_reached)))
+        elif name not in recorded:
+            out.append((name, "compile", "the last job (%s) had no such library" % since[:10]))
+        elif listed is None:
+            out.append((name, "compile", "unchanged since %s, but no R2 listing to say its store key %s is held" % (
+                since[:10], recorded[name][:12])))
+        elif recorded[name] in listed:
+            out.append((name, "fetch", "unchanged since %s and R2 holds the store key it had there (%s)" % (
+                since[:10], recorded[name][:12])))
+        else:
+            out.append((name, "compile", "unchanged since %s, but R2 lacks the store key it had there (%s)" % (
+                since[:10], recorded[name][:12])))
+    return out
+
+
+def cmd_decide(a) -> int:
+    import check_tiers
+    try:
+        doc = json.loads(Path(a.record).read_text()) if a.record else None
+    except (OSError, ValueError):
+        doc = None
+    ok = isinstance(doc, dict) and doc.get("schema") == STORE_KEYS_SCHEMA and (doc.get("target"), doc.get("mode")) == (
+        a.target, a.mode) and isinstance(doc.get("keys"), dict) and bool(doc.get("commit"))
+    names = column_names()
+    listed = set(bincache.read_map(a.map)["get"]) if a.map and Path(a.map).is_file() else None
+    if ok:
+        since = doc["commit"]
+        reached, why = check_tiers.units_since(REPO, since, a.sha, a.target, a.mode)
+        rows = decide(names, set(reached), why, dict(doc["keys"]), listed, since)
+    else:
+        print("unit_store decide: no store keys record of %s %s (%s): every library counted as compiled"
+              % (a.target, a.mode, a.record or "no --record"))
+        rows = decide(names, set(), "", None, listed, "")
+    Path(a.out).write_text("".join("%s\t%s\t%s\n" % r for r in rows))
+    n_fetch = sum(1 for _n, act, _w in rows if act == "fetch")
+    print("unit_store decide: %s %s: %d libraries, %d to fetch, %d to compile -> %s" % (
+        a.target, a.mode, len(rows), n_fetch, len(rows) - n_fetch, a.out))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("decide", help="each library of a column: fetch or compile on a box, and why (compiles nothing)")
+    d.add_argument("--target", default="host")
+    d.add_argument("--mode", default="identical")
+    d.add_argument("--sha", default="HEAD", help="the commit the box would build (default HEAD)")
+    d.add_argument("--record", default="", help="the last box job's store keys record of this column "
+                   "(verdict-table/store-keys-<target>-<mode>.json, write_store_keys)")
+    d.add_argument("--map", default="", help="an R2 listing of namespace lib (tools/bincache_leg.sh plan's map)")
+    d.add_argument("--out", required=True, help="the decide file: <library>\\t<fetch|compile>\\t<why> a line")
     for name in ("build", "keys"):
         s = sub.add_parser(name)
         s.add_argument("--target", default="host")
@@ -1589,6 +1680,8 @@ def main(argv=None) -> int:
         if name == "keys":
             s.add_argument("--json", default="")
     a = p.parse_args(argv)
+    if a.cmd == "decide":
+        return cmd_decide(a)
     if a.cmd == "build":
         return assemble(a.target, a.mode, a.out_dir, split_args=a.split_args, generated=a.no_generate,
                         audit_fetched=a.audit_fetched)
