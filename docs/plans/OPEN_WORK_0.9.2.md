@@ -205,6 +205,28 @@ fits, a judged verify lane, a fault arm, one library unit.
   patches are regenerations (recorded as such).
 - SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
   moved by their tasks; check none is left after B.
+- Lane w620b (2026-12-23), PARITY DEFECTS: names of the schema that a language's template leaves out (each listed in
+  its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
+  file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's
+  Checkpoint.open (`Base.open(::Type{Checkpoint}; ...)`), and the Mojo API's X-only fit of every fit whose y is
+  optional (UMAP's and 35 others). STILL OPEN, a whole name missing in one language: C++ `clip_grad_norm_` (grads
+  written in place: the C++ runtime passes arrays read-only); C++, MATLAB and Rust ProphetForecaster (fit takes X of
+  shape [o]); Python FeatureHasher and DictVectorizer ("fit its keyword X is also an input's name"); Lean
+  TfidfTransformer, FeatureHasher and DictVectorizer (a fit answering the model from an operation that is not a fit);
+  Mojo GradientBoosting and ParamGroup (Python **kwargs aliases), Mamba1Block, Mamba2Block, Mamba3Block and
+  TransformerBlock (construction through load_state_dict), and its table constants (chem.DESCRIPTOR_NAMES,
+  stats.STATISTICS, ensemble.LOSSES, models.FAMILIES and the rest: "a table has no comptime form"). The Mojo API also
+  has no rank-3 X in its generated methods (`mojo_template.py` MOJO_RULES: CSP, SPoC, Xdawn and the SEQUENCE family
+  only through Member.call), so the cross-language test names SIGNAL_SPATIAL and SEQUENCE as `family` lines. The
+  per-method and per-attribute entries of the same headers (RESULT attributes with no reader in Julia, Lean, R and
+  C++; Cholesky.profile_jitter in Julia; ...) are the same kind of defect at method level: read each header and fix
+  them in the template, or write the exact reason a language cannot express it.
+- Lane w620b: the cross-language identity test does not cover ONNX import or a Hugging Face checkpoint: the core has
+  no load of a packaged model by its catalog name (`import_model` and `verify_catalog_entry` take a source: an ONNX
+  file's path or a GraphIR), the packaged ONNX files are in the Python wheel only (`python_capi/mojolearn_capi/models/`),
+  and the answer is a program run in a second step. To cover it: a core entry that loads a packaged model by name from
+  the native archive (the files in every language's archive), then a two-step case form (import, run on the catalog's
+  check input) in the ten runners.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
