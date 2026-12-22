@@ -35,6 +35,12 @@ function answer_line(name, part, answer)
     line(name, part, string(as_text(ML.digest(a)), "\t", get(WORDS, eltype(a), string(eltype(a))), "\t",
                             size(a, 1), "x", size(a, 2)))
 end
+# (lane w669) a list of str (a text column's answer): digested as the list this program holds (the core's text
+# digest, the same in every language); its dtype word TEXT and rows x cols its count x 1
+function text_line(name, part, answer)
+    values = Vector{String}(answer)
+    line(name, part, string(as_text(ML.digest(values)), "\tTEXT\t", length(values), "x1"))
+end
 refused(name, part, e) = line(name, part, "REFUSED\t" * join(split(sprint(showerror, e)), " "))
 
 const RUN = Ref(0)
@@ -202,6 +208,7 @@ function main()
             ML.set(data, permutedims(reshape(Float32[1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 6, 1)); slot = "X", key = "")
             ML.set(data, permutedims(reshape(Float64[0.5, -1.5], 2, 1)); slot = "obsm", key = "X_pca")
             ML.set(data, permutedims(reshape(Float32[1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 6, 1)); slot = "layers", key = "counts")
+            ML.set(data, String["a", "bb", "", "ccc", "dddd", "eeeee"]; slot = "var", key = "gene_name")
             ML.AdaptersSingleCell.run(; var"function" = "pp.normalize_total", arguments = "{\"target_sum\": 12.0, \"layer\": \"counts\"}", container = data)
             path = joinpath(dir, "xlang_round_trip.h5ad")
             ML.AdaptersH5ad.write_h5ad(; filepath = path, adata = data)
@@ -211,6 +218,7 @@ function main()
             refused("state_h5ad_round_trip", "X", e)
             refused("state_h5ad_round_trip", "obsm.X_pca", e)
             refused("state_h5ad_round_trip", "layers.counts", e)
+            refused("state_h5ad_round_trip", "var.gene_name", e)
         finally
             rm(dir; recursive = true, force = true)
         end
@@ -229,6 +237,11 @@ function main()
                 answer_line("state_h5ad_round_trip", "layers.counts", getproperty(ML.get(back; slot = "layers", key = "counts"), :data))
             catch e
                 refused("state_h5ad_round_trip", "layers.counts", e)
+            end
+            try
+                text_line("state_h5ad_round_trip", "var.gene_name", getproperty(ML.get(back; slot = "var", key = "gene_name"), :data))
+            catch e
+                refused("state_h5ad_round_trip", "var.gene_name", e)
             end
             close(back)
         end

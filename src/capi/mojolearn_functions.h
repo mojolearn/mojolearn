@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 723
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1074042588383808955LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 449796133458228248LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7134,7 +7134,7 @@
 #define MOJOLEARN_FN_DIGEST "digest"
 /* digest: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
  *   devices cpu, gpu, modes identical, fast
- *   array  value                data       F32/F64/I32/I64 [n] or [n,k] (optional)
+ *   array  value                data       F32/F64/I32/I64/text [n] or [n,k] (optional)
  *   array  items                data       F32/F64/I32/I64/U8 [...] (optional)
  *   value  structure            ignored                construct default null
  *   output value                data   U8 [m]

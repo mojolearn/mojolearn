@@ -1381,7 +1381,10 @@ def check_array(gen, f, a, w, req):
         for sym in dims[1]:
             if sym not in (f.get("dims") or {}):
                 gen.problem(w, "shape names %r, not a symbol of dims" % sym)
-        if "text" in dtypes and not (dims[0] == 2 or (dims[0] == RANK_1_OR_2 and "labels" in dtypes)
+        # 2026-12-22 (merge of lane w669a): digest's `value` takes a text array beside the numeric dtypes; its row
+        # carries `rank_pack`, so the core is told the caller's rank and reads [values, bytes] without guessing
+        if "text" in dtypes and not (dims[0] == 2
+                                     or (dims[0] == RANK_1_OR_2 and ("labels" in dtypes or a.get("rank_pack")))
                                      or (dims[0] == RANK_LEAD and a.get("list"))):
             # audit-p3-f6b SN-TEXT: a TEXT array is rows values x cols bytes; a labels array may take TEXT too, its shape
             # then "[m] or [m,t]" (audit-p3-f2a, audit-p3-f7 SN-TEXT); lane caps2-core: an "[n,...]" ARRAY LIST's
