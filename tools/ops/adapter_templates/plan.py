@@ -1517,6 +1517,32 @@ def _reason_or_none(e):
         return None
 
 
+def frozen_modules(functions):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats' frozen distributions): {module: (held names,
+    [function plans])} of the offered `functions` whose manifest entry carries "frozen" (gen_function_schema.py
+    FILE_KEYS' note: the module is also an object that holds those arguments and whose methods are these functions
+    called with them), in the functions' order. Every language renders the object from this one reading; it adds no
+    entry and no arithmetic: each method is one call of its function form with the held arguments. Refused: a module
+    whose functions hold different names, or a function whose signature is not its first argument then the held
+    names (the schema check refuses both first)."""
+    out = {}
+    for f in functions:
+        # (the manifest's "frozen" is {"holds": [names], "doc": the object's doc line})
+        holds = (f.get("frozen") or {}).get("holds")
+        if not holds or f.get("class_method_of"):
+            continue
+        names = [s["name"] for s in f.get("signature") or []]
+        if names[1:] != list(holds):
+            raise ValueError("%s: frozen holds %s, its signature after its first argument is %s" % (
+                f.get("path"), holds, names[1:]))
+        held, fs = out.setdefault(f.get("module", ""), (list(holds), []))
+        if held != list(holds):
+            raise ValueError("the module %s's functions hold different frozen names (%s, %s)" % (
+                f.get("module"), held, holds))
+        fs.append(f)
+    return out
+
+
 def function_plan(f):
     """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
     returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's

@@ -6,7 +6,8 @@
 `NativeDescriptorCall` for the functions of core/schema/functions/special_tails.json (scipy.special's distribution
 tails: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv, gammainccinv, stdtr, stdtrit,
 chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr) and of core/schema/functions/stats_<distribution>.json
-(scipy.stats.norm, t, chi2, f, beta, gamma: cdf, sf, ppf, isf, pdf, logpdf with loc and scale). Every one is the ONE
+(scipy.stats.norm, t, chi2, f, beta, gamma: cdf, sf, ppf, isf, pdf, logpdf, and since audit w656a logcdf and logsf,
+with loc and scale). Every one is the ONE
 tail body, core/tails_d64.mojo, which the statistics tests and every family that computes a tail call too
 ("One body per operation"); the operation codes are core/special_tails_eval.mojo's.
 
@@ -63,7 +64,7 @@ comptime SPECIAL_TAILS_ADDRESSES = 7
 comptime SPECIAL_TAILS_INTS = 60
 comptime SPECIAL_TAILS_FLOATS = 1
 #: The operation list a tool reads (code, public name, the float word's parameter).
-comptime SPECIAL_TAILS_OPERATIONS = "0 betainc -;1 betaincc -;2 betaincinv -;3 betainccinv -;4 gammainc -;5 gammaincc -;6 gammaincinv -;7 gammainccinv -;8 stdtr -;9 stdtrit -;10 chdtr -;11 chdtrc -;12 chdtri -;13 fdtr -;14 fdtrc -;15 fdtri -;16 gdtr -;17 gdtrc -;18 log_ndtr -;32 norm.cdf -;33 norm.sf -;34 norm.ppf -;35 norm.isf -;36 norm.pdf -;37 norm.logpdf -;40 t.cdf -;41 t.sf -;42 t.ppf -;43 t.isf -;44 t.pdf -;45 t.logpdf -;48 chi2.cdf -;49 chi2.sf -;50 chi2.ppf -;51 chi2.isf -;52 chi2.pdf -;53 chi2.logpdf -;56 f.cdf -;57 f.sf -;58 f.ppf -;59 f.isf -;60 f.pdf -;61 f.logpdf -;64 beta.cdf -;65 beta.sf -;66 beta.ppf -;67 beta.isf -;68 beta.pdf -;69 beta.logpdf -;72 gamma.cdf -;73 gamma.sf -;74 gamma.ppf -;75 gamma.isf -;76 gamma.pdf -;77 gamma.logpdf -"
+comptime SPECIAL_TAILS_OPERATIONS = "0 betainc -;1 betaincc -;2 betaincinv -;3 betainccinv -;4 gammainc -;5 gammaincc -;6 gammaincinv -;7 gammainccinv -;8 stdtr -;9 stdtrit -;10 chdtr -;11 chdtrc -;12 chdtri -;13 fdtr -;14 fdtrc -;15 fdtri -;16 gdtr -;17 gdtrc -;18 log_ndtr -;32 norm.cdf -;33 norm.sf -;34 norm.ppf -;35 norm.isf -;36 norm.pdf -;37 norm.logpdf -;38 norm.logcdf -;39 norm.logsf -;40 t.cdf -;41 t.sf -;42 t.ppf -;43 t.isf -;44 t.pdf -;45 t.logpdf -;46 t.logcdf -;47 t.logsf -;48 chi2.cdf -;49 chi2.sf -;50 chi2.ppf -;51 chi2.isf -;52 chi2.pdf -;53 chi2.logpdf -;54 chi2.logcdf -;55 chi2.logsf -;56 f.cdf -;57 f.sf -;58 f.ppf -;59 f.isf -;60 f.pdf -;61 f.logpdf -;62 f.logcdf -;63 f.logsf -;64 beta.cdf -;65 beta.sf -;66 beta.ppf -;67 beta.isf -;68 beta.pdf -;69 beta.logpdf -;70 beta.logcdf -;71 beta.logsf -;72 gamma.cdf -;73 gamma.sf -;74 gamma.ppf -;75 gamma.isf -;76 gamma.pdf -;77 gamma.logpdf -;78 gamma.logcdf -;79 gamma.logsf -"
 
 comptime _A_OUT = 5
 comptime _A_COMPUTE = 6
@@ -143,6 +144,10 @@ def _method_name(method: Int) -> String:
         return "isf"
     if method == 4:
         return "pdf"
+    if method == 6:
+        return "logcdf"  # audit w656a: ST_LOGCDF
+    if method == 7:
+        return "logsf"  # audit w656a: ST_LOGSF
     return "logpdf"
 
 

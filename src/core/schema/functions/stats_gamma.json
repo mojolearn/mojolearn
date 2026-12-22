@@ -1,5 +1,6 @@
 {
   "module": "stats.gamma",
+  "frozen": {"holds": ["a", "loc", "scale", "device"], "doc": "A frozen gamma distribution, as scipy.stats.gamma(a, loc=0, scale=1): it holds a, loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf) is the stats.gamma function of that name called with them, so its answer is that function's, bit for bit. Example: stats.gamma(1.0).cdf(1.0) is 1 - exp(-1) = 0.6321205588285577.", "note": "lane w656 (T9, decision D4): as stats_norm.json's frozen form."},
   "source": "lane w530-t2 (2026-12-20; task T2 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): scipy.stats.gamma's cdf, sf, ppf, isf, pdf and logpdf with SciPy 1.18's argument names (x or q, a, loc=0, scale=1), called as stats.gamma.cdf(x, a, loc, scale); on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1, operations 72 .. 77), the ONE tail body core/tails_d64.mojo that special.gammainc / gammaincc / gammaincinv / gammainccinv / gdtr / gdtrc read (two references, two names, one body).",
   "note": "THE C FORM as core/schema/functions/stats_norm.json's: x (or q) in slot 0, a in slot 1, loc in slot 3, scale in slot 4; broadcast as NumPy; float64 result. a > 0 and finite, otherwise NaN for that element; the support is x >= loc (cdf 0 and sf 1 below it, pdf 0 and logpdf -inf).",
   "functions": [
@@ -42,6 +43,48 @@
       ],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The survival function, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "logcdf",
+      "doc": "Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).",
+      "signature": ["x", "a", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 78, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "a", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Shape parameter a > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log CDF, of the broadcast shape (a float for scalar inputs)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "logsf",
+      "doc": "Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.",
+      "signature": ["x", "a", "loc", "scale", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 79, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
+        {"name": "a", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Shape parameter a > 0 (array_like)."},
+        {"name": "loc", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."},
+        {"name": "scale", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 49}, "doc": "Scale parameter (array_like; default 1)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log survival function, of the broadcast shape (a float for scalar inputs)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

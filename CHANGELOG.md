@@ -304,6 +304,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - BCa's jackknife of `quantile` and `trimmed_mean` no longer materialises the n leave-one-out samples (its memory is
   O(n) at every n, and the old `n * (n - 1)` limit is gone), and the sort path of those statistics runs in chunks, so
   the old `n_resamples * n` limit is gone too; only one resample of more than 2**22 values is refused.
+- **`stats.rankdata` answers SciPy's dtype**: float64 ranks for float64, integer and bool input, exact at every length,
+  and float32 ranks for float32 input (the float32 nearest the exact rank), as SciPy 1.18 (they were float32 for every
+  input, exact only below 2**23 values). Every method computes twice the rank as an exact integer and halves it in the
+  float64 word itself, so the bits are the same on the CPU and every GPU (bits change). The values are still compared
+  as float32.
+- **Frozen distributions.** `stats.norm(loc, scale)`, `stats.t(df, loc, scale)`, `stats.chi2(df, ...)`,
+  `stats.f(dfn, dfd, ...)`, `stats.gamma(a, ...)` and `stats.beta(a, b, ...)` return SciPy's frozen object: it holds the
+  arguments as given (`args`, `kwds`, `dist`, as SciPy's), a wrong argument name or count is refused when it is made,
+  and its `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf` and `logsf` call the function forms with them (the same
+  call, so the same bits); `stats.norm.cdf(x, loc, scale)` stays. Every language has it in its own idiom: R
+  `stats_norm$frozen(loc = 1)$cdf(x)`, Julia `StatsNorm.cdf(StatsNorm.Frozen(loc = 1.0), x)`, Go `StatsNorm(loc,
+  scale).Cdf(x)`, Rust `norm::frozen().loc(&loc).cdf(&x).call()`, C++ `stats::norm::frozen(loc, scale).cdf(x)`, MATLAB
+  `mojolearn.stats.norm.frozen(loc, scale).cdf(x)`, Lean `({ loc := some l } : Stats.Norm.Frozen).cdf x`, Mojo
+  `StatsNormFrozen(loc=l^, scale=s^).cdf(x^)`.
+- **`stats.<dist>.logcdf` and `stats.<dist>.logsf`** for norm, t, chi2, f, gamma and beta, as SciPy forms them (the
+  normal's through `log_ndtr`; the others the log of the small tail, or `log1p` of minus the other tail past the
+  median), on the one tail body.
+- **`stats.pearsonr` warns for a constant input**, SciPy's ConstantInputWarning (its text and its class: a
+  RuntimeWarning subclass, SciPy's own class when `scipy.stats` is imported), once per call; the answer stays NaN.
+- The docstrings of `ttest_ind`, `ttest_rel`, `ttest_1samp`, `ks_2samp`, `spearmanr` and `kendalltau` state that the
+  samples are taken as float32.
 
 ### Linear algebra
 

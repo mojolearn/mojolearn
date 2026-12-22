@@ -85,7 +85,17 @@ LINE_CASES_OUT = SRC / "capi" / "tests" / "conformance.cases"
 
 # ---- RULE ZERO: the allow-lists (spec 4.3 with F0's call layout)
 
-FILE_KEYS = {"module", "functions", "source", "note"}
+FILE_KEYS = {"module", "functions", "source", "note",
+             # lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4: frozen distributions, an additional form under "The
+             # interface hierarchy" point 4): {"holds": [names], "doc": text, "note"?}: the module is ALSO a frozen
+             # distribution, scipy.stats.norm(loc, scale): an object that holds these arguments of every function of
+             # the file (each function's signature is its own first argument, then exactly these names in this
+             # order) and whose methods are the file's functions called with them. Manifest only: each function's
+             # entry carries "frozen" ({"holds", "doc"}); every adapter renders the object over the same function
+             # calls (no entry, no body of its own: `frozen_problems`)
+             "frozen"}
+#: lane w656: a file's "frozen" object's keys
+FROZEN_KEYS = {"holds", "doc", "note"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -689,10 +699,14 @@ def load_functions(gen, estimators, abi):
         if not isinstance(doc.get("functions"), list):
             gen.problem(where, "functions is a list")
             continue
+        holds = frozen_problems(gen, doc, where)
         for f in doc["functions"]:
             if not isinstance(f, dict):
                 gen.problem(where, "a function is an object")
                 continue
+            if holds is not None:
+                # lane w656: the names the module's frozen object holds and its doc line (manifest only)
+                f["_frozen"] = {"holds": list(holds), "doc": doc["frozen"].get("doc", "")}
             f["_file"] = path.name
             f["_module"] = module
             f["_path"] = (module + "." if module else "") + str(f.get("name"))
@@ -707,6 +721,37 @@ def load_functions(gen, estimators, abi):
             gen.seed_param_docs(f.get("params", []), "call")
             f["_manifest"] = manifest_function(gen, f)
     return out
+
+
+def frozen_problems(gen, doc, where):
+    """lane w656 (T9): the held names of a file's "frozen" object (FILE_KEYS' note), or None when the file has none.
+    Refused (problems): an unknown key, no doc, holds not a nonempty list of distinct names, a module at the top level,
+    or a function whose signature is not its own first argument followed by exactly the held names in their order
+    (the "*" between them as the function places it): so every method of the frozen object is that function called
+    with the held arguments, and nothing else."""
+    fz = doc.get("frozen")
+    if fz is None:
+        return None
+    if not isinstance(fz, dict) or not gen._keys(fz, FROZEN_KEYS, where + " frozen"):
+        gen.problem(where, "frozen is an object {\"holds\", \"doc\", \"note\"}")
+        return None
+    holds = fz.get("holds")
+    if (not isinstance(holds, list) or not holds or not all(isinstance(h, str) and h != "*" for h in holds)
+            or len(set(holds)) != len(holds)):
+        gen.problem(where, "frozen.holds is a nonempty list of distinct argument names")
+        return None
+    if not isinstance(fz.get("doc"), str) or not fz["doc"]:
+        gen.problem(where, "frozen.doc is the frozen object's doc line")
+    if not doc.get("module"):
+        gen.problem(where, "a top-level module has no frozen form (frozen names the module itself as the class)")
+    for f in doc["functions"]:
+        if not isinstance(f, dict) or not isinstance(f.get("signature"), list):
+            continue  # check_function reports it
+        sig = [s for s in f["signature"] if s != "*"]
+        if sig[1:] != holds:
+            gen.problem(where, "function %s: frozen holds %s, but its signature after its first argument is %s" % (
+                f.get("name"), holds, sig[1:]))
+    return holds
 
 
 def as_estimator(f):
@@ -2331,6 +2376,10 @@ def manifest_function(gen, f):
         out["core_unknown"] = True
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
+    if f.get("_frozen"):
+        # lane w656 (T9): {"holds": the names the module's frozen object holds, "doc": its doc line} (FILE_KEYS'
+        # "frozen"); the function is a method of that object, called with them
+        out["frozen"] = {"holds": list(f["_frozen"]["holds"]), "doc": f["_frozen"]["doc"]}
     return out
 
 
