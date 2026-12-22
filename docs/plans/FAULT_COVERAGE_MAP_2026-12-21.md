@@ -789,3 +789,49 @@ partial obstacle in its row).** The table's rows say which test judges each name
   two shared; and the 3 recorded with their exact obstacles in unit cluster), 46 COVERED ONLY BY A NATIVE CHECK, 172
   LANE BUT NO ARM, 64 EXEMPT. trees: 25 of 27 covered (the two HistGradientBoosting* rows are LANE BUT NO ARM); kernel 5
   of 5; prob 16 of 17 (MinMaxKernel LANE BUT NO ARM). References of the 30 new tests are owed (recorded at the release).
+
+**Audit w688a (2026-12-23, same branch): 30 of 30 judged, 0 left (trees 25 / kernel 5 / prob 16 COVERED IN VERIFY).**
+Every one of the 30 answers and every faulted value its note states was worked again in exact fractions from the
+product's code on the path a tiny CPU input takes: the forests (rf_oracle's quantile candidates, gains 100 against 121/3,
+leaf means 1/2 and 21/2, the vote over _divisor(2); the extra trees' draw_threshold in [min, max) with the max -> min
+guard), the isolation forest (if_oracle's x < t split with its empty-side retry at t = max, c(1) = 0, c(2) = 1, so -0.5;
+c(2) without its case 2 gamma - 1 = 0.1544 gives -0.0112), the boosting (_sk_learner: mean start 11/2, l2 0, the Newton
+leaves -5 and 5 times 1/2; OrderedRMSE's full-data leaves 3/3 and 27/3; DART round 0, whose dart_rescale counts the drop
+flags of no earlier tree, so no draw enters: leaves -10/2 and the faulted -10/3, 3.8333333; the classifier's -2 and the
+faulted -2/3), the explainers (the tree's gains 64 against 16, f = 8 x0 + 4 x1, phi = (8 (x0 - 1/2), 4 (x1 - 1/2)) for any
+coalition weight or permutation, bit 32 of -4's binary64 word 2^-20 relative), KernelRidge (diag(9, 4), dual (2, 2),
+[16, 6, 14]; faulted [72/5, 24/5, 12]), Nystroem (1/2, then 1/4), the random features' sqrt(4) and sqrt(1/4), the naive
+Bayes logs (ln 3/4, ln 1/4, ln 1/2, the faulted 0, ln 1/3, ln 3/2, ln 6), QDA, and the Gaussian process' two-point solves.
+QDA's divisor stands: scikit-learn 1.9's `_solve_svd` takes `scaling = (S**2) / n_samples` (the population variance,
+not np.cov's n - 1) and naive_bayes/da.mojo qda_cov_unit divides by CNT[k], the svd refinement of
+x_prep/prep_classify_prog_run.mojo cls_qda_fit_program with the same divisor, so the class variances are 1 and 4. SVR's
+answer is now derived as the UNIQUE optimum (the primal around (1/2, 0) rises in every direction), its KKT point beta =
+(-1/4, 1/4) with both points free on the tube's edge, and the solver's exact first step and zero gap; the 2e-3 is the
+stop rule's tol 1e-3 at kernel entries of magnitude 1. No expected value or tolerance of a correct build changed.
+Defects fixed: (1) identity.judged.gp-white-kernel used a make with fit_output and expect_attributes, which
+tools/ops/gen_member_schema.py `_expect_attributes` refuses (no call, calls or make); re-cut in the proven make + calls +
+expect form as Sum(ConstantKernel(1), WhiteKernel(3)) on y = [5, 1]: alpha_ (1, 0), predict [1, 1, 1] at 1e-5, the white
+fault 2/3. (2) OrderedRMSE's `permutation` was a calls "keywords" list, a form no lane used; now the fit call's "values"
+{"kind": "integers"} as distributed.driver_ordered_rmse passes it (multi_gpu_drivers.json). (3) The two-level
+feature-frequency leaf is lr * total / (weight + l2) (gbdt/host/gbdt_oracle_feature_freq.mojo step 5, the device's
+two_level_leaf_values_kernel), never rescaled_leaf, so the leaf-ulp gates lane w688 named cannot fail it: removed from
+both rows, armed by the new w688a-ff-leaf-l2-dropped ([0, 2, 4, 6]). (4) post090-krr-query-cpu patches
+kernel_methods_host_run.mojo kernel_ridge_predict_host_run, called by the native checks only (the C library's CPU predict is
+descriptor_host.mojo km_host_v1 operation 1): KernelRidge removed from that row (w688-krr-ridge-doubled arms both
+columns). (5) The constant kernel's faulted dual is (11/7, -3/7) and its mean 24/7, not (11/7, 3/7) and 6 (still WRONG).
+(6) RandomTreesEmbedding's note claimed a draw dependence of probability 2^-29; there is none: the extra-trees builder
+refuses a two-sided candidate only below min_impurity_decrease = 0 (split_not_valid, DEVIATION 216 passes a zero gain) and
+marks no regression node pure, so the uniform targets cannot change the trees. Forms proven by existing lanes: the calls
+form on a named constructor (identity.cover2.gbdt.from-text's calls on GradientBoosting.from_text; from_arrays states are
+ordinary fitted forest states on either column, ensemble/host_forest_admit.mojo), a make fitted on its own fit_arrays with
+an expect (identity.trees-shap-path-dependent, G5.json), fit_output with expect_attributes and an int64 y
+(judged_cluster.json, judged_prepsel.json). GPU routes traced end to end: the GP kernels (gaussian_process/estimator.mojo's
+fit and predict call checks/kernels.mojo gp_kernel_matrix, whose gp_const_kernel, gp_white_kernel -> gp_white_cell,
+gp_rbf_kernel -> gp_rbf_cell (prescaled and plain), gp_matern_kernel and gp_combine_kernel the patches fault; the
+optimizer's table kernels in gp_optim.mojo run only with an optimizer), the forest predict (from_arrays and fitted states
+alike through ensemble/forest_inference.mojo's kernels, every sum forest_add, so the gate moves each answer up), the GBDT
+predict (resident oblivious and non-symmetric fills and the per-call fill of doc_parallel_boosting.mojo, all three in the
+bias patch). Patches: the 16 of lane w688 and the new one apply with `git apply --check --directory=src`, one command each.
+The map's totals, recounted from the 14th TAB field of the 1,177 data rows (rg of each verdict; the four lines of other
+widths are the header comments): 683 COVERED IN VERIFY, 212 ARMED, NOT JUDGED (209 in the ten units of OPEN_WORK C.8 plus
+the 3 cluster obstacles), 46, 172, 64; unchanged by this audit.

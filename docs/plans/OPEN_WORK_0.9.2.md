@@ -118,7 +118,7 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
-   removed below; their audit-and-fix lane is owed) Judged answers for the ten remaining units: READY TO START, one lane
+   removed below; their audit-and-fix lane w688a done the same day) Judged answers for the ten remaining units: READY TO START, one lane
    per unit, each then its own audit-and-fix lane. 209 names are ARMED, NOT JUDGED outside the eight units done by lanes
    w666 / w668 / w674 / w681 / w684 / w688 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
    field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
