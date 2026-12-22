@@ -3355,9 +3355,12 @@ def functions_py(plans):
             # lane wiring-core: an argument laid out by the manifest's forms
             "from ._runtime import _arg_form  # noqa: F401",
             # lane owed-py (core_unknown): the caller's unknown keywords sent for the core to refuse in its words
-            "from ._runtime import _unknown_values  # noqa: F401",
-            # lane w656 (T9): the frozen distributions' base (`frozen_lines`)
-            "from ._runtime import _Frozen  # noqa: F401", "",
+            "from ._runtime import _unknown_values  # noqa: F401"]
+    if plan.frozen_modules(functions):
+        # lane w656 (T9): the frozen distributions' base (`frozen_lines`); audit w656a: written only when a module
+        # declares a frozen form, so a manifest without one emits what it did before
+        out.append("from ._runtime import _Frozen  # noqa: F401")
+    out += ["",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)
@@ -3425,29 +3428,34 @@ def frozen_lines(functions, def_names):
     C call as `stats.norm.cdf(x, loc, scale)`, so the same answer bit for bit, and nothing computed here.
     python_capi/mojolearn_capi/__init__.py makes the module callable (`stats.norm(loc=1.0)`) through FROZEN.
     The modules and their functions are plan.frozen_modules' (the one reading every language renders); a function
-    whose first argument is the *arrays list is refused (the schema check refuses it first)."""
+    whose first argument is the *arrays list is refused (the schema check refuses it first).
+    Audit w656a: as SciPy's rv_frozen, `args` and `kwds` are the arguments AS GIVEN (stats.norm(1.0, scale=2.0): args
+    (1.0,), kwds {'scale': 2.0}), and the methods pass them on as given; a wrong argument name or count is refused at
+    construction (SciPy's rv_frozen.__init__ runs dist._parse_args(*args, **kwds)), by `_bind`, a def of exactly the
+    held arguments with the function forms' defaults that Python's own binding checks, once per construction. Values
+    are judged at the call, by the function form. Nothing is written when no module declares a frozen form."""
+    frozen = plan.frozen_modules(functions)
+    if not frozen:
+        return []
     out = ["", "", "# ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's \"frozen\")"]
     table = []
-    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+    for module, (_holds, fs) in frozen.items():
         first = fs[0]
         for f in fs:
             if star_list(f):
                 raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
         args, _arrays, _values = function_signature(first)
-        held = first["signature"][1:]
-        positional = [s["name"] for s in held if not s["keyword_only"]]
-        keywords = [s["name"] for s in held if s["keyword_only"]]
         cls = "%s_frozen" % module.replace(".", "_")
         identifier(cls, "the frozen class")
         # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
-        doc = "%s Attributes `args` and `kwds` are the held arguments, and `dist` the module, as SciPy's." % (
+        doc = "%s Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's." % (
             first["frozen"].get("doc") or "The frozen form of mojolearn.%s." % module)
         out += (["", "", "class %s(_Frozen):" % cls, '    """'] + wrap(doc_text(doc), "    ")
                 + ['    """', "    __slots__ = ()", ""])
-        out += ["    def __init__(self, %s):" % ", ".join(["self"] + args[1:]),
-                "        _Frozen.__init__(self, (%s%s), {%s})" % (
-                    ", ".join(positional), "," if len(positional) == 1 else "",
-                    ", ".join("%r: %s" % (k, k) for k in keywords))]
+        out += ["    @staticmethod",
+                "    def _bind(%s):" % ", ".join(args[1:]),
+                '        """The held arguments, bound once at construction: a wrong name or count is refused there, as',
+                '        SciPy\'s frozen form refuses it."""']
         for f in fs:
             own = f["signature"][0]["name"]
             out += ["", "    def %s(self, %s):" % (f["name"], own),

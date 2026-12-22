@@ -7920,17 +7920,23 @@ def estimator_names():
 
 class _Frozen:
     """The base of the generated frozen distributions (_generated_functions.py `<module>_frozen`): scipy.stats'
-    rv_frozen form. It holds the arguments given at construction, `args` (the positional ones, in the function
-    forms' order, defaults filled) and `kwds` (the keyword-only ones); each generated method calls its function form
-    with them. Nothing is checked or computed here: as SciPy's frozen object, construction only keeps the arguments,
-    and every refusal or NaN is the function form's, at the call. `dist` is the distribution's module
-    (mojolearn.stats.norm), set by the package's __init__."""
+    rv_frozen form. It holds the arguments as given at construction, `args` (the positional ones) and `kwds` (the
+    keywords), as SciPy's object does; each generated method calls its function form with them. A wrong argument name
+    or count is refused at construction, as SciPy's rv_frozen.__init__ refuses it (its dist._parse_args): the
+    generated class's `_bind`, a def of exactly the held arguments, is called once with them (Python's own binding
+    check, no rule here). Values are not judged here: every refusal or NaN of a value is the function form's, at the
+    call. `dist` is the distribution's module (mojolearn.stats.norm), set by the package's __init__."""
     __slots__ = ("args", "kwds")
     dist = None
 
-    def __init__(self, args, kwds):
+    def __init__(self, *args, **kwds):
+        type(self)._bind(*args, **kwds)  # audit w656a: SciPy refuses a wrong name or count at construction
         self.args = args
         self.kwds = kwds
+
+    @staticmethod
+    def _bind(*args, **kwds):
+        """The generated class's own (its held arguments); this base form binds anything."""
 
     def __repr__(self):
         name = getattr(self.dist, "__name__", type(self).__name__)
