@@ -2016,6 +2016,8 @@ def varargs_rs(e, name, builder, names, plain):
         return []
     # (recorded as a constructor whose core name is the parameter's: check_adapter_names reads `identifiers`)
     ctor = names.take("with_" + rust_ident(vp["name"], name), "constructor %s (varargs)" % vp["name"])
+    # (the forms test's varargs check, forms_typed_rs)
+    FORMS["estimators"].setdefault(e["name"], {"type": name, "setters": {}})["varargs"] = (ctor, vp["name"])
     return ["    /// Python's `%s(*%s)`: the %s as one slice of references, `%s::%s(&[&a, &b, &c]).build()?` (any "
             "setter" % (e["name"], vp["name"], vp["name"], name, ctor),
             "    /// between); one list of handles, the value `builder().set(%s, Value::estimators(...))` sends. They are"
@@ -3018,6 +3020,25 @@ def forms_typed_rs(plans):
                     r["type"], "".join(chain), c["name"]),
                 "    check(%s, &record_last(), %s);" % (rust_str(c["name"]), expect_rs(c["expect"])),
                 "    drop(made);"]
+    for core, r in FORMS["estimators"].items():
+        if not r.get("varargs") or state is None:
+            continue
+        # lane w664 (the manifest's class-level "varargs", `varargs_rs`): the slice of references makes the SAME C call
+        # as the list set by name (one estimator list of the same two handles): the two records are equal
+        ctor, key = r["varargs"]
+        out += ["    {",
+                "        let a_ = mojolearn::%s::builder().build().unwrap();" % state["type"],
+                "        let b_ = mojolearn::%s::builder().build().unwrap();" % state["type"],
+                "        let items_ = [mojolearn::Nested::from(AsRef::<mojolearn::Estimator>::as_ref(&a_)),",
+                "                      mojolearn::Nested::from(AsRef::<mojolearn::Estimator>::as_ref(&b_))];",
+                "        let listed = mojolearn::%s::builder().set(%s, Value::estimators(&items_)).build().unwrap();" % (
+                    r["type"], rust_str(key)),
+                "        let first = record_last();",
+                "        let varied = mojolearn::%s::%s(&[&a_, &b_]).build().unwrap();" % (r["type"], ctor),
+                "        let second = record_last();",
+                "        assert!(first.contains(\"kind=ESTIMATOR_LIST\") && second == first, "
+                "\"%s varargs: the records differ:\\n{first}\\n{second}\");" % core,
+                "        drop(listed);", "        drop(varied);", "    }"]
     if state is not None:
         out.append("    drop(state);")
     out += ["}", ""]

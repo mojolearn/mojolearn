@@ -2417,6 +2417,20 @@ def forms_typed_r(plans):
         out += ["test_that(%s, {" % _r_text(c["name"]),
                 "  m <- mojolearn:::%s(%s)" % (r_name(c["name"]), ", ".join(args)),
                 "  check(last_record(), %s)" % expect_r(c["expect"]), "})", ""]
+    for e in r_offered(plans)[0]:
+        vp = r_varargs(e)
+        if vp is None:
+            continue
+        # lane w664 (the manifest's class-level "varargs", `constructor`): the unnamed arguments make the SAME C call as
+        # the list given by name (one estimator list of the same two handles): the two records are equal
+        out += ["test_that(%s, {" % _r_text(e["name"] + " varargs"),
+                "  a_ <- mojolearn:::%s()" % r_name(plan.FORMS_STATE_CLASS),
+                "  b_ <- mojolearn:::%s()" % r_name(plan.FORMS_STATE_CLASS),
+                "  m1 <- mojolearn:::%s(%s = list(a_, b_))" % (constructor_name(e), r_sym(vp["name"])),
+                "  listed <- last_record()",
+                "  m2 <- mojolearn:::%s(a_, b_)" % constructor_name(e),
+                "  expect_true(grepl(\"kind=ESTIMATOR_LIST\", listed, fixed = TRUE))",
+                "  expect_identical(last_record(), listed)", "})", ""]
     return "\n".join(out)
 
 

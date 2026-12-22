@@ -2420,6 +2420,8 @@ def forms_typed_mojo(plans):
         out.append("from mojo_api.functions_generated import %s" % ", ".join(sorted(set(consts))))
     if structs:
         out.append("from mojo_api.estimators_generated import %s" % ", ".join(sorted(set(structs))))
+    # (lane w664: the varargs check's imports go here, after the cases' own, once its classes are known)
+    imports_at, varargs_structs = len(out), set()
     out += ["", "",
             "def last_record() raises -> String:",
             "    var out = function_call(function_id(\"stub.last\"), List[String](), List[SchemaValue](), List[String](),",
@@ -2482,6 +2484,34 @@ def forms_typed_mojo(plans):
                 "        _ = made%d^" % k,
                 "    except e:", "        failures += 1",
                 "        print(\"FAIL\", %s, String(e))" % json.dumps(c["name"])]
+    state = mojo_name(plan.FORMS_STATE_CLASS, "estimator")
+    for k, e in enumerate([x for x in mojo_offered(plans)[0] if not x["constructs"] and mojo_varargs(x) is not None]):
+        # lane w664 (the manifest's class-level "varargs", `init_text`): the variadic words make the SAME C call as the
+        # list form's Value.estimators (one estimator list of the same two handles): the two records are equal
+        s = mojo_name(e["name"], "estimator")
+        varargs_structs.update({s, state})
+        out += ["    # %s varargs" % e["name"], "    try:",
+                "        var a_v%d = %s()" % (k, state), "        var b_v%d = %s()" % (k, state),
+                "        var items_v%d = EstimatorList()" % k,
+                "        items_v%d.add(a_v%d.core_words())" % (k, k), "        items_v%d.add(b_v%d.core_words())" % (k, k),
+                "        var listed_v%d = %s(Value.estimators(items_v%d))" % (k, s, k),
+                "        var first_v%d = last_record()" % k,
+                "        var varied_v%d = %s(a_v%d.core_words(), b_v%d.core_words())" % (k, s, k, k),
+                "        var second_v%d = last_record()" % k,
+                "        if \"kind=ESTIMATOR_LIST\" in first_v%d and second_v%d == first_v%d:" % (k, k, k),
+                "            print(\"PASS\", %s)" % json.dumps(e["name"] + " varargs"), "        else:",
+                "            failures += 1", "            print(\"FAIL\", %s, first_v%d, second_v%d)" % (
+                    json.dumps(e["name"] + " varargs"), k, k),
+                "        _ = listed_v%d^" % k, "        _ = varied_v%d^" % k,
+                "        _ = a_v%d^" % k, "        _ = b_v%d^" % k,
+                "    except e:", "        failures += 1",
+                "        print(\"FAIL\", %s, String(e))" % json.dumps(e["name"] + " varargs")]
+    if varargs_structs:
+        # (the varargs check's structs and EstimatorList, imported beside the cases' ones: `imports_at`)
+        out[imports_at:imports_at] = ["from mojo_api.member import EstimatorList",
+                                      "from mojo_api.estimators_generated import %s" % ", ".join(
+                                          sorted(varargs_structs - set(structs)))] if varargs_structs - set(structs) \
+            else ["from mojo_api.member import EstimatorList"]
     out += ["    print(\"mojo stub forms (typed entries):\", failures, \"failure(s)\")", "    if failures > 0:",
             "        exit(1)", ""]
     return "\n".join(out)

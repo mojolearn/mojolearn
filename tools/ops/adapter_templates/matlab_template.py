@@ -1465,6 +1465,19 @@ def forms_typed_file(plans, estimators, functions):
         bodies += ["function %s()" % name, "%% %s" % c["name"],
                    "m = mojolearn.%s(%s); %%#ok<NASGU>" % (c["name"], ", ".join(args)),
                    "typed_check(last_record(), %s);" % expect_m(c["expect"]), "end", ""]
+    for k, e in enumerate([x for x in estimators if matlab_varargs(x) is not None]):
+        # lane w664 (the manifest's class-level "varargs", Model.m's constructor): the leading model arguments make the
+        # SAME C call as the list given by name (one estimator list of the same two handles): the records are equal
+        vp = matlab_varargs(e)
+        name = "t_typed_varargs_%d" % (k + 1)
+        tests.append("@" + name)
+        bodies += ["function %s()" % name, "%% %s" % e["name"],
+                   "a = mojolearn.%s(); b = mojolearn.%s();" % (plan.FORMS_STATE_CLASS, plan.FORMS_STATE_CLASS),
+                   "m1 = mojolearn.%s(%s, {a, b}); %%#ok<NASGU>" % (e["name"], m_str(vp["name"])),
+                   "listed = last_record();",
+                   "m2 = mojolearn.%s(a, b); %%#ok<NASGU>" % e["name"],
+                   "assert(~isempty(strfind(listed, 'kind=ESTIMATOR_LIST')) && isequal(last_record(), listed), "
+                   "'%s varargs: the records differ');" % e["name"], "end", ""]
     head = ["function tests = run_stub_forms_typed()",
             "%RUN_STUB_FORMS_TYPED  The typed entries of the forms test (tools/ops/adapter_forms.sh, run by run_stub_forms):",
             "%   ONE generated function and ONE generated class per distinct signature shape of the schema",

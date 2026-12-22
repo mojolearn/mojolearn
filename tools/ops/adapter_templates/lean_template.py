@@ -1845,6 +1845,22 @@ def forms_typed_lean(plans, estimators, functions):
                 "    let _ ← %s.new { %s }" % (c["name"], fields) if fields else
                 "    let _ ← %s.new {}" % c["name"],
                 "    return checkRecord (← lastRecord) %s" % expect_lean(c["expect"])]
+    for e in estimators:
+        lines = varargs_lean(e, e["name"]) if not e.get("constructs") else []
+        if not lines:
+            continue
+        # lane w664 (the manifest's class-level "varargs", `varargs_lean`): the array of models makes the SAME C call
+        # as the field given the list (one estimator list of the same two handles): the two records are equal
+        fn = lines[1].split()[1]
+        field = ident(camel(e["varargs_param"]["name"]))
+        out += ["  case %s do" % lean_string(e["name"] + " varargs"),
+                "    let a ← %s.new {}" % plan.FORMS_STATE_CLASS,
+                "    let b ← %s.new {}" % plan.FORMS_STATE_CLASS,
+                "    let _ ← %s.new { %s := .given (.estimators #[] #[.model a, .model b]) }" % (e["name"], field),
+                "    let listed ← lastRecord",
+                "    let _ ← %s.%s #[a, b]" % (e["name"], fn),
+                "    let varied ← lastRecord",
+                "    return (listed.splitOn \"kind=ESTIMATOR_LIST\").length > 1 && varied == listed"]
     out += ["  let _ := state", "  let failed ← failures.get",
             "  IO.println s!\"lean stub forms (typed entries): {failed} failure(s)\"",
             "  return if failed == 0 then 0 else 1", ""]

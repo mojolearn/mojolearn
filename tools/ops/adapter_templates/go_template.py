@@ -2170,6 +2170,9 @@ def estimator_go(names, e):
             # p's field sends (runtime_params.go newItemsOf: the same C call); every other class: no line
             of = names.take(new + "Of", "estimator %s (its constructor of %s as arguments)" % (t, vp["name"]))
             ctor_vars.append("var %s = newItemsOf[%s, %s](%s, %s)" % (of, t, struct, info, go_str(vp["name"])))
+            if e["name"] in FORMS["estimators"]:
+                # (the forms test's varargs check, forms_typed_go)
+                FORMS["estimators"][e["name"]]["of"] = (of, vp["name"])
             ctor_doc += (" %s(p, items...) gives %s as the arguments themselves (Python's %s(*%s)): one list, as p's "
                          "field sends it (leave that field unset); they are declarations the core copies at "
                          "construction." % (of, vp["name"], e["name"], vp["name"]))
@@ -3164,6 +3167,30 @@ def forms_typed_go(plans):
     out += ["\t}", "\tfor _, c := range cases {", "\t\tc := c", "\t\tt.Run(c.name, func(t *testing.T) {",
             "\t\t\tif err := c.call(); err != nil {", '\t\t\t\tt.Fatalf("%s: %v", c.name, err)', "\t\t\t}",
             "\t\t\ttypedCheck(t, stubLast(t), c.expect)", "\t\t})", "\t}", "}", ""]
+    for core, r in FORMS["estimators"].items():
+        if not r.get("of") or state is None or state.get("struct") is None or r.get("struct") is None \
+                or r["of"][1] not in r["fields"]:
+            continue
+        # lane w664 (the manifest's class-level "varargs", New<T>Of): the variadic items make the SAME C call as the
+        # struct's list field (one estimator list of the same two handles): the two records are equal
+        of, key = r["of"]
+        field = r["fields"][key][0]
+        out += ["func TestStubFormsTypedVarargs%s(t *testing.T) {" % r["new"][len("New"):],
+                "\ta, err := %s(%s{})" % (state["new"], state["struct"]),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tb, err := %s(%s{})" % (state["new"], state["struct"]),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tlisted, err := %s(%s{%s: Some([]ListItem{Item(a), Item(b)})})" % (r["new"], r["struct"], field),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tfirst := stubLast(t)",
+                "\tvaried, err := %s(%s{}, a, b)" % (of, r["struct"]),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tif second := stubLast(t); !strings.Contains(first, \"kind=ESTIMATOR_LIST\") || second != first {",
+                '\t\tt.Fatalf("%s varargs: the records differ:\\n%%s\\n%%s", first, second)' % core,
+                "\t}",
+                "\tfor _, m := range []interface{ Release() error }{listed, varied, a, b} {",
+                "\t\tif err := m.Release(); err != nil {", "\t\t\tt.Fatal(err)", "\t\t}", "\t}",
+                "}", ""]
     return "\n".join(out)
 
 

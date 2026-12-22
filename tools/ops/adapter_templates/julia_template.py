@@ -1969,6 +1969,20 @@ def forms_typed_jl(plans):
         out += ["    @testset %s begin" % jl_string(c["name"]),
                 "        m = ML.%s(%s)" % (identifier(c["name"], "estimator"), "; " + ", ".join(kws) if kws else ""),
                 "        check(last_call(), %s)" % expect_jl(c["expect"]), "        close(m)", "    end"]
+    state_name = identifier(plan.FORMS_STATE_CLASS, "estimator")
+    for e in julia_offered(plans)[0]:
+        if (e.get("varargs_param") is None or e.get("construct_input") or e.get("held")
+                or not e.get("julia_name")):
+            continue   # (the condition `varargs_lines` writes the form under)
+        # lane w664 (the manifest's class-level "varargs", `varargs_lines`): the positional items make the SAME C call
+        # as the list keyword (one estimator list of the same two handles): the two records are equal
+        k = keyword(e["varargs_param"]["name"])
+        out += ["    @testset %s begin" % jl_string(e["name"] + " varargs"),
+                "        a_ = ML.%s(); b_ = ML.%s()" % (state_name, state_name),
+                "        m1 = ML.%s(; %s = [a_, b_]); listed = last_call()" % (e["julia_name"], k),
+                "        m2 = ML.%s(a_, b_); varied = last_call()" % e["julia_name"],
+                "        @test occursin(\"kind=ESTIMATOR_LIST\", listed)", "        @test varied == listed",
+                "        close(m1); close(m2); close(a_); close(b_)", "    end"]
     out += ["    close(state)", "end", ""]
     return "\n".join(out)
 
