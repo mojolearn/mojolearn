@@ -94,11 +94,27 @@ def _ml():
     return _ML[0]
 
 
+#: lane w650 (S6): the loss and optimizer objects 0.9.2's configure takes for the names this tool's rows give
+_LOSS_CLASSES = {"mse": "MSELoss", "dice_ce": "DiceCELoss", "dice": "DiceLoss", "cross_entropy": "CrossEntropyLoss"}
+_OPTIMIZER_CLASSES = {"adam": "Adam", "adamw": "AdamW", "sgd": "SGD"}
+
+
 def _configure(model, **kw):
-    """`model.configure(**kw)` (lane w640: Mojolearn 0.9.2's name, PyTorch alignment S6), or `compile` on an older
-    wheel this tool times beside the candidate (a prior wheel keeps its own name; one getattr per model build, outside
-    every clock's loop)."""
-    return (getattr(model, "configure", None) or model.compile)(**kw)
+    """`model.configure(loss, optimizer, ...)` with the loss and optimizer objects (lane w640: Mojolearn 0.9.2's name;
+    lane w650: its objects, `nn.MSELoss()`, `optim.Adam(lr=...)`, made from the row's names here), or `compile(**kw)`
+    on an older wheel this tool times beside the candidate (a prior wheel keeps its own form). Once per model build,
+    outside every clock's loop."""
+    configure = getattr(model, "configure", None)
+    if configure is None:
+        return model.compile(**kw)
+    import importlib
+    ml = importlib.import_module(type(model).__module__.split(".")[0])
+    nn, optim = getattr(ml, "nn", ml), getattr(ml, "optim", ml)
+    loss = getattr(nn, _LOSS_CLASSES[kw.pop("loss", "mse")])()
+    optimizer = getattr(optim, _OPTIMIZER_CLASSES[kw.pop("optimizer", "adam")])(lr=kw.pop("lr", 1e-3))
+    if kw.get("grad_scaler") is False:
+        kw["grad_scaler"] = None  # (0.9.2: a GradScaler object or None)
+    return configure(loss, optimizer, **kw)
 
 
 def _append(model, *args):
