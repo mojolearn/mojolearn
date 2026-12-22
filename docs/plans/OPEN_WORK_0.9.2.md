@@ -200,6 +200,11 @@ Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only r
   interface change of every runtime's function sizing call): the sizing call given the arrays' addresses, so it lowers a
   DLPack array as the call does, then the exported describe deleted; also Python's host tensors (`_dlpack_in`, which
   builds its records from the description) moved onto the direct form.
+- (lane w687, 2026-12-23) THE CROSS-LANGUAGE CPU DLPACK ELEMENT: the cross-language state case
+  (tools/ops/adapter_templates/cross_language.py) gains no DLPack element yet: R, MATLAB and Lean make no
+  DLManagedTensor without a C producer, and the case runners were lane w620's. Owed: a core-made CPU DLPack tensor (a
+  function that exports an array it is given, `mojolearn_dlpack_lend` over a host array, read back by the same
+  member call in every language) so all ten runners send the same tensor and answer the host array's line.
 
 ## E. New capabilities (after B; depth first)
 
