@@ -1,0 +1,13 @@
+diff --git a/x_decomp/ica_owner.mojo b/x_decomp/ica_owner.mojo
+--- a/x_decomp/ica_owner.mojo
++++ b/x_decomp/ica_owner.mojo
+@@ -151,7 +151,8 @@
+             y = kit.mm(m, b, tb=True)
+             if whiten:
+                 var mu = kit.add(Int(mean), -1, 1, rows)
+-                y = kit.ew(OP_ADD, y, mu)
++                # SABOTAGE (w674-ica-inverse-mean-sign): inverse_transform subtracts mean_ instead of adding it (the one body of both columns)
++                y = kit.ew(OP_SUB, y, mu)
+         var y_count = kit.r(y) * kit.c(y)
+         kit.copy_out(y, out_buf, y_count)
+         kit.close()

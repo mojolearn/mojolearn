@@ -1,0 +1,13 @@
+diff --git a/x_decomp/decomp_owner_kit.mojo b/x_decomp/decomp_owner_kit.mojo
+--- a/x_decomp/decomp_owner_kit.mojo
++++ b/x_decomp/decomp_owner_kit.mojo
+@@ -356,7 +356,8 @@
+         if factored[1] == 0:
+             var solved = kit_lu_solve(kit, factored[0], piv, c)
+             _ = piv^
+-            return kit.transpose(solved)
++            # SABOTAGE (w674-pinv-rows-gram-skipped): the pseudo-inverse taken as C^T, the Gram's solve dropped (the one body of both columns)
++            return kit.transpose(c)
+     return _pinv_rows_eigh[E, D, RES, X](kit, c, gram)
+
+
