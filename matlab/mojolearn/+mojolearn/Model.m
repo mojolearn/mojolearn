@@ -2101,6 +2101,7 @@ classdef Model < handle
             end
             held_owner = [];   % adapters4 (genfix4 G4-2): the model whose held arrays a "held_by" array passes
             owner_flag = [];   % per held_idx entry: true for the owner's array, false for this model's
+            added_sizes = {};  % lane w667: the sizes of the arrays a "holds" list adds (none for every other method)
             for a = 1:numel(r.array_names)
                 name = r.array_names{a};
                 if any(strcmp(held_names, name))
@@ -2150,9 +2151,22 @@ classdef Model < handle
                 elseif r.array_variadic(a)
                     items = extra;
                     if iscell(v), items = [v(:).', extra]; elseif ~isempty(v), items = [{v}, extra]; end
+                    % lane w667 (task O, the manifest's "holds"): arrays the call ADDS to the held ones (an optimizer's
+                    % add_param_group) go as the model's own single copies, come back as the held ones do and are
+                    % kept with them after the call (obj.Held below)
+                    holds = isfield(r, 'holds') && any(strcmp(r.holds, name));
                     for k = 1:numel(items)
                         keys{end + 1} = name; %#ok<AGROW>
-                        arrays{end + 1} = mojolearn.Model.rich_array(items{k}, r.array_dtypes{a}); %#ok<AGROW>
+                        if holds
+                            c = zeros(1, numel(items{k}), 'single');  % (a new buffer: the core writes it)
+                            c(:) = items{k}(:);
+                            arrays{end + 1} = c; %#ok<AGROW>
+                            held_idx(end + 1) = numel(arrays); %#ok<AGROW>
+                            owner_flag(end + 1) = false; %#ok<AGROW>
+                            added_sizes{end + 1} = size(items{k}); %#ok<AGROW>
+                        else
+                            arrays{end + 1} = mojolearn.Model.rich_array(items{k}, r.array_dtypes{a}); %#ok<AGROW>
+                        end
                     end
                 elseif r.arrays_named && named_struct
                     fns = fieldnames(v);
@@ -2225,7 +2239,10 @@ classdef Model < handle
                     double(want), r.raw_fields, double(held_idx));
                 own = ~logical(owner_flag);
                 if any(own)
-                    obj.Held = hv(own);
+                    obj.Held = hv(own);  % (lane w667: with the arrays a "holds" list added, after the others)
+                    if ~isempty(added_sizes)
+                        obj.HeldSizes = [obj.HeldSizes, added_sizes];
+                    end
                 end
                 if ~isempty(held_owner) && any(~own)
                     held_owner.Held = hv(~own);  % (adapters4: the owner's held arrays as the core left them)

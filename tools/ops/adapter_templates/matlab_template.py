@@ -941,6 +941,11 @@ def rich_info(m, array_kw=False):
     unused = [n for n in m["rich_unused"] if n in order]
     if unused:
         held_by_text += ", 'unused', {%s}" % m_cellstr(unused)
+    holds = [a["name"] for a in arrays if a.get("holds")]
+    if holds:
+        # lane w667 (task O, plan "holds"): the arrays the call adds to the model's held ones (add_param_group;
+        # Model.m call_rich keeps them in the model's held list after the call)
+        held_by_text += ", 'holds', {%s}" % m_cellstr(holds)
     alias_from = [n for n, _ in m["input_aliases"]]
     alias_to = [t for _, t in m["input_aliases"]]
     # lane matlab-mojo (fix-cpp-args audit finding, as C++ / Rust / Go / Julia / R): 'array_optional' marks the declared
