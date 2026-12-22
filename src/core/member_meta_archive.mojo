@@ -157,6 +157,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # the label dtype word (version 3)
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_SELECT, MEMBER_FAMILY_PREP,
     MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
@@ -294,9 +295,39 @@ def meta_class_format(name: String) -> String:
             # leftovers2: the conformal classes and the explainers (their held estimator copies as NAMED nodes)
             or name == "SplitConformalRegressor" or name == "SplitConformalClassifier"
             or name == "CrossConformalRegressor" or name == "ConformalizedQuantileRegressor"
-            or name == "TreeExplainer" or name == "KernelExplainer" or name == "PermutationExplainer"):
+            or name == "TreeExplainer" or name == "KernelExplainer" or name == "PermutationExplainer"
+            # lane w696b: the rest of the META family (core/schema/meta_more.json): their states are saved by this walk
+            # like every META's, and this table said they had no file (Python's save / load were refused by the class)
+            or name == "OneVsOneClassifier" or name == "OutputCodeClassifier" or name == "ClassifierChain"
+            or name == "RegressorChain" or name == "SelfTrainingClassifier" or name == "FixedThresholdClassifier"
+            or name == "TunedThresholdClassifierCV" or name == "FrozenEstimator"
+            # lane w696b: THE SELECT AND PREP FAMILIES (`_walk_file`): the walk of their exported blocks, the one body
+            # their hand-over and state blob already used (LabelEncoder keeps its `mojolearn-module-1`)
+            or name == "VarianceThreshold" or name == "SelectKBest" or name == "SelectPercentile"
+            or name == "SelectFpr" or name == "SelectFdr" or name == "SelectFwe" or name == "GenericUnivariateSelect"
+            or name == "RobustScaler" or name == "MaxAbsScaler" or name == "Binarizer" or name == "Normalizer"
+            or name == "PolynomialFeatures" or name == "QuantileTransformer" or name == "PowerTransformer"
+            or name == "SimpleImputer" or name == "MissingIndicator" or name == "KBinsDiscretizer"
+            or name == "SplineTransformer" or name == "OrdinalEncoder" or name == "OneHotEncoder"
+            or name == "TargetEncoder" or name == "Log1pTransformer" or name == "ArcsinhTransformer"
+            or name == "FunctionTransformer" or name == "TotalCountNormalizer" or name == "ClippedStandardScaler"
+            or name == "RegressOut" or name == "HighlyVariableGenes" or name == "LabelBinarizer"
+            or name == "MultiLabelBinarizer" or name == "Scrublet"):
         return String("mojolearn-meta-1")
     return archive_class_format(name)
+
+
+def _walk_file(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
+    """Whether the MODEL FILE of a state made by name is this file's walk (`meta_archive_save`): a META, a held family,
+    and (lane w696b) a class of the Select and Prep families, whose member exports every fitted block by index and
+    imports them back (x_prep/select_member.mojo, x_prep/prep_member.mojo `_export` / `_import`), except the one the
+    module format holds (LabelEncoder). Once per save: two to four compares, and one name chain for the two families."""
+    if not record.named():
+        return False
+    if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
+        return True
+    return ((plan.family == MEMBER_FAMILY_SELECT or plan.family == MEMBER_FAMILY_PREP)
+            and archive_class_format(record.name).byte_length() == 0)
 
 
 def meta_model_format(bytes: Int, length: Int) raises -> String:
@@ -313,7 +344,7 @@ def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     bytes once at the sizing call and keeps them for the copy call; any other state goes to `archive_model_save_into`
     (one compare). Returns the file's length."""
     _drop_state_blob(record)  # lane core-state: the record's save_bytes is shared with mojolearn_state_save
-    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family)) or not record.named():
+    if not _walk_file(plan, record):
         return archive_model_save_into(plan, record, state, buf, cap)
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
@@ -338,7 +369,7 @@ def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: I
     `meta_model_save_into` (a META state made by name: `meta_archive_save`; any other: `archive_model_save`), for a
     reader that wants the bytes themselves (core/model_sha256.mojo, audit deleted-api-audit P2). The record's kept
     save bytes are neither read nor dropped. Once per ask."""
-    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family)) or not record.named():
+    if not _walk_file(plan, record):
         return archive_model_save(plan, record, state)
     return meta_archive_save(plan, record, state)
 
