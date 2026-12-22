@@ -27686,3 +27686,27 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: unchanged. The objects say the same settings, so the stored compile words are the same words; the rewritten
   verify tests keep judging their digests against the references recorded from the old form. Recoverable at:
   lane/w647-nn-join 59c3d40fe2. No patch: not an experiment.
+
+## The optimizers' flat state_dict layouts, the warmup ConstantLR's name and its unused arguments (2026-12-23, lane w655, PyTorch alignment task O)
+
+- What they were: (1) SGD / Adam / AdamW `state_dict()`: `t`, `exp_avg`, `exp_avg_sq`, `buf_initialized` flat over
+  the whole parameter registry (`state.<g>.` with groups), and the sequence optimizers' `t`, `lr`, `state.<i>` (one
+  flat slot each), `options.*`, `scalars.0` / `scalars.1`; `load_state_dict(state)` / `load_state_dict(sd)`, the
+  sequence ones returning the optimizer. (2) `ConstantLR(peak_lr, warmup_steps, total_steps, min_lr)`, the warmup
+  form, with `total_steps` and `min_lr` accepted and not used, and its attributes `total_steps` / `min_lr`.
+  (3) `_cast_i32` and `_put_i32s` (training/optim_member.mojo: the flat layout's buf_initialized words). (4) The
+  `mojolearn.training` placements of SGD, Adam, AdamW, ConstantLR, WarmupLinearLR and WarmupCosineLR
+  (core/schema/layout/public_modules.json).
+- Now: (1) PyTorch's layout on every optimizer, `{'state': {i: {'step', buffers of the parameter's shape}},
+  'param_groups': [{options, 'params': [i, ...]}]}` (`_state_dict_torch`, `_seq_state_dict`, `_adafactor_state_dict`;
+  the loads `_load_torch`, `_seq_load`, `_adafactor_load`), `load_state_dict(state_dict)` returning None. The carried
+  bias-correction powers of the sequence optimizers are replayed from the step at a load (sequence/ops_impl.mojo
+  `opt_step_impl`: the same bits). (2) `ConstantWithWarmupLR(peak_lr, warmup_steps)` (kind 3, Hugging Face's
+  constant_with_warmup); `ConstantLR` is PyTorch's factor schedule (kind 13). (4) `mojolearn.optim` and
+  `mojolearn.optim.lr_scheduler` (the schema's estimator "modules").
+- Where: core/schema/nn_optim.json, core/schema/nn_schedule.json, training/optim_member.mojo (inline TOMBSTONE lines
+  at `_cast_i32` / `_put_i32s`), training/schedule_member.mojo, core/schema/layout/public_modules.json,
+  core/schema/table_order.txt (ConstantLR appended for kind 13; the renamed kind 3 keeps its place).
+- Bits: the state_dict digests of every optimizer conformance and verify test change (G6a's Adamax / NAdam lanes, G1's
+  optim lanes, the optimizers' conformance digests): another layout of the same state. Recoverable at:
+  lane/w647-nn-join 34516ce4c4. No patch: not an experiment.

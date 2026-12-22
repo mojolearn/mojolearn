@@ -817,8 +817,8 @@ def _put_f32s(call: _CallPtr, name: String, src: Int, n: Int):
     _put(call, ResultArray(name.copy(), MEMBER_F32, 1, n, 0, data^))
 
 
-# lane w655 (task O): `_put_i32s` (state_dict's buf_initialized field) deleted with the flat layout; recoverable at
-# 34516ce4c4.
+# TOMBSTONE: `_put_i32s` (state_dict's buf_initialized field; not an experiment) deleted 2026-12-23 by lane w655 (task
+# O) with the flat layout; code recoverable at 34516ce4c4 (docs/TOMBSTONES.md "The optimizers' flat state_dict layouts").
 
 
 def _put_i64s(call: _CallPtr, name: String, values: List[Int]):
@@ -1692,6 +1692,9 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
             var p = "state." + String(index) + "."
             if sgd:
                 if g.hyper.momentum != 0.0 and g.init[j] != 0:
+                    # "step" beside torch's momentum_buffer (torch's SGD keeps none; a load reads it back so a
+                    # resumed lr_schedule continues from its step; torch's SGD ignores the extra key)
+                    _put_f64(call, p + "step", Float64(g.t))
                     _put_f32_shaped(call, p + "momentum_buffer", Int(g.m.unsafe_ptr()) + off, shape)
                     written = True
             elif g.t > 0:
@@ -1763,8 +1766,9 @@ def _seq_negate(mut grad: List[Float32], n: Int):
         p[k] = maximize_negate(p[k])
 
 
-# lane w655 (task O): `_cast_i32` (the flat checkpoint's buf_initialized words) deleted with that layout: torch's
-# state_dict has no init words (a parameter's entry is present or not); recoverable at 34516ce4c4.
+# TOMBSTONE: `_cast_i32` (the flat checkpoint's buf_initialized words; not an experiment) deleted 2026-12-23 by lane
+# w655 (task O) with that layout: torch's state_dict has no init words (a parameter's entry is present or not); code
+# recoverable at 34516ce4c4 (docs/TOMBSTONES.md "The optimizers' flat state_dict layouts").
 
 
 def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1856,6 +1860,9 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
                 present += 1
             if sgd:
                 init[j] = Int32(1) if present > 0 else Int32(0)
+                var sgd_step = v.dict_number(0, p + "step", found)
+                if found:
+                    t = Int(sgd_step)  # (the step `_state_dict_torch` writes beside the buffer)
                 continue
             var s = v.dict_number(0, p + "step", found)
             if present == 0 and not found:

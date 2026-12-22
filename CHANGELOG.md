@@ -127,6 +127,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   settings. A recipe file's `"compile"` options are now a `"configure"` object of `[class, {arguments}]` entries.
 - An optimizer made without parameters (`SGD(lr=0.1)`) is constructed (it was refused); its first step refuses in the
   words the empty parameter list was refused in.
+- **The optimizers follow PyTorch's signatures** (torch 2.11's sources read): every optimizer takes PyTorch's
+  arguments in PyTorch's order with PyTorch's defaults, Mojolearn's own (`lr_schedule`, `accumulation_steps`,
+  `resident`, `numeric_mode`, `device`, `module`) keyword-only and last. `Adam(amsgrad=False)` is the sixth
+  positional and `Adam(decoupled_weight_decay=True)` steps AdamW's rule; `RMSprop`, `Adagrad`, `Adamax` and `NAdam`
+  take `maximize`; `foreach`, `fused` and `capturable` are accepted (they change no result here) and
+  `differentiable=True` is refused in corrected words. Every optimizer has `zero_grad(grads, set_to_none=True)`,
+  `step(..., closure=None)` (a closure refused), `param_groups()`, and `state_dict()` / `load_state_dict(state_dict)`
+  in PyTorch's layout (`{'state': {i: ...}, 'param_groups': [...]}`, PyTorch's buffer names, each buffer of its
+  parameter's shape). `mojolearn.optim` holds the optimizers and `mojolearn.optim.lr_scheduler` the schedules.
+- **Schedules**: `ConstantLR` is PyTorch's (the rate times `factor` for `total_iters` epochs, for
+  `Sequential.configure`); the warmup schedule that held the name is `ConstantWithWarmupLR` (Hugging Face's
+  constant_with_warmup), without the `total_steps` and `min_lr` it accepted and did not use. `OneCycleLR` takes
+  PyTorch's arguments (`total_steps` or `epochs` and `steps_per_epoch`, `cycle_momentum`, `base_momentum`,
+  `max_momentum`, `last_epoch`) and `three_phase=True` gives PyTorch's three-phase rates (it answered the two-phase
+  ones); the momentum is not cycled, so `cycle_momentum=True`, PyTorch's default, is refused where the schedule drives
+  training.
 - **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
   as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
