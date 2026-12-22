@@ -36,7 +36,8 @@ NOTICE = (
 )
 #: every file the experiment adds by hand (the runners are generated from the templates: RUNNERS below)
 ADDED = (DRIVER, JOB, CASES, ROOT / "tools/ops/cross_language_verdict.py",
-         ROOT / "tools/ops/adapter_templates/cross_language.py", Path(__file__).resolve(), DOC)
+         ROOT / "tools/ops/adapter_templates/cross_language.py", Path(__file__).resolve(), DOC,
+         ROOT / "tools/tests/once_tests.py")
 #: the generated runners (tools/ops/adapter_templates/cross_language.py RUNNERS), present once the generator has run
 RUNNERS = ("src/capi/cross_language/cross_language.c", "cpp/cross_language/cross_language.cpp",
            "go/cross_language/main.go", "rust/cross_language/main.rs", "julia/cross_language/cross_language.jl",
@@ -80,7 +81,7 @@ def test_nothing_runs_it_automatically():
     its verdict, its case list, its record or the install checks' cross_language program (the one check of both
     one-time tests: tools/tests/once_tests.py)."""
     words = ("cross_language_once", "cross_language_verdict", "cross_language_cases", "cross-language-identity",
-             "INSTALL_PROGRAM=cross_language", "INSTALL_PROGRAM: cross_language", "/cross_language/")
+             "INSTALL_PROGRAM=cross_language", "INSTALL_PROGRAM: cross_language", "/cross_language/", "XLANG_END")
     found = once_tests.automatic_callers(words)
     assert found == [], "the cross-language test is run by hand only: %s" % found
 
@@ -90,6 +91,9 @@ def test_the_release_runs_the_install_checks_as_before():
     for the release's run)."""
     text = (ROOT / "tools/ops/install_checks.sh").read_text()
     assert 'PROG=${INSTALL_PROGRAM:-install_check}' in text
+    # the release's languages unchanged (no C unit), and the C unit refuses to run as a release row
+    assert "\nALL=python,go,rust,cpp,julia,r,matlab,lean,mojo,brew\n" in text
+    assert '[ "$PROG" != install_check ] || { echo "INSTALL_CHECK error: the c unit has no install check' in text
     for base in once_tests.AUTOMATIC:
         path = ROOT / base
         files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
