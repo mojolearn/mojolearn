@@ -926,8 +926,9 @@ def _inplace_writable(obj, path, key):
     out=) must be memory Python lets be written: a read-only NumPy array (flags.writeable False, a broadcast view) is
     refused here in words, as NumPy refuses a write to it ("assignment destination is read-only"), never lent to be
     written; a list or a number is no array the call can write into. Another object (a DLPack or framework tensor) is
-    left to the packer, which knows its writability. Once per in-place array per call; the core then refuses a layout
-    it would have to copy (core/function_call.mojo `_strided_views`)."""
+    left to the packer, which knows its writability. Once per in-place array per call; the core then writes any layout
+    (lane w682c: a strided, Fortran-order or byte-swapped array through its copy, written back after the call) and
+    refuses a broadcast or overlapping view in its words (core/admission_array.mojo `admission_writable_refusal`)."""
     if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
         raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
             path, key, type(obj).__name__))
