@@ -396,9 +396,24 @@ def estimator_dots(e):
     return has_dots(e["params"]) or bool(e.get("kwargs"))
 
 
+def r_varargs(e):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`): the parameter whose items R takes as
+    the constructor's unnamed arguments `...` (sequential(nn_linear(4, 8), nn_relu(), numeric_mode = "identical"), as
+    the torch package for R writes nn_sequential(...)), for a plain constructor (no held, delivered or data form);
+    None for every other class (its text unchanged)."""
+    vp = e.get("varargs_param")
+    if vp is None or e.get("held") or e.get("dict_delivered") or e.get("construct_input") or e.get("constructs"):
+        return None
+    return vp
+
+
 def constructor_formals(e):
     """The constructor's formals: `signature`, with `...` where only "kwargs" asks for it, and the data first where
-    the constructor takes it (the manifest's "construct_input": "data": WaveletPacket(data, ...))."""
+    the constructor takes it (the manifest's "construct_input": "data": WaveletPacket(data, ...)). Lane w664: a
+    varargs class's `...` first (the items), then every parameter by name (the list parameter itself too, `layers =
+    list(...)`, the list form)."""
+    if r_varargs(e) is not None:
+        return ", ".join(["..."] + [formal(p) for p in e["params"]])
     text = signature(e["params"])
     if e.get("kwargs") and not has_dots(e["params"]):
         text = ", ".join([t for t in [text] if t] + ["..."])
@@ -507,6 +522,18 @@ def constructor(e):
     data = e.get("construct_input") == "data"
     out += split_details(e)  # (lane adapter-split-key: the SPLIT rule's words, plan.split_doc)
     out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
+    vp = r_varargs(e)
+    if vp is not None:
+        # lane w664: the unnamed arguments are the list's items, then the items of the list given by name, sent as the
+        # ONE list value `layers = list(...)` sends (R/model.R `.ml_varargs`: one estimator list of handles, the same
+        # C call); a named extra in `...` is passed on by name, so the core refuses an unknown name in its words. The
+        # items are declarations the core copies at construction: temporaries are fine
+        others = [p for p in e["params"] if p["name"] != vp["name"]]
+        out.append("  .ml_model(%s, c(%s, .ml_varargs(%s, %s, !missing(%s), ...)))" % (
+            json.dumps(e["name"]), forward_given(others), json.dumps(vp["name"]), r_sym(vp["name"]),
+            r_sym(vp["name"])))
+        out.append("}")
+        return "\n".join(out)
     extra = ""
     if estimator_dots(e):
         extra = ", .ml_extra(%s, %dL, ...)" % (json.dumps(name),
@@ -882,7 +909,20 @@ def protocol_methods(e):
         if m.get("protocol") in R_PROTOCOL:
             first = m["params"][0]["name"] if m.get("params") else None
             out.append((R_PROTOCOL[m["protocol"]], m["name"], first))
+    seq = e.get("sequence_of")
+    m = next((m for m in e["offered_methods"] if m["name"] == seq and not m.get("protocol")), None) if seq else None
+    if m is not None:
+        # lane w664 (the manifest's "sequence_of": Sequential.layers): length(x) and x[[i]] over that method's answer,
+        # Python's len(model) / model[i] (`protocol_text`); its third field SEQUENCE_OF marks the form
+        if any(g in ("length", "[[") for g, _n, _f in out):
+            raise ValueError("r_template: %s states sequence_of %s and a len / getitem protocol method: both would be "
+                             "its length / [[ method" % (e["name"], seq))
+        out += [("length", m["public"], SEQUENCE_OF), ("[[", m["public"], SEQUENCE_OF)]
     return out
+
+
+#: lane w664: `protocol_methods`' mark of a length / [[ over the "sequence_of" method's answer (no core protocol method)
+SEQUENCE_OF = "@sequence_of"
 
 
 def _text_keyed(e, name):
@@ -900,7 +940,15 @@ def protocol_text(e):
     cls = "mojolearn_" + snake(e["name"])
     out = []
     for generic, name, first in protocol_methods(e):
-        if generic == "length":
+        if first == SEQUENCE_OF:
+            # lane w664: over the list the method answers (the core's; nothing counted here), [[ from 1 as R counts;
+            # a name reads the object's own field (the runtime's own reads, as `.ml_getitem`)
+            if generic == "length":
+                out.append("length.%s <- function(x) length(.ml_apply_any(x, %s))" % (cls, json.dumps(name)))
+            else:
+                out.append("`[[.%s` <- function(x, i, ...) if (is.character(i)) .subset2(x, i) else "
+                           ".ml_apply_any(x, %s)[[i]]" % (cls, json.dumps(name)))
+        elif generic == "length":
             out.append("length.%s <- function(x) as.integer(.ml_apply(x, %s, NULL))" % (cls, json.dumps(name)))
         elif generic == "as.list":
             out.append("as.list.%s <- function(x, ...) .ml_apply(x, %s, NULL)" % (cls, json.dumps(name)))
@@ -2203,7 +2251,12 @@ def man_pages(plans):
             args.insert(0, ("data", "the data the model is made from: a matrix, or a vector for one signal."))
         elif e.get("construct_input"):
             args.insert(0, (e["construct_input"], "the data the object is made from."))
-        if estimator_dots(e):
+        if r_varargs(e) is not None:
+            # lane w664: the varargs class's `...` are the list's items (constructor_formals)
+            args.append(("...", "the items of %s in order, given unnamed (they come before the items of a list given "
+                                "as %s); the parameters are given by name. The items are copied at construction." % (
+                                    r_varargs(e)["name"], r_varargs(e)["name"])))
+        elif estimator_dots(e):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         # the example: the model made with its defaults where it has a default for every parameter and takes no data
         # (needs the library); else its formals

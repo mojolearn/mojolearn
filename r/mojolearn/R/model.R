@@ -622,6 +622,24 @@ centers <- function(.model, ...) UseMethod("centers")
   extra
 }
 
+# lane w664: the `...` of a constructor whose first parameter takes its items as the arguments themselves (the
+# manifest's class-level "varargs": sequential(nn_linear(4, 8), nn_relu(), numeric_mode = "identical"), as the torch
+# package for R writes nn_sequential(...)). The UNNAMED arguments are the items, then the items of the list given by
+# name (`listed`, when `given`: one model is one item), sent as ONE value under `name`: the list `.ml_values` sends as
+# one estimator list of handles, the same C call as `layers = list(...)`. Nothing is sent when neither is given (the
+# core's default holds); a NAMED extra is passed on, as `.ml_extra` passes it, so the core refuses an unknown name in
+# Python's words. Paid once per construction; the items are declarations the core copies (temporaries are fine).
+.ml_varargs <- function(name, listed, given, ...) {
+  dots <- list(...)
+  nm <- names(dots)
+  unnamed <- if (is.null(nm)) rep(TRUE, length(dots)) else !nzchar(nm)
+  items <- unname(dots[unnamed])
+  if (given && !is.null(listed)) items <- c(items, if (.ml_is_model(listed)) list(listed) else as.list(listed))
+  out <- dots[!unnamed]
+  if (length(items) > 0L || given) out[name] <- list(if (length(items) > 0L) items else NULL)
+  out
+}
+
 # (Deleted, lane adopt-r-matlab: `.ml_lend`, the MOJOLEARN_VALUE_LENT flag or-ed into a construction's or set_params'
 # ARRAY values: since core-forms B5 R sends no ARRAY kind (every numeric container goes untyped and the core copies it
 # once), so it flagged nothing; and the core kept a view of a dense float32 value only, which R never holds, so no R
