@@ -118,6 +118,9 @@ end
 global ML_FORMS_OMITTED
 ML_FORMS_OMITTED{end + 1} = ['t_library: an explicit library name refused by the selector needs a session that has ' ...
                              'not loaded a library yet (this test loads the stub once)'];
+% lane w687 (L4): MATLAB's device path is a refusal in words naming gather() (mojolearn_mex.c ml_gpu_words); a gpuArray
+% needs the Parallel Computing Toolbox and a GPU, which GNU Octave and this stub run have not
+ML_FORMS_OMITTED{end + 1} = 't_library: a gpuArray refused naming gather(x) needs the Parallel Computing Toolbox and a GPU';
 end
 
 function t_arrays_sent()
