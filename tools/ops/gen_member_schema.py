@@ -10759,13 +10759,18 @@ EXPECT_NONFINITE_WORDS = ("nan", "inf", "-inf")
 def lane_expect_oracles(ex):
     """An estimator lane's "expect" ({"values": [...], "atol": a number >= 0}, or a nonempty list of them) as the
     list of oracles the table writes, each value a float or one of EXPECT_NONFINITE_WORDS kept as its word; None when
-    it is malformed."""
+    it is malformed. Audit w692a (2026-12-23): an oracle may name a RESULT field of the digested call ("name": a
+    nonempty field name, not a form field '@...'); it then states that field WHOLE (its every element, row-major), the
+    field a conformal estimator's predict_interval answers after its y_pred (tools/ops/gen_verify_table.py
+    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name"}:
+            return None
+        if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
         values = o.get("values")
         atol = o.get("atol", 0.0)
@@ -10777,7 +10782,10 @@ def lane_expect_oracles(ex):
                 return None
         if not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
             return None
-        out.append({"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)})
+        oracle = {"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)}
+        if "name" in o:
+            oracle["name"] = o["name"]
+        out.append(oracle)
     return out
 
 
@@ -10932,7 +10940,8 @@ def check_verify_lanes(estimators, functions=()):
             oracles = lane_expect_oracles(ex)
             if oracles is None:
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
-                           "number >= 0}, or a nonempty list of them")
+                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or a "
+                           "nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

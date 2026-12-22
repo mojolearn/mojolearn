@@ -902,7 +902,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
-            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0))
+            # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
+            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0), oracle.get("name", ""))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1073,10 +1074,15 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol):
+def oracle_lines(values, atol, name=""):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
-    values within `atol` (core/verify_run.mojo `_leading_check`)."""
+    values within `atol` (core/verify_run.mojo `_leading_check`). Audit w692a (2026-12-23): an oracle that names a
+    RESULT field of the digested call (`name`, a conformal estimator's y_pred_intervals beside its y_pred) is one
+    values entry of that field, judged WHOLE by name (EXPECT_VALUES: its element count is the stated count;
+    core/verify_run.mojo `_answer_check` -> `_expectation_check`, the form a function lane's entries take)."""
+    if name:
+        return entry_lines(name, EXPECT_VALUES, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
 
 
@@ -3593,7 +3599,8 @@ def lane_expectations(lane):
     src = lane.get("src") or {}
     n_schema = min(int(lane.get("schema_entries") or 0), len(forms))
     own = forms[:len(forms) - n_schema]
-    if any(f & EXPECT_LEADING for f in own):
+    # (audit w692a: an estimator lane's named oracle is a values entry, its origin the lane's note as the leading one's)
+    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and src.get("expect")):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
                                      "expect)")
         origin = expectation_origin(source)
