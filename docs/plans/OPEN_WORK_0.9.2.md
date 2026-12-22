@@ -198,6 +198,18 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
+  Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
+  under a token keyed on the one borrowed training view and refits from it after an eviction, so a warm forest (two
+  fits, two X's) needs the image's fit from a tree index, the member owning the compact forest and scoring it as an
+  imported state does (IF_OP_FOREST_RUN), and `offset_` recomputed over every tree (docs/plans/refused_params_2026-12-23
+  .tsv row isolation_forest.json 219); (2) `oob_score=True` while adding trees to a `RandomForest*`: an out-of-bag pass
+  after the fit over the RF draws of every tree (the host oracle's `host_sampled_rows` arms and the device's), as
+  `_et_oob` is for ExtraTrees; (3) a forest loaded from a model file warm-started: its file keeps no split gains, so
+  `feature_importances_` over every tree cannot be folded (a save that keeps the gains, or a fold from the saved
+  per-tree importances, decided with the model file format); (4) the gradient boosting estimators' `warm_start` (the
+  four gbdt.json rows: adding stages, `_resize_state`).
+
 - (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
   `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
   constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/

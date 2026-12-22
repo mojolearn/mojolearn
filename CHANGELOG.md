@@ -52,6 +52,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
   coef is of shape ...") when the refit's features or classes differ from the fitted `coef_`, where it started from
   zero without a word.
+- **`RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
+  `RandomTreesEmbedding` take `warm_start=True`**: a refit keeps the fitted trees and grows `n_estimators -
+  len(estimators_)` more, as scikit-learn does, on the CPU and every GPU (the same tree builders; only the new trees
+  are built). Each tree's draws come from `random_state` and its index, so a forest grown to `n_estimators` trees by
+  warm fits holds the same trees, the same predictions and the same `feature_importances_` as one fitted cold with
+  that `n_estimators`. A smaller `n_estimators` raises scikit-learn's `ValueError`; an unchanged one warns
+  ("Warm-start fitting without increasing n_estimators does not fit new trees.") and fits nothing; with
+  `class_weight='balanced'` every warm fit gives scikit-learn's warning about that preset. The ExtraTrees
+  out-of-bag score covers every tree. A refit on another number of features, classes or outputs raises
+  `ValueError`; `oob_score=True` while adding trees to a `RandomForest*` raises `NotImplementedError`, and so does
+  a forest loaded from a model file or made from its arrays (its trees keep no split gains). The ExtraTrees
+  estimators now also pass their fit warnings to the caller (the partial out-of-bag warning was recorded and not
+  shown). A fit with `warm_start=False` runs as before. `IsolationForest(warm_start=True)` and the gradient boosting
+  estimators still raise `NotImplementedError`.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,

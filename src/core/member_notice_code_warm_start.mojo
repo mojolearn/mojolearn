@@ -5,7 +5,7 @@ state: one constant, imported by its producer (ensemble/forest_member_run.mojo `
 core/member_notice_text.mojo (its category and words) only."""
 
 #: A forest's warm fit with n_estimators unchanged (warm_start=True on a fitted RandomForest / ExtraTrees classifier or
-#: regressor, RandomTreesEmbedding or IsolationForest): no tree is fitted; scikit-learn's UserWarning "Warm-start fitting
-#: without increasing n_estimators does not fit new trees." (sklearn/ensemble/_forest.py BaseForest.fit,
-#: sklearn/ensemble/_iforest.py through it; scikit-learn 1.9.1). a, b unused.
+#: regressor, or RandomTreesEmbedding): no tree is fitted; scikit-learn's UserWarning "Warm-start fitting without
+#: increasing n_estimators does not fit new trees." (sklearn/ensemble/_forest.py BaseForest.fit, scikit-learn 1.9.1;
+#: IsolationForest's fit reaches the same words through it, for when its member serves warm_start). a, b unused.
 comptime MEMBER_NOTICE_WARM_NO_TREES = 32
