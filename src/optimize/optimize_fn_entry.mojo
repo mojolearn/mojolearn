@@ -806,6 +806,7 @@ struct _MinOptions(Movable):
     var ftol: Float64
     var xatol: Float64
     var fatol: Float64
+    var adaptive: Int  # lane w641a: Nelder-Mead's options['adaptive'] (the MW_ADAPTIVE word)
 
     def __init__(out self, lbfgs: Bool, n: Int):
         """The door's `MinOptions` defaults."""
@@ -817,6 +818,7 @@ struct _MinOptions(Movable):
         self.ftol = Float64(2.220446049250313e-09)
         self.xatol = Float64(1e-4)
         self.fatol = Float64(1e-4)
+        self.adaptive = 0
 
 
 def _min_unknown(v: _Options, known: List[String]) -> String:
@@ -859,12 +861,16 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
     var k = v.find("maxiter", seen)
     if k >= 0:
         o.maxiter = _opt_int(v.values[k], "options['maxiter']", where)
-    k = v.find("disp", seen)
-    if k >= 0 and v.values[k] != 0.0:
-        raise Error("NotImplementedError: " + where + ": options['disp']=True is not available")
     var known = List[String]()
     known.append("maxiter")
-    known.append("disp")
+    if slsqp or not lbfgs:
+        # lane w641a: SciPy's SLSQP and Nelder-Mead take disp (it prints their convergence messages); SciPy 1.18's
+        # L-BFGS-B has no disp (scipy/optimize/_lbfgsb_py.py:272-275), so there it is an unknown option's notice
+        k = v.find("disp", seen)
+        if k >= 0 and v.values[k] != 0.0:
+            raise Error("NotImplementedError: " + where + ": options['disp']=True is not available (nothing is "
+                        + "printed: read the result's message, status and nit)")
+        known.append("disp")
     if lbfgs:
         # SciPy's keys of both gradient methods: the finite-difference settings (no effect: analytic gradients)
         _ = v.find("eps", seen)
@@ -906,7 +912,12 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
             o.fatol = v.values[k]
         k = v.find("adaptive", seen)
         if k >= 0 and v.values[k] != 0.0:
-            raise Error("NotImplementedError: " + where + ": options['adaptive']=True is not available")
+            o.adaptive = 1  # lane w641a: scipy's dimension-adapted coefficients (optimize/min_body.mojo)
+        k = v.find("return_all", seen)
+        if k >= 0 and v.values[k] != 0.0:
+            # lane w641a: SciPy's Nelder-Mead key (the result's allvecs); False is SciPy's default
+            raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the "
+                        + "result holds no allvecs)")
         k = v.find("initial_simplex", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['initial_simplex'] is not available")
@@ -920,6 +931,7 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
         known.append("xatol")
         known.append("fatol")
         known.append("adaptive")
+        known.append("return_all")
     if seen != len(v.keys):
         notices.append(_min_unknown(v, known))
     if o.maxiter < 0 or o.maxiter > 16777216 or o.maxfev < 1 or o.maxfev > 16777216:
@@ -1213,7 +1225,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     if bounded:
         bounded_word = 1
     var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
-                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word]  # MW_BOUNDED (lane w641)
+                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive]  # MW_BOUNDED, MW_ADAPTIVE
     var floats: List[Float64] = [opts.gtol, opts.ftol, opts.xatol, opts.fatol, alpha]
     var x = f5_field("x", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
     var g = f5_field("jac", MEMBER_F32, opt_out_shape(is_batch, B, n), False)

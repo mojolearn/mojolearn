@@ -163,7 +163,10 @@ comptime MW_MINEQ = 13
 # block then a one-word stand-in, never read). SLSQP reads its bounds from the same place whatever this word says.
 # MW_MAXFEV is the evaluation cap of every method: Nelder-Mead's maxfev, L-BFGS-B's maxfun.
 comptime MW_BOUNDED = 14
-comptime MW_LEN = 15
+# lane w641a: 1 for scipy's options['adaptive'] (Nelder-Mead's coefficients from the dimension,
+# optimize/min_body.mojo `_opt_nelder_mead[..., ADAPTIVE]`); 0 for every other problem
+comptime MW_ADAPTIVE = 15
+comptime MW_LEN = 16
 
 comptime MF_GTOL = 0
 comptime MF_FTOL = 1

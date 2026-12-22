@@ -45,6 +45,7 @@ from optimize.words import (
 )
 from optimize.words import MIN_SLSQP, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the problem's bounds honoured by L-BFGS-B and Nelder-Mead
+from optimize.words import MW_ADAPTIVE  # lane w641a: scipy's adaptive Nelder-Mead
 
 comptime LBFGS_C1 = Float32(1.0e-4)
 comptime LBFGS_PAIR_EPS = Float32(1.0e-10)
@@ -589,14 +590,30 @@ def _nm_point(dst: PF, xbar: PF, last: PF, a: Float32, c: Float32, n: Int):
         dst[j] = _nd_sub(_nd_mul(a, xbar[j]), _nd_mul(c, last[j]))
 
 
-def _opt_nelder_mead[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int,
-                                    maxfev: Int, xatol: Float32, fatol: Float32, ws: PF, jac: PF, info: PF, Cb: PF,
-                                    bounds_at: Int):
+def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32,
+                                                    maxiter: Int, maxfev: Int, xatol: Float32, fatol: Float32, ws: PF,
+                                                    jac: PF, info: PF, Cb: PF, bounds_at: Int):
     """scipy's Nelder-Mead from x (in place); jac is NaN-free zero (no gradient is formed). BOUNDED (lane w641, T1:
     scipy/optimize/_optimize.py _minimize_neldermead with bounds): x0 clipped into the box, each initial vertex above
     its upper bound reflected below it (2 ub - v) then clipped, and every trial point (reflection, expansion, both
     contractions, each shrunk vertex) clipped, as scipy's; a compile-time variant chosen once per problem, so a
-    problem without bounds runs the method as before."""
+    problem without bounds runs the method as before. ADAPTIVE (lane w641a: scipy's options['adaptive'],
+    _optimize.py:763-772, Gao and Han 2012): chi = 1 + 2/n, psi = 0.75 - 1/(2n), sigma = 1 - 1/n, computed once per
+    problem; without it the coefficients are the literals 2, 1/2, 1/2 they always were (rho is 1 in both)."""
+    # the expansion, contraction and shrink coefficients (scipy's chi, psi, sigma; rho = 1)
+    var chi = Float32(2)
+    var psi = Float32(0.5)
+    var sigma = Float32(0.5)
+    comptime if ADAPTIVE:
+        var dim = Float32(n)
+        chi = _nd_add(Float32(1), _nd_div(Float32(2), dim))
+        psi = _nd_sub(Float32(0.75), _nd_div(Float32(1), _nd_mul(Float32(2), dim)))
+        sigma = _nd_sub(Float32(1), _nd_div(Float32(1), dim))
+    # the trial points' two coefficients each, once per problem (literals 3, 2 / 1.5, 0.5 / 0.5, -0.5 without ADAPTIVE)
+    var exp_a = _nd_add(Float32(1), chi)
+    var out_a = _nd_add(Float32(1), psi)
+    var in_a = _nd_sub(Float32(1), psi)
+    var in_c = -psi
     var sim = ws
     var fsim = sim + (n + 1) * n
     var xbar = fsim + (n + 1)
@@ -660,7 +677,7 @@ def _opt_nelder_mead[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: I
         nfev += 1
         var shrink = False
         if fxr < fsim[0]:
-            _nm_point(xe, xbar, last, Float32(3), Float32(2), n)  # expansion: (1 + rho chi) xbar - rho chi x_last
+            _nm_point(xe, xbar, last, exp_a, chi, n)  # expansion: (1 + rho chi) xbar - rho chi x_last
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxe = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
@@ -675,7 +692,7 @@ def _opt_nelder_mead[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: I
             _copy(last, xr, n)
             fsim[n] = fxr
         elif fxr < fsim[n]:
-            _nm_point(xe, xbar, last, Float32(1.5), Float32(0.5), n)  # outside contraction
+            _nm_point(xe, xbar, last, out_a, psi, n)  # outside contraction: (1 + psi) xbar - psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxc = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
@@ -686,7 +703,7 @@ def _opt_nelder_mead[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: I
             else:
                 shrink = True
         else:
-            _nm_point(xe, xbar, last, Float32(0.5), Float32(-0.5), n)  # inside contraction: (1 - psi) xbar + psi x
+            _nm_point(xe, xbar, last, in_a, in_c, n)  # inside contraction: (1 - psi) xbar + psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxcc = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
@@ -700,7 +717,7 @@ def _opt_nelder_mead[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: I
             for k in range(1, n + 1):  # small-loop(over the vertices but the best)
                 for j in range(n):  # small-loop(over the variables)
                     var v = sim[k * n + j]
-                    sim[k * n + j] = _nd_add(sim[j], _nd_mul(Float32(0.5), _nd_sub(v, sim[j])))
+                    sim[k * n + j] = _nd_add(sim[j], _nd_mul(sigma, _nd_sub(v, sim[j])))
                 comptime if BOUNDED:
                     _clip_to(sim + k * n, lo, hi, n)
                 fsim[k] = _nm_eval(kind, sim + k * n, n, A, b, m, alpha, tmp)
@@ -745,9 +762,21 @@ def opt_min_problem(bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, 
             _opt_lbfgs[False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXCOR]),
                               Int(pi[MW_MAXLS]), Int(pi[MW_MAXFEV]), pf[MF_GTOL], pf[MF_FTOL], ws, jac + bidx * n,
                               info + bidx * MI_LEN, Cb, bounds_at)
+    elif Int(pi[MW_ADAPTIVE]) != 0:
+        # lane w641a: scipy's adaptive Nelder-Mead (MW_ADAPTIVE), its own compile-time variant chosen once per problem
+        if bounded:
+            _opt_nelder_mead[True, True](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]),
+                                         Int(pi[MW_MAXFEV]), pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n,
+                                         info + bidx * MI_LEN, Cb, bounds_at)
+        else:
+            _opt_nelder_mead[False, True](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]),
+                                          Int(pi[MW_MAXFEV]), pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n,
+                                          info + bidx * MI_LEN, Cb, bounds_at)
     elif bounded:
-        _opt_nelder_mead[True](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXFEV]),
-                               pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n, info + bidx * MI_LEN, Cb, bounds_at)
+        _opt_nelder_mead[True, False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXFEV]),
+                                      pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n, info + bidx * MI_LEN, Cb,
+                                      bounds_at)
     else:
-        _opt_nelder_mead[False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXFEV]),
-                                pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n, info + bidx * MI_LEN, Cb, bounds_at)
+        _opt_nelder_mead[False, False](xb, n, kind, Ab, bb, m, pf[MF_ALPHA], Int(pi[MW_MAXITER]), Int(pi[MW_MAXFEV]),
+                                       pf[MF_XATOL], pf[MF_FATOL], ws, jac + bidx * n, info + bidx * MI_LEN, Cb,
+                                       bounds_at)

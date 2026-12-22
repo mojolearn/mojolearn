@@ -1,0 +1,10 @@
+diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
+--- a/optimize/min_body.mojo
++++ b/optimize/min_body.mojo
+@@ -607,5 +607,5 @@
+     comptime if ADAPTIVE:
+         var dim = Float32(n)
+-        chi = _nd_add(Float32(1), _nd_div(Float32(2), dim))
++        chi = Float32(2)  # SABOTAGE (t1-nm-adaptive-chi-kept): the adaptive expansion keeps the fixed chi 2
+         psi = _nd_sub(Float32(0.75), _nd_div(Float32(1), _nd_mul(Float32(2), dim)))
+         sigma = _nd_sub(Float32(1), _nd_div(Float32(1), dim))

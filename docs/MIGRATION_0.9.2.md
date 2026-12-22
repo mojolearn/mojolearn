@@ -83,6 +83,10 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `options={'maxfun': ...}` refused as an unknown key | L-BFGS-B's evaluation limit (status 1, "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"); `eps`, `finite_diff_rel_step`, `workers` accepted | Nothing |
 | an unknown `options` key raised `ValueError` | an `OptimizeWarning` "Unknown solver options: ..." and the solve runs | Catch the warning instead of the error |
 | `hess`, `hessp`, `callback` were unknown keywords | accepted by name, refused unless None, in words | Nothing |
+| Nelder-Mead `options={'adaptive': True}` refused | SciPy's adaptive coefficients (chi = 1 + 2/n, psi = 0.75 - 1/(2n), sigma = 1 - 1/n); `return_all=False` accepted, `True` refused in words | Nothing |
+| L-BFGS-B `options={'disp': ...}` accepted (True refused) | an `OptimizeWarning` "Unknown solver options: disp", as SciPy 1.18's L-BFGS-B (which has no disp) | Drop `disp` for L-BFGS-B |
+| `method=None` without bounds or constraints ran L-BFGS-B | still L-BFGS-B: SciPy's rule picks BFGS there, which this library does not build (stated in the docstring) | Expect L-BFGS-B's iterates, not BFGS's |
+| the result has no `hess_inv` | still none: SciPy's L-BFGS-B `hess_inv` is a LinearOperator (`LbfgsInvHessProduct`) over its memory, which a native result does not hold; a dense array under that name would break `res.hess_inv.todense()` written for SciPy | Use `jac` and `nit`; form the inverse Hessian yourself if needed |
 | `optimize.linprog` with NaN or infinite c / A_ub / b_ub / A_eq / b_eq answered | `ValueError: Invalid input for linprog: c must not contain values inf, nan, or None` (SciPy's words, per array) | Clean the data first |
 | `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals) with `method='simplex'` | Nothing |
 | no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |

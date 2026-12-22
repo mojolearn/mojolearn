@@ -306,10 +306,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 ### Optimization
 
 - **`minimize` follows SciPy.** Its arguments come in SciPy's order (fun, x0, args, method, jac, hess, hessp,
-  bounds, constraints, tol, callback, options); `method=None` picks SLSQP with constraints and L-BFGS-B otherwise.
+  bounds, constraints, tol, callback, options); `method=None` picks SLSQP with constraints and L-BFGS-B otherwise
+  (SciPy picks BFGS when there are neither bounds nor constraints; BFGS is not built here).
   Bounds now hold for L-BFGS-B (the projected method of Byrd, Lu, Nocedal and Zhu) and for Nelder-Mead (SciPy's
   clip), and x0 is clipped into them. `options` takes SciPy's keys for each method, `maxfun` included and enforced;
-  an unknown key is SciPy's `OptimizeWarning` instead of an error. `hess`, `hessp` and `callback` are taken as None.
+  an unknown key is SciPy's `OptimizeWarning` instead of an error (`disp` too for L-BFGS-B, as SciPy 1.18's has
+  none). Nelder-Mead takes `adaptive=True` (SciPy's dimension-adapted coefficients) and `return_all=False`.
+  `hess`, `hessp` and `callback` are taken as None.
 - **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
   refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
   residuals and marginals as SciPy's HiGHS result does.

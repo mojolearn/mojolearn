@@ -343,8 +343,9 @@ def _minimize(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, met
 def _minimize_c(x0: List[Float32], A: List[Float32], b: List[Float32], n: Int, method: Int, kind: Int,
                 maxiter: Int, cblock: List[Float32], meq: Int, mineq: Int, ftol: Float64) raises -> List[Float32]:
     """_minimize with SLSQP's constraint block (lane nf-leftovers-2): meq equality and mineq inequality rows."""
-    # lane w641 (T1): the last word MW_BOUNDED (0: these problems have no L-BFGS-B / Nelder-Mead bounds)
-    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq, 0]
+    # lane w641 (T1): MW_BOUNDED (0: these problems have no L-BFGS-B / Nelder-Mead bounds); lane w641a: the last
+    # word MW_ADAPTIVE (0)
+    var ints: List[Int] = [n, 0, 1, method, kind, maxiter, 200 * n * 10, 10, 20, n, 0, 0, meq, mineq, 0, 0]
     var floats: List[Float64] = [1e-5, ftol, 1e-4, 1e-4, 0.0]
     var x = List[Float32](length=n, fill=Float32(-7))
     var g = List[Float32](length=n, fill=Float32(-7))
