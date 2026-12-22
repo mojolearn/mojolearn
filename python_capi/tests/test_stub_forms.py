@@ -1492,10 +1492,10 @@ def test_a_registered_frameworks_answer_and_the_first_array_decide_the_answers_l
     assert "torch" in rt._HOST_FORM_SAME_LIBRARY and "cupy" not in rt._HOST_FORM_SAME_LIBRARY
 
 
-# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export is described by the library
-# (mojolearn_dlpack_describe: the stand-in copies the tensor's own fields into the descriptor's words, as the core
-# does), then sent as any array; what the core reads and refuses is the native check
-# src/checks/native_tests/interchange_check.mojo
+# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export goes AS ITSELF (lane w691, ABI 17: the
+# direct form, MOJOLEARN_LAYOUT_DLPACK; was described first through mojolearn_dlpack_describe, deleted); the stand-in
+# describes it at the call's entry as the core does and records "layout=dlpack" then the description; what the core
+# reads and refuses is the native check src/checks/native_tests/interchange_check.mojo
 
 class _OnDevice:
     """A framework's array: its DLPack export is `capsule()` (NumPy's own, or a made tensor), its device
@@ -1504,6 +1504,7 @@ class _OnDevice:
 
     def __init__(self, arr, kind=1, ordinal=0, capsule=None):
         self.arr, self.kind, self.ordinal, self.capsule = arr, kind, ordinal, capsule
+        self.shape = arr.shape  # (a framework array's own shape: lane w691, the direct form's rank and extents)
 
     def __dlpack_device__(self):
         type(self).asked += 1
@@ -1550,50 +1551,30 @@ def _tensor(arr, device_type, device_id=0, code=2, bits=32):
     return m, (shape, arr)
 
 
-def _describe(address, flags=0):
-    desc = (ctypes.c_int64 * 22)()
-    info = (ctypes.c_int64 * 4)()
-    rc = rt._dlpack_describe_c(address, flags, desc, info)
-    return rc, desc, info
-
-
 def _device_capsule(m):
     return lambda: rt._CAPSULE_NEW(ctypes.addressof(m), b"dltensor", None)  # (no destructor: `m` is the test's)
 
 
-def test_a_registered_host_tensor_is_its_own_memory_described_by_the_library(registered):
+def test_a_registered_host_tensor_goes_as_itself(registered):
+    # lane w691 (ABI 17): the direct form, the managed tensor's address with MOJOLEARN_LAYOUT_DLPACK (its shape the
+    # object's own, unread by the core); the stand-in describes it at the call's entry, by pointer, as the core does
     a = np.arange(12, dtype=np.float32).reshape(3, 4)
     found = rt._array_in(_OnDevice(a), "X")
-    d = rt._descriptor(found)
-    assert found.dtype == rt.LAYOUT_STRIDED and not found.copied
-    assert d.data == a.__array_interface__["data"][0]  # by pointer: no copy
-    assert (d.dtype, d.rank, tuple(d.extents[:2]), tuple(d.strides[:2])) == (0, 2, (3, 4), (16, 4))
+    assert found.dtype & rt.LAYOUT_DLPACK and not found.copied and found.addr != 0
+    assert (found.ndim, found.rows, found.cols) == (2, 3, 4)
     assert not rt._writable(found.keep[1])  # (old: written in place only where its library lets it be)
     est = ml.Ridge().fit(_OnDevice(a), np.ones(3, np.float32))
-    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
+    assert line(last_call(), "array X").startswith(
+        "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
     est.close()
+    # a named value takes no tensor: the object's numpy layout (its library's own conversion), never the direct form
+    named = rt._array_in(_OnDevice(a), "init", False)
+    assert named.dtype == rt.LAYOUT_STRIDED and not named.dtype & rt.LAYOUT_DLPACK
 
 
-def test_the_device_words_and_the_refusals_of_the_description():
-    a = np.arange(12, dtype=np.float32).reshape(3, 4)
-    # lane w687 (ABI 17): the exported description takes HOST tensors only; a CUDA (2) or ROCm (10) tensor goes to a
-    # member call as itself (MOJOLEARN_LAYOUT_DLPACK) and is refused here in the core's words, nothing written
-    for device_type in (2, 10):
-        m, keep = _tensor(a, device_type, device_id=1)
-        rc, d, info = _describe(ctypes.addressof(m))
-        assert rc != 0 and "describes host tensors only" in rt._text_of_error("describe", rc).text
-    for device_type, words in ((8, "Metal"), (9, "device type 9")):
-        m, keep = _tensor(np.zeros(4, dtype=np.float32), device_type)
-        rc, _d, _info = _describe(ctypes.addressof(m))
-        assert rc != 0 and words in rt._text_of_error("describe", rc).text
-    z = np.zeros(4, dtype=np.float64)
-    m, keep = _tensor(z, 1, code=2, bits=64)
-    v = _Versioned(2, 0, None, None, 0, m.tensor)
-    rc, _d, _info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc != 0 and "version 2.0" in rt._text_of_error("describe", rc).text
-    v = _Versioned(1, 0, None, None, 1, m.tensor)  # DLPACK_FLAG_BITMASK_READ_ONLY
-    rc, d, info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc == 0 and info[0] == rt.LAYOUT_STRIDED and info[1] == 0 and d[1] == 1
+# (Deleted, lane w691: test_the_device_words_and_the_refusals_of_the_description, which called the deleted
+# mojolearn_dlpack_describe; the core's refusals of a tensor (a Metal or unknown device, an unknown major version) and its
+# READ_ONLY mark are judged where they are made, src/checks/native_tests/interchange_check.mojo.)
 
 
 def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
@@ -1610,12 +1591,14 @@ def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
     assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == lent.managed
     with pytest.raises(TypeError, match="a device array of standin cannot be run here"):
         rt._torch_run(None, lambda block, stream: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
-    # an estimator given a device tensor of a framework with no host form: the exported description takes host tensors
-    # only (lane w687), so the refusal is the core's words before any call
+    # an estimator given a device tensor of a framework with no host form: the tensor goes as itself (lane w691, the
+    # direct form) and the core refuses a device X in its words at the call (an estimator reads host arrays: the native
+    # check); the stand-in records what was sent
     b = np.ones((4, 3), dtype=np.float32)
     mb, keep_b = _tensor(b, 2)
-    with pytest.raises(TypeError, match="describes host tensors only"):
-        ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
+    est = ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
+    assert line(last_call(), "array X").startswith("array X layout=dlpack")
+    est.close()
 
 
 def test_a_device_run_lends_the_inputs_synchronizes_once_and_wraps_each_core_output(registered):
@@ -1712,16 +1695,19 @@ def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_throu
     xt, yt = torch.from_numpy(x), torch.from_numpy(y)
     got = ml.Ridge().fit(xt, yt).predict(xt)
     assert isinstance(got, torch.Tensor) and got.numpy().tobytes() == want
-    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
+    # (lane w691: the tensor itself, the direct form, described by the stand-in at the call's entry as the core does)
+    assert line(last_call(), "array X").startswith(
+        "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
     g = torch.from_numpy(x.copy()).requires_grad_(True)  # a tensor that requires grad: its detached view is read
     assert ml.Ridge().fit(g, yt).predict(g).numpy().tobytes() == want
     rt._DEVICE_CLASSES[_TorchDevice] = "torch"
     try:
         d = _TorchDevice(x)
         found = rt._array_in(d, "X")
-        assert found.copied and found.dtype == rt.LAYOUT_STRIDED  # PyTorch's .detach().cpu(), read by its own DLPack
-        assert rt._descriptor(found).data == x.__array_interface__["data"][0]
+        # PyTorch's .detach().cpu(), given as its own DLPack tensor (the direct form, lane w691)
+        assert found.copied and found.dtype & rt.LAYOUT_DLPACK and (found.rows, found.cols) == (8, 3)
         out = ml.Ridge().fit(d, y).predict(d)
+        assert line(last_call(), "array X").startswith("array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3")
         assert isinstance(out, torch.Tensor) and out.device.type == "meta" and tuple(out.shape) == (8,)
     finally:
         rt._DEVICE_CLASSES.pop(_TorchDevice, None)
