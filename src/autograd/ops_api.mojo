@@ -155,6 +155,7 @@ from autograd.gnn_rules import GnnIndexCache
 # recurrent layer's padded-step zeroing (autograd/per_step_ops.mojo).
 from autograd.per_step_ops import OPS_WEIGHTED_LOSS, weighted_loss, rnn_zero_padded
 from sequence.ops import CELL_LSTM
+from sequence.ops import CELL_GRU  # lane w642 (N5): the recurrent refusals' layer name
 from sequence.recurrent import fill as _seq_fill
 # Generation ops (lane x45c): the language model's token pick and the decode
 # loop's condition, session codes 85, 86 (autograd/generation_ops.mojo).
@@ -3004,6 +3005,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
         if (has_c0 or cell_out) and cell != CELL_LSTM:
             raise Error("ValueError: ops: only an LSTM has a cell state (c_0)")
+        # lane w642 (PyTorch alignment N5, defect 9): torch differentiates the initial state h_0 / c_0 and the final
+        # cell state c_n; this scan's backward (rules_recurrent.mojo _layer_bwd) does neither, so a training call that
+        # would lose those gradient terms is refused in words instead of training without them (one recording read and
+        # at most three requires-grad reads per call). The projected LSTM (weight_hr) composes tape operations and
+        # differentiates all three.
+        if self.tape.is_recording():
+            var name = String("lstm") if cell == CELL_LSTM else (String("gru") if cell == CELL_GRU else String("rnn"))
+            if has_h0 and self.tape.requires_grad(x[5]):
+                raise Error("ValueError: " + name + ": h_0 requires a gradient, which this layer's backward does not "
+                            + "compute (torch's would); give an initial state without requires_grad "
+                            + "(Session.detach(h_0)), or use weight_hr's projected LSTM, which differentiates it")
+            if has_c0 and self.tape.requires_grad(x[6 if has_h0 else 5]):
+                raise Error("ValueError: lstm: c_0 requires a gradient, which this layer's backward does not compute "
+                            + "(torch's would); give an initial cell state without requires_grad (Session.detach(c_0))")
+            if cell_out and (self.tape.requires_grad(x[0]) or self.tape.requires_grad(x[1])
+                             or self.tape.requires_grad(x[2])):
+                raise Error("ValueError: lstm: return_state=True in a training session: the final cell state c_n "
+                            + "carries no gradient here (torch's does), so a loss through it would train without "
+                            + "that term; take c_n from a session that does not record, or detach the layer's inputs")
         var H = self.tape.cols(x[2])
         var at = 5
         var h0 = Optional[FP](None)
