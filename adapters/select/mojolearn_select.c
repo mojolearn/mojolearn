@@ -25,15 +25,21 @@
  *        hip    the library built for the device's architecture (gfx<...> of the kernel driver's topology)
  *        metal  on Apple silicon, when this macOS is not older than the library's minimum and Metal starts (THE METAL
  *               RULE, `sel_metal`)
- *   3. ELSE THE CPU LIBRARY (mojolearn_core). When a Metal library is installed and cannot run here, one message on
- *      standard error says why, naming the macOS found, the minimum and how to force a choice.
+ *   3. ELSE THE CPU LIBRARY (mojolearn_core). When a Metal library is installed and cannot run here, one message says
+ *      why, naming the macOS found, the minimum and how to force a choice: the program form prints it on standard
+ *      error; the shared library hands its text to the adapter once (`mojolearn_select_note`), which says it the way
+ *      its language does (standard error is not shown in the MATLAB desktop or an R GUI).
  *   4. ELSE AN ERROR: a GPU library is installed, its device is absent, and no CPU library is installed.
  *   A Metal library NAMED under rule 1 that cannot run here is an error in the same words, never the CPU library.
  *
  * THE PROBES ask the OS or the driver only, and load no Mojolearn code: NVIDIA through the driver's own library
  * (libcuda.so.1: cuInit, cuDeviceGetCount, cuDeviceGetAttribute of the compute capability), AMD through the kernel
  * driver's topology files (/sys/class/kfd/kfd/topology/nodes/<n>/properties, gfx_target_version), Apple through the
- * macOS version (sysctl) and the Metal framework (its default device loads the set's small probe library). Nothing else is computed: the adapters call this and open what it answers.
+ * macOS version (sysctl) and the Metal framework (THE START CHECK, `sel_metal_starts`). Nothing else is computed: the
+ * adapters call this and open what it answers.
+ *
+ * THREADS. The three exported functions hold one lock for their whole call, and Metal's answer is kept for the process
+ * (`sel_metal`): two threads that ask at once get one start check, one answer and one message.
  *
  * TWO FORMS from this one file:
  *   a shared library (libmojolearn_select.so / .dylib, shipped beside the core libraries) for the adapters that open
@@ -43,12 +49,20 @@
  *       1: `out` holds the error text (the rule above, the installed libraries, what was probed; or the host check:
  *          a Linux x86-64 CPU without x86-64-v3 is refused before anything is chosen)
  *       2: `out` holds the ROCm two-runtime refusal (an AMD library chosen while another HIP / HSA copy is loaded)
+ *     int64_t mojolearn_select_note(char *out, int64_t cap)
+ *       1: `out` holds the message of rule 3's fall-back, handed over once per process; 0: nothing to say
+ *     int64_t mojolearn_select_metal(const char *libdir, char *out, int64_t cap)
+ *       THE METAL RULE alone, asked by a Metal library already loaded (a program linked with it when it was built, on
+ *       whatever Mac it now runs: src/core/column_forward.mojo `column_metal_refusal`): 0 it can run here, 1 `out` holds
+ *       why not
  *   Before it answers an AMD library it also bounds MAX's device memory manager for this process (THE PROCESS SETUP
  *   BEFORE THE CORE IS OPENED, below) and loads the HIP / HSA runtimes by the bare names the Mojo runtime uses (the
  *   single-runtime step, below), so every adapter that opens the core at run time gets both steps from here.
  *   a program (built with -DMOJOLEARN_SELECT_MAIN) for the adapters that link the core when they are built (Rust
  *   build.rs, Go's environment script, C++'s CMake, the Mojo language package's link line):
  *     mojolearn_select <libdir> [explicit name]   prints the name and exits 0, or prints the error and exits 1
+ *     mojolearn_select --metal-start [probe file] the start check in a process of its own, run by either form
+ *                                                 (`sel_start_asked`): prints "ok" or the reason
  *   The explicit name may also come from MOJOLEARN_LIB_NAME in both forms (an empty argument reads it). Both forms
  *   give the same answer: the rule above, on AMD as on NVIDIA (SEL_LINKED_AMD, at main, is the one switch of the
  *   program form's answer on AMD). The program form prepares no process: the program it names a library for runs
@@ -70,13 +84,27 @@
  */
 #include <dirent.h>
 #include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <pthread.h>
+#include <signal.h>
+#include <spawn.h> /* posix_spawn (THE START CHECK's own process) */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h> /* strcasecmp (the ROCm switch's words) */
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
 #if defined(__APPLE__)
-#include <sys/sysctl.h> /* sysctlbyname (the macOS version, THE METAL RULE) */
+#include <crt_externs.h> /* _NSGetEnviron (a macOS shared library has no `environ`) */
+#include <sys/sysctl.h>  /* sysctlbyname (the macOS version, THE METAL RULE) */
+#define SEL_ENVIRON (*_NSGetEnviron())
+#else
+extern char **environ;
+#define SEL_ENVIRON environ
 #endif
 
 /* the test variables (A TEST VARIABLE, the header) exist in the program form and in a test's own build only */
@@ -241,19 +269,253 @@ static long sel_version(const char *text) {
     return major * 1000000L + minor * 1000L + patch;
 }
 
+/* THE START CHECK's bound in seconds: a check that has not answered by then has failed (a test builds with less) */
+#ifndef SEL_START_SECONDS
+#define SEL_START_SECONDS 20
+#endif
+
+static int64_t sel_now_ms(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
+    return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+/* THE START CHECK IN A PROCESS OF ITS OWN: <libdir>/mojolearn_select --metal-start <probe>, the program form of this
+ * file, shipped beside the libraries. A Metal that crashes or never returns then ends that process, not the caller's.
+ * 1: it printed "ok"; 0: `why` holds its reason (or that it stopped, or gave no answer in SEL_START_SECONDS); -1: the
+ * program is not there or cannot be started. The answer is read from a pipe, so a caller that reaps every child
+ * process itself changes nothing. */
+static int sel_start_asked(const char *libdir, const char *probe, char *why, size_t cap) {
+    char program[4096], text[512];
+    int fds[2], status = 0;
+    pid_t pid = 0;
+    snprintf(program, sizeof program, "%s/mojolearn_select", libdir);
+    if (access(program, X_OK) != 0 || pipe(fds) != 0) return -1;
+    (void)fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    (void)fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+    posix_spawn_file_actions_t files;
+    posix_spawnattr_t attr;
+    if (posix_spawn_file_actions_init(&files) != 0) {
+        close(fds[0]);
+        close(fds[1]);
+        return -1;
+    }
+    if (posix_spawnattr_init(&attr) != 0) {
+        posix_spawn_file_actions_destroy(&files);
+        close(fds[0]);
+        close(fds[1]);
+        return -1;
+    }
+    /* its own signal handling (a language's process blocks or ignores some signals, and a child inherits that) */
+    short flags = POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF;
+    sigset_t none, usual;
+    sigemptyset(&none);
+    sigemptyset(&usual);
+    sigaddset(&usual, SIGPIPE);
+    sigaddset(&usual, SIGSEGV);
+    sigaddset(&usual, SIGBUS);
+    sigaddset(&usual, SIGABRT);
+    sigaddset(&usual, SIGTERM);
+    posix_spawnattr_setsigmask(&attr, &none);
+    posix_spawnattr_setsigdefault(&attr, &usual);
+#if defined(__APPLE__)
+    flags |= POSIX_SPAWN_CLOEXEC_DEFAULT; /* none of the caller's open files */
+#endif
+    posix_spawnattr_setflags(&attr, flags);
+    int made = posix_spawn_file_actions_adddup2(&files, fds[1], 1) == 0 &&
+               posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDONLY, 0) == 0 &&
+               posix_spawn_file_actions_addopen(&files, 2, "/dev/null", O_WRONLY, 0) == 0;
+    char *const args[] = {program, "--metal-start", (char *)probe, NULL};
+    made = made && posix_spawn(&pid, program, &files, &attr, args, SEL_ENVIRON) == 0;
+    posix_spawnattr_destroy(&attr);
+    posix_spawn_file_actions_destroy(&files);
+    close(fds[1]);
+    if (!made) {
+        close(fds[0]);
+        return -1;
+    }
+    /* one line, or the end of the pipe, or the bound */
+    size_t used = 0;
+    int answered = 0, late = 0;
+    int64_t until = sel_now_ms() + SEL_START_SECONDS * 1000;
+    while (!answered) {
+        int64_t left = until - sel_now_ms();
+        struct pollfd wait_for = {fds[0], POLLIN, 0};
+        int ready = left > 0 ? poll(&wait_for, 1, (int)left) : 0;
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready <= 0) {
+            late = 1;
+            break;
+        }
+        ssize_t got = read(fds[0], text + used, sizeof text - 1 - used);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) break;
+        used += (size_t)got;
+        text[used] = 0;
+        char *end = strchr(text, '\n');
+        if (end) *end = 0;
+        answered = end != NULL || used == sizeof text - 1;
+    }
+    close(fds[0]);
+    if (late) (void)kill(pid, SIGKILL);
+    /* reaped here, for at most two seconds more: a process stuck in the GPU driver cannot be waited for */
+    pid_t ended = 0;
+    for (int k = 0; k < 1000 && ended == 0; k++) {
+        ended = waitpid(pid, &status, WNOHANG);
+        if (ended < 0 && errno == EINTR) ended = 0;
+        if (ended == 0) (void)usleep(2000);
+    }
+    if (answered) {
+        if (!strcmp(text, "ok")) return 1;
+        snprintf(why, cap, "%s", text);
+    } else if (late) {
+        snprintf(why, cap, "the check that starts Metal gave no answer in %d seconds", SEL_START_SECONDS);
+    } else if (ended == pid && WIFSIGNALED(status)) {
+        snprintf(why, cap, "the check that starts Metal crashed (signal %d)", WTERMSIG(status));
+    } else {
+        snprintf(why, cap, "the check that starts Metal stopped before it answered");
+    }
+    return 0;
+}
+
 #if defined(__APPLE__) && defined(__aarch64__)
-/* DOES METAL START HERE: the system's default device is made and the installed set's own small Metal library (the row's
- * "probe" file, written by tools/ops/capi_wheel.py from the set's first embedded one, so it was compiled for the same
- * macOS by the same compiler) is loaded by it, as the first launch of a kernel would. 1, or 0 with the reason in `why`.
- * The frameworks are opened by name, so the selector links none of them; no Mojolearn code is loaded. A row with no
- * probe file (a set made by hand) is asked for the device only. */
+/* Objective-C calls through the runtime's own functions, found by name */
+typedef struct {
+    void *send;                  /* objc_msgSend */
+    void *(*name)(const char *); /* sel_registerName */
+    void *(*cls)(const char *);  /* objc_getClass */
+} sel_objc;
+typedef struct {
+    unsigned long width, height, depth;
+} sel_size; /* MTLSize */
+
+static void *sel_ask(const sel_objc *o, void *who, const char *what) {
+    return ((void *(*)(void *, void *))o->send)(who, o->name(what));
+}
+
+static void *sel_ask1(const sel_objc *o, void *who, const char *what, void *a) {
+    return ((void *(*)(void *, void *, void *))o->send)(who, o->name(what), a);
+}
+
+static void *sel_ask2(const sel_objc *o, void *who, const char *what, void *a, void *b) {
+    return ((void *(*)(void *, void *, void *, void *))o->send)(who, o->name(what), a, b);
+}
+
+static void sel_drop(const sel_objc *o, void *who) {
+    if (who) (void)sel_ask(o, who, "release");
+}
+
+/* `what` and the words of an NSError in `why`, on one line; 0, for the caller to return */
+static int sel_metal_said(const sel_objc *o, const char *what, void *error, char *why, size_t cap) {
+    void *text = error ? sel_ask(o, error, "localizedDescription") : NULL;
+    const char *said = text ? (const char *)sel_ask(o, text, "UTF8String") : NULL;
+    snprintf(why, cap, "%s: %s", what, said ? said : "no reason given");
+    for (char *p = why; *p; p++)
+        if (*p == '\n' || *p == '\r') *p = ' ';
+    return 0;
+}
+
+/* The set's own kernel, as its first launch takes it: the Metal library loaded, and its first kernel built for this GPU.
+ * It is not launched: what it reads is known to its own library only. */
+static int sel_own_kernel_builds(const sel_objc *o, void *device, void *data, char *why, size_t cap) {
+    void *error = NULL;
+    void *library = sel_ask2(o, device, "newLibraryWithData:error:", data, &error);
+    if (!library) return sel_metal_said(o, "Metal does not load the library's kernels", error, why, cap);
+    int ok = 1;
+    void *names = sel_ask(o, library, "functionNames");
+    if (names && (unsigned long)sel_ask(o, names, "count") > 0) {
+        void *first = ((void *(*)(void *, void *, unsigned long))o->send)(names, o->name("objectAtIndex:"), 0UL);
+        void *kernel = sel_ask1(o, library, "newFunctionWithName:", first);
+        if (kernel && (unsigned long)sel_ask(o, kernel, "functionType") == 3UL) { /* MTLFunctionTypeKernel */
+            error = NULL;
+            void *built = sel_ask2(o, device, "newComputePipelineStateWithFunction:error:", kernel, &error);
+            if (!built) ok = sel_metal_said(o, "Metal does not build the library's kernels", error, why, cap);
+            sel_drop(o, built);
+        }
+        sel_drop(o, kernel);
+    }
+    sel_drop(o, library);
+    return ok;
+}
+
+/* ONE TINY KERNEL RUN on `device`, its answer compared: SEL_CELLS whole numbers v[i] = i + 1 become v[i] * 3 + i, so
+ * 4 i + 3. A launch that has not ended within the bound has failed (its objects are then left as they are: the GPU may
+ * still use them). */
+#define SEL_CELLS 64
+static int sel_kernel_runs(const sel_objc *o, void *device, char *why, size_t cap) {
+    static const char source[] =
+        "#include <metal_stdlib>\n"
+        "using namespace metal;\n"
+        "kernel void mojolearn_start(device uint *v [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n"
+        "    v[i] = v[i] * 3u + i;\n"
+        "}\n";
+    void *strings = o->cls("NSString"), *error = NULL;
+    void *text = strings ? sel_ask1(o, strings, "stringWithUTF8String:", (void *)source) : NULL;
+    void *title = strings ? sel_ask1(o, strings, "stringWithUTF8String:", (void *)"mojolearn_start") : NULL;
+    if (!text || !title) return sel_metal_said(o, "the Metal framework is not whole", NULL, why, cap);
+    void *library = ((void *(*)(void *, void *, void *, void *, void *))o->send)(
+        device, o->name("newLibraryWithSource:options:error:"), text, NULL, &error);
+    if (!library) return sel_metal_said(o, "Metal does not compile a kernel", error, why, cap);
+    void *kernel = sel_ask1(o, library, "newFunctionWithName:", title);
+    void *built = kernel ? sel_ask2(o, device, "newComputePipelineStateWithFunction:error:", kernel, &error) : NULL;
+    void *queue = built ? sel_ask(o, device, "newCommandQueue") : NULL;
+    void *buffer = queue ? ((void *(*)(void *, void *, unsigned long, unsigned long))o->send)(
+        device, o->name("newBufferWithLength:options:"), SEL_CELLS * sizeof(uint32_t), 0UL) : NULL;
+    uint32_t *cells = buffer ? (uint32_t *)sel_ask(o, buffer, "contents") : NULL;
+    void *commands = cells ? sel_ask(o, queue, "commandBuffer") : NULL;
+    void *encoder = commands ? sel_ask(o, commands, "computeCommandEncoder") : NULL;
+    int ok = 0;
+    if (!encoder) {
+        (void)sel_metal_said(o, "Metal does not prepare a kernel", error, why, cap);
+    } else {
+        for (uint32_t i = 0; i < SEL_CELLS; i++) cells[i] = i + 1;
+        sel_size groups = {8, 1, 1}, threads = {SEL_CELLS / 8, 1, 1};
+        (void)sel_ask1(o, encoder, "setComputePipelineState:", built);
+        ((void (*)(void *, void *, void *, unsigned long, unsigned long))o->send)(
+            encoder, o->name("setBuffer:offset:atIndex:"), buffer, 0UL, 0UL);
+        ((void (*)(void *, void *, sel_size, sel_size))o->send)(
+            encoder, o->name("dispatchThreadgroups:threadsPerThreadgroup:"), groups, threads);
+        (void)sel_ask(o, encoder, "endEncoding");
+        (void)sel_ask(o, commands, "commit");
+        int64_t until = sel_now_ms() + SEL_START_SECONDS * 1000;
+        unsigned long state = 0;
+        while ((state = (unsigned long)sel_ask(o, commands, "status")) < 4UL) { /* 4 completed, 5 failed */
+            if (sel_now_ms() >= until) {
+                snprintf(why, cap, "a kernel did not end in %d seconds", SEL_START_SECONDS);
+                return 0;
+            }
+            (void)usleep(200);
+        }
+        if (state != 4UL) {
+            (void)sel_metal_said(o, "Metal does not run a kernel", sel_ask(o, commands, "error"), why, cap);
+        } else {
+            ok = 1;
+            for (uint32_t i = 0; ok && i < SEL_CELLS; i++)
+                if (cells[i] != 4 * i + 3) {
+                    snprintf(why, cap, "a kernel gave a wrong answer (%u in place of %u)", cells[i], 4 * i + 3);
+                    ok = 0;
+                }
+        }
+    }
+    sel_drop(o, buffer);
+    sel_drop(o, queue);
+    sel_drop(o, built);
+    sel_drop(o, kernel);
+    sel_drop(o, library);
+    return ok;
+}
+
+/* DOES METAL START HERE (THE START CHECK): the system's default device is made; the installed set's own small Metal
+ * library (the row's "probe" file, written by tools/ops/capi_wheel.py from the set's first embedded one, so it was
+ * compiled for the same macOS by the same compiler) is loaded and its kernel built; one tiny kernel is run and its
+ * answer compared. 1, or 0 with the reason in `why`. The frameworks are opened by name, so the selector links none of
+ * them; no Mojolearn code is loaded. A set with no probe file (made by hand) is asked for the device and the tiny
+ * kernel. */
 static int sel_metal_starts(const char *probe, char *why, size_t cap) {
     typedef void *(*create_t)(void);
     typedef void *(*name_t)(const char *);
     typedef void *(*push_t)(void);
     typedef void (*pop_t)(void *);
-    typedef void *(*send_t)(void *, void *);
-    typedef void *(*load_t)(void *, void *, void *, void **);
     typedef void *(*data_t)(const void *, size_t, void *, void *);
     typedef void (*release_t)(void *);
     /* (the default device is found only in a process that has CoreGraphics loaded) */
@@ -261,13 +523,13 @@ static int sel_metal_starts(const char *probe, char *why, size_t cap) {
     void *metal = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_LAZY | RTLD_LOCAL);
     void *objc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_LOCAL);
     create_t create = metal ? (create_t)dlsym(metal, "MTLCreateSystemDefaultDevice") : NULL;
-    void *send = objc ? dlsym(objc, "objc_msgSend") : NULL;
-    name_t name = objc ? (name_t)dlsym(objc, "sel_registerName") : NULL;
+    sel_objc o = {objc ? dlsym(objc, "objc_msgSend") : NULL, objc ? (name_t)dlsym(objc, "sel_registerName") : NULL,
+                  objc ? (name_t)dlsym(objc, "objc_getClass") : NULL};
     push_t push = objc ? (push_t)dlsym(objc, "objc_autoreleasePoolPush") : NULL;
     pop_t pop = objc ? (pop_t)dlsym(objc, "objc_autoreleasePoolPop") : NULL;
     data_t data_create = (data_t)dlsym(RTLD_DEFAULT, "dispatch_data_create");
     release_t data_release = (release_t)dlsym(RTLD_DEFAULT, "dispatch_release");
-    if (!create || !send || !name || !push || !pop || !data_create || !data_release) {
+    if (!create || !o.send || !o.name || !o.cls || !push || !pop || !data_create || !data_release) {
         snprintf(why, cap, "the Metal framework cannot be opened");
         return 0;
     }
@@ -289,23 +551,14 @@ static int sel_metal_starts(const char *probe, char *why, size_t cap) {
         if (!bytes) {
             ok = 1;
         } else {
-            void *error = NULL;
             void *data = data_create(bytes, (size_t)size, NULL, NULL); /* (the default destructor: it copies) */
-            void *library = data ? ((load_t)send)(device, name("newLibraryWithData:error:"), data, &error) : NULL;
-            if (library) {
-                ok = 1;
-                ((send_t)send)(library, name("release"));
-            } else {
-                void *text = error ? ((send_t)send)(error, name("localizedDescription")) : NULL;
-                const char *said = text ? (const char *)((send_t)send)(text, name("UTF8String")) : NULL;
-                snprintf(why, cap, "Metal does not load the library's kernels: %s", said ? said : "no reason given");
-                for (char *p = why; *p; p++)
-                    if (*p == '\n' || *p == '\r') *p = ' ';
-            }
+            ok = data ? sel_own_kernel_builds(&o, device, data, why, cap)
+                      : sel_metal_said(&o, "Metal does not load the library's kernels", NULL, why, cap);
             if (data) data_release(data);
             free(bytes);
         }
-        ((send_t)send)(device, name("release"));
+        ok = ok && sel_kernel_runs(&o, device, why, cap);
+        sel_drop(&o, device);
     }
     pop(pool);
     return ok;
@@ -314,10 +567,11 @@ static int sel_metal_starts(const char *probe, char *why, size_t cap) {
 
 /* THE METAL RULE (lane w704, 2026-12-22; 0.9.1's Metal libraries were compiled for macOS 26 and failed inside the first
  * fit on macOS 15): can this process use the Metal library `col` of `libdir`. The macOS found is compared with the row's
- * "minimum_macos" (one number: tools/ops/macos_floor.py METAL_MINIMUM_MACOS), then Metal is started (sel_metal_starts).
- * A macOS newer than the build's is not refused: it is asked to start Metal like any other. 1, or 0 with the reason in
- * `why`. Once per selection, so once per process; nothing later asks again. */
-static int sel_metal(const char *libdir, const sel_column *col, char *why, size_t cap) {
+ * "minimum_macos" (one number: tools/ops/macos_floor.py METAL_MINIMUM_MACOS), then Metal is started (THE START CHECK,
+ * in a process of its own; in this one only where the program is not beside the libraries). A macOS newer than the
+ * build's is not refused: it is asked to start Metal like any other. 1, or 0 with the reason in `why`. Asked through
+ * `sel_metal`, which keeps the answer. */
+static int sel_metal_found(const char *libdir, const sel_column *col, char *why, size_t cap) {
     char os[64] = "", starts[512] = "";
     int apple = 0, ok = 1;
     const char *test_init = NULL;
@@ -350,12 +604,12 @@ static int sel_metal(const char *libdir, const sel_column *col, char *why, size_
         ok = !strcmp(test_init, "ok");
         if (!ok) snprintf(starts, sizeof starts, "%s", test_init);
     } else {
-#if defined(__APPLE__) && defined(__aarch64__)
         char probe[4096] = "";
         if (col->probe[0]) snprintf(probe, sizeof probe, "%s/%s", libdir, col->probe);
-        ok = sel_metal_starts(probe, starts, sizeof starts);
-#else
-        (void)libdir;
+        int asked = sel_start_asked(libdir, probe, starts, sizeof starts);
+        if (asked >= 0) ok = asked;
+#if defined(__APPLE__) && defined(__aarch64__)
+        else ok = sel_metal_starts(probe, starts, sizeof starts);
 #endif
     }
     if (ok) snprintf(why, cap, "it starts on this Mac (macOS %s)", os[0] ? os : "version unknown");
@@ -364,14 +618,39 @@ static int sel_metal(const char *libdir, const sel_column *col, char *why, size_
     return ok;
 }
 
-/* THE ONE MESSAGE of the fall-back from the Metal library to the CPU library, on standard error, at selection. */
+/* THE STATE OF THE PROCESS, read and written under `sel_lock` (every exported function holds it for its whole call; the
+ * program has one thread): Metal's kept answer, and the message of the fall-back until it is handed over. A second copy
+ * of this library in one process keeps its own: it would ask Metal once more and say the message once more. */
+static pthread_mutex_t sel_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct {
+    char of[4096 + 2 * SEL_TEXT + 4]; /* the directory, the probe and the minimum it was asked for ("": not asked) */
+    char why[1024];
+    int ok;
+} sel_kept;
+static char sel_note[2048];
+static int sel_noted;
+
+/* THE METAL RULE's answer, found once per process for one installed set: the identical and the fast library of a
+ * directory have one minimum and one probe, so they share it. */
+static int sel_metal(const char *libdir, const sel_column *col, char *why, size_t cap) {
+    char of[sizeof sel_kept.of], real[4096];
+    snprintf(of, sizeof of, "%.4095s|%s|%s", realpath(libdir, real) ? real : libdir, col->probe, col->minimum);
+    if (strcmp(sel_kept.of, of) != 0) {
+        sel_kept.ok = sel_metal_found(libdir, col, sel_kept.why, sizeof sel_kept.why);
+        snprintf(sel_kept.of, sizeof sel_kept.of, "%s", of);
+    }
+    snprintf(why, cap, "%s", sel_kept.why);
+    return sel_kept.ok;
+}
+
+/* THE ONE MESSAGE of the fall-back from the Metal library to the CPU library, once per process: kept for whoever says it
+ * (mojolearn_select_note's caller; main on standard error). */
 static void sel_say_cpu(const char *cpu, const char *metal, const char *why) {
-    static int said = 0;
-    if (said) return;
-    said = 1;
-    fprintf(stderr, "mojolearn: using the CPU library (%s), not the GPU library %s: %s. MOJOLEARN_LIB_NAME=%s chooses the "
-            "CPU library without this message; MOJOLEARN_LIB_NAME=%s requires the GPU library (an error where it cannot "
-            "run).\n", cpu, metal, why, cpu, metal);
+    if (sel_noted) return;
+    sel_noted = 1;
+    snprintf(sel_note, sizeof sel_note, "mojolearn: using the CPU library (%s), not the GPU library %s: %s. "
+             "MOJOLEARN_LIB_NAME=%s chooses the CPU library without this message; MOJOLEARN_LIB_NAME=%s requires the GPU "
+             "library (an error where it cannot run).", cpu, metal, why, cpu, metal);
 }
 
 static void sel_list(const sel_column *cols, int n, char *dst, size_t cap) {
@@ -685,16 +964,52 @@ static int sel_rocm_single_runtime(char *out, size_t cap) {
 int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
     if (!out || cap <= 0) return 1;
     out[0] = 0;
-    if (sel_host_check(out, (size_t)cap)) return 1;
-    int64_t rc = sel_choose(libdir, explicit_name, out, cap);
+    pthread_mutex_lock(&sel_lock);
+    int64_t rc = sel_host_check(out, (size_t)cap) ? 1 : sel_choose(libdir, explicit_name, out, cap);
     if (rc == 0 && sel_process_setup(libdir, out)) {
         char refusal[4096];
         refusal[0] = 0;
         if (sel_rocm_single_runtime(refusal, sizeof refusal)) {
             snprintf(out, (size_t)cap, "%s", refusal);
-            return 2;
+            rc = 2;
         }
     }
+    pthread_mutex_unlock(&sel_lock);
+    return rc;
+}
+
+/* 1: `out` the message of the fall-back to the CPU library, for the adapter to say its language's way; handed over once
+ * per process, then 0 (nothing to say). A buffer too short gets the message's start. */
+int64_t mojolearn_select_note(char *out, int64_t cap) {
+    if (!out || cap <= 0) return 0;
+    out[0] = 0;
+    pthread_mutex_lock(&sel_lock);
+    int64_t rc = sel_note[0] != 0;
+    snprintf(out, (size_t)cap, "%s", sel_note);
+    sel_note[0] = 0;
+    pthread_mutex_unlock(&sel_lock);
+    return rc;
+}
+
+/* THE METAL RULE for a Metal library already in the process: 0 the Metal libraries of `libdir` can run here (or its
+ * columns.json lists none, a directory made by hand), 1 `out` the reason they cannot. */
+int64_t mojolearn_select_metal(const char *libdir, char *out, int64_t cap) {
+    if (!libdir || !out || cap <= 0) return 0;
+    out[0] = 0;
+    sel_column cols[SEL_MAX];
+    char err[256], why[1024];
+    int64_t rc = 0;
+    pthread_mutex_lock(&sel_lock);
+    int n = sel_read(libdir, cols, err, sizeof err);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(cols[i].vendor, "metal")) { /* (one minimum and one probe for the set) */
+            if (!sel_metal(libdir, &cols[i], why, sizeof why)) {
+                snprintf(out, (size_t)cap, "%s", why);
+                rc = 1;
+            }
+            break;
+        }
+    pthread_mutex_unlock(&sel_lock);
     return rc;
 }
 
@@ -749,12 +1064,22 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: mojolearn_select <libdir> [explicit library name]\n");
         return 2;
     }
+    if (!strcmp(argv[1], "--metal-start")) { /* THE START CHECK in this process, asked by `sel_start_asked` */
+        char why[512] = "this is not a Mac with Apple silicon";
+        int ok = 0;
+#if defined(__APPLE__) && defined(__aarch64__)
+        ok = sel_metal_starts(argc > 2 ? argv[2] : "", why, sizeof why);
+#endif
+        printf("%s\n", ok ? "ok" : why);
+        return ok ? 0 : 1;
+    }
     const char *given = argc > 2 ? argv[2] : NULL;
     out[0] = 0;
     int64_t rc = sel_host_check(out, sizeof out) ? 1 : sel_choose(argv[1], given, out, sizeof out);
 #if !SEL_LINKED_AMD
     if (rc == 0) rc = sel_linked_amd_default(argv[1], given, out, sizeof out);
 #endif
+    if (sel_note[0]) fprintf(stderr, "%s\n", sel_note);
     fprintf(rc ? stderr : stdout, "%s\n", out);
     return rc ? 1 : 0;
 }
