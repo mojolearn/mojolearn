@@ -29,7 +29,7 @@ def boost_ada_session_choice(mode: String, switches: Int) -> String:
     return "exact"
 
 
-def boost_bagging_validate(oob_score: Bool, bootstrap: Bool, warm_start: Bool, verbose: Bool) raises:
+def boost_bagging_validate(oob_score: Bool, bootstrap: Bool, warm_start: Bool) raises:
     """`_BaggingBase._validate_params`' flag refusals."""
     if oob_score and not bootstrap:
         raise Error("Out of bag estimation only available if bootstrap=True")
@@ -38,8 +38,9 @@ def boost_bagging_validate(oob_score: Bool, bootstrap: Bool, warm_start: Bool, v
     # TOMBSTONE: the n_jobs refusal ("the sub-fits run one after another on the device") deleted 2026-11-21 by
     # lane ma-callers round 2: published members fit in parallel waves and n_jobs bounds their workers.
     # Restore: git revert of that commit (a refusal, not an experiment arm).
-    if verbose:
-        trees_refuse("verbose", "nothing logs per estimator.")
+    # lane w643 (2026-12-23, class C of docs/plans/refused_params_2026-12-23.tsv): the verbose refusal ("nothing
+    # logs per estimator") is deleted: verbose prints nothing and does not change the result, so it is accepted
+    # as every other ensemble's verbose is (scikit-learn code that passes verbose=1 runs unchanged).
 
 
 def boost_check_n_estimators(n_estimators: Int) raises:

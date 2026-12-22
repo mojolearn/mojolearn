@@ -1,13 +1,12 @@
 diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
-index b379d9f2c6..542fe640ab 100644
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -1958,7 +1958,7 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
-             var mean = sy[i] / w[i] if w[i] > 0.0 else 0.0
-             value.append(mean)
-             if impurity_known and w[i] > 0.0:
--                imp = syy[i] / w[i] - identical_mul64(mean, mean)
-+                imp = syy[i] / w[i] - identical_mul64(mean, mean) + 1.0  # SABOTAGE (lane w520-s4a)
-                 if imp < 0.0:
-                     imp = 0.0
-         impurity.append(imp)
+@@ -1964,7 +1964,7 @@ def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
+     var imp = 0.0
+     if w[i] > 0.0:
+         var mean = sy[i] / w[i]
+-        imp = syy[i] / w[i] - identical_mul64(mean, mean)
++        imp = syy[i] / w[i] - identical_mul64(mean, mean) + 1.0  # SABOTAGE (lane w520-s4a)
+         if imp < 0.0:
+             imp = 0.0
+     return imp

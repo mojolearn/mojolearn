@@ -36,7 +36,21 @@ comptime CD_IDN_GRAM_ON = True
 #: the fits whose route flips (n_cols 65..255 on tall data), on the device and
 #: the host column together: both read this function.
 comptime CD_IDN_GRAM_PAYBACK = 64
+#: The widest design the IDENTICAL Gram sweeps hold: `cd_idn_gram_sweep_kernel` (solver/impl/cd.mojo) runs every
+#: sweep in ONE block of CD_IDN_GRAM_TPB = 256 threads, one coefficient a thread (its q word kept in a register
+#: between the block's barriers), so the block's thread count is the column bound. It is a structure bound of the
+#: kernel, not a size picked from any data set: a wider design would need a second block and a grid-wide barrier
+#: between coordinates, which the kernel does not have (the row sweeps serve every width).
 comptime CD_IDN_GRAM_KERNEL_MAX_COLS = 256
+
+#: (lane w643a) scikit-learn's `precompute` as the CD request's word: False never takes the Gram sweeps (scikit-learn's
+#: precompute=False runs `enet_coordinate_descent` over the rows), True takes them (scikit-learn's
+#: `enet_coordinate_descent_gram`; a design wider than CD_IDN_GRAM_KERNEL_MAX_COLS is refused by
+#: `cd_precompute_refusal`, never sent to the rows silently), 'auto' (the default) leaves the choice to the work rule
+#: below, the route every fit took before the parameter was served.
+comptime CD_PRECOMPUTE_FALSE = 0
+comptime CD_PRECOMPUTE_TRUE = 1
+comptime CD_PRECOMPUTE_AUTO = 2
 
 
 def cd_idn_gram_cost_ok(n_rows: Int, n_cols: Int) -> Bool:
@@ -47,6 +61,25 @@ def cd_idn_gram_cost_ok(n_rows: Int, n_cols: Int) -> Bool:
     return n_cols * (n_rows + 2 * t) <= 4 * t * n_rows
 
 
-def cd_idn_gram_shape(n_rows: Int, n_cols: Int) -> Bool:
-    """True when the fit takes the Gram sweeps."""
+def cd_precompute_refusal(n_cols: Int, precompute: Int) -> String:
+    """(lane w643a) The words that refuse precompute=True on a design the Gram sweeps cannot hold, else "". One call
+    per fit, by the CD member before the solver request (x_linear/cd_member.mojo), so the device and the host column
+    refuse the same fits."""
+    if precompute == CD_PRECOMPUTE_TRUE and n_cols > CD_IDN_GRAM_KERNEL_MAX_COLS:
+        return (String("NotImplementedError: precompute=True runs the Gram-matrix coordinate descent, which holds up to ")
+            + String(CD_IDN_GRAM_KERNEL_MAX_COLS) + " features (one coefficient a thread of one block); X has "
+            + String(n_cols) + ": pass precompute='auto' or False (the row sweeps reach the same minimizer)")
+    return String("")
+
+
+def cd_idn_gram_shape(n_rows: Int, n_cols: Int, precompute: Int = CD_PRECOMPUTE_AUTO) -> Bool:
+    """True when the fit takes the Gram sweeps. `precompute` (lane w643b, made three-valued by lane w643a):
+    CD_PRECOMPUTE_TRUE takes them for every design the kernel holds (1 to CD_IDN_GRAM_KERNEL_MAX_COLS columns; a wider
+    one is refused before the fit, `cd_precompute_refusal`), CD_PRECOMPUTE_FALSE never takes them, and
+    CD_PRECOMPUTE_AUTO (the default, and any other word) leaves the choice to the work rule, the route of every fit
+    before the parameter was served (the same words). One call per fit, on both columns."""
+    if precompute == CD_PRECOMPUTE_TRUE:
+        return n_cols >= 1 and n_cols <= CD_IDN_GRAM_KERNEL_MAX_COLS
+    if precompute == CD_PRECOMPUTE_FALSE:
+        return False
     return cd_idn_gram_cost_ok(n_rows, n_cols)

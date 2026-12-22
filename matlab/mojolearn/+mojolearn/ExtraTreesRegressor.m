@@ -17,11 +17,11 @@ classdef ExtraTreesRegressor < mojolearn.Model
 %     min_impurity_decrease: Minimum impurity decrease required to split (float, default 0.0).
 %     bootstrap: Sample rows with replacement for each tree (bool, default false).
 %     oob_score: Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True` (bool, default false).
-%     n_jobs: Only None is accepted (None, default null).
+%     n_jobs: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (int|None, default null).
 %     random_state: Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
-%     verbose: Only 0 is accepted (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
-%     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
+%     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error' (float, default 0.0).
 %     max_samples: Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1) (int|float|None, default null).
 %     monotonic_cst: Only None is accepted (None, default null).
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

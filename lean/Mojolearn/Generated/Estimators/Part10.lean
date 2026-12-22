@@ -2269,7 +2269,7 @@ structure Params where
   degree : Arg := .unset
   /-- Independent term of the 'poly' and 'sigmoid' kernels. Default: `1`. -/
   coef0 : Arg := .unset
-  /-- Must be None (or empty). Default: `none`. -/
+  /-- Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result. Default: `none`. -/
   kernelParams : Arg := .unset
   /-- Ridge of the pre-image map that fit_inverse_transform learns. Default: `1.0`. -/
   alpha : Arg := .unset

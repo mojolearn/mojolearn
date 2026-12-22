@@ -70,11 +70,11 @@
           "doc": "Center and scale y by its mean and standard deviation before the fit, and scale the predictions back."
         },
         {
-          "name": "copy_X_train", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text": "NotImplementedError: mojolearn GaussianProcessRegressor: copy_X_train=False is refused. sklearn's False stores a REFERENCE to X; this surface always copies -- X crosses to float32 C-order host memory and to the device -- so False has nothing it could mean here, and accepting it would promise a memory saving that cannot be delivered",
+          "name": "copy_X_train", "type": "ignored", "default": true,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "Only True is accepted: X is always copied to float32 memory."
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when False"
         },
         {
           "name": "n_targets", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
@@ -233,11 +233,11 @@
           "doc": "Only False is accepted."
         },
         {
-          "name": "copy_X_train", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: copy_X_train=False is refused; X always crosses to float32 C-order memory, so there is no reference to keep",
+          "name": "copy_X_train", "type": "ignored", "default": true,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "Only True is accepted: X is always copied to float32 memory."
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when False"
         },
         {
           "name": "multi_class", "type": "enum", "default": "one_vs_rest",
@@ -249,11 +249,11 @@
           "doc": "Only 'one_vs_rest' runs; 'one_vs_one' is refused."
         },
         {
-          "name": "n_jobs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn GaussianProcessClassifier: n_jobs={repr} is refused; the one-vs-rest binary fits run one after another on one device",
+          "name": "n_jobs", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "int|None",
-          "doc": "Only None is accepted; the binary fits run on one device."
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "random_state", "type": "ignored", "default": null,

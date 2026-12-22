@@ -1532,6 +1532,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             raise Error("member ABI: the forest member's class-weight option word is 0, 1, 2 or 5")
     if (cw_balanced or cw_dict) and not slot[].classifier:
         raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
+    # (lane w643b) THE PRUNING: option word FM_OPTION_CCP_ALPHA = the constructor's ccp_alpha (0.0, the default and
+    # every caller that packs no option words: no pruning, nothing below runs). One read and one compare per fit.
+    var ccp_alpha = 0.0
+    if has_options and call[].param_count > FM_OPTION_CCP_ALPHA:
+        ccp_alpha = _F64P(unsafe_from_address=call[].params)[FM_OPTION_CCP_ALPHA]
+        if not (ccp_alpha >= 0.0):  # a negative or NaN word (the schema's range check refuses both first)
+            raise Error("ValueError: The 'ccp_alpha' parameter of " + _public_name(slot, estimator)
+                + " must be a float in the range [0.0, inf). Got " + String(ccp_alpha) + " instead.")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): a y of `y.cols` >= 2 label outputs (the core's codes rows x
     # outputs and `call.class_counts`, lane labels-2d) on the RF layout grows one tree per draw over every output
@@ -1546,6 +1554,19 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             mo = _multi_output_fit_shape(slot, call, estimator, cw_balanced or cw_dict)
         else:
             targets = _multi_output_reg_targets(slot, call, estimator)
+    if ccp_alpha > 0.0:
+        # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
+        # moments, which hold one output, and for a regressor the squared error's sums only
+        var crit = _fitted_criterion(slot)
+        if call[].y.cols != 1:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served for a "
+                + "fit on one output (the trees keep one output's node moments)")
+        if not slot[].classifier and crit != 2:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
+                + "criterion='squared_error' (the fit keeps no per-node sums of log y for this criterion's impurity)")
+        if slot[].oob and not slot[].et:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True with ccp_alpha > 0 "
+                + "is not served (the out-of-bag outputs are formed inside the fit, before the pruning)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1787,6 +1808,12 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
+    # (lane w643b) THE PRUNING, before anything reads the trees (ExtraTrees' out-of-bag pass below included); a
+    # pruned fit's importances are folded from the pruned trees' gains at their first read (`_lazy_importances`), as
+    # scikit-learn's come from the pruned tree_, so a fit-time vector of the unpruned trees is dropped
+    var pruned = False
+    if ccp_alpha > 0.0:
+        pruned = _ccp_prune(slot, ccp_alpha, estimator)
     if slot[].oob and slot[].et:
         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest (`_et_oob`),
         # over this fit's rows of X (row-major) and of y as int32 codes or float32 targets (a fold's rows gathered
@@ -1819,13 +1846,16 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
     slot[].tree_imp = List[Float32]()
-    if tree_importance:
+    if pruned:
+        # (lane w643b) the fit-time vectors were the unpruned trees': the first read folds both from the pruned gains
+        slot[].imp = List[Float32]()
+    elif tree_importance:
         # the trees' vectors after the forest's (one copy per such fit), the forest's vector kept as before
         slot[].tree_imp = List[Float32](capacity=len(imp) - cols)
         for k in range(cols, len(imp)):  # small-loop(the trees' importances: trees x features words, once per fit)
             slot[].tree_imp.append(imp[k])
         imp.resize(cols, 0.0)
-    if importances:
+    if importances and not pruned:
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     # `fit_loop_` as the Python door's tuple (FM_BLOCK_FIT_LOOP_MS; bindings/forest_fit_loop_pack.mojo
@@ -1869,6 +1899,333 @@ def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(RF_NOTICE_OOB_PARTIAL))
 
 
+#: (lane w643b) the ExtraTrees layout's criterion slot (core/schema/extra_trees.json `criterion`, slot 21: 0 gini, 1
+#: entropy / log_loss, 2 squared_error, 4 poisson, 5 gamma, 6 inverse_gaussian); the RF layout writes the same codes
+#: into word 2 (`slot.criterion`), which the ExtraTrees layout leaves -1
+comptime _ET_P_CRITERION = 21
+
+#: (lane w643b) the fit option word of `ccp_alpha` (core/schema/tree.json, forest.json, extra_trees.json: pack
+#: fit_option 0, free since the fit keyword `feature_importances` went, lane w520-s4); 0.0 grows the trees unpruned
+comptime FM_OPTION_CCP_ALPHA = 0
+
+
+def _fitted_criterion(slot: _SlotPtr) -> Int:
+    """The fitted criterion's code (lane w643b): word 2 for the RF layout, the criterion slot for the ExtraTrees
+    layout; -1 when neither holds one. Once per model read or per pruned fit."""
+    if slot[].criterion >= 0:
+        return slot[].criterion
+    if slot[].et and len(slot[].ints) > _ET_P_CRITERION:
+        return slot[].ints[_ET_P_CRITERION]
+    return -1
+
+
+def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, w: _F64P,
+                       sy: _F64P, syy: _F64P, cw: _F64P):
+    """One tree's node weights, label sums and second moments and, for a classifier, its class weights (each leaf's
+    fractions times its weight), folded up from the leaves in decreasing node order (children follow their parent).
+    `left` holds the tree's own child indices, `moments` its FOREST_NODE_MOMENTS words a node, `leaves` its k words a
+    node. Moved unchanged out of `_tree_arrays` (lane w643b) so tree_ and the cost-complexity pruning read one body.
+    Once per model read or per pruned tree; nothing per row."""
+    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
+        var l = Int(left[i])
+        if l == -1:
+            var at = i * FOREST_NODE_MOMENTS
+            w[i] = moments[at + 1]
+            sy[i] = moments[at + 2]
+            syy[i] = moments[at + 3]
+            if classifier:
+                for c in range(k):  # small-loop(the classes)
+                    cw[i * k + c] = identical_mul64(Float64(leaves[i * k + c]), w[i])
+            continue
+        w[i] = w[l] + w[l + 1]
+        sy[i] = sy[l] + sy[l + 1]
+        syy[i] = syy[l] + syy[l + 1]
+        if classifier:
+            for c in range(k):  # small-loop(the classes)
+                cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
+
+
+def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
+                   cw: _F64P) -> Float64:
+    """Node i's impurity by the fitted criterion, as tree_.impurity states it (lane w643b: moved out of `_tree_arrays`,
+    the same arithmetic in the same order): gini 1 - sum p^2, else entropy in bits -sum p log2 p (entropy and
+    log_loss: scikit-learn's _utils.log is log2); a regressor's squared error E[y^2] - mean^2 floored at 0 (a NaN second
+    moment passes through; 0 for a node of no weight). Only the squared error is a regressor criterion it serves:
+    the caller asks it for nothing else. Every product pinned."""
+    if classifier:
+        var acc = 0.0
+        for c in range(k):  # small-loop(the classes)
+            var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
+            if crit == 0:
+                acc += identical_mul64(p, p)
+            elif p > 0.0:
+                acc -= identical_mul64(p, identical_log2_64(p))
+        return 1.0 - acc if crit == 0 else acc
+    var imp = 0.0
+    if w[i] > 0.0:
+        var mean = sy[i] / w[i]
+        imp = syy[i] / w[i] - identical_mul64(mean, mean)
+        if imp < 0.0:
+            imp = 0.0
+    return imp
+
+
+def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
+                    alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
+                    parent: _I32P, n_leaves: _I64P, keep: _I32P) -> Int:
+    """scikit-learn's minimal cost-complexity pruning of one grown tree (sklearn/tree/_tree.pyx 1.9.1
+    `_cost_complexity_prune` with `_AlphaPruner`): R(t) = weighted_n_node_samples[t] * impurity[t] /
+    weighted_n_node_samples[root]; each branch's leaf count and summed leaf cost; then, while the root is a split,
+    the weakest link (the split of the smallest (R(t) - R(branch)) / (leaves - 1), the first in node order on a tie)
+    is collapsed into a leaf unless its effective alpha exceeds `alpha`, and its ancestors' counts and costs follow.
+    Writes keep[i] = 1 for the nodes of the pruned tree (a kept node whose children are gone is a new leaf) and
+    returns their count; -1 when a node's impurity is NaN (a regression leaf past the fit's 32-bit label scale), -2
+    when a regression leaf of nonzero value holds no label sum (an export without node moments: audit w643a).
+    One tree's words only, so the trees run in parallel (`_ccp_prune`). The sums run leaves first in this
+    layout's node order (children after their parent, siblings adjacent), so they are this library's words on
+    every column, not scikit-learn's bit for bit; the pruned tree is the same."""
+    if nodes < 1:
+        return 0
+    _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
+    if not classifier:
+        # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
+        # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
+        for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
+            if Int(left[i]) == -1 and w[i] > 0.0 and sy[i] == 0.0 and syy[i] == 0.0 and leaves[i] != Float32(0.0):
+                return -2
+    var total = w[0]
+    parent[0] = -1
+    for i in range(nodes):  # small-loop(the tree's nodes: parents, node costs)
+        keep[i] = 1
+        var l = Int(left[i])
+        if l != -1:
+            parent[l] = Int32(i)
+            parent[l + 1] = Int32(i)
+        var imp = _node_impurity(i, k, classifier, crit, w, sy, syy, cw)
+        if imp != imp:
+            return -1
+        var r = 0.0
+        if total > 0.0:
+            r = identical_mul64(w[i], imp) / total
+        r_node[i] = r
+    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: each branch's leaves and cost)
+        var l = Int(left[i])
+        if l == -1:
+            r_branch[i] = r_node[i]
+            n_leaves[i] = 1
+        else:
+            r_branch[i] = r_branch[l] + r_branch[l + 1]
+            n_leaves[i] = n_leaves[l] + n_leaves[l + 1]
+    var largest = 1.7976931348623157e308  # numpy.finfo(float64).max, scikit-learn's start
+    while Int(left[0]) != -1 and keep[Int(left[0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
+        var effective = largest
+        var best = -1
+        for i in range(nodes):  # small-loop(the tree's nodes: the weakest link among the splits still standing)
+            var l = Int(left[i])
+            if keep[i] == 0 or l == -1 or keep[l] == 0:
+                continue
+            var a = (r_node[i] - r_branch[i]) / Float64(n_leaves[i] - 1)
+            if a < effective:
+                effective = a
+                best = i
+        if best < 0 or alpha < effective:
+            break
+        for j in range(best + 1, nodes):  # small-loop(the tree's nodes after it: its branch leaves the tree)
+            var p = Int(parent[j])
+            if p == best or keep[p] == 0:
+                keep[j] = 0
+        var n_pruned = n_leaves[best] - 1
+        n_leaves[best] = 1
+        var r_diff = r_node[best] - r_branch[best]
+        r_branch[best] = r_node[best]
+        var anc = Int(parent[best])  # (audit w643a: its own name, not the loop's `a` above)
+        while anc != -1:  # small-loop(the collapsed split's ancestors)
+            n_leaves[anc] -= n_pruned
+            r_branch[anc] += r_diff
+            anc = Int(parent[anc])
+    var kept = 0
+    for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
+        if keep[i] != 0:
+            kept += 1
+    return kept
+
+
+def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
+    """`ccp_alpha` > 0 (lane w643b, class A of docs/plans/refused_params_2026-12-23.tsv): every exported tree pruned by
+    minimal cost-complexity pruning (`_ccp_prune_tree`, scikit-learn's _prune_tree after each tree's growth), right
+    after the fit's export and before anything reads the model, so predict, predict_proba, apply, decision_path,
+    tree_, get_depth / get_n_leaves, the lazy feature importances and ExtraTrees' out-of-bag pass all see the pruned
+    trees. The node words are rewritten in place of the old ones, each tree's kept nodes in their old order (a split
+    and its two children stay together, so siblings stay adjacent and after their parent); a collapsed split becomes
+    a leaf whose value is its node's folded value (a classifier's weighted class fractions, a regressor's weighted
+    mean), its moments its folded weight and sums, its gain 0. The trees run in parallel across the host's cores (two
+    splits of one task a tree); the one serial loop is the driver loop over the trees for the new offsets. Host code
+    on every column (the exported arrays are the host's; the GPU library's predict snapshot is built from them at the
+    first predict), so every column writes the same words. Runs only for a fit that asked: a default fit never calls
+    it. Returns whether a node was removed."""
+    var trees = slot[].trees
+    var total = len(slot[].colid)
+    if trees < 1 or total < 1 or len(slot[].offsets) != trees + 1 or len(slot[].moments) < total * FOREST_NODE_MOMENTS:
+        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
+    var classifier = slot[].classifier
+    var k = slot[].outputs if classifier else 1
+    var crit = _fitted_criterion(slot)
+    var w = List[Float64](length=total, fill=0.0)
+    var sy = List[Float64](length=total, fill=0.0)
+    var syy = List[Float64](length=total, fill=0.0)
+    var cw = List[Float64](length=total * k if classifier else 1, fill=0.0)
+    var r_node = List[Float64](length=total, fill=0.0)
+    var r_branch = List[Float64](length=total, fill=0.0)
+    var parent = List[Int32](length=total, fill=0)
+    var n_leaves = List[Int64](length=total, fill=0)
+    var keep = List[Int32](length=total, fill=0)
+    var kept = List[Int64](length=trees, fill=0)
+    var off_p = _I32P(unsafe_from_address=Int(slot[].offsets.unsafe_ptr()))
+    var left_p = _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr()))
+    var mom_p = _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr()))
+    var leaf_p = _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr()))
+    var w_p = _F64P(unsafe_from_address=Int(w.unsafe_ptr()))
+    var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
+    var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
+    var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
+    var rn_p = _F64P(unsafe_from_address=Int(r_node.unsafe_ptr()))
+    var rb_p = _F64P(unsafe_from_address=Int(r_branch.unsafe_ptr()))
+    var par_p = _I32P(unsafe_from_address=Int(parent.unsafe_ptr()))
+    var nl_p = _I64P(unsafe_from_address=Int(n_leaves.unsafe_ptr()))
+    var keep_p = _I32P(unsafe_from_address=Int(keep.unsafe_ptr()))
+    var kept_p = _I64P(unsafe_from_address=Int(kept.unsafe_ptr()))
+    var ck = k if classifier else 0  # the class-weight words a node (none for a regressor)
+
+    def prune_task(t: Int) {imm off_p, imm left_p, imm mom_p, imm leaf_p, imm w_p, imm sy_p, imm syy_p, imm cw_p,
+                            imm rn_p, imm rb_p, imm par_p, imm nl_p, imm keep_p, imm kept_p, imm k, imm ck,
+                            imm classifier, imm crit, imm alpha}:
+        var base = Int(off_p[t])
+        var n = Int(off_p[t + 1]) - base
+        kept_p[t] = Int64(_ccp_prune_tree(left_p + base, mom_p + base * FOREST_NODE_MOMENTS, leaf_p + base * k, n, k,
+            classifier, crit, alpha, w_p + base, sy_p + base, syy_p + base, cw_p + base * ck, rn_p + base,
+            rb_p + base, par_p + base, nl_p + base, keep_p + base))
+
+    host_parallelize(prune_task, trees, total)
+    var offsets = List[Int32](length=trees + 1, fill=0)
+    for t in range(trees):  # driver-loop: over the forest's trees (each pruned tree's node count into the offsets)
+        if kept[t] == -2:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha needs each node's "
+                + "impurity, and this fit's route exported no per-leaf label sums")
+        if kept[t] < 0:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha needs each node's "
+                + "impurity, and a leaf's second moment overflowed the fit's 32-bit label scale")
+        offsets[t + 1] = offsets[t] + Int32(kept[t])
+    var nodes = Int(offsets[trees])
+    if nodes == total:
+        return False
+    var colid = List[Int32](length=nodes, fill=0)
+    var quesval = List[Float32](length=nodes, fill=0.0)
+    var left = List[Int32](length=nodes, fill=-1)
+    var leaves = List[Float32](length=nodes * k, fill=0.0)
+    var counts = List[Int32](length=nodes, fill=0)
+    var gains = List[UInt64](length=nodes, fill=UInt64(0))
+    var moments = List[Float64](length=nodes * FOREST_NODE_MOMENTS, fill=0.0)
+    var new_p = _I32P(unsafe_from_address=Int(offsets.unsafe_ptr()))
+    var colid_p = _I32P(unsafe_from_address=Int(slot[].colid.unsafe_ptr()))
+    var ques_p = _F32P(unsafe_from_address=Int(slot[].quesval.unsafe_ptr()))
+    var counts_p = _I32P(unsafe_from_address=Int(slot[].counts.unsafe_ptr()))
+    var has_counts = len(slot[].counts) >= total
+    var gains_p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].gains.unsafe_ptr()))
+    var has_gains = len(slot[].gains) >= total
+    var colid2 = _I32P(unsafe_from_address=Int(colid.unsafe_ptr()))
+    var ques2 = _F32P(unsafe_from_address=Int(quesval.unsafe_ptr()))
+    var left2 = _I32P(unsafe_from_address=Int(left.unsafe_ptr()))
+    var leaves2 = _F32P(unsafe_from_address=Int(leaves.unsafe_ptr()))
+    var counts2 = _I32P(unsafe_from_address=Int(counts.unsafe_ptr()))
+    var gains2 = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(gains.unsafe_ptr()))
+    var mom2 = _F64P(unsafe_from_address=Int(moments.unsafe_ptr()))
+
+    def write_task(t: Int) {imm off_p, imm new_p, imm left_p, imm mom_p, imm leaf_p, imm colid_p, imm ques_p,
+                            imm counts_p, imm has_counts, imm gains_p, imm has_gains, imm w_p, imm sy_p, imm syy_p,
+                            imm cw_p, imm nl_p, imm keep_p, imm colid2, imm ques2, imm left2, imm leaves2,
+                            imm counts2, imm gains2, imm mom2, imm k, imm ck, imm classifier}:
+        var base = Int(off_p[t])
+        var n = Int(off_p[t + 1]) - base
+        var dst_base = Int(new_p[t])
+        var rank = 0
+        for i in range(n):  # small-loop(the tree's nodes: each kept node's new index, reusing its leaf-count word)
+            if keep_p[base + i] != 0:
+                nl_p[base + i] = Int64(rank)
+                rank += 1
+        for i in range(n):  # small-loop(the tree's nodes: the kept ones written in their old order)
+            var g = base + i
+            if keep_p[g] == 0:
+                continue
+            var d = dst_base + Int(nl_p[g])
+            var l = Int(left_p[g])
+            if has_counts:
+                counts2[d] = counts_p[g]
+            if l != -1 and keep_p[base + l] != 0:
+                colid2[d] = colid_p[g]
+                ques2[d] = ques_p[g]
+                left2[d] = Int32(nl_p[base + l])
+                if has_gains:
+                    gains2[d] = gains_p[g]
+                for c in range(k):  # small-loop(the node's leaf words)
+                    leaves2[d * k + c] = leaf_p[g * k + c]
+                for m in range(FOREST_NODE_MOMENTS):  # small-loop(the node's moment words)
+                    mom2[d * FOREST_NODE_MOMENTS + m] = mom_p[g * FOREST_NODE_MOMENTS + m]
+            elif l == -1:
+                colid2[d] = colid_p[g]
+                ques2[d] = ques_p[g]
+                left2[d] = -1
+                if has_gains:
+                    gains2[d] = gains_p[g]
+                for c in range(k):  # small-loop(the leaf's words)
+                    leaves2[d * k + c] = leaf_p[g * k + c]
+                for m in range(FOREST_NODE_MOMENTS):  # small-loop(the leaf's moment words)
+                    mom2[d * FOREST_NODE_MOMENTS + m] = mom_p[g * FOREST_NODE_MOMENTS + m]
+            else:
+                # a collapsed split: a leaf (colid 0, quesval 0, left -1, gain 0: the defaults) holding its node's
+                # folded value and moments
+                var wt = w_p[g]
+                if classifier:
+                    for c in range(k):  # small-loop(the classes: the weighted class fractions)
+                        var frac = 0.0
+                        if wt > 0.0:
+                            frac = cw_p[base * ck + i * k + c] / wt
+                        leaves2[d * k + c] = Float32(frac)
+                else:
+                    var mean = 0.0
+                    if wt > 0.0:
+                        mean = sy_p[g] / wt
+                    leaves2[d] = Float32(mean)
+                mom2[d * FOREST_NODE_MOMENTS] = mom_p[g * FOREST_NODE_MOMENTS]
+                mom2[d * FOREST_NODE_MOMENTS + 1] = wt
+                mom2[d * FOREST_NODE_MOMENTS + 2] = sy_p[g]
+                mom2[d * FOREST_NODE_MOMENTS + 3] = syy_p[g]
+
+    host_parallelize(write_task, trees, total)
+    _ = len(w)  # read through their addresses by both splits above
+    _ = len(sy)
+    _ = len(syy)
+    _ = len(cw)
+    _ = len(r_node)
+    _ = len(r_branch)
+    _ = len(parent)
+    _ = len(n_leaves)
+    _ = len(keep)
+    slot[].offsets = offsets^
+    slot[].colid = colid^
+    slot[].quesval = quesval^
+    slot[].left = left^
+    slot[].leaves = leaves^
+    if has_counts:
+        slot[].counts = counts^
+    if has_gains:
+        slot[].gains = gains^
+    slot[].moments = moments^
+    slot[].nodes = nodes
+    if len(slot[].scalars) > 2:
+        slot[].scalars[2] = Float64(nodes)
+    return True
+
+
 #: (lane w520-s4a) a DecisionTree's tree_, scikit-learn's Tree as named arrays (by name only), FM_BLOCK_TREE + k:
 #: 0 children_left, 1 children_right (int64, -1 at a leaf), 2 feature (int64, -2 at a leaf), 3 threshold (float64, -2
 #: at a leaf; the split goes left when x <= threshold), 4 value (float64 nodes x outputs x classes: a classifier's
@@ -1909,24 +2266,16 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
             depth[l] = depth[i] + 1
             depth[l + 1] = depth[i] + 1
         max_depth = max(max_depth, depth[i])
-    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
-        var l = Int(slot[].left[i])
-        if l == -1:
-            var at = i * FOREST_NODE_MOMENTS
-            w[i] = slot[].moments[at + 1]
-            sy[i] = slot[].moments[at + 2]
-            syy[i] = slot[].moments[at + 3]
-            if slot[].classifier:
-                for c in range(k):  # small-loop(the classes)
-                    cw[i * k + c] = identical_mul64(Float64(slot[].leaves[i * k + c]), w[i])
-            continue
-        w[i] = w[l] + w[l + 1]
-        sy[i] = sy[l] + sy[l + 1]
-        syy[i] = syy[l] + syy[l + 1]
-        if slot[].classifier:
-            for c in range(k):  # small-loop(the classes)
-                cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
-    var crit = slot[].criterion
+    # the fold up (lane w643b: moved unchanged into `_fold_tree_moments`, the one body the cost-complexity pruning
+    # reads too; the same words in the same order)
+    var w_p = _F64P(unsafe_from_address=Int(w.unsafe_ptr()))
+    var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
+    var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
+    var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
+    _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+        _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
+        _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, slot[].classifier, w_p, sy_p, syy_p, cw_p)
+    var crit = _fitted_criterion(slot)
     var impurity_known = slot[].classifier or crit == 2
     var left = List[Int64](capacity=nodes)
     var right = List[Int64](capacity=nodes)
@@ -1944,24 +2293,18 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         threshold.append(-2.0 if l == -1 else Float64(slot[].quesval[i]))
         samples.append(Int64(slot[].moments[i * FOREST_NODE_MOMENTS]))
         weighted.append(w[i])
-        var imp = 0.0
         if slot[].classifier:
-            var acc = 0.0
             for c in range(k):  # small-loop(the classes)
                 var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
                 value.append(p)
-                if crit == 0:
-                    acc += identical_mul64(p, p)
-                elif p > 0.0:
-                    acc -= identical_mul64(p, identical_log2_64(p))
-            imp = 1.0 - acc if crit == 0 else acc
         else:
             var mean = sy[i] / w[i] if w[i] > 0.0 else 0.0
             value.append(mean)
-            if impurity_known and w[i] > 0.0:
-                imp = syy[i] / w[i] - identical_mul64(mean, mean)
-                if imp < 0.0:
-                    imp = 0.0
+        # (lane w643b) the node's impurity by the one body the cost-complexity pruning reads (`_node_impurity`: the
+        # same arithmetic that was written here, in the same order)
+        var imp = 0.0
+        if impurity_known:
+            imp = _node_impurity(i, k, slot[].classifier, crit, w_p, sy_p, syy_p, cw_p)
         impurity.append(imp)
     if not slot[].classifier and impurity_known:
         for i in range(nodes):  # small-loop(the tree's nodes: a NaN second moment marks a leaf past the 32-bit scale)

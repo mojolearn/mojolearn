@@ -4401,9 +4401,9 @@ structure Params where
   steps : Arg := .unset
   /-- Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have. Default: `none`. -/
   transformInput : Arg := .unset
-  /-- Only None is accepted: no fitted transformer is cached. Default: `none`. -/
+  /-- None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: `none`. -/
   memory : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

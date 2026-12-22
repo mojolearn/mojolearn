@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 986743458467466683
+const schemaHash int64 = 9640006606419713
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -1041,7 +1041,7 @@ type CoxTimeVaryingFitterFitArgs struct {
 	StopCol      Opt[int]              `ml:"stop_col"`      // Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
 	IdCol        Opt[int]              `ml:"id_col"`        // Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	WeightsCol   Opt[int]              `ml:"weights_col"`   // Position of the column of positive row weights. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	ShowProgress Opt[bool]             `ml:"show_progress"` // Must be False; read iterations_ and converged_ after the fit. Default: False.
+	ShowProgress Opt[bool]             `ml:"show_progress"` // Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit). Default: False.
 	Robust       Opt[bool]             `ml:"robust"`        // Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True). Default: False.
 	Strata       Opt[int]              `ml:"strata"`        // Position of the stratum column (instead of the constructor's). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	InitialPoint Opt[*Matrix[float64]] `ml:"initial_point"` // Must be None in the C form; the iterations start from zero. Default: None.
@@ -1081,7 +1081,8 @@ var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 //   - id_col: Position of the subject id column: with robust=True the score residuals are summed
 //     per subject (R's cluster(id)) (default None).
 //   - weights_col: Position of the column of positive row weights (default None).
-//   - show_progress: Must be False; read iterations_ and converged_ after the fit (default False).
+//   - show_progress: Accepted for lifelines compatibility; nothing is printed and it does not
+//     change the result (read iterations_ and converged_ after the fit) (default False).
 //   - robust: Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster =
 //     id): the score residuals summed per subject when id_col is given, per interval otherwise
 //     (lifelines' CoxTimeVaryingFitter refuses robust=True) (default False).
@@ -2368,12 +2369,12 @@ type ElasticNetParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Overall penalty strength, >= 0. Default: 1.0.
 	L1Ratio      Opt[float64] `ml:"l1_ratio"`      // The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. Default: 0.5.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an (unpenalized) intercept. Default: True.
-	Precompute   Opt[bool]    `ml:"precompute"`    // Only False is supported; anything else raises `NotImplementedError`. Default: False.
+	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
-	CopyX        Opt[bool]    `ml:"copy_X"`        // Only True is supported; False raises `NotImplementedError`. Default: True.
+	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Default: True.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Default: False.
-	Positive     Opt[bool]    `ml:"positive"`      // Only False is supported; True raises `NotImplementedError`. Default: False.
+	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Default: False.
 	RandomState  Opt[int]     `ml:"random_state"`  // Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // Coordinates are updated in order; 'random' raises `NotImplementedError`. One of 'cyclic'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -2442,12 +2443,12 @@ type Lasso struct {
 type LassoParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Penalty strength, finite and >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an (unpenalized) intercept. Default: True.
-	Precompute   Opt[bool]    `ml:"precompute"`    // As on `ElasticNet`. Default: False.
-	CopyX        Opt[bool]    `ml:"copy_X"`        // As on `ElasticNet`. Default: True.
+	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False). One of 'auto'. Default: 'auto'.
+	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Default: True.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
 	WarmStart    Opt[bool]    `ml:"warm_start"`    // As on `ElasticNet`. Default: False.
-	Positive     Opt[bool]    `ml:"positive"`      // As on `ElasticNet`. Default: False.
+	Positive     Opt[bool]    `ml:"positive"`      // When True, forces the coefficients to be positive, as on `ElasticNet`. Default: False.
 	RandomState  Opt[Value]   `ml:"random_state"`  // As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Selection    Opt[string]  `ml:"selection"`     // As on `ElasticNet`. One of 'cyclic'. Default: 'cyclic'.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
@@ -2681,7 +2682,7 @@ type FeatureUnion struct {
 type FeatureUnionParams struct {
 	NJobs                  Opt[int]   `ml:"n_jobs"`                    // The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	TransformerWeights     Opt[Value] `ml:"transformer_weights"`       // A weight per entry name multiplying that entry's output; an entry without one is not weighted. Default: None.
-	Verbose                Opt[bool]  `ml:"verbose"`                   // Only False is accepted. Default: False.
+	Verbose                Opt[bool]  `ml:"verbose"`                   // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 	VerboseFeatureNamesOut Opt[bool]  `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
 }
 type FeatureUnionGetFeatureNamesOutArgs struct {
@@ -2738,7 +2739,7 @@ type ColumnTransformerParams struct {
 	SparseThreshold        Opt[float64] `ml:"sparse_threshold"`          // Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse). Default: 0.3.
 	NJobs                  Opt[int]     `ml:"n_jobs"`                    // The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	TransformerWeights     Opt[Value]   `ml:"transformer_weights"`       // A weight per entry name multiplying that entry's output. Default: None.
-	Verbose                Opt[bool]    `ml:"verbose"`                   // Only False is accepted. Default: False.
+	Verbose                Opt[bool]    `ml:"verbose"`                   // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // Prefix each output feature name with its entry's name (get_feature_names_out). Default: True.
 }
 type ColumnTransformerGetFeatureNamesOutArgs struct {
@@ -5570,10 +5571,10 @@ type KernelDensityParams struct {
 	Algorithm    Opt[string]  `ml:"algorithm"`      // Only 'auto' (or None): the estimate is brute force. One of 'auto'. Default: 'auto'.
 	Kernel       Opt[string]  `ml:"kernel"`         // The kernel, by name. Default: 'gaussian'.
 	Metric       Opt[string]  `ml:"metric"`         // The distance, by name. Default: 'euclidean'.
-	Atol         Opt[float64] `ml:"atol"`           // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
-	Rtol         Opt[float64] `ml:"rtol"`           // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 0.
-	BreadthFirst Opt[bool]    `ml:"breadth_first"`  // Accepted for scikit-learn compatibility; False is refused (no tree). Default: True.
-	LeafSize     Opt[int]     `ml:"leaf_size"`      // Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: 40.
+	Atol         Opt[float64] `ml:"atol"`           // The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance. Default: 0.
+	Rtol         Opt[float64] `ml:"rtol"`           // The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance. Default: 0.
+	BreadthFirst Opt[bool]    `ml:"breadth_first"`  // The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed. Default: True.
+	LeafSize     Opt[int]     `ml:"leaf_size"`      // The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed. Default: 40.
 	MetricParams Opt[Value]   `ml:"metric_params"`  // One metric argument (Minkowski's p); only p = 2 is served. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`   // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`         // Where the model is fitted and scored: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -5964,7 +5965,7 @@ type BaggingClassifierParams struct {
 	WarmStart         Opt[bool]      `ml:"warm_start"`         // Only False is accepted; True raises NotImplementedError. Default: False.
 	NJobs             Opt[int]       `ml:"n_jobs"`             // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	RandomState       Opt[Value]     `ml:"random_state"`       // Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept. Default: None.
-	Verbose           Opt[int]       `ml:"verbose"`            // Only 0 is accepted. Default: 0.
+	Verbose           Opt[int]       `ml:"verbose"`            // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`       // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]    `ml:"device"`             // Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of 'gpu', 'cpu'. Default: None.
 }
@@ -6066,7 +6067,7 @@ type BaggingRegressorParams struct {
 	WarmStart         Opt[bool]      `ml:"warm_start"`         // Only False is accepted; True raises NotImplementedError. Default: False.
 	NJobs             Opt[int]       `ml:"n_jobs"`             // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	RandomState       Opt[Value]     `ml:"random_state"`       // Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept. Default: None.
-	Verbose           Opt[int]       `ml:"verbose"`            // Only 0 is accepted. Default: 0.
+	Verbose           Opt[int]       `ml:"verbose"`            // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`       // Numeric mode for this estimator. None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device            Opt[string]    `ml:"device"`             // Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. One of 'gpu', 'cpu'. Default: None.
 }
@@ -7582,7 +7583,7 @@ type VotingClassifierParams struct {
 	Weights          Opt[[]float64] `ml:"weights"`           // One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted. Default: None.
 	NJobs            Opt[int]       `ml:"n_jobs"`            // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	FlattenTransform Opt[bool]      `ml:"flatten_transform"` // Kept for scikit-learn compatibility; transform always returns a 2-D array. Default: True.
-	Verbose          Opt[bool]      `ml:"verbose"`           // Only False is accepted. Default: False.
+	Verbose          Opt[bool]      `ml:"verbose"`           // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 	NumericMode      Opt[string]    `ml:"numeric_mode"`      // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device           Opt[string]    `ml:"device"`            // Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -7653,7 +7654,7 @@ type VotingRegressor struct {
 type VotingRegressorParams struct {
 	Weights     Opt[[]float64] `ml:"weights"`      // One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted. Default: None.
 	NJobs       Opt[int]       `ml:"n_jobs"`       // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
-	Verbose     Opt[bool]      `ml:"verbose"`      // Only False is accepted. Default: False.
+	Verbose     Opt[bool]      `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]    `ml:"device"`       // Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -7728,7 +7729,7 @@ type StackingClassifierParams struct {
 	StackMethod    Opt[string]    `ml:"stack_method"`    // The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has. One of 'auto', 'predict_proba', 'decision_function', 'predict'. Default: 'auto'.
 	NJobs          Opt[int]       `ml:"n_jobs"`          // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	Passthrough    Opt[bool]      `ml:"passthrough"`     // Also give the final estimator the original features. Default: False.
-	Verbose        Opt[int]       `ml:"verbose"`         // Only 0 is accepted. Default: 0.
+	Verbose        Opt[int]       `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	NumericMode    Opt[string]    `ml:"numeric_mode"`    // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device         Opt[string]    `ml:"device"`          // Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -7811,7 +7812,7 @@ type StackingRegressorParams struct {
 	Cv             Opt[Value]     `ml:"cv"`              // An int is the number of unshuffled folds (>= 2); None means 5. Default: None.
 	NJobs          Opt[int]       `ml:"n_jobs"`          // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
 	Passthrough    Opt[bool]      `ml:"passthrough"`     // Also give the final estimator the original features. Default: False.
-	Verbose        Opt[int]       `ml:"verbose"`         // Only 0 is accepted. Default: 0.
+	Verbose        Opt[int]       `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	NumericMode    Opt[string]    `ml:"numeric_mode"`    // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device         Opt[string]    `ml:"device"`          // Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -7892,7 +7893,7 @@ type OneVsRestClassifier struct {
 }
 type OneVsRestClassifierParams struct {
 	NJobs       Opt[int]    `ml:"n_jobs"`       // The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: None.
-	Verbose     Opt[int]    `ml:"verbose"`      // Only 0 is accepted. Default: 0.
+	Verbose     Opt[int]    `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string] `ml:"device"`       // Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 }
@@ -8515,12 +8516,12 @@ type ExtraTreesClassifierParams struct {
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Minimum impurity decrease required to split. Default: 0.0.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Sample rows with replacement for each tree. Default: False.
 	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`. Default: False.
-	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
@@ -8758,11 +8759,11 @@ type ExtraTreesRegressorParams struct {
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Minimum impurity decrease required to split. Default: 0.0.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Sample rows with replacement for each tree. Default: False.
 	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`. Default: False.
-	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
@@ -9886,7 +9887,7 @@ type ARIMAParams struct {
 	Trend          Opt[string]    `ml:"trend"`            // 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0). Default: None.
 	Method         Opt[string]    `ml:"method"`           // Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit. One of 'ml', 'css', 'css-ml'. Default: 'ml'.
 	Maxiter        Opt[int]       `ml:"maxiter"`          // L-BFGS iteration cap, at least 1. Default: 1000.
-	Verbose        Opt[bool]      `ml:"verbose"`          // Must be False; True raises NotImplementedError. Default: False.
+	Verbose        Opt[bool]      `ml:"verbose"`          // Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: False.
 	OutputType     Opt[Value]     `ml:"output_type"`      // Must be None (cuML's array-type selector is not supported). Default: None.
 	NumericMode    Opt[string]    `ml:"numeric_mode"`     // Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device         Opt[string]    `ml:"device"`           // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -11859,12 +11860,12 @@ type RandomForestClassifierParams struct {
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Minimum impurity decrease required to split. Default: 0.0.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Sample rows with replacement for each tree. Default: True.
 	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag score during `fit`; requires `bootstrap=True`. Default: False.
-	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
 	MaxLeaves             Opt[int]     `ml:"max_leaves"`               // cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
@@ -12106,11 +12107,11 @@ type RandomForestRegressorParams struct {
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // Minimum impurity decrease required to split. Default: 0.0.
 	Bootstrap             Opt[bool]    `ml:"bootstrap"`                // Sample rows with replacement for each tree. Default: True.
 	OobScore              Opt[bool]    `ml:"oob_score"`                // Compute the out-of-bag score during `fit`; requires `bootstrap=True`. Default: False.
-	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted. Default: False.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
 	MaxLeaves             Opt[int]     `ml:"max_leaves"`               // cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Default: -1.
@@ -12532,7 +12533,7 @@ type GradientBoostingClassifierParams struct {
 	Init                  Opt[string]  `ml:"init"`                     // None starts every row at the log-odds of the class frequencies (two classes) or at zero (more classes); 'zero' starts at zero. One of 'zero'. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: None.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: 0.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. With more than two classes the trees are symmetric and only None is taken. Default: None.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
 	ValidationFraction    Opt[float64] `ml:"validation_fraction"`      // The fraction of the training rows set aside, stratified by class, to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: 0.1.
@@ -12729,7 +12730,7 @@ type GradientBoostingRegressorParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxFeatures           Opt[Value]   `ml:"max_features"`             // The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: None.
 	Alpha                 Opt[float64] `ml:"alpha"`                    // The quantile of loss='quantile'; read by no other loss. Default: 0.9.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: 0.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Default: None.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
 	ValidationFraction    Opt[float64] `ml:"validation_fraction"`      // The fraction of the training rows set aside at random to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set. Default: 0.1.
@@ -12902,7 +12903,7 @@ type HistGradientBoostingClassifierParams struct {
 	ValidationFraction  Opt[Value]            `ml:"validation_fraction"`  // The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val. Default: 0.1.
 	NIterNoChange       Opt[int]              `ml:"n_iter_no_change"`     // Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's). Default: 10.
 	Tol                 Opt[float64]          `ml:"tol"`                  // The least improvement of the validation score that counts in early stopping. Default: 1e-07.
-	Verbose             Opt[int]              `ml:"verbose"`              // Only 0 is accepted. Default: 0.
+	Verbose             Opt[int]              `ml:"verbose"`              // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: 0.
 	RandomState         Opt[Value]            `ml:"random_state"`         // The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	ClassWeight         Opt[Value]            `ml:"class_weight"`         // Only None is taken; give the per-row weights to fit(sample_weight=...). Default: None.
 	NumericMode         Opt[string]           `ml:"numeric_mode"`         // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
@@ -13046,7 +13047,7 @@ type HistGradientBoostingRegressorParams struct {
 	ValidationFraction  Opt[Value]            `ml:"validation_fraction"`  // The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val. Default: 0.1.
 	NIterNoChange       Opt[int]              `ml:"n_iter_no_change"`     // Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's). Default: 10.
 	Tol                 Opt[float64]          `ml:"tol"`                  // The least improvement of the validation score that counts in early stopping. Default: 1e-07.
-	Verbose             Opt[int]              `ml:"verbose"`              // Only 0 is accepted. Default: 0.
+	Verbose             Opt[int]              `ml:"verbose"`              // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: 0.
 	RandomState         Opt[Value]            `ml:"random_state"`         // The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode         Opt[string]           `ml:"numeric_mode"`         // Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device              Opt[string]           `ml:"device"`               // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
@@ -13501,7 +13502,7 @@ type SimpleKrigingParams struct {
 	Weight              Opt[bool]    `ml:"weight"`               // Fit with PyKrige's logistic weights. Default: False.
 	AnisotropyScaling   Opt[float64] `ml:"anisotropy_scaling"`   // Anisotropy scaling (its rule, positive, is checked with the data). Default: 1.0.
 	AnisotropyAngle     Opt[float64] `ml:"anisotropy_angle"`     // Anisotropy angle in degrees, counterclockwise. Default: 0.0.
-	Verbose             Opt[bool]    `ml:"verbose"`              // Must be False. Default: False.
+	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
 	EnableStatistics    Opt[bool]    `ml:"enable_statistics"`    // Must be False. Default: False.
 	CoordinatesType     Opt[string]  `ml:"coordinates_type"`     // 'euclidean' (geographic coordinates are not available). One of 'euclidean'. Default: 'euclidean'.
@@ -13639,7 +13640,7 @@ type OrdinaryKrigingParams struct {
 	Weight              Opt[bool]    `ml:"weight"`               // Fit with PyKrige's logistic weights. Default: False.
 	AnisotropyScaling   Opt[float64] `ml:"anisotropy_scaling"`   // Anisotropy scaling (its rule, positive, is checked with the data). Default: 1.0.
 	AnisotropyAngle     Opt[float64] `ml:"anisotropy_angle"`     // Anisotropy angle in degrees, counterclockwise. Default: 0.0.
-	Verbose             Opt[bool]    `ml:"verbose"`              // Must be False. Default: False.
+	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
 	EnableStatistics    Opt[bool]    `ml:"enable_statistics"`    // Must be False. Default: False.
 	CoordinatesType     Opt[string]  `ml:"coordinates_type"`     // 'euclidean' (geographic coordinates are not available). One of 'euclidean'. Default: 'euclidean'.
@@ -13788,7 +13789,7 @@ type UniversalKrigingParams struct {
 	ExternalDriftY      Opt[*Matrix[float64]] `ml:"external_drift_y"`     // Parameter of the unavailable 'external_Z' drift; must be None. Default: None.
 	SpecifiedDrift      Opt[Value]            `ml:"specified_drift"`      // Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift). Default: None.
 	FunctionalDrift     Opt[Value]            `ml:"functional_drift"`     // Python drift functions are not available; must be None. Default: None.
-	Verbose             Opt[bool]             `ml:"verbose"`              // Must be False. Default: False.
+	Verbose             Opt[bool]             `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]             `ml:"enable_plotting"`      // Must be False. Default: False.
 	ExactValues         Opt[bool]             `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
 	PseudoInv           Opt[bool]             `ml:"pseudo_inv"`           // Must be False. Default: False.
@@ -13930,7 +13931,7 @@ type OrdinaryKriging3DParams struct {
 	AnisotropyAngleX    Opt[float64] `ml:"anisotropy_angle_x"`   // Three-dimensional anisotropy is not available; must be 0.0. Default: 0.0.
 	AnisotropyAngleY    Opt[float64] `ml:"anisotropy_angle_y"`   // Three-dimensional anisotropy is not available; must be 0.0. Default: 0.0.
 	AnisotropyAngleZ    Opt[float64] `ml:"anisotropy_angle_z"`   // Three-dimensional anisotropy is not available; must be 0.0. Default: 0.0.
-	Verbose             Opt[bool]    `ml:"verbose"`              // Must be False. Default: False.
+	Verbose             Opt[bool]    `ml:"verbose"`              // Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: False.
 	EnablePlotting      Opt[bool]    `ml:"enable_plotting"`      // Must be False. Default: False.
 	ExactValues         Opt[bool]    `ml:"exact_values"`         // Whether the estimate honours the data at the data points. Default: True.
 	PseudoInv           Opt[bool]    `ml:"pseudo_inv"`           // Must be False. Default: False.
@@ -14075,7 +14076,7 @@ type GaussianProcessRegressorParams struct {
 	Optimizer          Opt[string]    `ml:"optimizer"`            // 'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed. One of 'fmin_l_bfgs_b', 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: 'fmin_l_bfgs_b'.
 	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Number of extra optimizer runs from log-uniform random starting points within the bounds. Default: 0.
 	NormalizeY         Opt[bool]      `ml:"normalize_y"`          // Center and scale y by its mean and standard deviation before the fit, and scale the predictions back. Default: False.
-	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Only True is accepted: X is always copied to float32 memory. Default: True.
+	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory. Default: True.
 	NTargets           Opt[Value]     `ml:"n_targets"`            // Only None is accepted; multi-target models are not supported. Default: None.
 	RandomState        Opt[Value]     `ml:"random_state"`         // Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode        Opt[string]    `ml:"numeric_mode"`         // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
@@ -14309,10 +14310,10 @@ type GaussianProcessClassifierParams struct {
 	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Only 0 is accepted. Default: 0.
 	MaxIterPredict     Opt[int]       `ml:"max_iter_predict"`     // Maximum number of Newton iterations per binary fit. Default: 100.
 	WarmStart          Opt[bool]      `ml:"warm_start"`           // Only False is accepted. Default: False.
-	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Only True is accepted: X is always copied to float32 memory. Default: True.
+	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory. Default: True.
 	RandomState        Opt[Value]     `ml:"random_state"`         // Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MultiClass         Opt[string]    `ml:"multi_class"`          // Only 'one_vs_rest' runs; 'one_vs_one' is refused. One of 'one_vs_rest'. Default: 'one_vs_rest'.
-	NJobs              Opt[int]       `ml:"n_jobs"`               // Only None is accepted; the binary fits run on one device. Default: None.
+	NJobs              Opt[int]       `ml:"n_jobs"`               // Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value. Default: None.
 	NumericMode        Opt[string]    `ml:"numeric_mode"`         // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]    `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
 	Devices            Opt[Value]     `ml:"devices"`              // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -15284,7 +15285,7 @@ type AgglomerativeClustering struct {
 type AgglomerativeClusteringParams struct {
 	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of clusters, between 1 and the number of samples; None with `distance_threshold`. Default: 2.
 	Metric            Opt[string]  `ml:"metric"`             // One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
-	Memory            Opt[string]  `ml:"memory"`             // Must be None. Default: None.
+	Memory            Opt[string]  `ml:"memory"`             // None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: None.
 	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
 	ComputeFullTree   Opt[Value]   `ml:"compute_full_tree"`  // With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
 	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion. Only 'single' can predict. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
@@ -15391,8 +15392,8 @@ type IsolationForestParams struct {
 	Contamination Opt[Value]  `ml:"contamination"` // Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores. One of 'auto'. Default: 'auto'.
 	RandomState   Opt[Value]  `ml:"random_state"`  // Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	WarmStart     Opt[bool]   `ml:"warm_start"`    // Only False is accepted. Default: False.
-	NJobs         Opt[Value]  `ml:"n_jobs"`        // Only None is accepted. Default: None.
-	Verbose       Opt[int]    `ml:"verbose"`       // Only 0 is accepted: no progress is printed. Default: 0.
+	NJobs         Opt[int]    `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
+	Verbose       Opt[int]    `ml:"verbose"`       // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	OutputType    Opt[Value]  `ml:"output_type"`   // Only None is accepted. Default: None.
 	NumericMode   Opt[string] `ml:"numeric_mode"`  // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device        Opt[string] `ml:"device"`        // Where the model is fitted and scores. One of 'gpu', 'cpu'. Default: None.
@@ -15497,7 +15498,7 @@ type NystroemParams struct {
 	Gamma        Opt[float64] `ml:"gamma"`         // Kernel coefficient; None means 1 / n_features (1.0 for 'chi2'). Default: None.
 	Coef0        Opt[float64] `ml:"coef0"`         // Independent term of the 'poly' and 'sigmoid' kernels; None (the default, as scikit-learn's) is those kernels' own default, 1. Default: None.
 	Degree       Opt[int]     `ml:"degree"`        // Degree of the 'poly' kernel; None (the default, as scikit-learn's) is the polynomial kernel's own default, 3. Default: None.
-	KernelParams Opt[Value]   `ml:"kernel_params"` // Only None is taken: set the kernel's gamma, degree and coef0 by their own parameters. A callable kernel is refused. Default: None.
+	KernelParams Opt[Value]   `ml:"kernel_params"` // Additional keywords of the kernel: its gamma, degree and coef0, each taken when the estimator's own parameter of that name is None (an explicit parameter wins); a keyword the kernel does not take changes nothing, as in scikit-learn. Default: None.
 	NComponents  Opt[int]     `ml:"n_components"`  // Number of basis rows; a value above n_samples warns and uses n_samples. Default: 100.
 	RandomState  Opt[Value]   `ml:"random_state"`  // Seed of the basis selection. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -15652,7 +15653,7 @@ type KernelRidgeParams struct {
 	Gamma        Opt[float64] `ml:"gamma"`         // Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2'). Default: None.
 	Degree       Opt[int]     `ml:"degree"`        // Degree of the 'poly' kernel. Default: 3.
 	Coef0        Opt[float64] `ml:"coef0"`         // Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.0.
-	KernelParams Opt[Value]   `ml:"kernel_params"` // Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0. Default: None.
+	KernelParams Opt[Value]   `ml:"kernel_params"` // Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
 	Devices      Opt[Value]   `ml:"devices"`       // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
@@ -15728,7 +15729,7 @@ type SVCParams struct {
 	Tol                   Opt[float64] `ml:"tol"`                     // Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Default: 0.001.
 	CacheSize             Opt[float64] `ml:"cache_size"`              // The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: 1024.0.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`            // Per-class multipliers of C: a dict of label to weight, 'balanced', or None. One of 'balanced'. Default: None.
-	Verbose               Opt[bool]    `ml:"verbose"`                 // Only False is accepted. Default: False.
+	Verbose               Opt[bool]    `ml:"verbose"`                 // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 	MaxIter               Opt[int]     `ml:"max_iter"`                // A positive cap on the solver's iterations, or -1 for no limit. Default: -1.
 	DecisionFunctionShape Opt[string]  `ml:"decision_function_shape"` // 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. One of 'ovr', 'ovo'. Default: 'ovr'.
 	BreakTies             Opt[bool]    `ml:"break_ties"`              // With 'ovr', predict by the argmax of the decision function instead of the vote. Default: False.
@@ -15829,7 +15830,7 @@ type SVRParams struct {
 	Epsilon       Opt[float64] `ml:"epsilon"`        // Half-width of the tube within which a prediction costs nothing. Default: 0.1.
 	Shrinking     Opt[bool]    `ml:"shrinking"`      // Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: True.
 	CacheSize     Opt[float64] `ml:"cache_size"`     // The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: 1024.0.
-	Verbose       Opt[bool]    `ml:"verbose"`        // Only False is accepted. Default: False.
+	Verbose       Opt[bool]    `ml:"verbose"`        // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 	MaxIter       Opt[int]     `ml:"max_iter"`       // A positive cap on the solver's iterations, or -1 for no limit. Default: -1.
 	NochangeSteps Opt[int]     `ml:"nochange_steps"` // Stop when the objective has not changed for this many steps. Default: 1000.
 	OutputType    Opt[Value]   `ml:"output_type"`    // Only None is accepted: results are mojolearn Arrays. Default: None.
@@ -21191,7 +21192,7 @@ type MLPRegressorParams struct {
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Shuffle the rows every epoch. Default: True.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol                Opt[float64] `ml:"tol"`                 // Tolerance of the stopping rule. Default: 0.0001.
-	Verbose            Opt[bool]    `ml:"verbose"`             // Must be False; True raises `NotImplementedError`. Default: False.
+	Verbose            Opt[bool]    `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_). Default: False.
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // Must be False; True raises `NotImplementedError`. Default: False.
 	Momentum           Opt[float64] `ml:"momentum"`            // Momentum of the 'sgd' solver. Default: 0.9.
 	NesterovsMomentum  Opt[bool]    `ml:"nesterovs_momentum"`  // Use Nesterov momentum with the 'sgd' solver. Default: True.
@@ -21301,7 +21302,7 @@ type MLPClassifierParams struct {
 	Shuffle            Opt[bool]    `ml:"shuffle"`             // Shuffle the rows every epoch. Default: True.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol                Opt[float64] `ml:"tol"`                 // Tolerance of the stopping rule. Default: 0.0001.
-	Verbose            Opt[bool]    `ml:"verbose"`             // Must be False; True raises `NotImplementedError`. Default: False.
+	Verbose            Opt[bool]    `ml:"verbose"`             // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_). Default: False.
 	WarmStart          Opt[bool]    `ml:"warm_start"`          // Must be False; True raises `NotImplementedError`. Default: False.
 	Momentum           Opt[float64] `ml:"momentum"`            // Momentum of the 'sgd' solver. Default: 0.9.
 	NesterovsMomentum  Opt[bool]    `ml:"nesterovs_momentum"`  // Use Nesterov momentum with the 'sgd' solver. Default: True.
@@ -48444,8 +48445,8 @@ type Pipeline struct {
 }
 type PipelineParams struct {
 	TransformInput Opt[[]string] `ml:"transform_input"` // Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have. Default: None.
-	Memory         Opt[string]   `ml:"memory"`          // Only None is accepted: no fitted transformer is cached. Default: None.
-	Verbose        Opt[bool]     `ml:"verbose"`         // Only False is accepted. Default: False.
+	Memory         Opt[string]   `ml:"memory"`          // None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: None.
+	Verbose        Opt[bool]     `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
 }
 type PipelineGetFeatureNamesOutArgs struct {
 	InputFeatures Opt[[]string] `ml:"input_features"` // The input feature names (checked against feature_names_in_ and n_features_in_); None: feature_names_in_, else x0 .. x{n-1}. Default: None.
@@ -52378,7 +52379,7 @@ type CategoricalHMMParams struct {
 	RandomState       Opt[Value]   `ml:"random_state"`       // Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NIter             Opt[int]     `ml:"n_iter"`             // Largest number of Baum-Welch iterations. Default: 10.
 	Tol               Opt[float64] `ml:"tol"`                // The fit stops when the log-likelihood gains less than this. Default: 0.01.
-	Verbose           Opt[bool]    `ml:"verbose"`            // Must be False; read the monitor attributes after the fit. Default: False.
+	Verbose           Opt[bool]    `ml:"verbose"`            // Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit). Default: False.
 	Params            Opt[string]  `ml:"params"`             // Letters of the parameters the fit updates: 's' start, 't' transitions, 'e' emissions. Default: 'ste'.
 	InitParams        Opt[string]  `ml:"init_params"`        // Letters of the parameters initialized before the fit (uniform start and transitions, random emissions). Default: 'ste'.
 	Implementation    Opt[string]  `ml:"implementation"`     // Accepted for hmmlearn compatibility: both give the same result here. One of 'log', 'scaling'. Default: 'log'.
@@ -52577,7 +52578,7 @@ type GaussianHMMParams struct {
 	RandomState    Opt[Value]   `ml:"random_state"`    // Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NIter          Opt[int]     `ml:"n_iter"`          // Largest number of Baum-Welch iterations. Default: 10.
 	Tol            Opt[float64] `ml:"tol"`             // The fit stops when the log-likelihood gains less than this. Default: 0.01.
-	Verbose        Opt[bool]    `ml:"verbose"`         // Must be False; read the monitor attributes after the fit. Default: False.
+	Verbose        Opt[bool]    `ml:"verbose"`         // Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit). Default: False.
 	Params         Opt[string]  `ml:"params"`          // Letters of the parameters the fit updates: 's' start, 't' transitions, 'm' means, 'c' covariances. Default: 'stmc'.
 	InitParams     Opt[string]  `ml:"init_params"`     // Letters of the parameters initialized before the fit. Default: 'stmc'.
 	Implementation Opt[string]  `ml:"implementation"`  // Accepted for hmmlearn compatibility: both give the same result here. One of 'log', 'scaling'. Default: 'log'.
@@ -52766,7 +52767,7 @@ type ParticleFilterParams struct {
 	ESSrmin      Opt[float64]   `ml:"ESSrmin"`       // Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never). Default: 0.5.
 	Auxiliary    Opt[bool]      `ml:"auxiliary"`     // Run the auxiliary particle filter. Default: False.
 	StoreHistory Opt[bool]      `ml:"store_history"` // Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither. Default: False.
-	Verbose      Opt[bool]      `ml:"verbose"`       // Must be False. Default: False.
+	Verbose      Opt[bool]      `ml:"verbose"`       // Accepted for particles compatibility; nothing is printed and it does not change the result (the per-step summaries are read after the run). Default: False.
 	Qmc          Opt[bool]      `ml:"qmc"`           // Must be False. Default: False.
 	Collect      Opt[Value]     `ml:"collect"`       // Must be None: the weighted means and variances are always kept. Default: None.
 	RandomState  Opt[Value]     `ml:"random_state"`  // Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
@@ -54946,9 +54947,9 @@ type SpectralClusteringParams struct {
 	NNeighbors     Opt[int]     `ml:"n_neighbors"`     // Neighbors of the 'nearest_neighbors' graph. Default: 10.
 	EigenTol       Opt[Value]   `ml:"eigen_tol"`       // Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it. One of 'auto'. Default: 'auto'.
 	AssignLabels   Opt[string]  `ml:"assign_labels"`   // How labels are assigned in the embedding. One of 'kmeans', 'discretize', 'cluster_qr'. Default: 'kmeans'.
-	Degree         Opt[float64] `ml:"degree"`          // Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken. Default: 3.
-	Coef0          Opt[float64] `ml:"coef0"`           // Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken. Default: 1.
-	KernelParams   Opt[Value]   `ml:"kernel_params"`   // Must be None. Default: None.
+	Degree         Opt[float64] `ml:"degree"`          // Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result. Default: 3.
+	Coef0          Opt[float64] `ml:"coef0"`           // Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result. Default: 1.
+	KernelParams   Opt[Value]   `ml:"kernel_params"`   // Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result. Default: None.
 	NJobs          Opt[int]     `ml:"n_jobs"`          // Accepted for scikit-learn compatibility; the work runs on every core of the device. Default: None.
 	Verbose        Opt[bool]    `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
 	PredictionData Opt[bool]    `ml:"prediction_data"` // Keep what `predict` needs (the Nystrom extension). Default: False.
@@ -57277,7 +57278,7 @@ type CoxPHFitterFitArgs struct {
 	Timeline      Opt[*Matrix[float64]] `ml:"timeline"`       // Times at which predictions are reported (sorted); None uses the unique durations. Default: None.
 	Entry         Opt[*Matrix[float64]] `ml:"entry"`          // Time each subject entered the study (left truncation): at risk on (entry, duration]. Default: None.
 	FitOptions    Opt[Value]            `ml:"fit_options"`    // step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations. Default: None.
-	ShowProgress  Opt[bool]             `ml:"show_progress"`  // Must be False; read iterations_ and converged_ after the fit. Default: False.
+	ShowProgress  Opt[bool]             `ml:"show_progress"`  // Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit). Default: False.
 	BatchMode     Opt[bool]             `ml:"batch_mode"`     // Accepted for lifelines compatibility and fixed: every value gives the same fit. Default: None.
 }
 type CoxPHFitterPredictPartialHazardArgs struct {
@@ -57346,7 +57347,8 @@ var coxPHFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, que
 //     (default None).
 //   - fit_options: step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of
 //     the iterations (default None).
-//   - show_progress: Must be False; read iterations_ and converged_ after the fit (default False).
+//   - show_progress: Accepted for lifelines compatibility; nothing is printed and it does not
+//     change the result (read iterations_ and converged_ after the fit) (default False).
 //   - batch_mode: Accepted for lifelines compatibility and fixed: every value gives the same fit
 //     (default None).
 //
@@ -59178,7 +59180,7 @@ type DecisionTreeClassifierParams struct {
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Default: 0.0.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search. Default: 128.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
@@ -59418,7 +59420,7 @@ type DecisionTreeRegressorParams struct {
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
-	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: 0.0.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Default: 0.0.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
 	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
@@ -59613,9 +59615,9 @@ type RandomTreesEmbeddingParams struct {
 	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow each tree best-first to at most this many leaves. Default: None.
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
 	SparseOutput          Opt[bool]    `ml:"sparse_output"`            // Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array. Default: False.
-	NJobs                 Opt[Value]   `ml:"n_jobs"`                   // Only None is accepted. Default: None.
+	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
-	Verbose               Opt[int]     `ml:"verbose"`                  // Only 0 is accepted. Default: 0.
+	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
 	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted. Default: False.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and transforms. One of 'gpu', 'cpu'. Default: None.
@@ -63916,7 +63918,7 @@ type KernelPCAParams struct {
 	Gamma               Opt[float64] `ml:"gamma"`                 // Kernel coefficient; None uses 1 / n_features. Default: None.
 	Degree              Opt[int]     `ml:"degree"`                // Degree of the 'poly' kernel. Default: 3.
 	Coef0               Opt[float64] `ml:"coef0"`                 // Independent term of the 'poly' and 'sigmoid' kernels. Default: 1.
-	KernelParams        Opt[Value]   `ml:"kernel_params"`         // Must be None (or empty). Default: None.
+	KernelParams        Opt[Value]   `ml:"kernel_params"`         // Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result. Default: None.
 	Alpha               Opt[float64] `ml:"alpha"`                 // Ridge of the pre-image map that fit_inverse_transform learns. Default: 1.0.
 	FitInverseTransform Opt[bool]    `ml:"fit_inverse_transform"` // Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies. Default: False.
 	EigenSolver         Opt[string]  `ml:"eigen_solver"`          // 'auto' picks the solver; any other name runs the dense one. One of 'auto'. Default: 'auto'.
@@ -64719,7 +64721,7 @@ type ColumnTransformerMakeColumnTransformerParams struct {
 	Remainder              Opt[Value]   `ml:"remainder"`                 // As ColumnTransformer's remainder. Default: 'drop'.
 	SparseThreshold        Opt[float64] `ml:"sparse_threshold"`          // As ColumnTransformer's sparse_threshold. Default: 0.3.
 	NJobs                  Opt[int]     `ml:"n_jobs"`                    // As ColumnTransformer's n_jobs. Default: None.
-	Verbose                Opt[bool]    `ml:"verbose"`                   // As ColumnTransformer's verbose (only False is accepted, at fit). Default: False.
+	Verbose                Opt[bool]    `ml:"verbose"`                   // As ColumnTransformer's verbose: accepted, nothing is printed and it does not change the result. Default: False.
 	VerboseFeatureNamesOut Opt[bool]    `ml:"verbose_feature_names_out"` // As ColumnTransformer's verbose_feature_names_out. Default: True.
 }
 
@@ -65264,9 +65266,9 @@ func NewPipelineMakePipeline(steps []ListItem, p PipelineMakePipelineParams, mor
 }
 
 type PipelineMakePipelineParams struct {
-	Memory         Opt[string]   `ml:"memory"`          // As Pipeline's memory (only None is accepted, at fit). Default: None.
+	Memory         Opt[string]   `ml:"memory"`          // As Pipeline's memory: None or a cache directory path, accepted and changing nothing. Default: None.
 	TransformInput Opt[[]string] `ml:"transform_input"` // As Pipeline's transform_input (only None is accepted, at fit). Default: None.
-	Verbose        Opt[bool]     `ml:"verbose"`         // As Pipeline's verbose (only False is accepted, at fit). Default: False.
+	Verbose        Opt[bool]     `ml:"verbose"`         // As Pipeline's verbose: accepted, nothing is printed and it does not change the result. Default: False.
 }
 
 // NewFeatureUnionMakeUnion is Python's FeatureUnion.make_union(...): Make a FeatureUnion from the transformers, each named by its class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of FeatureUnionMakeUnionParams.
@@ -65284,7 +65286,7 @@ func NewFeatureUnionMakeUnion(transformers []ListItem, p FeatureUnionMakeUnionPa
 
 type FeatureUnionMakeUnionParams struct {
 	NJobs   Opt[int]  `ml:"n_jobs"`  // As FeatureUnion's n_jobs. Default: None.
-	Verbose Opt[bool] `ml:"verbose"` // As FeatureUnion's verbose (only False is accepted, at fit). Default: False.
+	Verbose Opt[bool] `ml:"verbose"` // As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result. Default: False.
 }
 
 // estimatorInfos lists every estimator of this file (the conformance tests and estimatorWrapper find them by name).

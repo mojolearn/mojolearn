@@ -8,8 +8,8 @@ classdef Pipeline < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     steps: The (name, estimator) steps in order: every step but the last is a transformer, the last any estimator; a step may be 'passthrough' or None (skipped). The estimators are cloned at construction (the handles may be freed at once) (estimator_list, required).
 %     transform_input: Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have (list|None, default null).
-%     memory: Only None is accepted: no fitted transformer is cached (str|None, default null).
-%     verbose: Only False is accepted (bool, default false).
+%     memory: None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (str|None, default null).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %   Methods: predict_log_proba, decision_function, score_samples, get_feature_names_out
 %   Fitted attributes (properties): classes_, n_features_in_, named_steps
 %

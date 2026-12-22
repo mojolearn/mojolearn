@@ -16,7 +16,7 @@ kernel_pca(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3
 \item{gamma}{Kernel coefficient; None uses 1 / n_features (default NULL).}
 \item{degree}{Degree of the 'poly' kernel (default 3).}
 \item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels (default 1).}
-\item{kernel_params}{Must be None (or empty) (default NULL).}
+\item{kernel_params}{Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result (default NULL).}
 \item{alpha}{Ridge of the pre-image map that fit_inverse_transform learns (default 1.0).}
 \item{fit_inverse_transform}{Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies (default FALSE).}
 \item{eigen_solver}{'auto' picks the solver; any other name runs the dense one (default "auto").}

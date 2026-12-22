@@ -1,0 +1,9 @@
+diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -411,4 +411,4 @@
+     # lane w643: the soft-threshold's negative-branch floor, once per fit (written here on its own, independent of
+     # the device's `cd_l1_floor`: -l1_alpha, or the most negative finite float32 under positive)
+-    var l1_floor = Float32(-3.4028234663852886e38) if positive else -l1_alpha
++    var l1_floor = -l1_alpha  # SABOTAGE w643-cd-positive-floor-host: positive=True is ignored by the host column's sweeps
+

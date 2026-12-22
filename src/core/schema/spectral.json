@@ -97,38 +97,33 @@
         },
         {
           "name": "degree",
-          "type": "refuse_unless_default",
-          "refuse_if": "differs_from_default",
+          "type": "ignored",
           "default": 3,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: degree={repr} is refused; it parameterizes the polynomial kernel affinity, which is not offered (affinity is 'rbf', 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors')",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "float",
-          "doc": "Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken.",
-          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 3 (was None, refused unless None)"
+          "doc": "Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result.",
+          "note": "lane w643b (settled from scikit-learn 1.9.1 cluster/_spectral.py:728-734: gamma, degree and coef0 are handed to pairwise_kernels with filter_params=True, which drops them for rbf, and are not read by the neighbor affinities): accepted, was refused unless 3 (lane w520-s3); the polynomial and sigmoid affinities themselves are owed (docs/plans/refused_params_2026-12-23.tsv)"
         },
         {
           "name": "coef0",
-          "type": "refuse_unless_default",
-          "refuse_if": "differs_from_default",
+          "type": "ignored",
           "default": 1,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: coef0={repr} is refused; it parameterizes the polynomial and sigmoid kernel affinities, which are not offered (affinity is 'rbf', 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors')",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "float",
-          "doc": "Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken.",
-          "note": "lane w520-s3 (2026-12-20): scikit-learn's default 1 (was None, refused unless None)"
+          "doc": "Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result.",
+          "note": "lane w643b: as degree (accepted, was refused unless 1)"
         },
         {
           "name": "kernel_params",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: kernel_params is refused; it carries the keywords of a kernel affinity scikit-learn builds by name or by a callable, and the affinities offered take their settings by their own parameters (gamma, n_neighbors)",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "dict|None",
-          "doc": "Must be None."
+          "note": "lane w643b: scikit-learn overwrites the dict's gamma, degree and coef0 with the parameters and filter_params drops every other key for the affinities offered: accepted, changes nothing; was refused unless None",
+          "doc": "Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result."
         },
         {
           "name": "n_jobs",
