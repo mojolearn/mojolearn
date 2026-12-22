@@ -6710,6 +6710,12 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(columns)
     for u in range(units):  # driver-loop: over the units (one PARTIAL_FIT each)
         var unit = member_call_of(slot[].plans[u], slot[].states[u])
+        # (lane w695) a PARTIAL_FIT reads no NEW words: its unit state holds them, as a direct call's state does (a leaf
+        # made by name has an empty plan). The unit plan's words reached GaussianNB as its "previous state" word list
+        # ("partial_fit takes no words, or one: the previous state": the first verify run, local-units-r9,
+        # identity.nested-meta.ovr-partial-fit). Two stores per unit call
+        unit.params = 0
+        unit.param_count = 0
         unit.x = call[].x
         var target = y if len(targets) == 0 else Int(targets[u].unsafe_ptr())
         unit.y = MemberMatrix(target, n, 1, y_dtype)
@@ -8745,6 +8751,8 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
                 for r in range(m):  # native data loop (the pair's batch rows: code 1 for class j)
                     yb[r] = Int32(1) if Int(y[Int(rows[r])]) == j else Int32(0)
                 var unit = member_call_of(slot[].plans[p], slot[].states[p])
+                unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
+                unit.param_count = 0
                 unit.x = MemberMatrix(Int(block.unsafe_ptr()), m, d)
                 unit.y = MemberMatrix(Int(yb.unsafe_ptr()), m, 1, MEMBER_I32)
                 unit.classes = 2
