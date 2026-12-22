@@ -37,8 +37,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Lasso(warm_start=True)` and `ElasticNet(warm_start=True)`** reuse the solution of the previous call to fit as
   the starting point, as scikit-learn does: the fitted `coef_` starts the coordinate descent (its residual is set up
   once from it), on the CPU and every GPU, on every route (the per-coordinate row sweeps, the Gram-matrix sweeps, the
-  weighted fit, the `fast` Gram and multi-device forms). Before the first fit the start is zero; a refit on data with
-  another number of features raises `ValueError`. A fit with `warm_start=False` runs as before.
+  weighted fit, the `fast` Gram and multi-device forms). As in scikit-learn, the duality gap of the start is checked
+  before the first sweep, so a refit whose starting point already meets the tolerance runs no sweep (`n_iter_` 0).
+  Before the first fit the start is zero; a refit on data with another number of features raises `ValueError`. A
+  fit with `warm_start=False` runs as before.
 - **`MultiTaskElasticNet(warm_start=True)` and `MultiTaskLasso(warm_start=True)`** start the multi-task coordinate
   descent from the fitted `coef_`, as scikit-learn does, on the CPU and every GPU; as there, a refit whose starting
   point already meets the tolerance runs no sweep (`n_iter_` 0). A refit on another number of features or targets
@@ -51,7 +53,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
   `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
   coef is of shape ...") when the refit's features or classes differ from the fitted `coef_`, where it started from
-  zero without a word.
+  zero without a word. Both keep the fitted coefficients when only `fit_intercept` changed between the fits (the
+  intercept starts at the previous `intercept_`, at zero after a fit without one, or is dropped), as scikit-learn's
+  `LogisticRegression` does, where they had started from zero.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
