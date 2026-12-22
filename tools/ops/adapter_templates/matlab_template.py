@@ -1092,8 +1092,9 @@ def function_spec(f):
     plan's public arrays and values."""
     arrays = f["public_arrays"]
     params = f["public_params"]
-    # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a containers.Map: Model.call_function_all)
-    by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
+    # (lane w630a: no 'by_key', genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's `elements`; the name
+    # stays the variable the spec's optional words are added to below)
+    by_key = ""
     # (thin3-g2, thin2-core row 18: no 'follows': the core sets an output's followed dtype,
     # mojolearn_function_output_dtypes in the gateway's function call)
     # (thin6-g2, thin6-core M1: no 'container_names' / 'container_specs': a function output's container is nested by
