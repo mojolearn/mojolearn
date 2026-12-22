@@ -301,9 +301,12 @@ def fn_result_widen_f64(at: Int, which: Int) raises:
     var name = res.names[which].copy()
     for k in range(len(res.fields)):  # small-loop(the fields allocated in this call: one or two)
         if res.fields[k].name == name and res.fields[k].dtype == FN_F32:
-            var count = 1
-            for d in range(len(res.fields[k].shape)):  # small-loop(the field's axes: at most 8)
-                count *= res.fields[k].shape[d]
+            # (lane w695) the field's element count (`ResultArray.count`: rows x cols, the flat view of every rank).
+            # Was the product of `shape`, which a field of rank 0 .. 2 leaves EMPTY (core/result_array.mojo
+            # `result_shaped`): every vector or matrix answer was widened as ONE element and its other words read past
+            # an 8-byte buffer (the first verify run, local-units-r9: identity.fn-ndimage-zoom-float64 out[1] 0.0,
+            # identity.fn-ndimage-affine-float64 out[1] 1e-323)
+            var count = res.fields[k].count()
             var wide = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
             var src_at = Int(res.fields[k].data.unsafe_ptr())
             var dst_at = Int(wide.unsafe_ptr())
