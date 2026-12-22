@@ -3503,7 +3503,19 @@ def sgd_ps_kernel(
     ps: FP, pt: IP, act: IP, pf: FP, ci: IP, cf: FP, start: Int32, cnt: Int32,
     wf: IP, woff: Int32, nonce: Int32,
 ):
-    _sgd_ps_kernel_body(x, lab, swp, idx, w, q, sqp, part, ps, pt, act, pf, ci, cf, start, cnt)
+    # (no average: the default instantiation reads none of the last three words)
+    _sgd_ps_kernel_body[False](x, lab, swp, idx, w, q, sqp, part, ps, pt, act, pf, ci, cf, start, cnt, ps, ps, Int32(0))
+    witness_end(wf, woff, nonce)
+
+
+def sgd_ps_avg_kernel(
+    x: FP, lab: FP, swp: FP, idx: IP, w: FP, q: FP, sqp: FP, part: FP,
+    ps: FP, pt: IP, act: IP, pf: FP, ci: IP, cf: FP, start: Int32, cnt: Int32,
+    wf: IP, woff: Int32, nonce: Int32, avg: FP, avg_b: FP, avg_a: Int32,
+):
+    """`sgd_ps_kernel` of an averaged fit (lane w698; the body's AVG variant): problem c's running averages in
+    avg[c d .. c d + d) and avg_b[c], from the avg_a-th sample on."""
+    _sgd_ps_kernel_body[True](x, lab, swp, idx, w, q, sqp, part, ps, pt, act, pf, ci, cf, start, cnt, avg, avg_b, avg_a)
     witness_end(wf, woff, nonce)
 
 
@@ -3562,11 +3574,31 @@ struct _SgdPsEpochs(LoopStep, Movable):
     # store_history (lane w530-t11): ip[SGD_IP_HISTORY]; the epoch end's HIST variant writes every problem's block
     # of dres (x_linear/sgd_loop_words.mojo), home with the result words in their one copy
     var keep_hist: Bool
+    # AVERAGED SGD AND EARLY STOPPING (lane w698, x_linear/sgd.mojo; `_SgdAvgEs`): read once per fit; a fit that asks
+    # for either takes the block kernel (`sgd_ps_avg_kernel` / `sgd_ps_kernel`; the SPS forms serve neither)
+    var ae: _SgdAvgEs
+    var k: Int
+    var has_sw: Bool
+    # the rows an epoch visits: n, or the training rows (ES)
+    var rows: Int
+    # AVG: every problem's running averages (P x d weights, P intercepts) and their epoch-start copies (a Metal
+    # witness rerun restores them)
+    var davg: DeviceBuffer[DType.float32]
+    var davgb: DeviceBuffer[DType.float32]
+    var davs: DeviceBuffer[DType.float32]
+    var davbs: DeviceBuffer[DType.float32]
+    var havgb: List[Float32]
+    # ES: the order words, every problem's held-out terms, the folds' scratch, the denominator
+    var dord: DeviceBuffer[DType.int32]
+    var dterm: DeviceBuffer[DType.float32]
+    var dvsc: DeviceBuffer[DType.float32]
+    var dvden: DeviceBuffer[DType.float32]
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
         var ctx = linear_ctx()
         var k = Int(ip[0])
+        var ae = _sgd_avg_es_of(ip, n, d, Int(ip[10]) != 0, k)
         var loss = Int(ip[1])
         var penalty = Int(ip[2])
         var lr = Int(ip[3])
@@ -3599,6 +3631,11 @@ struct _SgdPsEpochs(LoopStep, Movable):
         var spw = False
         comptime if SGD_IDN_PS_WARP:
             spw = d >= 1 and nb <= SPS_W
+        if ae.avg or ae.es:
+            # lane w698: the block kernel, whose body has the AVG variant and whose words the host's `sgd_one` gives
+            # (the warp form gives the same words; a fit asking for neither keeps its form)
+            sps = False
+            spw = False
         self.dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
         self.dlab = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
         self.dsw = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -3618,7 +3655,11 @@ struct _SgdPsEpochs(LoopStep, Movable):
         self.dpss = ctx.enqueue_create_buffer[DType.float32](SGD_PS_ST * problems)
         self.dpts = ctx.enqueue_create_buffer[DType.int32](problems)
         var launches = (n + chunk - 1) // chunk
-        var wit = Witness(ctx, max(launches * problems + (_xg_blocks(n) if pa_rate else 0), 1))
+        var wcap = launches * problems + (_xg_blocks(n) if pa_rate else 0)
+        if ae.es:
+            # the ES epoch end's unit: the held-out terms' blocks, then the end kernel's block a problem (lane w698)
+            wcap = max(wcap, _sgd_end_blocks(ae.n_val * problems) + problems)
+        var wit = Witness(ctx, max(wcap, 1))
         var hci = List[Int32](length=12, fill=Int32(0))
         hci[0] = Int32(n)
         hci[1] = Int32(d)
@@ -3626,7 +3667,8 @@ struct _SgdPsEpochs(LoopStep, Movable):
         hci[3] = Int32(penalty)
         hci[4] = Int32(lr)
         hci[5] = Int32(1 if fi else 0)
-        hci[6] = Int32(1 if need_obj else 0)
+        # (ES, lane w698: no training objective is summed, as scikit-learn's; the end kernel's need_obj is its own)
+        hci[6] = Int32(1 if need_obj and not ae.es else 0)
         hci[7] = Int32(1 if one_class else 0)
         hci[8] = Int32(1 if has_sw else 0)
         hci[9] = Int32(1 if has_cw else 0)
@@ -3662,7 +3704,8 @@ struct _SgdPsEpochs(LoopStep, Movable):
             hpf[3 * c] = eta0
             hpf[3 * c + 1] = fp[6 + c] if has_cw else Float32(1)
             hpf[3 * c + 2] = fp[6 + problems + c] if has_cw else Float32(1)
-            hst[c * SGD_END_ST] = Float32(3.0e38)
+            # (ES, lane w698: the best score starts at -3.0e38, their -inf)
+            hst[c * SGD_END_ST] = Float32(-3.0e38) if ae.es else Float32(3.0e38)
             hst[c * SGD_END_ST + 2] = eta0
             hst[c * SGD_END_ST + 3] = bitcast[DType.float32](Int32(1))
         if n_x > 0:
@@ -3673,7 +3716,7 @@ struct _SgdPsEpochs(LoopStep, Movable):
         var r0 = 0
         comptime if SGDOC_FAST_TAIL:
             if (one_class and lr == LR_OPTIMAL and penalty == P_L2 and fi and do_shuffle and not need_obj
-                    and not has_sw and not warm.warm and max_iter * n > sgdoc_tail_k(d)):
+                    and not has_sw and not warm.warm and not ae.avg and max_iter * n > sgdoc_tail_k(d)):
                 if sgdoc_centered(ctx, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n, d):
                     var s0 = max_iter * n - sgdoc_tail_k(d)
                     e0 = s0 // n
@@ -3703,6 +3746,44 @@ struct _SgdPsEpochs(LoopStep, Movable):
             # the PA rows' norms, once a fit (X does not change between epochs)
             _sgd_rowsq_once(ctx, wit, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n, d,
                             FP(unsafe_from_address=Int(self.dsq.unsafe_ptr())))
+        # AVG (lane w698): problem c's running average weights at [c d, c d + d), its intercept at [c] (one word each
+        # for a fit without), from zero or from the warm start's average words (a partial_fit continues them;
+        # SGDOneClassSVM's word is its averaged offset_ o: the averaged intercept 1 - o)
+        var na = max(problems * d, 1) if ae.avg else 1
+        var nab = problems if ae.avg else 1
+        self.davg = ctx.enqueue_create_buffer[DType.float32](na)
+        self.davgb = ctx.enqueue_create_buffer[DType.float32](nab)
+        self.davs = ctx.enqueue_create_buffer[DType.float32](na)
+        self.davbs = ctx.enqueue_create_buffer[DType.float32](nab)
+        self.havgb = List[Float32](length=nab, fill=Float32(0))
+        if ae.avg:
+            if ae.avg_at != 0:
+                ctx.enqueue_copy(dst_buf=self.davg, src_ptr=y + ae.avg_at)
+                for c in range(problems):  # small-loop(problems: OvR problems): one start word a class, once a fit
+                    var v = ld(y, ae.avg_at + problems * d + c)
+                    self.havgb[c] = fs(Float32(1), v) if one_class else v
+            else:
+                self.davg.enqueue_fill(Float32(0))
+            ctx.enqueue_copy(dst_buf=self.davgb, src_ptr=self.havgb.unsafe_ptr())
+        # ES (lane w698): the order words (n: [training | held-out]), problem c's n_val terms at [c n_val, + n_val),
+        # its fold's scratch at [c vscratch(n_val), + vscratch(n_val)) (`_vfold_team` writes parts[0, 2 vchunks)), the
+        # denominator (the terms' and the scratch's first problem serve its one fold, before any epoch)
+        self.dord = ctx.enqueue_create_buffer[DType.int32](max(n, 1) if ae.es else 1)
+        self.dterm = ctx.enqueue_create_buffer[DType.float32](max(problems * ae.n_val, 1) if ae.es else 1)
+        self.dvsc = ctx.enqueue_create_buffer[DType.float32](problems * vscratch(max(ae.n_val, 1)) if ae.es else 1)
+        self.dvden = ctx.enqueue_create_buffer[DType.float32](1)
+        if ae.es:
+            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y + ae.ord_at)))
+            _sgd_val_den_once(ctx, wit, FP(unsafe_from_address=Int(self.dlab.unsafe_ptr())),
+                              FP(unsafe_from_address=Int(self.dsw.unsafe_ptr())),
+                              IP(unsafe_from_address=Int(self.dord.unsafe_ptr())), ae, has_sw,
+                              FP(unsafe_from_address=Int(self.dterm.unsafe_ptr())),
+                              FP(unsafe_from_address=Int(self.dvsc.unsafe_ptr())),
+                              FP(unsafe_from_address=Int(self.dvden.unsafe_ptr())))
+        self.rows = ae.n_tr if ae.es else n
+        self.k = k
+        self.has_sw = has_sw
+        self.ae = ae.copy()
         self.wit = wit^
         self.hci = hci^
         self.hcf = hcf^
@@ -3754,11 +3835,26 @@ struct _SgdPsEpochs(LoopStep, Movable):
         cx.enqueue_copy(dst_buf=self.dqs, src_buf=self.dq)
         cx.enqueue_copy(dst_buf=self.dpss, src_buf=self.dps)
         cx.enqueue_copy(dst_buf=self.dpts, src_buf=self.dpt)
+        if self.ae.avg:
+            # (lane w698) the running averages are part of the guarded epoch too
+            cx.enqueue_copy(dst_buf=self.davs, src_buf=self.davg)
+            cx.enqueue_copy(dst_buf=self.davbs, src_buf=self.davgb)
+        var rows = self.rows
         var tries = 0
         while True:  # driver-loop: over Metal witness reruns of one epoch (x_linear/witness.mojo), at most WITNESS_TRIES
             var nonce = self.wit.begin()
             var wo = 0
-            if self.do_shuffle:
+            if self.ae.es:
+                # early stopping (lane w698): the training rows, in every problem's keyed epoch order, or ascending
+                # (unshuffled: the first epoch writes them, every later one reads the same words)
+                if self.do_shuffle or it == 1:
+                    cx.enqueue_function[sgd_perm_es_kernel](
+                        self.didx.unsafe_ptr(), self.dord.unsafe_ptr(), Int32(self.ae.n_tr), Int32(n), self.seed_lo,
+                        self.seed_hi, Int32(self.epoch_base + epoch), Int32(0), Int32(problems),
+                        Int32(1 if self.do_shuffle else 0), gate,
+                        grid_dim=_sgd_end_blocks(problems * self.ae.n_tr), block_dim=SGD_END_TPB,
+                    )
+            elif self.do_shuffle:
                 # which problems still run is the device's (dact); every
                 # problem's order is written (a stopped one's is never read)
                 cx.enqueue_function[sgd_perm_kernel](
@@ -3766,9 +3862,18 @@ struct _SgdPsEpochs(LoopStep, Movable):
                     Int32(0), Int32(problems), gate, grid_dim=_xg_blocks(problems * n), block_dim=XG_TPB,
                 )
             var start = self.r0 if epoch == self.e0 else 0
-            while start < n:  # driver-loop: over the epoch's sample chunks, one launch each (the samples' order is the algorithm)
-                var cnt = min(self.chunk, n - start)
-                if self.spw:
+            while start < rows:  # driver-loop: over the epoch's sample chunks, one launch each (the samples' order is the algorithm)
+                var cnt = min(self.chunk, rows - start)
+                if self.ae.avg:
+                    cx.enqueue_function[sgd_ps_avg_kernel](
+                        self.dx.unsafe_ptr(), self.dlab.unsafe_ptr(), self.dsw.unsafe_ptr(), self.didx.unsafe_ptr(),
+                        self.dw.unsafe_ptr(), self.dq.unsafe_ptr(), self.dsq.unsafe_ptr(), self.dpart.unsafe_ptr(),
+                        self.dps.unsafe_ptr(), self.dpt.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
+                        self.dci.unsafe_ptr(), self.dcf.unsafe_ptr(), Int32(start), Int32(cnt),
+                        self.wit.p(), Int32(wo), nonce, self.davg.unsafe_ptr(), self.davgb.unsafe_ptr(),
+                        Int32(self.ae.avg_a), grid_dim=problems, block_dim=XG_TPB,
+                    )
+                elif self.spw:
                     cx.enqueue_function[sgd_ps_warp_kernel](
                         self.dx.unsafe_ptr(), self.dlab.unsafe_ptr(), self.dsw.unsafe_ptr(), self.didx.unsafe_ptr(),
                         self.dw.unsafe_ptr(), self.dq.unsafe_ptr(), self.dsq.unsafe_ptr(), self.dpart.unsafe_ptr(),
@@ -3803,33 +3908,41 @@ struct _SgdPsEpochs(LoopStep, Movable):
             cx.enqueue_copy(dst_buf=self.dq, src_buf=self.dqs)
             cx.enqueue_copy(dst_buf=self.dps, src_buf=self.dpss)
             cx.enqueue_copy(dst_buf=self.dpt, src_buf=self.dpts)
+            if self.ae.avg:
+                cx.enqueue_copy(dst_buf=self.davg, src_buf=self.davs)
+                cx.enqueue_copy(dst_buf=self.davgb, src_buf=self.davbs)
         # the epoch end (a block a problem, its own guarded unit; reads
         # parity par, writes 1 - par), then the criterion over the live count
         tries = 0
+        # ES (lane w698): the held-out terms' blocks run first in the unit, the end kernel's words after them
+        var vb = _sgd_end_blocks(self.ae.n_val * problems) if self.ae.es else 0
+        var pobj = FP(unsafe_from_address=Int(self.dps.unsafe_ptr()))  # the ES words' placeholder, never read
         while True:  # driver-loop: over Metal witness reruns of the epoch end, at most WITNESS_TRIES
             var nonce = self.wit.begin()
             self.dlive.enqueue_fill(Int32(0))
-            if self.keep_hist:
+            if self.ae.es:
+                self._es_end(cx, gate, nonce, par, epoch, vb)
+            elif self.keep_hist:
                 # store_history (lane w530-t11): the HIST variant over every problem's history block of dres
                 var a_hist = Int(self.dres.unsafe_ptr()) + 4 * sgd_history_word(problems, d)
-                cx.enqueue_function[sgd_ps_end_kernel[True]](
+                cx.enqueue_function[sgd_ps_end_kernel[True, False]](
                     self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
                     self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(n), Int32(problems), self.tol,
                     Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
                     Int32(SGD_PS_ST), gate, self.wit.p(), Int32(0), nonce,
-                    FP(unsafe_from_address=a_hist), Int32(1 + self.max_iter),
+                    FP(unsafe_from_address=a_hist), Int32(1 + self.max_iter), pobj, pobj, pobj, Int32(0), Int32(0),
                     grid_dim=problems, block_dim=SGD_END_TPB,
                 )
             else:
-                cx.enqueue_function[sgd_ps_end_kernel[False]](
+                cx.enqueue_function[sgd_ps_end_kernel[False, False]](
                     self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
                     self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(n), Int32(problems), self.tol,
                     Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
                     Int32(SGD_PS_ST), gate, self.wit.p(), Int32(0), nonce,
-                    FP(unsafe_from_address=Int(self.dres.unsafe_ptr())), Int32(0),
+                    FP(unsafe_from_address=Int(self.dres.unsafe_ptr())), Int32(0), pobj, pobj, pobj, Int32(0), Int32(0),
                     grid_dim=problems, block_dim=SGD_END_TPB,
                 )
-            if self.wit.ok(cx, problems, "SGD per-sample epoch end"):
+            if self.wit.ok(cx, vb + problems, "SGD per-sample epoch end"):
                 break
             tries += 1
             if tries >= WITNESS_TRIES:
@@ -3838,6 +3951,41 @@ struct _SgdPsEpochs(LoopStep, Movable):
             gate, self.dlive.unsafe_ptr(), Int32(it), grid_dim=1, block_dim=1,
         )
         loop_lap(ctx, timers, "sgd_ps_epoch")
+
+    def _es_end(mut self, mut cx: DeviceContext, gate: IP, nonce: Int32, par: Int, epoch: Int, vb: Int) raises:
+        """Early stopping's epoch end (lane w698): every live problem's held-out terms (`sgd_ps_val_kernel`, vb
+        blocks, witness words [0, vb)), then the end kernel's ES variant, a block a problem (words [vb, vb + P)),
+        HIST when store_history: the host's `sgd_one` ES statements."""
+        var d = self.d
+        var problems = self.problems
+        cx.enqueue_function[sgd_ps_val_kernel](
+            self.dx.unsafe_ptr(), self.dlab.unsafe_ptr(), self.dsw.unsafe_ptr(), self.dord.unsafe_ptr(),
+            self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dterm.unsafe_ptr(),
+            Int32(self.ae.n_tr), Int32(self.ae.n_val), Int32(d), Int32(problems), Int32(self.k),
+            Int32(1 if self.has_sw else 0), Int32(1 if self.ae.regression else 0), Int32(SGD_PS_ST), gate,
+            self.wit.p(), Int32(0), nonce, grid_dim=vb, block_dim=SGD_END_TPB,
+        )
+        if self.keep_hist:
+            var a_hist = Int(self.dres.unsafe_ptr()) + 4 * sgd_history_word(problems, d)
+            cx.enqueue_function[sgd_ps_end_kernel[True, True]](
+                self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
+                self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(self.rows), Int32(problems), self.tol,
+                Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
+                Int32(SGD_PS_ST), gate, self.wit.p(), Int32(vb), nonce,
+                FP(unsafe_from_address=a_hist), Int32(1 + self.max_iter), self.dterm.unsafe_ptr(),
+                self.dvsc.unsafe_ptr(), self.dvden.unsafe_ptr(), Int32(self.ae.n_val),
+                Int32(1 if self.ae.regression else 0), grid_dim=problems, block_dim=SGD_END_TPB,
+            )
+        else:
+            cx.enqueue_function[sgd_ps_end_kernel[False, True]](
+                self.dw.unsafe_ptr(), self.dps.unsafe_ptr(), self.dact.unsafe_ptr(), self.dpf.unsafe_ptr(),
+                self.dstt.unsafe_ptr(), self.dlive.unsafe_ptr(), Int32(d), Int32(self.rows), Int32(problems), self.tol,
+                Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(par), Int32(epoch),
+                Int32(SGD_PS_ST), gate, self.wit.p(), Int32(vb), nonce,
+                FP(unsafe_from_address=Int(self.dres.unsafe_ptr())), Int32(0), self.dterm.unsafe_ptr(),
+                self.dvsc.unsafe_ptr(), self.dvden.unsafe_ptr(), Int32(self.ae.n_val),
+                Int32(1 if self.ae.regression else 0), grid_dim=problems, block_dim=SGD_END_TPB,
+            )
 
     def finish(mut self, outcome: LoopOutcome, res: FP) raises:
         """The result words from the stopping epoch's state: its end wrote
@@ -3852,6 +4000,14 @@ struct _SgdPsEpochs(LoopStep, Movable):
             Int32(self.problems), Int32(1 if self.one_class else 0), Int32(fin_par), Int32(SGD_PS_ST),
             grid_dim=_xg_blocks(self.problems * self.d + self.problems + 1), block_dim=XG_TPB,
         )
+        if self.ae.avg:
+            # lane w698: every problem's average block words behind the tail and the history
+            var at = sgd_avg_word(self.problems, self.d, self.max_iter if self.keep_hist else 0)
+            cx.enqueue_function[sgd_avg_res_kernel](
+                self.davg.unsafe_ptr(), self.davgb.unsafe_ptr(), self.dres.unsafe_ptr(), Int32(at), Int32(0),
+                Int32(self.problems), Int32(self.d), Int32(self.problems), Int32(1 if self.one_class else 0),
+                grid_dim=_sgd_end_blocks(self.problems * self.d + self.problems), block_dim=SGD_END_TPB,
+            )
         cx.enqueue_copy(dst_ptr=res, src_buf=self.dres)
         cx.synchronize()
 
