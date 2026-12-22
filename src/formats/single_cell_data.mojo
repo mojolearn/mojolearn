@@ -44,8 +44,9 @@ OWNED by the container. THE LIFETIME RULE PER LANGUAGE (the generated classes; c
 `set` says it in each language's docs): C, C++, Rust, Mojo and Lean keep the array alive until the release is called
 or the container is freed (or pass copy=True); Python keeps a reference to every array it lent on the object until
 the element is set again or the object is freed (python_template `keeps_arrays`: nothing for the caller to do);
-Julia, R and MATLAB keep the array referenced while the container holds it or pass copy=True; Go passes copy=True
-(cgo forbids C keeping Go memory past a call: the generated Go method says so).
+Julia keeps the array referenced while the container holds it or passes copy=True; R, MATLAB and Go pass copy=True
+(R's glue and MATLAB's MEX lend their arrays for one call; cgo forbids C keeping Go memory past a call; the R
+packaging r/mojolearn/R/single_cell.R does so).
 
 A PART READ OUT (`get`) is a RESULT field of its own (exportable through mojolearn_result_dlpack / _arrow): an owned
 part is copied into it once (memcpy), or with take=True MOVED into it (no copy; the element leaves the container); a
