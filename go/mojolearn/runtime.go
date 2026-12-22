@@ -5847,7 +5847,6 @@ func (f *function) inResult(name string) bool {
 	return false
 }
 
-
 // rank1or2 is the manifest rank of an array that may be a vector or a matrix ("[n] or [n,k]").
 const rank1or2 = C.MOJOLEARN_FUNCTION_RANK_1_OR_2
 
