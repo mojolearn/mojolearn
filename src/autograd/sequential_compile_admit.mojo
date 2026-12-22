@@ -423,6 +423,7 @@ comptime _S_PLATEAU = 9
 comptime _S_LINEAR = 10
 comptime _S_POLYNOMIAL = 11
 comptime _S_CYCLIC = 12
+comptime _S_CONSTANT_FACTOR = 13  # task O's torch-meaning ConstantLR (the hand-off in `_schedule_into`)
 #: MultiStepLR's words: [1] the milestone count, [2 .. 9] the milestones (training/schedule_member.mojo)
 comptime _MS_COUNT = 1
 comptime _MS_FIRST = 2
@@ -757,6 +758,15 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
         o[_X_SCALE_MODE] = _sv_text(String("iterations") if _w(n, 10, 0.0) == 1.0 else String("cycle"))
         o[_O_CYCLE_MOMENTUM] = _sv_bool(_w(n, 11, 1.0) != 0.0)
         _no(_w(n, 14, -1.0) != -1.0, cls, "the fit starts at step 0: give last_epoch=-1")
+    elif kind == _S_CONSTANT_FACTOR:
+        # torch's ConstantLR(factor=1/3, total_iters=5, last_epoch=-1), the fit's constant_factor: its class is task O's
+        # (docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task O: "ConstantLR with torch's meaning (configure's
+        # 'constant_factor' body) and the warmup form under its Hugging Face name"), which takes kind 13 with the words
+        # [1] factor [2] total_iters [3] last_epoch; read here once it exists (lane w650's hand-off)
+        o[_O_SCHEDULE] = _sv_text("constant_factor")
+        o[_O_FACTOR] = _sv_float(_w(n, 1, 1.0 / 3.0))
+        o[_X_TOTAL_ITERS] = _sv_int(_w(n, 2, 5.0))
+        _no(_w(n, 3, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
     else:
         raise Error("TypeError: Sequential.configure: scheduler takes a learning-rate schedule of mojolearn.optim, "
             + "got " + cls)
