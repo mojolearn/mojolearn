@@ -87,9 +87,10 @@ def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         var keys = List[String]()
         if given:
             keys = _keys(a[_A_KEYS], q[_Q_KEYS_LEN], q[_Q_KEYS_COUNT])
+        # (audit lane w630a: the plan before the member, so a refusal of the route can leave no minted container)
+        var plan = scd_route(SCD_FAMILY, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
         var member = scd_mint(scd_from_h5ad(h5ad_read(path, keys, not given)))
         # the ONE mint of a state output (core/member_state_ops.mojo; as autograd/import_entry_nn2b2.mojo's program)
-        var plan = scd_route(SCD_FAMILY, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
         var handle = member_state_output_mint(SCD_FAMILY, SCD_KIND_DATA, member, -1, plan, List[Int]())
         var data = field_bytes(2, MEMBER_I64)
         var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
