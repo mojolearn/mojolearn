@@ -429,7 +429,8 @@
           ],
           "stage": "fit_data",
           "value": "bool",
-          "doc": "Only False is accepted; there is no incremental fit."
+          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError.",
+          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): parameter slot 14, read once per fit by ensemble/forest_member_run.mojo `_warm_asked` (the image's request holds 0 there: the member serves it); the new trees from tree index len(estimators_) on, joined behind the kept ones; the out-of-bag pass over every tree (`_et_oob`); a default fit runs the same words as before"
         },
         {
           "name": "ccp_alpha",
@@ -1019,7 +1020,8 @@
           ],
           "stage": "fit_data",
           "value": "bool",
-          "doc": "Only False is accepted; there is no incremental fit."
+          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError.",
+          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): parameter slot 14, read once per fit by ensemble/forest_member_run.mojo `_warm_asked` (the image's request holds 0 there: the member serves it); the new trees from tree index len(estimators_) on, joined behind the kept ones; the out-of-bag pass over every tree (`_et_oob`); a default fit runs the same words as before"
         },
         {
           "name": "ccp_alpha",
@@ -1232,5 +1234,5 @@
       "attributes": []
     }
   ],
-  "stages": "device: construct (the native constructor's only check). fit_xy: inference_engine, then `_et_derive` (n_jobs, verbose, the criterion), run by the fit's `forest_refresh` after X and y were admitted. fit_data: the classifier's class_weight (read with the labels, after the parameters), then the `_et_config` conversions in its order (max_features first; max_samples; max_leaf_nodes last: `refusal_late`), raised after the finite test of X; monotonic_cst (the member's `refuse_unported`, after them). The member's own range refusals (min_weight_fraction_leaf outside [0, 0.5], oob_score=True, max_samples without bootstrap, warm_start=True, ccp_alpha != 0, n_estimators < 1, max_leaf_nodes < 2, a max_features fraction outside (0, 1] or a count above n_features) are reached by the member's fit on every path, in its words: not restated here."
+  "stages": "device: construct (the native constructor's only check). fit_xy: inference_engine, then `_et_derive` (n_jobs, verbose, the criterion), run by the fit's `forest_refresh` after X and y were admitted. fit_data: the classifier's class_weight (read with the labels, after the parameters), then the `_et_config` conversions in its order (max_features first; max_samples; max_leaf_nodes last: `refusal_late`), raised after the finite test of X; monotonic_cst (the member's `refuse_unported`, after them). The member's own range refusals (min_weight_fraction_leaf outside [0, 0.5], oob_score=True, max_samples without bootstrap, ccp_alpha != 0, n_estimators < 1, max_leaf_nodes < 2, a max_features fraction outside (0, 1] or a count above n_features) are reached by the member's fit on every path, in its words: not restated here."
 }
