@@ -790,6 +790,19 @@ test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the it
   expect_length(t$items, 1L)
 })
 
+# (lane w675, item 2) R's one rule for a length-one vector: "a" is one string; as.array("a") and list("a") are a list
+# of one string, Python's ["a"]
+test_that("a length-one character is a string without a dim and a list of one with a dim or in a list", {
+  text_kind <- mojolearn:::.ml_value_kinds[["str"]]
+  one <- mojolearn:::.ml_digest_tree("a")
+  expect_equal(one$words[[1L]] %% 256, text_kind)
+  for (listed in list(as.array("a"), list("a"))) {
+    t <- mojolearn:::.ml_digest_tree(listed)
+    expect_equal(t$words[c(1L, 3L)], c(20 + 1 * 256, text_kind))
+    expect_identical(t$texts[[2L]], "a")
+  }
+})
+
 # (was tests/testthat/test-abi10.R) R values sort into their kinds as R holds them; a refusal's parts are the
 # condition's class, message and fields
 test_that("R values sort into the INTEGERS and TEXTS kinds, described as R holds them", {
