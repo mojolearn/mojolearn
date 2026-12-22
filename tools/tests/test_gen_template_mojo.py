@@ -291,8 +291,12 @@ def test_result_attribute_is_one_attribute_answer_read():
     # lane w646 (method parity): a RESULT attribute (cv_results_, a meta-estimator's estimator_) is ONE
     # Member.attribute_answer read (AttributeAnswer: its fields by name and the fitted states it holds); was LEFT ("no
     # Member reader of its fields here yet")
-    attrs = [{"name": "estimator_", "result": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "The fit."}]
+    # (lane w646b audit: an existing state attribute beside it keeps its Member form: the new branch is reached only by
+    # what mojo_offered LEFT before)
+    attrs = [{"name": "estimator_", "result": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "The fit."},
+             {"name": "best_estimator_", "state": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "B."}]
     text = render(manifest([estimator(methods=[method()], attributes=attrs)]))[OUT]
+    assert '        return self.member.attribute_state(String("best_estimator_"), item)' in text
     assert "    def estimator_(self) raises -> AttributeAnswer:\n" in text
     assert '        return self.member.attribute_answer(String("estimator_"))' in text
     assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
@@ -308,7 +312,10 @@ def test_query_method_with_y_sends_y_and_weights_and_int64_rows_are_sized():
     staged["output"]["dtype"] = "F64"
     apply_ = method("apply", "PREDICT", "rows")
     apply_["output"]["dtype"] = "I64"
-    text = render(manifest([estimator(methods=[method(), staged, apply_])]))[OUT]
+    # (lane w646b audit: an X-only float32 rows method beside them keeps its apply form, byte for byte)
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), staged, apply_, plain])]))[OUT]
+    assert "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)" in text
     assert "self.member.call_sized[DType.float64](MEMBER_OP_PREDICT, 46, " in text
     assert 'weights_matrix(sample_weight, rows)' in text and 'i32_matrix(y, rows, "y")' in text
     assert "query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)" not in text

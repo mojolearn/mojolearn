@@ -318,9 +318,11 @@ def test_attributes_none_positions_compose_model_file():
 def test_result_attribute_is_offered_through_the_one_present_read():
     # lane w646 (method parity): a RESULT attribute is offered (read by `attribute` / getproperty through runtime.jl
     # `_present`, as every attribute); it was LEFT ("no Julia reader of its fields here yet")
-    attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "rank": 0, "shape": "scalar", "doc": "C."}]
+    # (lane w646b audit: an existing plain attribute beside it keeps its place: the new branch takes only what was LEFT)
+    attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "rank": 0, "shape": "scalar", "doc": "C."},
+             {"name": "coef_", "dtype": "F64", "rank": 1, "shape": "[k]", "doc": "W."}]
     text = estimators_text(manifest([estimator(attributes=attrs)]))
-    assert '_attribute_names(::Type{Estimator{:Est}}) = (Symbol("cv_results_"),)' in text
+    assert '_attribute_names(::Type{Estimator{:Est}}) = (Symbol("cv_results_"), Symbol("coef_"))' in text
     assert "no Julia reader of its fields" not in text
 
 

@@ -760,8 +760,11 @@ def test_result_attribute_is_one_attribute_result_read():
     # as Go's Model.AttributeResult; it was LEFT ("no C++ reader of its fields here yet"). A RESULT attribute that is
     # also "state" keeps the state form (new models the caller owns).
     attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "shape": "scalar", "rank": 0, "doc": "C."},
-             {"name": "best_estimator_", "result": True, "state": True, "dtype": "I64", "doc": "B."}]
+             {"name": "best_estimator_", "result": True, "state": True, "dtype": "I64", "doc": "B."},
+             # (lane w646b audit: an existing form beside the new one keeps its exact text)
+             {"name": "block_", "dtype_from_block": True, "doc": "B."}]
     text = header(estimator([fit()], attrs))
+    assert 'Outputs::Entry block_() { return stored_attribute("block_"); }' in text
     assert 'Outputs cv_results_() { return attribute_result("cv_results_"); }' in text
     assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
     assert "no C++ reader of its fields" not in text
