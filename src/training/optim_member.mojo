@@ -1664,8 +1664,8 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
     group or more (was: a flat dict of t, exp_avg, exp_avg_sq and buf_initialized over the whole registry, the
     grouped form only with groups). The parameters are numbered 0, 1, ... in group order, as torch numbers them.
     SGD: state[i]["momentum_buffer"] once tensor i's buffer was started and momentum != 0 (torch/optim/sgd.py:144-150:
-    no state without momentum), with a "step" beside it (torch's SGD keeps none and ignores it); Adam / AdamW: state[i] {"step", "exp_avg", "exp_avg_sq"} (and "max_exp_avg_sq" under
-    amsgrad) once the group has stepped (torch: no entry before the first step). Each buffer has its parameter's
+    no state without momentum), with a "step" beside it (torch's SGD keeps none and ignores it); Adam / AdamW:
+    state[i] {"step", "exp_avg", "exp_avg_sq"} (and "max_exp_avg_sq" under amsgrad) once the group has stepped (torch: no entry before the first step). Each buffer has its parameter's
     shape. "step" is a float, as torch's float32 step tensor holds it. Flattened into dotted RESULT fields (the
     manifest's "python_result": "flat_dict" rebuilds the dict). Once per call: one download of a stale device state,
     one copy per buffer."""
