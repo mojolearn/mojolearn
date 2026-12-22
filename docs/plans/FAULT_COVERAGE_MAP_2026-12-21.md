@@ -514,5 +514,41 @@ table row with the exact obstacle (PAGA: core/verify_c.mojo:1074 refuses a CSR c
 CSR elements are digested only; the sketch's one draw-free answer is the zero row; SkewedChi2's log(x + c) = 0 still
 leaves cos(b)).
 
-**Units not started: decomposition (25), prepsel (25), metricsfn (11): 61 names left.** References of the 27 linear and 27
-cluster new tests are owed (recorded at the release).
+**Unit decomposition (lane w674, 2026-12-23, same branch): 24 of 25 judged, 1 recorded with its exact obstacle, 0
+left.** The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests fit the shared fixture or irregular rows through seeded or iterative
+  solvers, and the one exactly workable fixture (identity.safetensors-widen-f16) holds 1024.5, which is no float16 value,
+  so its widened value depends on the fixture loader's rounding; it gets no `expect`.
+- 24 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_decomposition.json` (`identity.judged.*`),
+  on 1 to 5 rows, the arithmetic in each note. Signs: PCA and TruncatedSVD on diagonal covariance / Gram matrices whose
+  eigenvectors are the unit vectors, signed by the product's largest-|entry| rule (x_decomp/pca_oracle.mojo
+  host_sign_flip, the device's sign_flip_kernel); Isomap's embedding by svd_flip's rule in mani_top_eig. Everything else
+  is sign-free or draw-free by construction: Cholesky's solve (jitter 1, exact integers), the PLS family's one-component
+  predict (a target in the span of orthogonal centred columns: predict = y), TSNE's two-point KL (P = Q = 0.5 for any
+  embedding: 0), NMF from nndsvd on a rank-one matrix (an exact factorization, a fixed point), the random projections' and
+  FastICA's full-rank round trips (any draw, any unmixing), FactorAnalysis' EM fixed point in two steps (noise_variance_
+  [1, 4]), the dictionary learners' atoms on axis rows with OMP's one-atom round trip, SparseCoder's soft threshold, the
+  SparsePCAs' unit components and ridge round trip, MinCovDet's support of a square and a far outlier (location_ and the
+  consistency-corrected covariance_), EllipticEnvelope's labels, LDA's one topic (word counts plus the prior), LLE's
+  one-neighbour error 3 - sqrt 3, ALS's ranking by confidence (monotone for any start), widen_f16 (exact).
+- 1 recorded "no exact judged answer on a light fixture: digest + arm only", its obstacle in its table row:
+  manifold.spectral_embedding (a function test states its named output whole, tools/ops/gen_verify_table.py:2754 and
+  core/verify_run.mojo:2771, and the embedding has no sign pin, spectral/IDENTICAL_SPECTRAL_CONTRACT.md:89-90; the
+  estimator's test judges the sign-free centre coordinate through a leading-values expect, which function tests lack).
+  A reference difference found on the way, recorded and not fixed: scikit-learn 1.9 applies
+  `_deterministic_vector_sign_flip` to the spectral embedding (sklearn/manifold/_spectral_embedding.py:473); the product
+  does not.
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w674`): the unit's arms move an answer by an ulp
+  (the x_decomp add / gemm gates) or touch another route, so eighteen new patches fault the estimator's own arithmetic,
+  each checked with `git apply --check --directory=src`, both columns (the host and the device spelling patched together
+  where the product has two): PCA's covariance divided by n, TruncatedSVD's singular scale n - 1, the PLS predict's mean
+  subtracted, TSNE's KL without q, NMF's nndsvd H by s, the random projection pseudo-inverse without its Gram solve,
+  FastICA's inverse mean subtracted, FactorAnalysis' psi share unclipped, OMP's least correlated atom, the soft
+  threshold's sign dropped, the SparsePCA ridge doubled, MinCovDet's reweighting factor dropped, EllipticEnvelope's labels
+  swapped, LDA's prior doubled, Isomap's kernel -D^2, LLE's error unsquared, ALS's right side without its confidence,
+  Cholesky's jitter dropped. Four existing rows now name tests whose answers are exact at tolerance 0: the linalg host /
+  door one-ulp stores (cholesky, widen-f16) and the x_decomp gemm gates (sparse-random-projection).
+
+**Units not started: prepsel (25), metricsfn (11): 36 names left.** References of the 27 linear, 27 cluster and 24
+decomposition new tests are owed (recorded at the release).
