@@ -70,8 +70,16 @@ def meanshift_fit[O: ClusterOps](
     var bw = bandwidth_in
     if bw <= Float32(0):
         bw = estimate_bandwidth_ops(ops, x, n, d, 0.3, x_slot)
-    if not (bw > Float32(0)):
+    # lane w696c: an ESTIMATE of 0 is served, as scikit-learn's MeanShift.fit serves it (_mean_shift.py: only the given
+    # `bandwidth` is constrained above 0; the estimate of fewer than 7 rows, or of rows with enough duplicates, is 0 and
+    # NearestNeighbors(radius=0) finds each row and its duplicates): every distinct row is a center. It was refused in
+    # the given bandwidth's words. A NaN estimate still is
+    if not (bw >= Float32(0)):
         raise Error("bandwidth needs to be greater than zero or None, got " + String(bw))
+    # within radius 0 the mean of the rows is the seed itself: one pass (it counts the copies), and the seeds stay the
+    # centers (`kept_seeds`), never the float32 mean of the copies, which may round off them and leave every row outside
+    # a radius of 0 (scikit-learn's float64 sums of the copies are exact)
+    var shifts = max_iter if bw > Float32(0) else 0
     bw_out = bw
     var ns = n_seeds_in
     var seeds = seeds_in.copy()
@@ -100,7 +108,13 @@ def meanshift_fit[O: ClusterOps](
     var it_s = ops.zeros_i(ns)
     var ic_s = ops.zeros_i(ns)
     var stop = ftz(identical_mul(Float32(1e-3), bw))
-    ops.meanshift(xs, n, d, bw, stop, max_iter, cs, ns, sc, ic_s, it_s)
+    var kept_seeds = -1
+    if shifts == 0 and bw == Float32(0):
+        kept_seeds = ops.alloc(ns * d)
+        ops.copy_from(cs, 0, ns * d, kept_seeds)
+    ops.meanshift(xs, n, d, bw, stop, shifts, cs, ns, sc, ic_s, it_s)
+    if kept_seeds >= 0:
+        cs = kept_seeds
     # THE POST-PROCESSING ON THE DEVICE (lane cgr2-cluster): the distinct
     # centers (the dict: first insertion, last intensity), their sort by
     # (intensity, coordinates) descending, the radius suppression by rounds

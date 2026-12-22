@@ -1,0 +1,13 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1532,7 +1532,8 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut
+     # lane w696c: an estimator value's `integer` is its state's HANDLE, a number of this process: 0 is written (a load
+     # never read it: `_read_value` puts the state it made). Written as it was, two saves of one model differed, so the
+     # model file of every estimator that holds an estimator had another model_sha256 in each process
+-    w.word(0 if v.kind == SCHEMA_VALUE_ESTIMATOR else Int(v.integer))
++    # SABOTAGE w696c-archive-handle-word: a nested estimator's handle number is written to the file (every column)
++    w.word(Int(v.integer))
+     w.word(v.cols)
+     w.text(v.text)
+     # the elements WHERE THEY ARE (lane care-members): a LENT view (core/member_lent.mojo: `numbers` empty, the elements

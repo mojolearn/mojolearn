@@ -105,7 +105,13 @@ def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: In
     """`x` (n x d float32) through the fitted transformer's TRANSFORM / INVERSE_TRANSFORM into a float32 `block` (a
     non-float32 output rounded once); answers its width."""
     var asked = member_call_of(plan, state)
-    var k = member_outputs_of(plan, asked, operation)
+    # (lane w696c: a transformer that keeps no target column says MEMBER_COLS_ZERO_WIDTH = -2, which sized the block and
+    # the regressor's y with a negative width. scikit-learn's next check_array refuses the n x 0 targets, in these
+    # words. One compare per call)
+    var k = max(member_outputs_of(plan, asked, operation), 0)
+    if k == 0 and n > 0:
+        raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(n) + ", 0)) while a minimum of 1 is "
+                    + "required.")
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var t = member_call_staged(plan, state)
     t.x = MemberMatrix(x, n, d)

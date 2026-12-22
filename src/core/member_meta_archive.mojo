@@ -26,16 +26,20 @@ THE FORMAT "mojolearn-meta-1". Every number is an int64 word, little-endian (a f
 int64 byte count, the bytes, then zero bytes up to the next multiple of 8; every item starts at a multiple of 8 from the
 file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words / TEXTs.
 
-  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 3 (2 still read) | int64 the file's byte length
+  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 4 (2 and 3 still read) | int64 the file's byte length
            | NAMED (depth 0)
   NAMED    a state made by name, its settings and (the top) its fit:
            TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings) | int64 n | n x (TEXT key, VALUE)
            | int64 g | g x (int64 grid dict, TEXT key, int64 count, count x VALUE)    the search's param grid
            | I64S fold train | I64S train ends | I64S fold test | I64S test ends          folds given after construction
            | (fitted only) I64S fitted shape | int64 L | L x LABELS | (version 3) int64 the dtype of the fit's numeric
-           labels (-1: none, text labels or no labels) | MEMBER (depth + 1)
+           labels (-1: none, text labels or no labels) | (version 4) int64 the fit's y was a matrix (1, 0) | TEXTS the
+           fit's feature names (feature_names_in_; none given: 0) | int64 their convention
+           (core/admission_feature_names.mojo FEATURE_NAMES_*) | MEMBER (depth + 1)
   VALUE    int64 kind | int64 number bits | int64 integer | int64 cols | TEXT text | F64S numbers | TEXTS keys
-           | I64S exact | TEXTS texts | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
+           (the integer of an estimator value is 0: its state is the CHILD below)
+           | I64S exact | TEXTS texts | (version 4) I64S extents | int64 element dtype (-1 unsaid; SchemaValue.shape /
+           .elem_dtype) | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
            1 a CHILD NAMED follows: the nested estimator's own settings, recursively; 2 a CHILD FOREIGN follows: the
            nested estimator's state blob, written by the library that made it)
   LABELS   int64 dtype (MEMBER_F64 / _I64 words, or MEMBER_LABELS_TEXT, | MEMBER_TEXT_OBJECTS when the fit's labels
@@ -43,7 +47,8 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
   MEMBER   a fitted member state, its walk (the nested states of a META member recursively):
            TEXT class (the public class of its family and kind; "" a kind no class names) | int64 family | int64 kind
            | int64 classes (MEMBER_IMPORT_DONE's) | I64S class counts | F64S NEW words (the existing packed form: the
-           words the state was made with and every call carries) | int64 present (0: no state, nothing follows)
+           words the state was made with and every call carries; of a META its kind word alone: the others name a plan
+           store entry of the saving process) | int64 present (0: no state, nothing follows)
            | int64 B | B x BLOCK
   BLOCK    int64 name (the block to import it under) | int64 form | form 0: int64 rows, int64 cols, int64 dtype, RAW
            bytes (rows x cols elements, row-major) | form 1 (META_BLOCK_NESTED of a META only): int64 n | n x (int64
@@ -158,6 +163,8 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_F64, MEMBER_I64, MEMBER_SERIES_MAJOR,
 )
 from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # the label dtype word (version 3)
+from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_LABEL_TRANSFORMER  # lane w696c: `_labels_of_state`
+from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
     MEMBER_FAMILY_SELECT, MEMBER_FAMILY_PREP,
@@ -195,7 +202,7 @@ from core.meta_words import (
 from core.seam_meta import (
     seam_meta_admit_release, seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
 )
-from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP
+from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP, META_MULTI_CLASSIFIER, META_FROZEN
 from core.archive_member_entry import (
     archive_model_save_into, archive_model_load, archive_model_format, archive_class_format,
 )
@@ -247,10 +254,18 @@ comptime STATE_VALUES_WAITING = 2
 #: Version 3: a fitted NAMED carries, after its LABELS, the dtype of the fit's numeric labels (`META_LABELS_DTYPE_FROM`):
 #: a VotingClassifier (a held classifier, a best_estimator_) fitted on int32 labels answered classes_ and predict in
 #: int64 after a load. A version 2 file still loads (no such word: the stored dtype answers, as before).
-comptime META_ARCHIVE_VERSION = 3
-#: The oldest version this library reads, and the first version whose fitted NAMED carries the label dtype word.
+#: Version 4 (lane w696c): a fitted NAMED carries, after that word, the rank of the fit's y (a predict of a fit on an
+#: n x 1 matrix y answers n x 1) and its feature names with their convention (`META_RECORD_WORDS_FROM`): only a state
+#: blob's envelope held them, so `feature_names_in_` of a model saved with mojolearn_model_save was gone after the load
+#: and a table's columns were no longer checked by name. A VALUE carries an array parameter's own extents and element
+#: type (`SchemaValue.shape`, `.elem_dtype`), so a loaded state's next fit reads the array the saved one was given. An
+#: older file still loads (none given, a vector y, extents and type from the value's columns and kind).
+comptime META_ARCHIVE_VERSION = 4
+#: The oldest version this library reads, the first version whose fitted NAMED carries the label dtype word, and the
+#: first whose fitted NAMED carries the y rank and the feature names.
 comptime META_ARCHIVE_VERSION_OLDEST = 2
 comptime META_LABELS_DTYPE_FROM = 3
+comptime META_RECORD_WORDS_FROM = 4
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
 comptime META_ARCHIVE_DEPTH_CAP = 10
@@ -1477,6 +1492,11 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     if record.y_dtype >= 0 and len(record.labels) > 0 and not record.labels[0].is_text():
         labels_dtype = record.y_dtype & 255
     w.word(labels_dtype)
+    # version 4: the fit's y rank and feature names, which the record holds and no member block does. Two words and the
+    # names per fitted NAMED
+    w.word(1 if record.y_matrix else 0)
+    w.texts(record.feature_names)
+    w.word(record.feature_names_mode)
     # core-owed-b (2026-12-11; adapter audit cxa-adapters-b: SGDClassifier, LinearSVC, Perceptron, RidgeClassifier,
     # PassiveAggressiveClassifier, LogisticRegressionCV restored from a state blob were refused "... needs its class
     # count at import"): the k-NN rule below holds for EVERY classifier made by name whose hand-over is this archive (a
@@ -1509,7 +1529,10 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     record's own META plan (`seam_meta_plan_foreign`)."""
     w.word(v.kind)
     w.number(v.number)
-    w.word(Int(v.integer))
+    # lane w696c: an estimator value's `integer` is its state's HANDLE, a number of this process: 0 is written (a load
+    # never read it: `_read_value` puts the state it made). Written as it was, two saves of one model differed, so the
+    # model file of every estimator that holds an estimator had another model_sha256 in each process
+    w.word(0 if v.kind == SCHEMA_VALUE_ESTIMATOR else Int(v.integer))
     w.word(v.cols)
     w.text(v.text)
     # the elements WHERE THEY ARE (lane care-members): a LENT view (core/member_lent.mojo: `numbers` empty, the elements
@@ -1530,6 +1553,8 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     w.texts(v.keys)
     w.int64s(v.exact)
     w.texts(v.texts)
+    w.ints(v.shape)  # version 4: an array parameter's own extents and element type (SchemaValue.shape / elem_dtype)
+    w.word(v.elem_dtype)
     if v.kind != SCHEMA_VALUE_ESTIMATOR and v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
         w.word(0)
         return
@@ -1824,7 +1849,13 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
         classes = view.classes
     w.word(classes)
     w.ints(plan.class_counts)
-    w.numbers(plan.params)
+    if meta and len(plan.params) > 0:
+        # lane w696c: a META's NEW words after its kind name THIS process's plan store entry (and its thread cap): the
+        # load reads the kind word alone (`_load_member`, `_iterimp_step_plan`), so the others are not written; two
+        # saves of one model differed by them
+        w.numbers(List[Float64](length=1, fill=plan.params[0]))
+    else:
+        w.numbers(plan.params)
     if state == 0:
         w.word(0)  # no state (a search fitted with refit=False holds no refitted best)
         return
@@ -2060,12 +2091,23 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
                         or labels_dtype == MEMBER_F64 or member_keeps_label_dtype(labels_dtype))):
                 raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name
                     + "'s label dtype word " + String(labels_dtype) + " is no dtype of its numeric classes")
+        var y_matrix = False
+        var feature_names = List[String]()
+        var names_mode = FEATURE_NAMES_EXACT
+        if r.version >= META_RECORD_WORDS_FROM:
+            y_matrix = r.word("the y rank mark") != 0
+            feature_names = r.texts("the feature names")
+            names_mode = r.word("the feature names' convention")
+            if names_mode != FEATURE_NAMES_EXACT and names_mode != FEATURE_NAMES_BY_NAME:
+                raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name
+                    + "'s feature names carry the convention word " + String(names_mode))
         var head = _read_head(r, depth)
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
         _labels_whole(made.record.name, labels, head)
         archive_shape_whole(shape)
         _load_member(r, head, made.plan, made.state, depth)
+        _labels_of_state(made, labels)
         made.record.forget_fit()
         made.record.fitted = True
         made.record.shape_imported = False
@@ -2081,9 +2123,40 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
             # state did (int32 labels predict int32); set once per load, read by every predict as for a fitted state.
             # A state blob's envelope sets the same word after this
             made.record.y_dtype = labels_dtype
+        # version 4: the fit's y rank and feature names (after `forget_fit`, which clears them; a state blob's envelope
+        # sets the same words after this)
+        made.record.y_matrix = y_matrix
+        made.record.feature_names = feature_names^
+        made.record.feature_names_mode = names_mode
     except error:
         _free_made(made)
         raise error^
+
+
+def _labels_of_state(made: MemberNamed, labels: List[MemberLabels]) raises:
+    """The class counts the loaded state itself holds, against the file's label tables (lane w696c): a label transformer
+    (LabelBinarizer, MultiLabelBinarizer) keeps its class count K in its own SCALARS and a MultiOutputClassifier each
+    output's in its walk, not in the head `_labels_whole` reads, and both answer codes below those counts, which are
+    decoded with no test a row: a file whose tables are shorter was read past their end. Once per fitted node of a load:
+    one bit test and one compare for every other state; one export of a few words, or one read of the nested plans."""
+    if len(labels) == 0:
+        return
+    var whole = True
+    if (made.record.mask & MEMBER_LABEL_TRANSFORMER) != 0:
+        var scalars = MemberCall(made.plan.route, made.state)
+        scalars.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(made.plan.member, MEMBER_OP_EXPORT, scalars)
+        whole = (scalars.dst.dense_host(MEMBER_F64) and scalars.dst.cols >= 1
+                 and Float64(labels[0].count()) >= MutPointer[Float64, MutUntrackedOrigin](
+                     unsafe_from_address=scalars.dst.data)[0])
+    elif made.plan.family == MEMBER_FAMILY_ENSEMBLE and made.plan.kind == META_MULTI_CLASSIFIER:
+        var view = seam_meta_state_view(made.state)
+        whole = len(labels) == len(view.plans)
+        for j in range(len(labels) if whole else 0):  # small-loop(the outputs, once per load)
+            whole = whole and labels[j].count() >= view.plans[j].classes
+    if not whole:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name + " holds fewer class "
+            + "labels than classes")
 
 
 def _labels_whole(name: String, labels: List[MemberLabels], head: _Head) raises:
@@ -2293,6 +2366,10 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
     v.keys = r.texts("a value's keys")
     v.exact = r.int64s("a value's integers")
     v.texts = r.texts("a value's texts")
+    if r.version >= META_RECORD_WORDS_FROM:
+        v.shape = r.ints("a value's extents")
+        v.elem_dtype = r.word("a value's element type")
+        _extents_whole(v)
     var h = r.count("a value's estimators", 8)
     if h > 0 and (not estimators or (kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST)):
         raise Error("ValueError: mojolearn: the model bytes are malformed: a value of kind " + String(kind)
@@ -2333,6 +2410,26 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
         tree_check(v)
     archive_value_whole(v)
     return v^
+
+
+def _extents_whole(v: SchemaValue) raises:
+    """A saved array value's own extents (version 4) hold its elements exactly: at most 8 of them, each no longer than
+    the elements (or 0), their product the count, checked as it is taken so that none wraps. One length test for a
+    value with none (every vector and matrix), once per saved value of a load."""
+    var whole = len(v.shape) <= 8 and v.elem_dtype >= -1 and v.elem_dtype <= 255
+    if whole and len(v.shape) > 0:
+        var held = len(v.numbers)
+        var product = 1
+        for k in range(len(v.shape)):  # small-loop(the extents of one array: at most 8)
+            var e = v.shape[k]
+            if e < 0 or (held > 0 and e > held):
+                whole = False
+                break
+            product = 0 if (e == 0 or product == 0) else (product * e if product <= held // e else held + 1)
+        whole = whole and product == held
+    if not whole:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: a saved array's extents do not hold its "
+            + "elements")
 
 
 def _nested_of(handle: Int) raises -> SchemaNested:
@@ -2544,6 +2641,14 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
     # keeps no construction copy of it; a load's caller is this load, so its estimator states are kept and held the same
     # way (`meta_children_orphaned` / `meta_children_adopt`); was freed here, so the restored state named a freed
     # estimator and its set_params (R copies a model by save / load before each set_params) could not make it again
+    if made.plan.family == MEMBER_FAMILY_ENSEMBLE and made.record.kind == META_FROZEN and len(s.children) > 0:
+        # lane w696c: a FrozenEstimator takes its estimator's role (scikit-learn's frozen/_frozen.py __sklearn_tags__;
+        # core/member_host_params.mojo `member_host_adopt_fitted`, which a construction by the caller runs and a load
+        # does not: its fit comes from the walk): a loaded one was no classifier to a meta-estimator given it
+        try:
+            made.record.role = member_state_find(s.children[0])[].record.role
+        except:
+            pass  # (a child another library made and no longer names: the class's own role stays)
     if meta_renews_callers(made.plan, made.record) or _holds_callers(made.plan.family, made.record.kind):
         var named = member_host_caller_handles(made.record)
         var gone = List[Int]()
@@ -2830,6 +2935,12 @@ def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
                 + " kind " + String(e.kind))
     head.classes = r.word("a member's classes")
     head.counts = r.ints("a member's class counts")
+    # (lane w696c: a class count sizes buffers and products of counts at the import; a code is an int32 word)
+    var counted = head.classes >= 0 and head.classes <= 2147483647
+    for k in range(len(head.counts)):  # small-loop(the outputs of one member)
+        counted = counted and head.counts[k] >= 0 and head.counts[k] <= 2147483647
+    if not counted:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: a member's class count is out of range")
     head.words = r.numbers("a member's NEW words")
     head.present = r.word("a member's state mark") != 0
     return head^

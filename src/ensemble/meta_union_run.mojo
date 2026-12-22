@@ -712,9 +712,10 @@ def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: 
             total += k
             dtypes.append(MEMBER_F32)
             continue
-        total += member_outputs(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1)
+        # (lane w696c: the zero-width word is 0 columns here too, `_entry_width`'s rule; a union of none is a size)
+        total += max(member_outputs(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1), 0)
         var dtype = member_output_dtype(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1, MEMBER_F32)
         dtypes.append(dtype)
-    call.out_cols = total
+    call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
     call.out_dtype = union_out_dtype(dtypes)
     call.classes = 0

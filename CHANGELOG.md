@@ -101,7 +101,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `ClassifierChain`, `RegressorChain`, `SelfTrainingClassifier`, `FixedThresholdClassifier`,
   `TunedThresholdClassifierCV` and `FrozenEstimator`. A saved `RFECV` or `SequentialFeatureSelector` loads.
 - A selector that keeps no column answers `transform` with an array of no column, as scikit-learn does, also inside a
-  `FeatureUnion`; `inverse_transform` of such an array is refused in scikit-learn's words.
+  `FeatureUnion`; `inverse_transform` of such an array is refused in scikit-learn's words. So does a `SimpleImputer`
+  whose every column was empty at fit and a `OneHotEncoder` that drops its only category. A `Pipeline` step given an
+  array of no column refuses it as scikit-learn's `check_array` does.
+- The model file of a preprocessing class, a selector or a meta-estimator keeps the column names of the fit
+  (`feature_names_in_`) and whether `y` was an n x 1 array, and two saves of one fitted model are the same bytes. A
+  model file of an earlier version loads.
+- A saved `HighlyVariableGenes` selects the same genes of a CSR matrix after it is loaded.
+- `MeanShift` and `cluster.mean_shift` take an estimated bandwidth of 0 (few rows, or many equal ones) as
+  scikit-learn does: every distinct row is a center.
 - `inspection.partial_dependence` takes `features` as one column number.
 
 ### Tree importances
