@@ -1853,9 +1853,26 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: validation_fraction=" + String(vfrac) + " sets aside " + String(n_val) + " of "
             + String(rows) + " rows; the training and the validation rows must both be non-empty")
     # THE HOLD-OUT SPLIT (core/holdout_split.mojo, lane w698: the draw and the per-class counts, one body with the SGD
-    # family and the MLPs; each class now gives scikit-learn's `_approximate_mode` count, exactly n_val rows in all)
+    # family and the MLPs). WHY THE COUNTS CHANGED (bits change): scikit-learn's train_test_split(stratify=y) holds out
+    # exactly ceil(fraction rows) rows, the training part taking each class's `_approximate_mode` share (its floor, then
+    # the largest remainders); the rounded per-class quota this replaces held out another number: class counts 5 and 5 at
+    # 0.1 gave 1 + 1 = 2 rows (5 x 0.1 + 0.5 = 1.0) where scikit-learn holds out ceil(1.0) = 1
     var held_out = holdout_mask(rows, n_val, call[].y.data if classifier else 0, max(call[].classes, 1),
                                 UInt64(abs(slot[].config.random_state)))
+    if classifier and slot[].sk[_SK_W_FAMILY] == 1.0:
+        # GradientBoostingClassifier's own refusal (sklearn/ensemble/_gb.py; HistGradientBoostingClassifier has none): a
+        # small class whose training share is zero rows. A flag a class, one pass a fit that stops early
+        var codes = _I32P(unsafe_from_address=call[].y.data)
+        var seen = List[UInt8](length=max(call[].classes, 1), fill=0)
+        var trained = List[UInt8](length=max(call[].classes, 1), fill=0)
+        for i in range(rows):  # native data loop (two flags per row, once per fit)
+            seen[Int(codes[i])] = 1
+            if held_out[i] == 0:
+                trained[Int(codes[i])] = 1
+        for c in range(len(seen)):  # small-loop(classes)
+            if seen[c] != trained[c]:
+                raise Error("ValueError: The training data after the early stopping split is missing some classes. Try "
+                    + "using another random seed.")
     # each row's place in its part: the rows keep their order within the training and the validation part
     var place = List[Int](length=rows, fill=0)
     var n_eval = 0
