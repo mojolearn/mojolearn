@@ -420,3 +420,44 @@ count, permutation_importance's mean and partial_dependence's grid, the reports'
 one_hot, the ECG line bodies (an empty beat slot, the up-moved peaks) and the proportional hazard finish's numerator.
 **The list now holds 0 names** (`fault_coverage_remaining_2026-12-23.tsv` keeps the 32 with their arm). None of the arms
 has run; the first fault run reads each.
+
+## Judged answers for ARMED, NOT JUDGED names (lane w666, 2026-12-23)
+
+Read on lane/w666-judged-answers (cut from lane/w506 at e879058f04), nothing compiled or run. Order of units: linear,
+cluster, decomposition, prepsel, metricsfn; one unit at a time, whole.
+
+**Unit linear: done, 30 of 30, 0 left.** The table's rows say which test judges each name (verdict now COVERED IN VERIFY).
+
+- 2 were already judged by tests added after this map was read (ElasticNet, Lasso: lane w643's `identity.cd-positive.*`
+  and `identity.cd-precompute.*`).
+- 1 judged on its existing test: MinMaxScaler, `identity.minmax-scaler-clip` (G1.json), an expect of its 36 transformed
+  values on the shared fixture, worked by hand.
+- 27 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_linear.json` (`identity.judged.*`): the
+  shared fixture for LinearRegression and Ridge (closed forms: the fixture's span is [1, g, A, B]), fixtures of 2 to 6
+  rows elsewhere, each answer's arithmetic in the test's note. The existing tests of these names fit irregular data
+  with iterative solvers or digest only the fitted state, so no hand answer was available on them.
+- 0 recorded without a judged answer.
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`): the unit's existing arms mostly move one ulp, inside every float
+  tolerance, so two new patches move an answer by 1/128 after the computation (`x_linear/sabotage/w666_xlinear_answer_first.patch`,
+  `glm/sabotage/w666_qn_answer_first.patch`); the existing glm center-finish and GPU preprocessing patches already move
+  their answers (their own rows now name the judged tests); the SGD family and IsotonicRegression are judged at
+  tolerance 0 on exact dyadic answers, so the one-ulp store gates (`coverage-gate-x_linear-store-gpu` / `-cpu`, whose
+  rows now name them) catch them.
+
+**Audit w666a (2026-12-23, same branch).** Every one of the 27 answers and the 36 MinMaxScaler values was worked again
+in exact fractions from the fixtures and the product's stated objective (the SGD family traced through
+x_linear/sgd.mojo `sgd_one`, the one-class step through `oc_hinge` / `ws_decay` with alpha = nu as scikit-learn's
+`SGDOneClassSVM.fit`; LinearSVC / LinearSVR through glm/impl/qn: mean loss plus l2 / 2 |w|^2 with l2 = 1 / (C n),
+penalty_normalized; BayesianRidge / ARD with scikit-learn 1.9's final update; the GLMs by Newton to a gradient of 1e-6):
+no expected value changed. Three notes were wrong in their argument, not their answer: LassoCV's fold alpha_max (8.5 on
+the training rows {0, 1, 4, 5}, not "2.5 or less"), ElasticNetCV's claim that alpha 10 zeroes every fold (it keeps 14/37
+on that split; 0.001 is still chosen) and RidgeCV's leave-one-out errors (about 8.9 and 2e-6). Every setting is one the
+schema admits (`batch_size` 0 at min_code 0, `tol` None on a float|None param, alpha 0 at an inclusive minimum or none).
+Arms: the four rows that re-ran an existing patch under a second name were folded into that patch's own row (one build
+per patch); the CPU MinMaxScaler arm is now a sign fault in the transform (`w666a-minmax-host-offset-sign`, min_
+subtracted; replaces the 1/128 shift `w666_minmax_host_first_word.patch`: the family's define arm reads the next column's
+statistics, which on the shared fixture are the same); and `w666a-decision-intercept-dropped` leaves the intercept out
+of x_linear `decision_one` (both columns, one body), WRONG on the 12 judged answers whose intercept is not 0.
+
+**Units not started: cluster (30), decomposition (25), prepsel (25), metricsfn (11): 91 names left.** References of the
+27 new tests are owed (recorded at the release).

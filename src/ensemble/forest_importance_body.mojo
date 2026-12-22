@@ -117,12 +117,29 @@ def forest_importances_from_gains(
     normalized vector, trees x features (the shares the forest's fold forms anyway; zeros for a skipped tree): a tree's
     feature_importances_, which `estimators_` hands its trees. Only when `per_tree_wanted` (an AdaBoost round's one
     tree asks for none: its forest vector is the tree's)."""
+    var accumulated = List[UInt64](length=max(features, 0), fill=UInt64(0))
+    return forest_importances_fold(offsets, left, colid, counts, gains, trees, features, per_tree, per_tree_wanted,
+                                   accumulated)
+
+
+def forest_importances_fold(
+    offsets: List[Int32], left: List[Int32], colid: List[Int32], counts: List[Int32], gains: List[UInt64],
+    trees: Int, features: Int, mut per_tree: List[Float32], per_tree_wanted: Bool, mut accumulated: List[UInt64],
+) raises -> List[Float32]:
+    """`forest_importances_from_gains` CONTINUED (lane w665a, the forests' warm start): `accumulated` (one soft binary64
+    word a feature) enters holding the forest accumulator of the trees BEFORE these (zeros for a whole forest: what
+    `forest_importances_from_gains` passes) and leaves holding it over these trees too, each tree's normalized vector
+    added in tree order; the answer is that accumulator normalized. So a forest fitted in parts (its first trees folded
+    once, the accumulator kept, the next trees folded onto it) gives the words one fold over every tree gives, the same
+    adds in the same order. `per_tree` holds these trees' vectors only. One pass over these trees' nodes."""
     if features < 1 or len(offsets) != trees + 1:
         raise Error("RuntimeError: mojolearn: the importances need the fitted forest's offsets and a feature count")
+    if len(accumulated) != features:
+        raise Error("RuntimeError: mojolearn: the importance accumulator holds " + String(len(accumulated))
+            + " words for " + String(features) + " features")
     var nodes = Int(offsets[trees]) if trees >= 0 else 0
     if len(gains) != nodes or len(colid) != nodes or len(left) != nodes or len(counts) != nodes:
         raise Error("RuntimeError: mojolearn: the fitted forest holds no split gains for its importances")
-    var accumulated = List[UInt64](length=features, fill=UInt64(0))
     var finite = List[UInt64](length=features, fill=UInt64(0))
     var infinite = List[UInt64](length=features, fill=UInt64(0))
     var share = List[UInt64](length=features, fill=UInt64(0))

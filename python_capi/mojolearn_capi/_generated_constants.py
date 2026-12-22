@@ -12,9 +12,9 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 636347992443743588
-ABI_VERSION = 15
-VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18}
+SCHEMA_HASH = 1074042588383808955
+ABI_VERSION = 16
+VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18, 'text_column': 19}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
 #: state's life)
 VALUE_FLAGS = {'lent': 256, 'strided': 64, 'base1': 512, 'bools': 128, 'untyped': 1024}

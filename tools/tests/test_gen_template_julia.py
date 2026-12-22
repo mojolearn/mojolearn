@@ -54,7 +54,8 @@ def manifest(estimators, functions=None, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
          # (every word src/runtime.jl reads by name: render's runtime_names_check fails a manifest without one)
          "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12, "bool": 3,
-                         "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9},
+                         "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9,
+                         "text_column": 19},  # (lane w663: MOJOLEARN_VALUE_TEXT_COLUMN, read by src/runtime.jl)
          # (_INPUT.X: the runtime's keyword-only X, b167bce6fc; capi MOJOLEARN_INPUT_X 1, MOJOLEARN_INPUT_Y 2)
          "value_flags": {"lent": 256, "strided": 64}, "inputs": {"X": 1, "y": 2, "sparse": 4096},
          "outputs": {"rows": 0, "result": 3, "scalar": 2}, "roles": {"values": 0},
