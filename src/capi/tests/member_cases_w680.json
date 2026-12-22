@@ -2,12 +2,15 @@
   "source": "lane w680 (2026-12-23; docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md task T11): RandomStream against numpy.random.Generator (NumPy 2.5.3, numpy/random/_generator.pyi) and stats.qmc.Sobol / Halton against SciPy 1.18.1 (scipy/stats/_qmc.py, scipy/_lib/_util.py `_transition_to_rng`), read as source, never run. Judged answers are NumPy's and SciPy's rules or numbers worked by hand (the unscrambled van der Corput points; a permutation's values are its input's values, each once); the stream's own numbers are never a reference here (they are Mojolearn's by design: the verify lanes hold their digests). Unseeded draws are judged only for being admitted and well formed, never for their values.",
   "cases": [
     {"name": "w680_stream_seed_none_admitted",
-     "fixture": "RandomStream() with no seed (decision D8: numpy.random.default_rng(None), a new seed from OS entropy, core/seed_none.mojo SEED_NONE_SPLITTER) is admitted and draws: random(size=4) answers 4 float32 values in [0, 1); state_dict after the call reports counter 1 (the seed taken is not judged: it is not reproducible by definition)",
+     "fixture": "RandomStream() with no seed (decision D8: numpy.random.default_rng(None), a new seed from OS entropy, core/seed_none.mojo SEED_NONE_SPLITTER) is admitted and draws: random(size=4) answers 4 float32 values in [0, 1); state_dict after the call reports counter 1 (the seed taken is not judged: it is not reproducible by definition); a second RandomStream() draws other values (the plan's 'two unseeded streams differ': two 64-bit entropy seeds agree with probability 2**-64; audit w680a)",
      "estimator": "RandomStream",
      "calls": [
-       {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 4}],
+       {"method": "random", "as": "$first", "values": [{"key": "size", "kind": "int", "integer": 4}],
         "expect": [{"of": "values", "count": 4, "range": [0.0, 1.0], "dtype": "F32"}]},
-       {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}]}
+       {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}]},
+       {"make": {"estimator": "RandomStream"}, "as": "$other"},
+       {"method": "random", "on": "$other", "values": [{"key": "size", "kind": "int", "integer": 4}],
+        "expect": [{"differs_from": "$first"}]}
      ]},
     {"name": "w680_stream_seed_reproduces_and_dtype_float32",
      "fixture": "RandomStream(seed=7) twice: random(size=8) and random(size=8, dtype='float32') (float32 is the default here, NumPy's is float64) answer the same words; an explicit seed reproduces",
