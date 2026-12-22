@@ -145,7 +145,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OP
 # `comptime if LINALG_FN_F64_OPEN` branch, never here)
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.door_run import pk_time_grid
-from pkpd.codes import PK_NMAX, PK_EXPM_SINGULAR
+from pkpd.codes import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE
+from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
 comptime LINALG_FN_OPERATION_COUNT = 41
@@ -2051,6 +2052,29 @@ def _expm(a: _IntP, q: _IntP) raises:
     var n = shape[nd - 1]
     var batch = count // (n * n)
     var dst = _f32_zeros(count)
+    if n >= EXPM_WIDE_MIN_ORDER:
+        # lane w649 (item 1): a matrix of order >= EXPM_WIDE_MIN_ORDER takes the wide route (gemm/linalg_expm_wide.mojo:
+        # its products, norms and solve on the parallel kit, all host cores or the device), chosen by the order alone
+        # so one matrix answers the same words on every column and in any stack; the per-matrix unit below ran such a
+        # matrix in ONE thread. Smaller matrices keep one unit per matrix across the column. Bits change for these
+        # orders on every column together. One order compare per call; nothing added on the per-matrix route
+        var src = a[LINALG_FN_IN0]
+        var nn = n * n
+        for i in range(batch):  # driver-loop: over the stack's large matrices, each spread over the column
+            var at = src + i * nn * 4
+            var code = PK_EXPM_NONFINITE
+            if host_all_finite_f32(_F32P(unsafe_from_address=at), nn):
+                var kit = _kit(a)
+                try:
+                    code = lin_expm_wide(kit, at, _F32P(unsafe_from_address=Int(dst.unsafe_ptr()) + i * nn * 4), n)
+                finally:
+                    kit.close()
+            if code != PK_EXPM_OK:
+                var why = String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String(
+                    "a non-finite entry")
+                raise Error("ValueError: expm: matrix " + String(i) + " has " + why)
+        _f32_field(a, String("expm"), dst, shape)
+        return
     var status = List[Int32](length=batch, fill=Int32(0))
     var driver = _pkpd(a)
     var failed = driver.expm(a[LINALG_FN_IN0], Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n)

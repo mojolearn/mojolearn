@@ -53,6 +53,10 @@ comptime OP_ADDS = 22
 comptime OP_LE = 34
 comptime OP_SELECT = 35
 comptime OP_RECIP = 16  # lane w530-t13: the pinv weight (x_decomp/pinv_cell.mojo `pinv_weight`)
+# lane w649: linalg.expm's wide route (gemm/linalg_expm_wide.mojo); x_decomp/cells.mojo `ew_cell` codes
+comptime OP_ADD = 0
+comptime OP_SUB = 1
+comptime OP_AXPY = 4  # s * B + A, one rounding (identical_mul_add)
 
 
 struct KitStore(Movable):

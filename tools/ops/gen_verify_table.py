@@ -1999,6 +1999,9 @@ def generated_values(rule, shape, k, where):
                 x = math.ldexp(h, -131)
             elif rule == "mod":
                 x = float((i * cols + j) % int(k))
+            elif rule == "superdiag":
+                # lane w649: k on the first superdiagonal of the (rows, cols) matrix, 0 elsewhere
+                x = float(k) if j == i + 1 else 0.0
             else:
                 raise TableError("%s: no generated-array rule %r" % (where, rule))
             out.append(x)
