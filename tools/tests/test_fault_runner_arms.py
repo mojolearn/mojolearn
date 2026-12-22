@@ -78,6 +78,15 @@ def test_a_verify_lane_arm_takes_the_one_verdict(tmp_path):
     assert applied == ["p.patch", "-p.patch"]
     w.lane_digests = lambda lanes, log, tag: {"A": ("DIFFERS", "x1"), "B": ("MATCHED", "d2")}
     assert w.arm("arm1", "p.patch", ["A", "B"], clean)[0] == "NOT-SEEN"
+    # lane w654b: a lane judged WRONG under its clean digest is caught (its stated values did not hold)
+    w.lane_digests = lambda lanes, log, tag: {"A": ("DIFFERS", "x1", ""), "B": ("MATCHED", "d2", "WRONG")}
+    assert w.arm("arm1", "p.patch", ["A", "B"], clean) == ("CAUGHT", "every lane moved")
+    w.lane_digests = lambda lanes, log, tag: {"A": ("DIFFERS", "x1", ""), "B": ("MATCHED", "d2", "CORRECT")}
+    assert w.arm("arm1", "p.patch", ["A", "B"], clean)[0] == "NOT-SEEN"
+    # ... but not when the clean build's answer was already WRONG (nothing the patch did)
+    clean_wrong = {"A": ("MATCHED", "d1", ""), "B": ("MATCHED", "d2", "WRONG")}
+    w.lane_digests = lambda lanes, log, tag: {"A": ("DIFFERS", "x1", ""), "B": ("MATCHED", "d2", "WRONG")}
+    assert w.arm("arm1", "p.patch", ["A", "B"], clean_wrong)[0] == "NOT-SEEN"
     w.lane_digests = lambda lanes, log, tag: None
     assert w.arm("arm1", "p.patch", ["A", "B"], clean)[0] == "BROKEN-ARM"
     w.apply = lambda patch, log: 1
