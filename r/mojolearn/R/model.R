@@ -2698,7 +2698,21 @@ dlpack_out <- function(tensor) {
 dlpack_free <- function(tensor) invisible(.Call(C_ml_dlpack_close, tensor))
 # lane w691 (ABI 17): a CPU DLPack tensor over a double or integer vector, matrix or array as R holds it, made by the
 # core (src/mojolearn_glue.c ml_dlpack_lend, mojolearn_dlpack_lend: no copy); the owner keeps x while the tensor lives
-dlpack_lend <- function(x) .Call(C_ml_dlpack_lend, x)
+# (lane w691a: x read by `.ml_function_array`, the one form table of a call's array, so an integer64 is lent as int64
+# words and a float32 / float16 value as its own bytes, as the call would take them; was: double or integer only)
+dlpack_lend <- function(x) {
+  if (!inherits(x, "integer64") && (is.double(x) || is.integer(x))) {
+    # R's own doubles or integers, lent where R holds them (no copy), column-major at any rank
+    d <- dim(x)
+    return(.Call(C_ml_dlpack_lend, x, x, as.integer(if (is.null(d)) length(x) else d), ""))
+  }
+  f <- .ml_function_array(x)
+  form <- if (length(f) >= 4L) f[[4L]] else ""
+  if (!(form %in% c("", "int64", "f32", "f16"))) {
+    stop("dlpack_lend() takes a double, integer, integer64, float32 or float16 vector, matrix or array", call. = FALSE)
+  }
+  .Call(C_ml_dlpack_lend, x, f[[1L]], as.integer(f[[2L]]), form)
+}
 dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
 .ml_function_array <- function(a, key = NULL) {

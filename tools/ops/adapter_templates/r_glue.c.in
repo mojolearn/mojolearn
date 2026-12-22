@@ -1734,29 +1734,44 @@ SEXP ml_dlpack_own(SEXP ptr, SEXP versioned) {
 /* lane w691 (ABI 17): dlpack_lend(x): a CPU DLPack tensor over R's own double or integer vector, matrix or array `x`
  * (its memory as R holds it, column-major: one descriptor, ml_strided), made by the CORE (mojolearn_dlpack_lend: no
  * copy, the tensor's layout written by the core), as an owner (`ml_dlpack_owner`: the deleter once) that keeps `x` in
- * its protected slot, so R's memory stays while the tensor lives. Lifetime plumbing only; no release callback. */
-SEXP ml_dlpack_lend(SEXP x) {
-    if (TYPEOF(x) != REALSXP && TYPEOF(x) != INTSXP) {
-        Rf_error("mojolearn: dlpack_lend() takes a double or integer vector, matrix or array");
+ * its protected slot, so R's memory stays while the tensor lives. Lifetime plumbing only; no release callback.
+ * Lane w691a: given `.ml_function_array`'s words for x (R/model.R `dlpack_lend`: the data as the call takes it, its
+ * column-major extents and its form), so every numeric dtype R holds is lent as itself, the one form table of a call's
+ * array: a double (F64) or integer (I32) vector, matrix or array, a bit64::integer64 one (form "int64": its doubles ARE
+ * the int64 words, I64) and a float32 / float16 value (forms "f32" / "f16": its IEEE bytes, F32 / F16). Was: x itself,
+ * a double or integer only (an integer64 was lent as float64 words, a float32 refused). The owner keeps x and the data
+ * lent (the same vector unless R made its one layout). */
+SEXP ml_dlpack_lend(SEXP x, SEXP data, SEXP shape, SEXP form_s) {
+    const char *form = ml_string(form_s, "dlpack_lend()'s form");
+    const void *p = NULL;
+    int64_t dtype = 0, item = 0;
+    if (form[0] == '\0' && TYPEOF(data) == REALSXP) {
+        p = REAL(data), dtype = MOJOLEARN_DTYPE_F64, item = (int64_t)sizeof(double);
+    } else if (form[0] == '\0' && TYPEOF(data) == INTSXP) {
+        p = INTEGER(data), dtype = MOJOLEARN_DTYPE_I32, item = (int64_t)sizeof(int);
+    } else if (!strcmp(form, "int64") && TYPEOF(data) == REALSXP) {
+        p = REAL(data), dtype = MOJOLEARN_DTYPE_I64, item = (int64_t)sizeof(double);
+    } else if ((!strcmp(form, "f32") || !strcmp(form, "f16")) && TYPEOF(data) == RAWSXP) {
+        p = RAW(data), dtype = form[1] == '3' ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_F16, item = form[1] == '3' ? 4 : 2;
+    } else {
+        Rf_error("mojolearn: dlpack_lend() takes a double, integer, integer64, float32 or float16 vector, matrix or "
+                 "array");
     }
-    SEXP dim = Rf_getAttrib(x, R_DimSymbol);
-    int64_t rank = Rf_isNull(dim) ? 1 : (int64_t)XLENGTH(dim);
-    if (rank > MOJOLEARN_FUNCTION_RANK_MAX) {
+    if (TYPEOF(shape) != INTSXP || XLENGTH(shape) > MOJOLEARN_FUNCTION_RANK_MAX) {
         Rf_error("mojolearn: dlpack_lend() takes at most %d extents", MOJOLEARN_FUNCTION_RANK_MAX);
     }
+    int64_t rank = (int64_t)XLENGTH(shape);
     int64_t *extents = (int64_t *)ml_alloc(rank > 0 ? rank : 1, sizeof(int64_t));
-    for (int64_t k = 0; k < rank; k++) {
-        extents[k] = Rf_isNull(dim) ? (int64_t)XLENGTH(x) : (int64_t)INTEGER(dim)[k];
-    }
-    int ints = TYPEOF(x) == INTSXP;
-    mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(x) : (const void *)REAL(x),
-                                      ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, 0, rank, extents,
-                                      ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+    for (int64_t k = 0; k < rank; k++) extents[k] = (int64_t)INTEGER(shape)[k];
+    mojolearn_strided *d = ml_strided(p, dtype, 0, rank, extents, item, 1);
+    SEXP keep = PROTECT(Rf_allocVector(VECSXP, 2));
+    SET_VECTOR_ELT(keep, 0, x);
+    SET_VECTOR_ELT(keep, 1, data);
     int64_t managed = 0;
     ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, 0, NULL, NULL, &managed));
     SEXP owner = PROTECT(ml_dlpack_owner((void *)(intptr_t)managed, 0));
-    R_SetExternalPtrProtected(owner, x);
-    UNPROTECT(1);
+    R_SetExternalPtrProtected(owner, keep);
+    UNPROTECT(2);
     return owner;
 }
 
