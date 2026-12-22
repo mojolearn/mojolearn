@@ -299,6 +299,10 @@ def dlpack_lend(a: FunctionArray, versioned: Bool = False) raises -> DLPackTenso
     which ends the core's export. `a` stays alive and unmoved while the tensor lives (no release callback: Mojo hands
     the core no function pointer here). A TEXT, date-time or 4-byte logical array is refused in the core's words. For
     tests and interchange: give it where an array goes with `FunctionArray.dlpack` (or `DLPackTensor.view`)."""
+    if a.managed != 0:
+        # lane w691a: a FunctionArray that IS a DLPack tensor (`FunctionArray.dlpack`) has no host elements of its own
+        # here: its address is the managed tensor's, which this would have described as element data
+        raise Error("ValueError: dlpack_lend takes a host array; this one is a DLPack tensor already (give it as itself)")
     var desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
     var code = a.dtype & 255
     var item = dtype_bytes(code)
