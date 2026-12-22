@@ -252,8 +252,9 @@ def rewrite_call(call, enc, names, where, constant_lr_torch):
         raise RewriteError("%s: configure's values are not a list" % where)
     if "keywords" in call:
         raise RewriteError("%s: configure with \"keywords\" is not read by this rewrite" % where)
-    if any(isinstance(v, dict) and v.get("key") == "loss" and ("ref" in v or "refs" in v) for v in values):
-        return None  # already the object form
+    if any(isinstance(v, dict) and v.get("key") in ("loss", "optimizer") and ("ref" in v or "refs" in v)
+           for v in values):
+        return None  # already the object form (a refusal case of the object form keeps its planted value)
     old, raw = {}, {}
     for v in values:
         if not isinstance(v, dict) or not isinstance(v.get("key"), str):
