@@ -479,6 +479,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
   target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
   for both functions on every device together.
+- **`Session.embedding` takes `torch.nn.functional.embedding`'s order**: `(input, weight, padding_idx=None,
+  max_norm=None, norm_type=2.0, scale_grad_by_freq=False, sparse=False)`: the ids first (an id array, or an ids()
+  tensor), then the table (it was `(table, ids, padding_idx)`). `max_norm`, `scale_grad_by_freq=True` and
+  `sparse=True` are refused in words. `training.embedding_forward` takes `(input, weight)` too (it was
+  `(weight, ids)`), its `numeric_mode` keyword-only.
+- **`Session.layer_norm` and `Session.rms_norm` take PyTorch's signatures**: `layer_norm(input, normalized_shape,
+  weight=None, bias=None, eps=1e-5)`, `rms_norm(input, normalized_shape, weight=None, eps=None)`. `normalized_shape`
+  is required and names the last axis's length (an int or a list of one int; more than the last axis is refused);
+  a missing weight scales by 1 and a missing bias shifts by 0. `rms_norm`'s default `eps` is float32's machine
+  epsilon, 2**-23, as PyTorch's (it was 1e-6): bits change for calls that relied on the default.
+- **`Session.attention` takes `torch.nn.functional.scaled_dot_product_attention`'s signature**: `(query, key, value,
+  attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False)` (it was `(q, k, v, mask, causal,
+  scale)`). Grouped-query attention, a query head count that is a multiple of the key/value heads, is asked for
+  with `enable_gqa=True`, as PyTorch; with the default the head counts must be equal. `dropout_p` other than 0.0 is
+  refused.
+- **`Session.huber` is `Session.huber_loss`**, with `torch.nn.functional.huber_loss`'s order `(input, target,
+  reduction='mean', delta=1.0, weight=None)` (it was `huber(prediction, target, delta, reduction, weight)`).
+- **`clip_grad_norm_` takes PyTorch's order and default**: `(grads, max_norm, norm_type=2.0,
+  error_if_nonfinite=False, foreach=None, *, numeric_mode=None, device=None)`. With `error_if_nonfinite=False` (the
+  default, as PyTorch) a non-finite total norm is returned and the gradients are scaled all the same (by 0 for an
+  infinite norm, by NaN for a NaN one); `error_if_nonfinite=True` raises, as before every call did.
 
 ## 0.9.1
 
