@@ -10637,6 +10637,19 @@ def _expect_attributes(x, w, by_class):
         return None
     e = by_class.get(x.get("estimator")) or {}
     declared = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}
+    # lane w695b, AN ITEM OF A CONTAINER ATTRIBUTE: "of" may be "<attribute>.<item>" for an attribute the schema
+    # declares as a container or a list (its "container" / "list"): the item's field of the attribute's PRESENTED
+    # RESULT (named by its key for a "named" container, "tree_.value"; by its index otherwise, "classes_.0"), judged
+    # as any attribute's values (core/verify_run.mojo `_attributes_judge`). A general rule of every container
+    # attribute; an item name is not checked here (the run refuses one the attribute does not present, in words)
+    containers = {a.get("name") for a in e.get("attributes") or []
+                  if isinstance(a, dict) and (a.get("container") or a.get("list"))}
+    for o in ex if isinstance(ex, list) else []:
+        of = o.get("of") if isinstance(o, dict) else None
+        if isinstance(of, str) and "." in of:
+            attribute, _, item = of.partition(".")
+            if attribute in containers and item:
+                declared.add(of)
     if not isinstance(ex, list) or not ex:
         problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape}")
         return None

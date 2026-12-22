@@ -269,6 +269,7 @@ from core.verify_c import (
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
     verify_c_attribute_values,
+    verify_c_present,  # lane w695b: a container attribute's items (`_attributes_judge`)
     VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
@@ -2986,6 +2987,32 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                 if fields[q].name == lane.expect_names[e]:
                     seen = True
             if seen:
+                continue
+            var dot = lane.expect_names[e].find(".")
+            if dot > 0:
+                # lane w695b, AN ITEM OF A CONTAINER ATTRIBUTE ("<attribute>.<item>", tools/ops/gen_member_schema.py
+                # `_expect_attributes`): the attribute as a caller reads a container, its PRESENTED RESULT
+                # (mojolearn_estimator_present, core/member_container_result.mojo: one field an item, named by its
+                # key or its index), and that item's field judged under the dotted name (a tree's tree_.value, a
+                # list attribute's item "0"). One present and one field copy per stated item, after the fit
+                var attribute = String(lane.expect_names[e][byte=0:dot])
+                var item = String(lane.expect_names[e][byte=dot + 1:lane.expect_names[e].byte_length()])
+                var shown = verify_c_present(handle, attribute)
+                var found = False
+                try:
+                    var kept = result_at(shown)
+                    for q in range(len(kept[].arrays)):  # small-loop(the container's items: a handful)
+                        if kept[].arrays[q].name == item:
+                            var taken = kept[].arrays[q].copy()
+                            taken.name = lane.expect_names[e].copy()
+                            fields.append(taken^)
+                            found = True
+                            break
+                finally:
+                    verify_c_result_free(shown)
+                if not found:
+                    raise Error("AttributeError: '" + cls + "' attribute " + attribute + " presents no item '" + item
+                        + "'")
                 continue
             var elements = False
             for k in range(e, len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
