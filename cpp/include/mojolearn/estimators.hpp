@@ -5,114 +5,11 @@
 // python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   FeatureUnion.named_transformers (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ColumnTransformer.named_transformers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ColumnTransformer.transformers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ColumnTransformer.output_indices_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TransformedTargetRegressor.regressor_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TransformedTargetRegressor.transformer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SplitConformalClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   CrossConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   CrossConformalRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ConformalizedQuantileRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostClassifier.staged_score: C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for SCORE only)
-//   AdaBoostClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostRegressor.staged_score: C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for SCORE only)
-//   AdaBoostRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_remaining_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.max_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.min_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_possible_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_required_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_remaining_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.max_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.min_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_possible_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_required_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RFE.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SelectFromModel.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RFECV.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RFECV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   IterativeImputer.imputation_sequence_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingClassifier.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingRegressor.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingClassifier.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingClassifier.final_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingRegressor.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingRegressor.final_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   OneVsRestClassifier.label_binarizer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   OneVsRestClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   CalibratedClassifierCV.calibrated_classifiers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   MultiOutputRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   MultiOutputClassifier.classes_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   MultiOutputClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   CountVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   TfidfVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   DictVectorizer.feature_names_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   DictVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   TrainedBpeVocabulary.tokens (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   OneVsOneClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   OutputCodeClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ClassifierChain.classes_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ClassifierChain.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RegressorChain.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SelfTrainingClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   FixedThresholdClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TunedThresholdClassifierCV.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TunedThresholdClassifierCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   Mamba1DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Mamba2DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Mamba3DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
@@ -127,7 +24,6 @@
 //   LAMB.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Adamax.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   NAdam.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Pipeline.named_steps (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 #ifndef MOJOLEARN_CPP_ESTIMATORS_HPP
 #define MOJOLEARN_CPP_ESTIMATORS_HPP
 
@@ -1023,6 +919,7 @@ public:
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< Fit every transformer of transformer_list on X (and y, passed to each) and return their joined outputs as transform does, from the same call. fit_transform(X, y): fits the model in place and returns the training rows' transform (F64 [n,k], sized by the core before the fit; T: the element type wanted).
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform, in order: each transformer that is not 'drop' gives the names of its own outputs for the input names ('passthrough' gives the input names), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs named_transformers() { return attribute_result("named_transformers"); }  ///< named_transformers: The fitted transformers by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Apply transformers to columns of an array and concatenate their outputs.
@@ -1054,6 +951,9 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform, in order: each fitted entry gives the names of its own outputs for the names of its columns ('passthrough' gives those names; the remainder is the entry named 'remainder', last), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     std::int64_t sparse_output_() { return integer_attribute("sparse_output_"); }  ///< sparse_output_: Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block.
+    Outputs named_transformers_() { return attribute_result("named_transformers_"); }  ///< named_transformers_: The fitted transformers by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs transformers_() { return attribute_result("transformers_"); }  ///< transformers_: The fitted transformers. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs output_indices_() { return attribute_result("output_indices_"); }  ///< output_indices_: For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Fit a regressor on a transformed target and predict on the original target's scale.
@@ -1079,6 +979,8 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The coefficient of determination R^2 of predict(X) against y on the original scale, weighted by sample_weight when given; the uniform average over several targets. Returns a float. score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs regressor_() { return attribute_result("regressor_"); }  ///< regressor_: The fitted regressor. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs transformer_() { return attribute_result("transformer_"); }  ///< transformer_: The fitted target transformer. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
@@ -1174,6 +1076,7 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
     template <class T = double> Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }  ///< conformity_scores_: The absolute residuals of the conformalization rows.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted estimator. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
@@ -1271,6 +1174,7 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
     AnyArray conformity_scores_() { return shaped_attribute("conformity_scores_"); }  ///< conformity_scores_: The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level. In its run-time shape ([k] | [p,k] by the model's settings), as float64.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted classifier. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> quantiles_() { return attribute<T>("quantiles_"); }  ///< quantiles_: The conformalized score quantile of each confidence level.
     template <class T = double> Matrix<T> randomized_quantiles_() { return attribute<T>("randomized_quantiles_"); }  ///< randomized_quantiles_: The randomized-score quantile of each confidence level (empty when not randomized).
     template <class T = double> Matrix<T> k_reg_() { return attribute<T>("k_reg_"); }  ///< k_reg_: The regularization rank of each confidence level (RAPS; empty otherwise).
@@ -1347,6 +1251,8 @@ public:
     }
     template <class T = double> Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }  ///< conformity_scores_: The out-of-fold absolute residuals.
     template <class T = std::int32_t> Matrix<T> folds_() { return attribute<T>("folds_"); }  ///< folds_: Each row's fold.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The model fitted on every row. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fold models. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
@@ -1438,6 +1344,7 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
     template <class T = double> Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }  ///< conformity_scores_: lo - y and y - hi of each conformalization row.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The [lower, upper, median] models. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula.
@@ -2383,6 +2290,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     double oob_score_() { return scalar_attribute("oob_score_"); }  ///< oob_score_: Out-of-bag accuracy; present when oob_score=True.
     template <class T = double> Matrix<T> oob_decision_function_() { return attribute<T>("oob_decision_function_"); }  ///< oob_decision_function_: Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }  ///< estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimators_samples_() { return nested_attribute("estimators_samples_"); }  ///< estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
@@ -2431,6 +2340,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     double oob_score_() { return scalar_attribute("oob_score_"); }  ///< oob_score_: Out-of-bag R^2; present when oob_score=True.
     template <class T = double> Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }  ///< oob_prediction_: Out-of-bag prediction of each row; present when oob_score=True.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }  ///< estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimators_samples_() { return nested_attribute("estimators_samples_"); }  ///< estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
@@ -2440,7 +2351,7 @@ public:
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, predict_proba, predict_log_proba, staged_predict, staged_predict_proba, staged_decision_function, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, decision_function, predict_proba, predict_log_proba, staged_predict, staged_predict_proba, staged_decision_function, staged_score, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class AdaBoostClassifier : public Model {
 public:
     struct Params {
@@ -2469,6 +2380,7 @@ public:
     void staged_predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 44, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> staged_decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 45, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The decision scores of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x k), k 1 for two classes and n_classes for more: round s's scores are columns s k to (s + 1) k - 1. Raises NotFittedError before fit. staged_decision_function(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 45, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    Outputs staged_score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, 46, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit. staged_score(X, y, sample_weight): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords); }
     std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) { return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the core's text labels, read as it answers them); a model fitted on numeric labels is refused (its predict answers the labels themselves).
@@ -2478,6 +2390,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     NestedValue estimator_weights_() { return nested_attribute("estimator_weights_"); }  ///< estimator_weights_: Weight of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimator_errors_() { return nested_attribute("estimator_errors_"); }  ///< estimator_errors_: Weighted training error of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }  ///< feature_importances_: The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
@@ -2486,7 +2400,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, staged_predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, staged_predict, staged_score, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class AdaBoostRegressor : public Model {
 public:
     struct Params {
@@ -2507,10 +2421,13 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 43, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit. staged_predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 43, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    Outputs staged_score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, 46, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit. staged_score(X, y, sample_weight): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     NestedValue estimator_weights_() { return nested_attribute("estimator_weights_"); }  ///< estimator_weights_: Weight of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimator_errors_() { return nested_attribute("estimator_errors_"); }  ///< estimator_errors_: Weighted average loss of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }  ///< feature_importances_: The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
@@ -2557,6 +2474,15 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The per-candidate scores, ranks and parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer(s) used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Randomized search over parameter lists by cross-validation.
@@ -2603,6 +2529,15 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The per-candidate scores, ranks and parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer(s) used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
@@ -2652,6 +2587,23 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_resources_() { return attribute_result("n_resources_"); }  ///< n_resources_: The resource of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_candidates_() { return attribute_result("n_candidates_"); }  ///< n_candidates_: The number of candidates of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_remaining_candidates_() { return attribute_result("n_remaining_candidates_"); }  ///< n_remaining_candidates_: The number of candidates left after the last iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs max_resources_() { return attribute_result("max_resources_"); }  ///< max_resources_: The most resource any candidate was allowed. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs min_resources_() { return attribute_result("min_resources_"); }  ///< min_resources_: The resource of the first iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_possible_iterations_() { return attribute_result("n_possible_iterations_"); }  ///< n_possible_iterations_: The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_required_iterations_() { return attribute_result("n_required_iterations_"); }  ///< n_required_iterations_: The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_iterations_() { return attribute_result("n_iterations_"); }  ///< n_iterations_: The iterations run. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Search over parameter lists by successive halving of randomly drawn candidates.
@@ -2702,6 +2654,23 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_resources_() { return attribute_result("n_resources_"); }  ///< n_resources_: The resource of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_candidates_() { return attribute_result("n_candidates_"); }  ///< n_candidates_: The number of candidates of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_remaining_candidates_() { return attribute_result("n_remaining_candidates_"); }  ///< n_remaining_candidates_: The number of candidates left after the last iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs max_resources_() { return attribute_result("max_resources_"); }  ///< max_resources_: The most resource any candidate was allowed. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs min_resources_() { return attribute_result("min_resources_"); }  ///< min_resources_: The resource of the first iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_possible_iterations_() { return attribute_result("n_possible_iterations_"); }  ///< n_possible_iterations_: The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_required_iterations_() { return attribute_result("n_required_iterations_"); }  ///< n_required_iterations_: The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_iterations_() { return attribute_result("n_iterations_"); }  ///< n_iterations_: The iterations run. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Feature ranking with recursive feature elimination.
@@ -2746,6 +2715,7 @@ public:
     std::int64_t n_features_() { return integer_attribute("n_features_"); }  ///< n_features_: Number of selected features.
     Matrix<std::uint8_t> support_() { return bytes_attribute("support_"); }  ///< support_: Mask of selected features.
     template <class T = std::int64_t> Matrix<T> ranking_() { return attribute<T>("ranking_"); }  ///< ranking_: Rank of each feature; selected features have rank 1.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: Estimator fitted on the selected features. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
 };
 
@@ -2780,6 +2750,7 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the kept columns, in order, as an array of str. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     double threshold_() { return scalar_attribute("threshold_"); }  ///< threshold_: The threshold the selection used.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The estimator fitted on every column, whose importances the selection reads. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = float> Matrix<T> _support_mask() { return attribute<T>("_support_mask"); }  ///< _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
 };
@@ -2829,6 +2800,8 @@ public:
     std::int64_t n_features_() { return integer_attribute("n_features_"); }  ///< n_features_: Number of features the cross-validation chose.
     Matrix<std::uint8_t> support_() { return bytes_attribute("support_"); }  ///< support_: Mask of selected features.
     template <class T = std::int64_t> Matrix<T> ranking_() { return attribute<T>("ranking_"); }  ///< ranking_: Rank of each feature in the final elimination; selected features have rank 1.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: Estimator fitted on the selected features. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The cross-validation results of each number of features: mean_test_score, std_test_score, split0_test_score, ..., split0_ranking, ..., split0_support, ... and n_features. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> _cv_table() { return attribute<T>("_cv_table"); }  ///< _cv_table: The folds, the feature counts, each fold's scores, their means and deviations.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
 };
@@ -2910,6 +2883,7 @@ public:
     std::vector<Estimator> initial_imputer_() { return estimators_attribute("initial_imputer_"); }  ///< initial_imputer_: Imputer used for the initial fill. New models the caller owns (one, or one per item), each of its own class as the core keeps it.
     template <class T = float> Matrix<T> _steps() { return attribute<T>("_steps"); }  ///< _steps: The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words.
     template <class T = double> Matrix<T> _fit_words() { return attribute<T>("_fit_words"); }  ///< _fit_words: The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.
+    Outputs imputation_sequence_() { return attribute_result("imputation_sequence_"); }  ///< imputation_sequence_: The fitted steps in the order they are applied. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode the estimator was fitted in.
 };
 
@@ -2948,6 +2922,8 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted clones, in order (fitted on integer class codes). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted clones by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights.
 };
 
@@ -2979,6 +2955,8 @@ public:
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< Fit every estimator on X and y (sample_weight passed to each) and return transform of the training rows from the same call. fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted).
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform: <class name in lower case>_<estimator name> for each estimator that is not 'drop' (votingregressor_lr, ...). input_features is checked against the fitted features and not used. Returns an array of str. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted clones, in order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted clones by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: The members' weights: 0, the weight count, then the weights.
 };
 
@@ -3017,6 +2995,9 @@ public:
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< Fit as fit does and return transform of the training rows (the members refitted on every row) from the same call. fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The members refitted on all rows (fitted on integer class codes). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted members by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs final_estimator_() { return attribute_result("final_estimator_"); }  ///< final_estimator_: The fitted final classifier. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }  ///< stack_method_: The method stacked for each member.
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 };
@@ -3051,6 +3032,9 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform: <class name in lower case>_<estimator name>, numbered from 0 when the member gives several columns, for each member that is not 'drop', then the input names (input_features, else x0, x1, ...) with passthrough=True. Returns an array of str. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< Fit as fit does and return transform of the training rows (the members refitted on every row) from the same call. fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The members refitted on all rows. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted members by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs final_estimator_() { return attribute_result("final_estimator_"); }  ///< final_estimator_: The fitted final regressor. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }  ///< stack_method_: The method stacked for each member.
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 };
@@ -3086,7 +3070,9 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     bool multilabel_() { return flag_attribute("multilabel_"); }  ///< multilabel_: Whether this is a multilabel classifier: always false (0), since y holds one label per row.
+    Outputs label_binarizer_() { return attribute_result("label_binarizer_"); }  ///< label_binarizer_: The fitted LabelBinarizer that turns y into one column per class: its classes_ are this estimator's classes_. Its sparse_output is False (this library's LabelBinarizer is dense), where scikit-learn's is True. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted clones, one per class (one in total for two classes). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Calibrate a classifier's probabilities with cross-validation.
@@ -3118,6 +3104,7 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs calibrated_classifiers_() { return attribute_result("calibrated_classifiers_"); }  ///< calibrated_classifiers_: One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> calibrators_() { return attribute<T>("calibrators_"); }  ///< calibrators_: Every kept pair's calibrator words, flat.
 };
 
@@ -3144,6 +3131,7 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: One fitted clone per column of y. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Fit one classifier per label column.
@@ -3172,6 +3160,8 @@ public:
     template <class T = double> std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) { return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The subset accuracy on X and y: the share of rows whose every output is predicted correctly. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs classes_() { return attribute_result("classes_"); }  ///< classes_: The sorted class labels of each output column. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: One fitted clone per column of y. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = std::int64_t> Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }  ///< n_classes_per_output_: The number of classes of each output column.
 };
 
@@ -7233,6 +7223,7 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     none_t pairwise_indices_() const noexcept { return none; }  ///< pairwise_indices_: None: the estimator reads features, not a precomputed matrix, so every pair reads all of X's columns. Always Python's None (no core read).
 };
 
@@ -7265,6 +7256,7 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> code_book_() { return attribute<T>("code_book_"); }  ///< code_book_: The code of each class, one row per class in the order of classes_.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted code classifiers, one per code column in column order, their classes_ the code values (-1 and 1 for an estimator with decision_function, else 0 and 1). A column with the same bit for every class needs no classifier (it answers that bit): its entry is None. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// A chain of classifiers, one per output, each reading X and the outputs before it.
@@ -7301,6 +7293,8 @@ public:
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The subset accuracy: the share of rows (weighted by sample_weight) whose every output is predicted right. Returns a float. score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs classes_() { return attribute_result("classes_"); }  ///< classes_: The class labels of each classifier in the chain, one array per classifier, in chain order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted classifiers, in chain order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = std::int64_t> Matrix<T> order_() { return attribute<T>("order_"); }  ///< order_: The order of the outputs along the chain.
     std::string chain_method_() { return text_attribute("chain_method_"); }  ///< chain_method_: The method each classifier hands the later ones.
 };
@@ -7332,6 +7326,7 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The coefficient of determination R^2 of predict(X) against y, the uniform average over the outputs, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted regressors, in chain order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = std::int64_t> Matrix<T> order_() { return attribute<T>("order_"); }  ///< order_: The order of the outputs along the chain.
 };
 
@@ -7371,6 +7366,7 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The mean accuracy of predict(X) against y, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels (the unlabelled marker -1 left out).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The estimator fitted on every labelled row. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> transduction_() { return attribute<T>("transduction_"); }  ///< transduction_: The label of each training row after self-training, -1 for a row still unlabelled.
     template <class T = std::int64_t> Matrix<T> labeled_iter_() { return attribute<T>("labeled_iter_"); }  ///< labeled_iter_: The round each training row was labelled in: 0 for a row labelled in y, -1 for a row never labelled.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of self-training rounds run.
@@ -7411,6 +7407,7 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The mean accuracy of predict(X) against y, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted estimator. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// A binary classifier whose decision threshold is tuned by cross-validation to maximize a score.
@@ -7452,8 +7449,10 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The mean accuracy of predict(X) against y, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The estimator fitted on every row (refit=True). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     double best_threshold_() { return scalar_attribute("best_threshold_"); }  ///< best_threshold_: The decision threshold of the best mean score.
     double best_score_() { return scalar_attribute("best_score_"); }  ///< best_score_: The best mean score over the folds.
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The candidate thresholds and their mean scores (with store_cv_results=True). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// A fitted estimator whose fit does nothing, so a meta-estimator or a search leaves it as it is.
@@ -14906,6 +14905,7 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the columns the pipeline's transform returns: the input names passed through each step's get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its columns. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of the final step (a classifier pipeline fitted on labels).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit by the first step.
+    Outputs named_steps() { return attribute_result("named_steps"); }  ///< named_steps: The fitted steps by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Partial least squares regression.

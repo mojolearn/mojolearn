@@ -146,6 +146,52 @@ func estimator(name, class string, opts []mojolearn.Option, fit bool, x, y mojol
 	digest(name, method, a)
 }
 
+func attribute(name, class string, opts []mojolearn.Option, x, y mojolearn.Array, attr string, fields, parts, dtypes []string) {
+	run++
+	m, err := mojolearn.NewModel(class, opts...)
+	if err != nil {
+		refused(name, "state", err)
+		return
+	}
+	defer m.Release()
+	if _, _, err := m.CallMethod("fit", x, y); err != nil {
+		refused(name, "state", err)
+		return
+	}
+	d, err := m.IdentityDigest()
+	if err != nil {
+		refused(name, "state", err)
+		return
+	}
+	line(name, "state", d)
+	o, err := m.Present(attr)
+	if err != nil {
+		refused(name, parts[0], err)
+		return
+	}
+	for i, f := range fields {
+		v, ok := o.Get(f)
+		if !ok || v.Absent {
+			refused(name, parts[i], fmt.Errorf("the attribute's answer has no field %s", f))
+			continue
+		}
+		if v.Array != nil {
+			digest(name, parts[i], v.Array)
+			continue
+		}
+		switch dtypes[i] {
+		case "I64":
+			digest(name, parts[i], mat(1, 1, []int64{int64(v.Scalar)}))
+		case "I32":
+			digest(name, parts[i], mat(1, 1, []int32{int32(v.Scalar)}))
+		case "F32":
+			digest(name, parts[i], mat(1, 1, []float32{float32(v.Scalar)}))
+		default:
+			digest(name, parts[i], mat(1, 1, []float64{v.Scalar}))
+		}
+	}
+}
+
 func function(name, output string, o mojolearn.Outputs, err error) {
 	run++
 	if err != nil {
@@ -177,6 +223,8 @@ func main() {
 	estimator("mlp", "MLPClassifier", []mojolearn.Option{mojolearn.With("random_state", mojolearn.Int(0)), mojolearn.With("max_iter", mojolearn.Int(20))}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}), "predict_proba")
 	estimator("scvi", "SCVI", []mojolearn.Option{mojolearn.With("n_hidden", mojolearn.Int(8)), mojolearn.With("n_latent", mojolearn.Int(2)), mojolearn.With("max_epochs", mojolearn.Int(2)), mojolearn.With("batch_size", mojolearn.Int(6)), mojolearn.With("random_state", mojolearn.Int(0))}, true, mat(12, 3, []float32{0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0}), nil, "")
 	estimator("ridge", "Ridge", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
+	attribute("ridge_coef", "Ridge", []mojolearn.Option{}, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "coef_", []string{"coef_"}, []string{"coef_"}, []string{"F32"})
+	attribute("hmm_monitor", "GaussianHMM", []mojolearn.Option{}, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "monitor_", []string{"history"}, []string{"monitor_.history"}, []string{"F64"})
 	estimator("huber", "HuberRegressor", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
 	estimator("omp", "OrthogonalMatchingPursuit", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
 	estimator("qn_regressor", "QNRegressor", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")

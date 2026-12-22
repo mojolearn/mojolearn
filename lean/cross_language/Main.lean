@@ -69,6 +69,32 @@ def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit 
     | Option.none => pure ()
   catch e => refusedLine name part (toString e)
 
+/-- lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+(Runtime.attr, the core's one attribute answer: a dense attribute its array, a composed one a `Value.fields` by Python
+name), each listed (field, part) digested -/
+def attributeCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (X : NDArray) (y : Option NDArray)
+    (attr : String) (fields : Array (String × String)) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let m ← Runtime.construct cls values Option.none
+    let _ ← Runtime.call m Runtime.noSlot "fit" (Option.some X) y Option.none #[]
+    line name "state" (← Runtime.digest m 0)
+    let first := (fields[0]?.map (·.2)).getD attr
+    try
+      let v ← Runtime.attr m attr
+      for (field, part) in fields do
+        if field == attr then
+          digestOf name part v
+        else
+          match v with
+          | .fields fs =>
+            match fs.find? (·.1 == field) with
+            | Option.some (_, x) => digestOf name part x
+            | Option.none => refusedLine name part s!"the attribute's answer has no field {field}"
+          | other => refusedLine name part s!"the attribute is {other}, not fields by name"
+    catch e => refusedLine name first (toString e)
+  catch e => refusedLine name "state" (toString e)
+
 def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × Option NDArray))
     (values : Kwargs) : IO Unit := do
   ran.modify (· + 1)
@@ -110,6 +136,10 @@ def main : IO UInt32 := do
   estimatorCase ran "scvi" "SCVI" #[("n_hidden", .int (8)), ("n_latent", .int (2)), ("max_epochs", .int (2)), ("batch_size", .int (6)), ("random_state", .int (0))] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 128, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 64, 64, 0, 0, 160, 64, 0, 0, 128, 64, 0, 0, 128, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64]) .f32 #[12, 3]) Option.none Option.none
   -- ridge
   estimatorCase ran "ridge" "Ridge" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) (Option.some "predict")
+  -- ridge_coef
+  attributeCase ran "ridge_coef" "Ridge" #[] (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) "coef_" #[("coef_", "coef_")]
+  -- hmm_monitor
+  attributeCase ran "hmm_monitor" "GaussianHMM" #[] (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none "monitor_" #[("history", "monitor_.history")]
   -- huber
   estimatorCase ran "huber" "HuberRegressor" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) (Option.some "predict")
   -- omp
