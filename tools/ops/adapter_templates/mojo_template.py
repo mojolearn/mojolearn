@@ -869,19 +869,31 @@ def _required_types(head):
     return name, tuple(types)
 
 
+def _code_lines(form):
+    """A method form's lines without its doc line (the forms of one method differ in their doc line's input list)."""
+    return [line for line in form if not line.lstrip().startswith('"""')]
+
+
 def _with_tables(blocks, tables):
     """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between.
     (lane w620c) Two forms of one method whose arguments without a default have the same types (the table overload of
     a float-y fit, `x: Table, y: List[Float32]`, beside the table overload of its X-only weighted fit, `x: Table,
     sample_weight: List[Float32]`) are refused HERE, naming the method, never left for the compiler to find."""
-    out, seen = [], {}
+    out, seen, emitted = [], {}, []
     for block in blocks:
         for form in ([block, table_variant(block)] if tables else [block]):
             key = _required_types(form[0])
+            if key in seen and any(_code_lines(form) == _code_lines(e) for e in emitted):
+                # the SAME code twice under different doc lines (first generation with this check, 2026-12-23:
+                # AdaBoost's staged_score: a query form that sends X only, so its labels and weights variants are
+                # one body four times: the committed Mojo API held four identical definitions): written once. That
+                # the Mojo form drops y and sample_weight is a parity defect of the query form: lane w646's.
+                continue
             if key in seen:
                 raise ValueError("mojo_template: two forms of %s take the same argument types %s:\n  %s\n  %s" % (
                     key[0], ", ".join(key[1]), seen[key].strip(), form[0].strip()))
             seen[key] = form[0]
+            emitted.append(form)
             if out:
                 out.append("")
             out += form

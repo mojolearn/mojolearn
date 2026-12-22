@@ -280,8 +280,8 @@ end Mojolearn.Utils
 namespace Mojolearn.Verification
 
 /-- Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document. Python's `verification.lanes`; returns its output. -/
-def lanes (lanes : Arg := .unset) (profile : Arg := .unset) (quick : Arg := .unset) (repeats : Arg := .unset) (tamper : Arg := .unset) (smoke : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (units : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 695 "verification.lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units)] kwargs)
+def lanes (lanes : Arg := .unset) (profile : Arg := .unset) (quick : Arg := .unset) (repeats : Arg := .unset) (tamper : Arg := .unset) (smoke : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (units : Arg := .unset) (slowest : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 695 "verification.lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units), ("slowest", slowest)] kwargs)
 
 /-- Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs. Python's `verification.tamper_test`; returns its output. -/
 def tamperTest (lanes : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
