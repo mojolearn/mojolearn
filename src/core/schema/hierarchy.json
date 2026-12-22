@@ -72,14 +72,13 @@
         },
         {
           "name": "memory",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn AgglomerativeClustering: memory is refused; it is scikit-learn's joblib cache for a host tree build and there is no host tree here",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "str|None",
-          "doc": "Must be None."
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "compute_full_tree",

@@ -127,11 +127,11 @@
           "doc": "Stop when the objective has not changed for this many steps."
         },
         {
-          "name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn SVC: verbose is refused; upstream it selects CUML_LOG_DEBUG lines and this implementation prints none, so honoring it is impossible and accepting it would be accepting-and-ignoring",
+          "name": "verbose", "type": "ignored", "default": false,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "Only False is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "output_type", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
@@ -340,11 +340,11 @@
           "doc": "Stop when the objective has not changed for this many steps."
         },
         {
-          "name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn SVR: verbose is refused; upstream it selects CUML_LOG_DEBUG lines and this implementation prints none, so honoring it is impossible and accepting it would be accepting-and-ignoring",
+          "name": "verbose", "type": "ignored", "default": false,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "Only False is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "output_type", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,

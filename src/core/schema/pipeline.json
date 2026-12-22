@@ -26,15 +26,15 @@
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "list|None", "items": "text",
          "doc": "Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have."},
-        {"name": "memory", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: memory is not implemented: Pipeline caches no fitted transformer. Refused by name rather than accepted and ignored.",
+        {"name": "memory", "type": "ignored", "default": null,
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "str|None",
-         "doc": "Only None is accepted: no fitted transformer is cached."},
-        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-         "refuse_text": "NotImplementedError: verbose is not implemented: nothing logs per step. Refused by name rather than accepted and ignored.",
+         "doc": "Accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location.",
+         "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"},
+        {"name": "verbose", "type": "ignored", "default": false,
          "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "bool", "doc": "Only False is accepted."}
+         "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+         "note": "lane w643 (class C): accepted, was refused when set"}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "self",

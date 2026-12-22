@@ -63,47 +63,50 @@
         },
         {
           "name": "atol",
-          "type": "refuse_unless_default",
-          "refuse_if": "differs_from_default",
+          "type": "number",
           "default": 0,
-          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
-          "kind_texts": ["", "", "", "", ""],
+          "kind_texts": ["", "", "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."},
+          "nan_refused": true,
           "stage": "fit",
           "value": "float",
-          "doc": "Accepted for scikit-learn compatibility; any value but the default is refused (no tree)."
+          "doc": "The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted and range-checked as scikit-learn's Interval(Real, 0, None), was refused when not 0; read by nothing else"
         },
         {
           "name": "rtol",
-          "type": "refuse_unless_default",
-          "refuse_if": "differs_from_default",
+          "type": "number",
           "default": 0,
-          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
-          "kind_texts": ["", "", "", "", ""],
+          "kind_texts": ["", "", "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."],
+          "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."},
+          "nan_refused": true,
           "stage": "fit",
           "value": "float",
-          "doc": "Accepted for scikit-learn compatibility; any value but the default is refused (no tree)."
+          "doc": "The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance.",
+          "note": "lane w643 (class C): accepted and range-checked, was refused when not 0"
         },
         {
           "name": "breadth_first",
-          "type": "refuse_unless_default",
-          "refuse_if": "falsy",
+          "type": "ignored",
           "default": true,
-          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Accepted for scikit-learn compatibility; False is refused (no tree)."
+          "doc": "The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed.",
+          "note": "lane w643 (class C): accepted, was refused when False"
         },
         {
           "name": "leaf_size",
-          "type": "refuse_unless_default",
-          "refuse_if": "differs_from_default",
+          "type": "number",
+          "truncate": true,
           "default": 40,
-          "refuse_text": "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size are tree-traversal knobs; this is brute force (refused)",
-          "kind_texts": ["", "", "", "", ""],
+          "text_read": "int",
+          "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'leaf_size' parameter of KernelDensity must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit",
           "value": "int",
-          "doc": "Accepted for scikit-learn compatibility; any value but the default is refused (no tree)."
+          "doc": "The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed.",
+          "note": "lane w643 (class C): accepted and range-checked as scikit-learn's Interval(Integral, 1, None), was refused when not 40"
         },
         {
           "name": "kernel",

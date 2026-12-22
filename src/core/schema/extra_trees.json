@@ -130,10 +130,8 @@
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit runs one host thread driving the GPU (device='gpu'). Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -142,15 +140,14 @@
             ""
           ],
           "stage": "fit_xy",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -160,7 +157,8 @@
           ],
           "stage": "fit_xy",
           "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "criterion",
@@ -736,10 +734,8 @@
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit runs one host thread driving the GPU (device='gpu'). Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -748,15 +744,14 @@
             ""
           ],
           "stage": "fit_xy",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -766,7 +761,8 @@
           ],
           "stage": "fit_xy",
           "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "criterion",
