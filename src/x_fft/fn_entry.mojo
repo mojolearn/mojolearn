@@ -58,6 +58,11 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.result_store import ResultArray, result_mint
 from core.member_abi import MEMBER_F32, MEMBER_C64
 from core.member_abi import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U32, MEMBER_U64, MEMBER_C128  # lane w649: shift
+# audit w649a: fftshift / ifftshift of the one- and two-byte dtypes, moved as their bits over the host's cores
+from core.member_abi import MEMBER_BOOL, MEMBER_I8, MEMBER_U8, MEMBER_I16, MEMBER_U16, MEMBER_F16
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from std.sys.info import num_logical_cores  # audit w649a: SciPy's workers bound (os.cpu_count())
 from core.member_schema_text import schema_float_repr
 from core.tensor_view import shape_text
 from x_fft.native_abi import FFT_OP_RUN_WORDS
@@ -73,7 +78,7 @@ comptime FFT_FN_OPERATIONS = "1 fft; 2 ifft; 3 rfft; 4 irfft; 5 hfft; 6 ihfft; 7
 #: the operation codes are 1 .. 18: the count the route row's entry word admits is the highest code plus one
 comptime FFT_FN_OPERATION_COUNT = 19
 comptime FFT_FN_ADDRESSES = 5
-comptime FFT_FN_INTS = 30
+comptime FFT_FN_INTS = 32  # audit w649a: ints 30 / 31, the transforms' workers and its given flag
 comptime FFT_FN_FLOATS = 1
 
 # TOMBSTONE-NOTE (audit P3-F3b, 2026-12-06): FFT_FN_NONE (n=None packed as -2**62, so a caller giving exactly that n
@@ -105,6 +110,8 @@ comptime _I_OUT_RANK = 18
 comptime _I_A_DTYPE = 27
 comptime _I_OUT_DTYPE = 28
 comptime _I_N_GIVEN = 29
+comptime _I_WORKERS = 30  # audit w649a: SciPy's workers (an int), read only when given
+comptime _I_WORKERS_GIVEN = 31
 
 # what an input may be (bindings/x_fft_door.mojo `_WANT_*`)
 comptime _WANT_REAL = 0
@@ -285,6 +292,8 @@ def _transform(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raise
     var real_out = op == FFT_DOOR_IRFFT or op == FFT_DOOR_HFFT or op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
     var norm = q[_I_NORM]
     var pairs = q[_I_PAIRS] != 0
+    if q[_I_WORKERS_GIVEN] != 0:
+        _workers_check(q[_I_WORKERS])
     var input = _admit(fname, a, q, _WANT_REAL if real_in else _WANT_COMPLEX, pairs)
     var words = List[Int64]()
     var dims = List[Int]()
@@ -327,16 +336,40 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
         axes = _int_list(a[_A_AXES], q[_I_AXES_COUNT], "axes")
     elif form == 2:
         axes.append(_word_int(q, _I_AXIS_ONE))
-    # lane w649 (item 3, T5): SciPy's fftshift keeps the input's dtype (a roll computes nothing). The core lends a
-    # four- to sixteen-byte dtype as given (core/schema/functions/fft.json) and the program moves each element as a
+    # lane w649 (item 3, T5): SciPy's fftshift keeps the input's dtype (a roll computes nothing). The core lends every
+    # numeric dtype as given (core/schema/functions/fft.json; audit w649a: the one- and two-byte ones too, which the
+    # lane cast to float32) and the program moves each element as a
     # whole run of 32-bit words; the field takes the input's dtype. Was: every input cast to float32 (an int64 or
     # float64 value float32 cannot hold came back changed; plan defect 5). One compare chain per call
     var dtype = q[_I_A_DTYPE]
-    var item_words = _shift_item_words(fname, dtype)
-    var words = fft_shift_words(op, item_words, input.dims, form != 0, axes)
-    var count = item_words
+    var size = _shift_item_bytes(fname, dtype)
+    var elements = 1
     for k in range(len(input.dims)):  # driver-loop: over the array's axes
-        count *= input.dims[k]
+        elements *= input.dims[k]
+    if size < 4:
+        # audit w649a: a one- or two-byte element (bool, int8, uint8, int16, uint16, float16) is moved as its bits
+        # too (numpy keeps the dtype; the lane had cast it to float32): each element's bits widened into one 32-bit
+        # word (zero-extended, no arithmetic), the same word program rolls them, and the low bytes written back. One
+        # widening and one narrowing pass, split over the host's cores, in place of the core's float32 cast and its
+        # pass (the same work as before, and the bits and dtype kept)
+        var wide = List[UInt32](unsafe_uninit_length=max(elements, 2))
+        var rolled = List[UInt32](unsafe_uninit_length=max(elements, 2))
+        _shift_widen(input.address, Int(wide.unsafe_ptr()), elements, size)
+        var narrow_words = fft_shift_words(op, 1, input.dims, form != 0, axes)
+        narrow_words[1] = Int64(Int(wide.unsafe_ptr()))
+        narrow_words[2] = Int64(Int(rolled.unsafe_ptr()))
+        var narrow_addresses: List[Int] = [Int(narrow_words.unsafe_ptr())]
+        var narrow_ints: List[Int] = [len(narrow_words)]
+        _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, narrow_addresses, narrow_ints, List[Float64]())
+        _ = len(narrow_words)  # read by the program through its address: named again past the call
+        var small = List[UInt8](unsafe_uninit_length=max(elements * size, 8))
+        _shift_narrow(Int(rolled.unsafe_ptr()), Int(small.unsafe_ptr()), elements, size)
+        _ = len(wide)  # the program read it: named again past the call
+        _ = len(rolled)
+        return _mint(input.dims, dtype, small^)
+    var item_words = size // 4
+    var words = fft_shift_words(op, item_words, input.dims, form != 0, axes)
+    var count = item_words * elements
     var own = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     words[1] = Int64(input.address)
     words[2] = Int64(Int(own.unsafe_ptr()))
@@ -347,17 +380,85 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
     return _mint(input.dims, dtype, own^)
 
 
-def _shift_item_words(fname: String, dtype: Int) raises -> Int:
-    """The 32-bit words of one element fftshift / ifftshift moves whole (lane w649): 1 for float32 / int32 / uint32,
-    2 for complex64 (a pair) / float64 / int64 / uint64, 4 for complex128. The one- and two-byte dtypes reach here
-    cast to float32 by the core."""
-    if dtype == MEMBER_F32 or dtype == MEMBER_I32 or dtype == MEMBER_U32:
+def _workers_check(workers: Int) raises:
+    """SciPy's `_workers` (scipy/fft/_duccfft/helper.py:195-208, SciPy 1.18.1) on a given workers, audit w649a: 0 is
+    refused, a negative count below minus the CPU's logical cores (os.cpu_count(), which SciPy reads) is refused, in
+    SciPy's words; every other value is accepted and changes nothing (the transform runs over every core of the
+    column whatever the count, and its answer does not depend on it). Once per call."""
+    if workers == 0:
+        raise Error("ValueError: workers must not be zero")
+    if workers < 0:
+        var cores = num_logical_cores()
+        if workers < -cores:
+            raise Error("ValueError: workers value out of range; got " + String(workers) + ", must not be less than "
+                + String(-cores))
+
+
+def _shift_item_bytes(fname: String, dtype: Int) raises -> Int:
+    """The bytes of one element fftshift / ifftshift moves whole (lane w649; audit w649a: every numeric dtype, as
+    numpy's roll keeps it): 1 for bool / int8 / uint8, 2 for int16 / uint16 / float16, 4 for float32 / int32 / uint32,
+    8 for complex64 (a pair) / float64 / int64 / uint64, 16 for complex128. One compare chain per call."""
+    if dtype == MEMBER_BOOL or dtype == MEMBER_I8 or dtype == MEMBER_U8:
         return 1
-    if dtype == MEMBER_C64 or dtype == MEMBER_F64 or dtype == MEMBER_I64 or dtype == MEMBER_U64:
+    if dtype == MEMBER_I16 or dtype == MEMBER_U16 or dtype == MEMBER_F16:
         return 2
-    if dtype == MEMBER_C128:
+    if dtype == MEMBER_F32 or dtype == MEMBER_I32 or dtype == MEMBER_U32:
         return 4
+    if dtype == MEMBER_C64 or dtype == MEMBER_F64 or dtype == MEMBER_I64 or dtype == MEMBER_U64:
+        return 8
+    if dtype == MEMBER_C128:
+        return 16
     raise Error("TypeError: mojolearn.fft." + fname + ": x of dtype code " + String(dtype) + " is not a numeric array")
+
+
+def _shift_widen(src: Int, dst: Int, count: Int, size: Int):
+    """Audit w649a: `count` one- or two-byte elements at `src` into one zero-extended 32-bit word each at `dst` (the
+    element's bits, no arithmetic), the elements split over the host's cores."""
+    var tasks = host_predict_task_count_work(count, count * size)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _part(t: Int) {imm src, imm dst, imm count, imm size, imm chunk}:
+        var words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(count, lo + chunk)
+        if size == 1:
+            var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):  # parallel: this task's elements
+                words[i] = UInt32(bytes[i])
+        else:
+            var halves = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):  # parallel: this task's elements
+                words[i] = UInt32(halves[i])
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
+
+
+def _shift_narrow(src: Int, dst: Int, count: Int, size: Int):
+    """Audit w649a: the low `size` bytes of each of `count` 32-bit words at `src` (`_shift_widen`'s words, rolled)
+    back into `count` elements at `dst`, the elements split over the host's cores."""
+    var tasks = host_predict_task_count_work(count, count * size)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _part(t: Int) {imm src, imm dst, imm count, imm size, imm chunk}:
+        var words = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+        var lo = t * chunk
+        var hi = min(count, lo + chunk)
+        if size == 1:
+            var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
+            for i in range(lo, hi):  # parallel: this task's elements
+                bytes[i] = UInt8(words[i])
+        else:
+            var halves = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=dst)
+            for i in range(lo, hi):  # parallel: this task's elements
+                halves[i] = UInt16(words[i])
+
+    if tasks <= 1:
+        _part(0)
+    else:
+        host_parallelize(_part, tasks)
 
 
 def fft_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

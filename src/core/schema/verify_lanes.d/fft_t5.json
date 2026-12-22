@@ -32,6 +32,26 @@
    "values": [],
    "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.1, 0.2, 0.3]}],
    "expect": [{"name": "result", "values": [0.2, 0.3, 0.1], "tolerance": 0, "dtype": "F64", "shape": [3]}],
-   "expect_source": "worked by hand: ifftshift rolls by len - len // 2 = 2, so element i goes to (i + 2) mod 3: [x1, x2, x0]"}
+   "expect_source": "worked by hand: ifftshift rolls by len - len // 2 = 2, so element i goes to (i + 2) mod 3: [x1, x2, x0]"},
+  {"lane": "identity.fn-fft-fftshift-bool", "old_case": "audit w649a: fftshift keeps a bool array bool", "profile": "identity",
+   "note": "fft.fftshift of the bool [True, False, False, True, True]: rolled by 5 // 2 = 2, the dtype bool kept (numpy's roll; the lane had returned float32), each element's byte moved (x_fft/fn_entry.mojo `_shift_widen` / `_shift_narrow`). Audit w649a, item 4",
+   "function": "fft.fftshift",
+   "values": [],
+   "arrays": [{"key": "x", "dtype": "BOOL", "rows": 5, "cols": 0, "data": [1, 0, 0, 1, 1]}],
+   "expect": [{"name": "result", "values": [1, 1, 1, 0, 0], "tolerance": 0, "dtype": "BOOL", "shape": [5]}],
+   "expect_source": "worked by hand: a roll by 2 to the right moves the last two elements (True, True) to the front: [True, True, True, False, False]"},
+  {"lane": "identity.fn-fft-ifftshift-int16", "old_case": "audit w649a: ifftshift keeps an int16 array int16", "profile": "identity",
+   "note": "fft.ifftshift of the int16 [-32768, 1, 2, 32767] (the type's two extremes): rolled by 4 - 4 // 2 = 2, the dtype int16 and every value kept. Audit w649a, item 4",
+   "function": "fft.ifftshift",
+   "values": [],
+   "arrays": [{"key": "x", "dtype": "I16", "rows": 4, "cols": 0, "data": [-32768, 1, 2, 32767]}],
+   "expect": [{"name": "result", "values": [2, 32767, -32768, 1], "tolerance": 0, "dtype": "I16", "shape": [4]}],
+   "expect_source": "worked by hand: ifftshift of an even length rolls by n // 2 = 2: element i goes to (i + 2) mod 4: [x2, x3, x0, x1]"},
+  {"lane": "identity.fn-fft-workers-zero-refused", "old_case": "audit w649a: workers=0 is refused as SciPy refuses it", "profile": "identity",
+   "note": "fft.fft(x, workers=0): SciPy's _workers refuses zero (scipy/fft/_duccfft/helper.py:205-206, SciPy 1.18.1), in its words. Audit w649a, item 4",
+   "function": "fft.fft",
+   "values": [{"key": "workers", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}],
+   "expect_refusal": "ValueError: workers must not be zero"}
  ]
 }
