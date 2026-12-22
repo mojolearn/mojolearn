@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(1074042588383808955LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(449796133458228248LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -13030,7 +13030,7 @@ inline std::string digest(const Value &, const Keywords &);
 /// Python: digest(value=None). Returns the JSON text value.
 inline std::string digest(const Input &value, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("digest");  // found once per process
-    if (value.dtype() != MOJOLEARN_DTYPE_F32 && value.dtype() != MOJOLEARN_DTYPE_F64 && value.dtype() != MOJOLEARN_DTYPE_I32 && value.dtype() != MOJOLEARN_DTYPE_I64) {
+    if (value.dtype() != MOJOLEARN_DTYPE_F32 && value.dtype() != MOJOLEARN_DTYPE_F64 && value.dtype() != MOJOLEARN_DTYPE_I32 && value.dtype() != MOJOLEARN_DTYPE_I64 && value.dtype() != MOJOLEARN_DTYPE_TEXT) {
         return digest(Value::array_item(value), keywords);
     }
     static const char *const names[] = {"value"};

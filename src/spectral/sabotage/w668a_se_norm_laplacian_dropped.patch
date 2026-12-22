@@ -1,0 +1,13 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -1127,7 +1127,8 @@
+         slot[].embedding = List[Float32](length=n * k, fill=0.0)
+         embedding_address = Int(slot[].embedding.unsafe_ptr())
+     var request = SpectralEmbeddingRequest(source_input, embedding_address,
+-        SpectralEmbeddingOptions(n_lanczos, k, neighbors_word, slot[].norm_laplacian, slot[].drop_first,
++        # SABOTAGE (w668a-se-norm-laplacian-dropped): the embedding solved on the plain Laplacian D - A, the normalization dropped (SpectralEmbedding's fit, the request both columns' embed reads)
++        SpectralEmbeddingOptions(n_lanczos, k, neighbors_word, False, slot[].drop_first,
+             slot[].seed, slot[].tolerance))
+     var n_out = SpectralDriver(call[].route.entry.call).embed(request)
+     _ = len(coo.values)  # the COO triples the embedding read stay alive through it

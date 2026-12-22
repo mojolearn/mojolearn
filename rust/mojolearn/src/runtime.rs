@@ -6425,6 +6425,14 @@ impl<'a> From<ArrayRef<'a>> for TreeArg<'a> {
     }
 }
 
+/// (lane w669, task L2 (B)) A list of texts to digest: the [`PackedText`] as its TEXT array (the core's text digest,
+/// the same 64 hex digits as Python's digest of the same list).
+impl<'a> From<&'a PackedText> for TreeArg<'a> {
+    fn from(t: &'a PackedText) -> TreeArg<'a> {
+        TreeArg::Array(t.into())
+    }
+}
+
 impl<'a> From<&'a Value> for TreeArg<'a> {
     fn from(v: &'a Value) -> TreeArg<'a> {
         TreeArg::Tree(v, Vec::new())
@@ -6791,6 +6799,18 @@ impl<'a, T: Element> From<&'a [T]> for ArrayRef<'a> {
 impl<'a, T: Element> From<&'a Vec<T>> for ArrayRef<'a> {
     fn from(v: &'a Vec<T>) -> ArrayRef<'a> {
         v.as_slice().into()
+    }
+}
+
+/// (lane w669, task L2 (A)) A list of texts where an array goes (`SingleCellData::set`'s `data` or `categories`: a
+/// text column): the [`PackedText`]'s one buffer as a TEXT array of rank 1, [count] (capi/mojolearn_core.h "THE LABELS
+/// RULE"), borrowed for the call; nothing is copied here (the packing was the one copy) and the core copies it once
+/// into its container.
+impl<'a> From<&'a PackedText> for ArrayRef<'a> {
+    fn from(t: &'a PackedText) -> ArrayRef<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
+        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
     }
 }
 
@@ -8137,8 +8157,11 @@ impl<'a> FunctionCall<'a> {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
     pub(crate) fn tree_arg(&mut self, source: &'static CStr, structure: &'static CStr, items: &'static CStr, arg: TreeArg<'a>) {
         match arg {
+            // (lane w669, task L2 (B): a TEXT array, a PackedText, is the source's own path too: the core's text
+            // digest, the same as Python's digest of the list)
             TreeArg::Array(a)
-                if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64]
+                if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64,
+                    sys::MOJOLEARN_DTYPE_TEXT]
                     .contains(&a.dtype) =>
             {
                 self.array(source, a);

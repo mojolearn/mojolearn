@@ -327,6 +327,37 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   replay keeps TEXTS, so both forms reach the core. OUT of the core: TEXT RESULT fields stay NUL-ended and exportable as
   Arrow utf8 (`mojolearn_result_arrow`), the design's out form; the container stores a borrowed Arrow column as given.
   Verify identity.extras-name-positions.text-column; fault arms text-column-offsets-shifted, text-column-last-dropped.
+  WRITTEN by lane w669 (2026-12-23): (A) THE CONTAINER. `SingleCellData.set(slot, key, data)` takes each language's
+  list of str as `data` (and as a categorical's `categories`): the array block's TEXT entry (schema dtypes "TEXT" on
+  those two arrays), the form every adapter already sends its list of str in where an array goes (Python's list, C++'s
+  std::vector<std::string>, Go's Labels, Rust's PackedText (now an ArrayRef), Julia's Vector{String}, R's character
+  vector, MATLAB's cell, Lean's NDArray.ofStrings, Mojo's text_labels), so no template gained a mechanism and no
+  numeric path changed (formats/single_cell_data.mojo `_text_list`: one serial pass to the values' end, one UTF-8
+  check, one parallel copy; ALWAYS copied, copy=False too, into the container's own TEXT form, the form read_h5ad holds
+  a file's string column in: one element to get, describe and write_h5ad). `get` answers a text part as the TEXT
+  RESULT field every language already reads in one pass (Python: one decode and one split, C-level; the compiled
+  languages a native split): Design 2's Arrow export was NOT wired into the readers, because it would add a C call, an
+  offsets allocation and a release to every existing TEXT answer (get_feature_names_out, classes_) for no pass saved
+  (core/interchange_out.mojo builds those offsets by the same NUL scan); and since a TEXT field ends a value at its
+  NUL, a value holding a NUL is refused at the set in words (both forms) rather than carried. Verdicts: member cases
+  capi/tests/member_cases_w669_text_list.json (set, get byte for byte incl. an empty and multi-byte values,
+  write_h5ad / read_h5ad round trip; the NUL value and a list of another kind refused), verify test
+  identity.single-cell-data.text-list with fault arm formats/sabotage/scd_text_list_byte.patch. (B) THE TEXT DIGEST:
+  `digest` takes a list of str as a TEXT array (schema dtypes "TEXT"), hashed exactly as Python hashes the same list
+  (core/runtime_digest_value.mojo `runtime_digest_texts`: numpy's str array of it under `value_`: its count, each
+  value's length by its padding, its code points), so ['a', 'bb'] and ['ab', 'b'] differ and every language agrees; the
+  cross-language state case carries the text element var['gene_name'] (six str; an obs column would hold n_obs = 1
+  value) in all ten runners, its answer line "TEXT" and "6x1" (tools/ops/cross_language_verdict.py rule 5b).
+  AUDITED by lane w669a (2026-12-23): every language packs a list of str as NUL-ended values back to back, n (L + 1)
+  bytes, no padding (C++ TextLabels, Rust PackedText, Go packText, Julia _text_labels_arg, R ml_text, MATLAB
+  ml_pack_texts, Lean NDArray.ofStrings, Mojo text_labels, Python _text_in), so that form stays the transport (the
+  Arrow form would add 4 or 8 (n + 1) bytes of offsets and a second buffer for the one serial read it saves);
+  `_text_list` reads it in ONE pass (end and UTF-8 together, core/text_utf8.mojo `text_utf8_values_end`) and names
+  the slot and key in its refusals; the uint8 and Arrow forms of a text column are now UTF-8 checked too (they were
+  not); the text digest is one body with the structure walk's list of str (`_str_list_member`) and checks nothing a
+  second time; digest's schema word is "text". Every get reader is one compiled split (C++ find, Rust split, Go byte
+  loop, Julia split, R strlen, MATLAB loop, Lean / Mojo loops; Python one C-level decode and split). A NUL inside a
+  value read from a file: docs/plans/OPEN_WORK_0.9.2.md section H.
 - L3 the device execution interface (Design 1, items 1 to 3), after w600a / w601a merge. Files:
   `src/core/schema/nn_session.json` (`io_layout`; run's outputs rule), `src/autograd/session_member.mojo`
   (`_program_device_run`: n_in form, the allocation), `src/autograd/program_device_execution.mojo` (outputs into

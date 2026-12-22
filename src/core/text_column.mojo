@@ -83,6 +83,11 @@ def _tc_check_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, 
             return
     var start = text_column_offset[wide](offsets, lo)
     var stop = text_column_offset[wide](offsets, hi)
+    if start < 0 or stop > end:
+        # (audit lane w669a: this task's offsets rise, but past the column's last offset or from below 0, so the
+        # offsets fall somewhere else, which that task marks; its bytes are NOT read: they may lie outside the buffer.
+        # Was: read from `start` to `stop`, past the bytes' end)
+        return
     for k in range(lo, hi):  # this task's values: one compare a value (a value starting inside a character)
         var at = text_column_offset[wide](offsets, k)
         if at < end and (Int(src[at]) & 0xC0) == 0x80:

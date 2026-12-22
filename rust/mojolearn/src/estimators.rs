@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1074042588383808955;
+pub const SCHEMA_HASH: i64 = 449796133458228248;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -34879,14 +34879,14 @@ static M_SINGLECELLDATA__KEYS: MethodCell = MethodCell::new(c"SingleCellData", c
 static M_SINGLECELLDATA__DESCRIBE: MethodCell = MethodCell::new(c"SingleCellData", c"describe");
 
 impl SingleCellData {
-    /// Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories; a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.
+    /// Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `data`: The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable array's values, or a text column's UTF-8 bytes (uint8). A bool array is taken as bool.
+    /// - `data`: The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable array's values, or a text column: a list of str (the container stores its own copy of it, once, whatever copy says), or its UTF-8 bytes (uint8) with offsets. A bool array is taken as bool.
     /// - `indices`: A sparse matrix's column indices (CSR) or row indices (CSC).
     /// - `indptr`: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
     /// - `offsets`: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without offsets a text column is its values each followed by a NUL byte.
-    /// - `categories`: A categorical's categories: numbers, or text as uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its column order, as text.
+    /// - `categories`: A categorical's categories: numbers, a list of str (copied once), or text as uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its column order, as text.
     /// - `category_offsets`: The offsets of text categories (Arrow's form, count + 1 values).
     /// - `mask`: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape.
     ///

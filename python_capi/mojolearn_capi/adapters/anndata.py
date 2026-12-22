@@ -524,7 +524,9 @@ def _frame(data, slot, take):
     keys = list(data.keys(slot))
     index = _get(data, slot, "", take)["data"] if "" in keys else None
     columns = {k: _column(_get(data, slot, k, take)) for k in keys if k != ""}  # over the frame's columns
-    return _pandas.DataFrame(columns, index=None if index is None else _pandas.Index(list(index)))
+    # (lane w669: the index straight from get's array of str, which the core's TEXT answer made in one split; was a
+    # list() of it first, a second pass making a Python list)
+    return _pandas.DataFrame(columns, index=None if index is None else _pandas.Index(index))
 
 
 def _uns(data, take, root=None):

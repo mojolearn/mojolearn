@@ -251,7 +251,7 @@ comptime _E505: StaticString = "i3254603273;s24:numeric_profile_measuredi-1;i0;i
 comptime _L505: StaticString = "i2171679909;s24:numeric_profile_measureds24:numeric_profile_measureds20:mojolearn.runtime.v1i8;i0;i6;i19;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i8192;i52;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s7:profilei1;i1;.i21;s6:vendori2;i2;.."
 # digest
 comptime _E506: StaticString = "i3254603273;s6:digesti-1;i0;i19;i1;s0:i18;i3;i19;i3;i12;s9:structurei0;i0;i0;i2;i0;i4;d0;s0:i176;t15188;i168;i1;i170;i64;.."
-comptime _L506: StaticString = "i2171679909;s6:digests6:digests20:mojolearn.runtime.v1i9;i0;i6;i19;i0;i8;s1:ni9;i4;i8;s1:ki9;i5;i8;s1:mi9;i-1;i10;s5:valuei15;i-1;i12;i3;i1;s4:datai5;i1;i6;i0;i7;i1;i9;i6;i21;i7;.i10;s5:itemsi31;i-1;i13;i4;i1;s4:datai5;i1;i29;i1;i27;i1;i31;i0;.i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i2;i12;i4096;i52;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s9:structurei1;i1;.."
+comptime _L506: StaticString = "i2171679909;s6:digests6:digests20:mojolearn.runtime.v1i9;i0;i6;i19;i0;i8;s1:ni9;i4;i8;s1:ki9;i5;i8;s1:mi9;i-1;i10;s5:valuei47;i-1;i12;i3;i1;s4:datai5;i1;i6;i0;i7;i1;i9;i6;i21;i7;.i10;s5:itemsi31;i-1;i13;i4;i1;s4:datai5;i1;i29;i1;i27;i1;i31;i0;.i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i2;i12;i4096;i52;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s9:structurei1;i1;.."
 # set_numeric_mode
 comptime _E507: StaticString = "i3254603273;s16:set_numeric_modei-1;i0;i19;i1;s0:i18;i3;i19;i3;i21;i0;i12;s4:modei0;i0;i0;i2;i0;i4;d0;s0:i176;t15302;i170;i64;i104;i1;i105;i1;.."
 comptime _L507: StaticString = "i2171679909;s16:set_numeric_modes16:set_numeric_modes20:mojolearn.runtime.v1i16;i0;i6;i19;i0;i8;s1:mi9;i-1;i11;s5:valuei2;i4;i1;i0;i6;i0;i7;i0;i12;i4096;i52;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i21;s4:modei1;i1;.."

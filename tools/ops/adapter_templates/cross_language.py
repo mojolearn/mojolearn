@@ -38,7 +38,8 @@ WHAT EVERY RUNNER PRINTS (stdout; tools/ops/cross_language_verdict.py reads it),
   XLANG_END<TAB><the number of cases run>
 The digest text is the core's answer as the language holds it (the function `digest` answers JSON text: the 64 hex
 digits, possibly in JSON quotes); the verdict takes the 64 hex digits and nothing else. An answer's line (every part
-but `state`) also names the dtype word (F32, F64, I32, I64) and the rows x cols of the array the language handed to
+but `state`) also names the dtype word (F32, F64, I32, I64; TEXT for a list of str, lane w669, rows x cols its count
+x 1) and the rows x cols of the array the language handed to
 `digest`, read from that array in the language (never from the case list), so the verdict records what each language
 saw and fails when two languages saw another dtype or shape. `held=<dtype>` is printed only by a runner whose language
 cannot hold the answer's dtype and hands `digest` an exact retype of what it holds (R's doubles of a float32 answer;
@@ -516,10 +517,14 @@ def _function_case_inputs(target, plan, case):
 #:           element `fill`>, given under the catalog's input name) and its one output (the first item of the run's
 #:           per-output list `outputs`) digested (part: the catalog's output name)
 #: Every element is ONE row (n_obs 1) and the import's input ONE value everywhere, so every language's layout (row- or
-#: column-major) holds the same bytes: no reshape, no transpose in any runner. An obs column (a categorical's codes, a
-#: text column) is not a case element: a rank-1 array MATLAB holds as a column matrix (another rank), and a text
-#: column's values are no dense array the core's digest takes; both are judged at the C interface by the verify lanes
-#: identity.h5ad-write.* (core/schema/verify_lanes.d/h5ad_write.json). What each case needs of the manifest (its
+#: column-major) holds the same bytes: no reshape, no transpose in any runner. (lane w669, task L2 (B)) ONE TEXT
+#: ELEMENT: var['gene_name'], a list of str of n_vars (6) values (an obs column would hold n_obs, one value: no list),
+#: set as each language's own list of str (the TEXT array every adapter packs one in), read back by get as that
+#: language's list of str, and handed to `digest` as that list (the core's text digest: core/runtime_digest_value.mojo
+#: `runtime_digest_texts`, the same as Python's digest of the list), its answer line "TEXT" and "<count>x1"; dtype "TEXT"
+#: and rows x cols (count, 1) in its tuple. A categorical's codes (a rank-1 array MATLAB holds as a column matrix, another
+#: rank) are judged at the C interface by the verify lanes identity.h5ad-write.* (core/schema/verify_lanes.d/
+#: h5ad_write.json) and identity.single-cell-data.text-list. What each case needs of the manifest (its
 #: functions, its classes and their methods) is checked here; a case whose needs are not served is a GAP with the
 #: reason.
 STATE_FORMS = {
@@ -534,7 +539,12 @@ STATE_ELEMENTS = (
     ("X", "", "F32", 1, 6, [1.0, 2.5, -3.0, 4.0, 0.0, 6.25]),
     ("obsm", "X_pca", "F64", 1, 2, [0.5, -1.5]),
     ("layers", "counts", "F32", 1, 6, [1.0, 0.0, 2.0, 0.0, 3.0, 0.0]),
+    # (lane w669) the text element: var's column of n_vars (6) str values, an empty one among them (all distinct, so
+    # write_h5ad's convert_strings_to_categoricals leaves it text); rows x cols its count x 1
+    ("var", "gene_name", "TEXT", 6, 1, ["a", "bb", "", "ccc", "dddd", "eeeee"]),
 )
+#: (lane w669) the dtype word of the state element that is a list of str (STATE_ELEMENTS; its answer line's dtype)
+TEXT_DTYPE = "TEXT"
 STATE_FILE = "xlang_round_trip.h5ad"
 STATE_SOURCE = "mnist-12-opset13.onnx"
 #: (lane w657a) the h5ad case's ONE WORKFLOW STEP, run by the core between the sets and the write in every language:
@@ -676,7 +686,15 @@ def c_number(v):
 
 
 C_DTYPE = {"F32": ("float", "MOJOLEARN_DTYPE_F32"), "F64": ("double", "MOJOLEARN_DTYPE_F64"),
-           "I32": ("int32_t", "MOJOLEARN_DTYPE_I32"), "I64": ("int64_t", "MOJOLEARN_DTYPE_I64")}
+           "I32": ("int32_t", "MOJOLEARN_DTYPE_I32"), "I64": ("int64_t", "MOJOLEARN_DTYPE_I64"),
+           # (lane w669) a state element's list of str: the TEXT array, each value's UTF-8 and one NUL
+           "TEXT": ("char", "MOJOLEARN_DTYPE_TEXT")}
+
+
+def text_packed(values):
+    """(lane w669) A list of str as the core's TEXT array: each value's UTF-8 followed by one NUL, back to back (the
+    C runner's literal; the form every adapter packs a list of str in)."""
+    return "".join(v + "\0" for v in values)
 C_KIND = {"int": "MOJOLEARN_VALUE_INT", "float": "MOJOLEARN_VALUE_FLOAT", "bool": "MOJOLEARN_VALUE_BOOL",
           "str": "MOJOLEARN_VALUE_TEXT"}
 
@@ -786,6 +804,7 @@ static const char *dtype_word(int64_t dtype) {
         case MOJOLEARN_DTYPE_F64: return "F64";
         case MOJOLEARN_DTYPE_I32: return "I32";
         case MOJOLEARN_DTYPE_I64: return "I64";
+        case MOJOLEARN_DTYPE_TEXT: return "TEXT";  /* (lane w669) a list of str, digested as the list it is */
         default: return "OTHER";
     }
 }
@@ -913,6 +932,22 @@ static int digest_field(const char *name, const char *part, int64_t result, cons
         printf("XLANG\t%s\t%s\tREFUSED\tthe output is of rank %lld (the test digests rank 2 at most)\n", name, part,
                (long long)rank);
         return -1;
+    }
+    if (dtype == MOJOLEARN_DTYPE_TEXT) {
+        /* (lane w669) a list of str: its `rows` values NUL-ended in `cols` bytes (mojolearn_result_get's TEXT words),
+         * handed to digest as that TEXT array of rank 1, [rows] (the core's text digest; audit lane w669a: was rank 2
+         * [rows, 1], which THE LAYOUT reads as [values, bytes] when rows is 1, one byte); printed rows x 1 */
+        const int64_t text_form[2] = {rows, 1};
+        char *bytes = (char *)calloc((size_t)(cols > 0 ? cols : 1), 1);
+        int text_rc = 0;
+        if (bytes == NULL || mojolearn_result_get(result, output, bytes, cols, -1, &rows, &cols, &dtype) != 0) {
+            refused(name, part);
+            text_rc = -1;
+        } else {
+            print_digest(name, part, bytes, 1, text_form, MOJOLEARN_DTYPE_TEXT);
+        }
+        free(bytes);
+        return text_rc;
     }
     int64_t count = 1;
     for (int64_t k = 0; k < rank; ++k) count *= shape[k];
@@ -1275,6 +1310,10 @@ def _c_states(states):
             elements = case["elements"]
             for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(elements):
                 ctype, _word = C_DTYPE[dtype]
+                if dtype == "TEXT":
+                    # (lane w669) the text element: its values NUL-ended in one literal (the TEXT array)
+                    out.append("        static const char sv%d_%d[] = %s;" % (k, j, c_str(text_packed(data))))
+                    continue
                 out.append("        static const %s sv%d_%d[] = %s;" % (ctype, k, j, _c_data(ctype, data, dtype)))
             out += ["        static const char *const ss%d[] = {%s};" % (k, ", ".join(c_str(e[0]) for e in elements)),
                     "        static const char *const sk%d[] = {%s};" % (k, ", ".join(c_str(e[1]) for e in elements)),

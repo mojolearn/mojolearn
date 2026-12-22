@@ -445,6 +445,24 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - PyTorch audit part (d) D7-D9 (Session defaults).
 - The 103 verify fault arms that sit in the native listing beside the main arm table: one table or two.
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
+- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23). TODAY: `set`
+  refuses it in words in both forms (a list of str: every adapter refuses it where it packs the list, and the core
+  refuses a rank-2 [values, bytes] list whose bytes hold more values; the Arrow form: `_arrow_text`), because every
+  TEXT answer of `get` ends a value at its NUL. `read_h5ad` does NOT refuse it: an HDF5 fixed-length string keeps an
+  inner NUL (only trailing NULs are stripped, numpy's 'S' rule) and a variable-length one is read by its stored
+  length (h5py refuses to write such a value, another writer may not), and `formats/hdf5_data.mojo h5_text_bytes`
+  copies the bytes as they are (UTF-8 accepts NUL), so the element holds n values in its shape but n + k NUL-ended
+  values in its bytes: `get` answers n + k values for an n-value column, `write_h5ad` miscounts it. Silent today.
+  The two options:
+  (A) refuse it at the read too, in words naming the element (one compare per byte inside the copy the reader
+      already makes, so no extra pass; the cost is that such a file cannot be read at all, as `set` cannot take it);
+  (B) carry it: the container already stores Arrow offsets + bytes, so `get` would answer a text part as bytes and
+      offsets (Design 2's out form, `mojolearn_result_arrow`) and every language's reader would build its strings
+      from the offsets instead of splitting at NULs. Cost: a C call, an offsets allocation (8 (n + 1) bytes) and a
+      release per text answer in every language (ten readers changed), and a NUL-free answer pays it too; `set` of a
+      list of str would then need the Arrow form or a byte count to carry the NUL as well.
+  The audit lane's recommendation is (A) now (no silent answer; nothing changes for valid files) and (B) only if a
+  user needs NULs inside names.
 
 ## I. Release-line items carried from 0.9.1
 

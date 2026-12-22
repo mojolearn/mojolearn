@@ -1,0 +1,13 @@
+diff --git a/spectral/diffmap_words.mojo b/spectral/diffmap_words.mojo
+--- a/spectral/diffmap_words.mojo
++++ b/spectral/diffmap_words.mojo
+@@ -37,7 +37,8 @@ def diffmap_density_value(w: Float32, qr: Float32, qc: Float32) -> Float32:
+     """K's entry w / (q_r q_c): one pinned product, one pinned quotient,
+     each flushed. A zero denominator (an explicit zero weight on an
+     isolated node) gives 0, not Scanpy's NaN."""
+-    var den = ftz(identical_mul(qr, qc))
++    # SABOTAGE (w668a-diffmap-density-sum): the density normalization divides by q_r + q_c for q_r q_c (the one K entry body of both columns: the host oracle's density task and the device's diffmap_density_kernel)
++    var den = ftz(qr + qc)
+     if den == Float32(0):
+         return Float32(0)
+     return ftz(identical_div(w, den))

@@ -20,6 +20,7 @@ from std.os import mkdir, remove, rmdir
 from std.time import perf_counter_ns
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from mojo_api.values import MemberMatrix
+from mojo_api.member import text_labels, text_matrix
 from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianHMM, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedProgram, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, SingleCellData, StandardScaler, UMAP
 
 
@@ -86,6 +87,18 @@ def digest_line(name: String, part: String, var answer: FunctionArray, dtype: St
     line(name, part, text)
 
 
+def digest_texts(name: String, part: String, values: List[String]) raises:
+    """(lane w669) THE DIGEST of a list of str (a text column's answer): the core's function digest of that list, ONE
+    call, as a TEXT array (FunctionArray.text: the core's text digest, the same in every language). The line's dtype
+    word TEXT and rows x cols its count x 1."""
+    var keys = List[String]()
+    keys.append("value")
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.text(values))
+    var out = function_call(function_id("digest"), List[String](), List[SchemaValue](), keys, arrays)
+    line(name, part, text_of(out) + "\tTEXT\t" + String(len(values)) + "x1")
+
+
 def output_array(answer: FunctionOutputs, name: String, dtype: String) raises -> FunctionArray:
     """A function's output in the dtype it declares, rank 2 (a vector n x 1). The Mojo API answers every output as
     float64 values (FunctionOutputs.get); each was a value of the declared dtype, so the declared dtype holds it
@@ -114,18 +127,21 @@ def output_array(answer: FunctionOutputs, name: String, dtype: String) raises ->
 
 def state_case_0() raises:
     """state_h5ad_round_trip."""
-    var parts: List[String] = ["X", "obsm.X_pca", "layers.counts"]
+    var parts: List[String] = ["X", "obsm.X_pca", "layers.counts", "var.gene_name"]
     var dir = String("xlang_state_") + String(perf_counter_ns())
     var path = dir + "/" + String("xlang_round_trip.h5ad")
     var e0: List[Float32] = [1.0, 2.5, -3.0, 4.0, 0.0, 6.25]
     var e1: List[Float64] = [0.5, -1.5]
     var e2: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0]
+    var e3: List[String] = ["a", "bb", "", "ccc", "dddd", "eeeee"]
+    var t3 = text_labels(e3)
     try:
         mkdir(dir)
         var data = SingleCellData()
         _ = data.set(MemberMatrix(Int(e0.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("X"), key=String(""))
         _ = data.set(MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("obsm"), key=String("X_pca"))
         _ = data.set(MemberMatrix(Int(e2.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("layers"), key=String("counts"))
+        _ = data.set(text_matrix(t3, 6), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("var"), key=String("gene_name"))
         var step_keys: List[String] = ["function", "arguments", "container"]
         var step_values = List[SchemaValue]()
         step_values.append(named_text(String("pp.normalize_total")))
@@ -143,7 +159,7 @@ def state_case_0() raises:
         var read_answer = function_call(function_id("adapters.h5ad.read_h5ad"), read_keys, read_values, List[String](), List[FunctionArray]())
         var answered = read_answer.take_state("adata", 0)
         var back = SingleCellData(wrapped=answered.member())
-        _ = len(e0) + len(e1) + len(e2)
+        _ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3)
         remove(path)
         rmdir(dir)
         try:
@@ -161,6 +177,11 @@ def state_case_0() raises:
             digest_line("state_h5ad_round_trip", "layers.counts", field_array(got, String("data"), "F32"), "F32", "F64")
         except error:
             refused("state_h5ad_round_trip", "layers.counts", String(error))
+        try:
+            var got = back.get(slot=String("var"), key=String("gene_name"))
+            digest_texts("state_h5ad_round_trip", "var.gene_name", got.texts(String("data")))
+        except error:
+            refused("state_h5ad_round_trip", "var.gene_name", String(error))
     except error:
         for k in range(len(parts)):  # small-loop(the case's few elements)
             refused("state_h5ad_round_trip", parts[k], String(error))

@@ -3364,6 +3364,18 @@ def digest_line(name: String, part: String, var answer: FunctionArray, dtype: St
     line(name, part, text)
 
 
+def digest_texts(name: String, part: String, values: List[String]) raises:
+    """(lane w669) THE DIGEST of a list of str (a text column's answer): the core's function digest of that list, ONE
+    call, as a TEXT array (FunctionArray.text: the core's text digest, the same in every language). The line's dtype
+    word TEXT and rows x cols its count x 1."""
+    var keys = List[String]()
+    keys.append("value")
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.text(values))
+    var out = function_call(function_id("digest"), List[String](), List[SchemaValue](), keys, arrays)
+    line(name, part, text_of(out) + "\\tTEXT\\t" + String(len(values)) + "x1")
+
+
 def output_array(answer: FunctionOutputs, name: String, dtype: String) raises -> FunctionArray:
     """A function's output in the dtype it declares, rank 2 (a vector n x 1). The Mojo API answers every output as
     float64 values (FunctionOutputs.get); each was a value of the declared dtype, so the declared dtype holds it
@@ -3440,14 +3452,25 @@ def _xl_states_mojo(plans, offered):
                     "    var parts: List[String] = [%s]" % ", ".join(json.dumps(p[6]) for p in parts),
                     "    var dir = String(\"xlang_state_\") + String(perf_counter_ns())",
                     "    var path = dir + \"/\" + String(%s)" % json.dumps(c["file"])]
+            # (lane w669) the text element: Mojo's own List[String], packed once (text_labels: the TEXT array) into
+            # t<j>, which the set's MemberMatrix views (text_matrix); both named again after the last call
+            held = []
             for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                if dtype == cross_language.TEXT_DTYPE:
+                    body.append("    var e%d: List[String] = [%s]" % (j, ", ".join(json.dumps(v) for v in data)))
+                    body.append("    var t%d = text_labels(e%d)" % (j, j))
+                    held += ["e%d" % j, "t%d" % j]
+                    continue
                 elem, _ctor = MOJO_ELEM[dtype]
                 body.append("    var e%d: List[%s] = [%s]" % (j, elem, ", ".join(
                     str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)))
+                held.append("e%d" % j)
             body += ["    try:", "        mkdir(dir)", "        var data = %s()" % cls]
             for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
-                body.append("        _ = data.%s(MemberMatrix(Int(e%d.unsafe_ptr()), %d, %d, %s), %sslot=String(%s), "
-                            "key=String(%s))" % (method_ident(m["set"]), j, rows, cols, words[dtype],
+                given = ("text_matrix(t%d, %d)" % (j, rows) if dtype == cross_language.TEXT_DTYPE
+                         else "MemberMatrix(Int(e%d.unsafe_ptr()), %d, %d, %s)" % (j, rows, cols, words[dtype]))
+                body.append("        _ = data.%s(%s, %sslot=String(%s), "
+                            "key=String(%s))" % (method_ident(m["set"]), given,
                                                  "MemberMatrix(), " * (n_arrays - 1), json.dumps(slot), json.dumps(key)))
             # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
             body += ["        var step_keys: List[String] = [\"function\", \"arguments\", \"container\"]",
@@ -3471,16 +3494,23 @@ def _xl_states_mojo(plans, offered):
                      "        var back = %s(wrapped=answered.member())" % cls,
                      # (the elements' lists named again after the last call that read them: Mojo frees a local at its
                      # last named use)
-                     "        _ = len(%s)" % ") + len(".join("e%d" % j for j in range(len(parts))),
+                     "        _ = len(%s)" % ") + len(".join(held),
                      "        remove(path)", "        rmdir(dir)"]
             for slot, key, dtype, _rows, _cols, _data, part in parts:
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: Mojo's List[String] (NamedOutputs.texts), digested as
+                    # that list (digest_texts)
+                    answer = "            digest_texts(%s, %s, got.texts(String(%s)))" % (
+                        case, json.dumps(part), json.dumps(c["get_output"]))
+                else:
+                    # (the Mojo API holds a field as float64: held names it when the element is float32 / int32)
+                    answer = "            digest_line(%s, %s, field_array(got, String(%s), %s), %s, %s)" % (
+                        case, json.dumps(part), json.dumps(c["get_output"]), json.dumps(dtype), json.dumps(dtype),
+                        json.dumps("F64" if dtype in ("F32", "I32") else ""))
                 body += ["        try:",
                          "            var got = back.%s(slot=String(%s), key=String(%s))" % (
                              method_ident(m["get"]), json.dumps(slot), json.dumps(key)),
-                         # (the Mojo API holds a field as float64: held names it when the element is float32 / int32)
-                         "            digest_line(%s, %s, field_array(got, String(%s), %s), %s, %s)" % (
-                             case, json.dumps(part), json.dumps(c["get_output"]), json.dumps(dtype), json.dumps(dtype),
-                             json.dumps("F64" if dtype in ("F32", "I32") else "")),
+                         answer,
                          "        except error:", "            refused(%s, %s, String(error))" % (case, json.dumps(part))]
             body += ["    except error:", "        for k in range(len(parts)):  # small-loop(the case's few elements)",
                      "            refused(%s, parts[k], String(error))" % case,
@@ -3526,7 +3556,9 @@ def _xl_states_mojo(plans, offered):
             calls.append((fname, c["case"], c["output"]))
     imports = ["from std.os import mkdir, remove, rmdir", "from std.time import perf_counter_ns",
                "from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64",
-               "from mojo_api.values import MemberMatrix"]
+               "from mojo_api.values import MemberMatrix",
+               # (lane w669) the text element's one packing (a list of str as the TEXT array) and its view
+               "from mojo_api.member import text_labels, text_matrix"]
     return defs, calls, sorted(structs), imports
 
 

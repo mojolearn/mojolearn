@@ -108,6 +108,16 @@ func digest(name, part string, a mojolearn.Array) {
 	line(name, part, fmt.Sprintf("%s\t%s\t%dx%d", t, word, shape[0], shape[1]))
 }
 
+// THE DIGEST of a list of str: the core's function digest of the list, ONE call (TEXT, its count x 1)
+func digestTexts(name, part string, values []string) {
+	t, err := text(mojolearn.Digest(values))
+	if err != nil {
+		refused(name, part, err)
+		return
+	}
+	line(name, part, fmt.Sprintf("%s\tTEXT\t%dx1", t, len(values)))
+}
+
 func estimator(name, class string, opts []mojolearn.Option, fit bool, x, y mojolearn.Array, method string) {
 	run++
 	part := "state"
@@ -307,7 +317,7 @@ func main() {
 	// state_h5ad_round_trip
 	{
 		run++
-		parts := []string{"X", "obsm.X_pca", "layers.counts"}
+		parts := []string{"X", "obsm.X_pca", "layers.counts", "var.gene_name"}
 		back, err := func() (*mojolearn.SingleCellData, error) {
 			if dirErr != nil {
 				return nil, dirErr
@@ -326,6 +336,9 @@ func main() {
 				return nil, err
 			}
 			if err := d.Set(mat(1, 6, []float32{1.0, 0.0, 2.0, 0.0, 3.0, 0.0}), nil, nil, nil, nil, nil, nil, "layers", "counts"); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mojolearn.Labels{"a", "bb", "", "ccc", "dddd", "eeeee"}, nil, nil, nil, nil, nil, nil, "var", "gene_name"); err != nil {
 				return nil, err
 			}
 			if _, err := mojolearn.AdaptersSingleCellRun(mojolearn.AdaptersSingleCellRunFunction("pp.normalize_total"), mojolearn.AdaptersSingleCellRunArguments("{\"target_sum\": 12.0, \"layer\": \"counts\"}"), mojolearn.AdaptersSingleCellRunContainer(d)); err != nil {
@@ -361,6 +374,15 @@ func main() {
 				refused("state_h5ad_round_trip", "layers.counts", fmt.Errorf("get answered no data array"))
 			} else {
 				digest("state_h5ad_round_trip", "layers.counts", o.Array)
+			}
+			if r, err := back.Get("var", mojolearn.Keyword("key", mojolearn.Str("gene_name"))); err != nil {
+				refused("state_h5ad_round_trip", "var.gene_name", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "var.gene_name", fmt.Errorf("get answered no data array"))
+			} else if l, ok := o.Array.(mojolearn.Labels); !ok {
+				refused("state_h5ad_round_trip", "var.gene_name", fmt.Errorf("get answered a %T, not a list of str", o.Array))
+			} else {
+				digestTexts("state_h5ad_round_trip", "var.gene_name", []string(l))
 			}
 			back.Release()
 		}
