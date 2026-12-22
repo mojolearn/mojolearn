@@ -876,17 +876,22 @@ typedef struct mojolearn_table {
  * entry DESCRIBES it once, into words the call owns and frees when it returns on every path (core/dlpack_in.mojo "THE
  * DIRECT FORM"); a CUDA / ROCm tensor becomes the core's own device record (MOJOLEARN_LAYOUT_DEVICE | dtype inside
  * the core: the caller-filled record of ABI 15, `mojolearn_device_array`, is no longer public, and a caller's
- * MOJOLEARN_LAYOUT_DEVICE word in those entries is refused in words). The core never calls the tensor's deleter: the
- * caller's owner does, once, after the call (mojolearn_dlpack_free for a language that cannot call a C function
- * pointer). A read-only tensor (DLPack 1.x READ_ONLY) marked MOJOLEARN_ARRAY_INOUT is refused in words where the core
+ * MOJOLEARN_LAYOUT_DEVICE word in those entries is refused in words, and so is the direct form's word with a NULL
+ * tensor). The core never calls the tensor's deleter: the caller's OWNER of the tensor does, once, when the owner ends
+ * (a destructor, a finalizer or an explicit close; mojolearn_dlpack_free for a language that cannot call a C function
+ * pointer), never the call path: one tensor may be lent to any number of calls. A read-only tensor (DLPack 1.x READ_ONLY) marked MOJOLEARN_ARRAY_INOUT is refused in words where the core
  * must write it (an output array of a run) and taken read-only where writing is only allowed (a copy=False X). A
- * FUNCTION's array (mojolearn_function_call) is still given as mojolearn_dlpack_describe's strided descriptor of a
- * HOST tensor: its outputs are sized before the call from ranks and extents (mojolearn_function_call_form), which the
- * direct form does not state. THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
+ * FUNCTION's array (mojolearn_function_call) is the ONE exception, given as mojolearn_dlpack_describe's strided
+ * descriptor of a HOST tensor (the direct form there is refused in words): its outputs are sized before the call by
+ * mojolearn_function_call_form from the arrays' ranks, extents and dtype words, and that entry takes no array address,
+ * so it cannot read a tensor's shape (lifting it changes that entry's signature in all ten runtimes;
+ * docs/plans/OPEN_WORK_0.9.2.md section D). THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
  * that wrote the inputs, PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
  * cupy.cuda.get_current_stream().ptr): the core's queue waits on it (one event, recorded on that stream, waited on by
- * the library's queue) before its first read, so the caller synchronizes nothing; 0: the caller synchronized its stream
- * before the call (or wrote the inputs on the legacy default stream). The call still ends with the core synchronizing
+ * the library's queue) before its first read, so the caller synchronizes nothing; 0: no wait, the caller synchronized
+ * the stream that wrote the inputs before the call (a producer on CUDA's legacy default stream, whose handle is 0,
+ * synchronizes that stream and gives 0; the core never assumes an implicit order with it). A `stream` given to a run on
+ * host arrays is refused in words. The call still ends with the core synchronizing
  * its own queue, so the outputs are complete when it returns. Device arrays are taken today by a Program's run
  * (ImportedProgram.run and run_torch, Program.run:
  * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
@@ -917,8 +922,9 @@ typedef struct mojolearn_table {
  * LIFETIME: borrowed for the one call. The caller's writes to the inputs are complete before the core reads them (the
  * run's `stream` keyword, above, or the caller's own synchronize when it gives 0) and the caller keeps every tensor
  * alive until the call returns; the outputs are written when the call returns (the core synchronizes its own queue
- * once, after the last copy). No state keeps a device array. The caller's owner calls each tensor's deleter once after
- * the call; the core never calls it. */
+ * once, after the last copy; a refused call drains it too, so nothing reads a borrowed tensor after any return). No
+ * state keeps a device array. The caller's owner calls each tensor's deleter once when the owner ends; the core never
+ * calls it. */
 /* MOJOLEARN_LAYOUT_DEVICE: in a RESULT field's dtype word, a field on the device (handed out by mojolearn_result_dlpack
  * only); never given by a caller (ABI 17). MOJOLEARN_DEVICE_ARRAY_WORDS: the words of a description
  * (mojolearn_dlpack_describe's descriptor, the same 22 as MOJOLEARN_STRIDED_WORDS). MOJOLEARN_LAYOUT_DLPACK: the direct
