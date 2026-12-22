@@ -1145,6 +1145,9 @@ def _csr_element(handle: Int, prefix: String, slot: Int, key: String, shape: Lis
         var sh = _take_named(handle, prefix + "shape")
         var p = _I64P(unsafe_from_address=Int(sh.data.unsafe_ptr()))
         e.shape = [Int(p[0]), Int(p[1])]
+        # (lane w686a) named again past the two reads through `p`: the address was `sh`'s last named use, so Mojo
+        # freed it before the reads, which then took the allocator's free-list words (the first 16 bytes) as the shape
+        _ = len(sh.data)
     else:
         var n = e.indptr.count() - 1
         e.shape = [n, n]  # a square graph (PAGA's groups, PhenoGraph's cells: the schema's csr_shape)
