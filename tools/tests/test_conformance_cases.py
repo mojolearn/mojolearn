@@ -694,7 +694,11 @@ def test_the_restored_read_back_and_the_catalog_import_cases_take_their_states()
     trip = records["write_h5ad_round_trip"]["calls"]
     read = next(c for c in trip if c["op"] == "function" and c["name"] == "adapters.h5ad.read_h5ad")
     assert read["states"] == [{"of": "adata", "at": 0, "as": "$back"}]
-    assert [c["on"] for c in trip if c["op"] == "method" and c["on"] == "$back"] == ["$back"] * 3
+    back = [c for c in trip if c["op"] == "method" and c["on"] == "$back"]
+    assert len(back) == 5  # (audit w632a) X, obsm, the CSR layer, a text column and a categorical
+    # (audit w632a) each read-back get compared field by field with the get before the write (every_field)
+    assert all(x["of"] == "*" and x["same_as"].endswith(".*") for c in back for x in c["expect"])
+    assert "every_field" in records["write_h5ad_round_trip"]["words"]
     run = records["mnist_12_import_run"]["calls"]
     assert [s["as"] for c in run for s in c.get("states", [])] == ["$net", "$g", "$net2"]
 
