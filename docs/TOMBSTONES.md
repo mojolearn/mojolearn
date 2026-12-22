@@ -27812,7 +27812,7 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: unchanged (the same bodies write and read the same bytes; the verify tests judge the same digests). The
   schema tables change (one estimator and one method row fewer, one parameter more): regenerated. Recoverable at:
   lane/w677-nn-state-dict-init a70f804b23.
-- Patch (audit w685a): OWED. The lane wrote "never reached main, no patch", but every one of these names was public
+- Patch (audit w685a): WRITTEN by the orchestrator 2026-12-22 with the command below (it was owed). The lane wrote "never reached main, no patch", but every one of these names was public
   on main (0.9.1: `git show origin/main:src/core/schema/nn_sequential.json` has the save_checkpoint, export and
   Sequential.from_checkpoint rows; lm_byte.json export_checkpoint, save_checkpoint and
   LanguageModelTrainer.from_checkpoint), so the restore patch is required. Too long to transcribe by hand (the schema
@@ -27851,7 +27851,7 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: unchanged for every model that built before (the same records); a number with 'nearest' on a four-axis
   input_shape now builds the 3-D record (it was refused at the build). Recoverable at: lane/w677-nn-state-dict-init
   a7836a9ecc (the commit before the upsample part; a70f804b23 too).
-- Patch (audit w685a): OWED. upsample3d was public on main (0.9.1), so the restore patch is required; the
+- Patch (audit w685a): WRITTEN by the orchestrator 2026-12-22 with the command below (it was owed). upsample3d was public on main (0.9.1), so the restore patch is required; the
   orchestrator writes it, from the repository root:
   `git diff 1b25f00e6e a7836a9ecc -- src/core/schema/nn_sequential.json src/autograd/sequential_admit.mojo src/autograd/sequential_describe.mojo src/autograd/nn_conv_blocks.mojo tools/block_tables_check.py > experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch`
   (a7836a9ecc the commit before the upsample part; 1b25f00e6e the audit's commit of the inline Restore lines; the

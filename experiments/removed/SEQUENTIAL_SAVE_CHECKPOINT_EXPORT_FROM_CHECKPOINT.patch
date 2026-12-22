@@ -1,0 +1,478 @@
+diff --git a/src/core/schema/lm_byte.json b/src/core/schema/lm_byte.json
+index 970d01f4ec..a672aba69c 100644
+--- a/src/core/schema/lm_byte.json
++++ b/src/core/schema/lm_byte.json
+@@ -255,12 +255,18 @@
+          ],
+          "outputs": [{"name": "self", "kind": "self", "doc": "The object itself, changed in place (Python's return self)."}],
+          "note": "Python's state dict is the text and the four arrays (export_state's RESULT fields). Validated whole before anything changes (training/byte_lm_member.mojo `byte_lm_trainer_load_state`, the door's `byte_state_unpack`); any resident session is released without export."},
+-        {"name": "save", "op": "PREDICT", "query": 12, "doc": "Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.load reads it back. A larger model needs export_checkpoint_binary. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
++        {"name": "save_checkpoint", "op": "PREDICT", "query": 12, "doc": "Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
+            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
+            "stage": "call", "value": "str", "doc": "Destination file."}],
+          "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}],
+-         "note": "The JSON checkpoint (2 MiB bound), written atomically (training/byte_lm_checkpoint_codec.mojo `byte_json_checkpoint_bytes`, training/byte_checkpoint_native_run.mojo `byte_file_write`); the same bytes as mojolearn_model_save. Lane w685 (PYTORCH_ALIGNMENT S6, OPEN_WORK_0.9.2 B.1 S6 a, 'the same merge there'; AGENTS.md 'No duplicates'): ONE save, the two names of this one query 12 removed outright (no alias; docs/TOMBSTONES.md): export_checkpoint(path) and save_checkpoint(path) (the second spelling of the same row) are save(path). export_checkpoint_binary stays beside it: another file format (the streamed archive for models past 2 MiB) with another answer (the file's SHA-256), read by from_checkpoint_binary."},
++         "note": "Same as export_checkpoint."},
++        {"name": "export_checkpoint", "op": "PREDICT", "query": 12, "doc": "Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
++         "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
++           "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
++           "stage": "call", "value": "str", "doc": "Destination file."}],
++         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (Python's None)."}],
++         "note": "The JSON checkpoint (2 MiB bound), written atomically (training/byte_lm_checkpoint_codec.mojo `byte_json_checkpoint_bytes`, training/byte_checkpoint_native_run.mojo `byte_file_write`); the same bytes as mojolearn_model_save."},
+         {"name": "export_checkpoint_binary", "op": "PREDICT", "query": 13, "doc": "Write the training state to `path` as a streamed binary checkpoint, for models of any size, replacing the file atomically; LanguageModelTrainer.from_checkpoint_binary reads it back. Returns the file's SHA-256 as a hex string.", "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
+          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
+            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
+@@ -328,12 +334,11 @@
+       ]
+     },
+     {
+-      "name": "LanguageModelTrainer.load",
++      "name": "LanguageModelTrainer.from_checkpoint",
+       "constructs": "LanguageModelTrainer",
+       "kind": 0,
+       "role": "transformer",
+-      "doc": "Restore a trainer from a JSON checkpoint written by save, to continue its training.",
+-      "note": "lane w685 (PYTORCH_ALIGNMENT S6, OPEN_WORK_0.9.2 B.1 S6 a: the one save / load pair, as Sequential's): renamed from LanguageModelTrainer.from_checkpoint, no alias (docs/TOMBSTONES.md; a make of the old name is refused naming this one: core/member_schema_run.mojo `schema_removed_name`). The same NEW words (word 9 = 1, the JSON form) and the same body; its place in the table is the old name's (core/schema/table_order.txt: in the base, file order). from_checkpoint_binary and from_checkpoint_bytes stay: another file format and another input form (bytes in memory), each with its own name in the base.",
++      "doc": "Restore a trainer from a JSON checkpoint written by export_checkpoint.",
+       "signature": ["path", "*", "resident", "device", "devices", "logical_shards", "pool_optimizer", "schedule"],
+       "words": 15,
+       "fixed": {"0": 0.0, "8": -1.0, "9": 1.0},
+@@ -487,7 +492,7 @@
+       "constructs": "LanguageModelTrainer",
+       "kind": 0,
+       "role": "transformer",
+-      "doc": "Load the parameters of a JSON checkpoint written by save, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it).",
++      "doc": "Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it).",
+       "signature": ["path", "*", "threaded", "threads", "device"],
+       "words": 5,
+       "fixed": {"0": 1.0, "3": -1.0},
+diff --git a/src/core/schema/nn_sequential.json b/src/core/schema/nn_sequential.json
+index b045b10a01..cd3ed9bb9b 100644
+--- a/src/core/schema/nn_sequential.json
++++ b/src/core/schema/nn_sequential.json
+@@ -2,7 +2,7 @@
+   "family": "NN_SEQUENTIAL",
+   "devices": ["cpu", "gpu"],
+   "modes": ["identical", "fast"],
+-  "source": "lane NN2a (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.2, 8 family 63). bindings/mojolearn/_x_sequence_model.py Sequential :145 (layer methods :317-2383, compile :2393, fit :2747, predict :3516, predict_proba :3581); its door bindings/sequential_native_pack.mojo `sequential_c` over bindings/sequential_description_pack.mojo (the description), bindings/sequential_execution_pack.mojo (fit, predict). THE ONE BODY: sequence/sequential_member.mojo runs the model entry's own requests (autograd/model_descriptor.mojo) with the door's words; every layer method's arguments are admitted in core by autograd/sequential_admit.mojo `sequential_layer_hook` (the door's checks, order and words; the hook sits on each method's first parameter and reads the others, which are 'ignored' here), compile's by autograd/sequential_compile_admit.mojo `sequential_compile_hook`. A layer method or compile is an X-less TRANSFORM with its query (the member's THE QUERIES); its words are the hook's FORMS. Lane NN2a2: the containers (nested Sequential handles, borrowed), the training steps (the training session, kept lists: Care C6), forward, evaluate, next_tokens, the weight methods, to, sliding_window_inference and the checkpoint methods are admit methods (C59) of the same member; fit takes validation_data, lengths, target_lengths, graph and source; load is the named constructor (lane w685: from_checkpoint, its second name, removed); the model file is MLCKPT01 (mojolearn_model_save / _load).",
++  "source": "lane NN2a (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.2, 8 family 63). bindings/mojolearn/_x_sequence_model.py Sequential :145 (layer methods :317-2383, compile :2393, fit :2747, predict :3516, predict_proba :3581); its door bindings/sequential_native_pack.mojo `sequential_c` over bindings/sequential_description_pack.mojo (the description), bindings/sequential_execution_pack.mojo (fit, predict). THE ONE BODY: sequence/sequential_member.mojo runs the model entry's own requests (autograd/model_descriptor.mojo) with the door's words; every layer method's arguments are admitted in core by autograd/sequential_admit.mojo `sequential_layer_hook` (the door's checks, order and words; the hook sits on each method's first parameter and reads the others, which are 'ignored' here), compile's by autograd/sequential_compile_admit.mojo `sequential_compile_hook`. A layer method or compile is an X-less TRANSFORM with its query (the member's THE QUERIES); its words are the hook's FORMS. Lane NN2a2: the containers (nested Sequential handles, borrowed), the training steps (the training session, kept lists: Care C6), forward, evaluate, next_tokens, the weight methods, to, sliding_window_inference and the checkpoint methods are admit methods (C59) of the same member; fit takes validation_data, lengths, target_lengths, graph and source; from_checkpoint and load are named constructors; the model file is MLCKPT01 (mojolearn_model_save / _load).",
+   "estimators": [
+     {
+       "name": "Sequential",
+@@ -663,7 +663,7 @@
+            {"name": "y_ndim", "type": "number", "default": null, "none": 0, "pack": {"option": 16}, "adapter_filled": "y", "keyword_only": true, "kind_texts": ["", "TypeError: Sequential.fit y_ndim must be 1 or 2", "TypeError: Sequential.fit y_ndim must be 1 or 2", "TypeError: Sequential.fit y_ndim must be 1 or 2", ""], "stage": "fit", "value": "int|None", "doc": "y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.", "note": "leftovers3 (nn2a2 doubt): a C y is rows x cols, so (n,) and (n, 1) arrive alike; the adapter fills its rank here (adapter_filled: not in the public signature) and the member keeps Python's 1-D target form for predict; None (a C caller that gives none): a one-column y is (n,), as before"},
+           {"name": "devices", "c_only": true, "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "TypeError: devices require an exact tuple or list of native integers", "TypeError: devices require an exact tuple or list of native integers", "TypeError: devices require an exact tuple or list of native integers", "", "", "TypeError: devices require an exact tuple or list of native integers", "TypeError: devices require an exact tuple or list of native integers"], "stage": "fit", "value": "int|list|None", "doc": "Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).", "note": "lane dist-train: read from the finals (sequence/sequential_member.mojo _FV_DEVICES, no option word); THE FIT PLAN, autograd/model_fit_plan.mojo; the CPU library replays devices=(0,)"},
+           {"name": "logical_shards", "c_only": true, "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "TypeError: logical_shards must be an integer", "TypeError: logical_shards must be an integer", "TypeError: logical_shards must be an integer", "", "TypeError: logical_shards must be an integer", "TypeError: logical_shards must be an integer", "TypeError: logical_shards must be an integer"], "stage": "fit", "value": "int|None", "doc": "Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.", "note": "lane dist-train: _FV_SHARDS; THE DEVICE-COUNT RULE, autograd/model.mojo"},
+-          {"name": "checkpoint_every", "c_only": true, "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer", "", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer"], "stage": "fit", "value": "int|None", "doc": "Write checkpoint_path every this many optimizer batches, at a batch boundary; Sequential.load and fit(resume=True) continue at the next batch.", "note": "lane dist-train: _FV_CK_EVERY; autograd/fit_checkpoint_write.mojo"},
++          {"name": "checkpoint_every", "c_only": true, "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer", "", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer", "TypeError: checkpoint_every must be an integer"], "stage": "fit", "value": "int|None", "doc": "Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.", "note": "lane dist-train: _FV_CK_EVERY; autograd/fit_checkpoint_write.mojo"},
+           {"name": "checkpoint_path", "c_only": true, "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["TypeError: checkpoint_path must be a str", "TypeError: checkpoint_path must be a str", "TypeError: checkpoint_path must be a str", "", "", "TypeError: checkpoint_path must be a str", "TypeError: checkpoint_path must be a str", "TypeError: checkpoint_path must be a str"], "stage": "fit", "value": "str|None", "doc": "The checkpoint file each period replaces (with checkpoint_every).", "note": "lane dist-train: _FV_CK_PATH"}]},
+         {"name": "predict", "doc": "The model's output for the rows of `X` in inference mode (dropout off, batch norms on their running statistics): for a classifier one label per row in the dtype of `classes_`, else the last layer's n_outputs values per row. Raises for an `X` whose feature count differs from the fit's. `dtype='float16'` runs a float32 model under float16 autocast. Raises before fit.", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]", "output_dtype_from_block": true,
+          "python_tuple_keyword": {"graph": ["graph", "graph_weight"]}, "python_positional": ["lengths", "dtype", "graph"],
+@@ -819,11 +819,14 @@
+            {"name": "copy", "type": "ignored", "default": false, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "note": "lane nn-gaps2: as non_blocking", "doc": "Accepted as torch takes it; the model itself is returned."}
+          ],
+          "outputs": [{"name": "self", "kind": "self", "doc": "The model itself, so calls can be chained."}]},
+-        {"name": "save", "doc": "Write the model to the file `path`, replacing it, with a `<path>.verify.json` beside it (the report `mojolearn.verification.model` checks the file against); `Sequential.load(path)` reads it back. With `optimizer=True` (the default) the file holds the whole training state (layers, parameters, optimizer state, schedule and loss history), so `Sequential.load(path).fit(X, y, resume=True)` continues the training exactly where it stopped; with `optimizer=False` it holds the inference model only (layers and parameters). PyTorch saves a model's state with torch.save(model.state_dict(), path) and an optimizer's beside it; here one file holds both.", "op": "TRANSFORM", "query": 119, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["path"],
+-         "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "call", "value": "str", "doc": "Destination file."},
+-           {"name": "optimizer", "type": "ignored", "default": true, "keyword_only": true, "kind_texts": ["TypeError: Sequential.save: optimizer must be a bool, not int", "TypeError: Sequential.save: optimizer must be a bool, not float", "", "TypeError: Sequential.save: optimizer must be a bool, not str", "TypeError: Sequential.save: optimizer must be a bool, not NoneType", "TypeError: Sequential.save: optimizer must be a bool, not tuple", "TypeError: Sequential.save: optimizer must be a bool, not ndarray", "TypeError: Sequential.save: optimizer must be a bool, not dict"], "stage": "call", "value": "bool", "doc": "True: also the optimizer state, the schedule and the loss history, to continue training (a model that holds none, as one loaded from a file saved with optimizer=False, raises); False: the inference model only."}],
++        {"name": "save_checkpoint", "doc": "Write the whole training state (layers, parameters, optimizer state and schedule) to the file `path`, replacing it, with a `<path>.verify.json` beside it; `Sequential.from_checkpoint` reads it back to continue training.", "op": "TRANSFORM", "query": 119, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["path"],
++         "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "call", "value": "str", "doc": "Destination file."}],
+          "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (None); the file and its verify file are written."}],
+-         "note": "lane NN2a2: the MLCKPT01 file (the core's one writer, replaced whole) and <path>.verify.json; the same bytes as mojolearn_model_save. Lane w685 (PYTORCH_ALIGNMENT S6, OPEN_WORK_0.9.2 B.1 S6 a; AGENTS.md 'No duplicates'): ONE save, the two names it replaces removed outright (no alias; docs/TOMBSTONES.md): save_checkpoint(path) is save(path) (optimizer=True, query 119 kept), export(path) is save(path, optimizer=False) (query 120 retired, not reused). The one body is unchanged: sequence/sequential_member.mojo `_save_path(slot, call, export)` with export = not optimizer, read once per call (`_save_optimizer`, value slot 1). No format parameter: the old export wrote this same MLCKPT01 file (its inference form), so there was no other format to choose."},
++         "note": "lane NN2a2: the MLCKPT01 file (the core's one writer, replaced whole) and <path>.verify.json; the same bytes as mojolearn_model_save."},
++        {"name": "export", "doc": "Write the inference model (layers and parameters, no optimizer state) to the file `path`, with its verify file beside it; `Sequential.load` reads it.", "op": "TRANSFORM", "query": 120, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["path"],
++         "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "call", "value": "str", "doc": "Destination file."}],
++         "outputs": [{"name": "result", "kind": "none", "doc": "Nothing (None); the file and its verify file are written."}],
++         "note": "lane NN2a2: the inference file (no optimizer state) and its verify sidecar."},
+         {"name": "sliding_window_inference", "doc": "Predict large volumes with a model built for fixed-size windows: each volume is covered by windows of `roi_size` overlapping by `overlap`, `sw_batch_size` windows are predicted together, and the outputs are blended with constant or Gaussian weights (`mode`). Returns float32 of shape (n_volumes, out_channels, *volume).", "op": "TRANSFORM", "query": 121, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["X", "roi_size", "sw_batch_size", "overlap", "mode", "sigma_scale", "padding_mode", "cval", "roi_weight_map", "mirror_axes", "dtype"],
+          "arrays": [
+            {"name": "X", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": [3, 5], "note": "(n_volumes, channels, *volume), C-contiguous.", "doc": "The volumes, (n_volumes, channels, *volume), C-contiguous."},
+@@ -868,20 +871,40 @@
+         {"name": "fit_form_", "block": "FAMILY+10", "shape": "[k]", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): sequence/sequential_member.mojo _BLOCK_FIT_FORM: the compiled loss (predict answers labels or values, and the width: `_predict` / `_outputs`), whether X is ranked and the per-sample shape (the program predict builds), hashed by digest_", "doc": "The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions."}
+       ]
+     },
++    {
++      "name": "Sequential.from_checkpoint",
++      "constructs": "Sequential",
++      "constructor": "from_checkpoint",
++      "conformance_verify": {"none": "A named constructor reading a file the lane's fixture does not hold; smoke part p3nn2a saves a fitted model, loads it here and compares the predictions' bytes."},
++      "kind": 0,
++      "role": "regressor",
++      "doc": "Load a model saved with save_checkpoint or export.",
++      "note": "lane NN2a2 (grammar C56, wire-gen G2 'constructor'): Python's classmethod Sequential.from_checkpoint(path, numeric_mode, device). autograd/sequential_admit.mojo sequential_checkpoint_hook packs the path as the Sequential member's NEW words of the checkpoint form (word 0 = 3); the member reads the file with the core's one MLCKPT01 reader (autograd/model_checkpoint.mojo model_checkpoint_read_bytes) and restores the layers, the compile words, the parameters, the optimizer state and the curve (the door's sequential_load_checkpoint). The same bytes load through mojolearn_model_load.",
++      "signature": ["path", "numeric_mode", "device"],
++      "words": 2,
++      "fixed": {"0": 3},
++      "params": [
++        {"name": "path", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_checkpoint_hook", "path": "read", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "A file written by save_checkpoint or export."},
++        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of the loaded model. None uses the library default."},
++        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Device of the loaded model."}
++      ],
++      "methods": [],
++      "attributes": []
++    },
+     {
+       "name": "Sequential.load",
+       "constructs": "Sequential",
+       "constructor": "load",
+-      "conformance_verify": {"none": "A named constructor reading a file the lane's fixture does not hold: the verify tests identity.cover2.sequential.load (save with the optimizer state) and identity.cover2.sequential.from-checkpoint (save with optimizer=False; its id kept) in core/schema/verify_lanes.d/cover2.json save a fitted model and load it here; the member cases w685_sequential_save_load_* (capi/tests/member_cases_w685.json) judge the round trip."},
++      "conformance_verify": {"none": "As Sequential.from_checkpoint (the same body)."},
+       "kind": 0,
+       "role": "regressor",
+-      "doc": "Load a model written by `save`: with the training state it was saved with (optimizer=True), `fit(X, y, resume=True)` continues the training exactly where it stopped; a model saved with optimizer=False predicts as the saved one did.",
+-      "note": "lane NN2a2 (grammar C56, wire-gen G2 'constructor'): Python's classmethod Sequential.load(path, numeric_mode, device). autograd/sequential_admit.mojo sequential_checkpoint_hook packs the path as the Sequential member's NEW words of the checkpoint form (word 0 = 3); the member reads the file with the core's one MLCKPT01 reader (autograd/model_checkpoint.mojo model_checkpoint_read_bytes) and restores the layers, the compile words, the parameters, the optimizer state and the curve (the door's sequential_load_checkpoint). The same bytes load through mojolearn_model_load. Lane w685 (AGENTS.md 'No duplicates'): Sequential.from_checkpoint, this constructor's second name over the same words, removed (docs/TOMBSTONES.md; core/schema/table_order.txt base 464 -> 463).",
++      "doc": "Load a model saved with export (or save_checkpoint); the same as from_checkpoint.",
++      "note": "lane NN2a2: Python's classmethod Sequential.load(path, numeric_mode, device), the same body as Sequential.from_checkpoint.",
+       "signature": ["path", "numeric_mode", "device"],
+       "words": 2,
+       "fixed": {"0": 3},
+       "params": [
+-        {"name": "path", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_checkpoint_hook", "path": "read", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "A file written by save (with or without the optimizer state)."},
++        {"name": "path", "type": "hook", "hook": "autograd/sequential_admit.mojo sequential_checkpoint_hook", "path": "read", "required": true, "default": null, "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "construct", "value": "str", "doc": "A file written by export or save_checkpoint."},
+         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of the loaded model."},
+         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Device of the loaded model."}
+       ],
+diff --git a/src/core/schema/table_order.txt b/src/core/schema/table_order.txt
+index e03cba5f1f..0467bfab71 100644
+--- a/src/core/schema/table_order.txt
++++ b/src/core/schema/table_order.txt
+@@ -10,7 +10,7 @@
+ # Renaming one listed here: rename its line. Removing one listed here: remove its line. Removing one of the base
+ # (the indexes after it move once): set the base to the count the generator names. The generator refuses a name
+ # listed twice, a name no schema has, and a base that is not the count of the estimators no line names.
+-base 463
++base 464
+ SingleCellData
+ RAdam
+ Adadelta
+diff --git a/src/core/settings_path_words.mojo b/src/core/settings_path_words.mojo
+index d1a62b0741..52de5fce97 100644
+--- a/src/core/settings_path_words.mojo
++++ b/src/core/settings_path_words.mojo
+@@ -12,9 +12,9 @@ without compiling the families in; each layout names the hook that packs it.
+   SCVI.load                   word 32 the path's byte count, its bytes from word 33 (scvi/scvi_schema.mojo
+                               `scvi_load_path_hook`, SCVI_W_SOURCE / SCVI_WORDS); the loaded weights are the fitted
+                               attributes. Cut.
+-  Sequential.load             word 0 the checkpoint form (3), word 1 the byte count, the bytes from word 2
+-                              (autograd/sequential_admit.mojo `sequential_checkpoint_hook`); the read parameters are
+-                              `params_`. Cut. (Lane w685: Sequential.from_checkpoint, its second name, removed.)
++  Sequential.from_checkpoint, word 0 the checkpoint form (3), word 1 the byte count, the bytes from word 2
++  Sequential.load             (autograd/sequential_admit.mojo `sequential_checkpoint_hook`); the read parameters are
++                              `params_`. Cut.
+   ImportedTreeModel           word 2 is 1 for model_file (0 for model_str: the text IS the content, hashed as packed),
+                               word 3 the byte count, the bytes from word 4 (xtrees/import_schema.mojo
+                               `import_source_hook`); no fitted attribute holds the trees, so the path's words are
+@@ -50,10 +50,7 @@ def settings_path_span(name: String, words: List[Float64], mut start: Int, mut e
+         if n > _SCVI_SOURCE_WORD:
+             start = _SCVI_SOURCE_WORD
+         return False
+-    # TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API) deleted 2026-12-23 by lane w685; code
+-    # recoverable at lane/w677-nn-state-dict-init a70f804b23 (`name == "Sequential.from_checkpoint" or`).
+-    # Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED: docs/TOMBSTONES.md).
+-    if name == "Sequential.load":
++    if name == "Sequential.from_checkpoint" or name == "Sequential.load":
+         if n > 1 and Int(words[0]) == _SEQ_CHECKPOINT_FORM:
+             start = 1
+             end = min(n, 2 + member_words_byte_slots(Int(words[1])))
+diff --git a/src/sequence/sequential_member.mojo b/src/sequence/sequential_member.mojo
+index 611b131131..5afc2ec8d9 100644
+--- a/src/sequence/sequential_member.mojo
++++ b/src/sequence/sequential_member.mojo
+@@ -23,7 +23,7 @@ workspace per descriptor call, as the CNN member's route).
+ 
+ NEW WORDS (core/schema/nn_sequential.json packs them): [0] the form: 0 Sequential(...) ([1] the input_shape's
+ dimension count (0: None), [2 ..] its dimensions: autograd/sequential_admit.mojo `sequential_shape_hook`), 1 UNet
+-(THE UNET WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.load ([1]
++(THE UNET WORDS), 2 LanguageModel (THE LANGUAGE MODEL WORDS), 3 Sequential.from_checkpoint / Sequential.load ([1]
+ the path's byte count, [2 ..] its UTF-8 bytes eight a word: `sequential_checkpoint_hook`).
+ 
+ METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
+@@ -40,8 +40,7 @@ METHODS (op TRANSFORM with the query in `call.block` and MEMBER_FAMILY_QUERY):
+     110 apply_gradients(arrays: grads), 111 forward(arrays: X, lengths), 112 evaluate(arrays: X, y, lengths,
+       target_lengths), 113 next_tokens(arrays: X, lengths), 114 state_dict(), 115 load_state_dict(state, source,
+       names, prefix, strict; arrays: the mapping's tensors, named), 116 parameters(), 117 named_parameters(),
+-      118 to(device, dtype), 119 save(path, optimizer) (lane w685: was save_checkpoint; 120, export, retired: it
+-      is save(path, optimizer=False)), 121 sliding_window_inference(arrays: X,
++      118 to(device, dtype), 119 save_checkpoint(path), 120 export(path), 121 sliding_window_inference(arrays: X,
+       roi_weight_map; values: roi_size .. buffer_dim), 122 train_step / 123 train_steps / 124 loss_and_grads
+       (values: seed; arrays: X, y, lengths, target_lengths).
+   FIT (MEMBER_FIT_OPTIONS words, core/schema/nn_sequential.json fit): [0] epochs; [1] batch_size given; [2]
+@@ -337,11 +336,8 @@ comptime _Q_LOAD_STATE_DICT = 115
+ comptime _Q_PARAMETERS = 116
+ comptime _Q_NAMED_PARAMETERS = 117
+ comptime _Q_TO = 118
+-comptime _Q_SAVE = 119  # save(path, *, optimizer=True) (lane w685: was save_checkpoint's query)
+-# TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API: one save / load pair) deleted 2026-12-23 by
+-# lane w685; code recoverable at lane/w677-nn-state-dict-init a70f804b23: _Q_EXPORT = 120 (export(path), now
+-# save(path, optimizer=False): the same `_save_path(slot, call, True)`); query 120 is retired, never reused.
+-# Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED: docs/TOMBSTONES.md).
++comptime _Q_SAVE_CHECKPOINT = 119
++comptime _Q_EXPORT = 120
+ comptime _Q_SLIDING_WINDOW = 121
+ comptime _Q_TRAIN_STEP = 122
+ comptime _Q_TRAIN_STEPS = 123
+@@ -1027,10 +1023,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
+             raise Error("TypeError: Sequential.fit(source=) takes no graph")
+         # lane driver-gaps (2026-12-08): a source fit takes devices and logical_shards (each batch the source gives
+         # split into the array fit's logical shards); its position is the source's, so a periodic checkpoint stays
+-        # the array fit's (save after a call with steps= keeps the source's position)
++        # the array fit's (save_checkpoint after a call with steps= keeps the source's position)
+         if plan_words.every > 0:
+             raise Error("ValueError: Sequential.fit(source=) stops at a batch with steps= and keeps the source's "
+-                + "position in save; checkpoint_every applies to a fit on arrays")
++                + "position in save_checkpoint; checkpoint_every applies to a fit on arrays")
+         if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
+             raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
+                         + "configure without them or fit without the plan")
+@@ -1055,8 +1051,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
+         raise Error("ValueError: restore_best_weights requires validation_data")
+     var resume = w[_FW_RESUME] != 0.0
+     if resume and len(slot[].fit_state) == 0:
+-        raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
+-                    + "saved with its optimizer state) first")
++        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+     var batch = Int(w[_FW_BATCH]) if w[_FW_BATCH_GIVEN] != 0.0 else (slot[].batch if resume else 32)
+     var shuffle = (w[_FW_SHUFFLE] != 0.0) if w[_FW_SHUFFLE_GIVEN] != 0.0 else (slot[].shuffle if resume else True)
+     var epochs = Int(w[_FW_EPOCHS])
+@@ -1448,7 +1443,7 @@ def _fit_sample(slot: _SlotP, resume: Bool, dims: List[Int], mut sample: List[In
+     """The sample shape of a fit's X (`seq_sample_shape`), with one rule for a resumed fit: a model with no
+     input_shape and a fitted sample shape (a loaded checkpoint: "the file's sample shape", `_load_checkpoint_into`)
+     given a MATRIX X of its fitted feature count takes that sample shape, as a model built with input_shape takes its
+-    own (Sequential.load(...).fit(X_flat, y, resume=True) was refused 'takes inputs of the shape the model
++    own (Sequential.from_checkpoint(...).fit(X_flat, y, resume=True) was refused 'takes inputs of the shape the model
+     was fitted on'). Once per fit: a few compares and the sample's copy."""
+     if (resume and slot[].ranked and not slot[].desc.has_shape and len(dims) == 2 and len(slot[].sample) > 0
+             and dims[1] == slot[].n_features):
+@@ -1512,8 +1507,7 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
+         raise Error("ValueError: restore_best_weights requires validation_data")
+     var resume = w[_FW_RESUME] != 0.0
+     if resume and len(slot[].fit_state) == 0:
+-        raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
+-                    + "saved with its optimizer state) first")
++        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+     var epochs = Int(w[_FW_EPOCHS])
+     if epochs < 1:
+         raise Error("ValueError: epochs must be >= 1")
+@@ -3640,9 +3634,8 @@ def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bo
+                 n_outputs: Int, y_1d: Bool, n_iter: Int, class_count: Int, mut ip: List[Int],
+                 mut fp: List[Float64]):
+     """The checkpoint builder's option and float words (the door's `sequential_save` words, :117-221): the compile
+-    words, the fitted shape, the epochs run and the class count. One body for save with and without the optimizer
+-    state (`_checkpoint`, from the fitted fields) and a fit's periodic checkpoint (lane dist-train, `_fit`, from the
+-    fit's own words)."""
++    words, the fitted shape, the epochs run and the class count. One body for save_checkpoint / export (`_checkpoint`,
++    from the fitted fields) and a fit's periodic checkpoint (lane dist-train, `_fit`, from the fit's own words)."""
+     ref c = slot[].compiled
+     ip = [1 if export else 0, Int(c[SEQ_C_LOSS]) + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]),
+           Int(c[SEQ_C_FLAGS]), Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), Int(c[SEQ_C_NO_CHANGE]), batch,
+@@ -3681,8 +3674,7 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
+     if not slot[].has_params or len(slot[].compiled) < SEQ_COMPILE_WORDS:
+         raise Error("ValueError: call fit before saving the model")
+     if not export and len(slot[].fit_state) != FIT_STATE_WORDS:
+-        raise Error("ValueError: this model holds no training state (it was loaded from a file saved with "
+-                    + "optimizer=False); use save(path, optimizer=False)")
++        raise Error("ValueError: this model holds no training state (it was loaded from an export); use export")
+     _fitted_program(slot)
+     ref c = slot[].compiled
+     var ip = List[Int]()
+@@ -3724,9 +3716,8 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
+ 
+ def sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[UInt8]:
+     """mojolearn_model_save of a Sequential state (core/archive_member_entry.mojo): the MLCKPT01 file's bytes, the
+-    full checkpoint when the state holds a training state, else the inference form (a model loaded from a file saved
+-    with optimizer=False). The file Sequential.save writes for the same model (optimizer=True when the state holds a
+-    training state, else optimizer=False), byte for byte."""
++    full checkpoint when the state holds a training state, else the export (a model loaded from an export). The
++    file the Python package's save_checkpoint / export writes for the same model, byte for byte."""
+     var slot = _SlotP(unsafe_from_address=_STORE.lookup(state))
+     _settle(slot, _entry_of(route))
+     if slot[].w_session != 0:
+@@ -3848,22 +3839,11 @@ def _probe_report(
+                               output_json)
+ 
+ 
+-def _save_optimizer(call: _CallP) -> Bool:
+-    """save's `optimizer` (value 1, keyword-only; the schema's kind texts refuse every kind but a bool): True when
+-    not given (its default). Once per save (lane w685)."""
+-    if seq_value_none(call, 1):
+-        return True
+-    return seq_value_truthy(call, 1)
+-
+-
+-def _save_path(slot: _SlotP, call: _CallP) raises:
+-    """save(path, *, optimizer=True): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
++def _save_path(slot: _SlotP, call: _CallP, export: Bool) raises:
++    """save_checkpoint(path) / export(path): the file, replaced whole (training/checkpoint.mojo's atomic writer), and
+     beside it `<path>.verify.json`, this install's report (the door's `_sidecar`, :53-114): the seeded probe's
+-    input and output digests (`_probe_report`, seed 0). optimizer=False writes the inference form (`export`: no
+-    optimizer state), the form the removed export(path) wrote (lane w685: one name, the choice a parameter read
+-    once here; the body below is the one it was)."""
++    input and output digests (`_probe_report`, seed 0)."""
+     var path = seq_value_text(call, 0, "path")
+-    var export = not _save_optimizer(call)
+     var ck = _checkpoint(slot, export)
+     var sha = save_checkpoint_sha256(path, ck)
+     # the probe: 16 seeded rows (ids in the first layer's range), or one sample on the seeded ring graph
+@@ -3877,9 +3857,9 @@ def sequential_file_report(
+     route: DeviceRoute, path: String, sha256: String, nbytes: Int, execution_device: String, seed: Int,
+     rows_asked: Int, id_range_asked: Int, graph_nodes_asked: Int, graph_edges_asked: Int, given: VerifyGiven,
+ ) raises -> String:
+-    """verify-model of a Sequential file, saved with or without its optimizer state (core/model_verify_entry.mojo;
+-    Python's `Sequential.load(path)` then `_forward(X, OUT_RAW)`): the file read by the core's one reader into a
+-    state of its own (refusals in the reader's words, `path` in them), `_probe_report` run once on `route`'s column, the state
++    """verify-model of a Sequential checkpoint or export (core/model_verify_entry.mojo; Python's
++    `Sequential.load(path)` then `_forward(X, OUT_RAW)`): the file read by the core's one reader into a state of its
++    own (refusals in the reader's words, `path` in them), `_probe_report` run once on `route`'s column, the state
+     released. Once per verify-model call."""
+     var handle = _mint(SeqDesc())
+     try:
+@@ -4404,8 +4384,10 @@ def _admit(slot: _SlotP, call: _CallP) raises:
+         _load_registry(slot, call)  # leftovers3: LanguageModel(parameters=)
+     elif query == _Q_TO:
+         _to(slot, call)
+-    elif query == _Q_SAVE:
+-        _save_path(slot, call)  # lane w685: save(path, optimizer=); export's arm (query 120) went with its name
++    elif query == _Q_SAVE_CHECKPOINT:
++        _save_path(slot, call, False)
++    elif query == _Q_EXPORT:
++        _save_path(slot, call, True)
+     elif query == _Q_SLIDING_WINDOW:
+         _sliding_window(slot, call)
+     else:
+@@ -4446,8 +4428,8 @@ def _wide_method_name(query: Int) -> String:
+ 
+ def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
+     """The admit methods of a float64 / float16 model (lane seq-dtypes): the containers (description only), to(),
+-    save (with or without the optimizer state) runs as for float32; every other method runs float32 models only and
+-    is refused by name with the way back (its float32 body reads params_ as float32 words). lane audit-wide: the steps and evaluate use
++    save_checkpoint and export run as for float32; every other method runs float32 models only and is refused by name
++    with the way back (its float32 body reads params_ as float32 words). lane audit-wide: the steps and evaluate use
+     the wide training session; every other method settles it first (one Int compare when none is held)."""
+     if (query != _Q_TRAIN_STEP and query != _Q_TRAIN_STEPS and query != _Q_LOSS_AND_GRADS and query != _Q_APPLY
+             and query != _Q_EVALUATE and query != _Q_FORWARD):
+@@ -4457,8 +4439,10 @@ def _wide_admit(slot: _SlotP, call: _CallP, query: Int) raises:
+         _container(slot, call, query)
+     elif query == _Q_TO:
+         _to(slot, call)
+-    elif query == _Q_SAVE:
+-        _save_path(slot, call)
++    elif query == _Q_SAVE_CHECKPOINT:
++        _save_path(slot, call, False)
++    elif query == _Q_EXPORT:
++        _save_path(slot, call, True)
+     # lane seq-dtypes2: the training steps and the weights in the model's dtype
+     elif query == _Q_TRAIN_STEP:
+         _wide_step(slot, call, STEP_PART_STEP, False)
+@@ -4643,7 +4627,7 @@ def _new(call: _CallP) raises:
+         slot[].lm_dims = dims^  # leftovers3: load_registry's map (LanguageModel(parameters=))
+         return
+     if kind == SEQ_CHECKPOINT_FORM:
+-        # Sequential.load(path): the file read by the core's one reader
++        # Sequential.from_checkpoint(path) / Sequential.load(path): the file read by the core's one reader
+         var count = Int(w[1])
+         var path = member_words_take_text(call[].params, 2, count)
+         var ck = model_checkpoint_read_bytes(_read_bytes(path), path)
+@@ -4814,8 +4798,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
+         raise Error("ValueError: restore_best_weights requires validation_data")
+     var resume = w[_FW_RESUME] != 0.0
+     if resume and (len(slot[].fit_state) == 0 or len(slot[].w_params) == 0):
+-        raise Error("ValueError: resume=True continues an earlier fit: call fit (or Sequential.load of a model "
+-                    + "saved with its optimizer state) first")
++        raise Error("ValueError: resume=True continues an earlier fit: call fit (or from_checkpoint) first")
+     if seq_array(call, _FA_TARGET_LENGTHS).given():
+         raise _wide_refuse(slot, "target_lengths (the ctc loss)")
+     if seq_array(call, _FA_GRAPH).given():
+diff --git a/src/training/byte_lm_member.mojo b/src/training/byte_lm_member.mojo
+index 12602bf24c..cee5d47dcd 100644
+--- a/src/training/byte_lm_member.mojo
++++ b/src/training/byte_lm_member.mojo
+@@ -29,13 +29,13 @@ NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
+                       'replica', 1 'model_pool', 2 'offload'); the tails after word 14, in that order, in the core's
+                       packing (core/cluster_member_words.mojo: the float32 parameters two a word, the schedule's
+                       canonical JSON bytes eight a word), then the device indices, one word each
+-                      THE RESTORES (the named constructors load (lane w685: was from_checkpoint) /
+-                      from_checkpoint_binary / from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the
+-                      form (1 JSON path, 2 binary path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
++                      THE RESTORES (the named constructors from_checkpoint / from_checkpoint_binary /
++                      from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the form (1 JSON path, 2 binary
++                      path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
+                       source after word 14 (eight bytes a word), then the device indices
+   kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's word
+                       count, [4] the parameter count; the two tails after word 4 (the parameters two a word);
+-                      for_inference_from_checkpoint(path): [3] -1, [4] the path's byte count, the path after word 4
++                      from_checkpoint(path): [3] -1, [4] the path's byte count, the path after word 4
+   kind 2 (config):    [1 .. 9] batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size,
+                       [10] chunked_lm_head_v2 (0 / 1)
+ 
+@@ -63,12 +63,7 @@ lengths form at [2] / [3] / [4 ..].
+   10     TRANSFORM  0     run_metadata()               metadata (JSON text)
+   11     PREDICT    0     load_state_dict(state)       (admit, C59: `state` the metadata text; the array block
+                                                        parameters, m, v, flags)
+-  12     PREDICT    0     save(path)   (admit; C58 path; lane w685: was export_checkpoint and save_checkpoint)
+-                          TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API) deleted 2026-12-23
+-                          by lane w685; recoverable at lane/w677-nn-state-dict-init a70f804b23 (the two schema rows
+-                          of query 12 and the constructor LanguageModelTrainer.from_checkpoint, now save and load).
+-                          Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED:
+-                          docs/TOMBSTONES.md).
++  12     PREDICT    0     export_checkpoint(path) / save_checkpoint(path)   (admit; C58 path)
+   13     PREDICT    0     export_checkpoint_binary(path)   sha256 (admit; a U8 RESULT field, C55 "text": "utf8")
+   14     PREDICT    0     load_parameters(named arrays)    (lane lm2b, admit: Python's dict of named tensors for a
+                                                        state made with parameters=None; NEW word 9 = -1)
+@@ -697,7 +692,7 @@ def _source(w: _F64P, count: Int, first: Int, n_bytes: Int) raises -> String:
+ 
+ 
+ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
+-    """The named constructors of the trainer (grammar C56; NEW word 8 = -1): word 9 the form (1 load(path),
++    """The named constructors of the trainer (grammar C56; NEW word 8 = -1): word 9 the form (1 from_checkpoint(path),
+     2 from_checkpoint_binary(path), 3 from_checkpoint_bytes(encoded)), word 10 the source's byte count, the source
+     after word 10. The file is read and admitted whole before anything is allocated (the door's `byte_lm_checkpoint`
+     restore)."""
+@@ -2177,7 +2172,7 @@ def _require_given(state: Int) raises:
+ # ================================================================ a model made by for_inference (was LanguageModelInference)
+ 
+ comptime _NO_OPTIMIZER = (" needs a trainer: this LanguageModelTrainer was made by for_inference and holds no "
+-    + "optimizer state (make it with LanguageModelTrainer(...) or LanguageModelTrainer.load to train)")
++    + "optimizer state (make it with LanguageModelTrainer(...) or from_checkpoint to train)")
+ 
+ 
+ def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
+@@ -2749,7 +2744,7 @@ def _trainer_from_data(var data: ByteCoreData, route: DeviceRoute, resident: Int
+ 
+ 
+ def byte_lm_trainer_from_checkpoint(path: String, binary: Bool, resident: Int, route: DeviceRoute) raises -> Int:
+-    """`load(path, resident=, device=)` (JSON) and `from_checkpoint_binary(path, ...)`: the file read and
++    """`from_checkpoint(path, resident=, device=)` (JSON) and `from_checkpoint_binary(path, ...)`: the file read and
+     admitted whole before anything is allocated, then a new trainer state word on `route`'s library."""
+     var data = byte_binary_checkpoint_read_path(path, GLOBAL_NUMERIC_MODE) if binary else byte_json_checkpoint_read_path(
+         path, GLOBAL_NUMERIC_MODE)
+@@ -2757,7 +2752,7 @@ def byte_lm_trainer_from_checkpoint(path: String, binary: Bool, resident: Int, r
+ 
+ 
+ def byte_lm_trainer_from_checkpoint_bytes(bytes: Int, length: Int, resident: Int, route: DeviceRoute) raises -> Int:
+-    """`from_checkpoint_bytes(encoded, resident=, device=)`: the same checks as load without a file (also
++    """`from_checkpoint_bytes(encoded, resident=, device=)`: the same checks as from_checkpoint without a file (also
+     `mojolearn_model_load` of a JSON checkpoint: `byte_lm_model_load`)."""
+     var data = byte_json_checkpoint_read(bytes, length, GLOBAL_NUMERIC_MODE)
+     return _trainer_from_data(data^, route, resident)
+@@ -2770,8 +2765,8 @@ def _snapshot_addresses(mut c: LmTrainerCell) raises -> List[Int]:
+ 
+ 
+ def byte_lm_model_save(state: Int) raises -> List[UInt8]:
+-    """The JSON checkpoint's BYTES of a trainer (`save`'s file, format "mojolearn.small-byte-lm-json-
+-    checkpoint.v1"): `mojolearn_model_save` and the data form of save."""
++    """The JSON checkpoint's BYTES of a trainer (`export_checkpoint`'s file, format "mojolearn.small-byte-lm-json-
++    checkpoint.v1"): `mojolearn_model_save` and the data form of save_checkpoint."""
+     var c = _trainer(state)
+     _require_given(state)
+     if c[].parallel != 0:
+@@ -2782,8 +2777,7 @@ def byte_lm_model_save(state: Int) raises -> List[UInt8]:
+ 
+ 
+ def byte_lm_trainer_export_checkpoint(state: Int, path: String) raises:
+-    """`save(path)` (lane w685: one name; export_checkpoint and save_checkpoint removed): the JSON checkpoint written
+-    atomically."""
++    """`export_checkpoint(path)` / `save_checkpoint(path)`: the JSON checkpoint written atomically."""
+     var encoded = byte_lm_model_save(state)
+     byte_json_checkpoint_write_path(path, encoded)
+ 
