@@ -445,11 +445,11 @@ end
     @test data === p && dtype == (Mojolearn._DTYPE_F32 | Mojolearn._ARRAY_INOUT)
 end
 
-# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)
-@testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
+# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 9)
+@testset "notice categories 1 .. 9 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning, OptimizeWarning)" begin
     @test Mojolearn._NOTICE_CATEGORIES == (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning,
                                            :DataConversionWarning, :DeprecationWarning, :ComplexWarning,
-                                           :NumericProfileSpeedWarning, :FitFailedWarning)
+                                           :NumericProfileSpeedWarning, :FitFailedWarning, :OptimizeWarning)
 end
 
 

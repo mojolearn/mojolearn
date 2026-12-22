@@ -1,0 +1,9 @@
+diff --git a/checks/numerics.mojo b/checks/numerics.mojo
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1745,4 +1745,4 @@
+-    var b = bitcast[DType.uint32](x_in)
++    var b = bitcast[DType.uint32](ftz(x_in))  # SABOTAGE t3-bf16-subnormal-flushed (lane w641): the identical build's old flush first
+     if (b & UInt32(0x7F800000)) == UInt32(0x7F800000) and (
+         b & UInt32(0x007FFFFF)
+     ) != UInt32(0):

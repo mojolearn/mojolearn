@@ -1,0 +1,11 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -2323,6 +2323,6 @@
+     var drop = 0
+     if arrays[view_of[o.lead_a]].rank == 1:
+-        drop |= 1
++        drop |= 0  # SABOTAGE (w649a-matmul-vector-axis-kept): a 1-D a's added axis stays in the product
+     if arrays[view_of[o.lead_b]].rank == 1:
+         drop |= 2
+     return drop

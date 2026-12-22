@@ -7,7 +7,7 @@
       "name": "clip_grad_norm_",
       "unknown_text": "TypeError: mojolearn.clip_grad_norm_: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
       "doc": "Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.",
-      "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "numeric_mode", "*", "device", "foreach"],
+      "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "foreach", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 9, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -58,7 +58,7 @@
     {
       "name": "layer_norm_forward",
       "doc": "Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.",
-      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 16, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -79,7 +79,7 @@
     {
       "name": "layer_norm_backward",
       "doc": "Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.",
-      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 17, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,

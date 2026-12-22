@@ -1,0 +1,10 @@
+diff --git a/x_fft/fn_entry.mojo b/x_fft/fn_entry.mojo
+--- a/x_fft/fn_entry.mojo
++++ b/x_fft/fn_entry.mojo
+@@ -345,5 +345,5 @@
+     _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, addresses, ints, List[Float64]())
+     _ = len(words)  # read by the program through its address: named again past the call
+-    return _mint(input.dims, dtype, own^)
++    return _mint(input.dims, MEMBER_F32, own^)  # SABOTAGE (w649-shift-as-float32): the field loses x's dtype
+
+

@@ -1,0 +1,12 @@
+diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
+--- a/x_linear/linear_fn_entry.mojo
++++ b/x_linear/linear_fn_entry.mojo
+@@ -525,7 +525,7 @@
+             if weighted:
+                 var w = _F32P(unsafe_from_address=w_at)
+                 for j in range(s[b], s[b + 1]):  # native data loop (over one pool's rows, ascending)
+-                    acc += w[j]
++                    acc += Float32(1) + Float32(0) * w[j]  # SABOTAGE (t1-isotonic-pool-weight-count): the rows counted
+             else:
+                 acc = Float32(s[b + 1] - s[b])
+             _F32P(unsafe_from_address=pw_at)[b] = acc

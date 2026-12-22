@@ -213,10 +213,11 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
-#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_bf16 answers whether this
-#: column carries the fast BF16 GEMM. (linalg.numeric_mode had a lane: an identical library answers 'identical' on
-#: every column; it was deleted by lane w520-d1 and the lane is numeric_mode's, RUNTIME_COMPUTES above.)
-LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_bf16"}
+#: linalg.profile answers the loaded library's column ("binary"), its kernel and (its field has_bf16, which was
+#: linalg_fast.has_bf16 until lane w641, 2026-12-23) whether this column carries the fast BF16 GEMM. (linalg.numeric_mode
+#: had a lane: an identical library answers 'identical' on every column; it was deleted by lane w520-d1 and the lane is
+#: numeric_mode's, RUNTIME_COMPUTES above.)
+LIBRARY_DESCRIBES = {"linalg.profile"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
 #: has no verify lane
@@ -1998,6 +1999,9 @@ def generated_values(rule, shape, k, where):
                 x = math.ldexp(h, -131)
             elif rule == "mod":
                 x = float((i * cols + j) % int(k))
+            elif rule == "superdiag":
+                # lane w649: k on the first superdiagonal of the (rows, cols) matrix, 0 elsewhere
+                x = float(k) if j == i + 1 else 0.0
             else:
                 raise TableError("%s: no generated-array rule %r" % (where, rule))
             out.append(x)

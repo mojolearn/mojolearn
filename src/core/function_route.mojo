@@ -84,6 +84,8 @@ from core.function_call import (
     function_size_call, function_aux_counts, function_output_shape_of, function_dims_to_words,
     # lane thin5-core (D3): a tail_of output's shape; a dict of arrays' per-key call (its keys' test)
     function_output_tail, function_per_key_given,
+    function_output_lead, function_output_shape,  # lane w649 (item 2): a stack's product (numpy's matmul)
+    function_output_drop, function_output_lead_shape,  # audit w649a: numpy's matmul of a 1-D operand
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT,
     function_list_none_items,  # lane core11 (py-thin R7)
@@ -432,6 +434,20 @@ def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: Lis
             for axis in range(len(shaped) - 1):  # small-loop(the array's axes: at most FUNCTION_RANK_MAX)
                 sizes[at + 2 + axis] = shaped[1 + axis]
             continue
+        if o.lead_a >= 0:
+            # lane w649 (item 2; numpy's matmul stacks): a stack's product is (leading axes ..., m, n); a rank-2 call
+            # (no leading axes) answers the plain form below. One compare for every other output
+            # (audit w649a: less the axis a 1-D operand removes, numpy's matmul; `function_output_drop`)
+            var lead = function_output_lead(plan[], i, view_of, arrays, dims)
+            var drop = function_output_drop(plan[], i, view_of, arrays)
+            if len(lead) > 0 or drop != 0:
+                var plain = function_output_shape(plan[], i, dims)
+                var full = function_output_lead_shape(lead, drop, plain[0], max(plain[1], 1))
+                sizes[at] = len(full)
+                sizes[at + 1] = o.dtype
+                for axis in range(len(full)):  # small-loop(the product's axes: at most 8)
+                    sizes[at + 2 + axis] = full[axis]
+                continue
         if o.tail_of >= 0:
             # lane thin5-core (D3; was python_capi `_unchain`): a tail_of output in its fold_tail array's axes past the
             # second (rank 0 for a rank-2 array); the plain "[c]" form when that array is not given

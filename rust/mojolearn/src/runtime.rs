@@ -3306,6 +3306,9 @@ pub enum WarningCategory {
     /// scikit-learn's `FitFailedWarning` (a search or cross-validation kept going past failed fits under a numeric
     /// `error_score`).
     FitFailed,
+    /// SciPy's `OptimizeWarning` (`optimize::minimize`'s unknown solver options, an initial guess outside the
+    /// bounds).
+    Optimize,
     /// A category word this crate does not name.
     Other(i64),
 }
@@ -3321,6 +3324,7 @@ impl WarningCategory {
             sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX => WarningCategory::Complex,
             sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED => WarningCategory::NumericProfileSpeed,
             sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED => WarningCategory::FitFailed,
+            sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE => WarningCategory::Optimize,
             other => WarningCategory::Other(other),
         }
     }
@@ -3336,6 +3340,7 @@ impl WarningCategory {
             WarningCategory::Complex => sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX,
             WarningCategory::NumericProfileSpeed => sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED,
             WarningCategory::FitFailed => sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED,
+            WarningCategory::Optimize => sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE,
             WarningCategory::Other(other) => other,
         }
     }
@@ -9236,7 +9241,7 @@ mod table_tests {
 
     #[test]
     fn notice_categories_are_named() {
-        let names: Vec<&str> = (1..=8).map(|w| WarningCategory::from_word(w).as_str()).collect();
+        let names: Vec<&str> = (1..=9).map(|w| WarningCategory::from_word(w).as_str()).collect();
         assert_eq!(
             names,
             [
@@ -9247,7 +9252,8 @@ mod table_tests {
                 "DeprecationWarning",
                 "ComplexWarning",
                 "NumericProfileSpeedWarning",
-                "FitFailedWarning"
+                "FitFailedWarning",
+                "OptimizeWarning"
             ]
         );
     }

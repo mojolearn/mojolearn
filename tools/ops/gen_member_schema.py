@@ -9481,8 +9481,10 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
 #:             subsets holding row 0 have full rank (the MinCovDet wide C-step lane; audit w483a)
 #:   ties      values from four levels      dupes  rows repeated in pairs      negative  every value below -1
 #:   denormal  float32 subnormal values     mod    integers i % k (labels, group ids), "k" given
+#:   superdiag k on the first superdiagonal (j == i + 1), 0 elsewhere: k N for the nilpotent shift N, whose exponential
+#:             is known by hand (exp(k N)[i, i + d] = k^d / d!), "k" given (lane w649: linalg.expm's wide route)
 VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "breaker", "ties", "dupes", "negative",
-                    "denormal", "mod")
+                    "denormal", "mod", "superdiag")
 
 
 def _case_array_ok(a, keys=None, text=True, parts=False):
@@ -9515,7 +9517,7 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
     if "gen" in a:
         return (a["gen"] in VERIFY_GEN_RULES and isinstance(a.get("shape"), list) and 1 <= len(a["shape"]) <= 8
                 and all(_is_int(e) and e > 0 for e in a["shape"]) and set(a) <= {"key", "dtype", "shape", "gen", "k"}
-                and (a["gen"] != "mod" or (_is_int(a.get("k")) and a["k"] > 0)))
+                and (a["gen"] not in ("mod", "superdiag") or (_is_int(a.get("k")) and a["k"] > 0)))
     if "bits" in a:
         return (a.get("dtype") in ("F32", "F64") and isinstance(a.get("shape"), list) and isinstance(a["bits"], list)
                 and all(_is_int(w) and w >= 0 for w in a["bits"]) and set(a) <= {"key", "dtype", "shape", "bits"})

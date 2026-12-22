@@ -6,7 +6,7 @@
     {
       "name": "compute_propensity_score",
       "doc": "Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).",
-      "signature": ["X", "treatment", "p_model", "X_pred", "treatment_pred", "calibrate_p", "clip_bounds", "device"],
+      "signature": ["X", "treatment", "p_model", "X_pred", "treatment_pred", "calibrate_p", "clip_bounds", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 28, "floats": 1},
       "takes_estimator": true,

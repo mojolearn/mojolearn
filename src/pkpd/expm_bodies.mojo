@@ -42,7 +42,7 @@ def pk_expm_ws_words(n: Int) -> Int:
 
 
 @always_inline
-def _pade_b(m: Int, k: Int) -> Float32:
+def pk_pade_b(m: Int, k: Int) -> Float32:
     """b_k of the degree-m Pade approximant of exp (Higham 2005, the coefficients SciPy's helper uses)."""
     if m == 3:
         if k == 0:
@@ -131,7 +131,7 @@ def _pade_b(m: Int, k: Int) -> Float32:
 
 
 @always_inline
-def _log2_c(m: Int) -> Float32:
+def pk_expm_log2_c(m: Int) -> Float32:
     """log2 of SciPy's `_ell` constant c_i[m] (the reciprocal of |c_{2m+1}|), written as a word so the 1e35
     constant never enters a float32 product."""
     if m == 3:
@@ -143,6 +143,49 @@ def _log2_c(m: Int) -> Float32:
     if m == 9:
         return Float32(72.325163015)  # log2(5914384781877411840000)
     return Float32(116.448013836)  # log2(113250775606021113483283660800000000)
+
+
+# ---- the degree and scaling decisions, ONE body for both routes (lane w649): the per-matrix unit below (`pk_expm`,
+# one matrix per device thread or host task) and the wide route of one large matrix whose products, norms and solve
+# run on the parallel kit (gemm/linalg_expm_wide.mojo `lin_expm_wide`). Each is scalar float32 arithmetic through the
+# seams on norms the route computed, so the same norms give the same degree and scaling on every column.
+
+#: SciPy's theta_m (scipy/linalg/_matfuncs.py `expm`'s branch constants, Al-Mohy and Higham 2009 Table 3.1).
+comptime PK_EXPM_THETA_3 = Float32(1.495585217958292e-002)
+comptime PK_EXPM_THETA_5 = Float32(2.539398330063230e-001)
+comptime PK_EXPM_THETA_7 = Float32(9.504178996162932e-001)
+comptime PK_EXPM_THETA_9 = Float32(2.097847961257068e+000)
+comptime PK_EXPM_THETA_13 = Float32(4.25)
+
+
+@always_inline
+def pk_expm_ell_from(log_norm: Float32, na: Float32, m: Int) -> Int:
+    """The end of SciPy's `_ell(B, m)` from log2 ||abs(B)^(2m+1)||_1 (`log_norm`) and ||B||_1 (`na` > 0):
+    max(ceil(log2(alpha / u) / (2m)), 0), alpha = ||abs(B)^(2m+1)||_1 / (||B||_1 c_m), u = 2^-53."""
+    var value = pk_s(pk_s(log_norm, pk_log2(na)), pk_expm_log2_c(m))
+    value = pk_a(value, Float32(53.0))
+    var e = pk_ceil(pk_q(value, Float32(2 * m)))
+    return e if e > 0 else 0
+
+
+@always_inline
+def pk_expm_s0(eta_5: Float32) -> Int:
+    """SciPy's first scaling for degree 13: max(ceil(log2(eta_5 / theta_13)), 0) (0 for eta_5 = 0)."""
+    var s = 0
+    if eta_5 > Float32(0):
+        s = pk_ceil(pk_log2(pk_q(eta_5, PK_EXPM_THETA_13)))
+        if s < 0:
+            s = 0
+    return s
+
+
+@always_inline
+def pk_expm_half_power(s: Int) -> Float32:
+    """2^-s as s exact halvings (s >= 0)."""
+    var f = Float32(1.0)
+    for _ in range(s):
+        f = pk_m(f, Float32(0.5))
+    return f
 
 
 def _ell(ws: FPtr, wb: Int, n: Int, scale: Float32, m: Int) -> Int:
@@ -173,10 +216,7 @@ def _ell(ws: FPtr, wb: Int, n: Int, scale: Float32, m: Int) -> Int:
         log_norm = pk_a(log_norm, pk_log2(top))
         for j in range(n):
             ws[v_at + j] = pk_q(ws[w_at + j], top)
-    var value = pk_s(pk_s(log_norm, pk_log2(na)), _log2_c(m))
-    value = pk_a(value, Float32(53.0))
-    var e = pk_ceil(pk_q(value, Float32(2 * m)))
-    return e if e > 0 else 0
+    return pk_expm_ell_from(log_norm, na, m)
 
 
 @always_inline
@@ -198,8 +238,8 @@ def _pade_low(ws: FPtr, wb: Int, n: Int, m: Int):
     var nn = n * n
     var t_at = wb + _W_T * nn
     var v_at = wb + _W_V * nn
-    _set_scaled_identity(ws, t_at, _pade_b(m, 1), n)
-    _set_scaled_identity(ws, v_at, _pade_b(m, 0), n)
+    _set_scaled_identity(ws, t_at, pk_pade_b(m, 1), n)
+    _set_scaled_identity(ws, v_at, pk_pade_b(m, 0), n)
     var half = m // 2
     for k in range(1, half + 1):
         var power: Int
@@ -211,8 +251,8 @@ def _pade_low(ws: FPtr, wb: Int, n: Int, m: Int):
             power = _W_A6
         else:
             power = _W_A8
-        _axpy_mat(ws, t_at, _pade_b(m, 2 * k + 1), wb + power * nn, nn)
-        _axpy_mat(ws, v_at, _pade_b(m, 2 * k), wb + power * nn, nn)
+        _axpy_mat(ws, t_at, pk_pade_b(m, 2 * k + 1), wb + power * nn, nn)
+        _axpy_mat(ws, v_at, pk_pade_b(m, 2 * k), wb + power * nn, nn)
     pk_mm(ws, wb + _W_A * nn, ws, t_at, ws, wb + _W_U * nn, n)
 
 
@@ -220,9 +260,7 @@ def _pade13(ws: FPtr, wb: Int, n: Int, s: Int):
     """U and V of degree 13 for B = 2^-s A (SciPy's `pade13_scaled`): the powers are scaled in place
     (B2 = 2^-2s A2, B4 = 2^-4s A4, B6 = 2^-6s A6)."""
     var nn = n * n
-    var f = Float32(1.0)
-    for _ in range(s):
-        f = pk_m(f, Float32(0.5))
+    var f = pk_expm_half_power(s)
     var f2 = pk_m(f, f)
     var f4 = pk_m(f2, f2)
     var f6 = pk_m(f4, f2)
@@ -238,41 +276,42 @@ def _pade13(ws: FPtr, wb: Int, n: Int, s: Int):
     var q_at = wb + _W_Q * nn
     # U2 = B6 (b13 B6 + b11 B4 + b9 B2) into Q via T
     for i in range(nn):
-        var w = pk_m(_pade_b(13, 13), ws[b6 + i])
-        w = pk_fma(_pade_b(13, 11), ws[b4 + i], w)
-        ws[t_at + i] = pk_fma(_pade_b(13, 9), ws[b2 + i], w)
+        var w = pk_m(pk_pade_b(13, 13), ws[b6 + i])
+        w = pk_fma(pk_pade_b(13, 11), ws[b4 + i], w)
+        ws[t_at + i] = pk_fma(pk_pade_b(13, 9), ws[b2 + i], w)
     pk_mm(ws, b6, ws, t_at, ws, q_at, n)
     # T = U2 + b7 B6 + b5 B4 + b3 B2 + b1 I ; U = B T
     for j in range(n):
         for i in range(n):
             var at = i + j * n
-            var w = pk_fma(_pade_b(13, 7), ws[b6 + at], ws[q_at + at])
-            w = pk_fma(_pade_b(13, 5), ws[b4 + at], w)
-            w = pk_fma(_pade_b(13, 3), ws[b2 + at], w)
+            var w = pk_fma(pk_pade_b(13, 7), ws[b6 + at], ws[q_at + at])
+            w = pk_fma(pk_pade_b(13, 5), ws[b4 + at], w)
+            w = pk_fma(pk_pade_b(13, 3), ws[b2 + at], w)
             if i == j:
-                w = pk_a(w, _pade_b(13, 1))
+                w = pk_a(w, pk_pade_b(13, 1))
             ws[t_at + at] = w
     pk_mm(ws, wb + _W_A * nn, ws, t_at, ws, wb + _W_U * nn, n)
     # V2 = B6 (b12 B6 + b10 B4 + b8 B2) into Q via T ; V = V2 + b6 B6 + b4 B4 + b2 B2 + b0 I
     for i in range(nn):
-        var w = pk_m(_pade_b(13, 12), ws[b6 + i])
-        w = pk_fma(_pade_b(13, 10), ws[b4 + i], w)
-        ws[t_at + i] = pk_fma(_pade_b(13, 8), ws[b2 + i], w)
+        var w = pk_m(pk_pade_b(13, 12), ws[b6 + i])
+        w = pk_fma(pk_pade_b(13, 10), ws[b4 + i], w)
+        ws[t_at + i] = pk_fma(pk_pade_b(13, 8), ws[b2 + i], w)
     pk_mm(ws, b6, ws, t_at, ws, q_at, n)
     var v_at = wb + _W_V * nn
     for j in range(n):
         for i in range(n):
             var at = i + j * n
-            var w = pk_fma(_pade_b(13, 6), ws[b6 + at], ws[q_at + at])
-            w = pk_fma(_pade_b(13, 4), ws[b4 + at], w)
-            w = pk_fma(_pade_b(13, 2), ws[b2 + at], w)
+            var w = pk_fma(pk_pade_b(13, 6), ws[b6 + at], ws[q_at + at])
+            w = pk_fma(pk_pade_b(13, 4), ws[b4 + at], w)
+            w = pk_fma(pk_pade_b(13, 2), ws[b2 + at], w)
             if i == j:
-                w = pk_a(w, _pade_b(13, 0))
+                w = pk_a(w, pk_pade_b(13, 0))
             ws[v_at + at] = w
 
 
 def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst: FPtr, db: Int) -> Int:
-    """dst = expm(A) for the n x n column-major matrix at a[ab..] (n <= PK_MMAX). Returns PK_EXPM_OK, or
+    """dst = expm(A) for the n x n column-major matrix at a[ab..] (any n: the caller's workspace holds
+    pk_expm_ws_words(n) words at wb and n pivot words at pb; lane w641). Returns PK_EXPM_OK, or
     PK_EXPM_NONFINITE for a non-finite input word, or PK_EXPM_SINGULAR when the Pade denominator has a zero pivot
     (SciPy raises for that case as well). `dst` may alias `a`."""
     var nn = n * n
@@ -293,9 +332,9 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
     var m = 0
     var s = 0
     var eta_1 = pk_max(d4, d6)
-    if eta_1 < Float32(1.495585217958292e-002) and _ell(ws, wb, n, Float32(1.0), 3) == 0:
+    if eta_1 < PK_EXPM_THETA_3 and _ell(ws, wb, n, Float32(1.0), 3) == 0:
         m = 3
-    if m == 0 and eta_1 < Float32(2.539398330063230e-001) and _ell(ws, wb, n, Float32(1.0), 5) == 0:
+    if m == 0 and eta_1 < PK_EXPM_THETA_5 and _ell(ws, wb, n, Float32(1.0), 5) == 0:
         m = 5
     var d8 = Float32(0)
     var eta_3 = Float32(0)
@@ -303,23 +342,17 @@ def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst
         pk_mm(ws, wb + _W_A4 * nn, ws, wb + _W_A4 * nn, ws, wb + _W_A8 * nn, n)
         d8 = pk_pow(pk_onenorm(ws, wb + _W_A8 * nn, n), Float32(0.125))
         eta_3 = pk_max(d6, d8)
-        if eta_3 < Float32(9.504178996162932e-001) and _ell(ws, wb, n, Float32(1.0), 7) == 0:
+        if eta_3 < PK_EXPM_THETA_7 and _ell(ws, wb, n, Float32(1.0), 7) == 0:
             m = 7
-        elif eta_3 < Float32(2.097847961257068e+000) and _ell(ws, wb, n, Float32(1.0), 9) == 0:
+        elif eta_3 < PK_EXPM_THETA_9 and _ell(ws, wb, n, Float32(1.0), 9) == 0:
             m = 9
     if m == 0:
         pk_mm(ws, wb + _W_A4 * nn, ws, wb + _W_A6 * nn, ws, wb + _W_A10 * nn, n)
         var d10 = pk_pow(pk_onenorm(ws, wb + _W_A10 * nn, n), Float32(0.1))
         var eta_4 = pk_max(d8, d10)
         var eta_5 = pk_min(eta_3, eta_4)
-        if eta_5 > Float32(0):
-            s = pk_ceil(pk_log2(pk_q(eta_5, Float32(4.25))))
-            if s < 0:
-                s = 0
-        var sc = Float32(1.0)
-        for _ in range(s):
-            sc = pk_m(sc, Float32(0.5))
-        s = s + _ell(ws, wb, n, sc, 13)
+        s = pk_expm_s0(eta_5)
+        s = s + _ell(ws, wb, n, pk_expm_half_power(s), 13)
         m = 13
         _pade13(ws, wb, n, s)
     else:

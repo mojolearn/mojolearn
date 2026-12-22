@@ -45,6 +45,7 @@ from core.native_descriptor_call import native_descriptor_call
 from core.admitted_input import admitted_cast_f32_words, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.tensor_view import shape_text
+from core.host_parallel import host_parallelize  # lane w641 (T12): fn_result_widen_f64's pass
 from core.result_store import ResultArray, result_mint, result_item_bytes, result_notices_append, result_shaped
 from core.member_abi import MEMBER_F64, MEMBER_I64, member_dtype_bytes
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
@@ -281,6 +282,39 @@ def fn_result_alloc(at: Int, which: Int, shape: List[Int]) raises -> Int:
     if at == 0:
         raise Error("RuntimeError: mojolearn core: a function entry lends no result fields")
     return MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=at)[].alloc(which, shape)
+
+
+def fn_result_widen_f64(at: Int, which: Int) raises:
+    """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): field `which` of the entry's `FnResult` at
+    `at`, allocated and written as float32, answered as float64 (each word widened exactly: SciPy's ndimage answers a
+    float64 input in float64; the arithmetic stays the float32 body's). One parallel pass over the field, once per
+    call, only when the caller's input was float64."""
+    if at == 0:
+        raise Error("RuntimeError: mojolearn core: a function entry lends no result fields")
+    ref res = MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=at)[]
+    var name = res.names[which].copy()
+    for k in range(len(res.fields)):  # small-loop(the fields allocated in this call: one or two)
+        if res.fields[k].name == name and res.fields[k].dtype == FN_F32:
+            var count = 1
+            for d in range(len(res.fields[k].shape)):  # small-loop(the field's axes: at most 8)
+                count *= res.fields[k].shape[d]
+            var wide = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
+            var src_at = Int(res.fields[k].data.unsafe_ptr())
+            var dst_at = Int(wide.unsafe_ptr())
+            var tasks = max(1, min(count // 65536, 64))
+            var chunk = (count + tasks - 1) // tasks
+
+            def _widen(t: Int) {imm src_at, imm dst_at, imm count, imm chunk}:
+                var s = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_at)
+                var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst_at)
+                for i in range(t * chunk, min(t * chunk + chunk, count)):  # native data loop (one chunk's words)
+                    d[i] = Float64(s[i])
+
+            host_parallelize(_widen, tasks)
+            res.fields[k].data = wide^
+            res.fields[k].dtype = FN_F64
+            res.dtypes[which] = FN_F64
+            return
 
 
 def fn_own_addresses(aa: Int, na: Int, slot: Int, fields_at: Int) -> List[Int]:

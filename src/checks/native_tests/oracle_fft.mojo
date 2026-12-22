@@ -119,7 +119,9 @@ def _run(c: OracleCase) raises -> List[Float32]:
     var real = c.word("REAL", 0) != 0
     var dims = _dims(c)
     if op == FFT_DOOR_FFTSHIFT or op == FFT_DOOR_IFFTSHIFT:
-        var words = fft_shift_words(op, real, dims, c.word("HAS_AXES", 0) != 0, _listed(c, "AXES_COUNT", "AX"))
+        # lane w649 (item 3): the words per element (1 a real float32, 2 a complex64 pair)
+        var item_words = 1 if real else 2
+        var words = fft_shift_words(op, item_words, dims, c.word("HAS_AXES", 0) != 0, _listed(c, "AXES_COUNT", "AX"))
         var count = len(input)
         return _run_words(words, input, count)
     var plan: FftPlanWords

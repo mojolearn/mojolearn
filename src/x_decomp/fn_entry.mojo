@@ -39,7 +39,10 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
             absent-value flag, 19 pair (the pair's kind given with the arrays lu, piv and a); randomized_svd 17
             n_components, 18 n_oversamples, 19 n_iter, 20 n_iter='auto''s flag, 21 transpose, 22 flip_sign, 23
             random_state; sparse_encode 17 algorithm, 18 n_nonzero_coefs, 19 max_iter, 21 n_nonzero_coefs' absent-value
-            flag, 22 alpha's; lstsq 17 rcond's form word). An absent
+            flag, 22 alpha's; lstsq 17 cond's form word, 18 check_finite, 19 lapack_driver; lu_factor 17
+            check_finite; lu_solve 20 check_finite; solve 17 lower, 18 check_finite, 19 assume_a, 20 transposed),
+            24 .. 50 three shape blocks of nine words (rank, eight extents; lane w641, SciPy 1.18's stacks: lu_factor's,
+            solve's and lstsq's a at 24, lu_solve's lu at 24, piv at 33, the pair's a at 42). An absent
             value is told by its FLAG (the schema's `none_flag_word`, SHARED NEED SN5; a union form's word), never by
             an in-band value (audit P3-F3b: -2**62 stood for None / 'auto', so a caller giving exactly that number got
             None's meaning)
@@ -88,7 +91,7 @@ from x_decomp.descriptor_schema import XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
-from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS, DK_ABS, DK_LOGS
+from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS, DK_ABS, DK_LOGS, DK_SQ
 # lane w530-t13: linalg.inv / det / slogdet (the pinned float64 product, the host split of a data move)
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
@@ -124,7 +127,9 @@ comptime DECOMP_FN_OP_COND = 10
 comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond"
 comptime DECOMP_FN_OPERATION_COUNT = 11
 comptime DECOMP_FN_ADDRESSES = 7
-comptime DECOMP_FN_INTS = 24
+#: lane w641 (T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 24 -> 51, the three shape blocks of SciPy 1.18's
+#: stacks (`_I_M0`, `_I_M1`, `_I_M2` below) after the 24 words every operation had
+comptime DECOMP_FN_INTS = 51
 comptime DECOMP_FN_FLOATS = 2
 
 #: The kit bits of int 1 (the route row ORs them in): bit 0 the kit's `resident`, DK_HAS_* << DECOMP_FN_KIT_SHIFT.
@@ -169,6 +174,13 @@ comptime _I_P3 = 20
 comptime _I_P4 = 21
 comptime _I_P5 = 22
 comptime _I_P6 = 23
+#: lane w641 (T3): the shape blocks of the stacked functions (linalg.lu_factor, lu_solve, solve and lstsq take SciPy
+#: 1.18's stacks (..., M, N)): ints 24 the first matrix input's rank (a; lu_solve's lu), 25 .. 32 its extents; ints 33
+#: the second's (lu_solve's piv), 34 .. 41 its extents (the schema's rank_pack / extents_pack; rank -1: not given)
+comptime _I_M0 = 24
+comptime _I_M1 = 33
+#: ints 42 the third (lu_solve's a, the pair's float32 A given as an array), 43 .. 50 its extents
+comptime _I_M2 = 42
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -311,16 +323,53 @@ def _lu_words(
 
 
 def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
-    """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497): the resident route (LU_FAST_RESIDENT /
-    IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT keeps what Python's pair keeps
-    (module note, LU_FACTOR'S PAIR): a refining pair (QFIX) when the factor is regular and the column's solve refines
-    (LU_QFIX on the kit's route, LU_FAST_RESIDENT on the resident route), else a plain one; a regular device factor
-    is held by the RESULT whatever the pair. One copy of A into the RESULT for a refining pair (Python's pair holds its
-    float32 A), once per call."""
-    var n = q[_I_R0]
-    var m = q[_I_C0]
-    _nonempty("a", n, m)
-    _square(n, m)
+    """`linalg.lu_factor(a, overwrite_a=False, check_finite=True, *, numeric_mode, device)` (scipy.linalg._decomp_lu,
+    SciPy 1.18, batched by `_apply_over_batch(('a', 2))`; lane w641, T3): int 17 check_finite, a's shape block at
+    ints 24 ... SciPy's order: the finite scan (asarray_chkfinite), the stack's zero-size refusal, an empty matrix
+    answered (lu of a's shape, piv of length 0), then the factor. One matrix: `_lu_factor_one` (the resident route and
+    the pair, unchanged); a stack: `_lu_factor_stack`. A factor needs a square matrix here (SciPy's getrf also takes a
+    rectangular one: refused in words)."""
+    var shape = _block(q, _I_M0)
+    var count = _count(shape)
+    if q[_I_P0] != 0 and not _all_finite(a[_A_IN0], count):
+        raise Error("ValueError: array must not contain infs or NaNs")
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("ValueError: mojolearn: lu_factor needs a matrix (M, M) or a stack of them (..., M, M), got a1.shape="
+                    + _tuple_text(shape))
+    var batch = _batch_shape(shape)
+    var items = _stack_items(shape)
+    if len(batch) > 0 and items == 0:
+        raise Error("ValueError: `lu_factor` does not support zero-size batches.")
+    var n = shape[nd - 2]
+    var m = shape[nd - 1]
+    if count == 0:
+        # SciPy: lu = np.empty_like(a), piv = np.arange(0) (each matrix of a stack the same)
+        var fields = List[ResultArray]()
+        fields.append(_shaped(String("lu"), MEMBER_F32, shape, List[UInt8](length=8, fill=UInt8(0))))
+        var piv_shape = batch.copy()
+        piv_shape.append(0)
+        fields.append(_shaped(String("piv"), MEMBER_I32, piv_shape, List[UInt8](length=8, fill=UInt8(0))))
+        fields.append(_shaped(String("singular"), MEMBER_I64, batch, List[UInt8](length=max(items * 8, 8),
+                                                                                  fill=UInt8(0))))
+        fields.append(_int_field(String("pair"), DECOMP_FN_PAIR_PLAIN))
+        return result_mint(-1, fields^)
+    if n != m:
+        raise Error("ValueError: mojolearn: lu_factor factors a square matrix here, got a1.shape=" + _tuple_text(shape)
+                    + " (SciPy's getrf also factors a rectangular one)")
+    if len(batch) > 0:
+        return _lu_factor_stack(a, q, shape, n, items)
+    return _lu_factor_one(a, q, n)
+
+
+def _lu_factor_one(a: _IntP, q: _IntP, n: Int) raises -> Int:
+    """`lu_factor_call` (bindings/linalg_decomp_native_pack.mojo:399-497) of one regular-shaped n x n matrix: the
+    resident route (LU_FAST_RESIDENT / IDN_LU_RESIDENT_PAIR) factors on the device, else the kit's factor; the RESULT
+    keeps what Python's pair keeps (module note, LU_FACTOR'S PAIR): a refining pair (QFIX) when the factor is regular
+    and the column's solve refines (LU_QFIX on the kit's route, LU_FAST_RESIDENT on the resident route), else a plain
+    one; a regular device factor is held by the RESULT whatever the pair. One copy of A into the RESULT for a refining
+    pair (Python's pair holds its float32 A), once per call. (lane w641: the shape checks moved to `_lu_factor`; the
+    body is the old one.)"""
     var kit = _kit(a, q)
     try:
         var lu_words = List[UInt8](unsafe_uninit_length=max(n * n * 4, 8))
@@ -394,6 +443,60 @@ def _lu_factor(a: _IntP, q: _IntP) raises -> Int:
         kit.close()
 
 
+def _lu_factor_stack(a: _IntP, q: _IntP, shape: List[Int], n: Int, items: Int) raises -> Int:
+    """lu_factor of a stack (..., n, n) (lane w641, T3; SciPy's `_apply_over_batch` calls lu_factor on each matrix and
+    stacks the answers): each matrix factored by `_lu_words` (the route of one matrix: the device factor of a resident
+    route, else the kit's) into its slice of lu and piv, on a kit of its own closed after it (a resident factor's three
+    device buffers go back to the pool with it: a stack's RESULT holds no device factor, so lu_solve solves a stack on
+    the host words, as a pair read by a library of another column is solved). "singular" is one int64 per matrix and
+    each singular matrix leaves SciPy's warning (one notice each); "pair" is the one kind of the whole stack: a refining
+    pair (with "a", the stack's float32 words) only when every matrix is regular and the column's solve refines. Each
+    factor is parallel inside its table; the loop is over the stack's matrices."""
+    var cells = n * n
+    var lu_words = List[UInt8](unsafe_uninit_length=max(items * cells * 4, 8))
+    var piv_words = List[UInt8](unsafe_uninit_length=max(items * n * 4, 8))
+    var singular_words = List[UInt8](length=max(items * 8, 8), fill=UInt8(0))
+    var lu_at = Int(lu_words.unsafe_ptr())
+    var piv_at = Int(piv_words.unsafe_ptr())
+    var sing_at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(singular_words.unsafe_ptr()))
+    var all_regular = True
+    var refines = False
+    var notices = List[String]()
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
+        var kit = _kit(a, q)
+        try:
+            var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+            var route = _lu_words(kit, a[_A_IN0] + item * cells * 4, n, lu_at + item * cells * 4, piv_at + item * n * 4,
+                                  buffers)
+            sing_at[item] = Int64(route[0])
+            if route[0] != 0:
+                all_regular = False
+                notices.append(String("Diagonal number ") + String(route[0]) + " is exactly zero. Singular matrix.")
+            if item == 0:
+                # the column's rule, the same for every matrix (route words read once per kit, the same on each)
+                refines = ((route[2] & 4) != 0) if route[1] else ((kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0)
+        finally:
+            kit.close()
+    var pair = DECOMP_FN_PAIR_QFIX if (all_regular and refines) else DECOMP_FN_PAIR_PLAIN
+    var batch = _batch_shape(shape)
+    var piv_shape = batch.copy()
+    piv_shape.append(n)
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("lu"), MEMBER_F32, shape, lu_words^))
+    fields.append(_shaped(String("piv"), MEMBER_I32, piv_shape, piv_words^))
+    fields.append(_shaped(String("singular"), MEMBER_I64, batch, singular_words^))
+    fields.append(_int_field(String("pair"), pair))
+    if pair == DECOMP_FN_PAIR_QFIX:
+        var a_words = List[UInt8](unsafe_uninit_length=max(items * cells * 4, 8))
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(a_words.unsafe_ptr())),
+                      src=_F32P(unsafe_from_address=a[_A_IN0]), count=items * cells)
+        fields.append(_shaped(String("a"), MEMBER_F32, shape, a_words^))
+    if len(notices) > 0:
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_RUNTIME)
+        result_notices_append(fields, notices, categories)
+    return result_mint(-1, fields^)
+
+
 def _kit_forget(mut kit: DKit, device: Int):
     """Device buffer `device` leaves the kit's allocation ledger (its close no longer frees it): a RESULT owns it now.
     Once per kept buffer (a scan of the kit's few allocations)."""
@@ -411,8 +514,11 @@ def _pair_words(handle: Int) raises -> Tuple[Int, Int, Int, Int, Int, Int]:
     var k = result_field(r, "pair")
     var fl = result_field(r, "lu")
     var fp = result_field(r, "piv")
+    # lane w641: a stack's pair (lu of rank 3 or more) is read by `_pair_shapes` and solved by `_lu_solve_stack`;
+    # this one-matrix reader keeps its rank-2 test (an empty pair's piv has 0 rows: lu_solve answers it by shapes)
     if (r[].arrays[k].dtype != MEMBER_I64 or r[].arrays[fl].dtype != MEMBER_F32 or r[].arrays[fl].rank != 2
-            or r[].arrays[fp].dtype != MEMBER_I32 or r[].arrays[fp].rows != r[].arrays[fl].rows):
+            or r[].arrays[fp].dtype != MEMBER_I32
+            or (r[].arrays[fp].rows != r[].arrays[fl].rows and r[].arrays[fl].count() > 0)):
         raise Error("TypeError: mojolearn core C API: lu_solve(): lu_and_piv is not a result of lu_factor")
     var pair = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(r[].arrays[k].data.unsafe_ptr()))[])
     var a_at = 0
@@ -430,7 +536,7 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     it concurrently: the result store's contract)."""
     var trans = f[0]
     if not (trans == 0.0 or trans == 1.0 or trans == 2.0):
-        raise Error("trans must be 0, 1 or 2")
+        raise Error("ValueError: trans must be 0, 1 or 2")
     var transposed = trans != 0.0
     var by_handle = q[_I_P1] != 0
     var by_arrays = a[_A_IN0] != 0 or a[_A_IN1] != 0 or a[_A_PAIR_A] != 0 or q[_I_P2] != DECOMP_FN_PAIR_PLAIN
@@ -442,9 +548,10 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var lu_at = a[_A_IN0]
     var piv_at = a[_A_IN1]
     var a_at = 0
-    var n = q[_I_R0]
-    var lu_cols = q[_I_C0]
-    var piv_count = q[_I_R1]
+    # lane w641 (T3): the arrays' shapes from their blocks (lu at ints 24 .., piv at 33 ..; were the dims at ints 2-4,
+    # 2-D and 1-D only); a handle's from its RESULT below
+    var lu_shape = _block(q, _I_M0)
+    var piv_shape = _block(q, _I_M1)
     var pair = DECOMP_FN_PAIR_PLAIN
     if not by_handle:
         # THE PAIR AS ARRAYS: lu_factor's outputs lu, piv, a and pair, given back by a language that holds the outputs
@@ -459,6 +566,40 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             if a[_A_PAIR_A] == 0:
                 raise Error("TypeError: lu_solve(): pair " + String(pair) + " needs the array a lu_factor answered")
             a_at = a[_A_PAIR_A]
+            var pa_shape = _block(q, _I_M2)
+            if len(pa_shape) != len(lu_shape) or _count(pa_shape) != _count(lu_shape):
+                raise Error("ValueError: lu_solve(): a must have lu's shape " + _tuple_text(lu_shape) + ", got "
+                            + _tuple_text(pa_shape))
+    if by_handle:
+        _pair_shapes(q[_I_P0], lu_shape, piv_shape)
+    # SciPy's `_lu_solve` (lane w641, T3: scipy.linalg._decomp_lu, SciPy 1.18): b's finite scan (check_finite, int
+    # 20; lu is not scanned, as SciPy's is not), a stack (lu of rank 3 or more, piv of rank 2 or more, or b of rank 3
+    # or more) item by item, b's rows against lu's in SciPy's words, an empty b answered empty
+    var b_shape = _block(q, _I_B_RANK)
+    if q[_I_P3] != 0 and not _all_finite(a[_A_IN2], _count(b_shape)):
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if len(lu_shape) < 2 or len(piv_shape) < 1 or len(b_shape) < 1:
+        raise Error("ValueError: Shapes of lu " + _tuple_text(lu_shape) + " and b " + _tuple_text(b_shape)
+                    + " are incompatible")
+    if len(lu_shape) > 2 or len(piv_shape) > 1 or len(b_shape) > 2:
+        if by_handle:
+            var words = _pair_words_any(q[_I_P0])
+            lu_at = words[0]
+            piv_at = words[1]
+            a_at = words[2]
+            pair = words[3]
+        return _lu_solve_stack(a, q, lu_at, piv_at, a_at, pair, lu_shape, piv_shape, b_shape, transposed)
+    var n = lu_shape[0]
+    var lu_cols = lu_shape[1]
+    var piv_count = piv_shape[0]
+    if n != b_shape[0]:
+        raise Error("ValueError: Shapes of lu " + _tuple_text(lu_shape) + " and b " + _tuple_text(b_shape)
+                    + " are incompatible")
+    if _count(b_shape) == 0:
+        # SciPy: `np.empty_like(b1)` (lane w641: was refused as empty)
+        var empty = List[ResultArray]()
+        empty.append(_shaped(String("x"), MEMBER_F32, b_shape, List[UInt8](length=8, fill=UInt8(0))))
+        return result_mint(-1, empty^)
     if by_handle:
         var words = _pair_words(q[_I_P0])
         lu_at = words[0]
@@ -585,56 +726,326 @@ def _solve_into(
     _ = len(piv_words)
 
 
+#: linalg.solve's assume_a beyond inv's (lane w641, T3): 'tridiagonal' reads the three central diagonals ('banded' is
+#: the general code: SciPy finds the band from the matrix itself, so every entry is read)
+comptime _ASSUME_TRIDIAGONAL = 8
+
+
 def _solve(a: _IntP, q: _IntP) raises -> Int:
-    """`solve_call`: `_solve_into` on a and b. The singular diagonal number Python warns with is the RESULT's field
-    "singular"."""
-    var n = q[_I_R0]
-    var m = q[_I_C0]
-    _nonempty("a", n, m)
-    var b = _rhs_shape(q)
+    """`linalg.solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None,
+    transposed=False, *, numeric_mode, device)` (scipy.linalg._basic.solve, SciPy 1.18; lane w641, T3: was numpy's
+    solve(a, b), whose singular matrix answered non-finite words with a warning). ints 17 lower, 18 check_finite, 19
+    assume_a (_ASSUME_*), 20 transposed; a's shape block at ints 24 .., b's at 8 ... SciPy's order: the finite scans
+    of a then b, atleast_2d(a) / atleast_1d(b), a square, b's rows, the broadcast of the two stacks, an empty answer,
+    a 1 x 1 a dividing b, then one solve per matrix; every singular matrix raises LinAlgError naming its slice (SciPy's
+    words). Each matrix: `_solve_item` (linalg.solve's sequence of one matrix, or the Cholesky factor and solve for
+    'pos'). With check_finite=False an infinity or NaN in a or b gives NaN everywhere (inv's rule: no factor runs).
+    Field x: the broadcast stack's extents, then b's core shape."""
+    var lower = q[_I_P0] != 0
+    var check = q[_I_P1] != 0
+    var assume = q[_I_P2]
+    var transposed = q[_I_P3] != 0
+    var ashape = _block(q, _I_M0)
+    var bshape = _block(q, _I_B_RANK)
+    var acount = _count(ashape)
+    var bcount = _count(bshape)
+    var finite = _all_finite(a[_A_IN0], acount) and _all_finite(a[_A_IN1], bcount)
+    if check and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if len(ashape) == 0:
+        ashape = [1, 1]
+    elif len(ashape) == 1:
+        ashape = [1, ashape[0]]
+    if len(bshape) == 0:
+        bshape = [1]
+    var ra = len(ashape)
+    if ashape[ra - 1] != ashape[ra - 2]:
+        raise Error("ValueError: Expected square matrix, got a1.shape=" + _tuple_text(ashape))
+    var n = ashape[ra - 1]
+    var b_vec = len(bshape) == 1
+    var b1 = bshape.copy()
+    if b_vec:
+        b1.append(1)
+    var b_rows = b1[len(b1) - 2]
+    var nrhs = b1[len(b1) - 1]
+    var a_scalar = acount == 1
+    if b_rows != n and not a_scalar:
+        raise Error("ValueError: incompatible shapes: a1.shape=" + _tuple_text(ashape) + " and b1.shape="
+                    + _tuple_text(b1))
+    var a_batch = _lead(ashape, 2)
+    var b_batch = _lead(b1, 2)
+    var out_batch = _broadcast(a_batch, b_batch, 0, 1)
+    var items = _count(out_batch)
+    var core = List[Int]()
+    core.append(b_rows)
+    if not b_vec:
+        core.append(nrhs)
+    var out_shape = _joined(out_batch, core)
+    var total = items * b_rows * nrhs
+    var x_words = List[UInt8](unsafe_uninit_length=max(total * 4, 8))
+    var fields = List[ResultArray]()
+    if total == 0 or n == 0:
+        # SciPy: `np.empty_like(b1)` when a1 or b1 holds no element
+        fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+        return result_mint(-1, fields^)
+    var x_at = _F32P(unsafe_from_address=Int(x_words.unsafe_ptr()))
+    if not finite:
+        for i in range(total):  # small-loop(the answer's words: no factor ran)
+            x_at[i] = bitcast[DType.float32](UInt32(0x7FC00000))
+        fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+        return result_mint(-1, fields^)
+    if a_scalar:
+        # SciPy's `b1 / a1` for a one-element a (its assume_a and transposed are not read there): the system a x = b
+        # with every word of b one right-hand side (the 1 x 1 solve divides each by a), through the same solve body as
+        # every other matrix; a's batch is all ones, so the broadcast answer holds b's words in b's order
+        if _F32P(unsafe_from_address=a[_A_IN0])[0] == Float32(0):
+            raise Error("LinAlgError: A singular matrix detected.")
+        if _solve_item(a, q, a[_A_IN0], 1, a[_A_IN1], total, _ASSUME_NONE, False, False, x_at) != 0:
+            raise Error("LinAlgError: A singular matrix detected.")
+        fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+        return result_mint(-1, fields^)
+    var cells = n * n
+    var per = n * nrhs
+    var structured = assume != _ASSUME_NONE and assume != _ASSUME_GENERAL
+    var scratch = List[Float32](length=cells if structured or assume == _ASSUME_POS else 1, fill=Float32(0))
+    var scratch_at = Int(scratch.unsafe_ptr())
+    var singular_slices = String("")
+    for m in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
+        var src = a[_A_IN0] + _item_index(m, out_batch, a_batch) * cells * 4
+        var rhs = a[_A_IN1] + _item_index(m, out_batch, b_batch) * per * 4
+        if assume == _ASSUME_TRIDIAGONAL:
+            _tridiagonal(src, _F32P(unsafe_from_address=scratch_at), n)
+            src = scratch_at
+        elif structured:
+            _structured(src, _F32P(unsafe_from_address=scratch_at), n, assume, lower)
+            src = scratch_at
+        if _solve_item(a, q, src, n, rhs, nrhs, assume, lower, transposed, x_at + m * per) != 0:
+            if singular_slices.byte_length() > 0:
+                singular_slices += ", "
+            singular_slices += String(m)
+    _ = len(scratch)  # read through its address above
+    if singular_slices.byte_length() > 0:
+        raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular_slices + "] are singular.")
+    fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+    return result_mint(-1, fields^)
+
+
+def _tridiagonal(src: Int, dst: _F32P, n: Int):
+    """linalg.solve(assume_a='tridiagonal')'s read of one matrix (lane w641): the three central diagonals kept, every
+    other entry zero (never read). Its own pass so inv's reads (`_structured`) pay no compare for it; data movement
+    only, rows split across the host's cores; once per matrix."""
+    var s = _F32P(unsafe_from_address=src)
+    var tasks = host_predict_task_count_work(n, n * n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(t: Int) {imm s, imm dst, imm n, imm chunk}:
+        for i in range(t * chunk, min(n, (t + 1) * chunk)):  # parallel: this task's output rows
+            for j in range(n):
+                dst[i * n + j] = Float32(0)
+            for j in range(max(i - 1, 0), min(i + 2, n)):  # small-loop(the row's three central entries)
+                dst[i * n + j] = s[i * n + j]
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+
+
+def _solve_item(
+    a: _IntP, q: _IntP, src: Int, n: Int, rhs: Int, nrhs: Int, assume: Int, lower: Bool, transposed: Bool, dst: _F32P
+) raises -> Int:
+    """ONE matrix of linalg.solve (lane w641, T3): the n x n matrix at src (assume_a's part already read into it by
+    the caller) and the n x nrhs right-hand side at rhs into dst. 'pos': the Cholesky estimator's factor and solve
+    (linalg.cho_factor's and cho_solve's body, `_pos_solve_into`; a factor that fails is the matrix's singularity, as
+    SciPy's posv reports it); transposed: lu_factor's route and the kit's transposed solve (lu_solve(trans=1)'s); else
+    linalg.solve's sequence (`_solve_into`: gesv or lu_factor's route, the device solve or the kit's with the build's
+    refinement). Returns the first exactly zero diagonal's number (0: regular). Its own kit, closed on every path."""
+    if assume == _ASSUME_POS:
+        var factor = List[Float32](length=n * n, fill=Float32(0))
+        var scalars = List[Float64](length=4, fill=Float64(0.0))
+        var info = _pos_solve_into(a, src, n, rhs, nrhs, Int(factor.unsafe_ptr()), Int(scalars.unsafe_ptr()), dst)
+        _ = len(factor)  # read through their addresses above
+        _ = len(scalars)
+        return info
     var kit = _kit(a, q)
     try:
+        if transposed:
+            var lu_words = List[Float32](length=n * n, fill=Float32(0))
+            var piv_words = List[Int32](length=n, fill=Int32(0))
+            var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+            var route = _lu_words(kit, src, n, Int(lu_words.unsafe_ptr()), Int(piv_words.unsafe_ptr()), buffers)
+            if route[0] != 0:
+                return route[0]
+            var l = kit.borrow(Int(lu_words.unsafe_ptr()), n, n)
+            var bm = kit.borrow(rhs, n, nrhs)
+            var x = ld_lu_solve_run(kit, l, Int(piv_words.unsafe_ptr()), bm, 1, -1)
+            kit.copy_out(x, Int(dst))
+            _ = len(lu_words)  # read by the kit through their addresses: named again past the last read
+            _ = len(piv_words)
+            return 0
         var fields = List[ResultArray]()
-        _solve_into(kit, a[_A_IN0], n, m, a[_A_IN1], b, fields)
-        return result_mint(-1, fields^)
+        _solve_into(kit, src, n, n, rhs, _Rhs(False, n, nrhs), fields)
+        var singular = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[1].data.unsafe_ptr()))[])
+        if singular == 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(dst)),
+                          src=_U8P(unsafe_from_address=Int(fields[0].data.unsafe_ptr())), count=n * nrhs * 4)
+        _ = len(fields)  # read through its words above (AGENTS.md part 6, the last-use rule)
+        return singular
     finally:
         kit.close()
+
+
+def _pos_solve_into(
+    a: _IntP, sym_at: Int, n: Int, rhs: Int, nrhs: Int, factor_at: Int, scalars_at: Int, dst: _F32P
+) raises -> Int:
+    """linalg.solve(assume_a='pos') of one symmetric n x n matrix (the `lower` triangle mirrored by `_structured`):
+    the Cholesky estimator's factor with no ridge (LIN_OP_CHOL_FACTOR), then its solve of the n x nrhs right-hand side
+    (LIN_OP_CHOL_SOLVE) into dst: `_pos_inverse_into`'s two calls with b for the identity. Returns the factor's info
+    (0: positive definite). Once per matrix; the caller's scan covered finiteness."""
+    var lin = _lin_table(a)
+    var no_ridge = Int(bitcast[DType.int64](Float64(0.0)))
+    var params: List[Int] = [n, no_ridge, 0]
+    var info = entry_ref_call(lin, LIN_OP_CHOL_FACTOR, [sym_at, factor_at, scalars_at], params, List[Float64]())
+    if info != 0:
+        return info
+    var solve_params: List[Int] = [n, nrhs, 0, 0, 0, 0, 0]
+    _ = entry_ref_call(lin, LIN_OP_CHOL_SOLVE, [factor_at, rhs, Int(dst)], solve_params, List[Float64]())
+    return 0
+
+
+#: linalg.lstsq's lapack_driver codes (the schema's spellings; None is 'gelsd', SciPy's default)
+comptime _LSTSQ_GELSD = 0
+comptime _LSTSQ_GELSY = 1
+comptime _LSTSQ_GELSS = 2
 
 
 def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
-    """`lstsq_call` (bindings/linalg_decomp_native_pack.mojo:346-381): a, then b (1-D: `_f32_input`'s words), the
-    rows rule, rcond (None: float32 epsilon times max(M, N)), `ld_lstsq_run`; x, residuals, rank, s."""
-    var m = q[_I_R0]
-    var nn = q[_I_C0]
-    _nonempty("a", m, nn)
-    var b = _rhs_shape(q)
-    if b.vec:
-        if b.rows == 0:
-            raise Error("mojolearn: b is empty, shape (0,): Found array with 0 sample(s) (shape=(0,)) while a minimum "
-                        + "of 1 is required.")
-    else:
-        _nonempty("b", b.rows, b.cols)
-    if b.rows != m:
-        raise Error("Incompatible dimensions")
-    # rcond: the union's form word (int 17, a float64 word: 0.0 None, 1.0 a number) and the value (float 0)
-    var given = bitcast[DType.float64](Int64(q[_I_P0])) != 0.0
-    var rcond = f[0] if given else DECOMP_FN_F32_EPS * Float64(max(m, nn))
-    var kit = _kit(a, q)
-    try:
-        var am = kit.borrow(a[_A_IN0], m, nn)
-        var bm = kit.borrow(a[_A_IN1], m, b.cols)
-        var solved = ld_lstsq_run(kit, am, bm, rcond)
-        var fields = List[ResultArray]()
-        fields.append(_field(kit, solved.x, String("x"), b.vec))
-        if solved.resid >= 0:
-            fields.append(_field(kit, solved.resid, String("residuals"), True))
+    """`linalg.lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None, *,
+    numeric_mode, device)` (scipy.linalg._basic.lstsq, SciPy 1.18; lane w641, T3: was numpy's lstsq(a, b, rcond)).
+    int 17 cond's form word (a float64 word: 0.0 None, 1.0 a number; the value at float 0), 18 check_finite, 19
+    lapack_driver (_LSTSQ_*); a's shape block at ints 24 .., b's at 8 ... SciPy's order: the driver (only 'gelsd',
+    SciPy's default, is this library's method: the SVD of a; 'gelsy' and 'gelss' are refused in words), a of fewer
+    than two dimensions, the finite scans, atleast_1d(b), an empty a answered (x zeros, residues |b|^2 by column when
+    N is 0), b's rows, the broadcast of the stacks, then `ld_lstsq_run` per matrix with cond's cut (None: float32's
+    epsilon, SciPy's `np.finfo(a1.dtype).eps` of the float32 words). residuals: the squared column norms of b - a x
+    when M > N (NaN for a matrix of rank below N, as SciPy's), else an empty (..., 0) array; a 1-D b gives one value
+    per matrix. rank: an int, or one per matrix of a stack; s: (..., min(M, N))."""
+    var driver = q[_I_P2]
+    if driver != _LSTSQ_GELSD:
+        raise Error("ValueError: mojolearn.linalg.lstsq: lapack_driver='" + (String("gelsy") if driver == _LSTSQ_GELSY
+                    else String("gelss")) + "' is refused: this library solves by the SVD of a only (SciPy's default "
+                    + "'gelsd'); pass lapack_driver=None or 'gelsd'")
+    var ashape = _block(q, _I_M0)
+    var bshape = _block(q, _I_B_RANK)
+    if len(ashape) < 2:
+        raise Error("ValueError: Input array a should be at least 2D, got {a.shape = }")
+    var check = q[_I_P1] != 0
+    if check and not (_all_finite(a[_A_IN0], _count(ashape)) and _all_finite(a[_A_IN1], _count(bshape))):
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if len(bshape) == 0:
+        bshape = [1]
+    var ra = len(ashape)
+    var m = ashape[ra - 2]
+    var nn = ashape[ra - 1]
+    var b_vec = len(bshape) == 1
+    var fields = List[ResultArray]()
+    if m == 0 or nn == 0:
+        # SciPy: x = zeros((N,) + b1.shape[1:]), residues |b|^2 by column when N is 0 (else empty), rank 0, s empty
+        var x_shape = List[Int]()
+        x_shape.append(nn)
+        for axis in range(1, len(bshape)):  # small-loop(b's trailing axes)
+            x_shape.append(bshape[axis])
+        var x_count = _count(x_shape)
+        fields.append(_shaped(String("x"), MEMBER_F32, x_shape, List[UInt8](length=max(x_count * 4, 8), fill=UInt8(0))))
+        if nn == 0:
+            var r_shape = _tail(bshape, len(bshape) - 1)
+            var r_count = _count(r_shape)
+            var resid = List[UInt8](length=max(r_count * 4, 8), fill=UInt8(0))
+            if m > 0 and r_count > 0:
+                # the squared column norms of b (b - a x with x empty): the kit's square and column sum, the cells
+                # the residuals of every other call take
+                var kit = _kit(a, q)
+                try:
+                    var bm = kit.borrow(a[_A_IN1], bshape[0], r_count)
+                    var squares = kit.ew(DK_SQ, bm)
+                    var sums = kit.colsum(squares)
+                    kit.copy_out(sums, Int(resid.unsafe_ptr()))
+                finally:
+                    kit.close()
+            fields.append(_shaped(String("residuals"), MEMBER_F32, r_shape, resid^))
         else:
-            fields.append(ResultArray(String("residuals"), MEMBER_F32, 1, 0, 0, List[UInt8](length=8, fill=UInt8(0))))
-        fields.append(_int_field(String("rank"), solved.rank))
-        fields.append(_field(kit, solved.s, String("s"), True))
+            var no_residues: List[Int] = [0]
+            fields.append(_shaped(String("residuals"), MEMBER_F32, no_residues, List[UInt8](length=8, fill=UInt8(0))))
+        fields.append(_int_field(String("rank"), 0))
+        var no_values: List[Int] = [0]
+        fields.append(_shaped(String("s"), MEMBER_F32, no_values, List[UInt8](length=8, fill=UInt8(0))))
         return result_mint(-1, fields^)
-    finally:
-        kit.close()
+    var b1 = bshape.copy()
+    if b_vec:
+        b1.append(1)
+    var b_rows = b1[len(b1) - 2]
+    var nrhs = b1[len(b1) - 1]
+    if m != b_rows:
+        raise Error("ValueError: Shape mismatch: a and b should have the same number of rows (" + String(m) + " != "
+                    + String(b_rows) + ").")
+    var a_batch = _lead(ashape, 2)
+    var b_batch = _lead(b1, 2)
+    var out_batch = _broadcast(a_batch, b_batch, 0, 1)
+    var items = _count(out_batch)
+    # cond: the union's form word (int 17, a float64 word: 0.0 None, 1.0 a number) and the value (float 0)
+    var given = bitcast[DType.float64](Int64(q[_I_P0])) != 0.0
+    var rcond = f[0] if given else DECOMP_FN_F32_EPS
+    var k = min(m, nn)
+    var x_words = List[UInt8](unsafe_uninit_length=max(items * nn * nrhs * 4, 8))
+    var with_resid = m > nn
+    var r_words = List[UInt8](unsafe_uninit_length=max(items * nrhs * 4 if with_resid else 0, 8))
+    var rank_words = List[UInt8](length=max(items * 8, 8), fill=UInt8(0))
+    var s_words = List[UInt8](length=max(items * k * 4, 8), fill=UInt8(0))
+    var x_at = Int(x_words.unsafe_ptr())
+    var r_at = _F32P(unsafe_from_address=Int(r_words.unsafe_ptr()))
+    var rank_at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rank_words.unsafe_ptr()))
+    var s_at = Int(s_words.unsafe_ptr())
+    for item in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
+        var kit = _kit(a, q)
+        try:
+            var am = kit.borrow(a[_A_IN0] + _item_index(item, out_batch, a_batch) * m * nn * 4, m, nn)
+            var bm = kit.borrow(a[_A_IN1] + _item_index(item, out_batch, b_batch) * m * nrhs * 4, m, nrhs)
+            var solved = ld_lstsq_run(kit, am, bm, rcond)
+            kit.copy_out(solved.x, x_at + item * nn * nrhs * 4)
+            kit.copy_out(solved.s, s_at + item * k * 4)
+            rank_at[item] = Int64(solved.rank)
+            if with_resid:
+                if solved.resid >= 0:
+                    kit.copy_out(solved.resid, Int(r_at + item * nrhs))
+                else:
+                    # SciPy: "LAPACK makes no promises about residuals for non full-column rank, set to NaN"
+                    for c in range(nrhs):  # small-loop(this matrix's right-hand sides: one word each)
+                        r_at[item * nrhs + c] = bitcast[DType.float32](UInt32(0x7FC00000))
+        finally:
+            kit.close()
+    var x_core = List[Int]()
+    x_core.append(nn)
+    if not b_vec:
+        x_core.append(nrhs)
+    fields.append(_shaped(String("x"), MEMBER_F32, _joined(out_batch, x_core), x_words^))
+    if with_resid:
+        var r_core = List[Int]()
+        if not b_vec:
+            r_core.append(nrhs)
+        fields.append(_shaped(String("residuals"), MEMBER_F32, _joined(out_batch, r_core), r_words^))
+    else:
+        var empty_core: List[Int] = [0]
+        fields.append(_shaped(String("residuals"), MEMBER_F32, _joined(out_batch, empty_core),
+                              List[UInt8](length=8, fill=UInt8(0))))
+    if len(out_batch) == 0:
+        var rank0 = Int(rank_at[0])
+        _ = len(rank_words)  # read through its address above (AGENTS.md part 6, the last-use rule)
+        fields.append(_int_field(String("rank"), rank0))
+    else:
+        fields.append(_shaped(String("rank"), MEMBER_I64, out_batch, rank_words^))
+    var s_core: List[Int] = [k]
+    fields.append(_shaped(String("s"), MEMBER_F32, _joined(out_batch, s_core), s_words^))
+    return result_mint(-1, fields^)
 
 
 def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
@@ -826,6 +1237,176 @@ def _batch_shape(shape: List[Int]) -> List[Int]:
     for axis in range(len(shape) - 2):  # small-loop(the stack's axes)
         out.append(shape[axis])
     return out^
+
+
+# ---- SciPy 1.18's stacks (lane w641, T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md)
+#
+# linalg.lu_factor, lu_solve, solve and lstsq take a stack of matrices (..., M, N) as SciPy 1.18 does
+# (`_apply_over_batch`, or `np.broadcast_shapes` of the batch extents in solve and lstsq): each matrix is solved or
+# factored by the ONE body of one matrix (the same route, factor and solve), on a kit of its own, and the answers are
+# laid out in the broadcast stack's order. The helpers below read the shape blocks and broadcast the stacks; all of
+# them run once per call or once per stack item, never per element.
+
+
+def _block(q: _IntP, at: Int) -> List[Int]:
+    """The shape an array's rank_pack / extents_pack put at ints `at` .. (rank, then that many extents; rank -1, an
+    array not given: no extent)."""
+    var rank = q[at]
+    var shape = List[Int]()
+    for axis in range(max(rank, 0)):  # small-loop(the array's axes: at most 8)
+        shape.append(q[at + 1 + axis])
+    return shape^
+
+
+def _count(shape: List[Int]) -> Int:
+    var n = 1
+    for axis in range(len(shape)):  # small-loop(the array's axes)
+        n *= shape[axis]
+    return n
+
+
+def _lead(shape: List[Int], core: Int) -> List[Int]:
+    """The leading extents of `shape` before its `core` trailing ones (none when the rank is at most `core`)."""
+    var out = List[Int]()
+    for axis in range(len(shape) - core):  # small-loop(the stack's axes)
+        out.append(shape[axis])
+    return out^
+
+
+def _tail(shape: List[Int], core: Int) -> List[Int]:
+    """The trailing `core` extents of `shape` (all of them when the rank is at most `core`)."""
+    var out = List[Int]()
+    for axis in range(max(len(shape) - core, 0), len(shape)):  # small-loop(the core axes)
+        out.append(shape[axis])
+    return out^
+
+
+def _broadcast(first: List[Int], second: List[Int], arg0: Int, arg1: Int) raises -> List[Int]:
+    """numpy's broadcast of two batch shapes (`np.broadcast_shapes`, in its refusal words, the arguments numbered
+    `arg0` and `arg1`): right-aligned, an extent of 1 or a missing axis taking the other's."""
+    var r_out = max(len(first), len(second))
+    var out = List[Int](length=r_out, fill=1)
+    for k in range(r_out):  # small-loop(the batch axes)
+        var fe = first[len(first) - 1 - k] if k < len(first) else 1
+        var se = second[len(second) - 1 - k] if k < len(second) else 1
+        if fe != se and fe != 1 and se != 1:
+            raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is "
+                        + "between arg " + String(arg0) + " with shape " + _tuple_text(first) + " and arg "
+                        + String(arg1) + " with shape " + _tuple_text(second) + ".")
+        out[r_out - 1 - k] = se if fe == 1 else fe
+    return out^
+
+
+def _item_index(m: Int, out_batch: List[Int], src_batch: List[Int]) -> Int:
+    """The flat index, in an operand's own batch, of the broadcast stack's item `m` (numpy broadcasting: an extent of
+    1 or a missing axis repeated). Once per stack item."""
+    var index = 0
+    var stride = 1
+    var rest = m
+    var r_out = len(out_batch)
+    var r_src = len(src_batch)
+    for k in range(r_out):  # small-loop(the batch axes: at most 6)
+        var axis = r_out - 1 - k
+        var coord = rest % out_batch[axis]
+        rest //= out_batch[axis]
+        var s_axis = r_src - 1 - k
+        if s_axis >= 0:
+            var extent = src_batch[s_axis]
+            index += (coord if extent != 1 else 0) * stride
+            stride *= extent
+    return index
+
+
+def _joined(first: List[Int], second: List[Int]) -> List[Int]:
+    var out = first.copy()
+    for axis in range(len(second)):  # small-loop(the core axes)
+        out.append(second[axis])
+    return out^
+
+
+def _pair_shapes(handle: Int, mut lu_shape: List[Int], mut piv_shape: List[Int]) raises:
+    """The shapes of lu_factor's RESULT fields "lu" and "piv" (one matrix or a stack), read in place. A result of
+    another function is refused in words. Once per call."""
+    var r = result_at(handle)
+    var fl = result_field(r, "lu")
+    var fp = result_field(r, "piv")
+    if r[].arrays[fl].dtype != MEMBER_F32 or r[].arrays[fl].rank < 2 or r[].arrays[fp].dtype != MEMBER_I32:
+        raise Error("TypeError: mojolearn core C API: lu_solve(): lu_and_piv is not a result of lu_factor")
+    lu_shape = List[Int]()
+    for axis in range(r[].arrays[fl].rank):  # small-loop(lu's axes)
+        lu_shape.append(r[].arrays[fl].extent(axis))
+    piv_shape = List[Int]()
+    for axis in range(r[].arrays[fp].rank):  # small-loop(piv's axes)
+        piv_shape.append(r[].arrays[fp].extent(axis))
+
+
+def _pair_words_any(handle: Int) raises -> Tuple[Int, Int, Int, Int]:
+    """lu_factor's RESULT of any rank read in place: the addresses of "lu", "piv" and "a" (0 for a plain pair) and the
+    pair's kind (`_pair_shapes` checked the fields). Once per call."""
+    var r = result_at(handle)
+    var k = result_field(r, "pair")
+    if r[].arrays[k].dtype != MEMBER_I64:
+        raise Error("TypeError: mojolearn core C API: lu_solve(): lu_and_piv is not a result of lu_factor")
+    var pair = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(r[].arrays[k].data.unsafe_ptr()))[])
+    var a_at = 0
+    if pair != DECOMP_FN_PAIR_PLAIN:
+        a_at = Int(r[].arrays[result_field(r, "a")].data.unsafe_ptr())
+    return (Int(r[].arrays[result_field(r, "lu")].data.unsafe_ptr()),
+            Int(r[].arrays[result_field(r, "piv")].data.unsafe_ptr()), a_at, pair)
+
+
+def _lu_solve_stack(
+    a: _IntP, q: _IntP, lu_at: Int, piv_at: Int, a_at: Int, pair: Int, lu_shape: List[Int], piv_shape: List[Int],
+    b_shape: List[Int], transposed: Bool,
+) raises -> Int:
+    """lu_solve of a stack (SciPy's `_apply_over_batch(('lu', 2), ('piv', 1), ('b', '1|2'))`): the three batches
+    broadcast (a zero-size one refused in SciPy's words, which name `_lu_solve`), each item solved by the kit's solve
+    of one matrix (`ld_lu_solve_run`: the QFIX pair's refinement on its A when not transposed and the column refines,
+    as one matrix's host solve), x laid out as the broadcast batch, then b's core shape. Each solve is parallel inside
+    its table; the loop is over the stack's items."""
+    var lu_batch = _lead(lu_shape, 2)
+    var piv_batch = _lead(piv_shape, 1)
+    var b_core = 2 if len(b_shape) >= 2 else 1
+    var b_batch = _lead(b_shape, b_core)
+    var first = _broadcast(lu_batch, piv_batch, 0, 1)
+    var out_batch = _broadcast(first, b_batch, 0, 2)
+    var items = _count(out_batch)
+    if items == 0:
+        raise Error("ValueError: `_lu_solve` does not support zero-size batches.")
+    var lu_core = _tail(lu_shape, 2)
+    var b_tail = _tail(b_shape, b_core)
+    var n = lu_core[0]
+    if n != b_tail[0]:
+        raise Error("ValueError: Shapes of lu " + _tuple_text(lu_core) + " and b " + _tuple_text(b_tail)
+                    + " are incompatible")
+    if lu_core[1] != n or piv_shape[len(piv_shape) - 1] != n:
+        raise Error("piv must hold one row index in [0, n) per row")
+    var nrhs = b_tail[1] if b_core == 2 else 1
+    var out_shape = _joined(out_batch, b_tail)
+    var per = n * nrhs
+    var x_words = List[UInt8](unsafe_uninit_length=max(items * per * 4, 8))
+    if per > 0:
+        var x_at = Int(x_words.unsafe_ptr())
+        var cells = n * n
+        for m in range(items):  # driver-loop: over the broadcast stack's items (each solve is parallel in its table)
+            var li = _item_index(m, out_batch, lu_batch)
+            var pi = piv_at + _item_index(m, out_batch, piv_batch) * n * 4
+            if not decomp_piv_valid(_I32P(unsafe_from_address=pi), n):
+                raise Error("piv must hold one row index in [0, n) per row")
+            var kit = _kit(a, q)
+            try:
+                var l = kit.borrow(lu_at + li * cells * 4, n, n)
+                var bm = kit.borrow(a[_A_IN2] + _item_index(m, out_batch, b_batch) * per * 4, n, nrhs)
+                var am = -1
+                if pair == DECOMP_FN_PAIR_QFIX and not transposed and (kit.flags(DK_HAS_QFIX_FLAGS) & 4) != 0:
+                    am = kit.borrow(a_at + li * cells * 4, n, n)
+                var x = ld_lu_solve_run(kit, l, pi, bm, 1 if transposed else 0, am)
+                kit.copy_out(x, x_at + m * per * 4)
+            finally:
+                kit.close()
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("x"), MEMBER_F32, out_shape, x_words^))
+    return result_mint(-1, fields^)
 
 
 def _all_finite(address: Int, count: Int) -> Bool:

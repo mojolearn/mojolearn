@@ -180,7 +180,7 @@
       "name": "fast_mcd",
       "doc": "The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.",
       "note": "lane w520-s3a: MinCovDet's own fast_mcd step, operation 14 of mojolearn.estimator_forms.v1 (decomposition/forms_entry.mojo): its raw_location_, raw_covariance_, raw_support_ and the raw distances it keeps (_raw_dist); necessary beside MinCovDet: scikit-learn has both names",
-      "signature": ["X", "support_fraction", "cov_computation_method", "random_state", "device"],
+      "signature": ["X", "support_fraction", "cov_computation_method", "random_state", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.estimator_forms.v1", "operation": 14, "host": "decomposition/forms_entry.mojo estimator_forms_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 32, "floats": 6},
       "entry_result": true,

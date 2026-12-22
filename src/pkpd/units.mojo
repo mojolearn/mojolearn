@@ -12,9 +12,11 @@ from pkpd.engine import PkOptions, pk_subject_run
 
 @always_inline
 def pk_expm_unit(a: FPtr, dst: FPtr, status: IPtr, ws: FPtr, piv: IPtr, n: Int, words: Int, i: Int):
-    """Matrix i of a batch: dst[i] = expm(a[i])."""
+    """Matrix i of a batch: dst[i] = expm(a[i]). Its pivots are the n words at i n of `piv` (lane w641, T3: was a
+    stride of PK_MMAX, which bounded linalg.expm at 17 x 17; the workspace was already the launch's `words` per
+    matrix, so any n fits)."""
     var nn = n * n
-    status[i] = Int32(pk_expm(ws, i * words, piv, i * PK_MMAX, n, a, i * nn, dst, i * nn))
+    status[i] = Int32(pk_expm(ws, i * words, piv, i * n, n, a, i * nn, dst, i * nn))
 
 
 @always_inline

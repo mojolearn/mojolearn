@@ -109,8 +109,10 @@ exceptions.DataConversionWarning = _runtime.DataConversionWarning
 # old package's mojolearn._numeric_profile.NumericProfileSpeedWarning)
 exceptions.ComplexWarning = _runtime.ComplexWarning
 exceptions.NumericProfileSpeedWarning = _runtime.NumericProfileSpeedWarning
+# lane w641 (T1): notice category 9, SciPy's OptimizeWarning (minimize's unknown options, x0 outside the bounds)
+exceptions.OptimizeWarning = _runtime.OptimizeWarning
 exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError", "DataConversionWarning",
-                      "ComplexWarning", "NumericProfileSpeedWarning"]
+                      "ComplexWarning", "NumericProfileSpeedWarning", "OptimizeWarning"]
 # lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in
 # the public modules the old package held them in (models / importers.UnsupportedModel, ops.GradcheckError)
 for _name, _where in _runtime.EXCEPTION_MODULES.items():

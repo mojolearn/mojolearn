@@ -58,8 +58,17 @@ EXACT_COUNTS = "integer counts and masks: exact"
 F32 = np.float32
 
 
+#: lane w641 (T12): SciPy's functions served as mojolearn.ndimage.* (moved from medimg; the fixtures stay in this
+#: family's directory, the native ops they pin are medimg's)
+NDIMAGE = ("binary_fill_holes", "binary_erosion", "binary_dilation", "binary_opening", "binary_closing",
+           "affine_transform")
+
+
 def fx(name, reference, call):
-    return Fixture(FAMILY, "mojolearn.medimg." + name, reference, call, REGEN)
+    module = "ndimage" if name in NDIMAGE else "medimg"
+    if name in NDIMAGE:
+        call = call.replace("medimg." + name, "ndimage." + name, 1)
+    return Fixture(FAMILY, "mojolearn." + module + "." + name, reference, call, REGEN)
 
 
 def rng(tag):
