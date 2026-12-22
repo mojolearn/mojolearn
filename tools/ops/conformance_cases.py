@@ -41,7 +41,8 @@ cross_validate's `estimator`, each by `at`). The state is the case's from then o
 case's end, also when a later call of the case fails (member_cases_run.h mc_take_states / mc_case_free: the one runner
 of the member cases, AGENTS.md "All testing is in verify"). The reader refuses, in words: `on` naming a call's answer
 (it says to take the state with `states`); `as` on a function every output of which is a state (it answers nothing
-else to name); and `states` naming an output the function's manifest marks as no state (`_state_output`). A value text
+else to name); `states` naming an output the function's manifest marks as no state (`_state_output`); and a served
+function call that leaves one of its new states (kind "state") untaken, which the replay would never free. A value text
 "{case_dir}" is the case directory wherever a text is read (mc_text: values, construct values, files, expectations).
 
 Serial by nature: one pass over two small JSON documents and the few member case files, once per generator run (no
@@ -1795,6 +1796,17 @@ def _call(case, c, index, man):
             taken.append({"of": s["of"], "at": at, "as": name})
         n["states"] = taken
         case.words.add("states")
+    if op == "function" and fn_outputs and not lenient:
+        # audit w632a: a served function's NEW state (kind "state": read_h5ad's adata, import_model's program) is the
+        # caller's to free; the C replay frees a state at the case's end only when `states` took it (member_cases_run.h
+        # mc_take_states / mc_case_free), so one left untaken was never freed. Every such output is taken
+        untaken = [o.get("name", "?") for o in fn_outputs if o.get("kind") == "state"
+                   and o.get("name") not in {s["of"] for s in n.get("states") or []}]
+        if untaken:
+            case.fail("%s answers the new state%s %s: take %s with \"states\": [{\"of\": <the output>, \"as\": <a new "
+                      "$name>}] (a state left untaken is never freed)" % (
+                          n["name"], "s" if len(untaken) > 1 else "", ", ".join(untaken),
+                          "each" if len(untaken) > 1 else "it"), index)
     return n
 
 
