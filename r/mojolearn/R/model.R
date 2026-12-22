@@ -500,7 +500,9 @@ centers <- function(.model, ...) UseMethod("centers")
       } else if (is.double(x) && one) {
         kind <- vk[["float"]]
         numbers[j] <<- as.vector(unclass(x))
-      } else if (is.character(x) && length(x) == 1L) {
+      } else if (is.character(x) && one) {
+        # (lane w675, item 2: the ONE rule of a length-one vector, `one`, as for the numbers above: with a dim,
+        # as.array("a"), it is a list of one string, below, as the other languages' ["a"]; it was a string at any dim)
         kind <- vk[["str"]]
         texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
