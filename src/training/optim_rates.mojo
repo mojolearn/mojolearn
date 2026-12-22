@@ -15,11 +15,12 @@ removed; the schedule could not import the optimizer back).
 THE CALL. One member call of the optimizer's own entry (its state found by its C handle in the one process-wide state
 table, as training/module_live_params.mojo calls a Sequential's): op PREDICT with MEMBER_FAMILY_QUERY, block
 OPTIM_RATES_QUERY, the protocol's words below as the call's params. The rates travel in one kept float64 buffer of
-RATES_PER_GROUP words per group: [lr, momentum] (momentum: the group's "momentum" or "betas"[0], 0 when the optimizer
-has neither).
+RATES_PER_GROUP words per group: [lr, momentum, initial_lr] (momentum: the group's "momentum" or "betas"[0], 0 when
+the optimizer has neither; initial_lr: torch's group "initial_lr", NaN until a schedule sets it).
   READ   the optimizer answers its group count (RATES_W_GROUPS), its momentum word's kind (RATES_W_MOMENTUM: 0 none,
-         1 "momentum", 2 "betas"[0]) and each group's two words.
-  WRITE  the optimizer takes each group's lr, and each group's momentum word when RATES_W_MOMENTUM is 1 or 2.
+         1 "momentum", 2 "betas"[0]) and each group's three words.
+  WRITE  the optimizer takes each group's lr, its initial_lr (a NaN word leaves it), and its momentum word when
+         RATES_W_MOMENTUM is 1 or 2.
 
 LIFETIME. The schedule HOLDS its optimizer (core/schema/nn_schedule.json "optimizer": "fitted": "keep"): the
 optimizer's state is not freed while the schedule lives (core/member_state_table.mojo `member_state_keep`; its
@@ -52,7 +53,9 @@ comptime RATES_W_CAPACITY = 3   # its groups (a larger optimizer answers its cou
 comptime RATES_W_MOMENTUM = 4   # READ: answered (0 none, 1 "momentum", 2 "betas"[0]); WRITE: 0 lr only, 1 / 2 both
 comptime RATES_W_REFUSED = 5    # READ: answered 1 when the optimizer's kind cannot take a cycled momentum (its words)
 comptime RATES_WORDS = 6
-comptime RATES_PER_GROUP = 2
+#: per group: [lr, momentum, initial_lr] (initial_lr: torch's `param_groups[i]["initial_lr"]`, NaN while no schedule set
+#: it; the first schedule over the optimizer sets it and every later one reads it, as torch's `group.setdefault`)
+comptime RATES_PER_GROUP = 3
 comptime RATES_MOMENTUM_NONE = 0
 comptime RATES_MOMENTUM_SGD = 1
 comptime RATES_MOMENTUM_BETA1 = 2
@@ -89,6 +92,13 @@ struct OptimRates(Movable, Defaultable):
 
     def set_momentum(mut self, g: Int, x: Float64):
         self.rates[g * RATES_PER_GROUP + 1] = x
+
+    def initial(self, g: Int) -> Float64:
+        """The group's initial_lr as the optimizer keeps it (NaN: not set yet)."""
+        return self.rates[g * RATES_PER_GROUP + 2]
+
+    def set_initial(mut self, g: Int, x: Float64):
+        self.rates[g * RATES_PER_GROUP + 2] = x
 
 
 def optim_rates_live(handle: Int) -> Bool:

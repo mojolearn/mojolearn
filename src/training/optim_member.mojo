@@ -376,8 +376,12 @@ struct TorchGroup(Copyable, Movable, Defaultable):
     # empty otherwise. late-fix: with a device slot it is a mirror like `m` / `v` (stale while `host_fresh` is
     # False; the slot took it at its first amsgrad step); with a host slot or none the step updates it in place
     var vmax: List[Float32]
+    # lane w662 (task O, hunk "rates"): torch's group "initial_lr", set by the first schedule made over the optimizer and
+    # read by every later one (NaN: none set); never read by a step
+    var initial_lr: Float64
 
     def __init__(out self):
+        self.initial_lr = _nan()
         self.first = 0
         self.count = 0
         self.nbytes = List[Int]()
@@ -415,6 +419,7 @@ struct OptimSlot(Movable, Defaultable):
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
     var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
+    var initial_lr: Float64   # lane w662: the one group's "initial_lr" of a sequence / configure-only optimizer (NaN)
     var lr_used: Float64      # lr_ (NaN: None)
     var total_norm: Float64   # total_norm_ (NaN: None)
     var clip_coef: Float64    # clip_coef_ (NaN: None)
@@ -486,6 +491,7 @@ struct OptimSlot(Movable, Defaultable):
         self.base = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self.amsgrad = False
         self.lr = 0.0
+        self.initial_lr = _nan()
         self.lr_used = _nan()
         self.total_norm = _nan()
         self.clip_coef = _nan()
@@ -2551,9 +2557,10 @@ def _group_momentum_set(slot: _SlotPtr, gi: Int, x: Float64):
 def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     """The schedule's read / write of this optimizer's groups (training/optim_rates.mojo, query Q_RATES; lane w662,
     task O). READ answers the group count, the momentum word's kind (0 none, 1 'momentum', 2 'betas'[0]), whether a
-    cycled momentum is refused for this kind, and each group's [lr, momentum]; WRITE takes each group's lr through
-    `_group_lr_set` (and its momentum through `_group_momentum_set` when asked). Once per schedule construction, load
-    and step; never inside an optimizer step. No allocation: the words and the buffer are the schedule's."""
+    cycled momentum is refused for this kind, and each group's [lr, momentum, initial_lr]; WRITE takes each group's lr
+    through `_group_lr_set` (its momentum through `_group_momentum_set` when asked, its initial_lr when the word is not
+    NaN). Once per schedule construction, load and step; never inside an optimizer step. No allocation: the words and
+    the buffer are the schedule's."""
     if call[].params == 0 or call[].param_count < 6:
         raise Error("member ABI: an NN_OPTIM rates call takes its six words")
     var words = _F64P(unsafe_from_address=call[].params)
@@ -2577,6 +2584,12 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
             _group_lr_set(slot, gi, buf[gi * RATES_PER_GROUP])
             if momentum != RATES_MOMENTUM_NONE:
                 _group_momentum_set(slot, gi, buf[gi * RATES_PER_GROUP + 1])
+            var initial = buf[gi * RATES_PER_GROUP + 2]
+            if not _is_nan(initial):
+                if torch:
+                    slot[].groups[gi].initial_lr = initial
+                else:
+                    slot[].initial_lr = initial
         return
     words[RATES_W_GROUPS] = Float64(groups)
     # torch's OneCycleLR / CyclicLR `use_beta1 = "betas" in optimizer.defaults`, else "momentum"; neither: none
@@ -2599,16 +2612,19 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     for gi in range(groups):  # driver-loop: over parameter groups (once per schedule read)
         var lr = slot[].lr
         var m = 0.0
+        var initial = slot[].initial_lr
         if torch:
             ref h = slot[].groups[gi].hyper
             lr = h.lr
             m = h.momentum if kind == OPTIM_SGD else h.beta1
+            initial = slot[].groups[gi].initial_lr
         elif kind == OPTIM_RMSPROP:
             m = slot[].fp[4]
         elif momentum == RATES_MOMENTUM_BETA1 and len(slot[].fp) > 0:
             m = slot[].fp[0]
         buf[gi * RATES_PER_GROUP] = lr
         buf[gi * RATES_PER_GROUP + 1] = m
+        buf[gi * RATES_PER_GROUP + 2] = initial
 
 
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:

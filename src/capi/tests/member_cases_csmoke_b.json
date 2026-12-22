@@ -2037,28 +2037,30 @@
      "refusal": {"any": true}},
 
     {"name": "p3nn2b_step_lr",
-     "fixture": "capi/tests/smoke_p3nn2b.h:168-211 n2b_schedules: StepLR(base_lr=0.1, step_size=30, gamma=0.1) (StepLR.oracle base): lr_at(1) 0.1 and lr_at(31) 0.01 as one float64 within rtol 1e-7; lr_values(31) 31 float32 rates; lr_at(0) refused (steps are one-based)",
-     "estimator": "StepLR",
-     "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 30}, {"param": "gamma", "kind": "float", "value": 0.1}],
+     "fixture": "capi/tests/smoke_p3nn2b.h:168-211 n2b_schedules: StepLR(SGD(lr=0.1), step_size=30, gamma=0.1) (StepLR.oracle base; lane w662: the base rate the optimizer's): lr_at(1) 0.1 and lr_at(31) 0.01 as one float64 within rtol 1e-7; lr_values(31) 31 float32 rates; lr_at(0) refused (steps are one-based)",
      "calls": [
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 1}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.1], "rtol": 1e-7}]},
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 31}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.01], "rtol": 1e-7}]},
-       {"method": "lr_values", "values": [{"key": "n", "kind": "int", "integer": 31}], "expect": [{"of": "values", "dtype": "F32", "shape": [31]}]},
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: schedule step t is ONE-BASED"}}
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$o"},
+       {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 30}, {"param": "gamma", "kind": "float", "value": 0.1}]}, "as": "$s"},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 1}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.1], "rtol": 1e-7}]},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 31}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.01], "rtol": 1e-7}]},
+       {"method": "lr_values", "on": "$s", "values": [{"key": "n", "kind": "int", "integer": 31}], "expect": [{"of": "values", "dtype": "F32", "shape": [31]}]},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: schedule step t is ONE-BASED"}}
      ]},
 
     {"name": "p3nn2b_step_lr_step_size_zero",
-     "fixture": "capi/tests/smoke_p3nn2b.h:212-216 n2b_schedules: StepLR(base_lr=0.1, step_size=0, gamma=0.1) refused at construction",
-     "estimator": "StepLR",
-     "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.1}],
-     "refusal": {"text": "ValueError: StepLR: step_size must be >= 1"}},
+     "fixture": "capi/tests/smoke_p3nn2b.h:212-216 n2b_schedules: StepLR(SGD(lr=0.1), step_size=0, gamma=0.1) refused at construction",
+     "calls": [
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$o"},
+       {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.1}]}, "as": "$s",
+        "refusal": {"text": "ValueError: StepLR: step_size must be >= 1"}}
+     ]},
 
     {"name": "p3nn2b_warmup_linear_peak",
-     "fixture": "capi/tests/smoke_p3nn2b.h:217-234 n2b_schedules: WarmupLinearLR(peak_lr=0.5, warmup_steps=4).lr_at(4) is peak_lr exactly (the definition), one float64",
-     "estimator": "WarmupLinearLR",
-     "construct": [{"param": "peak_lr", "kind": "float", "value": 0.5}, {"param": "warmup_steps", "kind": "int", "value": 4}],
+     "fixture": "capi/tests/smoke_p3nn2b.h:217-234 n2b_schedules: WarmupLinearLR(SGD(lr=0.5), warmup_steps=4).lr_at(4) is the optimizer's rate exactly (the definition; lane w662: the peak is the optimizer's lr), one float64",
      "calls": [
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 4}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.5]}]}
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}]}, "as": "$o"},
+       {"make": {"estimator": "WarmupLinearLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "warmup_steps", "kind": "int", "value": 4}]}, "as": "$s"},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 4}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.5]}]}
      ]},
 
     {"name": "p3nn2b2_sgd_nesterov_without_momentum",

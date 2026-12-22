@@ -50585,23 +50585,13 @@
   },
   {
    "name": "py222_one_cycle_lr_refusals",
-   "fixture": "test_parity_lrsched.py:33-36, test_refusals_unchanged (archive): OneCycleLR(0.1, 10): lr_at(0) ValueError 'ONE-BASED'; lr_at(12) 'beyond total_steps'; lr_at(11) is lr_values(11)[10] (bits); lr_at() with no step TypeError. lr_at(1, 2) is a Python signature row (checks-a missing-python 222)",
-   "estimator": "OneCycleLR",
-   "construct": [
-    {
-     "param": "max_lr",
-     "kind": "float",
-     "value": 0.1
-    },
-    {
-     "param": "total_steps",
-     "kind": "int",
-     "value": 10
-    }
-   ],
+   "fixture": "test_parity_lrsched.py:33-36, test_refusals_unchanged (archive): OneCycleLR(SGD(lr=0.1), 0.1, 10) (lane w662: over an optimizer, PyTorch's form; cycle_momentum=False so the optimizer's momentum is untouched): lr_at(0) ValueError 'ONE-BASED'; lr_at(12) 'beyond total_steps'; lr_at(11) is lr_values(11)[10] (bits); lr_at() with no step TypeError. lr_at(1, 2) is a Python signature row (checks-a missing-python 222)",
    "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$o"},
+    {"make": {"estimator": "OneCycleLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "max_lr", "kind": "float", "value": 0.1}, {"param": "total_steps", "kind": "int", "value": 10}, {"param": "cycle_momentum", "kind": "bool", "value": false}]}, "as": "$s"},
     {
      "method": "lr_at",
+     "on": "$s",
      "values": [
       {
        "key": "t",
@@ -50618,6 +50608,7 @@
     },
     {
      "method": "lr_at",
+     "on": "$s",
      "values": [
       {
        "key": "t",
@@ -50634,6 +50625,7 @@
     },
     {
      "method": "lr_values",
+     "on": "$s",
      "as": "$v",
      "values": [
       {
@@ -50645,6 +50637,7 @@
     },
     {
      "method": "lr_at",
+     "on": "$s",
      "values": [
       {
        "key": "t",
@@ -50664,6 +50657,7 @@
     },
     {
      "method": "lr_at",
+     "on": "$s",
      "refusal": {
       "prefix": "TypeError"
      }

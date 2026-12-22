@@ -683,28 +683,22 @@ def _cycle_admit(slot: ScheduleSlot, name: String) raises:
 def _initial(slot: _SlotPtr, name: String) raises:
     """torch's initial step (LRScheduler._initial_step; ReduceLROnPlateau and ChainedScheduler take none): each
     group's initial_lr (OneCycleLR's max_lr / div_factor, CyclicLR's base_lr when given), the specs, last_epoch 0,
-    and the rate of epoch 0 written into the optimizer. A composition gives every schedule it holds the first one's
-    base rates (torch keeps a group's first `initial_lr`: `group.setdefault`), so a schedule made after another one
-    over the same optimizer scales the same base rate."""
+    and the rate of epoch 0 written into the optimizer. A group's initial_lr is the optimizer's (torch's
+    `group.setdefault("initial_lr", group["lr"])`: the first schedule over the optimizer sets it, every later one, a
+    composition's held schedules and a rebuilt one included, reads the same base rate)."""
     var groups = slot[].opt.groups
     slot[].base_lrs = List[Float64](capacity=groups)
     slot[].last_lr = List[Float64](capacity=groups)
     for g in range(groups):  # driver-loop: over parameter groups (once per construction)
-        slot[].base_lrs.append(slot[].opt.lr(g))
+        var b = slot[].opt.initial(g)
+        if b != b:  # NaN: no schedule set it yet
+            b = slot[].opt.lr(g)
+        slot[].base_lrs.append(b)
         slot[].last_lr.append(slot[].opt.lr(g))
     if slot[].kind == SCHED_KIND_PLATEAU:
         slot[].last_epoch = 0
         return
     if slot[].code == _CODE_COMPOSITION:
-        var first = _held(slot[].children[0], name)
-        for g in range(groups):  # driver-loop: over parameter groups (once per construction)
-            if g < len(first[].base_lrs):
-                slot[].base_lrs[g] = first[].base_lrs[g]
-        for i in range(1, len(slot[].children)):  # small-loop(the held schedules)
-            var c = _held(slot[].children[i], name)
-            if c[].kind != SCHED_KIND_ONECYCLE and not (c[].kind == SCHED_KIND_CYCLIC and c[].args[0] != -1.0):
-                c[].base_lrs = first[].base_lrs.copy()
-                _specs(c, name)
         if slot[].kind == SCHED_KIND_CHAINED:
             # torch's ChainedScheduler takes no step of its own: the rates its schedules' initial steps compose
             slot[].last_epoch = 0
@@ -722,6 +716,10 @@ def _initial(slot: _SlotPtr, name: String) raises:
         _step_to(slot, name, -1, False)
         return
     _specs(slot, name)
+    for g in range(groups):  # driver-loop: over parameter groups (once per construction)
+        # the group's initial_lr kept in the optimizer (OneCycleLR's and a given CyclicLR base_lr's overwrite it, as
+        # torch's do), written with the initial step's rates
+        slot[].opt.set_initial(g, slot[].base_lrs[g])
     slot[].last_epoch = -1
     _step_to(slot, name, -1, True)
 
@@ -767,9 +765,6 @@ def _rate(slot: _SlotPtr, g: Int, epoch: Int, name: String) raises -> Float64:
         return Float64(nn_cyclic_rate(base, slot[].args, epoch))
     if code == NN_SCHED_ONE_CYCLE or code == NN_SCHED_LINEAR_WARMUP or code == NN_SCHED_WARMUP_COSINE or (
             code == _CODE_CONSTANT_WARMUP):
-        if code == NN_SCHED_ONE_CYCLE and epoch > slot[].total:
-            raise Error("ValueError: Tried to step " + String(epoch) + " times. The specified number of total steps "
-                + "is " + String(slot[].total))  # torch's words
         var t = epoch + 1
         var status = lr_spec_fill(slot[].specs[g], t, 1, F32P(unsafe_from_address=Int(slot[].one.unsafe_ptr())))
         if status[0] != 0:
@@ -815,6 +810,10 @@ def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
         slot[].last_epoch += 1
     if counted:
         slot[].step_count += 1
+    if slot[].kind == SCHED_KIND_ONECYCLE and slot[].last_epoch > slot[].total:
+        # torch's words (OneCycleLR.get_lr); lr_at keeps lr_table's own refusal of a step past total_steps + 1
+        raise Error("ValueError: Tried to step " + String(slot[].last_epoch) + " times. The specified number of total "
+            + "steps is " + String(slot[].total))
     var groups = slot[].opt.groups
     if slot[].kind == SCHED_KIND_SEQUENTIAL:
         # torch's SequentialLR.step: the schedule of the milestone, `_update_lr(0)` at the milestone, else its step()
@@ -899,7 +898,12 @@ def _call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             raise _missing(slot, String("lr_at") if query == SCHED_Q_LR_AT else String("bits_at"), "t")
         var t = o.int_word(0, 1)
         if t < 1:
-            raise optimizer_schedule_refusal(4, t, 0, slot[].total)  # LR_ONE_BASED
+            # LR_ONE_BASED, in the words each class answered before (the old door's styles: the warmup three 0,
+            # OneCycleLR 2, the others 1)
+            var k = slot[].kind
+            var style = 0 if (k == SCHED_KIND_CONSTANT or k == SCHED_KIND_WARMUP_LINEAR
+                              or k == SCHED_KIND_WARMUP_COSINE) else (2 if k == SCHED_KIND_ONECYCLE else 1)
+            raise optimizer_schedule_refusal(4, t, style, slot[].total)
         var r = Float32(_rate(slot, 0, t - 1, name))
         if query == SCHED_Q_LR_AT:
             slot[].lr[0] = Float64(r)
