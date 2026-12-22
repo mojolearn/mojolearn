@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 711
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 902132898164432759LL
+#define MOJOLEARN_FUNCTION_COUNT 712
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1145745849320973312LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2341,13 +2341,25 @@
  */
 
 #define MOJOLEARN_FN_ADAPTERS_H5AD_READ_H5AD "adapters.h5ad.read_h5ad"
-/* adapters.h5ad.read_h5ad: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+/* adapters.h5ad.read_h5ad: Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
  *   value  keys                 ignored                construct default null
- *   output keys                 data   TEXT [...]
- *   output kinds                data   TEXT [...]
- *   output elements             data   as_item 
+ *   output adata                state  I64 
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_H5AD_WRITE_H5AD "adapters.h5ad.write_h5ad"
+/* adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  filepath             ignored                construct default null
+ *   value  adata                estimator              construct default null
+ *   value  compression          ignored                construct default null
+ *   value  compression_opts     number                 construct default null
+ *   value  as_dense             ignored                construct default null
+ *   value  convert_strings_to_categoricals truthy                 construct default true
+ *   value  dataset_kwargs       refuse_unless_default  construct default null
+ *   value  use                  refuse_unless_default  construct default null
+ *   value  compat               refuse_unless_default  construct default null
  */
 
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_LINKAGE "cluster.hierarchy.linkage"

@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 466
+#define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 902132898164432759LL
+#define MOJOLEARN_SCHEMA_HASH 1145745849320973312LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -14878,6 +14878,21 @@
  *   elbo_                  MOJOLEARN_BLOCK_FAMILY+5 scalar F64
  *   precision_             a constant scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_SINGLECELLDATA "SingleCellData"
+#define MOJOLEARN_EST_SINGLECELLDATA_FAMILY MOJOLEARN_FAMILY_SINGLE_CELL_DATA
+#define MOJOLEARN_EST_SINGLECELLDATA_KIND 0
+#define MOJOLEARN_EST_SINGLECELLDATA_PARAMS 0
+#define MOJOLEARN_EST_SINGLECELLDATA_DEVICES 3
+#define MOJOLEARN_EST_SINGLECELLDATA_MODES 3
+/* SingleCellData parameters:
+ * SingleCellData methods:
+ *   set                MOJOLEARN_OP_PREDICT query 0 admit (data[], indices[], indptr[], offsets[], categories[], category_offsets[], mask[], *, slot=null, *, key="", *, kind=null, *, shape=null, *, ordered=false, *, copy=true, *, release=0, *, release_context=0) -> (none none)
+ *   get                MOJOLEARN_OP_PREDICT query 1 admit (, *, slot=null, *, key="", *, take=false) -> (kind TEXT, data entry, indices entry, indptr entry, categories entry, mask entry, shape I64, ordered I64)
+ *   keys               MOJOLEARN_OP_PREDICT query 2 admit (, *, slot=null) -> (keys TEXT)
+ *   describe           MOJOLEARN_OP_PREDICT query 3 admit (, *, container="anndata", *, modalities=null) -> (contents U8)
+ * SingleCellData attributes:
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */

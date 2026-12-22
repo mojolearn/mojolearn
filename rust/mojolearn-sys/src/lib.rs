@@ -682,8 +682,17 @@ pub const MOJOLEARN_FAMILY_TEXT_FEATURES: i64 = 78;
 /// lane w550-a4: OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSACRegressor, TheilSenRegressor (78 is lane
 /// w550-a17's text features family)
 pub const MOJOLEARN_FAMILY_LINEAR_EXT: i64 = 79;
+/// lane w630 (task L7; no ABI bump: a new family number, every signature unchanged): SINGLE_CELL_DATA 80, the native
+/// AnnData-compatible container (core/schema/single_cell_data.json): its set / get / keys / describe are admit methods
+/// (mojolearn_member_call_named); adapters.h5ad.read_h5ad answers one as a state output. A part set from the caller's
+/// array is COPIED by default (copy=True: the input borrowed for the call only, OWNERSHIP AND LIFETIME above); with
+/// copy=False it is BORROWED past the call, a second exception beside MOJOLEARN_VALUE_LENT that the caller opts into
+/// (the mojolearn_dlpack_lend rule: the address kept, never copied; `release` called exactly once when the container
+/// lets it go, never on a refused set; each set its own lend; an array the core converted for the call is copied
+/// instead). MOJOLEARN_FAMILY_COUNT 81.
+pub const MOJOLEARN_FAMILY_SINGLE_CELL_DATA: i64 = 80;
 /// `#define MOJOLEARN_FAMILY_COUNT` of the header.
-pub const MOJOLEARN_FAMILY_COUNT: i64 = 80;
+pub const MOJOLEARN_FAMILY_COUNT: i64 = 81;
 /// `#define MOJOLEARN_VALUE_INT` of the header.
 pub const MOJOLEARN_VALUE_INT: i64 = 0;
 /// `#define MOJOLEARN_VALUE_FLOAT` of the header.
@@ -1418,9 +1427,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 466;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 467;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 902132898164432759;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1145745849320973312;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7095,6 +7104,18 @@ pub const MOJOLEARN_EST_SVGP_PARAMS: i64 = 8;
 pub const MOJOLEARN_EST_SVGP_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SVGP_MODES` of the header.
 pub const MOJOLEARN_EST_SVGP_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_SINGLECELLDATA` of the header.
+pub const MOJOLEARN_EST_SINGLECELLDATA: &CStr = c"SingleCellData";
+/// `#define MOJOLEARN_EST_SINGLECELLDATA_FAMILY` of the header.
+pub const MOJOLEARN_EST_SINGLECELLDATA_FAMILY: i64 = MOJOLEARN_FAMILY_SINGLE_CELL_DATA;
+/// `#define MOJOLEARN_EST_SINGLECELLDATA_KIND` of the header.
+pub const MOJOLEARN_EST_SINGLECELLDATA_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_SINGLECELLDATA_PARAMS` of the header.
+pub const MOJOLEARN_EST_SINGLECELLDATA_PARAMS: i64 = 0;
+/// `#define MOJOLEARN_EST_SINGLECELLDATA_DEVICES` of the header.
+pub const MOJOLEARN_EST_SINGLECELLDATA_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_SINGLECELLDATA_MODES` of the header.
+pub const MOJOLEARN_EST_SINGLECELLDATA_MODES: i64 = 3;
 
 /// ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
 /// where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and

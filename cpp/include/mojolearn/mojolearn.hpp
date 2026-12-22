@@ -2839,9 +2839,6 @@ public:
         bool is_text = false;
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
-        // adapters4 (genfix4 G4-1, the manifest's "fields_by_key": read_h5ad's elements): one entry per key, named by
-        // the key, each in its own dtype and rank (every RESULT field no other output names), in the RESULT's order
-        std::vector<Entry> fields;
         // lane adapters-thin (THE CORE FORMS, rows 1, 2, 10, 20): a NESTED output (its fields "<name>.<...>" nested by
         // the RESULT's "@nesting": a split function output, a list output, a nested_result method's dict of dicts):
         // the value the one nested reader built (detail::read_result), else null
@@ -2877,8 +2874,6 @@ public:
     const std::vector<std::string> &texts(std::string_view name) const { return at(name).texts; }
     /// One text (a TEXT output of rank 0; adapters3, wire6 W6-3).
     const std::string &text(std::string_view name) const { return at(name).text; }
-    /// The fields of a fields-by-key output, one per key (adapters4, genfix4 G4-1: read_h5ad's elements).
-    const std::vector<Entry> &fields(std::string_view name) const { return at(name).fields; }
     /// An output as a nested value, moved out: its `tree` when the core nested it, else the field itself (one field).
     NestedValue take_nested(std::string_view name);
     /// The entry named `name`, or nullptr (lane forms-a: a record's part that may be absent).
@@ -5785,15 +5780,14 @@ namespace detail {
 /// visible outputs' names and kinds and its thread word; then called by id (no name lookup per call).
 class FunctionTable {
 public:
-    /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
-    /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
     /// `forms` (contract K8: a flag, a handle, the core's state rows), once per call after it. (lane
     /// adapters-thin: a container output, a split output and a list output are the core's: read nested, `tree`.)
     /// (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made the call ask
-    /// mojolearn_function_output_dtypes a second time; mojolearn_function_call_form answers a following dtype.)
-    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
-                           std::initializer_list<OutputForm> forms = {})
-        : by_key_(by_key.begin(), by_key.end()), forms_(forms.begin(), forms.end()) {
+    /// mojolearn_function_output_dtypes a second time; mojolearn_function_call_form answers a following dtype.
+    /// Deleted, lane w630a: `by_key`, the outputs of one RESULT field per key, genfix4 G4-1, whose one output was
+    /// read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.)
+    explicit FunctionTable(const char *path, std::initializer_list<OutputForm> forms = {})
+        : forms_(forms.begin(), forms.end()) {
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -5937,7 +5931,6 @@ private:
         std::vector<const std::int64_t *> dst_shapes(slots, nullptr);
         // a given out='s own extents (rows, cols), only when the call is given one (the one or two of a call)
         std::vector<std::int64_t> given_extents(given.size() != 0 ? 2 * slots : 0);
-        std::size_t by_key = n;  // adapters4 (genfix4 G4-1): the fields-by-key output's index (n: none)
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];
             e.name = names_[k];
@@ -5951,10 +5944,6 @@ private:
             const Output *mine = nullptr;
             for (const auto &g : given) {
                 if (g.second != nullptr && e.name == g.first) mine = g.second;
-            }
-            if (!by_key_.empty() && std::find(by_key_.begin(), by_key_.end(), e.name) != by_key_.end()) {
-                by_key = k;  // read from the RESULT after the call: every field no output names
-                if (mine == nullptr) continue;
             }
             // the core's CALL FORM (E4): only a DST output gets a buffer here; a RESULT one (entry-shaped, data-sized,
             // nested, TEXT) is read from the RESULT after the call, a SCALAR one from the numbers, a NONE one is absent
@@ -6002,7 +5991,7 @@ private:
         const auto refuse_omitted = [&]() {
             for (std::size_t k = 0; k < n; ++k) {  // small-loop(the visible outputs)
                 const Outputs::Entry &e = result.entries_[k];
-                if (e.present && !filled[k] && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && k != by_key)
+                if (e.present && !filled[k] && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr)
                     throw Error("KeyError: mojolearn core: the result has no field '" + e.name + "'");
             }
         };
@@ -6045,13 +6034,7 @@ private:
                 }
             }
             if (visible == nullptr) {
-                if (by_key < n) {
-                    // adapters4 (genfix4 G4-1): a field no output names is one key's field of the fields-by-key output
-                    result.entries_[by_key].present = true;
-                    result.entries_[by_key].fields.push_back(std::move(field));
-                } else {
-                    result.entries_.push_back(std::move(field));
-                }
+                result.entries_.push_back(std::move(field));
                 continue;
             }
             visible->present = field.present;
@@ -6103,7 +6086,6 @@ private:
     std::int64_t id_ = -1;
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
-    std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
     std::vector<OutputForm> forms_;  // the outputs' forms the adapter still applies (see OutputForm)
 };
 

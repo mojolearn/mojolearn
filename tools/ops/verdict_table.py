@@ -495,7 +495,7 @@ INSTALL_PROGRAMS = {a: CT.ADAPTER_PATHS[a][0] + "install_check/" for a in CT.FOR
 #: adapter file is generated from that module, so they are in NO key: a change of the test's case list moves no
 #: language's forms, adapter or install row.
 ONE_TIME_PROGRAMS = tuple(CT.ADAPTER_PATHS[a][0] + "cross_language/" for a in CT.FORMS_ADAPTERS) + (
-    "src/capi/cross_language/", "tools/ops/adapter_templates/cross_language.py")
+    "src/capi/tests/cross_language/", "tools/ops/adapter_templates/cross_language.py")
 
 
 #: the prefixes install_program tests, made once at import (it is asked once per file of a key: was a tuple per call)

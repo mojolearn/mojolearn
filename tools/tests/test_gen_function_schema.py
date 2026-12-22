@@ -774,23 +774,15 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
 
 
-def test_genfix4_per_item_names_a_keys_output(repo):
-    # lane GENFIX4 (lane hdf5 W2, read_h5ad): per_item naming an earlier entry TEXT data output is one RESULT field per
-    # key, named by the key, each in its own dtype; no FunctionOutputSpec.per_item line; manifest "fields_by_key"
+def test_per_item_names_an_array_list_only(repo):
+    # lane w630a (2026-12-23): the genfix4 "fields by key" form (per_item naming an earlier entry TEXT output, whose one
+    # row was read_h5ad's `elements`) is deleted with that row (read_h5ad answers a SingleCellData, task L7): such a
+    # per_item is refused, and no manifest output carries "fields_by_key"
     keys = {"name": "keys", "kind": "data", "entry": True, "dtype": "TEXT", "shape": "[...]"}
     fields = {"name": "elements", "kind": "data", "entry": True, "per_item": "keys", "dtype": "as_item"}
-    f = entry_fn(outputs=[keys, fields])
-    ok, found = checked(f)
-    assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
-    assert not any(".per_item" in x for x in layout)
-    assert '    var o1 = FunctionOutputSpec(String("elements"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
-    m = fn.manifest_function(gen, f)["outputs"][1]
-    assert m["fields_by_key"] == "keys" and "per_item" not in m
-    # the keys output must come first, and the per-key output is entry, as_item, with no shape
-    assert any("per_item names an ARRAY LIST" in x for x in checked(entry_fn(outputs=[fields, keys]))[1])
-    assert any("per_item naming a keys output" in x
-               for x in checked(entry_fn(outputs=[keys, dict(fields, shape="[...]")]))[1])
+    assert any("per_item names an ARRAY LIST" in x for x in checked(entry_fn(outputs=[keys, fields]))[1])
+    m = fn.manifest_function(gen, entry_fn(outputs=[keys]))["outputs"][0]
+    assert "fields_by_key" not in m
 
 
 def test_genfix_entry_decided_dtype(repo):

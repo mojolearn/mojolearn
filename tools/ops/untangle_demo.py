@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -84,7 +85,10 @@ DEMO_PARAM = {"name": "untangle_demo", "type": "ignored", "default": True, "kind
               "stage": "fit", "value": "bool",
               "doc": "Accepted and not read: the parameter tools/ops/untangle_demo.py adds in a scratch copy."}
 DEMO_ESTIMATOR = "RidgeUntangleDemo"
-FAMILY_NUMBER = 80
+#: the next free family number: core/member_family_count.mojo's MEMBER_FAMILY_COUNT of this checkout (80 when the demo
+#: was written; 81 since the SingleCellData family, lane w630): read, never a second copy
+FAMILY_NUMBER = int(re.search(r"^comptime MEMBER_FAMILY_COUNT = (\d+)$", (
+    Path(__file__).resolve().parents[2] / "src/core/member_family_count.mojo").read_text(), re.M).group(1))
 FAMILY_LEAF = "src/core/member_family_untangle_demo.mojo"
 FAMILY_COUNT = "src/core/member_family_count.mojo"
 FAMILY_UNIT = "stats"

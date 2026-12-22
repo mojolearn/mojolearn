@@ -762,9 +762,12 @@
 # LEFT: AdditiveChi2Sampler.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: SkewedChi2Sampler.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: SingleCellData.set: Python's positional keywords (slot, key, data) are given by name in R
+# LEFT: SingleCellData.get: Python's positional keywords (slot, key) are given by name in R
+# LEFT: SingleCellData.keys: Python's positional keywords (slot) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "902132898164432759"
+.ml_schema_hash <- "1145745849320973312"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2389,7 +2392,10 @@
     attributes = c("n_features_in_", "_fit_X", "_valid_mask", "_missing_features")),
   SVGP = list(r_class = "mojolearn_svgp", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_f = list(output = "rows", shape = "[n]", query = 104L, call = "result"), predict_y = list(output = "rows", shape = "[n]", query = 105L, call = "result"), score = list(output = "scalar", shape = NULL)),
-    attributes = c("Z_", "q_mu_", "q_sqrt_", "alpha_", "C_", "elbo_", "precision_", "n_features_in_"))
+    attributes = c("Z_", "q_mu_", "q_sqrt_", "alpha_", "C_", "elbo_", "precision_", "n_features_in_")),
+  SingleCellData = list(r_class = "mojolearn_single_cell_data", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SINGLE_CELL_DATA", persistent = TRUE,
+    methods = list(set = list(output = "result", shape = NULL, query = 0L, rich = list(order = c("data", "indices", "indptr", "offsets", "categories", "category_offsets", "mask", "slot", "key"), arrays = list(list(name = "data", dtypes = c("F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"), optional = FALSE, variadic = FALSE), list(name = "indices", dtypes = c("I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "indptr", dtypes = c("I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "offsets", dtypes = c("I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "categories", dtypes = c("F32", "F64", "I8", "I32", "I64", "U8", "U32"), optional = TRUE, variadic = FALSE), list(name = "category_offsets", dtypes = c("I32", "I64"), optional = TRUE, variadic = FALSE), list(name = "mask", dtypes = c("U8"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "none", kind = "none")))), get = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("slot", "key"), outputs = list(list(name = "kind", kind = "data"), list(name = "data", kind = "data"), list(name = "indices", kind = "data"), list(name = "indptr", kind = "data"), list(name = "categories", kind = "data"), list(name = "mask", kind = "data"), list(name = "shape", kind = "data"), list(name = "ordered", kind = "data")))), keys = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("slot"), outputs = list(list(name = "keys", kind = "data")))), describe = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("container"), outputs = list(list(name = "contents", kind = "data", text = "json", raw = TRUE))))),
+    attributes = c())
 )
 
 # ivfpq_index: Approximate nearest-neighbor index with inverted lists and product-quantized rows (IVF-PQ). (man/ivfpq_index.Rd)
@@ -4729,6 +4735,11 @@ knn_imputer <- function(..., missing_values = NaN, n_neighbors = 5, weights = "u
 # svgp: Sparse variational Gaussian process regression with inducing points. (man/svgp.Rd)
 svgp <- function(n_inducing = 32, ..., inducing_points = NULL, kernel_variance = 1.0, lengthscale = 1.0, noise_variance = 1.0, jitter = 1e-06, numeric_mode = NULL, device = NULL) {
   .ml_model("SVGP", c(list(n_inducing = n_inducing, inducing_points = inducing_points, kernel_variance = kernel_variance, lengthscale = lengthscale, noise_variance = noise_variance, jitter = jitter, numeric_mode = numeric_mode, device = device)[c(!missing(n_inducing), !missing(inducing_points), !missing(kernel_variance), !missing(lengthscale), !missing(noise_variance), !missing(jitter), !missing(numeric_mode), !missing(device))], .ml_extra("svgp", 1L, ...)))
+}
+
+# single_cell_data: An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get. (man/single_cell_data.Rd)
+single_cell_data <- function() {
+  .ml_model("SingleCellData", c(list()))
 }
 
 # ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)
@@ -7661,6 +7672,11 @@ predict_y <- function(.model, ...) UseMethod("predict_y")
 
 predict_y.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "predict_y", ...)
 
+#' set of a model (the Python method `set`)
+set <- function(.model, ...) UseMethod("set")
+
+set.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set", ...)
+
 # ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes only
 
 `$.mojolearn_batch_feed` <- function(x, name) .ml_dollar(x, name, "call")
@@ -7879,7 +7895,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "ripley" = list(arrays = c("coords", "clusters", "support"), outputs = c(F_stat = "data", G_stat = "data", L_stat = "data", K_stat = "data", sims_stat = "data", bins = "data", pvalues = "data", clusters = "data", area = "data")),
   "nhood_enrichment" = list(arrays = c("clusters", "connectivities", "libraries"), outputs = c(zscore = "data", count = "data")),
   "co_occurrence" = list(arrays = c("coords", "clusters"), outputs = c(occ = "data", interval = "data")),
-  "adapters.h5ad.read_h5ad" = list(arrays = c(), outputs = c(keys = "data", kinds = "data", elements = "data"), by_key = c("elements")),
+  "adapters.h5ad.read_h5ad" = list(arrays = c(), outputs = c(adata = "state"), states = c("adata" = "SingleCellData")),
+  "adapters.h5ad.write_h5ad" = list(arrays = c(), outputs = c()),
   "cluster.hierarchy.linkage" = list(arrays = c("y"), outputs = c(Z = "data")),
   "cluster.hierarchy.fcluster" = list(arrays = c("Z", "R", "monocrit"), outputs = c(T = "data")),
   "cluster.hierarchy.cophenet" = list(arrays = c("Z", "Y"), outputs = c(c = "data", d = "data")),
@@ -8994,8 +9011,11 @@ nhood_enrichment <- function(clusters, connectivities, ..., libraries = NULL, n_
 # Co-occurrence score of cluster pairs as a function of distance (Squidpy's gr.co_occurrence).
 co_occurrence <- function(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NULL, backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL) .ml_function_call("co_occurrence", list(coords = coords, clusters = clusters), list(interval = interval, n_splits = n_splits, n_jobs = n_jobs, backend = backend, show_progress_bar = show_progress_bar, numeric_mode = numeric_mode, device = device)[c(!missing(interval), !missing(n_splits), !missing(n_jobs), !missing(backend), !missing(show_progress_bar), !missing(numeric_mode), !missing(device))], list(...))
 
-# Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+# Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
 adapters_h5ad$read_h5ad <- function(path, ..., keys = NULL) .ml_function_call("adapters.h5ad.read_h5ad", list(), list(path = path, keys = keys)[c(!missing(path), !missing(keys))], list(...))
+
+# Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+adapters_h5ad$write_h5ad <- function(filepath, adata, ..., compression = NULL, compression_opts = NULL, as_dense = NULL, convert_strings_to_categoricals = TRUE, dataset_kwargs = NULL, use = NULL, compat = NULL) .ml_function_call("adapters.h5ad.write_h5ad", list(), list(filepath = filepath, adata = adata, compression = compression, compression_opts = compression_opts, as_dense = as_dense, convert_strings_to_categoricals = convert_strings_to_categoricals, dataset_kwargs = dataset_kwargs, use = use, compat = compat)[c(!missing(filepath), !missing(adata), !missing(compression), !missing(compression_opts), !missing(as_dense), !missing(convert_strings_to_categoricals), !missing(dataset_kwargs), !missing(use), !missing(compat))], list(...))
 
 # Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
 cluster_hierarchy$linkage <- function(y, method = "single", metric = "euclidean", optimal_ordering = FALSE, device = NULL, ...) .ml_function_call("cluster.hierarchy.linkage", list(y = y), list(method = method, metric = metric, optimal_ordering = optimal_ordering, device = device)[c(!missing(method), !missing(metric), !missing(optimal_ordering), !missing(device))], list(...))

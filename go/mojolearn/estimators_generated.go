@@ -21,7 +21,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 902132898164432759
+const schemaHash int64 = 1145745849320973312
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -64500,6 +64500,190 @@ var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, quer
 
 var sVGPInfo = &estimatorInfo{name: "SVGP", params: paramsOf[SVGPParams], wrap: wrapAs[SVGP], fit: sVGPFitMethod, methods: []*methodInfo{sVGPFitMethod, sVGPPredictMethod, sVGPPredictFMethod, sVGPPredictYMethod, sVGPScoreMethod}, attributes: []string{"Z_", "q_mu_", "q_sqrt_", "alpha_", "C_", "elbo_", "precision_", "n_features_in_"}}
 
+// SingleCellData is An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get.
+//
+// Make it with NewSingleCellData; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSingleCellData checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSingleCellData makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SingleCellData (no LoadSingleCellData): its MarshalBinary and WriteFile are refused in the core's words.
+type SingleCellData struct {
+	*Model
+	cloner[SingleCellData]
+}
+type SingleCellDataSetArgs struct {
+	Key            Opt[string]    `ml:"key"`             // The element's key in its slot ('' for X and for a data frame's index). Default: ''.
+	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
+	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns). Default: None.
+	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
+	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them). Default: True.
+	Release        Opt[int]       `ml:"release"`         // The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none. Default: 0.
+	ReleaseContext Opt[int]       `ml:"release_context"` // The argument release is called with. Default: 0.
+}
+type SingleCellDataGetArgs struct {
+	Key  Opt[string] `ml:"key"`  // The element's key ('' for X and for a data frame's index). Default: ''.
+	Take Opt[bool]   `ml:"take"` // Hand the element's own parts over without a copy and remove it from the container. Default: False.
+}
+type SingleCellDataDescribeArgs struct {
+	Container  Opt[string]   `ml:"container"`  // Whose slot names the description uses: 'anndata', 'mudata' or 'sce'. Default: 'anndata'.
+	Modalities Opt[[]string] `ml:"modalities"` // A MuData object's modality names, added to the description. Default: None.
+}
+
+func (e *SingleCellData) bind(m *Model) {
+	*e = SingleCellData{m, cloner[SingleCellData]{m}}
+}
+
+var NewSingleCellData = newPlainOf[SingleCellData](singleCellDataInfo)
+var RestoreSingleCellData = restoreOf[SingleCellData](singleCellDataInfo)
+
+var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[SingleCellDataSetArgs]}
+
+// Set: Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp',
+// 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot (""
+// for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp,
+// varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array;
+// a sparse matrix is data with indices, indptr and shape; a text column is its UTF-8 bytes with
+// offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes
+// (-1 missing) with categories; a nullable array is its values with mask. By default (copy=True)
+// the container stores its own copy of the arrays, once, at the set. With copy=False they are
+// BORROWED: the container keeps them without a copy and reads them in place, so they must stay
+// alive and unchanged while it holds them (Python keeps them on the container object for you; in C,
+// C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia
+// keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the
+// default copy=True there). Setting an element again replaces it. The dimensions are checked as
+// AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has
+// n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.
+//
+// Arrays:
+//   - data: The element's values: a dense array, a sparse matrix's stored values, a categorical's
+//     codes, a nullable array's values, or a text column's UTF-8 bytes (uint8). A bool array is
+//     taken as bool.
+//   - indices: A sparse matrix's column indices (CSR) or row indices (CSC).
+//   - indptr: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
+//   - offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values.
+//     Without offsets a text column is its values each followed by a NUL byte.
+//   - categories: A categorical's categories: numbers, or text as uint8 bytes (with
+//     category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its
+//     column order, as text.
+//   - category_offsets: The offsets of text categories (Arrow's form, count + 1 values).
+//   - mask: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of
+//     data's shape.
+//
+// Keyword options (Keyword(name, value)):
+//   - slot: The slot: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X',
+//     'raw.var' or 'raw.varm' (required).
+//   - key: The element's key in its slot ("" for X and for a data frame's index) (default "").
+//   - kind: The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string',
+//     'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean',
+//     'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr:
+//     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a
+//     scalar: 'numeric-scalar'; else 'array') (default None).
+//   - shape: A sparse matrix's (rows, columns) (default None).
+//   - ordered: Whether a categorical's categories are ordered (default False).
+//   - copy: True: the container stores its own copy of the arrays (once, at the set). False: it
+//     borrows them without a copy (keep them alive and unchanged while it holds them) (default
+//     True).
+//   - release: The address of a C function void release(void *context), called exactly once when
+//     the container lets this element's arrays go (the element set again or taken, or the container
+//     freed; at once with copy=True, the default); never when the set is refused. 0: none (default
+//     0).
+//   - release_context: The argument release is called with (default 0).
+//
+// Outputs:
+//   - none: None.
+//
+// Set runs the Python method set (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SingleCellDataSetArgs{...}), or Arg(name, v) by name.
+func (e *SingleCellData) Set(data Array, indices Array, indptr Array, offsets Array, categories Array, categoryOffsets Array, mask Array, slot string, opts ...CallOption) error {
+	arrs_, keys_ := []Array{data, indices, indptr, offsets, categories, categoryOffsets, mask}, []string(nil)
+	_, err := modelOf(e).callAdmit(singleCellDataSetMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("slot", Str(slot))}, opts...))
+	return err
+}
+
+var singleCellDataGetMethod = &methodInfo{name: "get", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, args: argsOf[SingleCellDataGetArgs]}
+
+// Get: One element of the container as its parts: kind (its AnnData encoding), data, indices,
+// indptr, categories, mask (each an empty array when the element has no such part), shape and
+// ordered. Every part is a copy; with take=True the container's own parts are handed over without a
+// copy and the element leaves the container. Raises KeyError when the slot holds no such key.
+//
+// Keyword options (Keyword(name, value)):
+//   - slot: The slot (as set takes it) (required).
+//   - key: The element's key ("" for X and for a data frame's index) (default "").
+//   - take: Hand the element's own parts over without a copy and remove it from the container
+//     (default False).
+//
+// Outputs:
+//   - kind: The element's AnnData encoding-type ('array', 'csr_matrix', 'categorical', ...).
+//   - data: The values: a dense array in its own dtype and shape, a sparse matrix's stored values,
+//     a categorical's codes, a nullable array's values, a text column's values (text); for a data
+//     frame in uns, its index.
+//   - indices: A sparse matrix's indices (empty otherwise).
+//   - indptr: A sparse matrix's index pointers (empty otherwise).
+//   - categories: A categorical's categories (for a data frame in uns, its column order; empty
+//     otherwise).
+//   - mask: A nullable array's mask (empty otherwise).
+//   - shape: The element's shape: a dense array's extents, a sparse matrix's (rows, columns), a
+//     text column's (count,).
+//   - ordered: 1 when a categorical's categories are ordered, else 0.
+//
+// Get runs the Python method get (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SingleCellDataGetArgs{...}), or Arg(name, v) by name; its outputs (kind (data), data (data), indices (data), indptr (data), categories (data), mask (data), shape (data), ordered (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *SingleCellData) Get(slot string, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(singleCellDataGetMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}}, append([]CallOption{Keyword("slot", Str(slot))}, opts...))
+}
+
+var singleCellDataKeysMethod = &methodInfo{name: "keys", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
+
+// Keys: The keys of a slot's elements in order: a data frame's "" (its index) first, then its
+// columns in column order; a mapping slot's keys; uns's paths. Returns a list of str.
+//
+// Keyword options (Keyword(name, value)):
+//   - slot: The slot (as set takes it) (required).
+//
+// Outputs:
+//   - keys: The slot's keys, in order.
+//
+// Keys runs the Python method keys (a typed core admission: the values in Python's order, checked by the core); it returns keys (data).
+func (e *SingleCellData) Keys(slot string, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(singleCellDataKeysMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("slot", Str(slot))}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("keys"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var singleCellDataDescribeMethod = &methodInfo{name: "describe", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false, args: argsOf[SingleCellDataDescribeArgs]}
+
+// Describe: What the container holds, as the single-cell planner reads it
+// (adapters.single_cell.single_cell_plan's contents): the keys of the embeddings, graphs (each with
+// whether it is sparse) and matrices, the cell columns (each with whether it is categorical), the
+// feature columns and the metadata, under the slot names of container ('anndata', 'mudata' or
+// 'sce'). Returns a dict.
+//
+// Keyword options (Keyword(name, value)):
+//   - container: Whose slot names the description uses: 'anndata', 'mudata' or 'sce' (default
+//     'anndata').
+//   - modalities: A MuData object's modality names, added to the description (default None; a list
+//     of texts, Texts(v...)).
+//
+// Outputs:
+//   - contents: The description, as a JSON object.
+//
+// Describe runs the Python method describe (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SingleCellDataDescribeArgs{...}), or Arg(name, v) by name; it returns contents (data).
+func (e *SingleCellData) Describe(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(singleCellDataDescribeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("contents"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var singleCellDataInfo = &estimatorInfo{name: "SingleCellData", wrap: wrapAs[SingleCellData], fit: nil, methods: []*methodInfo{singleCellDataSetMethod, singleCellDataGetMethod, singleCellDataKeysMethod, singleCellDataDescribeMethod}, attributes: []string{}}
+
 // NewColumnTransformerMakeColumnTransformer is Python's ColumnTransformer.make_column_transformer(...): Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters are the fields of ColumnTransformerMakeColumnTransformerParams.
 func NewColumnTransformerMakeColumnTransformer(transformers Value, p ColumnTransformerMakeColumnTransformerParams, more ...Option) (*ColumnTransformer, error) {
 	o_, err_ := givenOptions(p, more)
@@ -65524,4 +65708,5 @@ var estimatorInfos = []*estimatorInfo{
 	labelSpreadingInfo,
 	kNNImputerInfo,
 	sVGPInfo,
+	singleCellDataInfo,
 }

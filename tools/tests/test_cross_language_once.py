@@ -39,7 +39,7 @@ ADDED = (DRIVER, JOB, CASES, ROOT / "tools/ops/cross_language_verdict.py",
          ROOT / "tools/ops/adapter_templates/cross_language.py", Path(__file__).resolve(), DOC,
          ROOT / "tools/tests/once_tests.py")
 #: the generated runners (tools/ops/adapter_templates/cross_language.py RUNNERS), present once the generator has run
-RUNNERS = ("src/capi/cross_language/cross_language.c", "cpp/cross_language/cross_language.cpp",
+RUNNERS = ("src/capi/tests/cross_language/cross_language.c", "cpp/cross_language/cross_language.cpp",
            "go/cross_language/main.go", "rust/cross_language/main.rs", "julia/cross_language/cross_language.jl",
            "python_capi/cross_language/cross_language.py", "r/cross_language/cross_language.R",
            "matlab/cross_language/cross_language.m", "lean/cross_language/Main.lean",

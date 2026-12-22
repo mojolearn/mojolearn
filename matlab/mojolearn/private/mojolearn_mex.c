@@ -4680,7 +4680,7 @@ static void ml_rich_array(const mxArray *a, const char *key, const void **data, 
     *dtype = f.dtype;
 }
 
-/* 'function_call', id, keys, values, types, array_keys, arrays, array_ranks[, by_key] -> [names (cell row), outputs (cell row),
+/* 'function_call', id, keys, values, types, array_keys, arrays, array_ranks -> [names (cell row), outputs (cell row),
  * notice_texts, notice_categories]: ONE CALL of function `id` with its named values and arrays (a list of arrays is its
  * key repeated, one per item, by Model.m). Every visible output in order: a scalar one number ([] when absent for these
  * values), an ARRAY of rank 0 .. 2 whose size the call gives allocated here as its MATLAB array and written by the core
@@ -4695,8 +4695,8 @@ static void cmd_function_call(ML_ARGS) {
      * the "__index_base__" Model.m sends; a BASE1 mark beside it shifted them twice) */
     ml_named_of(prhs[2], prhs[3], prhs[4], &v);
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
-    /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
-    const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
+    /* (Deleted, lane w630a: the optional 9th argument, the outputs of one RESULT field per key, genfix4 G4-1, whose one
+     * output was read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7) */
     /* (thin3-g2: the 10th argument, the followed outputs, is gone: mojolearn_function_output_dtypes below) */
     size_t given = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if ((given > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != given)) ||
@@ -4830,7 +4830,6 @@ static void cmd_function_call(ML_ARGS) {
         }
     }
     int64_t scalar = 0;
-    int any_keyed = 0;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
@@ -4866,33 +4865,6 @@ static void cmd_function_call(ML_ARGS) {
             if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
             continue;
         }
-        int keyed = 0;
-        for (size_t j = 0; by_key != NULL && j < mxGetNumberOfElements(by_key); j++) {
-            keyed |= !strcmp(ml_text(mxGetCell(by_key, (mwIndex)j), "a fields-by-key output"), oname[k]);
-        }
-        any_keyed |= keyed;
-        if (keyed && result != 0) {
-            /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
-             * RESULT field no output of the function names, as two cell rows {names; values} (Model.m makes the
-             * containers.Map: a key such as 'obs/cell_type.codes' is no struct field name) */
-            /* (audit adopt-r-matlab, item 1: from the directory, read once per call; was the count, then a name call
-             * and four per field) */
-            int64_t *fat = (int64_t *)mxMalloc(sizeof(int64_t) * (d.count > 0 ? (size_t)d.count : 1));
-            int64_t n_keyed = 0;
-            for (int64_t i = 0; i < d.count; i++) {
-                const char *name = ml_dir_name(&d, i);
-                int named = 0;  /* (ABI 15: the core's public names only; no '@' / notices filter here) */
-                for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
-                if (!named) fat[n_keyed++] = i;
-            }
-            mxArray *pair = mxCreateCellMatrix(2, (mwSize)n_keyed);
-            for (int64_t i = 0; i < n_keyed; i++) {
-                mxSetCell(pair, (mwIndex)(2 * i), ml_cstr(ml_dir_name(&d, fat[i])));
-                mxSetCell(pair, (mwIndex)(2 * i + 1), ml_result_field_at(result, &d, fat[i]));
-            }
-            mxSetCell(outs, (mwIndex)k, pair);
-            continue;
-        }
         /* (an ENTRY-TYPED output, "dtype": "entry" (accuracy_score's score, the confusion matrices), exists and is read
          * from the RESULT below; an absent one is NONE above: lane behind-c-b, E4, the sizing's "rank 0, dtype -1" test
          * of absence deleted) */
@@ -4904,11 +4876,11 @@ static void cmd_function_call(ML_ARGS) {
         if (at < 0) continue;
         mxSetCell(outs, (mwIndex)k, ml_result_field_at(result, &d, at));
     }
-    if (result != 0 && !any_keyed) {
+    if (result != 0) {
         /* (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
          * output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack /
          * unpack's w and b beside 'weights', deeponet_backward's branch_weights_0: 'no output named w'). From the
-         * directory read once per call; a fields-by-key output already answers those fields, so none is added then. */
+         * directory read once per call. */
         int64_t n_extra = 0;
         int64_t *extra = (int64_t *)mxMalloc(sizeof(int64_t) * (d.count > 0 ? (size_t)d.count : 1));
         for (int64_t i = 0; i < d.count; i++) {  /* (the RESULT's public fields: a handful) */

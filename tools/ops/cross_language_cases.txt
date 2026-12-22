@@ -129,3 +129,4 @@ SURVIVAL	family	SURVIVAL	-	the survival fitters take durations and events (anoth
 SURVX	family	SURVX	-	the competing-risk fitters take list values
 TEXT_FEATURES	family	TEXT_FEATURES	-	the text vectorizers take text inputs, another input form than the cases here
 TSNE	family	TSNE	-	TSNE answers its embedding only through fit_transform, not a fitted digest with a method
+SINGLE_CELL_DATA	family	SINGLE_CELL_DATA	-	the container is filled by method calls (set, then get): a call chain, which no case here passes; every language replays src/capi/tests/member_cases_w630.json

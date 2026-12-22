@@ -678,14 +678,10 @@ classdef Model < handle
             % (lane adapters-thin K3: the whole RESULT rides as a 5th output, `formed`, read by the one nested reader for
             % the outputs the core answers nested)
             % (thin3-g2, thin2-core row 18: no 'follows' pairs: the gateway asks the core the followed dtypes)
-            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
-                % adapters4 (genfix4 G4-1): the outputs of one RESULT field per key come back as {names; values}
-                [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
-                                                                    vtypes, akeys, arrays, ranks, spec.by_key);
-            else
-                [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
-                                                                    vtypes, akeys, arrays, ranks);
-            end
+            % (Deleted, lane w630a: the 'by_key' outputs, genfix4 G4-1's one RESULT field per key, whose one output was
+            % read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
+            [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
+                                                                vtypes, akeys, arrays, ranks);
             % (wave 2, the reader rule of the Go, Rust, C++ and Lean adapters) an output the RESULT keeps only as dotted
             % fields and no field of its own name (a CSR output's .indptr / .indices / .data / .shape: neighbors_graph's
             % distances, shared_neighbors_graph's graph) is nested too, whether or not the manifest lists it: it was
@@ -724,15 +720,6 @@ classdef Model < handle
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
-            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
-                for k = find(ismember(onames, spec.by_key))
-                    % a containers.Map {key -> its field} (a key such as 'obs/cell_type.codes' is no struct field)
-                    pair = outs{k};
-                    if iscell(pair) && size(pair, 1) == 2
-                        outs{k} = containers.Map(pair(1, :), pair(2, :), 'UniformValues', false);
-                    end
-                end
-            end
             % (thin4-g2 audit: 'state_rows', the spec field thin3-g2 renamed from 'state_names'; the old name left a function
             % of state rows only, cross_validate's estimator, without its models)
             if isfield(spec, 'state_rows') || isfield(spec, 'handle_names')

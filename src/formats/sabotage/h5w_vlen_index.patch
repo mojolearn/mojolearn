@@ -1,0 +1,12 @@
+diff --git a/formats/hdf5_write.mojo b/formats/hdf5_write.mojo
+--- a/formats/hdf5_write.mojo
++++ b/formats/hdf5_write.mojo
+@@ -911,7 +911,7 @@ def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: List[Int], count: Int) raises -> List[UInt8]:
+             var n = _IntP(unsafe_from_address=lengths_at)[k]
+             var index = k % H5W_GCOL_OBJECTS + 1
+             var o = H5U8P(unsafe_from_address=piece_at + p)
+-            o[0] = UInt8(index & 255)
++            o[0] = UInt8((index + 1) & 255)  # SABOTAGE h5w-vlen-index (lane w631): a heap object's index one past its record's
+             o[1] = UInt8(index >> 8)
+             for j in range(8):  # small-loop(the object's size word)
+                 o[8 + j] = UInt8((n >> (8 * j)) & 255)

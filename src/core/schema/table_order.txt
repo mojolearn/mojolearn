@@ -11,3 +11,4 @@
 # (the indexes after it move once): set the base to the count the generator names. The generator refuses a name
 # listed twice, a name no schema has, and a base that is not the count of the estimators no line names.
 base 467
+SingleCellData
