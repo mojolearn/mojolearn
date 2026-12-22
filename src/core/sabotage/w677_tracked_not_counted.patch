@@ -1,10 +1,10 @@
 --- a/sequence/sequential_member.mojo
 +++ b/sequence/sequential_member.mojo
-@@ -2595,7 +2595,7 @@
-     state, `_bn_restart`), plus the batches trained since (every training forward of a fit or step updates the running
-     statistics once)."""
+@@ -2608,7 +2608,7 @@
+     Sequential's every batch norm sees every training forward. Read once per state_dict entry (a call, not a loop of
+     the fit)."""
      var base = slot[].bn_base[layer] if layer < len(slot[].bn_base) else 0
--    return base + _trained_batches(slot)
+-    return base + _trained_batches(slot) + slot[].bn_shift
 +    return base  # SABOTAGE w677-tracked-not-counted: num_batches_tracked leaves the trained batches out
 
 

@@ -1,6 +1,6 @@
 --- a/sequence/sequential_member.mojo
 +++ b/sequence/sequential_member.mojo
-@@ -2432,7 +2432,7 @@
+@@ -2448,7 +2448,7 @@
      a recurrent record without one (a one-layer LSTM, GRU or RNN), "" for every other record."""
      if layer.suffix.byte_length() > 0:
          return layer.suffix.copy()

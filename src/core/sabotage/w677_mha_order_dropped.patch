@@ -1,6 +1,6 @@
 --- a/sequence/sequential_member.mojo
 +++ b/sequence/sequential_member.mojo
-@@ -2413,7 +2413,7 @@
+@@ -2429,7 +2429,7 @@
      out_proj.bias (params_ holds in_proj, out_proj.weight, then the biases), without its biases when bias=False (PyTorch
      registers none; params_ keeps them at zero); every other record's in params_ order."""
      var order = List[Int](capacity=n)
