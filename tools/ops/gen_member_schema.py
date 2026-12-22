@@ -10936,8 +10936,32 @@ def check_verify_lanes(estimators, functions=()):
                 problem("%s %s" % (path.name, name), "expect_source states where an expect list comes from: "
                         "give the expect list")
                 continue
+            # lane w695b: a make's "construct_of" (another estimator's own verify construct) is resolved here as a
+            # function's conformance.verify form resolves it (tools/ops/gen_function_schema.py `check_verify_form`) and
+            # an estimator lane's make does (`_construct_of`): the table reads "construct" only, so a lane's make kept
+            # as given was made with no values (identity.judged.tokenizer-for: TrainedBpeVocabulary() refused "missing
+            # 1 required positional argument: 'tokens'")
+            fn_verify = dict(x.get("verify") or {})
+            fn_makes, resolved = fn_verify.get("makes"), True
+            if isinstance(fn_makes, list) and any(isinstance(m, dict) and "construct_of" in m for m in fn_makes):
+                fn_verify["makes"] = []
+                for m in fn_makes:
+                    if isinstance(m, dict) and "construct_of" in m:
+                        wm = "%s %s" % (path.name, name)
+                        if "construct" in m:
+                            problem(wm, "construct_of replaces construct")
+                            resolved = False
+                            break
+                        construct = _construct_of(by_class, m["construct_of"], wm)
+                        if construct is None:
+                            resolved = False
+                            break
+                        m = dict({k: v for k, v in m.items() if k != "construct_of"}, construct=construct)
+                    fn_verify["makes"].append(m)
+            if not resolved:
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
-                                   "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
+                                   "arrays": list(x.get("arrays", [])), "verify": fn_verify,
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
             if expect is not None:
                 function_lanes[-1]["expect"] = [dict(e) for e in expect]
