@@ -415,10 +415,18 @@ func (t *DLPackTensor) word() int64 {
 // view: the managed tensor's address with the direct form's word (one case of the packer, once per array per call;
 // rows and columns are not read for it).
 func (t *DLPackTensor) view() (arrayView, error) {
-	if t == nil || t.managed == nil {
+	if t == nil {
 		return arrayView{absent: true}, nil
 	}
-	return arrayView{ptr: t.managed, rows: 1, cols: 1, dtype: t.word()}, nil // (C memory: nothing to pin)
+	if t.managed == nil {
+		// lane w687a: a closed or released owner is not an absent optional array (it was given): refused, never NULL
+		return arrayView{}, newError("ValueError", "mojolearn: a DLPackTensor given to a call was closed or released")
+	}
+	// lane w687a: THE OWNER pinned for the call (pinTo / blockWord pin `pins` on the call's runtime.Pinner): the
+	// Pinner holds the *DLPackTensor, so it stays reachable and its finalizer (Close: the producer's deleter) cannot run
+	// while C reads the tensor, even when the caller's own variable is dead after the call is made. The tensor's memory
+	// is C memory (Pin does nothing for it). One slice of one pointer per DLPack array, paid only by such a call.
+	return arrayView{ptr: t.managed, rows: 1, cols: 1, dtype: t.word(), pins: []unsafe.Pointer{unsafe.Pointer(t)}}, nil
 }
 
 type dlpackOut struct{ t *DLPackTensor }
