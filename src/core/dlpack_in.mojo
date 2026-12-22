@@ -171,6 +171,193 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     _ = DEVICE_ARRAY_WORDS  # (the device descriptor is the same 22 words: capi MOJOLEARN_DEVICE_ARRAY_WORDS)
 
 
+# ---- lane w687 (ABI 17; Andrew, 2026-12-23: "the device hand-over is done through the C ABI and MANAGED INSIDE THE
+# MOJO CORE, with the least possible glue per language"): THE DIRECT FORM. An array's address is the DLPack managed
+# tensor ITSELF, its dtype word MOJOLEARN_LAYOUT_DLPACK (32768) or-ed with MOJOLEARN_DLPACK_VERSIONED (1) for a
+# DLManagedTensorVersioned and, where the caller lets the core write it, MOJOLEARN_ARRAY_INOUT (512); its rank and shape
+# words are not read (the tensor states them). The C entry that receives it LOWERS it once, before any reader sees the
+# call: `dlpack_describe` into words this call owns (a host tensor the strided descriptor, a CUDA / ROCm tensor the
+# core's device record), the array's pointer, dtype word, rank and shape replaced in the call's own copy of its
+# block; the description is freed when the entry returns, on every path (a Mojo value: the entry names it again after
+# its body). The caller's block is never written. No struct of the interface changes: a new value of the existing dtype
+# word. The core NEVER calls the producer's deleter (the DLPack consumer, the caller's owner object, does, once).
+# CARE: one compare per array per call on the dtype word (`dlpack_lower_block`'s first pass; a block with no DLPack
+# entry is passed through as given: nothing copied, nothing allocated); the copy and the description are paid only by a
+# call that gives a DLPack tensor, once per such array, outside every loop over rows or elements.
+
+#: capi MOJOLEARN_LAYOUT_DLPACK: the array's address is a DLManagedTensor (with MOJOLEARN_DLPACK_VERSIONED in the low byte:
+#: a DLManagedTensorVersioned)
+comptime DLPACK_LAYOUT_DLPACK = 32768
+#: capi MOJOLEARN_ARRAY_INOUT ("the core writes this array")
+comptime _DLPACK_ARRAY_INOUT = 512
+#: the words one lowered tensor owns: its 22-word description, then describe's 4 info words
+comptime _LOWERED_WORDS = 26
+
+
+def _c_name(keys: Int, i: Int) -> String:
+    """Array `i`'s name in a refusal: the caller's key when it gave names, else "array <i>". Refusals only."""
+    if keys != 0:
+        var at = Int(_I64P(unsafe_from_address=keys)[i])
+        if at != 0:
+            var bytes = List[UInt8]()
+            var src = _U8P(unsafe_from_address=at)
+            var k = 0
+            while src[k] != 0 and k < 256:  # small-loop(the bytes of one array name, at most 256 in a refusal)
+                bytes.append(src[k])
+                k += 1
+            return String(unsafe_from_utf8=bytes)
+    return "array " + String(i)
+
+
+def _lowered_word(word: Int, info: Int, what: String, inout_refused: Bool) raises -> Int:
+    """The dtype word a described tensor is passed with: describe's info[0], with MOJOLEARN_ARRAY_INOUT kept when the
+    caller gave it. A read-only tensor (DLPack 1.x READ_ONLY: info[1] 0) given INOUT is refused in words where the core
+    must write it (`inout_refused`: a block's output array) and taken read-only where writing is only allowed (a copy=False
+    X: the core then copies, as for any read-only array)."""
+    var out = _I64P(unsafe_from_address=info)
+    var lowered = Int(out[0])
+    if (word & _DLPACK_ARRAY_INOUT) != 0:
+        if Int(out[1]) != 0:
+            lowered |= _DLPACK_ARRAY_INOUT
+        elif inout_refused:
+            raise Error("ValueError: " + what + ": a DLPack tensor its producer marked read-only cannot be written by "
+                + "the core (MOJOLEARN_ARRAY_INOUT): give a writable tensor")
+    return lowered
+
+
+def _direct_word_check(word: Int, what: String) raises:
+    """The direct form's word carries MOJOLEARN_LAYOUT_DLPACK, optionally MOJOLEARN_DLPACK_VERSIONED and
+    MOJOLEARN_ARRAY_INOUT, and nothing else (the tensor states its dtype and layout). Once per DLPack array."""
+    if (word & ~(DLPACK_LAYOUT_DLPACK | DLPACK_VERSIONED | _DLPACK_ARRAY_INOUT)) != 0:
+        raise Error("ValueError: " + what + ": a DLPack tensor's dtype word is MOJOLEARN_LAYOUT_DLPACK, with "
+            + "MOJOLEARN_DLPACK_VERSIONED for a DLManagedTensorVersioned and MOJOLEARN_ARRAY_INOUT where the core may "
+            + "write it; got " + String(word))
+
+
+struct DLPackLowered(Movable):
+    """A call's array block as its readers see it (`dlpack_lower_block`): the caller's own addresses when no entry is a
+    DLPack tensor, else this call's copies of the pointers, ranks, shape addresses and dtype words with each DLPack
+    entry replaced by its description (`words`, owned here). Alive until the entry returns: the entry names it again
+    after its body."""
+    var arrays: Int
+    var ranks: Int
+    var shapes: Int
+    var dtypes: Int
+    var ptr_copy: List[Int]
+    var rank_copy: List[Int64]
+    var shape_copy: List[Int]
+    var dtype_copy: List[Int64]
+    var words: List[Int64]
+
+    def __init__(out self, arrays: Int, ranks: Int, shapes: Int, dtypes: Int):
+        self.arrays = arrays
+        self.ranks = ranks
+        self.shapes = shapes
+        self.dtypes = dtypes
+        self.ptr_copy = List[Int]()
+        self.rank_copy = List[Int64]()
+        self.shape_copy = List[Int]()
+        self.dtype_copy = List[Int64]()
+        self.words = List[Int64]()
+
+
+def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int) raises -> DLPackLowered:
+    """The array block of one C call (n entries: data addresses, int64 ranks, shape addresses, int64 dtype words; `keys`
+    the names or 0) with every DLPack entry lowered (module note: THE DIRECT FORM). A caller's own device record
+    (MOJOLEARN_LAYOUT_DEVICE without MOJOLEARN_LAYOUT_DLPACK) is refused in words: a device array is given as its DLPack
+    tensor, one public way. One compare per entry for a block with none; refusals name the array."""
+    var low = DLPackLowered(arrays, ranks, shapes, dtypes)
+    if n <= 0 or dtypes == 0 or arrays == 0:
+        return low^
+    var dw = _I64P(unsafe_from_address=dtypes)
+    var count = 0
+    for i in range(n):  # small-loop(the call's arrays: one compare each)
+        var word = Int(dw[i])
+        if word >= 0 and (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) != 0:
+            if (word & DLPACK_LAYOUT_DLPACK) == 0:
+                raise Error("ValueError: " + _c_name(keys, i) + ": a device array is given as its DLPack tensor "
+                    + "(MOJOLEARN_LAYOUT_DLPACK, the DLManagedTensor's address where the array goes); the device "
+                    + "record is the core's own")
+            count += 1
+    if count == 0:
+        return low^
+    var ap = _I64P(unsafe_from_address=arrays)
+    low.ptr_copy = List[Int](capacity=n)
+    low.rank_copy = List[Int64](capacity=n)
+    low.shape_copy = List[Int](capacity=n)
+    low.dtype_copy = List[Int64](capacity=n)
+    for i in range(n):  # small-loop(the call's arrays: the block copied once, only when it holds a DLPack tensor)
+        low.ptr_copy.append(Int(ap[i]))
+        low.rank_copy.append(_I64P(unsafe_from_address=ranks)[i] if ranks != 0 else Int64(0))
+        low.shape_copy.append(Int(_I64P(unsafe_from_address=shapes)[i]) if shapes != 0 else 0)
+        low.dtype_copy.append(dw[i])
+    low.words = List[Int64](length=count * _LOWERED_WORDS, fill=Int64(0))
+    var base = Int(low.words.unsafe_ptr())
+    var k = 0
+    for i in range(n):  # small-loop(the call's arrays)
+        var word = Int(low.dtype_copy[i])
+        if word < 0 or (word & DLPACK_LAYOUT_DLPACK) == 0:
+            continue
+        var what = _c_name(keys, i) if (word & ~(DLPACK_LAYOUT_DLPACK | DLPACK_VERSIONED | _DLPACK_ARRAY_INOUT)) != 0 else String("")
+        _direct_word_check(word, what)
+        var managed = low.ptr_copy[i]
+        if managed == 0:
+            continue  # an absent optional array stays absent (NULL)
+        var desc = base + k * _LOWERED_WORDS * 8
+        var info = desc + 22 * 8
+        try:
+            dlpack_describe(managed, word & DLPACK_VERSIONED, desc, info)
+        except error:
+            raise Error(String(error) + " (" + _c_name(keys, i) + ")")
+        low.dtype_copy[i] = Int64(_lowered_word(word, info, _c_name(keys, i), True))
+        low.ptr_copy[i] = desc
+        low.rank_copy[i] = _I64P(unsafe_from_address=info)[2]
+        low.shape_copy[i] = desc + 6 * 8  # the description's extents, words 6 .. 13
+        k += 1
+    low.arrays = Int(low.ptr_copy.unsafe_ptr())
+    low.ranks = Int(low.rank_copy.unsafe_ptr())
+    low.shapes = Int(low.shape_copy.unsafe_ptr())
+    low.dtypes = Int(low.dtype_copy.unsafe_ptr())
+    return low^
+
+
+struct DLPackOne(Movable):
+    """One array argument of a C call (X, y or sample_weight) as its readers see it (`dlpack_lower_one`): the caller's
+    pointer and word, or this call's description of a DLPack tensor (`words`, owned here, alive until the entry
+    returns)."""
+    var data: Int
+    var word: Int
+    var words: List[Int64]
+
+    def __init__(out self, data: Int, word: Int):
+        self.data = data
+        self.word = word
+        self.words = List[Int64]()
+
+
+def dlpack_lower_one(data: Int, word: Int, what: StaticString) raises -> DLPackOne:
+    """X, y or sample_weight of one C call with a DLPack tensor lowered (module note: THE DIRECT FORM; INOUT on X means
+    "may be written", so a read-only tensor is taken read-only). One compare for any other argument; a caller's own
+    device record refused as `dlpack_lower_block` refuses it."""
+    var one = DLPackOne(data, word)
+    if data == 0 or word < 0 or (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) == 0:
+        return one^
+    if (word & DLPACK_LAYOUT_DLPACK) == 0:
+        raise Error("ValueError: " + String(what) + ": a device array is given as its DLPack tensor "
+            + "(MOJOLEARN_LAYOUT_DLPACK); the device record is the core's own")
+    _direct_word_check(word, String(what))
+    one.words = List[Int64](length=_LOWERED_WORDS, fill=Int64(0))
+    var desc = Int(one.words.unsafe_ptr())
+    var info = desc + 22 * 8
+    try:
+        dlpack_describe(data, word & DLPACK_VERSIONED, desc, info)
+    except error:
+        raise Error(String(error) + " (" + String(what) + ")")
+    one.word = _lowered_word(word, info, String(what), False)
+    one.data = desc
+    return one^
+
+
 def dlpack_free(managed: Int, flags: Int):
     """Call the tensor's deleter once (DLManagedTensor's @56, DLManagedTensorVersioned's @16), when it has one. The
     caller calls this exactly once per tensor, after the last call that reads it (module note: OWNERSHIP). Never
