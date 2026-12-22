@@ -651,6 +651,9 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   is best"): results, the macOS 15 defect, a request for the reviewer's crash trace and chip, agreement on CI and tag
   order, and a question on the registry's preferred path for binaries (no exception asked; the pull request stays on
   hold). Text: `~/mojolearn-evidence/julia-segv-0.9.1/COMMENT_posted.md`.
+  (d) 2026-12-22: the workflow is carried onto the integration branch (lane w700, two commits of `ci/julia-pkg-test`
+  unchanged), so it reaches main with 0.9.2 and can be started by hand for any revision (`rev` input); the default
+  revision it installs is the 0.9.1 records commit until the 0.9.2 records exist: set it at the release.
   DEFECT TO FIX IN 0.9.2 (every language on macOS, not only Julia): the Metal libraries are built on macOS 26 and
   fail to load on macOS 15; the package neither declares that minimum nor falls back. Decide and implement: the
   minimum macOS for the Metal library (build with the lowest deployment target Metal's features we use allow), and
