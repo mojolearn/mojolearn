@@ -5323,6 +5323,13 @@ impl Estimator {
         Ok(Some(out))
     }
 
+    /// A one-number attribute that may be Python's None (best_loss_ after early stopping): None for a read of no element
+    /// (the core's MOJOLEARN_DTYPE_NONE), else its number. The same one read as [`Estimator::attribute_f64`].
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
+    pub(crate) fn attribute_optional_number<T: Element>(&self, attribute: &CStr) -> Result<Option<T>> {
+        Ok(self.attribute_matrix::<T>(attribute)?.as_slice().first().copied())
+    }
+
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_f64(&self, attribute: &CStr) -> Result<f64> {
         let m = self.attribute_matrix::<f64>(attribute)?;

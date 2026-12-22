@@ -279,9 +279,8 @@ fits, a judged verify lane, a fault arm, one library unit.
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
-  four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, SGD `early_stopping` /
-  `validation_fraction` / `n_iter_no_change` / `average` and MLP `early_stopping`, were NOT started and stay owed:
-  refused_params_2026-12-23.tsv rows sgd.json 19-287 and mlp.json 108 / 564). Owed by w689: (1) a random fit takes
+  four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
+  `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes
   the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
   on Apple) because the fused / two-step forms read each coordinate from the epoch's start buffer: a fused variant
   that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a

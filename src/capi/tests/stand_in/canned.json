@@ -461,6 +461,8 @@
       {"name": "n_iter_", "dtype": "I64", "shape": [], "values": [3]},
       {"name": "inertia_", "dtype": "F64", "shape": [], "values": [2.5]},
       {"name": "n_features_in_", "dtype": "I64", "shape": [], "values": [2]},
+      {"name": "best_loss_", "dtype": "NONE", "shape": []},
+      {"name": "best_validation_score_", "dtype": "F64", "shape": [], "values": [0.75]},
       {"name": "objective_", "dtype": "F64", "shape": [], "values": [0.75]},
       {"name": "retcode_", "dtype": "I32", "shape": [], "values": [0]},
       {"name": "coef_", "dtype": "F32", "shape": [1, 2], "values": [0.25, -0.5]},

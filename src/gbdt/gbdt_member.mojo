@@ -121,8 +121,9 @@ per-row work (the code scan, the NaN scan, the column-major copy, the
 widening cast) splits rows or columns over the host workers.
 """
 from std.memory import unsafe_memcpy, bitcast
-from std.math import isfinite, ceil
+from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
+from core.holdout_split import holdout_count, holdout_mask
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
@@ -1799,20 +1800,10 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
 
 
 
-@always_inline
-def _splitmix(mut state: UInt64) -> UInt64:
-    """splitmix64: the next word of the validation split's row draw."""
-    state += UInt64(0x9E3779B97F4A7C15)
-    var z = state
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """scikit-learn's early stopping without an eval_set (n_iter_no_change set): ceil(validation_fraction * rows)
-    rows set aside (scikit-learn's test_size), drawn from random_state, stratified by class for the classifier (each
-    class gives its rounded share and keeps at least one training row, as train_test_split(stratify=y)), and the fit
+    rows set aside (scikit-learn's test_size), drawn from random_state, stratified by class for the classifier (as
+    train_test_split(stratify=y): core/holdout_split.mojo, its refusals too), and the fit
     run on the other rows with those as its held-out set (the learner's 'Iter' detector reads its loss); the caller's
     views come back after. The held-out rows carry no weights (the held-out set takes none). The row draw is serial by
     nature (Fisher-Yates: each swap reads the order the last left); the two row copies split rows over the host
@@ -1853,7 +1844,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
         return
-    var n_val = Int(ceil(identical_mul64(vfrac, Float64(rows))))
+    var n_val = holdout_count(vfrac, rows)
     if vfrac < 0.0:
         # an int validation_fraction (HistGradientBoosting): that many rows
         n_val = Int(-vfrac)
@@ -1861,38 +1852,27 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if n_val < 1 or n_val >= rows:
         raise Error("ValueError: validation_fraction=" + String(vfrac) + " sets aside " + String(n_val) + " of "
             + String(rows) + " rows; the training and the validation rows must both be non-empty")
-    var order = List[Int](length=rows, fill=0)
-    for i in range(rows):  # native data loop (the identity order, one write per row)
-        order[i] = i
-    var state = UInt64(abs(slot[].config.random_state))
-    for i in range(rows - 1, 0, -1):  # native data loop (Fisher-Yates: serial by nature, one draw per row)
-        var j = Int(_splitmix(state) % UInt64(i + 1))
-        var swapped = order[i]
-        order[i] = order[j]
-        order[j] = swapped
-    var held_out = List[UInt8](length=rows, fill=0)
-    if classifier:
-        var k = max(call[].classes, 1)
+    # THE HOLD-OUT SPLIT (core/holdout_split.mojo, lane w698: the draw and the per-class counts, one body with the SGD
+    # family and the MLPs). WHY THE COUNTS CHANGED (bits change): scikit-learn's train_test_split(stratify=y) holds out
+    # exactly ceil(fraction rows) rows, the training part taking each class's `_approximate_mode` share (its floor, then
+    # the largest remainders); the rounded per-class quota this replaces held out another number: class counts 5 and 5 at
+    # 0.1 gave 1 + 1 = 2 rows (5 x 0.1 + 0.5 = 1.0) where scikit-learn holds out ceil(1.0) = 1
+    var held_out = holdout_mask(rows, n_val, call[].y.data if classifier else 0, max(call[].classes, 1),
+                                UInt64(abs(slot[].config.random_state)))
+    if classifier and slot[].sk[_SK_W_FAMILY] == 1.0:
+        # GradientBoostingClassifier's own refusal (sklearn/ensemble/_gb.py; HistGradientBoostingClassifier has none): a
+        # small class whose training share is zero rows. A flag a class, one pass a fit that stops early
         var codes = _I32P(unsafe_from_address=call[].y.data)
-        var counts = List[Int](length=k, fill=0)
-        for i in range(rows):  # native data loop (one class count per row)
-            var c = Int(codes[i])
-            if c < 0 or c >= k:
-                raise Error("ValueError: a GradientBoostingClassifier member reads the class codes 0 .. "
-                    + String(k - 1))
-            counts[c] += 1
-        var quota = List[Int](length=k, fill=0)
-        for c in range(k):  # small-loop(classes)
-            quota[c] = min(Int(identical_mul64(Float64(counts[c]), vfrac) + 0.5), max(counts[c] - 1, 0))
-        for t in range(rows):  # native data loop (the drawn order, one test per row)
-            var r = order[t]
-            var c = Int(codes[r])
-            if quota[c] > 0:
-                held_out[r] = 1
-                quota[c] -= 1
-    else:
-        for t in range(n_val):  # native data loop (the first n_val rows of the drawn order)
-            held_out[order[t]] = 1
+        var seen = List[UInt8](length=max(call[].classes, 1), fill=0)
+        var trained = List[UInt8](length=max(call[].classes, 1), fill=0)
+        for i in range(rows):  # native data loop (two flags per row, once per fit)
+            seen[Int(codes[i])] = 1
+            if held_out[i] == 0:
+                trained[Int(codes[i])] = 1
+        for c in range(len(seen)):  # small-loop(classes)
+            if seen[c] != trained[c]:
+                raise Error("ValueError: The training data after the early stopping split is missing some classes. Try "
+                    + "using another random seed.")
     # each row's place in its part: the rows keep their order within the training and the validation part
     var place = List[Int](length=rows, fill=0)
     var n_eval = 0
@@ -1904,9 +1884,6 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         else:
             place[i] = n_train
             n_train += 1
-    if n_eval == 0 or n_train == 0:
-        raise Error("ValueError: validation_fraction=" + String(vfrac) + " leaves no validation rows: each class "
-            + "keeps at least one training row; give more rows or a larger validation_fraction")
     var x_train = List[Float32](length=n_train * cols, fill=0.0)
     var x_eval = List[Float32](length=n_eval * cols, fill=0.0)
     var y_train = List[UInt32](length=n_train, fill=0)
@@ -1971,7 +1948,6 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(w_train)
     _ = len(held_out)
     _ = len(place)
-    _ = len(order)
 
 
 def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:

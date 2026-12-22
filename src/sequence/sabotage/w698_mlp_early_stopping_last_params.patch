@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -1132,7 +1132,7 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
+     # lane ag-fusion: return the tape's storage now, not at the end of ex
+     tape.release(ex)
+     comptime if EARLY:
+-        P = Pbest  # restore the best epoch's parameters (scikit-learn's _best_coefs)
++        _ = Pbest  # SABOTAGE w698-mlp-early-stopping-last-params: the last epoch's parameters are returned
+     if progress_address:
+         var saved = FP(unsafe_from_address=next_moments)
+         ex.download_async(Pio, P, np_)

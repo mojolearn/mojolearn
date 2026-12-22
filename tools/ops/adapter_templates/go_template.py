@@ -102,7 +102,7 @@ RUNTIME_NAMES = {
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr", "stateAs",
     "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
-    "methodInfo", "nilModel", "modelOf", "blockWord", "memberExtents", "int64Words", "newModel", "splitCall", "attributeAs", "attributeScalar",
+    "methodInfo", "nilModel", "modelOf", "blockWord", "memberExtents", "int64Words", "newModel", "splitCall", "attributeAs", "attributeScalar", "attributeOptional",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",
     "schemaHash", "estimatorInfos", "conformanceSchemaHash", "conformanceFixtures", "conformanceCases",
@@ -1874,6 +1874,9 @@ def accessor_parts(a, known):
         # ABI 10 decision (f): the state's own shape (mojolearn_estimator_attribute_shape), as a Tensor of that rank
         by = " Its rank is the fitted model's own (%s)." % " or ".join(a["shapes"]) if a.get("shapes") else ""
         return "*Tensor[%s]" % elem, "attributeTensor[%s](modelOf(e), %s)" % (elem, key), by + pos
+    if a.get("optional_number"):
+        # lane w698c (plan.optional_number): one number that may be Python's None
+        return "*%s" % elem, "attributeOptional[%s](modelOf(e), %s)" % (elem, key), " Python's None is nil." + pos
     if a.get("rank") == 0:
         return elem, "attributeScalar[%s](modelOf(e), %s)" % (elem, key), pos
     if a.get("rank") == 1:

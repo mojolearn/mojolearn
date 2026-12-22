@@ -2098,3 +2098,10 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# 
 # weight word, so Tape.cross_entropy_classes' weighted mean is divided by the kept count (every column); Sequential.compile(weight=): identity.sequential-compile-class-weight.ignore WRONG
 # ((-9.333, 9.333) for (-4, 4))
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
+# w698-mlp-early-stopping-last-params: sequence/mlp_fit.mojo returns the last epoch's parameters, not the best epoch's
+# (every executor); unit 2 of the check: the restored parameters are the one-epoch fit's. C smoke: member case
+# mlp_early_stopping_keeps_the_best_epoch
+checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_last_params.patch
+# w698-mlp-early-stopping-checkpoint: sequence/ops_impl.mojo hands an early-stopped fit no optimizer checkpoint (every
+# executor); unit 2: its moments are the plain fit's. C smoke: member case mlp_early_stopping_then_partial_fit
+checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_checkpoint.patch

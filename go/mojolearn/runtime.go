@@ -4476,6 +4476,20 @@ func attributeScalar[T Number](m *Model, name string) (T, error) {
 	return a.Data[0], nil
 }
 
+// attributeOptional reads a scalar attribute that may be Python's None (best_loss_ after early stopping): nil for None,
+// else a pointer to its number. The same one read as attributeScalar.
+func attributeOptional[T Number](m *Model, name string) (*T, error) {
+	a, err := attributeAs[T](m, name)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	if len(a.Data) != 1 {
+		return nil, newError("ValueError", fmt.Sprintf("mojolearn: attribute %s is %d x %d, not one number", name,
+			a.Rows, a.Cols))
+	}
+	return &a.Data[0], nil
+}
+
 // attributeVector reads a vector attribute (the core answers it as 1 x n).
 func attributeVector[T Number](m *Model, name string) ([]T, error) {
 	a, err := attributeAs[T](m, name)

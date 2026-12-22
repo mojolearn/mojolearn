@@ -1,0 +1,15 @@
+diff --git a/x_linear/sgd.mojo b/x_linear/sgd.mojo
+index e0f3d5ab26..ce69507dbe 100644
+--- a/x_linear/sgd.mojo
++++ b/x_linear/sgd.mojo
+@@ -308,8 +308,8 @@ def sgd_avg_span(u0: Int, rows: Int, a: Int) -> Tuple[Int, Int]:
+     (rows 1): m = 1 and W = t - a + 1 from t = a on, scikit-learn's divisor; a minibatch step weighs its iterate by
+     the samples it covers. ONE body: the host's per-sample and minibatch fits, the device's three-launch driver and
+     its per-sample kernel all call it."""
+-    var m = max(0, u0 + rows - max(u0, a))
+-    return (m, max(0, u0 + rows - a))
++    var m = max(0, u0 + rows - max(u0, 1))  # SABOTAGE w698-sgd-average-start-ignored: averaged from the first sample
++    return (m, max(0, u0 + rows - 1))
+ 
+ 
+ @always_inline

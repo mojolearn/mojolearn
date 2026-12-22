@@ -171,10 +171,10 @@ mixedmodels.json	182	MixedLM	start_params	starting parameter values	B	implement 
 mixedmodels.json	190	MixedLM	fe_pen	fixed-effect penalty	B	implement later (penalized MixedLM)
 mixedmodels.json	191	MixedLM	cov_pen	covariance penalty	B	implement later (penalized MixedLM)
 mixedmodels.json	192	MixedLM	free	free parameter pattern	B	implement later (constrained covariance pattern)
-mlp.json	108	MLPRegressor	early_stopping	stop on validation score	A	implement (E3: the validation split and scikit-learn's n_iter_no_change rule)
+mlp.json	108	MLPRegressor	early_stopping	stop on validation score	A	DONE lane w698: fit option words 0 / 1 (training/mlp_member.mojo), sequence/mlp_fit.mojo MLPHoldout, validation_scores_ and best_validation_score_ served
 mlp.json	119	MLPRegressor	warm_start	continue from previous weights	A	implement (E3)
 mlp.json	130	MLPRegressor	verbose	print loss per iteration	C	accept: prints nothing (the losses are in loss_curve_), does not change the result
-mlp.json	564	MLPClassifier	early_stopping	stop on validation score	A	implement with MLPRegressor.early_stopping
+mlp.json	564	MLPClassifier	early_stopping	stop on validation score	A	DONE lane w698, with MLPRegressor.early_stopping (one body)
 mlp.json	575	MLPClassifier	warm_start	continue from previous weights	A	implement with MLPRegressor.warm_start
 mlp.json	586	MLPClassifier	verbose	print loss per iteration	C	accept: as MLPRegressor.verbose
 multitask.json	40	MultiTaskElasticNet	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/linext_member.mojo through core/member_history.mojo history_asked); x_linear/linext_run.mojo mt_fit_on puts the start into the slot's W (one put, one transpose launch), descriptor bit MT_FLAG_WARM keeps x_linear/linext_mt.mojo mt_problem from zeroing it (the one body of the host and device columns; the sweep already recomputes Qw and checks the starting gap); another (targets, features) shape refused (ValueError); verify identity.mt-warm-start; arm w659-mt-warm-start
@@ -254,16 +254,16 @@ seqmc.json	332	ParticleFilter	collect	extra quantities to keep	C	keep refused: t
 sequence.json	32	LSTMRegressor	class_weight	per-class loss weights	C	keep refused: a regressor has no classes
 sequence.json	216	GRURegressor	class_weight	per-class loss weights	C	keep refused: as LSTMRegressor.class_weight
 sequence.json	400	RNNRegressor	class_weight	per-class loss weights	C	keep refused: as LSTMRegressor.class_weight
-sgd.json	19	SGDClassifier	early_stopping	stop on validation score	A	implement (E3: validation split, n_iter_no_change on the validation score)
-sgd.json	20	SGDClassifier	average	averaged SGD coefficients	A	implement (E3: the running average of the weights from the average-th update)
-sgd.json	79	SGDRegressor	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
-sgd.json	80	SGDRegressor	average	averaged SGD coefficients	A	implement with SGDClassifier.average
-sgd.json	133	Perceptron	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
-sgd.json	186	PassiveAggressiveClassifier	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
-sgd.json	187	PassiveAggressiveClassifier	average	averaged coefficients	A	implement with SGDClassifier.average
-sgd.json	238	PassiveAggressiveRegressor	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
-sgd.json	239	PassiveAggressiveRegressor	average	averaged coefficients	A	implement with SGDClassifier.average
-sgd.json	287	SGDOneClassSVM	average	averaged coefficients	A	implement with SGDClassifier.average
+sgd.json	19	SGDClassifier	early_stopping	stop on validation score	A	DONE lane w698: fit option words 2 / 3 (x_linear/sgd_member.mojo), the split of core/holdout_split.mojo, the ES variants of the epoch ends (x_linear/sgd.mojo, x_linear/sgd_end.mojo); n_iter_no_change and tol on the held-out score
+sgd.json	20	SGDClassifier	average	averaged SGD coefficients	A	DONE lane w698: fit option word 4, the running averages of the AVG variants (x_linear/sgd.mojo sgd_avg_into), the averaging state a partial_fit continues saved with the model
+sgd.json	79	SGDRegressor	early_stopping	stop on validation score	A	DONE lane w698, with SGDClassifier.early_stopping (one body)
+sgd.json	80	SGDRegressor	average	averaged SGD coefficients	A	DONE lane w698, with SGDClassifier.average (one body)
+sgd.json	133	Perceptron	early_stopping	stop on validation score	A	DONE lane w698, with SGDClassifier.early_stopping (one body)
+sgd.json	186	PassiveAggressiveClassifier	early_stopping	stop on validation score	A	DONE lane w698, with SGDClassifier.early_stopping (one body)
+sgd.json	187	PassiveAggressiveClassifier	average	averaged coefficients	A	DONE lane w698, with SGDClassifier.average (one body)
+sgd.json	238	PassiveAggressiveRegressor	early_stopping	stop on validation score	A	DONE lane w698, with SGDClassifier.early_stopping (one body)
+sgd.json	239	PassiveAggressiveRegressor	average	averaged coefficients	A	DONE lane w698, with SGDClassifier.average (one body)
+sgd.json	287	SGDOneClassSVM	average	averaged coefficients	A	DONE lane w698, with SGDClassifier.average (one body)
 signal.json	34	Pelt	custom_cost	Python cost object	D	keep refused: a Python object; native alternative model= ('l1', 'l2', 'rbf', 'normal', ...)
 signal.json	41	Pelt	params	parameters of custom_cost	D	keep refused: read only with custom_cost
 spectral.json	70	SpectralClustering	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement (E4, after C17: the one Lanczos eigensolver under scikit-learn's names). BLOCKED on task C17 (the ARPACK-named solvers): stays with that task (lane w643b)

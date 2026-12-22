@@ -6,6 +6,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Parameters scikit-learn code passes
 
+- **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
+  `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
+  ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,
+  scores the held-out rows after every epoch (accuracy or R^2) and stops by scikit-learn's rule, on the CPU and every
+  GPU. The MLPs keep the best epoch's parameters and set `validation_scores_` and `best_validation_score_`
+  (`best_loss_` is then None). The rows are drawn from `random_state` by Mojolearn's own random stream, the same on
+  every device but not scikit-learn's rows. As in scikit-learn, `partial_fit` refuses it; an MLP fitted with it goes on
+  with `partial_fit` once `early_stopping` is set to False.
+- **`average`** of `SGDClassifier`, `SGDRegressor`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor` and
+  `SGDOneClassSVM`: True averages the weights of every update, an int k those from the k-th sample on; `coef_` and
+  `intercept_` (`offset_`) are the averages once they start, and `partial_fit` continues both the averages and the last
+  weights. With a minibatch each step counts for its rows; with an L1 penalty and `batch_size=0` each step's weights
+  are averaged before the penalty truncates them.
+- `GradientBoostingClassifier` and `HistGradientBoostingClassifier` stopping early set aside exactly
+  ceil(validation_fraction * n) rows, each class by scikit-learn's proportional rule (each class's share was rounded on
+  its own), and refuse a class of one row as scikit-learn does. `GradientBoostingClassifier` also refuses a split that
+  leaves a class without a training row.
+- An SGD model saved after `partial_fit` and loaded continues with the same row order and learning rate as the original.
+- A fitted number that may be None (`best_loss_`, `best_validation_score_`, `n_nonzero_coefs_`, an optimizer's
+  `total_norm_`) is `std::optional` in C++, a pointer in Go, `Option` in Rust and `Optional` in Mojo; None was an error.
+  An attribute that is None is None in every language's reading (`history_` read as an empty table in some).
 - **`selection='random'`** of `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, `MultiTaskLasso`,
   `MultiTaskElasticNet`, `MultiTaskLassoCV`, `MultiTaskElasticNetCV` and of `lasso_path` / `enet_path` updates, at
   every step, a coefficient drawn at random (scikit-learn's rule: each of the n_features steps of an epoch draws one

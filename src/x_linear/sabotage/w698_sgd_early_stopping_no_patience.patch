@@ -1,0 +1,13 @@
+diff --git a/x_linear/sgd.mojo b/x_linear/sgd.mojo
+index e0f3d5ab26..b4b4660dff 100644
+--- a/x_linear/sgd.mojo
++++ b/x_linear/sgd.mojo
+@@ -363,7 +363,7 @@ def sgd_es_patience(score: Float32, best: Float32, no_improve: Int, tol: Float32
+     best starts at -3.0e38 (their -inf). Returns (best, no_improve). ONE body: every column's ES epoch end."""
+     var ni = 0
+     if tol > Float32(-3.0e38) and score < fa(best, tol):
+-        ni = no_improve + 1
++        ni = 0  # SABOTAGE w698-sgd-early-stopping-no-patience: no epoch ever counts
+     var b = best
+     if score > b:
+         b = score

@@ -1,0 +1,13 @@
+diff --git a/x_linear/sgd.mojo b/x_linear/sgd.mojo
+index e0f3d5ab26..6feac68a47 100644
+--- a/x_linear/sgd.mojo
++++ b/x_linear/sgd.mojo
+@@ -353,7 +353,7 @@ def sgd_val_score(num: Float32, den: Float32, regression: Bool) -> Float32:
+         if den == 0:
+             return Float32(1) if num == 0 else Float32(0)
+         return fs(Float32(1), fd(num, den))
+-    return fd(num, den)
++    return Float32(0)  # SABOTAGE w698-sgd-validation-score-dropped: every accuracy reads 0
+ 
+ 
+ @always_inline

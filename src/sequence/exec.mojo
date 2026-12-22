@@ -82,6 +82,7 @@ from sequence.ops import (
     OP_MLP_ROWPART,
     OP_MLP_LB_PART,
     OP_MLP_LB_EPOCH_PART,
+    OP_MLP_VAL_PART,
     OP_LAMB_RATIO,
     OP_LAMB_BLK,
     OP_LAMB_SEGFOLD,
@@ -154,6 +155,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return 64
     elif OP == OP_MLP_LB_EPOCH_PART:
         return max(a.i4, 1)
+    elif OP == OP_MLP_VAL_PART:
+        return max(a.i4, 1) * (max(a.i1, 1) if a.i0 == 0 else 1)
     elif OP == OP_LAMB_BLK:
         return max(a.i2, 1) * (2 if a.i1 != 0 else 1)
     elif OP == OP_LAMB_SEGFOLD or OP == OP_LAMB_CLIP or OP == OP_LAMB_TRUST:

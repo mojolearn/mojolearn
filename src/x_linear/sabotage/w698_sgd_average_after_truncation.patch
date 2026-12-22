@@ -1,0 +1,45 @@
+diff --git a/x_linear/sgd.mojo b/x_linear/sgd.mojo
+--- a/x_linear/sgd.mojo
++++ b/x_linear/sgd.mojo
+@@ -663,6 +663,9 @@ def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
+                         il = ia[1]
+                     else:
+                         intercept = fa(intercept, iu)
++            if penalty == P_L1 or penalty == P_EN:  # SABOTAGE w698-sgd-average-after-truncation: the average takes the truncated iterate
++                u = fa(u, fm(fm(l1_ratio, eta), alpha))
++                _l1_clip(w, woff, q, u, d, whi)
+             comptime if AVG:
+                 # the average of the iterates (lane w698): sample t is averaged from t = ext.avg_a on, after its
+                 # shrink and its update and BEFORE its L1 truncation below, `_plain_sgd`'s statement order (a
+@@ -674,9 +677,6 @@ def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
+                     sgd_avg_weights(FP(unsafe_from_address=ext.avg), w, woff, d, whi, wlo, mf, wf)
+                     var ab = FP(unsafe_from_address=ext.avg_b)
+                     st(ab, 0, sgd_avg_into(ld(ab, 0), fa(intercept, il) if one_class else intercept, mf, wf))
+-            if penalty == P_L1 or penalty == P_EN:
+-                u = fa(u, fm(fm(l1_ratio, eta), alpha))
+-                _l1_clip(w, woff, q, u, d, whi)
+             t += 1
+         # their floating-point under-/overflow check
+         var finite = intercept == intercept and fabs(intercept) < Float32(3.0e38)
+diff --git a/x_linear/device.mojo b/x_linear/device.mojo
+--- a/x_linear/device.mojo
++++ b/x_linear/device.mojo
+@@ -2980,14 +2980,14 @@ def _sgd_ps_kernel_body[AVG: Bool = False](
+                     wj = ws_mul(wj, fhi, flo)
+                 if update != 0:
+                     wj = fmad(cu, ld(x, ixd + j), wj)
++                if do_l1:  # SABOTAGE w698-sgd-average-after-truncation: the average takes the truncated iterate
++                    var rq = ws_clip(wj, u, ld(q, woff + j), whi)
++                    st(q, woff + j, rq[1])
++                    wj = rq[0]
+                 comptime if AVG:
+                     # before the L1 truncation (the host's `sgd_one` order, scikit-learn's `_plain_sgd`)
+                     if amf > 0:
+                         st(avg, woff + j, sgd_avg_into(ld(avg, woff + j), ws_mul(wj, whi, wlo), amf, awf))
+-                if do_l1:
+-                    var rq = ws_clip(wj, u, ld(q, woff + j), whi)
+-                    st(q, woff + j, rq[1])
+-                    wj = rq[0]
+                 st(w, woff + j, wj)
+             t += 1
+         team_barrier()

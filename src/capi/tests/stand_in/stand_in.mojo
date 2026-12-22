@@ -1715,7 +1715,10 @@ def _raising_mojolearn_estimator_attribute(estimator: Int, state: Int, attribute
     var rank = len(c.shape)
     var r = 1
     var k = 1
-    if c.dtype == H_DTYPE_TEXT:
+    if c.dtype == H_DTYPE_NONE:
+        r = 0  # Python's None: 0 x 0, as the library answers it (capi/mojolearn_core_capi.mojo)
+        k = 0
+    elif c.dtype == H_DTYPE_TEXT:
         k = len(c.data)
     elif rank == 1:
         k = c.shape[0]

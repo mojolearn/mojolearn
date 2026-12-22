@@ -8789,6 +8789,11 @@ def manifest_estimators(estimators, internal=False):
                 # (2026-12-15) the attribute exists only for some settings (lane AUDIT-RSCE's flavors): manifest only,
                 # so a verify test judges no fitted attribute whose presence a setting decides
                 attr["when_word"] = True
+            if any(a.get(key) for key in ("none_when_empty", "none_unless_word", "none_negative")):
+                # lane w698c: the read may be the language's None (MOJOLEARN_DTYPE_NONE, the core's decision per read): a
+                # typed adapter gives such a scalar its optional type (adapter_templates/plan.py `optional_number`), and
+                # no adapter reads such an array through the dense read, which has no None
+                attr["nullable"] = True
             if "refuse_unless_zero" in a:
                 attr["refuse_unless_zero"] = True  # (2026-12-15) refused unless a word is 0: its presence is the state's
             # (lane thin7-core: "item_shapes_from" is the core's now, SchemaAttribute.item_shapes_at: no manifest word)

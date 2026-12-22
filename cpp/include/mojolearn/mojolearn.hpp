@@ -4284,6 +4284,15 @@ public:
     /// A one-number integer attribute (n_features_in_) as an int64.
     std::int64_t integer_attribute(const char *name) { return one(attribute<std::int64_t>(name), name); }
 
+    /// A one-number attribute that may be Python's None (best_loss_ after early stopping): std::nullopt for None, which
+    /// the core answers as a read of no element. The same one read as scalar_attribute / integer_attribute.
+    template <class T>
+    std::optional<T> number_or_none(const char *name) {
+        const Matrix<T> read = attribute<T>(name);
+        if (read.size() == 0) return std::nullopt;
+        return one(read, name);
+    }
+
     /// A bool attribute (a feature selector's support_) as the core stores it: one byte 0 / 1 per value, read as
     /// stored (the core converts no byte attribute to another dtype: core/member_convert.mojo `member_convert`).
     Matrix<std::uint8_t> bytes_attribute(const char *name) {

@@ -99,8 +99,10 @@ def x_linear_fit_host(
     isotonic_abi_check(a, n, dims[3], n_out, n_fw, n_iw, n_ip)
     if a == ALGO_SGD:
         # THE WARM START's words (x_linear/sgd.mojo, lane w520-s1): a 14-word
-        # request (the checks' callers) is a cold start; once per fit
-        while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the three warm-start words)
+        # request (the checks' callers) is a cold start; the history word and
+        # lane w698's average and early-stopping words (ip[18..20]) pad to 0,
+        # none asked; once per fit
+        while len(ipl) < SGD_IP_WORDS:  # small-loop(at most the seven padding words)
             ipl.append(Int32(0))
     if a == ALGO_GLM or a == ALGO_HUBER:
         # THE WARM START's word (lane w659: x_linear/glm_host.mojo ip[4], x_linear/huber_host.mojo ip[3]; the start's

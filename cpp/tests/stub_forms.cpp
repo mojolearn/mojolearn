@@ -11,6 +11,7 @@
 //
 // What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
 #include <mojolearn/mojolearn.hpp>
+#include <mojolearn/estimators.hpp>  // lane w698c: a typed accessor that may be none (MLPRegressor::best_loss_)
 #include <mojolearn/functions.hpp>  // audit w656a: the frozen distributions' case (stats::norm::frozen)
 
 #include <cstdio>
@@ -18,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <string>
 #include <thread>
 #include <type_traits>
@@ -418,6 +420,16 @@ void a_method_output_marked_absent_is_left_out() {
     CHECK(ids != nullptr && ids->present && only.array("indices").data<std::int64_t>()[3] == 3);
 }
 
+// a scalar attribute that may be Python's None is a std::optional (lane w698c): none, and one with its number
+void a_scalar_attribute_that_is_none() {
+    mojolearn::MLPRegressor mlp;
+    const double x[] = {1, 1}, y[] = {1, 2};
+    mlp.fit(mojolearn::Input(x, 2, 1), mojolearn::Input(y, {2}));
+    CHECK(!mlp.best_loss_().has_value());
+    const std::optional<double> score = mlp.best_validation_score_();
+    CHECK(score.has_value() && *score == 0.75);
+}
+
 // a model loaded from bytes and one loaded from a path reach the core as the same bytes
 void a_model_from_bytes_and_from_a_path() {
     mojolearn::Estimator est("KMeans", mojolearn::Keywords{{"n_clusters", 2}});
@@ -632,6 +644,7 @@ int main() {
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
         {"a_model_from_bytes_and_from_a_path", a_model_from_bytes_and_from_a_path},
         {"a_method_output_marked_absent_is_left_out", a_method_output_marked_absent_is_left_out},
+        {"a_scalar_attribute_that_is_none", a_scalar_attribute_that_is_none},
         {"a_sparse_shape_goes_over_as_given", a_sparse_shape_goes_over_as_given},
         {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
         {"the_verify_call_and_its_rows", the_verify_call_and_its_rows},

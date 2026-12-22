@@ -1033,6 +1033,11 @@ def attribute_type(a):
         # ABI 10 (decision (f)): the state's own rank and extents (mojolearn_estimator_attribute_shape), stored dtype
         return ("NdArray", "attr_array"), None
     served = a.get("as") or a.get("dtype")
+    if a["optional_number"]:
+        # lane w698c (plan.optional_number): one number that may be Python's None
+        if a["optional_number"] == "int":
+            return ("Option<i64>", "attribute_optional_number"), None
+        return ("Option<f64>", "attribute_optional_number"), None
     if rank == 0:
         if served == "BOOL":
             return ("bool", "attribute_bool"), None
