@@ -3463,6 +3463,15 @@ def _digest_tree(value):
     value-tree packer `_tree_layout` (lane thin3-core: this walker's own copy deleted)."""
     if _np is not None and isinstance(value, _np.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
         return None, None, value
+    if _np is not None and isinstance(value, _np.ndarray) and value.dtype.kind == "U":
+        # lane w675 (item 4): numpy's str array goes as the TEXT `value`, the core's text digest (the same 64 digits as
+        # the list of its values, numpy's '<U' array of them, and as every other language's list of str); it went as an
+        # ARRAY item, which digest's items (numbers) do not take. One axis only: the text digest hashes its count and
+        # values, so a 2-D array of str is refused in words, never hashed as a flat list of another shape.
+        if value.ndim != 1:
+            raise ValueError("digest(): a %d-dimensional array of str is not hashed (a text array is one list of str): "
+                             "give value.tolist(), its rows as lists, or value.ravel()" % value.ndim)
+        return None, None, value
     items = []
     words, numbers, texts, _held = _tree_layout(value, b"value", items, True)
     return _Tree(words, numbers, texts), items, None
@@ -8205,8 +8214,18 @@ def _function_array(a, key):
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
         if found.dtype == DTYPE_TEXT:
-            # (a 2-D text array, `_text_in`: rank 2, its rows x cols values in C order)
-            return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
+            # lane w675 (item 4): a function's or a block's TEXT array has ONE axis of values (capi/mojolearn_core.h: rank
+            # 1 [values], or rank 2 [values, bytes] whose second word is the BYTE count, never a second axis), as every
+            # other language sends a list of str. A 2-D array of str went as rank 2 (rows, cols), which the core read as
+            # [values, bytes] or as the labels' [values, 1]: its first `rows` values only, or a refusal of the bytes. Now
+            # an (n, 1) column goes as its n values; any other 2-D array of str is refused here, in words, as R refuses
+            # a character matrix ("a text array argument is a vector"): no function takes a matrix of str (resample's
+            # text item is one column of values, digest's text value one list). One compare per text array.
+            if found.ndim == 2 and found.cols != 1:
+                raise ValueError("%s: a text array is one list of str (one axis of values); a %d x %d array of str is "
+                                 "not taken: give its values as a.ravel() or one list of str per column"
+                                 % (key, found.rows, found.cols))
+            return found, 1, (found.rows,)
         d = _descriptor(found)
         return found, d.rank, tuple(d.extents[:d.rank])
     layout = _sparse_layout(a)
