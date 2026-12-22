@@ -245,6 +245,7 @@ comptime _ET_P_SEED = 13
 comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
+from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
 from checks.numerics import identical_mul64, identical_log64, identical_log2_64
 from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS
 from ensemble.forest_importance_body import forest_importances_fold  # (lane w665a) the one fold, from a kept accumulator
@@ -1499,11 +1500,10 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
 #: random-splitter tree included, writes 0 there) and keeps it; the member zeroes it in the request it builds.
 comptime FM_RF_SLOT_WARM = 6
 comptime FM_ET_SLOT_WARM = 14
-#: (lane w665a) THE IMPORTANCE ACCUMULATOR's block (`imp_acc`: float64 words holding the soft binary64 bits, one a
-#: feature), the index walk's last when held (`_acc_held`), so a save, a load and a set_params carry keep it and a
-#: loaded or carried forest grows by a warm fit with feature_importances_ over every tree. features words a model,
-#: once per walk.
-comptime FM_BLOCK_IMP_ACC = MEMBER_BLOCK_FAMILY + 35
+#: (audit w665a) THE IMPORTANCE ACCUMULATOR's block, FM_BLOCK_IMP_ACC (ensemble/forest_member_flags.mojo, beside the
+#: node counts: the model file names it too): `imp_acc`, float64 words holding the soft binary64 bits, one a feature;
+#: the index walk's last block when held (`_acc_held`), so a save, a load and a set_params carry keep it. `features`
+#: words a model, once per walk.
 
 
 def _warm_asked(slot: _SlotPtr) -> Bool:
