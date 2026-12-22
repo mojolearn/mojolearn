@@ -791,7 +791,9 @@ classdef Model < handle
             for k = 1:numel(arrays)  % driver-loop: over the call's arrays (a few)
                 base = strtok(akeys{k}, '.');
                 v = arrays{k};
-                if ~any(strcmp(spec.inplace, base)) || ~isnumeric(v) || issparse(v) || ~isreal(v)
+                % (audit w682d: a complex array too gets its own copy, `zeros(..., 'like', v)` keeps its complexity;
+                % it was skipped and the caller's own data lent, which the core would write)
+                if ~any(strcmp(spec.inplace, base)) || ~isnumeric(v) || issparse(v)
                     continue;
                 end
                 over = any(strcmp(spec.overwrite, base));
