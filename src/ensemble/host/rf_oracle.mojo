@@ -133,6 +133,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
+from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments, the device's body
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
 from ensemble.best_first import (
     BESTFIRST_SAB_NONE, BESTFIRST_SAB_NO_BUDGET, BestFirstHeap, BestFirstRecord, frontier_key,
@@ -1245,6 +1246,9 @@ struct RfHostForest(Movable):
     var leaf_moments: List[Int64]
     var label_scale: Float32
     var weight_scale: Float32
+    # (lane w702) a multi-output regression fit only, else empty: each target's label scale; `leaf_moments` then holds
+    # 2 x targets words a node (the device's `TreeMetaDataNode.target_scales`)
+    var target_scales: List[Float32]
     var n_trees: Int
     var num_outputs: Int
     # The fit's user notices, an `ensemble/rf_notices.mojo` bit mask (the
@@ -1266,6 +1270,7 @@ struct RfHostForest(Movable):
         self.leaf_moments = List[Int64]()
         self.label_scale = Float32(0)
         self.weight_scale = Float32(0)
+        self.target_scales = List[Float32]()
         self.n_trees = 0
         self.num_outputs = 1
         self.notices = 0
@@ -2380,6 +2385,8 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                 forest.leaf_units.append(tr.leaf_units[node])
     forest.label_scale = label_scale  # (lane w520-s4a) the scales the leaves' units and moments are in
     forest.weight_scale = wscale
+    comptime if MREG:
+        forest.target_scales = mo_scales.copy()  # (lane w702) the scales its leaves' moments are in, once per fit
     if p.n_trees > 0 and len(trees[0].leaf_moments) > 0:
         # (lane w520-s4a) the leaves' second moments, tree after tree (aligned with `counts`), and the fit's scales
         for t in range(p.n_trees):  # driver-loop: over the fitted trees
@@ -2467,6 +2474,7 @@ def _host_multi_reg_leaf(
     mo_codes: Int,
     mo_scales: List[Float32],
     mut units: List[Int32],
+    mut moments: List[Int64],
     node: Int,
 ):
     """One leaf of a multi-output regression tree at `vleaf[at ..]` (lane trees-multi2): the device's `leaf_kernel`
@@ -2474,22 +2482,33 @@ def _host_multi_reg_leaf(
     sum with that output's scale and the count (or the fixed-point weights), then the single-output regression leaf
     rule of `_rf_host_tree` (the dequantized sum over the count, or over the dequantized weight; `units[node]`, the
     weighted objective only, takes the leaf's weight units, the first output's integer weight sum; a zero total leaves
-    0)."""
+    0). `moments` (lane w702; 2 x mo_outputs words a node) takes each output's label sum and second moment in the loop
+    that sums its labels, by the device pass's row term (ensemble/leaf_moment_body.mojo; `leaf_target_moments_kernel`):
+    words 2 * (node * mo_outputs + o) and the next, Int64.MIN for a label past the 32-bit scale."""
     var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
     for o in range(mo_outputs):  # small-loop(the outputs of one leaf)
         var scale = mo_scales[o]
         var label_sum = Int32(0)
         var cnt = UInt32(0)
         var wsum = Int32(0)
+        var m_q = Int64(0)
+        var m_z = Int64(0)
+        var m_bad = False
         for j in range(begin, begin + count):  # native data loop (the leaf's rows)
             var row = Int(row_ids[j])
             var y = targets[Int(labels_i[row]) * mo_outputs + o]
+            var qn: Int32
             if weighted_obj:
-                label_sum = label_sum + Int32((y * weights[row]) * scale)
+                qn = Int32((y * weights[row]) * scale)
                 wsum = wsum + Int32(weights[row] * wscale)
             else:
-                label_sum = label_sum + Int32(y * scale)
+                qn = Int32(y * scale)
                 cnt = cnt + UInt32(1)
+            label_sum = label_sum + qn
+            if leaf_moment_add(Int64(qn), y * scale, m_q, m_z):
+                m_bad = True
+        moments[2 * (node * mo_outputs + o)] = m_q
+        moments[2 * (node * mo_outputs + o) + 1] = Int64.MIN if m_bad else m_z
         if weighted_obj:
             if o == 0:
                 units[node] = wsum
@@ -2845,10 +2864,13 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     # (lane w520-s4a) THE LEAVES' SECOND MOMENTS (a single-output regression fit only; the device's leaf kernel,
     # LEAF_MOMENTS): each leaf's fixed-point label sum q and sum q r in the loop that sums its labels, integers, the
     # same words on every column; Int64.MIN marks a leaf whose label overflowed the 32-bit scale
-    var keep_moments = not classification
-    comptime if MULTI or MREG:
-        keep_moments = False
-    var t_moments = List[Int64](length=2 * n_nodes if keep_moments else 0, fill=Int64(0))
+    # (lane w702) a multi-output regressor's: the same two words per output (`_host_multi_reg_leaf`)
+    var moment_words = 0 if classification else 2 * n_nodes
+    comptime if MULTI:
+        moment_words = 0
+    comptime if MREG:
+        moment_words = 2 * n_nodes * mo_outputs
+    var t_moments = List[Int64](length=moment_words, fill=Int64(0))
     for node in range(n_nodes):
         if t_left[node] != Int32(-1):
             continue
@@ -2865,7 +2887,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
             # the multi-output regression objective's leaf (lane trees-multi2): each output's mean with its own
             # scale, the single-output regression leaf rule per output
             _host_multi_reg_leaf(vleaf, node * n_out, row_ids, begin, count, labels_i, weights, weighted_obj, wscale,
-                                 mo_outputs, mo_codes, mo_scales, t_units, node)
+                                 mo_outputs, mo_codes, mo_scales, t_units, t_moments, node)
             continue
         if classification and weighted_obj:
             # `leaf_kernel` over `WeightedClassificationBin`, then
