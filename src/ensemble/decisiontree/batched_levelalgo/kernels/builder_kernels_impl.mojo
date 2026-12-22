@@ -404,6 +404,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from ensemble.block_reduce import block_flush_count_i32, block_reduce_sum
+from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments
 from core.launch_log import log_launch
 from ensemble.launch_clock import log_launch_ctx
 from ensemble.block_scan import BlockScanElement, pdf_to_cdf
@@ -2286,6 +2287,107 @@ def leaf_kernel[
                     instance_ranges[unsafe_offset=node_id].count & 0xFFFFFFFF)
             else:
                 instance_ranges[unsafe_offset=node_id].count = Int(cover_units)
+
+
+def leaf_target_moments_kernel[O: ObjectiveLike, TPB: Int, sampled_labels: Bool = False](
+    argsp: MutPointer[LeafArgs[O], MutAnyOrigin],
+    tree: MutPointer[SparseTreeNode[O.DataT], MutAnyOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutAnyOrigin],
+    out_moments: MutPointer[Int64, MutAnyOrigin],
+):
+    """THE LEAVES' MOMENTS OF A MULTI-OUTPUT REGRESSOR (lane w702; tree_'s impurity), a pass of its own that only such
+    a fit launches (`O.leaf_reads_self`, `builder.mojo` `_enqueue_leaf_pass`): `leaf_kernel`'s single-output
+    LEAF_MOMENTS target by target. One block a (node, target) pair: block b is target b % t of node b // t, t the
+    dataset's outputs. The leaf's rows are split over the block's threads, each row's fixed-point label of the target
+    (at the target's own scale, the word the leaf value sums) and its second moment added by `leaf_moment_add`
+    (ensemble/leaf_moment_body.mojo, the host column's body too), then the block's integer sums, the same in any
+    order. Writes two int64 words a pair at 2 * (node * t + target): the label sum, then the second moment, Int64.MIN
+    when a label passed the 32-bit scale; an internal node's words 0. So `out_moments` holds 2 * nodes * t words.
+
+    Reads the ranges as the host uploaded them: launched BEFORE `leaf_kernel`, whose `cover` form stores a leaf's
+    weight units over its range's `count`."""
+    ref args = argsp[unsafe_offset=0]
+    var objective = args.objective.copy()
+    var dataset = args.dataset.copy()
+    var targets = Int(dataset.num_outputs)
+    var pair = Int(block_idx.x)
+    var node_id = pair // targets
+    var target = pair - node_id * targets
+    var tid = Int(thread_idx.x)
+    ref node = tree[unsafe_offset=node_id]
+    if not node.IsLeaf():
+        if tid == 0:
+            out_moments[unsafe_offset = 2 * pair] = Int64(0)
+            out_moments[unsafe_offset = 2 * pair + 1] = Int64(0)
+        return
+    var begin = instance_ranges[unsafe_offset=node_id].begin
+    var past = begin + instance_ranges[unsafe_offset=node_id].count
+    var lscale = objective.TargetScale(target)
+    var m_q = Int64(0)
+    var m_z = Int64(0)
+    var m_bad = Int32(0)
+    var j = begin + tid
+    while j < past:
+        # the label word and the weight index as `leaf_kernel` reads them (DEVIATION 2001's sampled order)
+        var label: Scalar[O.LabelT]
+        var stat_idx: Int32
+        comptime if sampled_labels:
+            label = dataset.labels[unsafe_offset=j]
+            stat_idx = Int32(j)
+        else:
+            var row = dataset.row_ids[unsafe_offset=j]
+            label = dataset.labels[unsafe_offset = Int(row)]
+            stat_idx = row
+        var y = objective.TargetValue(label, target)
+        var wgt = Float32(1.0)
+        comptime if O.BinT.weighted:
+            if dataset.has_sample_weight:
+                wgt = dataset.sample_weight[unsafe_offset=Int(stat_idx)]
+        if leaf_moment_add(Int64(_quantize(y * wgt, lscale)), y * lscale, m_q, m_z):
+            m_bad = Int32(1)
+        j += Int(block_dim.x)
+    var red_q = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
+    var red_z = stack_allocation[TPB, Int64, address_space = AddressSpace.SHARED]()
+    var red_b = stack_allocation[TPB, Int32, address_space = AddressSpace.SHARED]()
+    red_q[tid] = m_q
+    red_z[tid] = m_z
+    red_b[tid] = m_bad
+    barrier()
+    var step = TPB // 2
+    while step > 0:
+        if tid < step:
+            red_q[tid] = red_q[tid] + red_q[tid + step]
+            red_z[tid] = red_z[tid] + red_z[tid + step]
+            red_b[tid] = red_b[tid] | red_b[tid + step]
+        barrier()
+        step //= 2
+    if tid == 0:
+        out_moments[unsafe_offset = 2 * pair] = red_q[0]
+        out_moments[unsafe_offset = 2 * pair + 1] = Int64.MIN if red_b[0] != Int32(0) else red_z[0]
+
+
+def launch_leaf_target_moments_kernel[O: ObjectiveLike, TPB: Int = TPB_DEFAULT, sampled_labels: Bool = False](
+    ctx: DeviceContext,
+    tree: MutPointer[SparseTreeNode[O.DataT], MutUntrackedOrigin],
+    instance_ranges: MutPointer[InstanceRange, MutUntrackedOrigin],
+    out_moments: MutPointer[Int64, MutUntrackedOrigin],
+    batch_size: Int,
+    targets: Int,
+    argsp: MutPointer[LeafArgs[O], MutUntrackedOrigin],
+) raises:
+    """`leaf_target_moments_kernel` over `batch_size` nodes: `batch_size * targets` blocks."""
+    if batch_size <= 0 or targets <= 0:
+        return
+    comptime k = leaf_target_moments_kernel[O, TPB, sampled_labels]
+    log_launch_ctx(ctx, "leaf_target_moments")
+    ctx.enqueue_function[k](
+        argsp.unsafe_origin_cast[MutAnyOrigin](),
+        tree.unsafe_origin_cast[MutAnyOrigin](),
+        instance_ranges.unsafe_origin_cast[MutAnyOrigin](),
+        out_moments.unsafe_origin_cast[MutAnyOrigin](),
+        grid_dim=batch_size * targets,
+        block_dim=TPB,
+    )
 
 
 # DEVIATION 129a IS CLOSED. Until `objectives.mojo` declared
