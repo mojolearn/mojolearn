@@ -343,6 +343,12 @@ reference never runs in a test); fault arms under the formats sabotage folder.
 - L8 write_h5ad (Design 3). Files: new `src/formats/hdf5_write.mojo`, `src/formats/h5ad_write.mojo`,
   `src/core/schema/functions/h5ad.json` (or the container's method), `src/formats/h5ad_entry.mojo`. Verify: the
   write-then-read lane (also L5's read .h5ad case), the pinned-fixture read, fault arms.
+  WRITTEN by lane w631 (2026-12-23): the writer (superblock 2, version 2 headers, compact groups, contiguous and
+  deflate-chunked datasets through a version 1 B-tree, variable-length UTF-8 strings, attributes; the reader's lookup3
+  and codes), AnnData 0.14's encodings, `adapters.h5ad.write_h5ad` (anndata.io.write_h5ad's parameters) on the
+  container through L7's `keys` / `get`; judged by checks/native_tests/h5ad_write_check.mojo, verify
+  identity.h5ad-write.{source,round-trip,gzip}, capi/tests/member_cases_h5ad_write.json and the offline
+  tools/oracle/oracle_h5ad.py (its fixture file is written once by the orchestrator).
 - L9 the workflow in the core (Design 3). Files: new `src/formats/single_cell_exec.mojo`,
   `src/formats/single_cell_plan.mojo` (reads as container lookups), `src/core/schema/functions/single_cell.json`
   (`run`), `python_capi/mojolearn_capi/adapters/anndata.py` / `mudata.py` (packaging only), `r/mojolearn/R/single_cell.R`

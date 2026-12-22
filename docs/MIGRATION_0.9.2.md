@@ -24,6 +24,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 |---|---|---|
+| no `.h5ad` writer: a file was written through Python's anndata only | `adapters.h5ad.write_h5ad(filepath, adata, *, compression=None, compression_opts=None, as_dense=(), convert_strings_to_categoricals=True)` in every language, `adata` a `SingleCellData`; unlike anndata, the container is not changed by `convert_strings_to_categoricals` (only the file is), and `compression='lzf'`, `dataset_kwargs`, `use` and `compat` are refused | nothing for new code; replace an anndata round trip that existed only to write a file with `write_h5ad` |
 | `adapters.single_cell.name_positions(mask=...)` takes uint8 0 / 1 only | it takes a boolean array too | nothing; drop any conversion of a boolean mask to uint8 |
 | R: `name_positions` with a logical mask holding NA reads NA as false (with a warning) | the NA is refused in words | replace NA in the mask first |
 | R `sce_run`: an optional statistic the fit did not make is written to `rowData` as an empty column | nothing is written | read the column only when it is present |

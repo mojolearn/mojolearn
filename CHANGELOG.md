@@ -56,6 +56,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Single-cell front-ends
 
+- **`write_h5ad`** (`adapters.h5ad.write_h5ad(filepath, adata, ...)`, anndata's `anndata.io.write_h5ad`) writes a
+  `SingleCellData` container as an AnnData `.h5ad` file in every language, with no Python and no HDF5 library: X
+  dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,
+  layers, uns (nested) and raw, each in AnnData's own encoding, so AnnData, Scanpy and `read_h5ad` read the file
+  back. `compression='gzip'` (with `compression_opts`, h5py's levels), `as_dense` and
+  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's; `compression='lzf'` is refused. The
+  container's arrays are written from its own buffers, and without compression the same container gives the same
+  file bytes on every platform.
 - **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as
   uint8 0 / 1; an R logical mask holding NA is refused (it was read as 0 with a warning).
 - **`gr.spatial_autocorr`** on a SingleCellExperiment and on AnnData: the frame's columns are named by the core, in
