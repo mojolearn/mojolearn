@@ -191,6 +191,17 @@ fn stub_forms_a_method_output_marked_absent_is_left_out() {
     nn.release().unwrap();
 }
 
+/// A scalar attribute that may be Python's None is an `Option` (lane w698c): None, and one with its number.
+#[test]
+fn stub_forms_a_scalar_attribute_that_is_none() {
+    use mojolearn::{MLPRegressor, MatrixView};
+    let mut mlp = MLPRegressor::builder().build().unwrap();
+    let (x, y) = ([1.0f64; 2], [1.0f64, 2.0]);
+    mlp.fit(MatrixView::new(&x, 2, 1).unwrap(), &y[..]).unwrap();
+    assert_eq!(mlp.best_loss_().unwrap(), None);
+    assert_eq!(mlp.best_validation_score_().unwrap(), Some(0.75));
+}
+
 /// A model loaded from bytes and one loaded from a path reach the core as the same bytes.
 #[test]
 fn stub_forms_a_model_from_bytes_and_from_a_path() {

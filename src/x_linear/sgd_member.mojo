@@ -38,8 +38,10 @@ SGDOneClassSVM the hinge loss, 'l2', alpha = nu):
   core/member_class_weight.mojo), [19] probability (1:
   SGDClassifier with loss='log_loss', which alone publishes
   PREDICT_PROBA). FIT option word 0 (MEMBER_FIT_OPTIONS; lane w520-s1): warm_start (0 / 1), THE WARM START of
-  x_linear/sgd.mojo with partial_fit and coef_init / intercept_init / offset_init.
-The estimators' own checks (early_stopping, average, warm_start, the loss,
+  x_linear/sgd.mojo with partial_fit and coef_init / intercept_init / offset_init; word 1 store_history. AVERAGED SGD AND
+EARLY STOPPING (lane w698): word 2 early_stopping (0 / 1), word 3 validation_fraction (read with word 2 only), word 4
+average (0 off, 1 True, k the sample count averaging starts at).
+The estimators' own checks (the loss,
 penalty and learning-rate words, eta0 > 0, alpha > 0 for 'optimal', C > 0,
 nu in (0, 1], batch_size) run at the caller's admission.
 
@@ -69,9 +71,12 @@ Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_COEF` float32 T x features (T = 1 but for a classifier of
 more than two classes); 1 `MEMBER_BLOCK_INTERCEPT` float32 1 x T
 (SGDOneClassSVM: its offset_); 2 `MEMBER_BLOCK_SCALARS` float64 [n_iter_,
-t_]; then, only when the fit kept one (store_history=True, the FIT option
-word 1; lane w530-t11), 3 `MEMBER_BLOCK_HISTORY` float64 epochs x 1 [mean
-objective] or x 2 [mean objective, class index] for a classifier. An import
+t_, the kernel's t, the epochs seen] (an import takes the first two alone too: a caller's own words); then, only for an averaged fit (lane w698), `SGD_MEMBER_BLOCK_AVERAGE`
+float32 2 x T (features + 1): the last iterate's [coef | intercept] words and
+the running averages', which the next partial_fit continues; then, only when
+the fit kept one (store_history=True, the FIT option word 1; lane w530-t11),
+the walk's last block `MEMBER_BLOCK_HISTORY` float64 epochs x 1 [the value the
+stopping test compared] or x 2 [that value, class index] for a classifier. An import
 needs the first three (and `call.classes` for a classifier).
 Family block `SGD_MEMBER_BLOCK_FIT_LOOP` (export only, after a FIT):
 float64 [epochs run, loop milliseconds], the public `fit_loop_`.
@@ -124,10 +129,11 @@ from x_linear.door_run import (
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
 )
 from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
-from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word
+from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word, sgd_avg_word
 from core.fit_history import FitHistory
-from core.member_history import history_asked, history_export, history_import, history_walk_count
+from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from x_linear.sgd import sgd_batch, sgd_mb_on
+from core.holdout_split import holdout_count, holdout_mask, holdout_order
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -137,6 +143,10 @@ comptime SGD_FIT_OPTION_WARM = 0
 # store_history (lane w530-t11): the FIT option word 1 (core/schema/sgd.json "pack": {"fit_option": 1}), read once
 # per fit (core/member_history.mojo `history_asked`); a partial_fit keeps none
 comptime SGD_FIT_OPTION_HISTORY = 1
+# early_stopping, validation_fraction and average (lane w698): the FIT option words 2 to 4, read once per fit
+comptime SGD_FIT_OPTION_EARLY = 2
+comptime SGD_FIT_OPTION_VAL_FRACTION = 3
+comptime SGD_FIT_OPTION_AVERAGE = 4
 #: PREDICT_PROBA's query code of predict_log_proba (core/schema/sgd.json "query": 1: MEMBER_FAMILY_QUERY with
 #: call.block 1, as LogisticRegression's LOGISTIC_QUERY_LOG)
 comptime SGD_QUERY_LOG = 1
@@ -150,6 +160,9 @@ comptime SGD_MEMBER_ONE_CLASS = 5
 # loop's milliseconds] of the last FIT (the public door's `fit_loop_`); not
 # imported (a loaded model has none).
 comptime SGD_MEMBER_BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY
+# Family block (lane w698): an averaged fit's float32 2 x (T features + T) words [the last iterate | the running averages],
+# in the save walk (scikit-learn pickles _standard_coef / _average_coef): the next partial_fit continues both.
+comptime SGD_MEMBER_BLOCK_AVERAGE = MEMBER_BLOCK_FAMILY + 1
 # Family flag of PREDICT_PROBA (lane typed-core-L1 wave 4h; the value
 # 70368744177664 is the coordinator's, 64-bit flag word): the caller read the
 # estimator's CURRENT loss as 'log_loss' on this call (as the old public door
@@ -190,7 +203,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     # stages its coefficient words in `block` until DONE.
     var block: List[Float32]
     var plain: List[Float32]
-    # [n_iter_, t_]
+    # [n_iter_, t_, the kernel's t, the epochs seen]: the last two are steps_t / epochs_seen, saved so a loaded state's
+    # partial_fit continues as the original's (lane w698c)
     var scalars: List[Float64]
     # The intercept words an import stages until DONE.
     var staged: List[Float32]
@@ -201,6 +215,9 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     var steps_t: Int
     var epochs_seen: Int
     var history: FitHistory  # store_history (lane w530-t11): each epoch's mean objective, MEMBER_BLOCK_HISTORY
+    # average (lane w698): [the last iterate's coef | intercept words | the running averages'] (2 T (features + 1) words);
+    # empty without it. `record` holds the served words (the averages once the average started)
+    var averaging: List[Float32]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -217,6 +234,7 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.steps_t = 1
         self.epochs_seen = 0
         self.history = FitHistory()
+        self.averaging = List[Float32]()
 
     def forget(mut self):
         self.fitted = False
@@ -232,6 +250,7 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
         self.steps_t = 1
         self.epochs_seen = 0
         self.history.clear()
+        self.averaging = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -241,7 +260,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
 # V3 (audit XC, wave 6): SgdMemberSlot gained `loop` this wave (THE RULE, core/shared_slot.mojo).
 # V7 (lane w520-s1): SgdMemberSlot gained `steps_t` and `epochs_seen` (THE WARM START); name and version moved together.
 # V8 (lane w530-t11): SgdMemberSlot gained `history` (store_history).
-comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV8", 8, "SGD", _CHUNK, _INDEX_SPAN]
+# V9 (lane w698): SgdMemberSlot gained `averaging` (average).
+comptime _STORE = MemberStore[SgdMemberSlot, "MojolearnSgdMemberStoreV9", 9, "SGD", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SgdMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -377,11 +397,12 @@ def _init_rows(call: _CallP, i: Int) -> Int:
     return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])[0])
 
 
-def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: Int, k: Int,
+def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: Int, k: Int, averaged: Bool,
                  mut start: List[Float32]) raises -> Bool:
     """THE WARM START's words (x_linear/sgd.mojo; lane w520-s1), scikit-learn's `_allocate_parameter_mem` and
     `_fit` / `_partial_fit` rules: [coef (P x d) | intercept (P)] into `start`, True when the fit starts from them.
-    partial_fit: the fitted state's own words (a first call starts cold); fit: coef_init / intercept_init
+    partial_fit: the fitted state's own words (a first call starts cold; `averaged`, average set on this call: the last
+    iterate's words where the state keeps them, scikit-learn's _standard_coef, else the served ones); fit: coef_init / intercept_init
     (SGDOneClassSVM's offset_init) where given, else with warm_start=True (FIT option word 0) the previous fit's words, else
     cold. Once per fit: P x (d + 1) words copied."""
     var estimator = _name(slot)
@@ -396,7 +417,11 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
         if _classifier(kind) and slot[].classes != k:
             raise Error("ValueError: mojolearn " + estimator + ": partial_fit's classes (" + String(k)
                 + ") differ from the classes of the first call (" + String(slot[].classes) + ")")
-        start = slot[].record.copy()
+        if averaged and len(slot[].averaging) == 2 * words:
+            start = List[Float32](length=words, fill=Float32(0))
+            unsafe_memcpy(dest=start.unsafe_ptr(), src=slot[].averaging.unsafe_ptr(), count=words)
+        else:
+            start = slot[].record.copy()
         return True
     var coef = _init_array(call, 0, estimator)
     var icpt = _init_array(call, 1, estimator)
@@ -430,6 +455,43 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
     # (without an intercept word given, a cold start's intercept word is 0: SGDOneClassSVM's offset_ 0, its cold
     # intercept 1)
     return True
+
+
+def _average_start(slot: _SlotP, partial: Bool, problems: Int, d: Int, mut start: List[Float32]):
+    """A warm start's average words behind its [coef | intercept] words (x_linear/sgd_host.mojo, lane w698): the state's
+    running averages for a partial_fit that continues them, else zeros (scikit-learn's `_average_coef` starts at 0;
+    SGDOneClassSVM's word is an offset_, 1 - the averaged intercept 0). Once per fit, before the state is forgotten."""
+    var words = problems * d + problems
+    if partial and len(slot[].averaging) == 2 * words:
+        start.resize(2 * words, Float32(0))
+        unsafe_memcpy(dest=start.unsafe_ptr() + words, src=slot[].averaging.unsafe_ptr() + words, count=words)
+        return
+    start.resize(2 * words, Float32(0))
+    if _kind(slot) == SGD_MEMBER_ONE_CLASS:
+        start[words + d] = Float32(1)
+
+
+def _validation_order(call: _CallP, n: Int, classifier: Bool, k: Int, weighted: Bool, p: List[Float64],
+                      mut order: List[Int32]) raises -> Int:
+    """early_stopping's split (scikit-learn's `_make_validation_split`; core/holdout_split.mojo): the ORDER WORDS
+    [training rows | held-out rows] of x_linear/sgd.mojo into `order` (n words), stratified by class for the
+    classifiers; returns the held-out count. Refused as theirs: a held-out part of zero weights. Once per fit."""
+    var n_val = holdout_count(fit_option(call, SGD_FIT_OPTION_VAL_FRACTION), n)
+    var seed = (UInt64(UInt32(Int32(Int(p[9])))) << 32) | UInt64(UInt32(Int32(Int(p[8]))))
+    var held = holdout_mask(n, n_val, call[].y.data if classifier else 0, k, seed)
+    order = List[Int32](length=n, fill=Int32(0))
+    holdout_order(held, n_val, Int(order.unsafe_ptr()))
+    if weighted:
+        var weights = _F32P(unsafe_from_address=call[].weights.data)
+        var some = False
+        for r in range(n - n_val, n):  # native data loop (one weight test per held-out row, once per fit)
+            if weights[Int(order[r])] > Float32(0):
+                some = True
+                break
+        if not some:
+            raise Error("ValueError: The sample weights for validation set are all zero, consider using a different "
+                + "random state.")
+    return n_val
 
 
 def _steps_per_epoch(p: List[Float64], k: Int, n: Int) -> Int:
@@ -493,25 +555,37 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
             + "'balanced' weights, use compute_class_weight('balanced', classes=classes, y=y). In place of y you "
             + "can use a large enough sample of the full training set target to properly estimate the class "
             + "frequency distributions. Pass the resulting weights as the class_weight parameter.")
+    # AVERAGED SGD AND EARLY STOPPING (x_linear/sgd.mojo, lane w698): the option words, read once per fit. The average's
+    # start is a sample count (an Int32 word of the request)
+    var avg_a = Int(min(max(fit_option(call, SGD_FIT_OPTION_AVERAGE), 0.0), 2147483647.0))
+    var early = history_asked(call, SGD_FIT_OPTION_EARLY)
+    if early and partial:
+        raise Error("ValueError: early_stopping should be False with partial_fit")
+    var order = List[Int32]()
+    var n_val = 0
+    if early:
+        n_val = _validation_order(call, n, _classifier(kind), k, has_sw == 1, p, order)
     # THE WARM START (x_linear/sgd.mojo, lane w520-s1): its words, first t and epoch base, read before the state
     # forgets its fit; a full fit restarts t at 1 (scikit-learn's `_fit`: "Clear iteration count")
     var start = List[Float32]()
-    var warm = _start_words(slot, call, partial, problems, d, k, start)
+    var warm = _start_words(slot, call, partial, problems, d, k, avg_a > 0, start)
+    if warm and avg_a > 0:
+        _average_start(slot, partial, problems, d, start)
     var t0 = slot[].steps_t if (partial and warm) else 1
     var epoch_base = slot[].epochs_seen if (partial and warm) else 0
-    var prior_t = slot[].scalars[1] if (partial and warm and len(slot[].scalars) == 2) else 1.0
+    var prior_t = slot[].scalars[1] if (partial and warm and len(slot[].scalars) >= 2) else 1.0
     var start_words = len(start) if warm else 0
     slot[].forget()
-    # [targets | weights | start words]: one join copy, as `_xl_with_weights`
-    # (a regressor without weights and without a warm start reads y in place).
+    # [targets | weights | start words | early stopping's order words]: one join copy, as `_xl_with_weights`
+    # (a regressor with none of the last three reads y in place).
     var parts = List[Float32]()
     var y = call[].y.data
     var y_words = n * (1 + has_sw)
-    if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm:
+    if _classifier(kind) or kind == SGD_MEMBER_ONE_CLASS or has_sw == 1 or warm or early:
         # SGDOneClassSVM's targets are zeros; every other kind writes each
         # word below, so its join is unfilled (the door's `_xl_join` over
         # `admitted_storage_native`, fx-rows 2026-11-18: no zero pass).
-        y_words += start_words
+        y_words += start_words + len(order)
         if kind == SGD_MEMBER_ONE_CLASS:
             parts = List[Float32](length=max(y_words, 1), fill=0.0)
         else:
@@ -525,6 +599,9 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
             unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
         if warm:
             unsafe_memcpy(dest=parts.unsafe_ptr() + n * (1 + has_sw), src=start.unsafe_ptr(), count=start_words)
+        if early:
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(parts.unsafe_ptr() + n * (1 + has_sw) + start_words)),
+                          src=order.unsafe_ptr(), count=n)
     # word 18: 1 'balanced', 2 a dict (its table in the tail; lane mf-adm3).
     # MEMBER_CW_GIVEN (lane typed-core-L1 wave 4g): the public door's own
     # class-weight table (`xl_class_weights_unpack`) in call.y_given, read where
@@ -542,11 +619,11 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var keep = (not partial) and history_asked(call, SGD_FIT_OPTION_HISTORY)
     var ip: List[Int] = [k, Int(p[1]), Int(p[2]), Int(p[3]), Int(p[4]), max_iter, Int(p[6]), Int(p[7]), Int(p[8]),
         Int(p[9]), has_sw, 1 if weighted_classes else 0, Int(p[10]), Int(p[11]), 1 if warm else 0, t0, epoch_base,
-        1 if keep else 0]
+        1 if keep else 0, avg_a, Int(prior_t), n_val]
     var fp: List[Float64] = [p[12], p[13], p[14], p[15], p[16], p[17]]
     # the SGD result tail (x_linear/sgd_loop_words.mojo): n_iter, status, the
     # loop-time words; a member reads n_iter and status only
-    var n_out = sgd_result_words(problems, d, max_iter if keep else 0)
+    var n_out = sgd_result_words(problems, d, max_iter if keep else 0, avg_a > 0)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_SGD, call[].x.data, n * d, n, d, y, y_words,
         ip^, fp^, n_out, problems * (n + d + 1), problems * n, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -577,12 +654,15 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     var loop = sgd_fit_loop(FP(unsafe_from_address=Int(result.unsafe_ptr())), problems, d)
     var record = List[Float32](length=problems * d + problems, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr(), count=problems * d + problems)
+    if avg_a > 0:
+        _averages_from(slot, result, record, problems, d, sgd_avg_word(problems, d, max_iter if keep else 0))
     _keep(slot, record^, problems, d, k if _classifier(kind) else 0)
     # t_ as scikit-learn counts it: 1 + n_iter_ * n_samples after a fit, += n_iter_ * n_samples per partial_fit;
     # the kernel's own t and the epochs seen carry the next partial_fit's start (THE WARM START)
-    slot[].scalars = [Float64(n_iter), prior_t + Float64(n_iter * n)]
     slot[].steps_t = t0 + n_iter * _steps_per_epoch(p, k, n)
     slot[].epochs_seen = epoch_base + n_iter
+    slot[].scalars = [Float64(n_iter), prior_t + Float64(n_iter * n), Float64(slot[].steps_t),
+        Float64(slot[].epochs_seen)]
     slot[].loop = [Float64(loop.iterations), loop.milliseconds()]
     if keep:
         _history_from(slot, result, problems, d, max_iter, k if _classifier(kind) else 0)
@@ -593,9 +673,26 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         _codes_into(slot, call, call[].dst.data)
 
 
+def _averages_from(slot: _SlotP, result: List[Float32], mut record: List[Float32], problems: Int, d: Int, at: Int):
+    """average (lane w698): keep the last iterate (`record` as it comes) and the result's average block (at `at`,
+    x_linear/sgd_loop_words.mojo `sgd_avg_word`) for the next partial_fit, then serve the averages: problem c's words of
+    `record` become its averaged ones once its sample count reached the average's start (its started word;
+    scikit-learn's `average <= t_ - 1`). Once per fit: word copies of a coef block."""
+    var words = problems * d + problems
+    var both = List[Float32](length=2 * words, fill=Float32(0))
+    unsafe_memcpy(dest=both.unsafe_ptr(), src=record.unsafe_ptr(), count=words)
+    unsafe_memcpy(dest=both.unsafe_ptr() + words, src=result.unsafe_ptr() + at, count=words)
+    slot[].averaging = both^
+    for c in range(problems):  # driver-loop: over the fit's problems (one-vs-rest), one coef row each
+        if result[at + words + c] != Float32(0):
+            unsafe_memcpy(dest=record.unsafe_ptr() + c * d, src=result.unsafe_ptr() + at + c * d, count=d)
+            record[problems * d + c] = result[at + problems * d + c]
+
+
 def _history_from(slot: _SlotP, result: List[Float32], problems: Int, d: Int, epochs: Int, classes: Int):
     """store_history (lane w530-t11): the result's history block (x_linear/sgd_loop_words.mojo: per problem
-    [count | values]) as the state's FitHistory, one row per recorded epoch: [mean objective] (a regressor,
+    [count | values]) as the state's FitHistory, one row per recorded epoch: [mean objective, or with early_stopping the
+    held-out score] (a regressor,
     SGDOneClassSVM) or [mean objective, class index] (a classifier: each one-vs-rest problem's rows in turn, the
     classes_ index it separates; one problem, for classes_[1], with two classes). Once per fit that asked."""
     var base = sgd_history_word(problems, d)
@@ -899,12 +996,14 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     var block = call[].block
-    var count = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
+    var averaged = 1 if len(slot[].averaging) > 0 else 0  # an averaged fit's own block (lane w698), before the history
+    var count = 3 + averaged + history_walk_count(slot[].history)  # a kept history is the walk's last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
-            MEMBER_BLOCK_SCALARS if block == 2 else MEMBER_BLOCK_HISTORY))
+            MEMBER_BLOCK_SCALARS if block == 2 else (SGD_MEMBER_BLOCK_AVERAGE if block == 3 and averaged == 1
+            else MEMBER_BLOCK_HISTORY)))
     if block == MEMBER_BLOCK_HISTORY:
         history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
         call[].out_cols = count
@@ -916,7 +1015,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_INTERCEPT:
         call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1, slot[].outputs)
     elif block == MEMBER_BLOCK_SCALARS:
-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == SGD_MEMBER_BLOCK_AVERAGE and averaged == 1:
+        call[].dst = MemberMatrix(Int(slot[].averaging.unsafe_ptr()), 2, len(slot[].averaging) // 2)
     elif block == SGD_MEMBER_BLOCK_FIT_LOOP and len(slot[].loop) == 2:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
@@ -929,11 +1030,17 @@ def _export(slot: _SlotP, call: _CallP) raises:
 def _import(slot: _SlotP, call: _CallP) raises:
     """COEF (T x features), INTERCEPT (1 x T) and SCALARS [n_iter_, t_],
     then DONE (with `call.classes` for a classifier). The walk's first block
-    (coef_) forgets a history; a saved one comes last (MEMBER_BLOCK_HISTORY)."""
+    (coef_) forgets a history and an average; a saved one comes after (SGD_MEMBER_BLOCK_AVERAGE, MEMBER_BLOCK_HISTORY)."""
     var estimator = _name(slot)
     var kind = _kind(slot)
     if call[].block == MEMBER_BLOCK_HISTORY:
         history_import(slot[].history, call)
+    elif call[].block == SGD_MEMBER_BLOCK_AVERAGE:
+        _dense(call[].x, "a fitted block", estimator)
+        slot[].fitted = False
+        slot[].averaging = List[Float32](length=call[].x.rows * call[].x.cols, fill=Float32(0))
+        unsafe_memcpy(dest=slot[].averaging.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data),
+                      count=call[].x.rows * call[].x.cols)
     elif call[].block == MEMBER_BLOCK_COEF or call[].block == MEMBER_BLOCK_INTERCEPT:
         _dense(call[].x, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
@@ -946,23 +1053,33 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].features = count // slot[].outputs if slot[].outputs > 0 else 0
             slot[].block = words^
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
+            slot[].averaging = List[Float32]()  # nor an average
         else:
             slot[].staged = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("member ABI: the " + estimator + " scalars block is 2 host float64 words [n_iter_, t_]")
+        var given = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or (given != 2 and given != 4):
+            raise Error("member ABI: the " + estimator + " scalars block is 4 (or its first 2) host float64 words "
+                + "[n_iter_, t_, the kernel's t, the epochs seen]")
         slot[].fitted = False
-        slot[].scalars = List[Float64](length=2, fill=0.0)
-        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=2)
+        slot[].scalars = List[Float64](length=given, fill=0.0)
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=given)
+        if given == 2:
+            # a caller's own two words: the kernel's t is t_ on the per-sample and summed paths, and one fit's epochs
+            slot[].scalars.append(max(slot[].scalars[1], 1.0))
+            slot[].scalars.append(max(slot[].scalars[0], 0.0))
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var outputs = slot[].outputs
     var d = slot[].features
-    if outputs < 1 or len(slot[].block) != outputs * d or len(slot[].staged) != outputs or len(slot[].scalars) != 2:
+    if outputs < 1 or len(slot[].block) != outputs * d or len(slot[].staged) != outputs or len(slot[].scalars) != 4:
         raise Error("member ABI: a fitted " + estimator + " state needs its coefficient (T x features), "
             + "intercept (1 x T) and scalars blocks")
+    if len(slot[].averaging) != 0 and len(slot[].averaging) != 2 * (outputs * d + outputs):
+        raise Error("member ABI: a fitted " + estimator + " state's average block is 2 x " + String(outputs * d + outputs)
+            + " words, got " + String(len(slot[].averaging)))
     var classes = 0
     if _classifier(kind):
         classes = call[].classes
@@ -975,10 +1092,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
     slot[].staged = List[Float32]()
     slot[].loop = List[Float64]()
     _keep(slot, record^, outputs, d, classes)
-    # a loaded state's partial_fit continues from its t_ and n_iter_ (THE WARM START; the kernel's t is t_ on the
-    # per-sample and summed paths, which every default takes)
-    slot[].steps_t = max(Int(slot[].scalars[1]), 1)
-    slot[].epochs_seen = max(Int(slot[].scalars[0]), 0)
+    # a loaded state's partial_fit continues from the kernel's t and the epochs the original saw (THE WARM START): the
+    # minibatch schedule counts batches, not t_'s rows, and the order's key counts every partial_fit
+    slot[].steps_t = max(Int(slot[].scalars[2]), 1)
+    slot[].epochs_seen = max(Int(slot[].scalars[3]), 0)
     slot[].fitted = True
 
 

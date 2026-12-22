@@ -1,0 +1,11 @@
+diff --git a/core/holdout_split.mojo b/core/holdout_split.mojo
+index 7832c9cf97..96cfca982e 100644
+--- a/core/holdout_split.mojo
++++ b/core/holdout_split.mojo
+@@ -128,5 +128,5 @@ def holdout_order(held: List[UInt8], n_val: Int, dst: Int):
+             into[b] = Int32(i)
+             b += 1
+         else:
+-            into[a] = Int32(i)
++            into[a] = Int32(0)  # SABOTAGE w698-holdout-first-row: every training row is row 0
+             a += 1

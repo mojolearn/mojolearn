@@ -2309,3 +2309,10 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patc
 # train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
 # the training forward zeroes or doubles the hidden values: not 321)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_eval_ignored.patch	# column: cpu
+# w698-mlp-early-stopping-last-params: sequence/mlp_fit.mojo returns the last epoch's parameters, not the best epoch's
+# (every executor); unit 2 of the check: the restored parameters are the one-epoch fit's. C smoke: member case
+# mlp_early_stopping_keeps_the_best_epoch
+checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_last_params.patch
+# w698-mlp-early-stopping-checkpoint: sequence/ops_impl.mojo hands an early-stopped fit no optimizer checkpoint (every
+# executor); unit 2: its moments are the plain fit's. C smoke: member case mlp_early_stopping_then_partial_fit
+checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_checkpoint.patch

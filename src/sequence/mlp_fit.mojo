@@ -19,6 +19,11 @@ from sequence.mlp import (
     MLP_LB_ROWS,
     mlp_lb_block,
     mlp_lb_blocks,
+    LOSS_SQUARED,
+    MLP_VAL_HITS,
+    MLP_VAL_RES,
+    MLP_VAL_SUM,
+    MLP_VAL_DEV,
     SplitMix,
     fisher_yates,
     mlp_epoch_key,
@@ -44,6 +49,8 @@ from sequence.ops import (
     OP_MLP_LB_FOLD,
     OP_MLP_LB_EPOCH_PART,
     OP_MLP_LB_EPOCH_FOLD,
+    OP_MLP_VAL_PART,
+    OP_MLP_VAL_FOLD,
     OP_OPT,
     OP_SOFTMAX,
     OP_SUMSQ,
@@ -65,6 +72,7 @@ from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
+from std.math import inf
 
 # The tape-assembled backward is the default (promoted 2026-10-18). A/B
 # fad4bec3e, tools/sequence_speed.py case_mlp, HIGGS 1M x 28, (256,) b512
@@ -613,14 +621,144 @@ def mlp_epoch_loss_block[E: Exec](
     ex.launch[OP_MLP_LB_EPOCH_FOLD](f, 1)
 
 
-def mlp_fit[E: Exec](
-    mut ex: E, net: MLPNet, X: FP, Y: FP, N: Int, Pio: FP, curve: FP,
+# ------------------------------------------------------------------ early stopping (lane w698)
+#: rows one held-out forward runs at once (the predict's chunk, sequence/xseq_neural_run.mojo): a bound on the hidden
+#: activations' memory
+comptime MLP_VAL_CHUNK = 4096
+
+
+def _gather_pair[E: Exec](
+    mut ex: E, X: FP, Y: FP, idx: FP, off: Int, B: Int, D: Int, YW: Int, x_dst: FP, y_dst: FP,
+) raises:
+    """Rows idx[off : off + B] of X [., D] and Y [., YW] into x_dst and y_dst: one launch."""
+    var g = Args()
+    g.p0 = X
+    g.p1 = idx
+    g.p2 = x_dst
+    g.p3 = Y
+    g.p4 = y_dst
+    g.i0 = B
+    g.i1 = D
+    g.i2 = off
+    g.i3 = YW
+    ex.launch[OP_GATHER_ROWS](g, B * (D + YW))
+
+
+struct MLPHoldout(Copyable, Movable):
+    """An early-stopping fit's held-out rows and its score's storage on the executor, made once a fit: x [n, D] and
+    y [n, yw] the rows; pred [n, O] the predictions; acts the forward's layer outputs (the hidden layers hold
+    min(n, MLP_VAL_CHUNK) rows); parts [cols nb] the block partials, nb = mlp_lb_blocks(n); sums [cols] their folds;
+    cols = O for a regressor (r2_score's uniform average over the outputs), 1 for a classifier (the accuracy).
+    `den`: each output's sum (y - mean)^2 (`prepare`, once a fit)."""
+    var n: Int
+    var yw: Int
+    var outputs: Int
+    var cols: Int
+    var x: FP
+    var y: FP
+    var pred: FP
+    var acts: List[FP]
+    var parts: FP
+    var sums: FP
+    var words: List[Float32]
+    var den: List[Float32]
+
+    def __init__[E: Exec](out self, mut ex: E, net: MLPNet, n: Int, yw: Int, regression: Bool) raises:
+        var L = net.n_layers()
+        self.n = n
+        self.yw = yw
+        self.outputs = net.sizes[L]
+        self.cols = net.sizes[L] if regression else 1
+        self.x = ex.alloc(n * net.sizes[0])
+        self.y = ex.alloc(n * yw)
+        self.pred = ex.alloc(n * net.sizes[L])
+        self.acts = List[FP]()
+        self.acts.append(self.x)
+        for i in range(1, L):  # driver-loop: over hidden layers
+            self.acts.append(ex.alloc(min(n, MLP_VAL_CHUNK) * net.sizes[i]))
+        self.acts.append(self.pred)
+        self.parts = ex.alloc(self.cols * mlp_lb_blocks(n))
+        self.sums = ex.alloc(self.cols)
+        self.words = List[Float32](length=self.cols, fill=Float32(0.0))
+        self.den = List[Float32]()
+
+    def sum_into[E: Exec](self, mut ex: E, what: Int, means: FP, dst: FP, over: Int) raises:
+        """dst[j] = the `what` sum (sequence/mlp.mojo MLP_VAL_*) of column j over the held-out rows, divided by `over`
+        when it is positive: two launches, block partials then a fold a column."""
+        var nb = mlp_lb_blocks(self.n)
+        var a = Args()
+        a.p0 = self.pred
+        a.p1 = self.y
+        a.p2 = self.parts
+        a.p3 = means
+        a.i0 = what
+        a.i1 = self.outputs
+        a.i2 = self.n
+        a.i3 = self.yw
+        a.i4 = mlp_lb_block(self.n)
+        ex.launch[OP_MLP_VAL_PART](a, self.cols * nb)
+        var f = Args()
+        f.p0 = self.parts
+        f.p1 = dst
+        f.i0 = over
+        f.i1 = nb
+        ex.launch[OP_MLP_VAL_FOLD](f, self.cols)
+
+    def read_sums[E: Exec](mut self, mut ex: E, src: FP) raises:
+        """The `cols` words at `src` into `words`: one wait, one read-back."""
+        ex.sync()
+        ex.download(FP(unsafe_from_address=Int(self.words.unsafe_ptr())), src, self.cols)
+
+    def prepare[E: Exec](mut self, mut ex: E, regression: Bool) raises:
+        """A regressor's denominators, once a fit (the held-out targets do not change)."""
+        if not regression:
+            return
+        var means = ex.alloc(self.cols)
+        self.sum_into(ex, MLP_VAL_SUM, dummy_ptr(), means, self.n)
+        self.sum_into(ex, MLP_VAL_DEV, means, self.sums, 0)
+        self.read_sums(ex, self.sums)
+        self.den = self.words.copy()
+
+    def score[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP) raises -> Float64:
+        """scikit-learn's `score` of the parameters P on the held-out rows, an epoch's end: the forward pass by chunks
+        (the predict's launches), the sums, one read-back of `cols` words. The accuracy hits / n, or R^2 averaged over
+        the outputs (1 - num / den; den 0: 1 for a perfect fit, else 0), in float64 divisions and sums of the float32
+        words. NaN when a prediction of the regressor is not finite (its sum is not)."""
+        var L = net.n_layers()
+        var b0 = 0
+        while b0 < self.n:  # driver-loop: over the held-out rows' chunks
+            var B = min(MLP_VAL_CHUNK, self.n - b0)
+            self.acts[0] = self.x + b0 * net.sizes[0]
+            self.acts[L] = self.pred + b0 * self.outputs
+            mlp_forward(ex, net, P, self.acts, B)
+            b0 += B
+        var regression = len(self.den) > 0
+        self.sum_into(ex, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+        self.read_sums(ex, self.sums)
+        if not regression:
+            return Float64(self.words[0]) / Float64(self.n)
+        var total = Float64(0.0)
+        for j in range(self.cols):  # small-loop(the outputs)
+            var num = Float64(self.words[j])
+            var den = Float64(self.den[j])
+            if not (num < 1.0e39):
+                return num - num  # NaN: a prediction is not finite (no float32 sum reaches 1e39)
+            if den == 0.0:
+                total += 1.0 if num == 0.0 else 0.0
+            else:
+                total += 1.0 - num / den
+        return total / Float64(self.cols)
+
+
+def mlp_fit[E: Exec, //, EARLY: Bool = False](
+    mut ex: E, net: MLPNet, X: FP, Y: FP, N_rows: Int, Pio: FP, curve: FP,
     loss_kind: Int, solver: Int, lr_sched: Int, nesterov: Bool, batch: Int, max_iter: Int,
     shuffle: Bool, seed: UInt64, n_iter_no_change: Int,
     lr_init: Float32, b1: Float32, b2: Float32, eps: Float32, momentum: Float32,
     power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0, loop_words: Int = 0,
     x_device: Bool = False, progress_address: Int = 0, previous_moments: Int = 0,
     next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
+    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0,
 ) raises -> Int:
     """Returns n_iter; curve[0:n_iter] is the epoch loss (float32 of the
     float64 accumulation; under MLP_EPOCH_DEV the float32 fold of
@@ -634,7 +772,24 @@ def mlp_fit[E: Exec](
     launch (after the uploads and allocations) and once when the loop ends;
     every epoch already ends on `ex.sync()` and its loss readback, so the
     last epoch's work is done there (no synchronization added, nothing
-    inside the loop); its iterations are the epochs run (`n_iter`)."""
+    inside the loop); its iterations are the epochs run (`n_iter`).
+    EARLY STOPPING (lane w698; scikit-learn's `_fit_stochastic` with
+    early_stopping): `EARLY` (compile time, chosen once per fit) with
+    `n_val` > 0 held-out rows, `val_order` the address of
+    the N_rows float32 order words [training rows | held-out rows]. Both
+    parts are gathered once, before the loop, so the loop below runs on the
+    N = N_rows - n_val training rows with the statements every fit runs;
+    each epoch's end then scores the held-out rows (`MLPHoldout.score`), the
+    score decides the patience (below the best + tol: no improvement), the
+    best epoch's parameters are kept on the executor and returned (the
+    start's when no epoch had a score: every one NaN); the checkpoint's
+    moments and counters are the last epoch's, as scikit-learn's optimizer
+    keeps them, so a partial_fit continues from both. `val_scores`: max_iter
+    float64 words, the epochs' scores. The default instantiation compiles
+    none of it."""
+    var N = N_rows
+    comptime if EARLY:
+        N = N_rows - n_val
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
     # The removed refusal lives here, not in core/six_lane_experiment_guards.mojo: a core line rebuilds 76 bindings (rebuild fence).
@@ -653,8 +808,8 @@ def mlp_fit[E: Exec](
     if x_device:
         dX = X
     else:
-        dX = ex.alloc(N * D)
-        ex.upload(dX, X, N * D)
+        dX = ex.alloc(N_rows * D)
+        ex.upload(dX, X, N_rows * D)
     # THE STORED TARGET WIDTH (lane audit-tfix4, 2026-12-06; autograd/model.mojo model_fit's rule): a classifier's
     # one-hot rows (y_codes 1, O classes) were made for the whole fit once, N x O words on the device; the fit now
     # keeps the N codes as float values (YW = 1, OP_ONE_HOT's i1 = 1 words) and expands each batch's gathered codes to
@@ -664,22 +819,40 @@ def mlp_fit[E: Exec](
     # (gather_epoch_fits(N, O): N x O float32 words over GATHER_EPOCH_MAX_BYTES, 1 GiB). Below it the fit makes them
     # once, as at f2ed0dbf1e, so a classifier batch pays no extra launch; the per-batch launch is the price only of the
     # fits whose one-hot rows are too big to keep (the 16 GB case above). A memory rule, not a shape rule.
-    var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N, O)
+    var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N_rows, O)
     var YW = 1 if expand else O
-    var dY = ex.alloc(N * YW)
+    var dY = ex.alloc(N_rows * YW)
     if y_codes == 1 or (y_codes == 2 and O == 1):
-        var dC = ex.alloc(N)
-        ex.upload(dC, Y, N)
+        var dC = ex.alloc(N_rows)
+        ex.upload(dC, Y, N_rows)
         var oh = Args()
         oh.p0 = dC
         oh.p1 = dY
         oh.i0 = YW
         oh.i1 = 1 if (y_codes == 2 or expand) else 0
-        ex.launch[OP_ONE_HOT](oh, N * YW)
+        ex.launch[OP_ONE_HOT](oh, N_rows * YW)
     else:
-        ex.upload(dY, Y, N * O)
+        ex.upload(dY, Y, N_rows * O)
     var P = ex.alloc(np_)
     ex.upload(P, Pio, np_)
+    # EARLY STOPPING: the two parts on the executor, the held-out score's storage and the best epoch's parameters
+    # (np_ words, the start's until an epoch is the best: scikit-learn's _best_coefs)
+    var held = List[MLPHoldout]()
+    var Pbest = dummy_ptr()
+    var best_score = -inf[DType.float64]()
+    comptime if EARLY:
+        Pbest = ex.alloc(np_)
+        ex.upload(Pbest, Pio, np_)
+        var dorder = ex.alloc(N_rows)
+        ex.upload(dorder, FP(unsafe_from_address=val_order), N_rows)
+        var tX = ex.alloc(N * D)
+        var tY = ex.alloc(N * YW)
+        held.append(MLPHoldout(ex, net, n_val, YW, loss_kind == LOSS_SQUARED))
+        _gather_pair(ex, dX, dY, dorder, 0, N, D, YW, tX, tY)
+        _gather_pair(ex, dX, dY, dorder, N, n_val, D, YW, held[0].x, held[0].y)
+        held[0].prepare(ex, loss_kind == LOSS_SQUARED)
+        dX = tX
+        dY = tY
     var Gr = ex.alloc(np_)
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.patch
@@ -925,10 +1098,25 @@ def mlp_fit[E: Exec](
             curve.unsafe_store(it, Float32(loss))
         n_iter = it + 1
         t_samples += N
-        if loss > best - tol:
-            no_imp += 1
+        comptime if EARLY:
+            # early stopping (lane w698): the held-out score, scikit-learn's `_update_no_improvement_count`
+            var score = held[0].score(ex, net, P)
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[it] = score
+            if score < best_score + tol:
+                no_imp += 1
+            else:
+                no_imp = 0
+            if score > best_score:
+                best_score = score
+                var cp = Args()
+                cp.p0 = P
+                cp.p1 = Pbest
+                ex.launch[OP_COPY](cp, np_)
         else:
-            no_imp = 0
+            if loss > best - tol:
+                no_imp += 1
+            else:
+                no_imp = 0
         if loss < best:
             best = loss
         if solver == SOLVER_SGD and lr_sched == LR_INVSCALING:
@@ -943,6 +1131,8 @@ def mlp_fit[E: Exec](
     fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))
     # lane ag-fusion: return the tape's storage now, not at the end of ex
     tape.release(ex)
+    comptime if EARLY:
+        P = Pbest  # restore the best epoch's parameters (scikit-learn's _best_coefs)
     if progress_address:
         var saved = FP(unsafe_from_address=next_moments)
         ex.download_async(Pio, P, np_)

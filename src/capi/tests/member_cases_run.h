@@ -237,7 +237,9 @@ static int64_t mc_dtype_code(const char *word) {
            know"): F16 written from its values as half bits (cr_f16_bits), DATETIME_NS as int64 words */
         {"F16", MOJOLEARN_DTYPE_F16}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS},
         /* lane w560-array-params: the 2-byte integers (a shaped value's element type; mc_store writes them) */
-        {"I16", MOJOLEARN_DTYPE_I16}, {"U16", MOJOLEARN_DTYPE_U16}};
+        {"I16", MOJOLEARN_DTYPE_I16}, {"U16", MOJOLEARN_DTYPE_U16},
+        /* lane w698c: an expectation's dtype only (a read that is None: no element) */
+        {"NONE", MOJOLEARN_DTYPE_NONE}};
     for (size_t k = 0; word && k < sizeof table / sizeof table[0]; k++)
         if (!strcmp(word, table[k].word)) return table[k].code;
     return -1;

@@ -143,6 +143,10 @@ def ag_op_name(op: Int) -> String:
         return "mlp_lb_epoch_part"
     if op == 1603:
         return "mlp_lb_epoch_fold"
+    if op == 1605:
+        return "mlp_val_part"
+    if op == 1606:
+        return "mlp_val_fold"
     return "op_" + String(op)
 
 

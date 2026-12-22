@@ -1341,8 +1341,9 @@ def _expect(case, items, outputs, call, positions=frozenset()):
                 if any("{case_dir}" in w for w in words):
                     case.words.add("case_dir_expect")
         if "dtype" in x:
-            if x["dtype"] not in DTYPES:
-                case.fail("an expectation's dtype is one of %s" % " / ".join(DTYPES), call)
+            # (lane w698c: "NONE", a read or field that is the language's None: MOJOLEARN_DTYPE_NONE, no element)
+            if x["dtype"] not in DTYPES + ("NONE",):
+                case.fail("an expectation's dtype is one of %s / NONE" % " / ".join(DTYPES), call)
             n["dtype"] = x["dtype"]
         if "shape" in x:
             if not isinstance(x["shape"], list) or len(x["shape"]) > 8 or not all(

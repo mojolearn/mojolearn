@@ -37,7 +37,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
-    GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold,
+    GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold, MLPRegressor,
     Log1pTransformer,
 )
 from mojo_api.member import SparseInput, CSRAnswer
@@ -312,6 +312,13 @@ def adapter_own_forms(mut failures: Int) raises:
     var only_i = only.ints("indices")
     check(failures, not only.has("distances") and len(only_i) == 4 and only_i[0] == 0 and only_i[3] == 3,
           "kneighbors(return_distance=False): the distances absent, the indices read")
+    # (lane w698c) a scalar attribute that may be Python's None is an Optional: None, and one with its number
+    var mlp = MLPRegressor()
+    mlp.fit(fit_x, fit_x, 3, 1)
+    var no_loss = mlp.best_loss_()
+    var held_score = mlp.best_validation_score_()
+    check(failures, not no_loss and Bool(held_score) and held_score.value() == 0.75,
+          "best_loss_ None, best_validation_score_ 0.75")
     _ = len(fit_x)
     _ = len(q)
 

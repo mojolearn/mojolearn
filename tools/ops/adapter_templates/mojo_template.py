@@ -1871,6 +1871,13 @@ def _attribute_plain(a):
     # AUDIT-GEN: the typed accessors reinterpret the served bytes, so int32 / int64 / one-byte values read through
     # attribute_f64 were garbage; those now go through attribute_as_f64, which converts)
     served = a.get("as") or a["dtype"]
+    if a.get("optional_number"):
+        # lane w698c (plan.optional_number): one number that may be Python's None
+        ret, call = ("Int", "attribute_int_or_none") if a["optional_number"] == "int" else (
+            "Float64", "attribute_float_or_none")
+        return ["    def %s(self) raises -> Optional[%s]:" % (a["name"], ret),
+                '        """%s (a scalar, %s; None when Python holds None)."""' % (a["doc"].rstrip("."), served),
+                "        return self.member.%s(String(%s))" % (call, json.dumps(a["name"]))]
     if a["rank"] == 0 and served in ("I64", "I32"):
         ret, call = "Int", "attribute_int"
     elif a["rank"] == 0 and served == "F64":

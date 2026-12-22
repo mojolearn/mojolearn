@@ -91,6 +91,16 @@ def vpart_abssum(a: FP, ia: Int, p: Int, c: Int) -> Float32:
 
 
 @always_inline
+def vpart_sum(a: FP, ia: Int, p: Int, c: Int) -> Float32:
+    """Chunk c's entries folded ascending from zero with fa (lane w698: the SGD validation score's sums)."""
+    var acc = Float32(0)
+    var hi = min(c * VCH + VCH, p)
+    for j in range(c * VCH, hi):
+        acc = fa(acc, ld(a, ia + j))
+    return acc
+
+
+@always_inline
 def _vpart[kind: Int](a: FP, ia: Int, b: FP, ib: Int, p: Int, d: Int, stride: Int, c: Int) -> Float32:
     comptime if kind == 0:
         return vpart_dot(a, ia, b, ib, p, c)
@@ -98,6 +108,8 @@ def _vpart[kind: Int](a: FP, ia: Int, b: FP, ib: Int, p: Int, d: Int, stride: In
         return vpart_absmax(a, ia, p, c)
     elif kind == 3:
         return vpart_abssum(a, ia, p, c)
+    elif kind == 4:
+        return vpart_sum(a, ia, p, c)
     else:
         return vpart_wsq(a, ia, d, stride, p, c)
 
@@ -181,6 +193,12 @@ def vabsmax(t: Team, a: FP, ia: Int, p: Int, parts: FP) -> Float32:
 def vabssum(t: Team, a: FP, ia: Int, p: Int, parts: FP) -> Float32:
     """sum_j |a[ia + j]|, chunk sums then the tree."""
     return _vfold[3, VOP_SUM](t, a, ia, a, ia, p, 0, 0, parts)
+
+
+def vsum(t: Team, a: FP, ia: Int, p: Int, parts: FP) -> Float32:
+    """sum_j a[ia + j], j < p: chunk sums ascending, then the tree (lane w698: the SGD early-stopping score's
+    sums, the same words on the host's team of one and a device block). A device team needs vscratch(p) words."""
+    return _vfold[4, VOP_SUM](t, a, ia, a, ia, p, 0, 0, parts)
 
 
 def vwsq(t: Team, th: FP, toff: Int, d: Int, stride: Int, kp: Int, parts: FP) -> Float32:

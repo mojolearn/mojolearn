@@ -692,8 +692,12 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     (, fit loop record words: sequence/fit_loop_words.mojo, lane alm-neural)];
     ip = [N, D, O, act, out_act, loss, solver, lr_schedule, nesterov, batch,
     max_iter, shuffle, seed, n_iter_no_change, n_hidden, h_1, ..., h_n];
-    fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter."""
-    if (len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10) or len(fp) != 8 or len(ip) < 15:
+    fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter.
+    EARLY STOPPING (lane w698): twelve addresses (the checkpoint's five are 0 without one), the last two the N float32
+    order words [training rows | held-out rows] and the max_iter float64 validation scores (out), and one more ip word
+    after the target-codes flag (then always given): the held-out row count."""
+    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12) or len(fp) != 8
+            or len(ip) < 15):
         raise Error("mlp_fit: invalid descriptor length")
     var N = ival(ip, 0)
     var D = ival(ip, 1)
@@ -705,10 +709,17 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     # cpu2-l11-neural: an optional trailing flag: 1 = Y holds N int32 class
     # codes and the one-hot target is built on the executor, 2 = the codes
     # are the (N, 1) float target.
-    if len(ip) != n_ip and len(ip) != n_ip + 1:
+    var early = len(addrs) == 12
+    if early:
+        if len(ip) != n_ip + 2:
+            raise Error("mlp_fit: the hidden layer count does not match the sizes given")
+    elif len(ip) != n_ip and len(ip) != n_ip + 1:
         raise Error("mlp_fit: the hidden layer count does not match the sizes given")
+    var n_val = ival(ip, n_ip + 1) if early else 0
+    if early and (n_val < 2 or n_val >= N or addrs[10] == 0 or addrs[11] == 0):
+        raise Error("mlp_fit: early stopping needs its order and score storage, two held-out rows and a training row")
     var y_codes = 0
-    if len(ip) == n_ip + 1:
+    if len(ip) > n_ip:
         y_codes = ival(ip, n_ip)
         if y_codes < 0 or y_codes > 2 or (y_codes == 2 and O != 1):
             raise Error("mlp_fit: the target-codes flag must be 0, 1 or 2 (2 with one output)")
@@ -725,10 +736,19 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     # image's member store; only the device dispatch resolves it.
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_fit: a device-store X needs the device image's dispatch")
-    var checkpoint = len(addrs) == 10
+    var checkpoint = len(addrs) == 10 or (early and addrs[5] != 0)
     if checkpoint and (addrs[5] == 0 or addrs[7] == 0):
         raise Error("mlp_fit: missing optimizer checkpoint storage")
-    var n_iter = mlp_fit(ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+    var n_iter: Int
+    if early:
+        n_iter = mlp_fit[True](ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+                               fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
+                               batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+                               fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+                               fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
+                               addrs[8], addrs[9], n_val, addrs[10], addrs[11])
+    else:
+        n_iter = mlp_fit(ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
                          fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
                          batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
                          fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),

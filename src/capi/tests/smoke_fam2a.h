@@ -239,7 +239,7 @@ static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols, int l
             /* lane w694: an empty read is Python's None only where the library presents it so: an always-None
                attribute (rows 0, cols 0, MOJOLEARN_DTYPE_NONE: RidgeClassifier.n_iter_ of the closed-form solve, lane
                w520-s1; LogisticRegressionCV.l1_ratio_ / l1_ratios_ with no elastic-net search) or a "none_when_empty"
-               one left empty by its settings (history_ without store_history=True, lane w530-t11, as stored 0 x 1) */
+               one left empty by its settings (history_ without store_history=True, lane w530-t11) */
             int64_t form = -1;
             OK(mojolearn_estimator_attribute_form(k->est, state, name, &form));
             CHECK(form == MOJOLEARN_PRESENT_NONE, "%s.%s: %lld x %lld (dtype %lld), presented as form %lld, not None",

@@ -34,8 +34,8 @@ by five) and the loss classes at the top of that file. Differences, named:
 """
 from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fexp, flog, fabs, fmax, fmin,
-    ld, st, ldi, sti, i2f, fill, row_dot, shuffle, perm_fill, perm_key, axpy_acc, scale_acc, ftzv, fz, xmad, fsign,
-    X_LINEAR_HOST_SABOTAGE,
+    ld, st, ldi, sti, i2f, fill, row_dot, shuffle, perm_fill, perm_key, perm_at, axpy_acc, scale_acc, ftzv, fz, xmad,
+    fsign, X_LINEAR_HOST_SABOTAGE,
 )
 from std.memory import bitcast
 from std.sys import llvm_intrinsic
@@ -43,7 +43,7 @@ from std.sys.info import is_gpu
 from std.sys.info import is_apple_gpu
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from x_linear.team import Team, team_at
-from x_linear.vfold import vdot, vabssum
+from x_linear.vfold import vdot, vabssum, vsum
 from checks.numerics import identical_pow
 
 comptime L_HINGE = 0
@@ -255,7 +255,186 @@ comptime SGD_IP_EPOCH_BASE = 16
 # (x_linear/sgd_loop_words.mojo `sgd_history_word`); 0 (every other caller, and a request of fewer words) keeps none.
 # Read once per fit; it picks the HIST variant of the epoch loop per problem.
 comptime SGD_IP_HISTORY = 17
-comptime SGD_IP_WORDS = 18
+# AVERAGED SGD AND EARLY STOPPING (lane w698, scikit-learn's `average`, `early_stopping` and `validation_fraction`;
+# x_linear/sgd_member.mojo reads them once per fit). Int words 18..20; a request of fewer words (the checks' callers:
+# padded by x_linear/x_linear_host_impl.mojo on the host, read behind a length test on the device) asks for neither:
+#   SGD_IP_AVG    the average's start A, 0 off: the weights are averaged over every step from the A-th sample on
+#                 (scikit-learn's `0 < average <= t`, t counting samples from 1; average=True is 1, an int k is k);
+#   SGD_IP_AVG_U  the minibatch fits' sample counter at the call's start (1 for a fit; a partial_fit continues it); the
+#                 per-sample fit's own t counts the same samples;
+#   SGD_IP_VAL    early stopping's held-out row count n_val (0 off). The ORDER WORDS follow the start words in the
+#                 target block: n Int32 bit patterns, [the n - n_val training rows ascending | the n_val held-out rows
+#                 ascending], drawn once a fit by the member (`_validation_order`, core/holdout_split.mojo: an integer function of
+#                 the seed that both columns read as words). The held-out rows are never trained on: every epoch's
+#                 order is the training rows (`sgd_order_fill`, x_linear/sgd_end.mojo `sgd_perm_es_kernel`).
+# The default fit (neither asked) runs the variants instantiated with AVG = ES = False: the statements it ran before.
+comptime SGD_IP_AVG = 18
+comptime SGD_IP_AVG_U = 19
+comptime SGD_IP_VAL = 20
+comptime SGD_IP_WORDS = 21
+
+
+@fieldwise_init
+struct SgdExt(Copyable, Movable):
+    """One problem's averaged-SGD and early-stopping words (lane w698, the module note above); `sgd_ext_off()` asks
+    for neither. `avg` / `avg_b`: the addresses of its d running-average weights and of its running-average
+    intercept (SGDOneClassSVM: the intercept, 1 - offset_), read only by the AVG variants; `avg_a` the start A;
+    `avg_u` the minibatch fits' sample counter at the start. `order` the order words (Int32), `n_tr` / `n_val` the
+    training and held-out row counts; `terms` n_val float32 scratch words of the score; `val_den` the score's
+    denominator (`sgd_val_den_t`, once a fit); `regression` the score is R^2 (else the accuracy); read only by the ES
+    variants."""
+    var avg: Int
+    var avg_b: Int
+    var avg_s: Int
+    var avg_a: Int
+    var avg_u: Int
+    var order: Int
+    var n_tr: Int
+    var n_val: Int
+    var terms: Int
+    var val_den: Float32
+    var regression: Bool
+
+
+def sgd_ext_off() -> SgdExt:
+    """No average, no early stopping."""
+    return SgdExt(0, 0, 0, 0, 1, 0, 0, 0, 0, Float32(1), False)
+
+
+@always_inline
+def sgd_avg_span(u0: Int, rows: Int, a: Int) -> Tuple[Int, Int]:
+    """(m, W) of one step over the sample counts u0 .. u0 + rows - 1 (scikit-learn's t, from 1) with the average from
+    count `a`: m the step's counts at or past a, W every count averaged so far, this step's included. One sample
+    (rows 1): m = 1 and W = t - a + 1 from t = a on, scikit-learn's divisor; a minibatch step weighs its iterate by
+    the samples it covers. ONE body: the host's per-sample and minibatch fits, the device's three-launch driver and
+    its per-sample kernel all call it."""
+    var m = max(0, u0 + rows - max(u0, a))
+    return (m, max(0, u0 + rows - a))
+
+
+@always_inline
+def sgd_avg_into(avg: Float32, w: Float32, mf: Float32, wf: Float32) -> Float32:
+    """The running mean's step: avg + (w - avg) m / W as fa(avg, fd(fm(fs(w, avg), m), W)) (m = 1: scikit-learn's
+    dense (w - avg) / (t - average + 1), the multiply by 1 exact). Every column's average runs this statement."""
+    return fa(avg, fd(fm(fs(w, avg), mf), wf))
+
+
+@always_inline
+def sgd_avg_weights(avgp: FP, w: FP, woff: Int, d: Int, hi: Float32, lo: Float32, mf: Float32, wf: Float32):
+    """The d running-average weights after a step: w_j = wscale v_j (`ws_mul`; the minibatch passes (1, 0))."""
+    for j in range(d):
+        st(avgp, j, sgd_avg_into(ld(avgp, j), ws_mul(ld(w, woff + j), hi, lo), mf, wf))
+
+
+@always_inline
+def sgd_val_pred(x: FP, i: Int, d: Int, w: FP, woff: Int, hi: Float32, lo: Float32, b: Float32) -> Float32:
+    """Row i's decision for the validation score: the training predictor's blocked dot (`mb_dot` with MB_DBLK, the
+    same words on the host and in a device thread), times wscale, plus the intercept."""
+    return fa(ws_mul(mb_dot(x, i, d, w, woff, MB_DBLK), hi, lo), b)
+
+
+@always_inline
+def sgd_val_term(p: Float32, y: Float32, sw: Float32, regression: Bool) -> Float32:
+    """A held-out row's term of scikit-learn's `score` (`_ValidationScoreCallback`, sample weights included; sw 1
+    without them): R^2's sw (y - p)^2, or the accuracy's sw where the class (+1 when p > 0, else -1, scikit-learn's
+    binary `predict`) is the row's target."""
+    if regression:
+        var r = fs(y, p)
+        return fm(sw, fm(r, r))
+    var pred = Float32(1) if p > 0 else Float32(-1)
+    return sw if pred == y else Float32(0)
+
+
+@always_inline
+def sgd_val_score(num: Float32, den: Float32, regression: Bool) -> Float32:
+    """The validation score from its folded terms: the accuracy num / den, or R^2 1 - num / den (r2_score's
+    force_finite: den 0 gives 1 for a perfect fit, else 0)."""
+    if regression:
+        if den == 0:
+            return Float32(1) if num == 0 else Float32(0)
+        return fs(Float32(1), fd(num, den))
+    return fd(num, den)
+
+
+@always_inline
+def sgd_es_patience(score: Float32, best: Float32, no_improve: Int, tol: Float32) -> Tuple[Float32, Int]:
+    """scikit-learn's early-stopping rule (`_plain_sgd`): an epoch whose score is below best_score + tol counts as no
+    improvement (tol None, -3.0e38, never counts), the count restarts otherwise, and the best score is kept. The
+    best starts at -3.0e38 (their -inf). Returns (best, no_improve). ONE body: every column's ES epoch end."""
+    var ni = 0
+    if tol > Float32(-3.0e38) and score < fa(best, tol):
+        ni = no_improve + 1
+    var b = best
+    if score > b:
+        b = score
+    return (b, ni)
+
+
+def sgd_val_den_t(t: Team, lab: FP, swp: FP, has_sw: Bool, order: IP, n_tr: Int, n_val: Int, regression: Bool,
+                  terms: FP, parts: FP) -> Float32:
+    """The validation score's denominator, once a fit (the held-out rows do not change): the accuracy's weight sum
+    (n_val without weights), or R^2's sum sw (y - ybar)^2 with ybar the weighted mean of the held-out targets `lab`
+    (r2_score with sample_weight). Each sum is `vsum`'s order; a team of one (the host) and a device block give the
+    same words. `terms` n_val scratch words; every thread returns the denominator."""
+    if not regression and not has_sw:
+        return i2f(n_val)
+    if not regression:
+        for r in range(t.tid, n_val, t.nt):
+            st(terms, r, ld(swp, ldi(order, n_tr + r)))
+        t.sync()
+        return vsum(t, terms, 0, n_val, parts)
+    for r in range(t.tid, n_val, t.nt):
+        var i = ldi(order, n_tr + r)
+        st(terms, r, fm(ld(swp, i) if has_sw else Float32(1), ld(lab, i)))
+    t.sync()
+    var num = vsum(t, terms, 0, n_val, parts)
+    var wsum = i2f(n_val)
+    if has_sw:
+        for r in range(t.tid, n_val, t.nt):
+            st(terms, r, ld(swp, ldi(order, n_tr + r)))
+        t.sync()
+        wsum = vsum(t, terms, 0, n_val, parts)
+    var ybar = fd(num, wsum)
+    for r in range(t.tid, n_val, t.nt):
+        var i = ldi(order, n_tr + r)
+        var dy = fs(ld(lab, i), ybar)
+        st(terms, r, fm(ld(swp, i) if has_sw else Float32(1), fm(dy, dy)))
+    t.sync()
+    return vsum(t, terms, 0, n_val, parts)
+
+
+def sgd_val_score_t(t: Team, terms: FP, n_val: Int, den: Float32, regression: Bool, parts: FP) -> Float32:
+    """The epoch's validation score from its n_val terms (`sgd_val_term`, written before): `vsum`, then
+    `sgd_val_score`. Every thread returns it; R^2 of fewer than two rows is
+    undefined (NaN, scikit-learn's r2_score), which never counts against the patience and is never the best."""
+    if regression and n_val < 2:
+        return bitcast[DType.float32](UInt32(0x7FC00000))
+    return sgd_val_score(vsum(t, terms, 0, n_val, parts), den, regression)
+
+
+def sgd_val_score_host(x: FP, ys: FP, swp: FP, has_sw: Bool, d: Int, w: FP, woff: Int, hi: Float32, lo: Float32,
+                       b: Float32, ext: SgdExt) -> Float32:
+    """The host column's epoch score: every held-out row's term (`sgd_val_pred`, `sgd_val_term`), then
+    `sgd_val_score_t` on a team of one (the device's block fold's words). Serial inside the problem's worker, after
+    the epoch it scores (serial by nature, the samples' order is the algorithm); the problems are the parallel units
+    (x_linear/sgd_host.mojo `par_rows`)."""
+    var order = IP(unsafe_from_address=ext.order)
+    var terms = FP(unsafe_from_address=ext.terms)
+    for r in range(ext.n_val):
+        var i = ldi(order, ext.n_tr + r)
+        var p = sgd_val_pred(x, i, d, w, woff, hi, lo, b)
+        st(terms, r, sgd_val_term(p, ld(ys, i), ld(swp, i) if has_sw else Float32(1), ext.regression))
+    return sgd_val_score_t(team_at(0, 1, terms, 0, 0, 0), terms, ext.n_val, ext.val_den, ext.regression, terms)
+
+
+def sgd_order_fill(idx: IP, ext: SgdExt, shuffled: Bool, key: UInt64):
+    """Early stopping's epoch order: idx[r] = order[perm_at(r, n_tr, key)] (shuffled: the training rows in the epoch's
+    keyed order) or order[r] (the training rows ascending: scikit-learn's unshuffled pass, which skips the held-out
+    rows). Once an epoch (shuffled) or once a fit."""
+    var order = IP(unsafe_from_address=ext.order)
+    for r in range(ext.n_tr):
+        var pos = perm_at(r, ext.n_tr, key) if shuffled else r
+        sti(idx, r, ldi(order, pos))
 
 
 @always_inline
@@ -314,7 +493,7 @@ def sgd_start_intercept(start: SgdStart, one_class: Bool) -> Float32:
     return fs(Float32(1), start.intercept) if one_class else start.intercept
 
 
-def sgd_one[HIST: Bool = False](
+def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
     x: FP, ys: FP, n: Int, d: Int,
     loss: Int, penalty: Int, alpha: Float32, l1_ratio_in: Float32,
     lr: Int, eta0: Float32, power_t: Float32, eps: Float32,
@@ -322,7 +501,7 @@ def sgd_one[HIST: Bool = False](
     do_shuffle: Bool, seed: UInt64, one_class: Bool,
     w: FP, woff: Int, b: FP, boff: Int, q: FP, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool,
-    start: SgdStart, hist: Int = 0,
+    start: SgdStart, ext: SgdExt, hist: Int = 0,
 ) -> Int:
     """One binary/regression problem on targets `ys`. Returns epochs run,
     or -1 on a non-finite weight (their ValueError). `start` (lane
@@ -330,7 +509,20 @@ def sgd_one[HIST: Bool = False](
     its words, at its t and epoch base; `sgd_start_cold()` the cold start.
     `HIST` / `hist` (lane w530-t11, store_history): the variant that keeps
     each epoch's mean objective in the problem's history block at `hist`
-    when the stopping test runs (`sgd_history_keep`)."""
+    when the stopping test runs (`sgd_history_keep`). `AVG` / `ES` (lane
+    w698, compile-time variants chosen once per problem; `ext` their words,
+    read by them alone): AVG keeps the running average of the weights and
+    the intercept after every step from the ext.avg_a-th sample on
+    (`sgd_avg_span`, `sgd_avg_into`; scikit-learn's ASGD in the dense form,
+    taken where `_plain_sgd` calls `add_average`: after the L2 shrink and
+    the update, before the L1 truncation. With an L1 term scikit-learn's
+    lazy (a, b) bookkeeping then also adds every later truncation to the
+    whole past of the average, a drift that grows with the steps and is no
+    average of iterates; it is not reproduced here);
+    ES trains on the ext.n_tr training rows only, computes no training
+    objective (scikit-learn's `_plain_sgd` with early_stopping) and stops
+    on the held-out score (`sgd_val_score_host`, `sgd_es_patience`); its
+    HIST variant records each epoch's score."""
     var l1_ratio = l1_ratio_in
     if penalty == P_L2:
         l1_ratio = Float32(0)
@@ -342,8 +534,14 @@ def sgd_one[HIST: Bool = False](
     var il = Float32(0)  # one-class: the intercept's low word
     # the shuffled rows miss the caches: the host fetches ~2 KB of rows ahead
     var pf_ahead = max(1, min(16, 2048 // (4 * d + 1)))
-    for i in range(n):
-        sti(idx, i, i)
+    # the rows an epoch visits: every row, or (ES) the training rows, in the order words' ascending order
+    var rows = n
+    comptime if ES:
+        rows = ext.n_tr
+        sgd_order_fill(idx, ext, False, UInt64(0))
+    else:
+        for i in range(n):
+            sti(idx, i, i)
     var rng = seed
     var eta = eta0
     var optimal_init = Float32(0)
@@ -354,7 +552,8 @@ def sgd_one[HIST: Bool = False](
         optimal_init = fd(Float32(1), fm(initial_eta0, alpha))
     var u = Float32(0)
     var t = start.t0
-    var best = Float32(3.0e38)
+    # ES: the best validation score starts at -3.0e38 (their -inf), the loss rule's best objective at 3.0e38
+    var best = Float32(-3.0e38) if ES else Float32(3.0e38)
     var no_improve = 0
     var decay_factor = fm(fs(Float32(1), l1_ratio), alpha)
     # their WeightVector's wscale, a float-float (hi, lo): w = wscale * v
@@ -365,8 +564,11 @@ def sgd_one[HIST: Bool = False](
         epochs = epoch + 1
         var objective = Float32(0)
         if do_shuffle:
-            perm_fill(idx, n, perm_key(seed, start.epoch_base + epoch))
-        for r in range(n):
+            comptime if ES:
+                sgd_order_fill(idx, ext, True, perm_key(seed, start.epoch_base + epoch))
+            else:
+                perm_fill(idx, n, perm_key(seed, start.epoch_base + epoch))
+        for r in range(rows):
             var i = ldi(idx, r)
             var y = ld(ys, i)
             # lane/neural-pass139: the predictor as MB_DBLK-column blocks,
@@ -374,7 +576,7 @@ def sgd_one[HIST: Bool = False](
             # team-parallel per-sample kernel takes the same words)
             var dotv: Float32
             comptime if not is_gpu() and SGD_HOST_TRACK:
-                if r + pf_ahead < n:
+                if r + pf_ahead < rows:
                     _prefetch_row(x, Int(ldi(idx, r + pf_ahead)) * d, d)
                 dotv = _mb_dot_tracked(x, i, d, w, woff, MB_DBLK)
             else:
@@ -389,19 +591,22 @@ def sgd_one[HIST: Bool = False](
             var oc = one_class and loss == L_HINGE
             var och = oc_hinge(dotw, intercept, il)
             var cur = och[0] if oc else sgd_loss(loss, y, p, eps)
-            objective = fa(objective, cur)
-            if lr != LR_PA1 and lr != LR_PA2:
-                if penalty != P_NONE and tol > Float32(-3.0e38):
-                    # lane/neural-pass139: the norms as MB_DBLK-weight blocks
-                    # (`sgd_reg_blocked`); only `tol` reads the objective
-                    var nrm = sgd_reg_blocked(w, woff, d)
-                    # wscale's norms: wscale^2 |v|^2 and wscale |v|_1
-                    var n2 = fm(fm(whi, whi), nrm[0])
-                    var n1 = fm(whi, nrm[1])
-                    var reg = fa(fm(fm(fs(Float32(1), l1_ratio), Float32(0.5)), n2), fm(l1_ratio, n1))
-                    objective = fa(objective, fm(alpha, reg))
-                if one_class:
-                    objective = fa(objective, fm(intercept, alpha))
+            # ES (lane w698): no training objective (scikit-learn computes none with early_stopping); `cur` still
+            # feeds the passive-aggressive step below
+            comptime if not ES:
+                objective = fa(objective, cur)
+                if lr != LR_PA1 and lr != LR_PA2:
+                    if penalty != P_NONE and tol > Float32(-3.0e38):
+                        # lane/neural-pass139: the norms as MB_DBLK-weight blocks
+                        # (`sgd_reg_blocked`); only `tol` reads the objective
+                        var nrm = sgd_reg_blocked(w, woff, d)
+                        # wscale's norms: wscale^2 |v|^2 and wscale |v|_1
+                        var n2 = fm(fm(whi, whi), nrm[0])
+                        var n1 = fm(whi, nrm[1])
+                        var reg = fa(fm(fm(fs(Float32(1), l1_ratio), Float32(0.5)), n2), fm(l1_ratio, n1))
+                        objective = fa(objective, fm(alpha, reg))
+                    if one_class:
+                        objective = fa(objective, fm(intercept, alpha))
             var update: Float32
             if lr == LR_PA1 or lr == LR_PA2:
                 var sq = Float32(0)
@@ -458,6 +663,17 @@ def sgd_one[HIST: Bool = False](
                         il = ia[1]
                     else:
                         intercept = fa(intercept, iu)
+            comptime if AVG:
+                # the average of the iterates (lane w698): sample t is averaged from t = ext.avg_a on, after its
+                # shrink and its update and BEFORE its L1 truncation below, `_plain_sgd`'s statement order (a
+                # passive-aggressive row skipped above is not a step, as in theirs)
+                var span = sgd_avg_span(t, 1, ext.avg_a)
+                if span[0] > 0:
+                    var mf = i2f(span[0])
+                    var wf = i2f(span[1])
+                    sgd_avg_weights(FP(unsafe_from_address=ext.avg), w, woff, d, whi, wlo, mf, wf)
+                    var ab = FP(unsafe_from_address=ext.avg_b)
+                    st(ab, 0, sgd_avg_into(ld(ab, 0), fa(intercept, il) if one_class else intercept, mf, wf))
             if penalty == P_L1 or penalty == P_EN:
                 u = fa(u, fm(fm(l1_ratio, eta), alpha))
                 _l1_clip(w, woff, q, u, d, whi)
@@ -472,16 +688,26 @@ def sgd_one[HIST: Bool = False](
             st(b, boff, Float32(0))
             fill(w, woff, d, Float32(0))
             return -1
-        var mean_obj = fd(objective, i2f(n))
-        comptime if HIST:
+        comptime if ES:
+            # early stopping (lane w698): the held-out score of this epoch's weights, scikit-learn's rule on it
             if tol > Float32(-3.0e38):
-                sgd_history_keep(hist, epoch, mean_obj)  # store_history (lane w530-t11)
-        if tol > Float32(-3.0e38) and mean_obj > fs(best, tol):
-            no_improve += 1
+                var score = sgd_val_score_host(x, ys, swp, has_sw, d, w, woff, whi, wlo, intercept, ext)
+                comptime if HIST:
+                    sgd_history_keep(hist, epoch, score)  # store_history: the score the test compares
+                var pat = sgd_es_patience(score, best, no_improve, tol)
+                best = pat[0]
+                no_improve = pat[1]
         else:
-            no_improve = 0
-        if mean_obj < best:
-            best = mean_obj
+            var mean_obj = fd(objective, i2f(n))
+            comptime if HIST:
+                if tol > Float32(-3.0e38):
+                    sgd_history_keep(hist, epoch, mean_obj)  # store_history (lane w530-t11)
+            if tol > Float32(-3.0e38) and mean_obj > fs(best, tol):
+                no_improve += 1
+            else:
+                no_improve = 0
+            if mean_obj < best:
+                best = mean_obj
         if no_improve >= n_iter_no_change:
             if lr == LR_ADAPTIVE and eta > Float32(1e-6):
                 eta = fd(eta, Float32(5))
@@ -493,6 +719,12 @@ def sgd_one[HIST: Bool = False](
         st(w, woff + j, ws_mul(ld(w, woff + j), whi, wlo))
     # one-class: the slot holds offset_ = 1 - intercept (`oc_offset`)
     st(b, boff, oc_offset(intercept, il) if one_class else intercept)
+    comptime if AVG:
+        st(FP(unsafe_from_address=ext.avg_s), 0, i2f(1 if t > ext.avg_a else 0))
+        if one_class:
+            # the average's intercept word in the slot's convention too: SGDOneClassSVM's offset_ = 1 - intercept
+            var ab = FP(unsafe_from_address=ext.avg_b)
+            st(ab, 0, fs(Float32(1), ld(ab, 0)))
     return epochs
 
 
@@ -1299,17 +1531,20 @@ def mb_penalty(w: FP, woff: Int, d: Int, alpha: Float32, l1r: Float32, penalty: 
     return mb_penalty_t(team_at(0, 1, w, 0, 0, 0), w, woff, d, alpha, l1r, penalty, w)
 
 
-def sgd_mb_one[HIST: Bool = False](
+def sgd_mb_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
     x: FP, ys: FP, n: Int, d: Int, loss: Int, penalty: Int, alpha: Float32, l1r: Float32,
     lr: Int, eta0: Float32, power_t: Float32, eps: Float32, fit_intercept: Bool, max_iter: Int, tol: Float32,
     nic: Int, do_shuffle: Bool, seed: UInt64, w: FP, woff: Int, b: FP, boff: Int, idx: IP,
     swp: FP, has_sw: Bool, wpos: Float32, wneg: Float32, has_cw: Bool, batch: Int, scratch: FP,
-    begin: SgdStart, one_class: Bool = False, bsum: Bool = False, hist: Int = 0,
+    begin: SgdStart, ext: SgdExt, one_class: Bool = False, bsum: Bool = False, hist: Int = 0,
 ) -> Int:
     """One problem on the host (the CPU binding's form of the device's batches).
     scratch: dl batch | loss batch | partials (d + 2) * subs. `begin`: the
     warm or cold start (THE WARM START above; not named `start`, the batch
     loop's row cursor below). `HIST` / `hist`: as `sgd_one` (lane w530-t11).
+    `AVG` / `ES` / `ext` (lane w698): as `sgd_one`; a batch step's iterate is
+    averaged with the weight of the samples it covers (`sgd_avg_span` over
+    the sample counter ext.avg_u), the device's three-launch driver's words.
     Returns epochs, -1 on a non-finite weight."""
     # lane sgd-quality (2026-10-17): the penalty's l1_ratio as the device
     # drivers take it (x_linear/device.mojo `_sgd_mb_grid`: 0 for 'l2', 1 for
@@ -1331,24 +1566,36 @@ def sgd_mb_one[HIST: Bool = False](
     var epoch_base = begin.epoch_base
     var bl = Float32(0)  # one-class (SGD_OC_MB_IMPLICIT): the intercept's low word
     var ocm = mb_oc_mode(one_class, fit_intercept, has_sw)
-    for i in range(n):
-        sti(idx, i, i)
+    # the rows an epoch visits: every row, or (ES, lane w698) the training rows of the order words
+    var rows = n
+    comptime if ES:
+        rows = ext.n_tr
+        sgd_order_fill(idx, ext, False, UInt64(0))
+    else:
+        for i in range(n):
+            sti(idx, i, i)
     var rng = seed
     var eta = eta0
     var opt_init = mb_optimal_init(loss, alpha, eps) if lr == LR_OPTIMAL else Float32(0)
     var t = begin.t0
-    var best = Float32(3.0e38)
+    var u = ext.avg_u  # AVG: the sample counter (`sgd_avg_span`); unread otherwise
+    var best = Float32(-3.0e38) if ES else Float32(3.0e38)
     var no_improve = 0
     var need_obj = tol > Float32(-3.0e38)
+    # the training objective's sums: only the loss rule reads them (ES computes none, as scikit-learn's)
+    var sum_obj = need_obj and not ES
     var epochs = 0
     for epoch in range(max_iter):
         epochs = epoch + 1
         if do_shuffle:
-            perm_fill(idx, n, perm_key(seed, epoch_base + epoch))
+            comptime if ES:
+                sgd_order_fill(idx, ext, True, perm_key(seed, epoch_base + epoch))
+            else:
+                perm_fill(idx, n, perm_key(seed, epoch_base + epoch))
         var objective = Float32(0)
         var start = 0
-        while start < n:
-            var bs = min(batch, n - start)
+        while start < rows:
+            var bs = min(batch, rows - start)
             var et = mb_eta(lr, eta, eta0, alpha, power_t, opt_init, t)
             for r in range(bs):
                 var ir = Int(ldi(idx, start + r))
@@ -1390,11 +1637,21 @@ def sgd_mb_one[HIST: Bool = False](
                     bl = nb[1]
                 else:
                     bias = mb_bias_step(bias, gb, bs, et, alpha, one_class, bsum)
-            if need_obj:
+            if sum_obj:
                 var lb = Float32(0)
                 for s in range(subs):
                     lb = fa(lb, ld(parts, (d + 1) * nsub + s))
                 objective = fa(objective, lb)
+            comptime if AVG:
+                # the average of the iterates (lane w698): this step's, weighted by its samples past the start
+                var span = sgd_avg_span(u, bs, ext.avg_a)
+                if span[0] > 0:
+                    var mf = i2f(span[0])
+                    var wf = i2f(span[1])
+                    sgd_avg_weights(FP(unsafe_from_address=ext.avg), w, woff, d, Float32(1), Float32(0), mf, wf)
+                    var ab = FP(unsafe_from_address=ext.avg_b)
+                    st(ab, 0, sgd_avg_into(ld(ab, 0), fa(bias, bl) if ocm != 0 else bias, mf, wf))
+                u += bs
             t += bs if bsum else 1  # bsum: the per-sample schedule counts rows
             start += bs
         var finite = bias == bias and fabs(bias) < Float32(3.0e38)
@@ -1407,17 +1664,26 @@ def sgd_mb_one[HIST: Bool = False](
             fill(w, woff, d, Float32(0))
             return -1
         if need_obj:
-            var mean_obj = fa(fd(objective, i2f(n)), mb_penalty(w, woff, d, alpha, l1r, penalty))
-            if one_class:
-                mean_obj = fa(mean_obj, fm(alpha, bias))
-            comptime if HIST:
-                sgd_history_keep(hist, epoch, mean_obj)  # store_history (lane w530-t11)
-            if mean_obj > fs(best, tol):
-                no_improve += 1
+            comptime if ES:
+                # early stopping (lane w698): the held-out score of this epoch's weights, scikit-learn's rule on it
+                var score = sgd_val_score_host(x, ys, swp, has_sw, d, w, woff, Float32(1), Float32(0), bias, ext)
+                comptime if HIST:
+                    sgd_history_keep(hist, epoch, score)  # store_history: the score the test compares
+                var pat = sgd_es_patience(score, best, no_improve, tol)
+                best = pat[0]
+                no_improve = pat[1]
             else:
-                no_improve = 0
-            if mean_obj < best:
-                best = mean_obj
+                var mean_obj = fa(fd(objective, i2f(n)), mb_penalty(w, woff, d, alpha, l1r, penalty))
+                if one_class:
+                    mean_obj = fa(mean_obj, fm(alpha, bias))
+                comptime if HIST:
+                    sgd_history_keep(hist, epoch, mean_obj)  # store_history (lane w530-t11)
+                if mean_obj > fs(best, tol):
+                    no_improve += 1
+                else:
+                    no_improve = 0
+                if mean_obj < best:
+                    best = mean_obj
             if no_improve >= nic:
                 if lr == LR_ADAPTIVE and eta > Float32(1e-6):
                     eta = fd(eta, Float32(5))
@@ -1426,4 +1692,10 @@ def sgd_mb_one[HIST: Bool = False](
                     break
     # one-class: the slot holds offset_ = 1 - intercept (`oc_offset`; bl is 0 with ocm 0)
     st(b, boff, (oc_offset(bias, bl) if ocm != 0 else fs(Float32(1), bias)) if one_class else bias)
+    comptime if AVG:
+        st(FP(unsafe_from_address=ext.avg_s), 0, i2f(1 if u > ext.avg_a else 0))
+        if one_class:
+            # the average's intercept word in the slot's convention: offset_ = 1 - the averaged intercept
+            var ab = FP(unsafe_from_address=ext.avg_b)
+            st(ab, 0, fs(Float32(1), ld(ab, 0)))
     return epochs

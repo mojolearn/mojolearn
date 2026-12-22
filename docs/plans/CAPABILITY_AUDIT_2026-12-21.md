@@ -122,8 +122,10 @@ rules, densMAP; the full list with each estimator is `~/mojolearn-evidence/w592/
 - (lane w689, 2026-12-23) SERVED: `selection='random'` of Lasso, ElasticNet, LassoCV, ElasticNetCV, the four
   MultiTask forms and lasso_path / enet_path (scikit-learn's law, with replacement, from Mojolearn's own seeded
   stream; refused_params_2026-12-23.tsv rows "DONE lane w689", capability_audit_2026-12-21.tsv "random coordinate
-  order"). Still open in E3: SGD / Perceptron / PassiveAggressive / SGDOneClassSVM early_stopping and average, MLP
-  early_stopping.
+  order").
+- (lane w698, 2026-12-22) SERVED: `early_stopping` / `validation_fraction` of SGDClassifier, SGDRegressor, Perceptron,
+  PassiveAggressive*, MLPClassifier and MLPRegressor, `average` of the SGD family (refused_params_2026-12-23.tsv rows
+  "DONE lane w698"). Still open in E3: the MLPs' warm_start.
 
 ### Where the exact path UNDERSTATES coverage (served through a parameter, a method or another module)
 

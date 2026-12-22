@@ -1375,7 +1375,7 @@ STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 #: core-forms B1), and the manifest keys that make an attribute anything but a plain dense array (those keep
 #: mojolearn_estimator_present: composed, keyed states, texts, dicts, containers, optional / None values, states)
 DENSE_DTYPES = ("F32", "F64", "I32", "I64")
-DENSE_NOT = ("container", "list", "result", "text", "none", "none_negative", "none_sentinel", "state", "state_family",
+DENSE_NOT = ("container", "list", "result", "text", "none", "nullable", "none_sentinel", "state", "state_family",
              "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "dict_keys", "class_value",
              "param", "iter", "fields", "split_fields", "python_method", "converged", "dtype_from_block")
 
@@ -1391,6 +1391,23 @@ def dense_attribute(a):
         return None
     want = a.get("as") or a["dtype"]
     return want if want in DENSE_DTYPES else None
+
+
+#: the served dtypes of an `optional_number`, and whether each is an integer
+OPTIONAL_NUMBERS = {"F32": "float", "F64": "float", "I32": "int", "I64": "int"}
+
+
+def optional_number(a):
+    """"int" / "float" when a fitted attribute is ONE number that may be the language's None (the manifest's "nullable":
+    MLPRegressor.best_loss_ after early stopping, OrthogonalMatchingPursuit.n_nonzero_coefs_ with tol, an optimizer's
+    total_norm_ before a step), else None (lane w698c). THE ONE RULE of the typed languages: C++ std::optional, Go a
+    pointer, Rust Option, Mojo Optional (they gave a plain number and refused the None as a wrong size); the dynamic
+    ones read the core's MOJOLEARN_PRESENT_NONE as their own null."""
+    if not a.get("nullable") or a.get("rank") != 0 or core_nested(a) or attribute_answer(a) is not None:
+        return None
+    if any(a.get(k) for k in ("list", "state", "result", "compose", "self", "text", "c_pending", "shape_by_state")):
+        return None
+    return OPTIONAL_NUMBERS.get(a.get("as") or a.get("dtype"))
 
 
 def attribute_plan(a):
@@ -1430,6 +1447,8 @@ def attribute_plan(a):
         "nested": core_nested(a),
         # audit adopt-jl-lean: a dense array attribute's read dtype (one copy into the adapter's buffer), or None
         "dense": dense_attribute(a),
+        # one number that may be None: "int" / "float" (the typed languages' optional type), or None
+        "optional_number": optional_number(a),
         # a state attribute keyed by another attribute (`keyed_states`), or None
         "keyed_states": keyed_states(a),
         # (Deleted, lane core-asks item 3: "python_container", Python's own presentation: its one container, labels_dict,

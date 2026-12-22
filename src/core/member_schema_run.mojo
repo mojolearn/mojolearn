@@ -50,7 +50,7 @@ from core.member_schema_types import (
     SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL, SCHEMA_ATTR_LIST, SCHEMA_ATTR_TEXT_CODES,
     SCHEMA_DTYPE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_REPEAT, SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_FIT_COPIED,
     SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
-    SCHEMA_PRESENT_NONE_UNLESS_WORD, SCHEMA_RANK3_FEATURES, SCHEMA_RANK3_LEAD_WORD,
+    SCHEMA_PRESENT_NONE_UNLESS_WORD, SCHEMA_PRESENT_NONE_WHEN_EMPTY, SCHEMA_RANK3_FEATURES, SCHEMA_RANK3_LEAD_WORD,
     SCHEMA_VALUE_TEXT,  # lane leftovers-b (`_given_spelling`)
 )
 from core.member_convert import member_convert
@@ -715,9 +715,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         var row = a.index // view.cols
         return _converted(a, SchemaAttributeRead(1, count, view.dtype, first + (row * view.stride + col) * element,
                                                  count))
-    if a.has_none_sentinel and view.rows * view.cols <= 0:
+    if (a.has_none_sentinel or (a.present_bits & SCHEMA_PRESENT_NONE_WHEN_EMPTY) != 0) and view.rows * view.cols <= 0:
         # lane core-labels-out (NOT_IN_CORE row 9): an EMPTY sentinel attribute is Python's None (OneHotEncoder.
-        # drop_idx_ with drop=None), answered as SCHEMA_ATTR_NONE answers it; one Bool for every other read
+        # drop_idx_ with drop=None), answered as SCHEMA_ATTR_NONE answers it; one Bool for every other read. Lane
+        # w698c: THE ONE PLACE of "none_when_empty" too (MLP best_loss_ / best_validation_score_ / validation_scores_,
+        # history_, DRLearner coef_): the plain read, the presented form, the container RESULT and the digest all see
+        # the None (only the presented form did: a container one read as an empty list, a scalar one as a wrong size)
         var empty_read = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
         empty_read.none = True
         return empty_read^

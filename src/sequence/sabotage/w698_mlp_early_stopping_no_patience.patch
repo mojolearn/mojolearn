@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_fit.mojo b/sequence/mlp_fit.mojo
+--- a/sequence/mlp_fit.mojo
++++ b/sequence/mlp_fit.mojo
+@@ -1103,7 +1103,7 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
+             var score = held[0].score(ex, net, P)
+             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[it] = score
+             if score < best_score + tol:
+-                no_imp += 1
++                no_imp = 0  # SABOTAGE w698-mlp-early-stopping-no-patience: no epoch ever counts
+             else:
+                 no_imp = 0
+             if score > best_score:

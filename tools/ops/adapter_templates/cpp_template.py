@@ -185,7 +185,7 @@ MODEL_MEMBERS = {
     "attribute",
     # pass 3 wave 1 (W1C-GEN): the runtime methods the new C entries give (lane A3-CPP: now the runtime's)
     "training_digest", "runtime_numeric_mode", "runtime_vendor", "save_model", "clone", "attribute_shape", "result",
-    "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
+    "scalar_attribute", "integer_attribute", "number_or_none", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
     "bytes_attribute", "save_blob", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
@@ -1706,6 +1706,8 @@ def attribute_form(a):
         return "estimator", None
     if dtype not in ELEMENT:
         return None, "C++ runtime: dtype %s has no C++ element type" % dtype
+    if a["optional_number"]:
+        return ("optional_integer" if a["optional_number"] == "int" else "optional_number"), None
     if rank == 0:
         return ("integer" if dtype in ("I32", "I64") else "number"), None
     if rank in (1, 2):
@@ -1814,6 +1816,11 @@ def attribute_lines(cls, a, form, element, names):
         out.append("        const Matrix<std::uint8_t> b = bytes_attribute(%s);" % key)
         out.append("        return std::string(reinterpret_cast<const char *>(b.data()), b.size());")
         out.append("    }")
+    elif form in ("optional_integer", "optional_number"):
+        # lane w698c (plan.optional_number): one number that may be Python's None
+        out.append("    /// std::nullopt when Python holds None.")
+        ctype = "std::int64_t" if form == "optional_integer" else "double"
+        out.append("    std::optional<%s> %s() { return number_or_none<%s>(%s); }" % (ctype, name, ctype, key))
     elif form == "integer":
         out.append("    std::int64_t %s() { return integer_attribute(%s); }" % (name, key))
     elif form == "number":
