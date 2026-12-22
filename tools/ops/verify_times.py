@@ -229,17 +229,19 @@ def main(argv=None) -> int:
     ap.add_argument("--label", default="", help="the column's name on the first line")
     ap.add_argument("--committed", action="store_true",
                     help="list every committed times file's tests over the budget; exit 1 when there is one")
+    ap.add_argument("--repo", default=str(REPO), help="with --committed: the checkout to read (default this one)")
     a = ap.parse_args(argv)
     if a.committed:
-        bad = committed_over_budget()
+        repo = Path(a.repo)
+        bad = committed_over_budget(repo)
         for where, row in bad:
             print("%s: %s" % (where, over_line(row)))
-        noted = committed_over_budget(notes=True)
+        noted = committed_over_budget(repo, notes=True)
         for where, row in noted:
             print("%s: NOTE (a GPU box column's wall time, device waits included; not judged) %s" % (
                 where, over_line(row)))
         print("verify times: %d committed tests over the %g s budget on the judged columns, %d noted on the GPU box "
-              "columns, in %d files" % (len(bad), BUDGET_SECONDS, len(noted), len(committed_tables())))
+              "columns, in %d files" % (len(bad), BUDGET_SECONDS, len(noted), len(committed_tables(repo))))
         return 1 if bad else 0
     if not a.report:
         ap.error("give a REPORT (or --committed)")

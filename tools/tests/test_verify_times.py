@@ -58,11 +58,39 @@ def test_the_budget_is_the_cores_constant_and_ten_seconds():
 def test_no_tool_keeps_a_second_copy_of_the_budget():
     cost = _load("verify_fixture_cost")
     assert cost.SLOW_MS == VT.BUDGET_NS / 1e6     # verify_fixture_cost --slow's default is the same budget
+    assert VT.budget_ns is VT._VFC.budget_ns and VT.BUDGET_NS == cost.BUDGET_NS   # (audit w644a) one reader
     column = (OPS / "core_verify_column.sh").read_text()
     assert re.search(r"^slow=\"\"", column, re.M), "core_verify_column.sh sets its own budget (a second copy)"
     assert not re.search(r"^slow=\d", column, re.M)
     for path in (OPS / "verify_fixture_cost.py", OPS / "verdict_table.py", OPS / "verify_times.py"):
         assert "SLOW_MS = 2000" not in path.read_text(), path
+    # (audit w644a) the callers of the column tool pass no number of their own: the smoke, the by-hand door, the CPU
+    # column's and the verify smoke's workflows (they held 2000 and 4500)
+    smoke = (OPS / "wheel_verify_smoke.sh").read_text()
+    assert "SLOW_MS:-" not in smoke and '${SLOW_MS:+--slow "$SLOW_MS"}' in smoke
+    assert '"2000"' not in (ROOT / "tools" / "release_tool" / "column_by_hand.py").read_text()
+    for wf in ("verify-smoke.yml", "cpu-column.yml"):
+        text = (ROOT / ".github" / "workflows" / wf).read_text()
+        assert "SLOW_MS:" not in text and '--slow "$SLOW_MS"' not in text, wf
+
+
+def test_the_times_writer_is_in_no_key():
+    """(audit w644a) Writing a times file moves no key: tools/ops/verify_times.py is not in the column runner (every
+    column's carry key, tools/release_tool/base.py COLUMN_RUNNER), not in the harness digest of the unit records
+    (tools/release_changed.py HARNESS_FILES / HARNESS_TREES) and not in a gate's runner lists; the column script does
+    not run it, and no keyed runner imports it."""
+    base = (ROOT / "tools" / "release_tool" / "base.py").read_text()
+    for name in ("COLUMN_RUNNER", "SMOKE_RUNNER", "MAC_SMOKE_RUNNER", "FAST_RUNNER"):
+        block = base[base.index(name + " = ("):].split(")", 1)[0]
+        assert "verify_times" not in block, name
+    changed = (ROOT / "tools" / "release_changed.py").read_text()
+    harness = changed[changed.index("HARNESS_FILES = ("):].split("\n", 2)[:2]
+    assert not any("verify_times" in ln for ln in harness)
+    step = (OPS / "core_verify_column.sh").read_text().split("\nslow_lanes=-\n", 1)[1].split("\nfi\n", 1)[0]
+    assert "verify_fixture_cost.py" in step and "verify_times" not in step
+    for keyed in ("verify_fixture_cost.py", "core_verify_merge.py", "core_verify_catalog.py", "core_verify_probe.py",
+                  "verify_data.py"):
+        assert not re.search(r"^\s*(import|from)\s+verify_times\b", (OPS / keyed).read_text(), re.M), keyed
 
 
 def test_the_budget_line_is_required(tmp_path):
@@ -140,6 +168,26 @@ def test_committed_over_budget_finds_a_planted_slow_test(tmp_path):
     VT.write_table([("slow", "u", 10.5, "matched")], latest / "release" / "core-verify" / "metal.times.tsv")
     assert [(w, r[0]) for w, r in VT.committed_over_budget(tmp_path)] == [
         ("docs/tests/latest/release/core-verify/metal.times.tsv", "slow")]
+
+
+def test_the_guard_judges_the_cpu_and_laptop_columns_and_notes_the_gpu_boxes(tmp_path, capsys):
+    """(audit w644a; AGENTS.md "The budget is the slowest device, which is the Apple laptop") a cell's time is wall time
+    only; on a box GPU column it holds the device and lock waits, so those columns' over-budget tests are notes."""
+    core = tmp_path / "docs" / "tests" / "latest" / "release" / "core-verify"
+    for column in ("cpu", "cpu-arm64-macos", "metal", "cuda", "hip"):
+        VT.write_table([(column + "-slow", "u", 12.0, "matched")], core / (column + ".times.tsv"))
+    assert VT.column_of(tmp_path / "docs" / "tests" / "latest" / "verify-times.tsv") == "cpu"
+    assert [VT.column_of(core / (c + ".times.tsv")) for c in ("cpu-arm64-macos", "cuda")] == ["cpu-arm64-macos", "cuda"]
+    judged = sorted(r[0] for _, r in VT.committed_over_budget(tmp_path))
+    noted = sorted(r[0] for _, r in VT.committed_over_budget(tmp_path, notes=True))
+    assert judged == ["cpu-arm64-macos-slow", "cpu-slow", "metal-slow"]
+    assert noted == ["cuda-slow", "hip-slow"]
+    assert VT.main(["--committed", "--repo", str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert out.count("NOTE (a GPU box column's wall time") == 2 and "3 committed tests over" in out
+    for column in ("cpu", "cpu-arm64-macos", "metal"):
+        VT.write_table([("ok", "u", 1.0, "matched")], core / (column + ".times.tsv"))
+    assert VT.main(["--committed", "--repo", str(tmp_path)]) == 0      # only the GPU boxes' notes: not a failure
 
 
 def test_no_committed_times_file_holds_a_test_over_the_budget():

@@ -214,9 +214,9 @@ jobs:
           VPY: ${{ steps.install.outputs.vpy }}
           PKG: ${{ steps.install.outputs.pkg }}
           LIB: ${{ steps.install.outputs.lib }}
-          # THE RUNNER'S PER-LANE BUDGET: the CPU box's 2000 ms x 2.25, as verify-smoke.yml's hosted runner (a lane over
-          # it is counted and printed, never a failure: core_verify_column.sh)
-          SLOW_MS: "4500"
+          # THE PER-TEST BUDGET (audit w644a; was SLOW_MS "4500", the CPU box's old 2000 ms x 2.25): no number here, the
+          # column tool's default is the one copy (core/verify_documents.mojo VERIFY_TEST_BUDGET_NS; a test over it is
+          # counted and printed, never a failure: core_verify_column.sh)
         run: |
           # (GitHub runs `shell: bash` with -e: off here, so the column's exit and the named failures are collected and
           # written as the step's outputs before the step ends with the column's exit)
@@ -232,7 +232,7 @@ jobs:
           rc=0
           # NO --allow-owed (header): a test with no reference fails this column; NO record of references
           env PYTHON="$VPY" bash tools/ops/core_verify_column.sh --target host --mode identical --lib-dir "$LIB" \
-            --models-dir "$PKG/models" --slow "$SLOW_MS" "$OUT/column" > "$OUT/column.log" 2>&1 || rc=$?
+            --models-dir "$PKG/models" "$OUT/column" > "$OUT/column.log" 2>&1 || rc=$?
           kill "$sampler" 2>/dev/null
           busy=$(awk '{s += $1; if ($1 > m) m = $1; n++} END {if (n) printf "mean %.1f, max %.1f", s / n, m; else print "not sampled"}' "$OUT/busy.txt")
           workers=$(grep -m 1 -o 'parts plan: [0-9]* units with lanes, [0-9]* at once' "$OUT/column/SUMMARY.txt" 2>/dev/null | awk '{print $(NF-2)}')

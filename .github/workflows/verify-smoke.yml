@@ -162,13 +162,11 @@ jobs:
           SOURCE_COMMIT: ${{ inputs.ref }}
           SOURCE_ROOT: ${{ github.workspace }}/source
           VENV: ${{ runner.temp }}/smoke-venv/venv
-          # THE RUNNER'S PER-LANE BUDGET (lane w483). 2000 ms is the CPU column's budget, on the release's CPU box. This
-          # hosted runner (4 vCPU) runs the same lanes with the same fixtures slower where a lane computes: the wide
-          # eigh family 1.95x to 2.7x (0.9.1 at b26fb88: rotation.quartimax 3844 vs 1752 ms, rotation.varimax 3018 vs
-          # 1388, mincovdet.breaker 4927 vs 2524, mincovdet.singular 1469 vs 546), while the median lane is the same.
-          # The bound belongs to the machine: 2000 ms x 2.25, so a lane is counted SLOW here when it would be over the
-          # budget on the CPU column, not because the runner is slower. (Counted and printed, never a failure.)
-          SLOW_MS: "4500"
+          # THE PER-TEST BUDGET (audit w644a; was lane w483's SLOW_MS "4500", the CPU box's old 2000 ms x this runner's
+          # measured 2.25): no number here. The budget is the one copy, core/verify_documents.mojo
+          # VERIFY_TEST_BUDGET_NS (10 s a test on the slowest device, the Apple laptop: AGENTS.md "Verification has
+          # light fixtures"), which tools/ops/core_verify_column.sh's slow step reads; a test over it is counted and
+          # printed, never a failure.
         run: |
           echo "runner: $(nproc) cores, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), $(free -g | awk '/Mem:/{print $2}') GiB"
           # (lane w483: `|| rc=$?`; the step's shell is bash -e, so a red smoke ended the step at this line and the
