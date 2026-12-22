@@ -13,10 +13,11 @@ former `neural_rng` Python entry of the same image unpacked from two lists,
 in the same neural context, so the stream is the same function of
 (seed, stream, element index) it was.
 
-The initializer scalars are IEEE binary64 with +, *, / and the hardware
-square root (correctly rounded, as `packaging/portable_math` `mojolearn_sqrt`
-is on both wheel baselines). The one product that feeds an add is pinned so
-no build contracts it: the bound is the value the binary64 sequence gives.
+The initializer scalars (mojolearn.nn.init's gain, fans and bounds, lane
+w682) are IEEE binary64 with +, *, / and the hardware square root (correctly
+rounded, as `packaging/portable_math` `mojolearn_sqrt` is on both wheel
+baselines). The one product that feeds an add is pinned so no build
+contracts it: the bound is the value the binary64 sequence gives.
 
 Nothing here loops over values: a draw is one launch whose kernel is parallel
 over elements (`core/philox_neural.mojo`), so there is nothing to split.
@@ -105,25 +106,93 @@ def generator_div(numerator: Float64, denominator: Float64) raises -> Float64:
     return numerator / denominator
 
 
-def generator_kaiming_uniform_bound(has_slope: Bool, slope: Float64, fan_in: Float64) raises -> Float64:
-    """sqrt(2 / (1 + a^2)) * sqrt(3 / fan_in); a is sqrt(5) without a slope."""
-    var a = slope if has_slope else generator_sqrt(5.0)
-    var square = pinned_mul_f64(a, a)
-    var gain = generator_sqrt(generator_div(2.0, Float64(1.0) + square))
-    return gain * generator_sqrt(generator_div(3.0, fan_in))
+# THE INITIALIZER SCALARS OF mojolearn.nn.init (lane w682, 2026-12-22; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task
+# I): torch 2.14.1 torch/nn/init.py (read, never run) `calculate_gain`, `_calculate_fan_in_and_fan_out`,
+# `_calculate_correct_fan`, and the std / bound of `xavier_*_` and `kaiming_*_`, in torch's order of operations, in
+# binary64. Each is computed ONCE per nn.init call, before its one draw (training/nn_init_run.mojo); nothing here loops
+# over values. Lane w682 (finding 2): the Generator's own initializer methods (kaiming_uniform with a=None meaning
+# sqrt(5), xavier_uniform, kaiming_normal, xavier_normal) were second public names of these draws and are deleted
+# (docs/TOMBSTONES.md W682_GENERATOR_INITIALIZER_METHODS); their None defaults (a = sqrt 5, gain = sqrt 2) are gone
+# from these bodies, which now take the gain as torch's functions compute it. BITS CHANGE for the xavier scale (sqrt(3)
+# times the deviation, torch's order, was gain * sqrt(6 / fan)) on every column together.
+
+#: `calculate_gain`'s nonlinearity codes (core/schema/functions/nn_init.json "nonlinearity" spellings, in torch's
+#: list order): the linear and convolution functions and 'sigmoid' have gain 1.
+comptime GENERATOR_NL_LINEAR = 0
+comptime GENERATOR_NL_CONV1D = 1
+comptime GENERATOR_NL_CONV2D = 2
+comptime GENERATOR_NL_CONV3D = 3
+comptime GENERATOR_NL_CONV_TRANSPOSE1D = 4
+comptime GENERATOR_NL_CONV_TRANSPOSE2D = 5
+comptime GENERATOR_NL_CONV_TRANSPOSE3D = 6
+comptime GENERATOR_NL_SIGMOID = 7
+comptime GENERATOR_NL_TANH = 8
+comptime GENERATOR_NL_RELU = 9
+comptime GENERATOR_NL_LEAKY_RELU = 10
+comptime GENERATOR_NL_SELU = 11
+#: `_calculate_correct_fan`'s modes (the schema's "mode" spellings, folded to lower case as torch's mode.lower())
+comptime GENERATOR_FAN_IN = 0
+comptime GENERATOR_FAN_OUT = 1
+
+
+def generator_gain(nonlinearity: Int, has_param: Bool, param: Float64) raises -> Float64:
+    """torch.nn.init.calculate_gain(nonlinearity, param): 1 for the linear and convolution functions and 'sigmoid',
+    5 / 3 for 'tanh', sqrt(2) for 'relu', sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param,
+    0.01 when no param is given), 3 / 4 for 'selu'. `param` is read by 'leaky_relu' only, as torch reads it (the schema
+    refused a value that is no number in torch's words). Once per call."""
+    if nonlinearity >= GENERATOR_NL_LINEAR and nonlinearity <= GENERATOR_NL_SIGMOID:
+        return 1.0
+    if nonlinearity == GENERATOR_NL_TANH:
+        return generator_div(5.0, 3.0)
+    if nonlinearity == GENERATOR_NL_RELU:
+        return generator_sqrt(2.0)
+    if nonlinearity == GENERATOR_NL_LEAKY_RELU:
+        var slope = param if has_param else 0.01
+        var square = pinned_mul_f64(slope, slope)
+        return generator_sqrt(generator_div(2.0, Float64(1.0) + square))
+    if nonlinearity == GENERATOR_NL_SELU:
+        return generator_div(3.0, 4.0)
+    raise Error("ValueError: Unsupported nonlinearity code " + String(nonlinearity))
+
+
+def generator_fans(dims: List[Int], mut fan_in: Int, mut fan_out: Int) raises:
+    """torch's `_calculate_fan_in_and_fan_out`: fan_in = size(1) times the receptive field (the product of the sizes
+    past the second), fan_out = size(0) times it; refused for fewer than two dimensions in torch's words."""
+    if len(dims) < 2:
+        raise Error("ValueError: Fan in and fan out can not be computed for tensor with fewer than 2 dimensions")
+    var receptive = 1
+    for k in range(2, len(dims)):  # small-loop(the tensor's axes past the second: at most 6)
+        receptive *= dims[k]
+    fan_in = dims[1] * receptive
+    fan_out = dims[0] * receptive
+
+
+def generator_correct_fan(dims: List[Int], mode: Int) raises -> Int:
+    """torch's `_calculate_correct_fan`: fan_in for 'fan_in', fan_out for 'fan_out' (any other spelling was refused by
+    the schema in torch's words, "Mode ... not supported, please use one of ['fan_in', 'fan_out']")."""
+    var fan_in = 0
+    var fan_out = 0
+    generator_fans(dims, fan_in, fan_out)
+    return fan_in if mode == GENERATOR_FAN_IN else fan_out
+
+
+def generator_kaiming_normal_std(gain: Float64, fan: Float64) raises -> Float64:
+    """kaiming's deviation, torch's `std = gain / math.sqrt(fan)` (kaiming_normal_ draws N(0, std))."""
+    return generator_div(gain, generator_sqrt(fan))
+
+
+def generator_kaiming_uniform_bound(gain: Float64, fan: Float64) raises -> Float64:
+    """kaiming_uniform_'s bound, torch's `bound = math.sqrt(3.0) * std` with std = gain / sqrt(fan)."""
+    return generator_sqrt(3.0) * generator_kaiming_normal_std(gain, fan)
 
 
 def generator_xavier_scale(uniform: Bool, gain: Float64, fan: Float64) raises -> Float64:
-    """gain * sqrt(6 / fan) for the uniform bound, gain * sqrt(2 / fan) for
-    the normal deviation; fan is fan_in + fan_out."""
-    var ratio = generator_div(6.0 if uniform else 2.0, fan)
-    return gain * generator_sqrt(ratio)
-
-
-def generator_kaiming_normal_std(has_gain: Bool, gain: Float64, fan_in: Float64) raises -> Float64:
-    """gain / sqrt(fan_in); gain is sqrt(2) when none is given."""
-    var numerator = gain if has_gain else generator_sqrt(2.0)
-    return generator_div(numerator, generator_sqrt(fan_in))
+    """xavier's deviation, torch's `std = gain * math.sqrt(2.0 / float(fan_in + fan_out))` (xavier_normal_), and
+    for the uniform bound `math.sqrt(3.0) * std` (xavier_uniform_); fan is fan_in + fan_out."""
+    var deviation = gain * generator_sqrt(generator_div(2.0, fan))
+    if uniform:
+        return generator_sqrt(3.0) * deviation
+    return deviation
 
 
 def generator_uniform_span(low: Float32, high: Float32) raises -> Float32:
