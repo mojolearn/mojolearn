@@ -1,0 +1,392 @@
+# SPDX-License-Identifier: Apache-2.0
+# ============================================================================================================
+# THE CROSS-LANGUAGE IDENTITY TEST (the same cases from all ten languages on every device: identical digests).
+# ONE TIME. AD HOC. NEVER PART OF CI / CD. NEVER PART OF VERIFY. NEVER RUN BY A RELEASE, A BOX TIER OR A WORKFLOW.
+# It is run ONCE, by hand, when Andrew asks for it, and its passing record is committed to the repository
+# (docs/verification/cross-language-identity.json), where the release archive (and so Zenodo) holds it.
+# Do NOT add it to CI, to verify, to the release tool or to any tier. (Andrew, 2026-12-23.)
+# ============================================================================================================
+"""The cross-language identity test's command, job, case list, verdict and record (lane w620, 2026-12-21), with no box,
+no library and no network: `plan` and the refusals, the shell forms, that nothing automatic runs it, the one-time
+notice at the top of every file it adds, every verdict rule over made-up columns (a tampered digest fails), the record
+writer's refusals, and the case list's families. The runners themselves run only in the test."""
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import once_tests  # noqa: E402  (the one-time tests' shared checks)
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import cross_language_verdict as xv  # noqa: E402
+
+DRIVER = ROOT / "tools/ops/cross_language_once.sh"
+JOB = ROOT / "tools/ops/cross_language_once_job.sh"
+CASES = ROOT / "tools/ops/cross_language_cases.txt"
+DOC = ROOT / "docs/verification/CROSS_LANGUAGE_ONCE.md"
+NOTICE = (
+    "THE CROSS-LANGUAGE IDENTITY TEST (the same cases from all ten languages on every device: identical digests).",
+    "ONE TIME. AD HOC. NEVER PART OF CI / CD. NEVER PART OF VERIFY. NEVER RUN BY A RELEASE, A BOX TIER OR A WORKFLOW.",
+    "It is run ONCE, by hand, when Andrew asks for it, and its passing record is committed to the repository",
+    "(docs/verification/cross-language-identity.json), where the release archive (and so Zenodo) holds it.",
+    "Do NOT add it to CI, to verify, to the release tool or to any tier. (Andrew, 2026-12-23.)",
+)
+#: every file the experiment adds by hand (the runners are generated from the templates: RUNNERS below)
+ADDED = (DRIVER, JOB, CASES, ROOT / "tools/ops/cross_language_verdict.py",
+         ROOT / "tools/ops/adapter_templates/cross_language.py", Path(__file__).resolve(), DOC,
+         ROOT / "tools/tests/once_tests.py")
+#: the generated runners (tools/ops/adapter_templates/cross_language.py RUNNERS), present once the generator has run
+RUNNERS = ("src/capi/tests/cross_language/cross_language.c", "cpp/cross_language/cross_language.cpp",
+           "go/cross_language/main.go", "rust/cross_language/main.rs", "julia/cross_language/cross_language.jl",
+           "python_capi/cross_language/cross_language.py", "r/cross_language/cross_language.R",
+           "matlab/cross_language/cross_language.m", "lean/cross_language/Main.lean",
+           "src/mojo_api/cross_language/cross_language.mojo")
+
+
+def _run(*args):
+    return subprocess.run(["bash", str(DRIVER), *args], capture_output=True, text=True, timeout=60, cwd=ROOT)
+
+
+def test_plan_names_every_step_and_runs_nothing():
+    r = _run("plan")
+    assert r.returncode == 0
+    for word in ("rehearse [--column cpu|apple]", "prepare <commit> <worktree>", "run <commit> --url",
+                 "apple <commit> --dist", "record <commit> --nv-tag T --amd-tag T", "--tamper", "must FAIL",
+                 "ONLY when the verdict PASSES"):
+        assert word in r.stdout, word
+
+
+def test_refusals_say_what_is_missing():
+    assert "prepare <commit> <worktree>" in _run("prepare").stderr
+    assert "run <commit> --url" in _run("run", "HEAD").stderr
+    assert "apple <commit> --dist" in _run("apple", "HEAD").stderr
+    assert "record <commit> --nv-tag T --amd-tag T" in _run("record", "HEAD").stderr
+    assert "--column is cpu or apple" in _run("rehearse", "--column", "nvidia").stderr
+    assert "--url is the https download base" in _run("run", "HEAD", "--url", "ftp://x").stderr
+    assert "give the commit's packages" in _run("rehearse", "--column", "cpu").stderr
+    assert "no commit nosuchcommit here" in _run("run", "nosuchcommit", "--url", "https://x").stderr
+    assert "plan | rehearse | prepare" in _run("rent").stderr
+
+
+def test_the_scripts_use_no_gnu_only_forms():
+    """The command runs on the Mac (bash 3.2, BSD tools), the job there too (the rehearsal, the Apple column)."""
+    assert once_tests.gnu_only_forms((DRIVER, JOB)) == []
+
+
+def test_nothing_runs_it_automatically():
+    """ONE TIME, AD HOC: no workflow, release step, verify lane or run, box tier or GPU gate names the command, its job,
+    its verdict, its case list, its record or the install checks' cross_language program (the one check of both
+    one-time tests: tools/tests/once_tests.py)."""
+    words = ("cross_language_once", "cross_language_verdict", "cross_language_cases", "cross-language-identity",
+             "INSTALL_PROGRAM=cross_language", "INSTALL_PROGRAM: cross_language", "/cross_language/", "XLANG_END")
+    found = once_tests.automatic_callers(words)
+    assert found == [], "the cross-language test is run by hand only: %s" % found
+
+
+def test_the_release_runs_the_install_checks_as_before():
+    """The install checks' program is the install check unless the one-time test names the other (no cost, no change
+    for the release's run)."""
+    text = (ROOT / "tools/ops/install_checks.sh").read_text()
+    assert 'PROG=${INSTALL_PROGRAM:-install_check}' in text
+    # the release's languages unchanged (no C unit), and the C unit refuses to run as a release row
+    assert "\nALL=python,go,rust,cpp,julia,r,matlab,lean,mojo,brew\n" in text
+    assert '[ "$PROG" != install_check ] || { echo "INSTALL_CHECK error: the c unit has no install check' in text
+    for base in once_tests.AUTOMATIC:
+        path = ROOT / base
+        files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
+        for f in files:
+            assert "INSTALL_PROGRAM" not in f.read_text(errors="replace"), f
+
+
+def test_it_rents_nothing_and_never_names_an_apple_machine():
+    text = DRIVER.read_text() + JOB.read_text()
+    for line in text.splitlines():
+        if "nvidia_central.sh up" in line or "do_amd_steward.sh up" in line:
+            assert line.lstrip().startswith("#") or "die " in line, line
+    assert "dev_pod.sh up" not in text and "runpodctl" not in text
+    for apple in ("mac1.", "mac2.", "macstadium", "scaleway", "allocate-hosts"):
+        assert apple not in text.lower()
+
+
+def _stripped(text):
+    """The file's lines without their comment marks (#, //, %, --, /*, *) and bold marks."""
+    out = []
+    for line in text.splitlines():
+        s = line.strip().replace("**", "")
+        for mark in ("//", "#", "%", "--", "/*", "*"):
+            if s.startswith(mark):
+                s = s[len(mark):].strip()
+        out.append(s.strip())
+    return out
+
+
+def test_every_file_it_adds_carries_the_one_time_notice_at_its_top():
+    for path in ADDED:
+        lines = _stripped(path.read_text())
+        head = lines[:40]
+        for sentence in NOTICE:
+            assert sentence in head, "%s lacks, at its top: %s" % (path.relative_to(ROOT), sentence)
+    for rel in RUNNERS:
+        path = ROOT / rel
+        if path.exists():  # (generated: written by tools/ops/gen_adapters.py from the templates)
+            head = _stripped(path.read_text())[:40]
+            for sentence in NOTICE:
+                assert sentence in head, "%s lacks, at its top: %s" % (rel, sentence)
+
+
+def test_the_record_folder_is_in_the_release_archive():
+    """docs/verification/ is tracked and archived (not git-ignored, not export-ignored), so the release archive and
+    Zenodo hold the record."""
+    ignored = subprocess.run(["git", "check-ignore", "-q", "docs/verification/cross-language-identity.json"], cwd=ROOT)
+    assert ignored.returncode == 1, "docs/verification/cross-language-identity.json is git-ignored"
+    attr = subprocess.run(["git", "check-attr", "export-ignore", "docs/verification/cross-language-identity.json"],
+                          cwd=ROOT, capture_output=True, text=True).stdout
+    assert attr.strip().endswith(": unspecified"), attr
+
+
+def test_the_case_list_covers_every_family():
+    """Every member family of the manifest is the family of a case's class or on a `family` line with its reason, and
+    no family line names a family a case covers."""
+    manifest = json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())
+    family_of = {e["name"]: e.get("family", "") for e in manifest["estimators"]}
+    covered, reasons = set(), {}
+    for line in CASES.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, kind, target, _method, why = line.split("\t")
+        if kind == "estimator":
+            target = target.partition("@")[0]  # (Class@lane: the class as a named verify lane makes it)
+            assert target in family_of, "%s: %s is no estimator of the manifest" % (name, target)
+            covered.add(family_of[target])
+        elif kind == "family":
+            assert why.strip(), target
+            reasons[target] = why
+    families = set(family_of.values())
+    assert sorted(families - covered - set(reasons)) == [], "families with no case and no reason"
+    assert sorted(covered & set(reasons)) == [], "families with a case and a reason line"
+    assert sorted(set(reasons) - families) == [], "family lines that name no family of the manifest"
+
+
+def test_the_case_list_reads():
+    names = xv.case_names(CASES)
+    assert len(names) == len(set(names)) and len(names) >= 40
+    # (the paper's "Portable inference": XGBoost JSON, LightGBM text and CatBoost JSON models imported and predicted)
+    assert {"mlp", "imported_tree", "imported_lightgbm", "imported_catboost", "lm_linear", "gcn_conv"} <= set(names)
+
+
+def test_a_verify_lane_case_names_a_plain_lane_of_its_class():
+    """`Class@lane`: the lane exists in the case file and makes that class (tools/ops/adapter_templates/cross_language.py
+    reads it as an entry's plain form)."""
+    cases_file = (ROOT / "src/capi/tests/conformance.cases").read_text()
+    for line in CASES.read_text().splitlines():
+        if line.startswith("#") or "\t" not in line:
+            continue
+        name, kind, target = line.split("\t")[:3]
+        if kind == "estimator" and "@" in target:
+            cls, lane = target.split("@", 1)
+            hit = [r for r in cases_file.splitlines() if r.startswith("V\t") and ("\tkname\ts%s\t" % lane) in r]
+            assert hit, "%s: no verify lane %s in src/capi/tests/conformance.cases" % (name, lane)
+            assert ("\tkestimator\ts%s\t" % cls) in hit[0], "%s: lane %s makes no %s" % (name, lane, cls)
+
+
+# ---- the verdict's rules, over made-up columns
+
+
+D1, D2 = "a" * 64, "b" * 64
+
+
+def _lang(digests, vendor="cpu", version="0.9.2", schema="1", status="ran", end=None, refused=None, why=""):
+    # every answer (a part but state) as the runners print it: its dtype word and rows x cols
+    forms = {k: {"dtype": "F32", "shape": "6x1", "held": ""} for k in digests if not k.endswith("/state")}
+    return {"status": status, "why": why, "rc": "0" if status == "ran" else "1", "toolchain": "t", "ran_as": "t",
+            "library_version": version, "schema_hash": schema, "vendor": vendor,
+            "end": end if end is not None else len({k.split("/")[0] for k in digests} | set(refused or {})),
+            "repeated": [], "digests": dict(digests), "forms": forms, "refused": dict(refused or {}), "invalid": {}}
+
+
+def _column(col, digests=None, **kw):
+    digests = digests if digests is not None else {"k1/state": D1, "k1/predict": D2, "f1/y": D1}
+    return {"column": col, "machine": {"gpu": "none"},
+            "languages": {lang: _lang(digests, vendor=xv.COLUMNS[col], **kw) for lang in xv.LANGUAGES}}
+
+
+CASE_NAMES = ["k1", "f1"]
+
+
+def _verdict(columns, claimed=("cpu", "nvidia"), **kw):
+    return xv.verdict(columns, list(claimed), CASE_NAMES, "c" * 40, "s" * 64, **kw)
+
+
+def test_a_language_that_saw_another_dtype_or_shape_fails_naming_it():
+    """Rule 5b: a retype to the declared dtype never hides an adapter that handed back another dtype or shape."""
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["languages"]["cpp"]["forms"]["k1/predict"]["dtype"] = "F64"
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("k1/predict's dtype or shape differs") and "cpp/nvidia" in f for f in v["findings"]), \
+        v["findings"]
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[0]["languages"]["matlab"]["forms"]["f1/y"]["shape"] = "1x6"
+    assert any("f1/y's dtype or shape differs" in f for f in _verdict(cols)["findings"])
+
+
+def test_an_answer_that_names_no_dtype_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    del cols[0]["languages"]["go"]["forms"]["k1/predict"]
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL and any("go on cpu: k1/predict names no dtype" in f for f in v["findings"])
+
+
+def test_the_answers_agreed_are_recorded():
+    v = _verdict([_column("cpu"), _column("nvidia")])
+    assert v["answers"] == {"k1/predict": {"dtype": "F32", "shape": "6x1"}, "f1/y": {"dtype": "F32", "shape": "6x1"}}
+
+
+def test_octave_is_recorded_as_octave_never_as_matlab():
+    assert xv.ran_as("matlab", "GNU Octave (MATLAB is not installed here; ...): GNU Octave, version 8.4.0") == \
+        "GNU Octave"
+    assert xv.ran_as("matlab", "MATLAB 24.2.0.2712019 (R2024b)") == "MATLAB"
+    assert xv.ran_as("matlab", "").startswith("unknown")
+    assert xv.ran_as("go", "go version go1.23.4") == "go"
+    cols = [_column("cpu")]
+    cols[0]["languages"]["matlab"]["ran_as"] = "GNU Octave"
+    assert _verdict(cols, claimed=("cpu",))["ran_as"]["matlab"] == ["GNU Octave"]
+
+
+def test_all_the_same_passes():
+    v = _verdict([_column("cpu"), _column("nvidia")])
+    assert v["status"] == xv.PASS, v["findings"]
+    assert v["digests"] == {"k1/state": D1, "k1/predict": D2, "f1/y": D1}
+
+
+def test_a_digest_that_differs_fails_naming_it():
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["languages"]["julia"]["digests"]["k1/predict"] = D1
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("k1/predict differs") and "julia/nvidia" in f for f in v["findings"]), v["findings"]
+
+
+def test_a_tampered_digest_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    where = xv.tamper(cols)
+    assert where is not None
+    assert _verdict(cols, tampered=where)["status"] == xv.FAIL
+
+
+def test_a_missing_language_is_incomplete_naming_it_and_never_a_pass():
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["languages"]["matlab"] = _lang({}, vendor="cuda", status="missing", end=None,
+                                           why="INSTALL_CHECK error: toolchain missing: matlab")
+    v = _verdict(cols)
+    assert v["status"] == xv.INCOMPLETE
+    assert v["missing"] == [{"language": "matlab", "column": "nvidia",
+                             "why": "INSTALL_CHECK error: toolchain missing: matlab"}]
+
+
+def test_a_language_that_stopped_early_is_missing():
+    cols = [_column("cpu")]
+    cols[0]["languages"]["go"]["end"] = 1
+    v = _verdict(cols, claimed=("cpu",))
+    assert v["status"] == xv.INCOMPLETE and v["missing"][0]["language"] == "go"
+
+
+def test_a_missing_or_extra_column_fails():
+    assert any("column nvidia is claimed and missing" in f for f in _verdict([_column("cpu")])["findings"])
+    assert any("column amd is there and not claimed" in f
+               for f in _verdict([_column("cpu"), _column("nvidia"), _column("amd")])["findings"])
+
+
+def test_a_language_on_another_library_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["languages"]["python"]["vendor"] = "cpu"
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL and any("python on nvidia ran on the 'cpu' library" in f for f in v["findings"])
+
+
+def test_two_library_releases_fail():
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[0]["languages"]["r"]["library_version"] = "0.9.1"
+    assert any("more than one library release" in f for f in _verdict(cols)["findings"])
+
+
+def test_a_refused_case_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[0]["languages"]["lean"]["refused"] = {"f1/y": "TypeError: no"}
+    del cols[0]["languages"]["lean"]["digests"]["f1/y"]
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL and any("lean on cpu: f1/y REFUSED" in f for f in v["findings"])
+
+
+def test_a_case_with_other_parts_or_not_printed_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    del cols[0]["languages"]["rust"]["digests"]["k1/predict"]
+    assert any("case k1 has parts" in f for f in _verdict(cols)["findings"])
+    cols = [_column("cpu"), _column("nvidia")]
+    for key in ("f1/y",):
+        del cols[1]["languages"]["c"]["digests"][key]
+    assert any("c on nvidia: case f1 printed nothing" in f for f in _verdict(cols)["findings"])
+
+
+def test_the_runner_lines_parse():
+    text = "\n".join(["INSTALL_CHECK report {\"version\": \"0.9.2\", \"vendor\": \"cpu\", \"schema_hash\": 7}",
+                      "XLANG\tk1\tstate\t" + D1, "XLANG\tk1\tpredict\t\"%s\"\tI32\t6x1" % D2,
+                      "XLANG\tk1\tpredict_proba\t%s\tF32\t6x2\theld=F64" % D1,
+                      "XLANG\tf1\ty\tREFUSED\tValueError: bad", "XLANG\tf2\ty\tnot-a-digest", "XLANG_END\t3"])
+    p = xv.parse_runner(text)
+    assert p["end"] == 3
+    assert p["lines"][("k1", "state")] == ("digest", D1)
+    assert p["lines"][("k1", "predict")] == ("digest", D2)
+    assert p["forms"][("k1", "predict")] == ("I32", "6x1", "")
+    assert p["forms"][("k1", "predict_proba")] == ("F32", "6x2", "F64")
+    assert ("k1", "state") not in p["forms"]
+    assert p["lines"][("f1", "y")] == ("refused", "ValueError: bad")
+    assert p["lines"][("f2", "y")][0] == "invalid"
+    assert xv.report_fields(p["report"]) == ("0.9.2", "7", "cpu")
+
+
+def test_collect_reads_an_install_checks_run(tmp_path):
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "rc").mkdir()
+    (tmp_path / "toolchains.txt").write_text("go\tgo version go1.23.4\n")
+    (tmp_path / "machine.txt").write_text("gpu NVIDIA_L40S\ndriver 550\n")
+    for lang in xv.LANGUAGES:
+        (tmp_path / "rc" / (lang + "-cuda")).write_text("0\n")
+        (tmp_path / "logs" / (lang + "-cuda.log")).write_text(
+            "INSTALL_CHECK report {\"version\": \"0.9.2\", \"vendor\": \"cuda\", \"schema_hash\": 7}\n"
+            "XLANG\tk1\tstate\t%s\nXLANG_END\t1\n" % D1)
+    (tmp_path / "rc" / "lean-cuda").write_text("1\n")
+    col = xv.collect(tmp_path, "nvidia")
+    assert col["machine"]["gpu"] == "NVIDIA_L40S"
+    assert col["languages"]["go"]["toolchain"] == "go version go1.23.4"
+    assert col["languages"]["go"]["status"] == "ran" and col["languages"]["go"]["digests"] == {"k1/state": D1}
+    assert col["languages"]["lean"]["status"] == "missing"
+
+
+# ---- the record
+
+
+def _write(tmp_path, data):
+    p = tmp_path / "verdict.json"
+    p.write_text(json.dumps(data))
+    return p
+
+
+def test_record_writes_only_a_passing_real_run_of_the_commit(tmp_path):
+    good = _verdict([_column("cpu"), _column("nvidia"), _column("amd")], claimed=("cpu", "nvidia", "amd"),
+                    date="2026-12-23")
+    assert good["status"] == xv.PASS, good["findings"]
+    good["cases_sha256"] = xv.sha256_file(xv.CASES)
+    target = tmp_path / "record.json"
+    for bad, why in ((dict(good, status=xv.FAIL), "says FAIL"), (dict(good, status=xv.INCOMPLETE), "says INCOMPLETE"),
+                     (dict(good, form="rehearsal"), "never recorded"), (dict(good, commit="d" * 40), "is of commit"),
+                     (dict(good, tampered="x"), "tampered"), (dict(good, format="other"), "not the cross-language"),
+                     (dict(good, cases_sha256="0" * 64), "another case list"), (dict(good, date=""), "has no date"),
+                     (dict(good, columns_claimed=["cpu", "nvidia"]), "claims no amd column")):
+        assert why in xv.record(_write(tmp_path, bad), "c" * 40, target)
+        assert not target.exists()
+    assert xv.record(_write(tmp_path, copy.deepcopy(good)), "c" * 40, target) == ""
+    assert json.loads(target.read_text())["status"] == xv.PASS

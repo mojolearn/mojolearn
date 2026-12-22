@@ -1,0 +1,131 @@
+# ============================================================================================================
+# THE CROSS-LANGUAGE IDENTITY TEST (the same cases from all ten languages on every device: identical digests).
+# ONE TIME. AD HOC. NEVER PART OF CI / CD. NEVER PART OF VERIFY. NEVER RUN BY A RELEASE, A BOX TIER OR A WORKFLOW.
+# It is run ONCE, by hand, when Andrew asks for it, and its passing record is committed to the repository
+# (docs/verification/cross-language-identity.json), where the release archive (and so Zenodo) holds it.
+# Do NOT add it to CI, to verify, to the release tool or to any tier. (Andrew, 2026-12-23.)
+# ============================================================================================================
+# tools/ops/cross_language_cases.txt -- THE CASES of the cross-language identity test (lane w620, 2026-12-21), the one
+# list every language's case runner is generated from (tools/ops/adapter_templates/cross_language.py reads it; each
+# template under tools/ops/adapter_templates/ writes its language's runner from the normalized cases;
+# docs/verification/CROSS_LANGUAGE_ONCE.md). Its sha256 is in the record.
+#
+# One line per case, five TAB-separated fields:
+#   <case>  <kind>  <target>  <method>  <why this case>
+#   kind estimator: target is a class with a conformance entry (src/capi/tests/conformance.cases, its E record: the
+#     schema's construct values and fixture), or `Class@lane`: the class as the named verify lane (its V record, the
+#     same plain form) makes it, for a class with several entries (the model imports). The runner makes it with
+#     those values, fits it on the fixture (X float32
+#     rows x cols; y the fixture's labels as int32 handed as given, or its float targets, as the fit's inputs name
+#     them; no fit for a class whose entry has none), prints the core's fitted digest (part `state`, when it was
+#     fitted) and, when <method> is not `-`, calls <method> on the fixture's X and prints the core's digest of the
+#     answer (part <method>).
+#   kind function: target is a public function path with a function conformance case (its first case with no
+#     refusal: the case's values and arrays). The runner calls it and prints the core's digest of its one output.
+#   kind family: a member family (the manifest's word) with NO case here; <why> says why. Every family of the manifest
+#     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
+# Every digest is computed by the core (the adapters compute nothing): `state` is mojolearn_member_digest of the model
+# the language built (it proves the language handed the core the same values, X and y); every other part is the public
+# function `digest` of the answer AS THE LANGUAGE RECEIVED AND HOLDS IT, handed back from the language's own array,
+# with the dtype and rows x cols it holds (tools/ops/adapter_templates/cross_language.py). The fixtures are the
+# schema's small ones, so the whole run is about a minute per language.
+#
+# NOT COVERED HERE, which the paper's "Portable inference across vendors" also names (paper.tex:208-214, read only):
+# import of a neural network exported to ONNX and of a Hugging Face checkpoint. Their verify lanes make the model from
+# a file the verify run writes ({verify_dir}, `makes`), which no plain case passes; the tree imports (XGBoost JSON,
+# LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and imported_catboost.
+#
+# ---- estimators: fit, predict, transform, every kind of answer (labels, probabilities, values, embeddings)
+kmeans	estimator	KMeans	predict	iterative numerics (Lloyd iterations, seeded k-means++); int32 labels
+random_forest	estimator	RandomForestClassifier	predict_proba	seeded bootstrap and discrete split decisions; float64 probabilities
+gradient_boosting	estimator	GradientBoostingClassifier	predict_proba	boosted tree training (gradients and leaf values); float32 probabilities
+decision_tree	estimator	DecisionTreeClassifier	predict	one exact tree; int32 labels
+extra_trees	estimator	ExtraTreesRegressor	predict	randomized split thresholds; a regressor's float32 answer
+dart	estimator	DARTRegressor	predict	dropout boosting; a float64 answer
+isolation_forest	estimator	IsolationForest	score_samples	random isolation paths; float64 scores
+mlp	estimator	MLPClassifier	predict_proba	a neural network trained end to end: gradients, adam updates, minibatch shuffle
+scvi	estimator	SCVI	-	a variational autoencoder trained on counts (the neural trainer of nn_scvi): its fitted weights
+ridge	estimator	Ridge	predict	a linear solve; float32 targets
+huber	estimator	HuberRegressor	predict	an iterative robust loss (L-BFGS)
+omp	estimator	OrthogonalMatchingPursuit	predict	greedy selection with least squares
+qn_regressor	estimator	QNRegressor	predict	a quasi-Newton solver
+kernel_ridge	estimator	KernelRidge	predict	a kernel matrix and its solve
+gaussian_process	estimator	GaussianProcessRegressor	predict	a Cholesky factorization and kernel hyperparameter optimization
+nystroem	estimator	Nystroem	transform	a kernel feature map
+gaussian_nb	estimator	GaussianNB	predict_proba	per-class means and variances; probabilities
+gaussian_mixture	estimator	GaussianMixture	predict_proba	expectation-maximization
+minibatch_kmeans	estimator	MiniBatchKMeans	transform	seeded minibatches; distances to the centers
+kernel_density	estimator	KernelDensity	score_samples	sums of kernels (log density)
+pca	estimator	PCA	transform	an eigendecomposition; the projection
+factor_analysis	estimator	FactorAnalysis	transform	an iterative factor model
+kernel_pca	estimator	KernelPCA	transform	a kernel eigendecomposition
+umap	estimator	UMAP	transform	a seeded stochastic embedding (neighbor graph and optimization)
+standard_scaler	estimator	StandardScaler	transform	column means and deviations (reductions)
+robust_scaler	estimator	RobustScaler	transform	medians and quantiles (sorting)
+pls	estimator	PLSRegression	predict	partial least squares (NIPALS iterations)
+csp	estimator	CSP	transform	spatial filters of covariance matrices
+combat	estimator	ComBat	transform	batch correction (empirical Bayes) on its batches fixture
+sgd_one_class	estimator	SGDOneClassSVM	decision_function	stochastic gradient descent
+ledoit_wolf	estimator	LedoitWolf	-	a shrunk covariance; the fitted state
+cholesky	estimator	Cholesky	-	a factorization of the square fixture; the fitted state
+page_rank	estimator	PageRank	-	a graph iteration on the square fixture; the fitted state
+imported_tree	estimator	ImportedTreeModel	predict	MODEL IMPORT: an XGBoost model's JSON text imported, no fit, then predicted
+imported_lightgbm	estimator	ImportedTreeModel@identity.trees-import-model	predict	MODEL IMPORT: a LightGBM model's text imported (the verify lane's model), no fit, then predicted
+imported_catboost	estimator	ImportedTreeModel@identity.trees-import-catboost	predict	MODEL IMPORT: a CatBoost model's JSON text imported (the verify lane's model), no fit, then predicted
+# ---- functions: the neural layers, the language model's step, numerics
+lm_embedding	function	training.embedding_forward	-	the language model's step, 1: token embedding (a gather of int32 ids)
+lm_rms_norm	function	training.rms_norm_forward	-	the language model's step, 2: RMS normalization (a reduction and a scale)
+lm_linear	function	training.linear_forward	-	the language model's step, 3: the linear head (a matrix product)
+layer_norm	function	layer_norm_forward	-	a neural layer: layer normalization
+gcn_conv	function	neuralops.gcn_conv	-	a graph neural network layer (sum aggregation over edges)
+spectral_conv1d	function	neuralops.spectral_conv1d	-	a neural operator layer (a Fourier transform inside)
+cumsum	function	cumsum	-	a scan (the order of a running sum)
+linkage	function	cluster.hierarchy.linkage	-	agglomerative merges (ties and float64 distances)
+inverse	function	linalg.inv	-	a matrix inverse
+cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integration
+heat	function	pde.heat	-	a time-stepped partial differential equation
+simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core)
+# ---- families with no case, and why
+BAYES	family	BAYES	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes
+CAUSAL	family	CAUSAL	-	every causal estimator takes nested models (a list value); covered by its functions in verify
+CD	family	CD	-	the coordinate-descent estimators' entries fit through cross-validation folds of a list value
+CNN	family	CNN	-	CNNClassifier takes input_shape as a list value, which no case here passes
+CONFORMAL	family	CONFORMAL	-	every conformal estimator takes a nested model (a reference)
+COPULA	family	COPULA	-	no entry with a fitted digest on the shared fixture
+CROSS_VENDOR	family	CROSS_VENDOR	-	the multi-device drivers: the joint AMD + NVIDIA test (docs/verification/CROSS_VENDOR_ONCE.md)
+DISCRIMINANT	family	DISCRIMINANT	-	no entry with a fitted digest on the shared fixture in the plain form
+ENSEMBLE	family	ENSEMBLE	-	every ensemble takes nested models (a list value or a reference)
+FFT	family	FFT	-	spherical transforms take no fit on the fixture; the fft functions are the numerics
+FORECAST	family	FORECAST	-	the forecasters fit a series (no X): another fit form than the cases here
+FORECAST_SEQ	family	FORECAST_SEQ	-	the forecasters fit a series (no X): another fit form than the cases here
+FORECAST_X	family	FORECAST_X	-	the forecasters fit a series (no X): another fit form than the cases here
+GEOSTAT	family	GEOSTAT	-	the kriging entries fit two-feature coordinates with a variogram object (a reference)
+HDBSCAN	family	HDBSCAN	-	no entry with a fitted digest in the plain form
+HIERARCHY	family	HIERARCHY	-	covered by the function linkage (cluster.hierarchy.linkage)
+KERNEL_SVM	family	KERNEL_SVM	-	SVC and SVR have no plain entry with a fitted digest
+LINEAR_SVM	family	LINEAR_SVM	-	LinearSVC and LinearSVR have no plain entry with a fitted digest
+LM_BYTE	family	LM_BYTE	-	the language model trainers take a parameter array and a schedule text: the step is covered by the functions lm_embedding, lm_rms_norm and lm_linear
+LM_CAUSAL	family	LM_CAUSAL	-	a causal language model needs a checkpoint file: its step is covered by the functions lm_embedding, lm_rms_norm and lm_linear
+LM_TOKENIZER	family	LM_TOKENIZER	-	the tokenizers take byte tables and text inputs, another input form than the cases here
+MIXEDMODELS	family	MIXEDMODELS	-	mixed models take their data in the constructor (another fit form)
+NEIGHBORS	family	NEIGHBORS	-	the indexes answer neighbors (several outputs), not one array
+NLME	family	NLME	-	nonlinear mixed effects take a records fixture with list values
+NN_BLOCK	family	NN_BLOCK	-	blocks need their weights loaded (a fill rule); the layers are covered by the neural functions
+NN_GENERATOR	family	NN_GENERATOR	-	a generator samples from a trained model (a reference)
+NN_LAYER	family	NN_LAYER	-	layers are driven by a Session (references); covered by the neural functions
+NN_OPTIM	family	NN_OPTIM	-	optimizers step a parameter group made by another class (a reference); covered by mlp's adam training
+NN_SCHEDULE	family	NN_SCHEDULE	-	learning-rate schedules are read by a trainer (a reference); covered by mlp's training
+NN_SEQUENTIAL	family	NN_SEQUENTIAL	-	Sequential is built by method calls (linear, relu, compile) before its fit; covered by mlp and scvi
+NN_SESSION	family	NN_SESSION	-	a Session's tensors are references between calls; covered by the neural functions and mlp
+RANDSTREAM	family	RANDSTREAM	-	random streams are values read by other estimators, with no fit
+SELECT	family	SELECT	-	feature selectors take a scoring function or a nested model
+SEQMC	family	SEQMC	-	particle filters take a state-space model object (a reference)
+SEQUENCE	family	SEQUENCE	-	the recurrent estimators read X as rank-3 sequences, another input form than the cases here
+SIGNAL	family	SIGNAL	-	change-point and wavelet entries have no plain entry with a fitted digest
+SPECTRAL	family	SPECTRAL	-	spectral clustering and embedding have no plain entry with a fitted digest
+SPLIT	family	SPLIT	-	splitters answer index lists (several outputs per fold), not one array
+STATESPACE	family	STATESPACE	-	the Kalman filters take their models in the constructor (another fit form)
+SURVIVAL	family	SURVIVAL	-	the survival fitters take durations and events (another fit form)
+SURVX	family	SURVX	-	the competing-risk fitters take list values
+TEXT_FEATURES	family	TEXT_FEATURES	-	the text vectorizers take text inputs, another input form than the cases here
+TSNE	family	TSNE	-	TSNE answers its embedding only through fit_transform, not a fitted digest with a method

@@ -74,6 +74,7 @@ import re
 
 from adapter_templates import names as name_rule  # (the module-level name: `names` is a local in this file)
 from adapter_templates import plan
+from adapter_templates import cross_language
 from adapter_templates import r_glue  # api_header: the renderer of a package's copy of the core header (core_header)
 
 LANG = "lean"
@@ -1829,6 +1830,142 @@ def forms_typed_lean(plans, estimators, functions):
     return "\n".join(out)
 
 
+LEAN_DTYPE = {"F32": (".f32", "<f"), "F64": (".f64", "<d"), "I32": (".i32", "<i"), "I64": (".i64", "<q")}
+
+CROSS_LANGUAGE_LEAN = r'''import Mojolearn
+open Mojolearn
+
+def oneLine (s : String) : String := s.map (fun c => if c == '\n' || c == '\t' || c == '\r' then ' ' else c)
+
+def line (name part text : String) : IO Unit := IO.println s!"XLANG\t{name}\t{part}\t{text}"
+
+def refusedLine (name part text : String) : IO Unit := line name part s!"REFUSED\t{oneLine text}"
+
+/-- the JSON text of a function's answer (one TEXT value, or texts: the same text) -/
+def textOf : Value → Except String String
+  | .text s => .ok s
+  | .texts a => .ok (String.join a.toList)
+  | v => .error s!"the answer is not its JSON text: {v}"
+
+/-- THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, rows x cols (a vector
+n x 1, a number 1 x 1); only the shape is set, the buffer and dtype are the core's answer's -/
+def form2 (a : NDArray) : Except String NDArray :=
+  match a.shape.size with
+  | 0 => .ok { a with shape := #[1, 1] }
+  | 1 => .ok { a with shape := #[a.shape[0]!, 1] }
+  | 2 => .ok a
+  | n => .error s!"the answer is of rank {n} (the test digests rank 2 at most)"
+
+/-- THE DIGEST of one answer: the core's function digest, ONE call. An answer the adapter did not hand back as an
+array of its stored dtype (a Lean number list) is refused in words, never retyped here. -/
+def digestOf (name part : String) (v : Value) : IO Unit := do
+  match v with
+  | .array a =>
+    match form2 a with
+    | .ok b =>
+      -- the line names the dtype and rows x cols of the array handed over (the verdict compares them)
+      match textOf (← Mojolearn.digest (.array b)) with
+      | .ok t => line name part s!"{t}\t{b.dtype.name}\t{b.shape[0]!}x{b.shape[1]!}"
+      | .error t => refusedLine name part t
+    | .error t => refusedLine name part t
+  | other => refusedLine name part s!"the answer is {other}, not an array of its stored dtype"
+
+def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit : Bool) (X : NDArray)
+    (y : Option NDArray) (method : Option String) : IO Unit := do
+  ran.modify (· + 1)
+  let part := if fit then "state" else method.getD "state"
+  try
+    let m ← Runtime.construct cls values Option.none
+    if fit then
+      let _ ← Runtime.call m Runtime.noSlot "fit" (Option.some X) y Option.none #[]
+      line name "state" (← Runtime.digest m 0)
+    match method with
+    | Option.some meth =>
+      try
+        digestOf name meth (← Runtime.call m Runtime.noSlot meth (Option.some X) Option.none Option.none #[])
+      catch e => refusedLine name meth (toString e)
+    | Option.none => pure ()
+  catch e => refusedLine name part (toString e)
+
+def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × Option NDArray))
+    (values : Kwargs) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let v ← Runtime.function Runtime.noSlot path arrays values
+    -- one output answers itself; several a `Value.fields` (the one named is digested)
+    let out := match v with
+      | .fields fs => (match fs.find? (·.1 == output) with | Option.some (_, x) => x | Option.none => v)
+      | x => x
+    digestOf name output out
+  catch e => refusedLine name output (toString e)
+
+def main : IO UInt32 := do
+  IO.println s!"INSTALL_CHECK library {← Mojolearn.Runtime.load}"
+  match textOf (← runtimeReport) with
+  | .ok t => IO.println s!"INSTALL_CHECK report {t}"
+  | .error t =>
+    IO.println s!"INSTALL_CHECK error: {t}"
+    return 1
+  let ran ← IO.mkRef (0 : Nat)
+'''
+
+
+def _lean_bytes(dtype, shape, data):
+    """A case array as the exact bytes of its dtype (little-endian, row-major): NDArray.ofBytes, as every language's
+    arrays are the same element bytes."""
+    import struct
+    word, fmt = LEAN_DTYPE[dtype]
+    raw = struct.pack("%s%d%s" % (fmt[0], len(data), fmt[1]), *data)
+    return "(NDArray.ofBytes (ByteArray.mk #[%s]) %s #[%s])" % (", ".join(str(b) for b in raw), word,
+                                                               ", ".join(str(s) for s in shape))
+
+
+def _lean_kwarg(kind, value):
+    if kind == "int":
+        return ".int (%d)" % int(value)
+    if kind == "float":
+        return ".float (%r)" % float(value)
+    if kind == "bool":
+        return ".bool %s" % ("true" if value else "false")
+    return ".text %s" % lean_string(value)
+
+
+def cross_language_lean(plans):
+    """THE LEAN CASE RUNNER of the one-time cross-language identity test (lean/cross_language/Main.lean;
+    adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the install check's
+    program of tools/ops/install_checks.sh's lean unit (INSTALL_PROGRAM=cross_language): a fresh Lake project requiring
+    the package by tag. The runtime's own one-call forms (Runtime.construct, Runtime.call, Runtime.function by path: what
+    every generated wrapper calls with its slot); every digest is the core's (Runtime.digest, Mojolearn.digest)."""
+    cases = cross_language.cases(plans)
+    out = ["/-", "SPDX-License-Identifier: Apache-2.0", "",
+           "GENERATED by tools/ops/gen_adapters.py --lang lean from capi/mojolearn_api.json; do not edit.", ""]
+    out += list(cross_language.NOTICE)
+    out += ["", "The Lean case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md): every",
+            "case of tools/ops/cross_language_cases.txt through the installed package; one line per digest. Serial by",
+            "nature: one case after another over one library load.", "-/"]
+    out += CROSS_LANGUAGE_LEAN.split("\n")
+    for c in cases:
+        out.append("  -- %s" % c["case"])
+        kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
+        if c["kind"] == "estimator":
+            rows, cols, xdata = c["x"]
+            y = "Option.none"
+            if c["y"] is not None:
+                form, data = c["y"]
+                y = "(Option.some %s)" % _lean_bytes("I32" if form == "labels" else "F32", (len(data),), data)
+            out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
+                lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
+                _lean_bytes("F32", (rows, cols), xdata), y,
+                "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
+        else:
+            arrays = "#[%s]" % ", ".join("(%s, Option.some %s)" % (lean_string(k), _lean_bytes(d, s, data))
+                                         for k, d, s, data, _p in c["arrays"])
+            out.append("  functionCase ran %s %s %s %s %s" % (lean_string(c["case"]), lean_string(c["path"]),
+                                                       lean_string(c["output_name"]), arrays, kwargs))
+    out += ["  IO.println s!\"XLANG_END\\t{← ran.get}\"", "  return 0", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The Lean package's generated files (repo-relative path -> text). `function_conformance` is not read: the Lean
     tests call the functions they check by their generated names."""
@@ -1859,6 +1996,7 @@ def render(manifest, conformance, function_conformance=None):
     # (lane adapters-thin Layer 3: no Tests/ConformanceGenerated.lean: lean/Tests/Main.lean reads
     # src/capi/tests/conformance.cases)
     files[PKG + "/StubFormsTyped.lean"] = forms_typed_lean(plans, estimators, functions)
+    files[cross_language.RUNNERS["lean"]] = cross_language_lean(plans)  # the one-time cross-language identity test's
     # the C file's vendor, device, mode and warning words, its state-keeping operations and the core functions it calls
     # (ML_ENTRIES: read from the C file itself, r_glue.adapter_entries); lean/c/mojolearn_lean.c includes it
     data = r_glue.core_header_model()

@@ -7,7 +7,11 @@ import json
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import once_tests  # noqa: E402  (the one-time tests' shared checks)
 
 ROOT = Path(__file__).resolve().parents[2]
 DRIVER = ROOT / "tools/ops/cross_vendor_once.sh"
@@ -46,34 +50,18 @@ def test_refusals_say_what_is_missing():
 def test_the_scripts_use_no_gnu_only_forms():
     """The driver runs on the Mac (bash 3.2, BSD grep / sed / date), the job also there in a rehearsal: no GNU-only
     grep word boundary or alternation in a basic pattern, no in-place sed, no GNU date or readlink forms, no `wait -n`
-    (bash 4.3)."""
-    for path in (DRIVER, JOB):
-        for n, line in enumerate(path.read_text().splitlines(), 1):
-            code = line.split("#", 1)[0] if not line.lstrip().startswith("#") else ""
-            for bad in ("\\b", "\\|", "sed -i", "date -d", "readlink -f", "wait -n", "declare -A", "mapfile", "${!"):
-                assert bad not in code, f"{path.name}:{n} uses {bad!r}: {line.strip()}"
+    (bash 4.3). (The one check of both one-time tests: tools/tests/once_tests.py.)"""
+    assert once_tests.gnu_only_forms((DRIVER, JOB)) == []
 
 
 def test_nothing_runs_it_automatically():
     """Ad hoc only: no release step, CI workflow, verify lane, box tier or check tier names the test's command, its job
-    or its C function (the callers are the test's own files and the documents that describe it)."""
+    or its C function (the callers are the test's own files and the documents that describe it). (The one check of both
+    one-time tests: tools/tests/once_tests.py.)"""
     allowed = {"tools/ops/cross_vendor_once.sh", "tools/ops/cross_vendor_once_job.sh", "tools/tests/test_cross_vendor_once.py",
                "tests/native/cross_vendor_once.mojo"}
-    words = ("cross_vendor_once", "mojolearn_verify_multi_gpu")
-    bases = ("tools/release_capi.py", "tools/release_changed.py", "tools/release_core_columns.py", "tools/release_tool",
-             "tools/gha_release_box.sh", ".github/workflows", "src/core/schema/verify_lanes.d", "tools/ops/check_tiers.py",
-             "tools/ops/capi_gpu_gate_job.sh", "tools/ops/cpu_box_checks_job.sh", "tools/ops/native_checks_gpu_job.sh")
-    for base in bases:
-        path = ROOT / base
-        assert path.exists(), f"{base} is gone: name the file that now does its part"
-        files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
-        for f in files:
-            rel = str(f.relative_to(ROOT))
-            if rel in allowed:
-                continue
-            text = f.read_text(errors="replace")
-            for word in words:
-                assert word not in text, f"{rel} names {word}: the cross-vendor test is run on request only"
+    found = once_tests.automatic_callers(("cross_vendor_once", "mojolearn_verify_multi_gpu"), allowed)
+    assert found == [], "the cross-vendor test is run on request only: %s" % found
 
 
 def test_it_rents_nothing_and_never_names_an_apple_machine():
