@@ -52,7 +52,7 @@ Pass `devices` and `logical_shards` to `fit`:
 import mojolearn
 
 model = mojolearn.Sequential().linear(256).relu().linear(10)
-model = model.configure(loss="cross_entropy", optimizer="adam", lr=1e-3)
+model = model.configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=1e-3))
 model = model.fit(X, y, epochs=3, batch_size=4096, seed=0, devices=[0, 1], logical_shards=2)
 ```
 

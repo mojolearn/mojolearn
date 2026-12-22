@@ -57,7 +57,7 @@ model = (S(input_shape=(4, 32))
          .parallel(wide, narrow, pooled).relu()     # 24 channels of 32 steps
          .flatten()
          .linear(2)
-         .configure(loss="cross_entropy", optimizer="adam", lr=0.01))
+         .configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01)))
 model.fit(X, y, epochs=10, batch_size=32, seed=0)
 proba = model.predict_proba(X)
 ```
@@ -84,7 +84,8 @@ rng = np.random.default_rng(0)
 X = rng.random((32, 4), dtype=np.float32)
 y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
 
-model = mojolearn.Sequential().linear(16).relu().linear(1).configure(loss="mse", lr=0.01)
+model = (mojolearn.Sequential().linear(16).relu().linear(1)
+         .configure(mojolearn.nn.MSELoss(), mojolearn.optim.Adam(lr=0.01)))
 for start in range(0, 32, 8):
     loss = model.train_step(X[start:start + 8], y[start:start + 8])
 ```

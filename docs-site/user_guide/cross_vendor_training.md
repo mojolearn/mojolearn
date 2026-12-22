@@ -36,7 +36,7 @@ import mojolearn
 
 # On the first machine (for example, an NVIDIA GPU)
 model = mojolearn.Sequential().linear(16).relu().linear(1)
-model = model.configure(loss="mse", optimizer="adam", lr=0.01)
+model = model.configure(mojolearn.nn.MSELoss(), mojolearn.optim.Adam(lr=0.01))
 model = model.fit(X, y, epochs=2, batch_size=32, seed=0)
 model.save_checkpoint("model.ckpt")
 

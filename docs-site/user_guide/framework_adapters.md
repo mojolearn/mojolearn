@@ -74,7 +74,7 @@ x = torch.randn(8, 1, device="cuda")
 y = 2 * x + 1
 
 model = mojolearn.Sequential(numeric_mode="identical").linear(1)
-model.configure(loss="mse", optimizer="sgd", lr=0.125)
+model.configure(mojolearn.nn.MSELoss(), mojolearn.optim.SGD(lr=0.125))
 model.fit(x.cpu().numpy(), y.cpu().numpy(), epochs=1, batch_size=2)
 
 parameters = torch.from_numpy(np.asarray(model.params_)).to("cuda")
