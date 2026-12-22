@@ -52,6 +52,7 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import
     merge_split_candidates_kernel,
     launch_gather_sampled_order_kernel,
     launch_leaf_kernel,
+    launch_leaf_target_moments_kernel,  # lane w702: a multi-output regressor's leaf moments
     launch_node_split_kernel,
     launch_finalize_pure_splits_kernel,
     launch_phase_setup_kernel,
@@ -1646,6 +1647,12 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
     var leaf_h_ranges: HostBuffer[DType.uint8]
     var leaf_d_leaves: DeviceBuffer[Self.O.DataT]
     var leaf_h_leaves: HostBuffer[Self.O.DataT]
+    #: (lane w702) a MULTI-OUTPUT REGRESSOR's leaf moments (`O.leaf_reads_self`; kernels/builder_kernels_impl.mojo
+    #: `leaf_target_moments_kernel`): 2 x outputs int64 words a tree node, grown with the largest tree
+    #: (`leaf_moment_capacity`, in nodes; `_ensure_target_moments`). None, 0 and never touched for every other fit
+    var leaf_moment_capacity: Int
+    var leaf_d_moments: Optional[DeviceBuffer[DType.int64]]
+    var leaf_h_moments: Optional[HostBuffer[DType.int64]]
 
     # --- MONO (lane w652): the constrained builder's state. `Optional` so the unconstrained builder (MONO False)
     # allocates NOTHING (as `labels_s` above); the host lists stay empty there and are never touched. -------------
@@ -1916,6 +1923,11 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         self.leaf_h_leaves = ctx.enqueue_create_host_buffer[Self.O.DataT](
             self.leaf_capacity * n_out
         )
+
+        # (lane w702) a multi-output regressor's leaf moments: allocated by its first tree's leaf pass
+        self.leaf_moment_capacity = 0
+        self.leaf_d_moments = Optional[DeviceBuffer[DType.int64]]()
+        self.leaf_h_moments = Optional[HostBuffer[DType.int64]]()
 
         # MONO (lane w652): the constrained builder's buffers, once per builder (a fit); none for MONO False
         self.mono_host_cst = List[Int32]()
@@ -3407,6 +3419,15 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
                 Self.O.DataT
             ](n_nodes * n_out)
 
+    def _ensure_target_moments(mut self, ctx: DeviceContext, n_nodes: Int, n_out: Int) raises:
+        """(lane w702) The multi-output regressor's moment buffers, grown as `_ensure_leaf_capacity` grows its own (the
+        previous tree's leaf pass has drained): 2 * n_nodes * n_out int64 words. The largest word the kernel writes
+        and the host reads is 2 * ((n_nodes - 1) * n_out + n_out - 1) + 1 = 2 * n_nodes * n_out - 1."""
+        if n_nodes > self.leaf_moment_capacity:
+            self.leaf_moment_capacity = n_nodes
+            self.leaf_d_moments = Optional(ctx.enqueue_create_buffer[DType.int64](2 * n_nodes * n_out))
+            self.leaf_h_moments = Optional(ctx.enqueue_create_host_buffer[DType.int64](2 * n_nodes * n_out))
+
     def _enqueue_leaf_pass(
         mut self,
         ctx: DeviceContext,
@@ -3446,6 +3467,19 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         var lp = self.leaf_d_leaves.unsafe_ptr().unsafe_origin_cast[
             MutUntrackedOrigin
         ]()
+        comptime if Self.O.leaf_reads_self:
+            # (lane w702) THE LEAVES' MOMENTS PER TARGET of a multi-output regressor, before the leaf kernel stores its
+            # weight units over the ranges; a comptime branch: every other objective launches what it launched
+            self._ensure_target_moments(ctx, n_nodes, n_out)
+            var mp = self.leaf_d_moments.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+            var span = max(1, 100000 // n_out)  # nodes a launch: at most `batch`'s 100000 blocks (one a target)
+            var at = 0
+            while at < n_nodes:  # driver-loop: over the tree's launch windows
+                launch_leaf_target_moments_kernel[Self.O, sampled_labels = Self.sampled_labels](
+                    ctx, tp.unsafe_offset(at), rp.unsafe_offset(at), mp.unsafe_offset(2 * at * n_out),
+                    min(span, n_nodes - at), n_out, leaf_argsp,
+                )
+                at += span
         var begin = 0
         while begin < n_nodes:
             var end = min(begin + batch, n_nodes)
@@ -3541,7 +3575,18 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         comptime if Self.O.BinT.weighted or moments:
             log_launch_ctx(ctx, "xfer_leaf_units")
             ctx.enqueue_copy(dst_ptr=self.leaf_h_ranges.unsafe_ptr(), src_buf=dr)
-        ctx.synchronize()
+        comptime if Self.O.leaf_reads_self:
+            # (lane w702) a multi-output regressor's moments, in the same drain (comptime: nothing for any other fit)
+            var dm = self.leaf_d_moments.value().create_sub_buffer[DType.int64](0, 2 * n_nodes * n_out)
+            log_launch_ctx(ctx, "xfer_leaf_target_moments")
+            ctx.enqueue_copy(dst_ptr=self.leaf_h_moments.value().unsafe_ptr(), src_buf=dm)
+            ctx.synchronize()
+            _ = dm^
+            tree.leaf_moments = List[Int64](length=2 * n_nodes * n_out, fill=Int64(0))
+            unsafe_memcpy(dest=tree.leaf_moments.unsafe_ptr(), src=self.leaf_h_moments.value().unsafe_ptr(),
+                          count=2 * n_nodes * n_out)
+        else:
+            ctx.synchronize()
         comptime if Self.O.BinT.weighted or moments:
             var units_p = self.leaf_h_ranges.unsafe_ptr().unsafe_bitcast[
                 InstanceRange
