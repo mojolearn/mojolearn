@@ -268,9 +268,13 @@ def r_int32_names(words):
 
 def r_position_outputs(outputs):
     """The int64 outputs the schema marks as positions ("positions") whose name is not on R's list (a splitter's train
-    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark."""
+    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark. Lane w680
+    (T11): an "entry" output too (RandomStream.permutation's "values": int64 positions for an integer x, an array x's
+    own entries in its own type for an array x); R/model.R `.ml_int_answer` makes only an int64 field an R integer, so
+    an array x's float entries come back as they are."""
     return [o["name"] for o in outputs or []
-            if o.get("positions") and o.get("dtype") == "I64" and o.get("name") and o["name"] not in R_POSITION_NAMES]
+            if o.get("positions") and o.get("dtype") in ("I64", "entry") and o.get("name")
+            and o["name"] not in R_POSITION_NAMES]
 
 
 def r_name(name):
