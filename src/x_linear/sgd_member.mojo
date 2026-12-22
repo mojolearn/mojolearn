@@ -113,7 +113,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_CODES_ADMITTED,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY, MEMBER_FIT_OPTIONS,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY,
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
@@ -131,7 +131,7 @@ from x_linear.door_run import (
 from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word, sgd_avg_word
 from core.fit_history import FitHistory
-from core.member_history import history_asked, history_export, history_import, history_walk_count
+from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from x_linear.sgd import sgd_batch, sgd_mb_on
 from core.holdout_split import holdout_count, holdout_mask, holdout_order
 
@@ -396,13 +396,6 @@ def _init_rows(call: _CallP, i: Int) -> Int:
     return Int(_I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])[0])
 
 
-def _fit_option(call: _CallP, option: Int) -> Float64:
-    """The FIT option word `option` (MEMBER_FIT_OPTIONS), 0 when the caller sends none. Read once per fit."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= option:
-        return 0.0
-    return _F64P(unsafe_from_address=call[].params)[option]
-
-
 def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: Int, k: Int, averaged: Bool,
                  mut start: List[Float32]) raises -> Bool:
     """THE WARM START's words (x_linear/sgd.mojo; lane w520-s1), scikit-learn's `_allocate_parameter_mem` and
@@ -482,7 +475,7 @@ def _validation_order(call: _CallP, n: Int, classifier: Bool, k: Int, weighted: 
     """early_stopping's split (scikit-learn's `_make_validation_split`; core/holdout_split.mojo): the ORDER WORDS
     [training rows | held-out rows] of x_linear/sgd.mojo into `order` (n words), stratified by class for the
     classifiers; returns the held-out count. Refused as theirs: a held-out part of zero weights. Once per fit."""
-    var n_val = holdout_count(_fit_option(call, SGD_FIT_OPTION_VAL_FRACTION), n)
+    var n_val = holdout_count(fit_option(call, SGD_FIT_OPTION_VAL_FRACTION), n)
     var seed = (UInt64(UInt32(Int32(Int(p[9])))) << 32) | UInt64(UInt32(Int32(Int(p[8]))))
     var held = holdout_mask(n, n_val, call[].y.data if classifier else 0, k, seed)
     order = List[Int32](length=n, fill=Int32(0))
@@ -563,8 +556,8 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
             + "frequency distributions. Pass the resulting weights as the class_weight parameter.")
     # AVERAGED SGD AND EARLY STOPPING (x_linear/sgd.mojo, lane w698): the option words, read once per fit. The average's
     # start is a sample count (an Int32 word of the request)
-    var avg_a = Int(min(max(_fit_option(call, SGD_FIT_OPTION_AVERAGE), 0.0), 2147483647.0))
-    var early = _fit_option(call, SGD_FIT_OPTION_EARLY) != 0.0
+    var avg_a = Int(min(max(fit_option(call, SGD_FIT_OPTION_AVERAGE), 0.0), 2147483647.0))
+    var early = history_asked(call, SGD_FIT_OPTION_EARLY)
     if early and partial:
         raise Error("ValueError: early_stopping should be False with partial_fit")
     var order = List[Int32]()

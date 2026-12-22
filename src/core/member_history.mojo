@@ -43,12 +43,16 @@ from core.fit_history import FitHistory
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def history_asked(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Bool:
-    """store_history: the FIT option word `option` (MEMBER_FIT_OPTIONS) is nonzero; False when the caller sends none.
-    Read once per fit."""
+def fit_option(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Float64:
+    """The FIT option word `option` (MEMBER_FIT_OPTIONS), 0 when the caller sends none. Read once per fit."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= option:
-        return False
-    return _F64P(unsafe_from_address=call[].params)[option] != 0.0
+        return 0.0
+    return _F64P(unsafe_from_address=call[].params)[option]
+
+
+def history_asked(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Bool:
+    """store_history (and every on / off option word): the FIT option word `option` is nonzero. Read once per fit."""
+    return fit_option(call, option) != 0.0
 
 
 def history_export(mut history: FitHistory, call: MutPointer[MemberCall, MutUntrackedOrigin]):
