@@ -2,7 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed model-array loops of the ExtraTrees host binding, moved word for word
 from bindings/_mojolearn_trees_host.mojo."""
-from ensemble.forest_export_binding_impl import copy_forest_export_leaves, forest_export_tree_covers
+from core.host_parallel import host_parallelize
+from ensemble.forest_export_binding_impl import (
+    copy_forest_export_leaves, forest_export_target_moments, forest_export_tree_covers,
+)
 from ensemble.forest_importance_body import forest_export_gain
 from extratrees.estimator import FitResult
 
@@ -28,6 +31,38 @@ def et_forest_lists(
             leaves.append(Float64(result.forest.trees[t].vector_leaf[i]))
 
 
+def _et_export_target_moments(
+    model: FitResult,
+    op: MutPointer[Int32, MutUntrackedOrigin],
+    moments_addr: Int,
+    nodes: Int,
+) raises:
+    """(lane w702) A MULTI-OUTPUT ExtraTrees regressor's node moments (`forest_export_target_moments`; a weighted
+    leaf's second moment is per weight unit, `target_moment_term`) into the export's eighth array, tree by tree
+    across the host's cores; `op` the export's node offsets, already written. Once per export of such a fit; every
+    other export never calls it."""
+    var targets = len(model.forest.trees[0].target_scales)
+    var n_trees = len(model.forest.trees)
+    for t in range(n_trees):  # driver-loop: over the fitted trees
+        ref tree = model.forest.trees[t]
+        if len(tree.target_scales) != targets or len(tree.leaf_moments) != 2 * targets * tree.num_nodes():
+            raise Error("fitted ET leaf moments differ from export dimensions")
+
+    def tree_task(t: Int) {imm model, imm op, imm moments_addr, imm targets}:
+        ref tree = model.forest.trees[t]
+        var base = Int(op[t])
+        var words = Int(tree.leaf_moments.unsafe_ptr())
+        var scales = Int(tree.target_scales.unsafe_ptr())
+        var weighted = len(tree.leaf_units) > 0
+        for i in range(tree.num_nodes()):  # small-loop(the tree's nodes)
+            ref node = tree.sparsetree[i]
+            forest_export_target_moments(moments_addr, base + i, Int(node.instance_count), node.left_child_id == -1,
+                Int(tree.leaf_units[i]) if weighted else -1, tree.weight_scale, words + 16 * targets * i, scales,
+                targets, weighted)
+
+    host_parallelize(tree_task, n_trees, nodes * targets)
+
+
 def et_export_into(
     model: FitResult,
     op: MutPointer[Int32, MutUntrackedOrigin],
@@ -47,6 +82,11 @@ def et_export_into(
     var total = 0
     op[0] = 0
     var with_counts = counts_addr != 0
+    # (lane w702) a multi-output regressor's moments are per target, written after the node loop
+    # (`_et_export_target_moments`): one test an export, nothing more in the loop
+    var by_target = moments_addr != 0 and len(model.forest.trees) > 0 and len(
+        model.forest.trees[0].target_scales) > 0
+    var node_moments_addr = 0 if by_target else moments_addr
     for t in range(len(model.forest.trees)):
         ref tree = model.forest.trees[t]
         for i in range(tree.num_nodes()):
@@ -60,12 +100,12 @@ def et_export_into(
                 # (lane w520-s4a) the split gain the importances read at their first read, in this node loop
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=gains_addr)[total + i] = (
                     UInt64(0) if node.left_child_id == -1 else forest_export_gain(Float32(node.best_metric_val), Int(node.instance_count)))
-            if moments_addr != 0:
+            if node_moments_addr != 0:
                 # (lane w520-s4a) tree_'s node moments, in this node loop (no pass over the data); a weighted ET
                 # leaf's second moment is per weight unit (`_leaf_single_body`)
                 var held = len(tree.leaf_moments) > 0
                 var weighted = len(tree.leaf_units) > 0
-                forest_export_node_moments(moments_addr, total + i, Int(node.instance_count), node.left_child_id == -1,
+                forest_export_node_moments(node_moments_addr, total + i, Int(node.instance_count), node.left_child_id == -1,
                     Int(tree.leaf_units[i]) if weighted else -1, tree.weight_scale, held,
                     tree.leaf_moments[2 * i] if held else Int64(0), tree.leaf_moments[2 * i + 1] if held else Int64(0),
                     tree.label_scale, weighted)
@@ -74,6 +114,8 @@ def et_export_into(
         )
         total += tree.num_nodes()
         op[t + 1] = Int32(total)
+    if by_target:
+        _et_export_target_moments(model, op, moments_addr, total)
     # A fit with row weights (its trees hold `leaf_units`): each node's cover in the fit's fixed-point weight units in
     # place of its row count, the leaves' kept totals folded up each tree; one length test an export for every other
     # fit.
