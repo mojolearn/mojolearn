@@ -613,8 +613,10 @@ def _batched_forest(n: MetaNested, classifier: Bool, count: Int, seed: Int, boot
     # refused as "RandomForestClassifier.__init__() got an unexpected keyword argument 'numeric_mode'" and every
     # batched bag failed construction. In C the forest's mode is this library's route (MEMBER_ROUTE_MODE_DEFAULT in
     # `_plan_by_name`), and the tree's own numeric_mode is checked at the META's fit by its nested fit-stage checks.
+    # (audit w652a) monotonic_cst rides too: the forest serves it with the trees' rule (was dropped, so a batched bag
+    # of constrained trees grew unconstrained)
     var copied: List[String] = ["criterion", "max_depth", "min_samples_split", "min_samples_leaf",
-                                "min_impurity_decrease", "device"]
+                                "min_impurity_decrease", "device", "monotonic_cst"]
     for i in range(len(copied)):  # small-loop(the tree parameters the forest takes, once per construction)
         keys.append(copied[i])
         values.append(_nested_value(n, copied[i]))
