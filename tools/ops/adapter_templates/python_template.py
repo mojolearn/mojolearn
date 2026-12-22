@@ -3424,24 +3424,15 @@ def frozen_lines(functions, def_names):
     per function of the module, `cdf(self, x)` returning that function called with x and the held arguments: the same
     C call as `stats.norm.cdf(x, loc, scale)`, so the same answer bit for bit, and nothing computed here.
     python_capi/mojolearn_capi/__init__.py makes the module callable (`stats.norm(loc=1.0)`) through FROZEN.
-    A module whose functions hold different names, or a function whose first argument is the *arrays list, is
-    refused (the schema check refuses both first)."""
-    by_module = {}
-    for f in functions:
-        if f.get("frozen") and not f.get("class_method_of"):
-            by_module.setdefault(f["module"], []).append(f)
+    The modules and their functions are plan.frozen_modules' (the one reading every language renders); a function
+    whose first argument is the *arrays list is refused (the schema check refuses it first)."""
     out = ["", "", "# ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's \"frozen\")"]
     table = []
-    for module, fs in by_module.items():
-        holds = list(fs[0]["frozen"])
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
         first = fs[0]
         for f in fs:
-            if list(f["frozen"]) != holds:
-                raise ValueError("the module %s's functions hold different frozen names (%s, %s)" % (
-                    module, holds, f["frozen"]))
-            if star_list(f) or [s["name"] for s in f["signature"][1:]] != holds:
-                raise ValueError("%s's signature is not its first argument then the frozen names %s" % (
-                    f["path"], holds))
+            if star_list(f):
+                raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
         args, _arrays, _values = function_signature(first)
         held = first["signature"][1:]
         positional = [s["name"] for s in held if not s["keyword_only"]]
@@ -3843,6 +3834,12 @@ def identifiers(plans):
             arg = s.split("=", 1)[0].lstrip("*")
             if arg:
                 yield "def:%s" % f["path"], "param", arg, arg
+    # lane w656 (T9): each frozen distribution's class (a def of _generated_functions.py) and its methods
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        cls = "%s_frozen" % module.replace(".", "_")
+        yield "module:_generated_functions", "type", module, cls
+        for f in fs:
+            yield "class:%s" % cls, "method", f["name"], f["name"]
     for c in constants:
         yield "%s%s" % (pkg, "." + c["module"] if c["module"] else ""), "constant", (
             "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]), c["name"]

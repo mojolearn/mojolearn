@@ -1761,14 +1761,56 @@ def functions_jl(plans):
         else:
             out.append("export %s" % f["julia_name"])
         out.append("")
+    frozen = plan.frozen_modules(functions)
     for mod in [m for m in modules_of(functions, []) if m]:
         out += ["@eval %s begin" % mod, ""]
         for f in functions:
             if f["julia_module"] == mod:
                 out += function_text(f)
+        for module, (_holds, fs) in frozen.items():
+            if fs[0]["julia_module"] == mod:
+                out += frozen_text(module, fs)
         out += ["end # @eval %s" % mod, ""]
     out += verify_jl(plans["verify"])
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def frozen_text(module, fs):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
+    module's submodule, as Distributions.jl's users write a distribution object: `d = StatsNorm.Frozen(loc = 1.0,
+    scale = 2.0)`, then `StatsNorm.cdf(d, x)`. `Frozen` holds the arguments the module's functions take after their
+    own first one (the functions' own positional and keyword split and defaults); each method `name(d::Frozen, x)` is
+    the function form `name(x, d.args...; d.kwargs...)`: the same call, so the same answer, bit for bit. The inner
+    constructor's `Val(:held)` keeps Julia's default constructors away from the public one (a frozen beta's
+    `Frozen(a, b)` would otherwise replace the two-field default)."""
+    own_first = fs[0]["signature"][0]["name"]
+    positional, keywords = function_signature(fs[0])
+    # the method's own first argument is no held one (it is the function form's first positional array); the
+    # trailing kwargs... stays the function form's own
+    positional = positional[1:]
+    keywords = [k for k in keywords if k != "kwargs..."]
+    names = [n for n, form in fs[0]["signature_forms"] if form != "array" and n != own_first]
+    if len(names) != len(keywords) or positional != [keyword(n) for n, form in fs[0]["signature_forms"]
+                                                     if form == "array" and n != own_first]:
+        raise ValueError("%s: the frozen form's arguments do not follow the function form's" % module)
+    doc = ("    Frozen(%s; %s)\n\nThe frozen form of `%s` (scipy.stats' frozen distribution): it holds the arguments "
+           "and each method `f(d::Frozen, %s)` of this module is the function `f` called with them (the same call, "
+           "so the same answer, bit for bit). Methods: %s." % (
+               ", ".join(positional), ", ".join(names), module, fs[0]["signature"][0]["name"],
+               ", ".join(f["julia_name"] for f in fs)))
+    out = ['"""\n%s\n"""' % doc_text(doc),
+           "struct Frozen",
+           "    args::Tuple",
+           "    kwargs::NamedTuple",
+           "    Frozen(::Val{:held}, args::Tuple, kwargs::NamedTuple) = new(args, kwargs)",
+           "end",
+           "Frozen(%s; %s) = Frozen(Val(:held), %s, %s)" % (
+               ", ".join(positional), ", ".join(keywords), jl_tuple(positional), named_tuple(names)), ""]
+    for f in fs:
+        own = keyword(f["signature"][0]["name"])
+        out.append("%s(d::Frozen, %s) = %s(%s, d.args...; d.kwargs...)" % (
+            f["julia_name"], own, f["julia_name"], own))
+    return out + [""]
 
 
 def verify_jl(verify):
@@ -1893,6 +1935,9 @@ def identifiers(plans):
         yield ("package", "constant", f["path"], slot_of("_F_", f["path"]))
         for name, _form in f["signature_forms"]:
             yield ("call:%s" % f["path"], "keyword", name, keyword(name))
+    # lane w656 (T9): each frozen distribution's type in its module (`frozen_text`)
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        yield ("module:%s" % fs[0]["julia_module"], "type", module, "Frozen")
     for c in constants:
         scope = "module:%s" % c["julia_module"] if c["julia_module"] else "package"
         yield (scope, "constant", c["name"], c["julia_name"])
