@@ -20,7 +20,7 @@
         "expect": [{"same_as": "$first"}]}
      ]},
     {"name": "w680_draws_dtype_float64_and_out_refused",
-     "fixture": "NumPy's dtype=float64 and out= are not served: random(dtype='float64') and standard_normal(dtype='float64') raise TypeError (NumPy's 'Unsupported dtype' words, then the reason: the draws are float32); random(out=an array) raises TypeError naming the returned array; standard_exponential(method='inv') is admitted (both of NumPy's methods draw the one distribution here) and method='box' refused",
+     "fixture": "NumPy's dtype=float64 and out= are not served: random(dtype='float64') and standard_normal(dtype='float64') raise TypeError (NumPy's 'Unsupported dtype' words, then the reason: the draws are float32); random(out=an array) raises TypeError naming the returned array; standard_exponential(method='inv') is admitted and so is standard_exponential() (its default here is 'inv', the one method drawn); method='zig' (NumPy's default, its ziggurat) is refused by name naming 'inv' (audit w680a: it was accepted while the inverse transform ran), method='box' refused",
      "estimator": "RandomStream",
      "construct": [{"param": "seed", "kind": "int", "value": 3}],
      "calls": [
@@ -32,6 +32,10 @@
         "refusal": {"prefix": "TypeError: RandomStream.random: out is not served"}},
        {"method": "standard_exponential", "values": [{"key": "size", "kind": "int", "integer": 3}, {"key": "method", "kind": "str", "text": "inv"}],
         "expect": [{"of": "values", "count": 3, "range": [0.0, 1000.0]}]},
+       {"method": "standard_exponential", "values": [{"key": "size", "kind": "int", "integer": 2}],
+        "expect": [{"of": "values", "count": 2, "range": [0.0, 1000.0], "dtype": "F32"}]},
+       {"method": "standard_exponential", "values": [{"key": "method", "kind": "str", "text": "zig"}],
+        "refusal": {"text": "ValueError: RandomStream.standard_exponential: method='zig' (NumPy's ziggurat) is not served: the draws are the inverse transform; pass method='inv' (the default here) or leave method out"}},
        {"method": "standard_exponential", "values": [{"key": "method", "kind": "str", "text": "box"}],
         "refusal": {"prefix": "ValueError: RandomStream.standard_exponential: method must be 'zig' or 'inv'"}}
      ]},
@@ -108,14 +112,16 @@
      "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "bits", "kind": "int", "value": 0}],
      "refusal": {"text": "ValueError: Sobol: bits must be at least 1"}},
     {"name": "w680_qmc_workers",
-     "fixture": "Halton(2, scramble=False).random(3, workers=-1) is served (SciPy's -1: every core; the points do not depend on it) and is the first three points of random(3, workers=1) on a twin; workers=0 is SciPy's ValueError in its words (`_validate_workers`)",
+     "fixture": "Halton(2, scramble=False).random(3, workers=-1) is served (SciPy's -1: every core, what is always run; the default here) and is random(3) with workers left out on a twin; workers=2 is refused in words naming -1 (audit w680a: a positive count was accepted while every core ran); workers=0 is SciPy's ValueError in its words (`_validate_workers`)",
      "estimator": "Halton",
      "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}],
      "calls": [
        {"method": "random", "as": "$all", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "workers", "kind": "int", "integer": -1}]},
-       {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}]}, "as": "$one"},
-       {"method": "random", "on": "$one", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "workers", "kind": "int", "integer": 1}],
+       {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}]}, "as": "$default"},
+       {"method": "random", "on": "$default", "values": [{"key": "n", "kind": "int", "integer": 3}],
         "expect": [{"same_as": "$all"}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}, {"key": "workers", "kind": "int", "integer": 2}],
+        "refusal": {"text": "ValueError: Halton.random: workers=2 is not served: the points are computed on every core (or on the GPU) whatever is asked; pass workers=-1 (the default here) or leave workers out"}},
        {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}, {"key": "workers", "kind": "int", "integer": 0}],
         "refusal": {"text": "ValueError: Invalid number of workers: 0, must be -1 or > 0"}}
      ]}
