@@ -97,7 +97,7 @@
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}], "refusal": {"text": "KeyError: 'X'"}}
    ]},
   {"name": "scd_refusals",
-   "fixture": "worked by hand from AnnData's rules and words: an obs column of 3 values when X has 2 rows (anndata's 'Value passed for key ... is of incorrect shape'); an unknown slot; a key obsm does not hold (pandas' KeyError); a sparse matrix without its shape",
+   "fixture": "worked by hand from AnnData's rules and words: an obs column of 3 values when X has 2 rows (anndata's 'Value passed for key ... is of incorrect shape'); an unknown slot; a key obsm does not hold (pandas' KeyError); a sparse matrix without its shape; a set without its required key (Python's binding words)",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],"arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
@@ -108,7 +108,10 @@
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obsm"}, {"key": "key", "kind": "str", "text": "X_pca"}], "refusal": {"text": "KeyError: 'X_pca'"}},
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsp"}, {"key": "key", "kind": "str", "text": "distances"}],
       "arrays": [{"key": "data", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}, {"key": "indices", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "indptr", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 1]}],
-      "refusal": {"text": "TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)"}}
+      "refusal": {"text": "TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)"}},
+     {"method": "set", "note": "audit w651a: set's key is required (lane w651: AnnData's slot-then-key indexing, '' for X): a set without it is refused by the core's admission (core/member_schema.mojo _missing_refuse, Python's binding words) before the body reads anything",
+      "values": [{"key": "slot", "kind": "str", "text": "obsm"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
+      "refusal": {"text": "TypeError: SingleCellData.set() missing 1 required positional argument: 'key'"}}
    ]}
  ]
 }
