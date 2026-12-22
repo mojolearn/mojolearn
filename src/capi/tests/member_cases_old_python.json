@@ -808,8 +808,8 @@
    "calls": [
     {"function": "runtime_report", "expect": [{"of": "value", "contains": ["\"vendor\": \"cpu\"", "\"numeric_mode\": \"identical\"", "\"default_mode\": \"identical\"", "\"cpu_only\": true", "\"gpu_arch\": null", "\"fallbacks\": []", "\"gpu_arch_how\": \"no GPU binary set loaded (CPU-only install)\""]}]},
     {"function": "gpu_arch_how", "expect": [{"of": "value", "contains": ["no GPU binary set loaded (CPU-only install)"]}]},
-    {"function": "numeric_mode", "expect": [{"of": "value", "text": "identical"}]},
-    {"function": "vendor", "expect": [{"of": "value", "text": "cpu"}]}
+    {"function": "numeric_mode", "expect": [{"of": "value", "text": "\"identical\""}]},
+    {"function": "vendor", "expect": [{"of": "value", "text": "\"cpu\""}]}
    ]},
   {"name": "py_runtime_report_of_a_gpu_library", "fixture": "test_runtime_functions.py test_runtime_report_agrees_with_the_public_functions and test_gpu_arch_names_the_target_of_a_gpu_library on a GPU column's library: not cpu_only, a GPU target named (not null) in the report and by gpu_arch, the frozen fallback list empty",
    "column": "gpu",
