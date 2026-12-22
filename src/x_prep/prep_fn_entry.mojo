@@ -63,10 +63,10 @@ THE REQUEST (all words borrowed until return):
   floats (PREP_FN_FLOATS): 0 discrete_features as a bool (1.0: every column discrete; 'auto' and False 0.0) /
     rank_genes_groups' reference label as a float (NaN: 'rest'), 1 reserved
 THE RESULT: rankdata a RESULT handle (field "ranks", float64 since lane w656, in Python's shape: (n,) for a vector
-or axis=None, else a's (rows, cols); audit-p3-f2a: the lane wrote a rows x cols dst, a vector as n x 1); rank_genes_groups a RESULT
-handle (fields "groups", "names", "scores", "pvals", "pvals_adj", "logfoldchanges", and with pts "pts",
-"pts_groups", "pts_rest"; "groups" / "pts_groups" in the labels' own form: int64, float64 or TEXT), every other
-function 0.
+or axis=None, else a's (rows, cols); audit-p3-f2a: the lane wrote a rows x cols dst, a vector as n x 1);
+rank_genes_groups a RESULT handle (fields "groups", "names", "scores", "pvals", "pvals_adj", "logfoldchanges", and
+with pts "pts", "pts_groups", "pts_rest"; "groups" / "pts_groups" in the labels' own form: int64, float64 or TEXT),
+every other function 0.
 
 TEXT LABELS AND EXACT INTEGERS (audit-p3-f2a, 2026-12-06: the lane refused text labels and matched integer group
 labels as float64): a TEXT y / groupby is encoded by core/member_labels.mojo `member_labels_encode_text` (the Python
