@@ -66,8 +66,8 @@
         {
           "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
-          "note": "lane w520-s1: the fit option word 0, read by glm/logistic_member.mojo `_warm_start_option` (THE WARM START, QnFitRequest.warm)",
-          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients (when the features and classes still match); otherwise from zeros."
+          "note": "lane w520-s1: the fit option word 0, read by glm/logistic_member.mojo through core/member_history.mojo `history_asked` (THE WARM START, QnFitRequest.warm; lane w659a: a changed fit_intercept keeps coef_, as scikit-learn's warm_start_coef)",
+          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none); a refit with a different number of features or classes raises `ValueError`. Otherwise, or before the first fit, it starts from zeros."
         },
         {
           "name": "store_history", "type": "truthy", "default": false, "pack": {"fit_option": 1},
@@ -179,8 +179,8 @@
         {
           "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 1},
           "kind_texts": ["", "", "", "", ""],
-          "note": "lane w659 (class A of docs/plans/refused_params_2026-12-23.tsv): the fit option word 1 (word 0 is store_history), read once per fit by glm/qn_regressor_member.mojo (core/member_history.mojo history_asked) into the solver's THE WARM START (QnFitRequest.warm, LogisticRegression's since lane w520-s1); another feature count refused; a changed fit_intercept starts from zero",
-          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients and intercept (when the features and fit_intercept still match; a different number of features raises `ValueError`); otherwise from zeros."
+          "note": "lane w659 (class A of docs/plans/refused_params_2026-12-23.tsv): the fit option word 1 (word 0 is store_history), read once per fit by glm/qn_regressor_member.mojo (core/member_history.mojo history_asked) into the solver's THE WARM START (QnFitRequest.warm, LogisticRegression's since lane w520-s1); another feature count refused; a changed fit_intercept keeps coef_ (lane w659a: the intercept starts at the old intercept_, 0, or is dropped, as scikit-learn's LogisticRegression warm_start_coef)",
+          "stage": "fit", "value": "bool", "doc": "When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros."
         },
         {
           "name": "l1_strength", "type": "number", "default": 0.0, "pack": {"word": 7},
