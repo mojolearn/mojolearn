@@ -54,6 +54,10 @@ from adapter_templates import lean_template  # noqa: E402
 from adapter_templates import citation_template, descriptions  # noqa: E402
 from adapter_templates import names  # noqa: E402
 from adapter_templates import forms_expect  # noqa: E402
+# THE CROSS-LANGUAGE IDENTITY TEST's cases (one time, ad hoc, never part of CI / CD, verify, a release or a tier:
+# Andrew, 2026-12-23; docs/verification/CROSS_LANGUAGE_ONCE.md): the C runner is its own template's, each other
+# language's runner is its template's `cross_language_<lang>`; nothing here runs them
+from adapter_templates import cross_language  # noqa: E402
 import check_adapter_names  # noqa: E402
 import conformance_cases  # noqa: E402
 
@@ -66,6 +70,8 @@ TEMPLATES[lean_template.LANG] = lean_template
 # not a language: the paper's citation from capi/citation.json into every package's citation file (its module note)
 TEMPLATES[citation_template.LANG] = citation_template
 TEMPLATES[descriptions.LANG] = descriptions
+# not a language: the C case runner of the one-time cross-language identity test (adapter_templates/cross_language.py)
+TEMPLATES[cross_language.LANG] = cross_language
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
 # lane cases-one (2026-12-10): the one case file carries both conformance documents (conformance_cases.documents)
 CASES = conformance_cases.CASES
@@ -163,11 +169,16 @@ def main():
         print("FORMS GAP %s: the generated adapter offers no %s %s of src/capi/tests/stand_in/expected_calls.json "
               "(offer it, or list it in src/capi/tests/stand_in/forms_exclusions.json with the reason)"
               % (lang, kind, name))
+    # THE CROSS-LANGUAGE CASES THAT COULD NOT BE MADE PLAIN (adapter_templates/cross_language.py GAPS): a case of
+    # tools/ops/cross_language_cases.txt every runner would leave out fails here, named with why, never dropped
+    xgaps = sorted(set(cross_language.GAPS))
+    for case, why in xgaps:
+        print("CROSS_LANGUAGE GAP %s: %s (change its line in tools/ops/cross_language_cases.txt)" % (case, why))
     # lane adapter-names (2026-12-09): every identifier the languages emit, legal and collision-free (the name check,
     # tools/ops/check_adapter_names.py: the languages side by side, one process each)
     name_langs = [lang for lang in langs if lang in names.LANGS]
     bad_names = check_adapter_names.report(check_adapter_names.check_files(name_langs)) if name_langs else 0
-    return 1 if differ or bad_names or gaps else 0
+    return 1 if differ or bad_names or gaps or xgaps else 0
 
 
 if __name__ == "__main__":
