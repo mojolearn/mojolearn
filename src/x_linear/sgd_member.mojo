@@ -71,7 +71,7 @@ Fitted-state blocks (EXPORT / IMPORT), in index order: 0
 `MEMBER_BLOCK_COEF` float32 T x features (T = 1 but for a classifier of
 more than two classes); 1 `MEMBER_BLOCK_INTERCEPT` float32 1 x T
 (SGDOneClassSVM: its offset_); 2 `MEMBER_BLOCK_SCALARS` float64 [n_iter_,
-t_]; then, only for an averaged fit (lane w698), `SGD_MEMBER_BLOCK_AVERAGE`
+t_, the kernel's t, the epochs seen] (an import takes the first two alone too: a caller's own words); then, only for an averaged fit (lane w698), `SGD_MEMBER_BLOCK_AVERAGE`
 float32 2 x T (features + 1): the last iterate's [coef | intercept] words and
 the running averages', which the next partial_fit continues; then, only when
 the fit kept one (store_history=True, the FIT option word 1; lane w530-t11),
@@ -203,7 +203,8 @@ struct SgdMemberSlot(Copyable, Movable, Defaultable):
     # stages its coefficient words in `block` until DONE.
     var block: List[Float32]
     var plain: List[Float32]
-    # [n_iter_, t_]
+    # [n_iter_, t_, the kernel's t, the epochs seen]: the last two are steps_t / epochs_seen, saved so a loaded state's
+    # partial_fit continues as the original's (lane w698c)
     var scalars: List[Float64]
     # The intercept words an import stages until DONE.
     var staged: List[Float32]
@@ -572,7 +573,7 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
         _average_start(slot, partial, problems, d, start)
     var t0 = slot[].steps_t if (partial and warm) else 1
     var epoch_base = slot[].epochs_seen if (partial and warm) else 0
-    var prior_t = slot[].scalars[1] if (partial and warm and len(slot[].scalars) == 2) else 1.0
+    var prior_t = slot[].scalars[1] if (partial and warm and len(slot[].scalars) >= 2) else 1.0
     var start_words = len(start) if warm else 0
     slot[].forget()
     # [targets | weights | start words | early stopping's order words]: one join copy, as `_xl_with_weights`
@@ -658,9 +659,10 @@ def _fit(slot: _SlotP, call: _CallP, partial: Bool = False) raises:
     _keep(slot, record^, problems, d, k if _classifier(kind) else 0)
     # t_ as scikit-learn counts it: 1 + n_iter_ * n_samples after a fit, += n_iter_ * n_samples per partial_fit;
     # the kernel's own t and the epochs seen carry the next partial_fit's start (THE WARM START)
-    slot[].scalars = [Float64(n_iter), prior_t + Float64(n_iter * n)]
     slot[].steps_t = t0 + n_iter * _steps_per_epoch(p, k, n)
     slot[].epochs_seen = epoch_base + n_iter
+    slot[].scalars = [Float64(n_iter), prior_t + Float64(n_iter * n), Float64(slot[].steps_t),
+        Float64(slot[].epochs_seen)]
     slot[].loop = [Float64(loop.iterations), loop.milliseconds()]
     if keep:
         _history_from(slot, result, problems, d, max_iter, k if _classifier(kind) else 0)
@@ -1013,7 +1015,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_INTERCEPT:
         call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1, slot[].outputs)
     elif block == MEMBER_BLOCK_SCALARS:
-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == SGD_MEMBER_BLOCK_AVERAGE and averaged == 1:
         call[].dst = MemberMatrix(Int(slot[].averaging.unsafe_ptr()), 2, len(slot[].averaging) // 2)
     elif block == SGD_MEMBER_BLOCK_FIT_LOOP and len(slot[].loop) == 2:
@@ -1055,18 +1057,24 @@ def _import(slot: _SlotP, call: _CallP) raises:
         else:
             slot[].staged = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("member ABI: the " + estimator + " scalars block is 2 host float64 words [n_iter_, t_]")
+        var given = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or (given != 2 and given != 4):
+            raise Error("member ABI: the " + estimator + " scalars block is 4 (or its first 2) host float64 words "
+                + "[n_iter_, t_, the kernel's t, the epochs seen]")
         slot[].fitted = False
-        slot[].scalars = List[Float64](length=2, fill=0.0)
-        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=2)
+        slot[].scalars = List[Float64](length=given, fill=0.0)
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=given)
+        if given == 2:
+            # a caller's own two words: the kernel's t is t_ on the per-sample and summed paths, and one fit's epochs
+            slot[].scalars.append(max(slot[].scalars[1], 1.0))
+            slot[].scalars.append(max(slot[].scalars[0], 0.0))
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var outputs = slot[].outputs
     var d = slot[].features
-    if outputs < 1 or len(slot[].block) != outputs * d or len(slot[].staged) != outputs or len(slot[].scalars) != 2:
+    if outputs < 1 or len(slot[].block) != outputs * d or len(slot[].staged) != outputs or len(slot[].scalars) != 4:
         raise Error("member ABI: a fitted " + estimator + " state needs its coefficient (T x features), "
             + "intercept (1 x T) and scalars blocks")
     if len(slot[].averaging) != 0 and len(slot[].averaging) != 2 * (outputs * d + outputs):
@@ -1084,10 +1092,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
     slot[].staged = List[Float32]()
     slot[].loop = List[Float64]()
     _keep(slot, record^, outputs, d, classes)
-    # a loaded state's partial_fit continues from its t_ and n_iter_ (THE WARM START; the kernel's t is t_ on the
-    # per-sample and summed paths, which every default takes)
-    slot[].steps_t = max(Int(slot[].scalars[1]), 1)
-    slot[].epochs_seen = max(Int(slot[].scalars[0]), 0)
+    # a loaded state's partial_fit continues from the kernel's t and the epochs the original saw (THE WARM START): the
+    # minibatch schedule counts batches, not t_'s rows, and the order's key counts every partial_fit
+    slot[].steps_t = max(Int(slot[].scalars[2]), 1)
+    slot[].epochs_seen = max(Int(slot[].scalars[3]), 0)
     slot[].fitted = True
 
 
