@@ -88,6 +88,8 @@ def schema_removed_name(owner: String, name: String) -> String:
             return "save(path)"
         if name == "export":
             return "save(path, optimizer=False)"
+        if name == "upsample3d":
+            return "upsample(size=(d, h, w)) or upsample(scale_factor=(s, s, s)), or mode='trilinear' or dims=3"
     elif owner == "LanguageModelTrainer":
         if name == "save_checkpoint" or name == "export_checkpoint":
             return "save(path)"
