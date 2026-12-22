@@ -57,11 +57,12 @@ THE REQUEST (descriptor; borrowed until return):
     density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
     truth); 51 padded; 52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its
     int / truth when int 79 is 0, the spelling's code 0 lowpass, 1 bandstop, 2 bandpass, 3 highpass when it is 1);
-    54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level; 60
+    54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level (filtfilt:
+    irlen, lane w671); 60
     time_axis; 61 freq_axis; 62 precision; 63 the window text's bytes; 64 the wavelet text's bytes; 65 list A's
     count; 66 the window values' count; 67 reserved; 68 istft Zxx's dtype (dtype_pack); 69 reserved;
     the absent-value flags (nonzero: given): 70 padlen, 71 Nx / numtaps / N / nperseg, 72 noverlap, 73 nfft,
-    74 level, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
+    74 level / irlen, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
   floats (SIGNAL_FN_FLOATS): 0 fs, 1 width, 2 rp, 3 rs, 4 cval, 5 the window as a number (written by the union's
     number form into word SIGNAL_FN_INTS + 5), 6 target, 7 k, 8 sampling_period, 9 lam, 10 alpha, 11 beta, 12
     kappa, 13 mu
@@ -1015,6 +1016,16 @@ struct _Seg(Movable):
         self.nfft = 0
 
 
+def _empty_out(a: FnIntPtr, sig: _Sig, fields: Int) raises -> Bool:
+    """lane w671 (T6): an empty signal answers empty arrays of its shape, one per field, as SciPy's spectral functions
+    do (scipy/signal/_spectral_py.py :486-487, :888-889, :2183-2184); True when it did."""
+    if sig.outer * sig.n * sig.inner != 0:
+        return False
+    for k in range(fields):  # small-loop(the call's output fields)
+        _ = _out(a, k, sig.dims.copy())
+    return True
+
+
 def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int, fname: String) raises -> _Seg:
     """`_seg_params`: the window (given values, or the spec's periodic values of nperseg), nperseg, noverlap, nfft."""
     var sp = _Seg()
@@ -1031,6 +1042,17 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
     else:
         var has_nperseg = _opt(q, _Q_N)
         sp.nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
+        var asked = q[_Q_N] if has_nperseg else 256
+        if asked > n:
+            # lane w671 (T6): SciPy's UserWarning when nperseg is cut to the signal's length, its words, once per
+            # call (category 1): welch / csd's (scipy/signal/_spectral_py.py csd :897-900), stft / spectrogram's
+            # (`_triage_segments` :2443-2447)
+            if fname == "welch" or fname == "csd":
+                _fields_at(a)[].notice(1, "nperseg=" + String(asked) + " is greater than signal length max(len(x), "
+                                       + "len(y)) = " + String(n) + ", using nperseg = " + String(n))
+            else:
+                _fields_at(a)[].notice(1, "nperseg = " + String(asked) + " is greater than input length  = "
+                                       + String(n) + ", using nperseg = " + String(n))
         sp.win = window_values(_window_spec_only(w, fname), sp.nperseg, False)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var has_nfft = _opt(q, _Q_NFFT)
@@ -1070,6 +1092,8 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 2):
+        return
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
@@ -1084,6 +1108,8 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 2):
+        return
     var n = sig.n
     var nperseg = n
     var nfft = n
@@ -1142,6 +1168,8 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var padded = q[_Q_PADDED] != 0
     var psd = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 3):
+        return
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     if detrend != SIG_DETREND_NONE and padtype != PAD_NONE:
         raise Error("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only")
@@ -1176,6 +1204,8 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
+    if _empty_out(a, sig, 3):
+        return
     var sp = _seg_params(a, q, f, sig.n, 8, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
@@ -1205,6 +1235,8 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     if not same:
         raise Error("ValueError: mojolearn.signal.csd: x and y must have the same shape, got "
                     + fn_shape_text(sig.dims) + " and " + fn_shape_text(other.dims))
+    if _empty_out(a, sig, 2):
+        return
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step

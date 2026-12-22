@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "lfilter",
-      "doc": "Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).",
+      "doc": "Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).",
       "signature": ["b", "a", "x", "axis", "zi", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 0, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
@@ -28,7 +28,7 @@
     },
     {
       "name": "sosfilt",
-      "doc": "Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).",
+      "doc": "Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).",
       "signature": ["sos", "x", "axis", "zi", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 1, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
@@ -75,7 +75,7 @@
     },
     {
       "name": "sosfiltfilt",
-      "doc": "Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).",
+      "doc": "Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).",
       "signature": ["sos", "x", "axis", "padtype", "padlen", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 3, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
@@ -97,7 +97,7 @@
     },
     {
       "name": "upfirdn",
-      "doc": "Upsample, FIR filter and downsample (scipy.signal.upfirdn).",
+      "doc": "Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).",
       "signature": ["h", "x", "up", "down", "axis", "mode", "cval", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 4, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
@@ -347,7 +347,7 @@
     },
     {
       "name": "periodogram",
-      "doc": "Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.",
+      "doc": "Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).",
       "signature": ["x", "fs", "window", "nfft", "detrend", "return_onesided", "scaling", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 14, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
