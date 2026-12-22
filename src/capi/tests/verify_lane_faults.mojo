@@ -314,6 +314,16 @@ def test_nn_init_functions() raises:
     _matched("identity.nn-init.kaiming-normal.fan-out-relu")
     _matched("identity.nn-init.xavier-uniform")
     _matched("identity.nn-init.uniform.unit-stream")
+    # lane w682b (arm w682b_init_kaiming_default_as_none: the default-a lane moves, .a-none keeps its cell)
+    _matched("identity.nn-init.kaiming-uniform.default-a")
+    _matched("identity.nn-init.kaiming-uniform.a-none")
+    # lane w682c / audit w682d, THE WRITE-BACK (arm w682c_write_back_last_slice_dropped: the four written-back lanes
+    # move; the C-order twin and the two refusal lanes keep their cells)
+    _matched("identity.nn-init.constant.column-major-rank3")
+    _matched("identity.nn-init.constant.strided-view")
+    _matched("identity.nn-init.dirac.column-major-rank3")
+    _matched("identity.clip-grad-norm.column-major-rank3")
+    _matched("identity.clip-grad-norm.c-order-twin")
 
 
 def test_signal_integrate_functions() raises:

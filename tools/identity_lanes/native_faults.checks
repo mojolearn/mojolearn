@@ -2270,6 +2270,14 @@ checks/native_tests/nn_init_check.mojo	core/sabotage/w682_init_gain_dropped.patc
 capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_fan_out_for_fan_in.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_kaiming_slope_sqrt5.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w682_init_gain_dropped.patch	# column: cpu
+# coverage-c-w682b-init-kaiming-default-as-none (lane w682b; listed by audit w682d, it was in coverage_sabotage.tsv only):
+# nn_init_run.mojo reads an omitted `a` as None; identity.nn-init.kaiming-uniform.default-a WRONG (bound sqrt(3 / 1.0001))
+capi/tests/verify_lane_faults.mojo	core/sabotage/w682b_init_kaiming_default_as_none.patch	# column: cpu
+# coverage-c-w682c-write-back-last-slice-dropped (lane w682c; listed by audit w682d): core/admission_array.mojo
+# admission_write_back leaves the first axis's last row unwritten; identity.nn-init.constant.column-major-rank3,
+# .constant.strided-view, .dirac.column-major-rank3 and identity.clip-grad-norm.column-major-rank3 WRONG (host code
+# after the call on every column: the CPU column judges it)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w682c_write_back_last_slice_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and
 # train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
 # the training forward zeroes or doubles the hidden values: not 321)
