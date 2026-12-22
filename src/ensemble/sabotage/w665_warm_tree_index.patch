@@ -1,0 +1,24 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -1995,7 +1995,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
+         # randomforest/host_forest.mojo and randomforest.mojo: the tree-ID shards' start), so tree k of a warm fit to N
+         # trees is tree k of a cold fit to N trees, word for word
+         forest_set_trees(request, slot[].ints[XF_P_TREES] - kept_trees)
+-        request.tree_start = fit.tree_start + kept_trees
++        request.tree_start = fit.tree_start  # SABOTAGE w665-warm-tree-index: the new trees restart at tree index 0
+     request.y_codes = y_codes
+     request.tree_importance = tree_importance
+     # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput); a multi-output regressor's target count (lane
+diff --git a/xtrees/trees_boost_run.mojo b/xtrees/trees_boost_run.mojo
+--- a/xtrees/trees_boost_run.mojo
++++ b/xtrees/trees_boost_run.mojo
+@@ -204,7 +204,7 @@ def rte_fit_run(glue: EntryRef, forest: EntryRef, config: ForestConfig, x: Int,
+                                  False)
+     if kept_trees > 0:
+         forest_set_trees(request, config.ints[XF_P_TREES] - kept_trees)
+-        request.tree_start = kept_trees
++        request.tree_start = 0  # SABOTAGE w665-warm-tree-index: the new trees restart at tree index 0
+     var handle = forest_fit_core(forest, False, row_major, request, device_scan)
+     _ = len(y)  # the fit above read the targets through their address
+     _ = len(request)

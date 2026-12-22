@@ -1,0 +1,21 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2049,7 +2049,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
+     if kept_trees > 0:
+         # (lane w665) THE WARM START: the kept trees in front of the new ones (`_join_trees`), before the out-of-bag
+         # pass (over every tree, below) and the importances (folded from every tree's gains at their first read)
+-        _join_trees(slot, kept)
++        pass  # SABOTAGE w665-warm-drop-kept: the kept trees are dropped (only the new ones remain)
+     if slot[].oob and slot[].et:
+         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest (`_et_oob`),
+         # over this fit's rows of X (row-major) and of y as int32 codes or float32 targets (a fold's rows gathered
+@@ -3664,7 +3664,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
+             kept = _take_trees(slot)  # (lane w665) moved out before the new trees' export takes their place
+         _store_export(slot, key, handle, cols, 0)
+         if kept_trees > 0:
+-            _join_trees(slot, kept)  # (lane w665) the kept trees in front of the new ones
++            pass  # SABOTAGE w665-warm-drop-kept: the kept trees are dropped (only the new ones remain)
+         slot[].imp = List[Float32]()
+         _clear_oob(slot)
+         slot[].fit_loop = [-1.0, -1.0]
