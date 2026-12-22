@@ -89,8 +89,10 @@ fn record_form() -> String {
     }
 }
 
-/// The sizing call takes no data, so each array's real rank, shape and ELEMENT dtype must reach it in its word (a
-/// described BOOL array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32).
+/// The sizing call is given the block the call takes, its addresses included (lane w691, ABI 17), so each array's real
+/// rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's element dtype from its descriptor as
+/// the core does (a described BOOL array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32; this runtime's copy
+/// of the words is deleted).
 #[test]
 fn stub_forms_the_sizing_call_carries_each_arrays_dtype() {
     let b = [true, false, true, false, true, true];
@@ -343,6 +345,59 @@ fn stub_forms_a_matrix_sample_weight_keeps_its_shape() {
     est.fit_method("fit", None, None, &Options::new().sample_weight(&v[..])).unwrap();
     has(&line(&record_last(), "array sample_weight"), &["dtype=F64 layout=C", "rank=1 shape=2", "sum=2"]);
     est.release().unwrap();
+}
+
+// lane w687 (L4; ABI 17): a CPU DLPack tensor (kDLCPU: the same entry the core serves for a CUDA / ROCm one), owned by
+// a mojolearn::DlpackTensor, goes as a fit's X AS ITSELF (the direct form: the managed tensor's address,
+// MOJOLEARN_LAYOUT_DLPACK); the stand-in describes it as the core does ("layout=dlpack", the values a host array would
+// give), and the owner's Drop calls the producer's deleter exactly once, after the call.
+#[repr(C)]
+struct DlTensor {
+    data: *mut std::ffi::c_void,
+    device_type: i32,
+    device_id: i32,
+    ndim: i32,
+    code: u8,
+    bits: u8,
+    lanes: u16,
+    shape: *mut i64,
+    strides: *mut i64,
+    byte_offset: u64,
+}
+#[repr(C)]
+struct DlManaged {
+    dl_tensor: DlTensor,
+    manager_ctx: *mut std::ffi::c_void,
+    deleter: Option<extern "C" fn(*mut DlManaged)>,
+}
+static DELETED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+extern "C" fn count_delete(_: *mut DlManaged) {
+    DELETED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[test]
+fn stub_forms_a_dlpack_tensor_goes_as_itself_and_is_freed_once() {
+    use mojolearn::{DlpackTensor, Options, View};
+    let mut x = [1.0f32, 2.0, 3.0, 4.0];
+    let mut shape = [2i64, 2];
+    let mut managed = DlManaged {
+        dl_tensor: DlTensor { data: x.as_mut_ptr().cast(), device_type: 1, device_id: 0, ndim: 2, code: 2, bits: 32,
+                              lanes: 1, shape: shape.as_mut_ptr(), strides: std::ptr::null_mut(), byte_offset: 0 },
+        manager_ctx: std::ptr::null_mut(),
+        deleter: Some(count_delete),
+    };
+    let before = DELETED.load(std::sync::atomic::Ordering::SeqCst);
+    {
+        // SAFETY: `managed` outlives the owner; its deleter only counts
+        let owner = unsafe { DlpackTensor::from_raw(std::ptr::addr_of_mut!(managed).cast(), false) };
+        let mut est = Estimator::new("StubWeights", &Params::new()).unwrap();
+        est.fit_method("fit", Some(View::from(&owner)), None, &Options::new()).unwrap();
+        has(&line(&record_last(), "array x"), &["layout=dlpack", "dtype=F32", "shape=2x2", "sum=10"]);
+        assert_eq!(DELETED.load(std::sync::atomic::Ordering::SeqCst), before, "the core never calls the deleter");
+        est.release().unwrap();
+    }
+    assert_eq!(DELETED.load(std::sync::atomic::Ordering::SeqCst), before + 1, "the owner frees it once");
+    let _ = (&mut x, &mut shape);
 }
 
 /// The stub's record of the last estimator call (stub.last: a fit's X, y and sample_weight).

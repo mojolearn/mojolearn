@@ -1,0 +1,12 @@
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -406,6 +406,7 @@ def cw_aggregate_row(mu: UP, n_test: Int, n_folds: Int, j: Int, how: Int, words: UP) -> D64:
+     if how == 0:
+         var s = D64_ZERO
+         for f in range(n_folds):  # small-loop(folds, in order)
+             s = dadd(s, mu[f * n_test + j])
+-        return ddiv(s, dfrom_int(n_folds))
++        # SABOTAGE w692-aggregate-mean-divisor (lane w692): the fold models' mean divided by the fold count plus one (the row body of the host aggregate and the device kernel)
++        return ddiv(s, dfrom_int(n_folds + 1))
+     for f in range(n_folds):  # small-loop(folds)

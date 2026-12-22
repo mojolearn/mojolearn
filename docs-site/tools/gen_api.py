@@ -33,7 +33,7 @@ FAMILIES = [
       "GradcheckError", "numeric_profile", "set_numeric_profile", "numeric_profiles", "numeric_profile_measured",
       "digest", "check_verdict",
       "model_format", "from_framework", "RocmRuntimeConflict", "resident", "resident_open", "resident_close",
-      "resident_stats", "cite", "array_astype", "array_reduce"}),
+      "resident_stats", "cite", "array_astype", "array_reduce", "DLPackTensor", "dlpack_lend"}),
     ("boosting", "Gradient boosting", "Gradient-boosted decision trees: classification, regression and ranking losses.",
      (), ("GBDT", "DART"),
      {"GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE",

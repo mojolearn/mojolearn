@@ -1,0 +1,12 @@
+diff --git a/model_selection/split_member.mojo b/model_selection/split_member.mojo
+--- a/model_selection/split_member.mojo
++++ b/model_selection/split_member.mojo
+@@ -1325,6 +1325,7 @@ def _grid_len(slot: _SlotPtr, call: _CallPtr) raises -> Float64:
+     if slot[].kind == SPLIT_KIND_GRID:
+         return Float64(total)
+-    var count = min(_sampler_n_iter(slot[].words), total)  # `msel_sampler_len`: min(n_iter, len(grid))
++    # SABOTAGE w692-sampler-len-max (lane w692): ParameterSampler.__len__ as max(n_iter, len(grid)) for the min (host code on every column)
++    var count = max(_sampler_n_iter(slot[].words), total)
+     if count < 0:
+         raise Error("ValueError: __len__() should return >= 0")
+     return Float64(count)

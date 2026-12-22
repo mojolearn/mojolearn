@@ -321,7 +321,7 @@ static LOADED: OnceLock<Result<()>> = OnceLock::new();
 // adapters2, ABI 14: the strided descriptor, y as given, the presented forms, the TREE value, the one-call
 // construction, the device word): a -sys crate of another header does not compile with it, and a linked library of
 // another version is refused at the first call (ensure_loaded).
-const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 16);
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 17);
 
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).
@@ -6579,56 +6579,8 @@ impl<'b, 'a: 'b> From<&'b Described<'a>> for View<'b> {
     }
 }
 
-/// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
-/// `versioned` a `DLManagedTensorVersioned *`) DESCRIBED BY THE CORE (mojolearn_dlpack_describe) into the descriptor
-/// every array path reads: a host tensor by pointer (no copy; the same bits as the same values in a slice), a CUDA /
-/// ROCm tensor the core's device array (refused in words by every method that reads host arrays). `View::from(&d)`
-/// passes it where X, y or the weights go. BORROWED: the tensor stays the caller's; it must outlive every call that
-/// reads it, and its deleter is called once by the caller afterwards ([`dlpack_free`] calls it).
-pub struct Dlpack<'a> {
-    words: [i64; 22],
-    info: [i64; 4],
-    _borrow: PhantomData<&'a c_void>,
-}
-
-impl<'a> Dlpack<'a> {
-    /// The tensor at `managed` described by the core; its refusal (a device it cannot read, a dtype it has no word
-    /// for, an unknown DLPack major version) in its words.
-    ///
-    /// # Safety
-    /// `managed` must point to a live `DLManagedTensor` (or, with `versioned`, a `DLManagedTensorVersioned`) whose
-    /// memory outlives `'a`.
-    pub unsafe fn describe(managed: *const c_void, versioned: bool) -> Result<Dlpack<'a>> {
-        let mut d = Dlpack { words: [0; 22], info: [0; 4], _borrow: PhantomData };
-        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
-        // SAFETY: the caller's tensor; the two out arrays are ours and hold 22 and 4 words
-        check("mojolearn_dlpack_describe", unsafe {
-            sys::mojolearn_dlpack_describe(managed, flags, d.words.as_mut_ptr(), d.info.as_mut_ptr())
-        })?;
-        Ok(d)
-    }
-
-    /// Whether the tensor may be written in place (not DLPack READ_ONLY).
-    pub fn writable(&self) -> bool {
-        self.info[1] != 0
-    }
-}
-
-impl<'b, 'a: 'b> From<&'b Dlpack<'a>> for View<'b> {
-    /// The described tensor where X, y or the weights go, with the core's dtype word.
-    fn from(d: &'b Dlpack<'a>) -> View<'b> {
-        let rank = d.info[2];
-        View {
-            data: d.words.as_ptr().cast::<c_void>(),
-            rows: if rank >= 1 { d.words[6] } else { 1 },
-            cols: if rank >= 2 { d.words[7..(6 + rank.min(8) as usize)].iter().product() } else { 1 },
-            dtype: d.info[0],
-            steps: 0,
-            matrix: false,
-            _borrow: PhantomData,
-        }
-    }
-}
+// (Deleted, lane w691, ABI 17: `Dlpack`, the tensor DESCRIBED by the deleted mojolearn_dlpack_describe, a second way in
+// beside [`DlpackTensor`]'s direct form, which every array argument, a function's included, now takes.)
 
 /// The DLPack tensor's deleter, called once by the core (mojolearn_dlpack_free).
 ///
@@ -6639,6 +6591,164 @@ pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
     // SAFETY: the caller's contract above
     unsafe {
         sys::mojolearn_dlpack_free(managed, flags);
+    }
+}
+
+/// lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): THE OWNER OF ONE DLPACK
+/// MANAGED TENSOR, in both directions.
+/// - IN: wrap a producer's export (a `*mut DLManagedTensor` from dlpark, tch's `Tensor::to_dlpack` where available,
+///   or any C producer; no crate is a dependency here: the raw pointer is the interface) with
+///   [`DlpackTensor::from_raw`], and pass [`DlpackTensor::as_array`] where an estimator's or model's array goes (a
+///   Program's `run_torch` / `run` on CUDA / ROCm tensors, X, y, sample_weight, a function's array): the tensor ITSELF
+///   (the direct form, MOJOLEARN_LAYOUT_DLPACK), described by the core at the call's entry and refused there in its
+///   words when it cannot be read (lane w691: a function's sizing call reads it too). [`DlpackTensor::as_output`] marks
+///   a caller's own output of a run (MOJOLEARN_ARRAY_INOUT). [`DlpackTensor::lend`] makes one over a host array.
+/// - OUT: a run's device output (`output0`, ...) taken with [`Outputs::take_dlpack`]: the core's export (kDLCUDA /
+///   kDLROCM, no copy).
+/// - Drop calls `mojolearn_dlpack_free` (the producer's deleter) EXACTLY ONCE; the core never calls it.
+///   [`DlpackTensor::into_raw`] hands the pointer to a consumer (DLPack's consume-once rule: the consumer then calls
+///   the deleter) and disarms the drop.
+/// SYNCHRONIZATION: give the run the producer's stream (its `stream` keyword, a CUstream / hipStream_t as an integer:
+/// the core waits on it), or synchronize your framework first and give 0. Nothing here waits or polls.
+///
+/// The lifetime `'a` is the memory the tensor points into: `'static` for a producer's export ([`from_raw`], a run's
+/// device output), the borrowed array's for a lent tensor ([`lend`]), so a lent tensor cannot outlive its array (lane
+/// w691a: was an `unsafe fn` whose contract said so).
+///
+/// [`from_raw`]: DlpackTensor::from_raw
+/// [`lend`]: DlpackTensor::lend
+#[derive(Debug)]
+pub struct DlpackTensor<'a> {
+    managed: *mut c_void,
+    versioned: bool,
+    // lane w691a: a lent tensor is a READ VIEW of a shared borrow (`lend`): never handed to the core to write
+    read_view: bool,
+    _memory: PhantomData<&'a [u8]>,
+}
+
+// SAFETY: DLPack lets a managed tensor's deleter run on any thread, and the core's own exports say so (header "DLPACK
+// AND THE ARROW C DATA INTERFACE": "Every deleter / release may run on any thread"); the owner holds only the pointer
+// (a lent tensor's memory is a shared borrow, `&'a [u8]`, which is Send and Sync).
+unsafe impl Send for DlpackTensor<'_> {}
+// SAFETY: shared references only read the pointer and flags.
+unsafe impl Sync for DlpackTensor<'_> {}
+
+impl DlpackTensor<'static> {
+    /// Owns `managed` (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`).
+    ///
+    /// # Safety
+    /// `managed` must be a live managed tensor that nothing else frees: this owner calls its deleter once. Its memory
+    /// is the producer's (it lives until the deleter runs).
+    pub unsafe fn from_raw(managed: *mut c_void, versioned: bool) -> DlpackTensor<'static> {
+        DlpackTensor { managed, versioned, read_view: false, _memory: PhantomData }
+    }
+}
+
+impl<'a> DlpackTensor<'a> {
+    /// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over `array`'s
+    /// own memory (kDLCPU, explicit element strides), made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's
+    /// layout written by the core, never here), owned by the answer: its drop calls the deleter EXACTLY ONCE, which
+    /// ends the core's export. Refused in the core's words: TEXT, date-time and 4-byte logical arrays. For tests and
+    /// interchange: give it where an array goes with [`DlpackTensor::as_array`]. The tensor borrows the array's
+    /// memory for `'a` (lane w691a: a safe fn; the borrow checker keeps the array alive, no release callback is needed)
+    /// and is a read view: a versioned one is marked READ_ONLY, and [`DlpackTensor::as_output`] refuses it.
+    pub fn lend(array: &ArrayRef<'a>, versioned: bool) -> Result<DlpackTensor<'a>> {
+        let d = if array.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 {
+            // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor the ArrayRef borrows
+            unsafe { *(array.data.cast::<sys::mojolearn_strided>()) }
+        } else {
+            array.described()
+        };
+        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED | sys::MOJOLEARN_DLPACK_READ_ONLY } else { 0 };
+        let mut managed: i64 = 0;
+        // SAFETY: `d` is ours for the call (the core copies the layout); the core writes one word at `managed`; no
+        // release callback (NULL), so nothing is called back; the data stays borrowed for 'a (the answer's lifetime)
+        check("mojolearn_dlpack_lend", unsafe {
+            sys::mojolearn_dlpack_lend(&d, flags, ptr::null_mut(), ptr::null_mut(), &mut managed)
+        })?;
+        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned, read_view: true, _memory: PhantomData })
+    }
+
+    /// The managed tensor (still owned here).
+    pub fn as_ptr(&self) -> *mut c_void {
+        self.managed
+    }
+
+    /// Whether it is a `DLManagedTensorVersioned`.
+    pub fn versioned(&self) -> bool {
+        self.versioned
+    }
+
+    /// Hands the tensor to a DLPack consumer (it calls the deleter) and disarms this owner.
+    pub fn into_raw(self) -> *mut c_void {
+        let managed = self.managed;
+        std::mem::forget(self);
+        managed
+    }
+
+    fn word(&self) -> i64 {
+        sys::MOJOLEARN_LAYOUT_DLPACK | if self.versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 }
+    }
+
+    /// The tensor where an estimator's or model's array goes (the direct form; rank and shape unread: the core
+    /// describes the tensor). Borrowed for the call.
+    pub fn as_array(&self) -> ArrayRef<'_> {
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype: self.word(), _borrow: PhantomData }
+    }
+
+    /// The tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs, one per
+    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call. A lent tensor
+    /// ([`DlpackTensor::lend`]) is refused: it is a read view of a shared borrow (lane w691a: an unversioned one has no
+    /// READ_ONLY flag for the core to refuse it by).
+    pub fn as_output(&mut self) -> Result<ArrayRef<'_>> {
+        if self.read_view {
+            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
+                borrowed array: the core cannot write it; give a writable tensor as a run's output"));
+        }
+        let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
+        Ok(ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData })
+    }
+}
+
+impl<'b> From<&'b DlpackTensor<'_>> for View<'b> {
+    /// lane w687 (L4): the tensor where X, y or the weights go, in the direct form (the core describes it; the rows and
+    /// columns words are not read for it).
+    fn from(t: &'b DlpackTensor<'_>) -> View<'b> {
+        View { data: t.managed.cast_const(), rows: 1, cols: 1, dtype: t.word(), steps: 0, matrix: false, _borrow: PhantomData }
+    }
+}
+
+impl Drop for DlpackTensor<'_> {
+    fn drop(&mut self) {
+        if !self.managed.is_null() {
+            // SAFETY: the owner's tensor, freed once (from_raw's contract); into_raw forgets self instead
+            unsafe { dlpack_free(self.managed, self.versioned) };
+        }
+    }
+}
+
+/// lane w687 (L4): a RESULT field that lives on the device, as an [`Outputs`] entry ([`FunctionOutput::Device`]): the
+/// core's DLPack export, shared by clones of the Outputs and taken once ([`Outputs::take_dlpack`]); freed with its last
+/// share when never taken.
+#[derive(Clone)]
+pub struct DeviceOutput(Arc<Mutex<Option<DlpackTensor<'static>>>>);
+
+impl DeviceOutput {
+    /// The export, moved out (None when taken already).
+    pub fn take(&self) -> Option<DlpackTensor<'static>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl PartialEq for DeviceOutput {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DeviceOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DeviceOutput")
     }
 }
 
@@ -6829,15 +6939,8 @@ impl<'a, T: Element> From<&'a Matrix<T>> for ArrayRef<'a> {
     }
 }
 
-impl<'a> From<&'a PackedText> for ArrayRef<'a> {
-    /// An array of TEXT labels (header, ABI 10 decision (c): "dtype MOJOLEARN_DTYPE_TEXT, rank 1, shape[0] its value
-    /// count, data its NUL-ended UTF-8 values back to back"): a metric's y_true / y_pred on str labels, borrowed.
-    fn from(t: &'a PackedText) -> ArrayRef<'a> {
-        let mut shape = [0i64; 8];
-        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
-        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
-    }
-}
+// (lane w687: a second, identical `impl From<&PackedText> for ArrayRef` stood here (a conflicting implementation, a
+// compile error): deleted; the one above serves a metric's y_true / y_pred on str labels, header ABI 10 decision (c).)
 
 impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for ArrayRef<'b> {
     /// A sparse array of a function (header, ABI 10: "array_dtypes[i] MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2").
@@ -7026,6 +7129,9 @@ pub enum FunctionOutput {
     /// [`Estimator::get_params`] / [`Estimator::present`]: the handle GIVEN, never a new state), as the [`StateRef`]
     /// this estimator was given (its use lock held by every call that passes it on), nothing owned.
     Estimator(StateRef),
+    /// lane w687 (L4; ABI 17): a field on the device (a Program's run on CUDA / ROCm tensors given no output arrays),
+    /// the core's DLPack export of it; take it with [`Outputs::take_dlpack`].
+    Device(DeviceOutput),
 }
 
 /// NEW state handles a function answered (lane forms-a round 2): (family, handle) pairs, a 0 handle Python's None.
@@ -7100,6 +7206,19 @@ impl Outputs {
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
         let (_, value) = self.items.iter().find(|(n, _)| n == name)?;
         self.shared.as_deref().or_else(|| (!matches!(value, FunctionOutput::None)).then_some(value))
+    }
+
+    /// lane w687 (L4): the DEVICE output `name` ("output0", ...: a run on CUDA / ROCm tensors) as the owner of the
+    /// core's DLPack export, moved out; refused in words when `name` is no device output or was taken. The data is
+    /// complete when the call returned.
+    pub fn take_dlpack(&self, name: &str) -> Result<DlpackTensor<'static>> {
+        match self.items.iter().find(|(n, _)| n == name) {
+            Some((_, FunctionOutput::Device(d))) => d.take().ok_or_else(|| {
+                Error::adapter("ValueError", format!("the device output '{name}' was taken already"))
+            }),
+            _ => Err(Error::adapter("KeyError", format!("no device output '{name}' (a device output is a run's output \
+                                                        on CUDA / ROCm tensors given no output arrays)"))),
+        }
     }
 
     /// Output `name` moved out (lane adapters-thin: a nested output taken whole), or None.
@@ -7527,6 +7646,19 @@ impl ResultRead {
         let name = self.name_at(i);
         if e.dtype == sys::MOJOLEARN_DTYPE_NONE {
             return Ok(None);
+        }
+        if e.dtype >= 0 && (e.dtype & sys::MOJOLEARN_LAYOUT_DEVICE) != 0 {
+            // lane w687 (L4): a field on the device: the core's DLPack export, owned (one bit test per field, once per
+            // RESULT; never in an element loop)
+            let key = c_string(name, "a field's name")?;
+            let mut managed: i64 = 0;
+            // SAFETY: the RESULT is live (this read holds it); `key` and `managed` outlive the call
+            check("mojolearn_result_dlpack", unsafe {
+                sys::mojolearn_result_dlpack(self.result, key.as_ptr(), 0, &mut managed)
+            })?;
+            // SAFETY: the export is ours to free once (header: its deleter releases the RESULT's device bytes)
+            let owner = unsafe { DlpackTensor::from_raw(managed as usize as *mut c_void, false) };
+            return Ok(Some(FunctionOutput::Device(DeviceOutput(Arc::new(Mutex::new(Some(owner)))))));
         }
         let bytes = self.bytes_in(&e);
         if e.dtype == sys::MOJOLEARN_DTYPE_TEXT {
@@ -8200,27 +8332,9 @@ impl<'a> FunctionCall<'a> {
             words.push_ref(Some(a));
         }
         let ArrayBlock { ptrs: datas, ranks, shapes, dtypes, descs: _descs, .. } = words;
-        // THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-        // MOJOLEARN_LAYOUT_STRIDED word (a BOOL array) would reach it with its element dtype unread (the low byte 0:
-        // float32); it is given the descriptor's element dtype, the dense word the C program passes. Copied only when
-        // an array is described (a few words).
-        let described = |k: usize| dtypes[k] & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !datas[k].is_null();
-        let form_dtypes: Vec<i64> = if (0..dtypes.len()).any(described) {
-            (0..dtypes.len())
-                .map(|k| {
-                    // driver-loop: over the function's arrays (a few)
-                    if described(k) {
-                        // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor this block owns
-                        // (`_descs`, alive to the end of this call)
-                        unsafe { (*(datas[k] as *const sys::mojolearn_strided)).dtype }
-                    } else {
-                        dtypes[k]
-                    }
-                })
-                .collect()
-        } else {
-            dtypes.clone()
-        };
+        // (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, this runtime's copy of the block's words with a described
+        // array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays'
+        // addresses now, ABI 17: the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -8232,9 +8346,10 @@ impl<'a> FunctionCall<'a> {
             (out_ranks.as_mut_ptr(), out_shapes.as_mut_ptr(), out_dtypes.as_mut_ptr(), out_forms.as_mut_ptr());
         let id = meta.id;
         let rc = {
-            // SAFETY: packed's n value arrays; n_arrays keys, ranks, shape pointers (each at 8 extents an ArrayRef
-            // owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and out_shapes n_outputs * 8 writable
-            // words (header, mojolearn_function_call_form). No data is read.
+            // SAFETY: packed's n value arrays; n_arrays keys, data addresses (each a buffer, descriptor or managed
+            // tensor an ArrayRef borrows, alive to the end of this call: `_descs` and the borrows), ranks, shape pointers
+            // (each at 8 extents an ArrayRef owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and
+            // out_shapes n_outputs * 8 writable words (header, mojolearn_function_call_form). No element is read.
             unsafe {
                 sys::mojolearn_function_call_form(
                     id,
@@ -8248,9 +8363,10 @@ impl<'a> FunctionCall<'a> {
                     packed.handles(),
                     n_arrays,
                     or_null(&keys),
+                    or_null(&datas),
                     or_null(&ranks),
                     or_null(&shapes),
-                    or_null(&form_dtypes),
+                    or_null(&dtypes),
                     ranks_w,
                     shapes_w,
                     dtypes_w,

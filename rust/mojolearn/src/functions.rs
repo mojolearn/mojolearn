@@ -19039,14 +19039,14 @@ pub mod linear_model {
             self
         }
 
-        /// Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
-        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+        /// The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with 'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's (default `None`).
+        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", random_state.into());
+            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
-        /// 'cyclic' (scikit-learn's **params); 'random' is refused (default `'cyclic'`).
+        /// 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order; the order comes from Mojolearn's own random stream, so it is not scikit-learn's (default `'cyclic'`).
         pub fn selection(mut self, selection: &str) -> Self {
             let call = &mut self.call;
             call.value(c"selection", Value::Text(selection.to_owned()));
@@ -19189,14 +19189,14 @@ pub mod linear_model {
             self
         }
 
-        /// Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        /// As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", random_state.into());
             self
         }
 
-        /// 'cyclic' (scikit-learn's **params); 'random' is refused (default `'cyclic'`).
+        /// As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from Mojolearn's own random stream) (default `'cyclic'`).
         pub fn selection(mut self, selection: &str) -> Self {
             let call = &mut self.call;
             call.value(c"selection", Value::Text(selection.to_owned()));

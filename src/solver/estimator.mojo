@@ -53,13 +53,12 @@ kernel without it), so the deviation is free.
 WHAT IS REFUSED, AND WHERE
 --------------------------
 Every refusal below is `cd.mojo`'s, reached from here, not re-implemented:
-`loss != SQRD_LOSS`, `shuffle=true` (`selection='random'`;
-DEVIATION 611 reserved, not spent), `n_cols <= 0`, `n_rows <= 1`,
+`loss != SQRD_LOSS`, `n_cols <= 0`, `n_rows <= 1`,
 `alpha < 0`, `l1_ratio` outside `[0, 1]`, and DEVIATION 613's non-finite
-`alpha` / NaN `l1_ratio` / NaN `tol`. `shuffle` is plumbed through as a
-parameter SO THAT its refusal is reachable from this surface -- a refusal
-only the Python layer can raise is a refusal the Mojo entry never proves it
-still has. `has_sample_weight` with `sw_ptr` (lane sk-kernels) runs the
+`alpha` / NaN `l1_ratio` / NaN `tol`. `shuffle=true` (`selection='random'`)
+is served since lane w689 with `seed` (the estimator's random_state): the
+coordinate of each visit is drawn by solver/impl/cd_selection.mojo on every
+route and both columns. `has_sample_weight` with `sw_ptr` (lane sk-kernels) runs the
 weighted fit of `solver/impl/cd_weighted.mojo`; `sw_ptr` is not read when
 it is False (callers pass any valid float pointer).
 
@@ -104,8 +103,12 @@ def cd_fit_host(
     positive: Bool = False,
     precompute: Int = CD_PRECOMPUTE_AUTO,
     warm: Bool = False,
+    seed: Int = 0,
 ) raises -> Int:
     """`cdFit` over host pointers. Returns `n_iter` (the epochs actually run).
+
+    `shuffle` / `seed` (lane w689, scikit-learn's selection='random' and random_state): `cd_fit_traced`'s (the weighted
+    fit's too); a cyclic fit never reads `seed`.
 
     `warm` (lane w659, scikit-learn's warm_start=True): the `n_cols` words at `coef_ptr` are the starting
     coefficients, uploaded once in place of the zero fill below; `cd_fit_traced` (and the weighted fit) set the
@@ -215,22 +218,15 @@ def cd_fit_host(
     if has_sample_weight:
         # lane sk-kernels: `sw_ptr` holds n_rows checked weights
         # (`solver/impl/cd_weighted.mojo`); the guards `cd_fit_traced` owns
-        # (shuffle, alpha, l1_ratio, tol) run inside it on the transformed
-        # problem, shuffle refused here first in its words.
-        if shuffle:
-            raise Error(
-                "Parameter shuffle: REFUSED BY NAME (cuML selection='random')."
-                " A random coordinate order would not give the same result on"
-                " every machine; only the cyclic order (shuffle=False,"
-                " selection='cyclic') is implemented, so pass shuffle=False."
-            )
+        # (alpha, l1_ratio, tol) run inside it on the transformed problem.
+        # Lane w689: shuffle (selection='random') is served there too (it was refused here).
         var sw = ctx.enqueue_create_buffer[DType.float32](n_rows)
         fold_x_fill(ctx, sw, Int(sw_ptr), n_rows)  # THE FOLD WORD for the weights (lane vdf-scope-linear3)
         ctx.synchronize()
         var wout = cd_fit_weighted(
             ctx, x, n_rows, n_cols, y, coef, sw, fit_intercept, epochs,
             LOSS_SQRD_LOSS, alpha, l1_ratio, tol, trace, "cd",
-            CdLaunch.default(), positive, precompute, warm,
+            CdLaunch.default(), positive, precompute, warm, shuffle, seed,
         )
         n_iter = wout[0]
         intercept = wout[1]
@@ -241,7 +237,7 @@ def cd_fit_host(
             ctx, x, n_rows, n_cols, y, coef,
             fit_intercept, epochs, LOSS_SQRD_LOSS, alpha, l1_ratio, shuffle,
             tol, has_sample_weight, trace, "cd", CdLaunch.default(),
-            residual_out, False, rm_grid, positive, precompute, warm,
+            residual_out, False, rm_grid, positive, precompute, warm, seed,
         )
         n_iter = out[0]
         intercept = out[1]

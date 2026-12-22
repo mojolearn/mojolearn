@@ -16,8 +16,8 @@ function varargout = lasso_path(varargin)
 %     positive: Restrict the coefficients to be >= 0 (bool, default false).
 %     tol: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params) (float, default 0.0001).
 %     max_iter: The most sweeps of each optimization (scikit-learn's **params) (int, default 1000).
-%     random_state: Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     selection: 'cyclic' (scikit-learn's **params); 'random' is refused (str, default "cyclic").
+%     random_state: The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with 'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's (int|None, default null).
+%     selection: 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order; the order comes from Mojolearn's own random stream, so it is not scikit-learn's (str, default "cyclic").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: alphas, coefs, dual_gaps, n_iters
 %

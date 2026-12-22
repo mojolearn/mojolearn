@@ -2343,9 +2343,9 @@ structure Params where
   tol : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError`. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: `none`. -/
+  /-- The seed of the random feature order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, not scikit-learn's. Default: `none`. -/
   randomState : Arg := .unset
-  /-- 'cyclic': the features in order, every sweep. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2413,9 +2413,9 @@ structure Params where
   tol : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet`. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- As on `MultiTaskElasticNet`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- As on `MultiTaskElasticNet`. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- As on `MultiTaskElasticNet`. One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- As on `MultiTaskElasticNet`. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2491,9 +2491,9 @@ structure Params where
   verbose : Arg := .unset
   /-- Accepted for scikit-learn compatibility: every (l1_ratio, fold) path runs in parallel on every core or on the GPU. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Default: `none`. -/
+  /-- The seed of the random feature order when selection='random' (every fit along each fold's path and the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Default: `none`. -/
   randomState : Arg := .unset
-  /-- 'cyclic': the features in order, every sweep. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2576,9 +2576,9 @@ structure Params where
   verbose : Arg := .unset
   /-- As on `MultiTaskElasticNetCV`. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- As on `MultiTaskElasticNetCV`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- As on `MultiTaskElasticNetCV`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- As on `MultiTaskElasticNetCV`. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- As on `MultiTaskElasticNetCV`. One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- As on `MultiTaskElasticNetCV`. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

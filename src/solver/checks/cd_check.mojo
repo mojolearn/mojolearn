@@ -5,7 +5,7 @@
 
 DEVIATION 610. The checks, in order:
 
-    check_cd_refuses_by_name            shuffle=true, sample_weight, a loss
+    check_cd_refuses_by_name            sample_weight (lane w689: shuffle=true is served), a loss
                                         other than SQRD_LOSS, n_cols 0,
                                         n_rows 1, alpha < 0, l1_ratio 1.5,
                                         and (DEVIATION 613) alpha NaN/inf,
@@ -426,9 +426,9 @@ def _expect_refusal(
     var raised = False
     var msg = String("")
     try:
-        if code == 0:
-            _ = cd_fit(ctx, x, n, d, y, coef, False, 10, LOSS_SQRD_LOSS, Float32(0.1), Float32(1.0), True, Float32(1e-3))
-        elif code == 1:
+        # code 0 (shuffle=true refused) is gone: lane w689 serves shuffle (selection='random'); verify judges it
+        # (core/schema/verify_lanes.d/cd_selection_random.json)
+        if code == 1:
             _ = cd_fit(ctx, x, n, d, y, coef, False, 10, LOSS_SQRD_LOSS, Float32(0.1), Float32(1.0), False, Float32(1e-3), True)
         elif code == 2:
             _ = cd_fit(ctx, x, n, d, y, coef, False, 10, LOSS_HINGE, Float32(0.1), Float32(1.0), False, Float32(1e-3))
@@ -481,7 +481,6 @@ def check_cd_refuses_by_name() raises:
     ctx.enqueue_memset(coef, Float32(0.0))
     ctx.synchronize()
 
-    _expect_refusal(ctx, x, y, coef, n, d, "shuffle=true", "shuffle", 0)
     _expect_refusal(ctx, x, y, coef, n, d, "sample_weight", "sample_weight", 1)
     _expect_refusal(ctx, x, y, coef, n, d, "loss=HINGE", "loss", 2)
     _expect_refusal(ctx, x, y, coef, n, d, "n_cols=0", "n_cols", 3)

@@ -1,0 +1,12 @@
+diff --git a/naive_bayes/da.mojo b/naive_bayes/da.mojo
+--- a/naive_bayes/da.mojo
++++ b/naive_bayes/da.mojo
+@@ -217,6 +217,7 @@ def qda_scal_class(k: Int, f: FP, q: IP):
+     var prior = div(ld(f, p(q, 5) + k), Float32(p(q, 6)))
+     if p(q, 10) != 0:
+         prior = ld(f, p(q, 11) + k)
+-    st(f, p(q, 8) + k, sub(logf(prior), mul(Float32(0.5), sl)))
++    # SABOTAGE w688-qda-logdet-half-dropped (lane w688): QDA's class constant log(prior) - sum log S2, the 0.5 dropped (the host unit and the device's qda_prep_scal_kernel)
++    st(f, p(q, 8) + k, sub(logf(prior), mul(Float32(1.0), sl)))
+
+

@@ -20,7 +20,10 @@ DLPack, 2 for an Arrow pair, 4 when the pair has a fixed-size-list child), and w
 or the lend's release + context). Every deleter / release drops one holder with an atomic decrement; the one that
 leaves 0 drops the source and frees the block. A consumer may release the structs from any thread.
 
-DLPACK OUT: kDLCPU (device 0); dtype by the inverse of core/dlpack_in.mojo `dlpack_dtype`; explicit element strides
+DLPACK OUT: kDLCPU (device 0), and (lane w683, ABI 17) kDLCUDA / kDLROCM with its device id for a RESULT's DEVICE FIELD
+(core/result_array.mojo RESULT_LAYOUT_DEVICE: a Program's run on device arrays given no output arrays), over the
+device words the RESULT owns, not READ_ONLY, freed with the RESULT's last holder; an Arrow export of one is refused;
+dtype by the inverse of core/dlpack_in.mojo `dlpack_dtype`; explicit element strides
 (never NULL); a VERSIONED tensor (DLPack 1.0) carries READ_ONLY for a result field (the result's bytes are read by its
 handle too) and for a lend that says so. Refused in words: TEXT, date-time, BOOL32, NONE / ESTIMATOR words, a byte
 stride that is not a whole number of elements.
@@ -40,6 +43,7 @@ from std.memory import alloc
 from std.atomic import Atomic
 from core.result_store import (
     FunctionResultPtr, result_at, result_field, result_hold, result_drop, RESULT_DTYPE_TEXT, result_item_bytes,
+    RESULT_LAYOUT_DEVICE,
 )
 from core.admission_array import admission_item_bytes
 
@@ -207,6 +211,10 @@ struct ExportSource(Copyable, Movable):
     var strides: List[Int]
     var bytes: Int
     var values: Int
+    # lane w683 (ABI 17): the DLPack device of `data`: kDLCPU 1 / device 0 for every host source, kDLCUDA 2 or kDLROCM
+    # 10 and the device id for a RESULT's device field (core/result_array.mojo RESULT_LAYOUT_DEVICE)
+    var device_type: Int
+    var device_id: Int
 
     def __init__(out self):
         self.data = 0
@@ -216,6 +224,8 @@ struct ExportSource(Copyable, Movable):
         self.strides = List[Int]()
         self.bytes = 0
         self.values = 0
+        self.device_type = 1
+        self.device_id = 0
 
 
 def _c_strides(mut source: ExportSource, item: Int):
@@ -232,6 +242,20 @@ def export_source_of_field(result: FunctionResultPtr, name: String) raises -> Ex
     """A RESULT field as an ExportSource (its own bytes, C order). Refused in words: no such field."""
     ref field = result[].arrays[result_field(result, name)]
     var source = ExportSource()
+    if field.on_device():
+        # lane w683: a DEVICE FIELD (core/result_array.mojo RESULT_LAYOUT_DEVICE): its elements at the header's device
+        # address, its element dtype without the device word, C order (the core allocated it dense); a few word reads
+        source.data = field.device_word(0)
+        source.device_type = field.device_word(1)
+        source.device_id = field.device_word(2)
+        source.dtype = field.dtype & ~RESULT_LAYOUT_DEVICE
+        source.rank = field.rank
+        for a in range(field.rank):  # small-loop(the field's axes: at most 8)
+            source.extents.append(field.extent(a))
+        source.values = field.count()
+        source.bytes = source.values * result_item_bytes(source.dtype)
+        _c_strides(source, result_item_bytes(source.dtype))
+        return source^
     source.data = Int(field.data.unsafe_ptr())
     source.dtype = field.dtype
     source.rank = field.rank
@@ -347,8 +371,9 @@ def export_dlpack(source: ExportSource, flags: Int, result: Int, release: Int, c
         var deleter: ExportCallback = _dl_delete
         _I64P(unsafe_from_address=base + 56)[] = Int64(_callback_word(deleter))
     _I64P(unsafe_from_address=tensor)[] = Int64(data)
-    _I32P(unsafe_from_address=tensor + 8)[] = Int32(1)  # kDLCPU
-    _I32P(unsafe_from_address=tensor + 12)[] = Int32(0)
+    # kDLCPU 1 / device 0 for a host source; lane w683: kDLCUDA 2 / kDLROCM 10 and its id for a RESULT's device field
+    _I32P(unsafe_from_address=tensor + 8)[] = Int32(source.device_type)
+    _I32P(unsafe_from_address=tensor + 12)[] = Int32(source.device_id)
     _I32P(unsafe_from_address=tensor + 16)[] = Int32(source.rank)
     _U8P(unsafe_from_address=tensor + 20)[] = UInt8(code)
     _U8P(unsafe_from_address=tensor + 21)[] = UInt8(bits)
@@ -544,7 +569,9 @@ def result_export_dlpack(handle: Int, name: String, flags: Int) raises -> Int:
     var address = result_hold(handle)
     try:
         var source = export_source_of_field(FunctionResultPtr(unsafe_from_address=address), name)
-        return export_dlpack(source, flags, address, 0, 0, True)
+        # lane w683: a device field is not READ_ONLY (no handle reads its device words: a host read is refused, so
+        # the consumer may write its tensor in place, as PyTorch's own outputs); a host field stays READ_ONLY
+        return export_dlpack(source, flags, address, 0, 0, source.device_type == 1)
     except error:
         result_drop(address)  # the refused export never held it
         raise error
@@ -556,6 +583,10 @@ def result_export_arrow(handle: Int, name: String, array_out: Int, schema_out: I
     var address = result_hold(handle)
     try:
         var source = export_source_of_field(FunctionResultPtr(unsafe_from_address=address), name)
+        if source.device_type != 1:
+            # lane w683: the Arrow C data interface is host memory; a device field goes out as DLPack only
+            raise Error("TypeError: result field '" + name + "' lives on the device: Arrow arrays are host memory; hand "
+                + "it out with mojolearn_result_dlpack")
         export_arrow(source, array_out, schema_out, address, 0, 0)
     except error:
         result_drop(address)

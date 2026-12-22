@@ -4839,9 +4839,8 @@ def _query_outputs(slot: _Slot, call: _Call) raises:
     var kind = slot[].kind()
     call[].classes = 0
     call[].out_dtype = MEMBER_F32
-    # (lane w695) IncrementalPCA's get_covariance / get_precision too (TRANSFORM queries 1 / 2, `_derived_ipca`: d x d,
-    # lane w530-t16), which this sizing did not name: every C call of them without dsts was refused "not sized by the
-    # core" (the first verify run, local-units-r9: identity.x-decomp-ipca.covariance, .precision)
+    # lane w696: IncrementalPCA get_covariance / get_precision (TRANSFORM queries 1 / 2, `_derived_ipca`: d x d, lane
+    # w530-t16) are sized here too; they were refused "not sized by the core" (no X gives d)
     var square = (kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_TRANSFORM and call[].block == 1) or (
         (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_IPCA) and op == MEMBER_OP_TRANSFORM
         and (call[].block == 1 or call[].block == 2))

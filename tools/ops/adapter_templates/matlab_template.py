@@ -1690,6 +1690,18 @@ def cross_language_m(plans, estimators, functions):
 
     for c in cases:
         out.append("    %% %s" % c["case"])
+        why = cross_language.omitted("matlab", c["case"])
+        if why:
+            # lane w691: a case the case list declares MATLAB omits (cross_language.py `not_applicable`: the CPU DLPack
+            # element, MATLAB has no DLPack owner): counted as run, its NOT_APPLICABLE lines in place of the call
+            out += ["    ran = ran + 1;"] + [
+                "    fprintf('XLANG\\t%%s\\t%%s\\tNOT_APPLICABLE\\t%%s\\n', %s, %s, %s);" % (
+                    m_str(c["case"]), m_str(p), m_str(why)) for p in c["parts"]]
+            continue
+        if c.get("dlpack"):
+            cross_language.GAPS.append((c["case"], "MATLAB has no DLPack owner and the case list declares no omission "
+                                                   "of it"))
+            continue
         if c["kind"] in ("estimator", "attribute"):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["estimator"]))

@@ -118,6 +118,13 @@ end
 global ML_FORMS_OMITTED
 ML_FORMS_OMITTED{end + 1} = ['t_library: an explicit library name refused by the selector needs a session that has ' ...
                              'not loaded a library yet (this test loads the stub once)'];
+% lane w687 (L4): MATLAB's device path is a refusal in words naming gather() (mojolearn_mex.c ml_gpu_words); a gpuArray
+% needs the Parallel Computing Toolbox and a GPU, which GNU Octave and this stub run have not
+ML_FORMS_OMITTED{end + 1} = 't_library: a gpuArray refused naming gather(x) needs the Parallel Computing Toolbox and a GPU';
+% lane w691 (ABI 17): no CPU DLPack tensor in: MATLAB has no DLPack owner (its device path is the refusal above), so
+% the core's lend (mojolearn_dlpack_lend) is not exposed here and its forms case is the other languages'
+ML_FORMS_OMITTED{end + 1} = ['t_library: a CPU DLPack tensor (the core''s lend) needs a DLPack owner, which MATLAB ' ...
+                             'has none of (its device path is refused naming gather(x))'];
 end
 
 function t_arrays_sent()
@@ -310,8 +317,9 @@ check(raised, 'a refused construction with a block');
 end
 
 function t_sizing_call_dtypes()
-% the sizing call (mojolearn_function_call_form) takes no data, so each array's real rank, shape and ELEMENT dtype must
-% reach it in its word (every numeric MATLAB array is described: its bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+% the sizing call (mojolearn_function_call_form) is given the block the call takes, its addresses included (lane w691,
+% ABI 17), so each array's real ELEMENT dtype reaches it: the core reads it from the descriptor (every numeric MATLAB
+% array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
 echo(logical([1 0 1; 0 1 1]));
 must(rline(stub_call('stub.form').call, 'array a'), 'dtype=BOOL', 'rank=2 shape=2x3');
 echo([1 2 3 4]);

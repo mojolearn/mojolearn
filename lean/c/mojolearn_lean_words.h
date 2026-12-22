@@ -121,6 +121,9 @@ static int ml_op_keeps_state(int64_t op) {
     X(result_read) \
     X(estimator_present_read) \
     X(estimator_get_params_read) \
+    X(dlpack_free) \
+    X(result_dlpack) \
+    X(dlpack_lend) \
     X(result_notice) \
     X(result_key) \
     X(result_free) \

@@ -246,8 +246,14 @@ def _result_field_words(kept: FunctionResultPtr, index: Int, storage: Int, words
     w[base + 2] = Int64(field.rank)
     for a in range(_RANK_MAX):  # small-loop(one field's axes: 8)
         w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
-    w[base + 3 + _RANK_MAX] = Int64(field.byte_count())
-    w[base + 4 + _RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
+    # audit w683a: a DEVICE FIELD (core/result_array.mojo RESULT_LAYOUT_DEVICE, ABI 17) answers byte count 0 and
+    # address 0: its `data` is the header of device words, never elements, so no language's directory reader can copy
+    # it as data; each such reader finds the bytes short of the extents and reads the field by name
+    # (mojolearn_result_get), where `result_copy` refuses it in words naming mojolearn_result_dlpack. THE ONE PLACE
+    # every runtime's generic RESULT reader goes through. One bit test per field per directory read
+    var on_device = field.on_device()
+    w[base + 3 + _RANK_MAX] = Int64(0 if on_device else field.byte_count())
+    w[base + 4 + _RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if (len(field.data) > 0 and not on_device) else 0)
     w[base + 5 + _RANK_MAX] = Int64(1 if field.is_zero_width() else 0)
     w[base + 6 + _RANK_MAX] = Int64(field.unit)  # lane w8-core: a DATETIME / TIMEDELTA field's unit word, else -1
     return end

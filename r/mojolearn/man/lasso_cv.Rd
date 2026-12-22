@@ -21,8 +21,8 @@ lasso_cv(..., eps = 0.001, alphas = 100, fit_intercept = TRUE, precompute = "aut
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{positive}{Restrict the coefficients to be non-negative (default FALSE).}
-\item{random_state}{Accepted for scikit-learn compatibility; unused (selection is 'cyclic') (default NULL).}
-\item{selection}{Only 'cyclic' is supported (default "cyclic").}
+\item{random_state}{The seed of the random coordinate order when selection='random' (every descent of the fit: each fold's path, each alpha, the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's (default NULL).}
+\item{selection}{'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the path and in the final fit. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed (default "cyclic").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

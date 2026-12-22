@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -1187,7 +1187,7 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, dst: Int, width: Int,
+     var di = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+     var df = _F64P(unsafe_from_address=dst)
+     for i in range(count):  # driver-loop: over the side's rows (each written once, at its own row)
+-        var at = Int(r[i]) * width
++        var at = Int(r[count - 1 - i]) * width  # SABOTAGE w684-cv-predict-rows-reversed (lane w684): a side's i-th response placed at its (count - 1 - i)-th test row
+         if not whole and op != MEMBER_OP_PREDICT:
+             for c in range(width):
+                 df[at + c] = fill

@@ -158,6 +158,19 @@ static size_t g_held_n = 0, g_held_cap = 0;
 
 static void ml_fail(const char *fmt, ...); /* below, with the errors */
 
+/* lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md): MATLAB'S DEVICE ARRAYS ARE REFUSED IN
+ * WORDS. A gpuArray reaches a MEX function as an mxArray of class "gpuArray". MATLAB's GPU interface for MEX files
+ * (the mxGPUArray functions of the Parallel Computing Toolbox) has no DLPack export, and no installation or header of
+ * it was at hand to read whether a gpuArray can wrap device memory MATLAB did not allocate (lane w603a, lane w687:
+ * nothing is claimed beyond that), so this adapter takes no device array (a language limit, not the core's). The words
+ * name the host path. Read on a refusal only (the class refusals of an array, X, y and sample_weight below): nothing
+ * on a host call's path. */
+static const char *ml_gpu_words(const mxArray *a) {
+    return (a != NULL && strcmp(mxGetClassName(a), "gpuArray") == 0)
+               ? " (a gpuArray: MATLAB lends no device memory to a C library; give gather(x), the host array)"
+               : "";
+}
+
 /* a process-lifetime copy of a name of any length (malloc, never mxMalloc: it outlives the command); the old copy
  * freed. No length cap: the core reads NUL-ended names whole. */
 static char *ml_keep_name(char *old, const char *name) {
@@ -968,7 +981,7 @@ static double *ml_as_double(const mxArray *a) {
          * refusal past 2^53 is deleted) */
         case mxINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const int64_t *)p)[i]; break;
         case mxUINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const uint64_t *)p)[i]; break;
-        default: ml_fail("an array of class %s is not numeric", mxGetClassName(a));
+        default: ml_fail("an array of class %s is not numeric%s", mxGetClassName(a), ml_gpu_words(a));
     }
     return d;
 }
@@ -1090,7 +1103,7 @@ static void ml_x_words(const void *words, int64_t dt, size_t elem, const int64_t
 /* A real numeric or logical X as MATLAB holds it (`ml_x_words` over its own data: no copy). */
 static void ml_x_described(const mxArray *data, const int64_t *ext, int rank, ml_xarg *x) {
     int64_t dt = ml_class_dtype(mxGetClassID(data));
-    if (dt < 0) ml_fail("X of class %s is not read by the core", mxGetClassName(data));
+    if (dt < 0) ml_fail("X of class %s is not read by the core%s", mxGetClassName(data), ml_gpu_words(data));
     ml_x_words(mxGetData(data), dt, mxGetElementSize(data), ext, rank, x);
 }
 
@@ -1360,7 +1373,9 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         x->dtype = MOJOLEARN_LAYOUT_SPARSE;
         return;
     }
-    if (!mxIsNumeric(X) && !mxIsLogical(X)) ml_fail("X is a numeric or logical matrix, not a %s", mxGetClassName(X));
+    if (!mxIsNumeric(X) && !mxIsLogical(X)) {
+        ml_fail("X is a numeric or logical matrix, not a %s%s", mxGetClassName(X), ml_gpu_words(X));
+    }
     mwSize nd = mxGetNumberOfDimensions(X);
     const mwSize *d = mxGetDimensions(X);
     if (nd > 8) ml_fail("X has %d dimensions; an array has at most 8", (int)nd);
@@ -1426,7 +1441,7 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
                     (unsigned long long)mxGetNumberOfElements(data));
         }
         int64_t cdt = ml_class_dtype(mxGetClassID(data));
-        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(data));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core%s", mxGetClassName(data), ml_gpu_words(data));
         mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
         ml_strided_col(st, mxGetData(data), cdt, (int)rank, ext, mxGetElementSize(data));
         *rows = ext[0];
@@ -1470,7 +1485,7 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
          * out of range in its words. (Deleted: the widening copy to float64 here, `ml_as_double`, and its 2^53 check.)
          * mxMalloc'd scratch of the command. */
         int64_t cdt = ml_class_dtype(mxGetClassID(y));
-        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(y));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core%s", mxGetClassName(y), ml_gpu_words(y));
         mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
         int64_t ext[2] = {*rows, *cols};
         int64_t n = *rows * *cols;
@@ -1491,10 +1506,12 @@ static const void *ml_w_of(const mxArray *w, int64_t *n, int64_t *dtype) {
     *n = 0;
     *dtype = MOJOLEARN_DTYPE_F64;
     if (ml_is_none(w)) return NULL;
-    if (mxIsComplex(w) || mxIsSparse(w) || (!mxIsNumeric(w) && !mxIsLogical(w))) ml_fail("sample_weight is numeric");
+    if (mxIsComplex(w) || mxIsSparse(w) || (!mxIsNumeric(w) && !mxIsLogical(w))) {
+        ml_fail("sample_weight is numeric%s", ml_gpu_words(w));
+    }
     *n = (int64_t)mxGetNumberOfElements(w);
     int64_t dt = ml_class_dtype(mxGetClassID(w));
-    if (dt < 0) ml_fail("sample_weight of class %s is not read by the core", mxGetClassName(w));
+    if (dt < 0) ml_fail("sample_weight of class %s is not read by the core%s", mxGetClassName(w), ml_gpu_words(w));
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof(mojolearn_strided));
     if (mxGetNumberOfDimensions(w) == 2 && mxGetM(w) > 1 && mxGetN(w) > 1) {
         /* lane w37-audit: a MATRIX sample_weight (a sequence estimator's one weight a step) described with its shape,
@@ -4778,18 +4795,12 @@ static void cmd_function_call(ML_ARGS) {
      * mojolearn_function_outputs and mojolearn_function_output_dtypes calls, the kind / dtype -1 / rank -1 / unknown
      * extent dst rule, and the RESULT's "@present" read after the call.) */
     int64_t *sforms = (int64_t *)mxMalloc(sizeof(int64_t) * no);
-    /* THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word (every
-     * numeric array of a function call is described) would reach it with its element dtype unread (the low byte 0:
-     * float32, a double or logical array sized as float32); it is given the descriptor's element dtype, the dense word
-     * the C program passes. One word per array (a few). */
-    int64_t *fdtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (na > 0 ? (size_t)na : 1));
-    for (size_t i = 0; i < (size_t)na; i++) {
-        fdtypes[i] = ((adtypes[i] & MOJOLEARN_LAYOUT_STRIDED) && adata[i] != NULL)
-                         ? ((const mojolearn_strided *)adata[i])->dtype : adtypes[i];
-    }
+    /* lane w691 (ABI 17): the sizing call is given the block the call takes, its addresses included, so the core reads
+     * a described array's element dtype itself (deleted: THE SIZING CALL'S DTYPE WORDS, this gateway's copy of the
+     * words, `fdtypes`) */
     ML_CHECK("function_call_form", ml_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
-                                                         v.tuples, v.handles, (int64_t)na, akeys, aranks, ashapes,
-                                                         fdtypes, sranks, sshapes, sdtypes, sforms));
+                                                         v.tuples, v.handles, (int64_t)na, akeys, adata, aranks,
+                                                         ashapes, adtypes, sranks, sshapes, sdtypes, sforms));
     mxArray *names = mxCreateCellMatrix(1, (mwSize)n_out);
     mxArray *outs = mxCreateCellMatrix(1, (mwSize)n_out);
     void **dsts = (void **)mxMalloc(sizeof(void *) * no);

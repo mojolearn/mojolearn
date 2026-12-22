@@ -2241,6 +2241,18 @@ def cross_language_jl(plans):
             cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s" % c["path"]))
             continue
         where = "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor by
+            # the core (ML.dlpack_lend), given as itself (a DLPackOwner, the direct form), closed once after the call
+            lent = [_jl_array(d, s, data) for _k, d, s, data, _p in c["arrays"]]
+            at = {k: "ts[%d]" % (i + 1) for i, (k, *_rest) in enumerate(c["arrays"])}
+            pos = [at[k] for k, _d, _s, _data, p in c["arrays"] if p]
+            kws = ["%s = %s" % (keyword(k), at[k]) for k, _d, _s, _data, p in c["arrays"] if not p]
+            kws += ["%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"]]
+            out.append("    function_case(%s, %s, () -> (ts = [%s]; try; %s(%s%s); finally; foreach(close, ts); end))" % (
+                jl_string(c["case"]), jl_string(c["output_name"]), ", ".join("ML.dlpack_lend(%s)" % a for a in lent),
+                where, ", ".join(pos), "; " + ", ".join(kws) if kws else ""))
+            continue
         pos = [_jl_array(d, s, data) for _k, d, s, data, p in c["arrays"] if p]
         kws = ["%s = %s" % (keyword(k), _jl_array(d, s, data)) for k, d, s, data, p in c["arrays"] if not p]
         kws += ["%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"]]

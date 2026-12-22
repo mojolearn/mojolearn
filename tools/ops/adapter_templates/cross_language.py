@@ -35,6 +35,9 @@ WHAT EVERY RUNNER PRINTS (stdout; tools/ops/cross_language_verdict.py reads it),
   XLANG<TAB><case><TAB>state<TAB><the core's fitted digest>
   XLANG<TAB><case><TAB><part><TAB><the digest text><TAB><dtype><TAB><rows>x<cols>[<TAB>held=<dtype>]
   XLANG<TAB><case><TAB><part><TAB>REFUSED<TAB><the error's text, one line>
+  XLANG<TAB><case><TAB><part><TAB>NOT_APPLICABLE<TAB><why>   (lane w691) a case the case list declares the language
+                                                   omits (`not_applicable`), printed in place of its call; the case
+                                                   counts as run
   XLANG_END<TAB><the number of cases run>
 The digest text is the core's answer as the language holds it (the function `digest` answers JSON text: the 64 hex
 digits, possibly in JSON quotes); the verdict takes the 64 hex digits and nothing else. An answer's line (every part
@@ -138,14 +141,16 @@ def read_list(path=CASES_FILE):
             if len(parts) != 5 or not all(p.strip() for p in parts):
                 raise ValueError("%s:%d: not five TAB-separated fields: %r" % (path, n, line))
             name, kind, target, method, why = parts
+            if kind == "not_applicable":
+                continue  # (lane w691: a language's declared omission of a case, `not_applicable` reads them)
             if kind == "family":
                 if target in families:
                     raise ValueError("%s:%d: family %s is named twice" % (path, n, target))
                 families[target] = why
                 continue
-            if kind not in ("estimator", "function", "attribute", "state"):
-                raise ValueError("%s:%d: kind %r is not estimator, function, attribute, state or family" % (
-                    path, n, kind))
+            if kind not in ("estimator", "function", "attribute", "state", "dlpack"):
+                raise ValueError("%s:%d: kind %r is not estimator, function, attribute, state, dlpack, "
+                                 "not_applicable or family" % (path, n, kind))
             if kind == "state" and target not in STATE_FORMS:
                 raise ValueError("%s:%d: a state case's target is %s, not %r" % (
                     path, n, " or ".join(sorted(STATE_FORMS)), target))
@@ -642,6 +647,53 @@ def state_cases(plans):
     return out
 
 
+def not_applicable(path=CASES_FILE):
+    """(lane w691) {(language, case): why} of the case list's DECLARED OMISSIONS, the lines `<case> not_applicable
+    <language> - <why>`: a language that has no form of a case (MATLAB has no DLPack owner) prints the line
+    `XLANG<TAB><case><TAB><part><TAB>NOT_APPLICABLE<TAB><why>` for each part, which the verdict lists and never counts as
+    agreement (tools/ops/cross_language_verdict.py `rule_not_applicable`). A language that is none of LANGUAGES is
+    refused."""
+    out = {}
+    with open(path, encoding="utf-8") as fh:
+        for n, line in enumerate(fh, 1):
+            parts = line.rstrip("\n").split("\t")
+            if line.startswith("#") or len(parts) != 5 or parts[1] != "not_applicable":
+                continue
+            if parts[2] not in LANGUAGES:
+                raise ValueError("%s:%d: %r is none of the ten languages" % (path, n, parts[2]))
+            out[(parts[2], parts[0])] = parts[4]
+    return out
+
+
+def omitted(lang, case):
+    """(lane w691) The why of `lang`'s declared omission of `case` (`not_applicable`), or None: its runner prints the
+    NOT_APPLICABLE line for each of the case's parts in place of the call."""
+    return not_applicable().get((lang, case))
+
+
+#: (lane w691) THE CPU DLPACK ELEMENT (a case of kind `dlpack`): a function case restated with each array LENT as a
+#: kDLCPU DLPack tensor by the core (each language's lend: C mojolearn_dlpack_lend, C++ mojolearn::dlpack_lend, Go
+#: LendDLPack, Rust DlpackTensor::lend, Julia dlpack_lend, R dlpack_lend, Lean DLPackTensor.lend, Mojo dlpack_lend) and
+#: given to the same call in the direct form (MOJOLEARN_LAYOUT_DLPACK), the tensor freed once after it. Its answer line is
+#: the host array's: the verdict checks its digests equal its target case's (`same_as`). Only these dtypes are lent.
+DLPACK_DTYPES = ("F32", "F64", "I32", "I64")
+
+
+def _dlpack_case(name, target, done):
+    """(case, None) of a `dlpack` line restating the function case `target` (already normalized in `done`), or (None,
+    why)."""
+    base = next((c for c in done if c["case"] == target), None)
+    if base is None:
+        return None, "its target %s is no function case listed before it" % target
+    if base["kind"] != "function" or not base["arrays"]:
+        return None, "its target %s is not a function case with arrays" % target
+    if any(dtype not in DLPACK_DTYPES for _k, dtype, *_rest in base["arrays"]):
+        return None, "an array of %s is of a dtype the core does not lend (%s)" % (target, " / ".join(DLPACK_DTYPES))
+    case = dict(base)
+    case.update({"case": name, "dlpack": True, "same_as": target})
+    return case, None
+
+
 def cases(plans):
     """Every listed case, normalized (module note); a case that cannot be made plain goes to GAPS instead."""
     entries, _families = read_list()
@@ -649,7 +701,9 @@ def cases(plans):
     for name, kind, target, method, _why in entries:
         if kind == "state":
             continue  # (audit w632a: the state cases are `state_cases`')
-        if kind == "estimator":
+        if kind == "dlpack":
+            case, why = _dlpack_case(name, target, out)  # (lane w691: a function case's arrays lent as tensors)
+        elif kind == "estimator":
             case, why = _estimator_case(name, target, method, plans)
         elif kind == "attribute":
             case, why = _attribute_case(name, target, method, plans)
@@ -1169,6 +1223,30 @@ static void state_import_case(const char *name, const char *source, const int64_
 }
 
 /* a function case: called with its values and arrays, its one output read from the RESULT and digested */
+/* lane w691 (ABI 17; the CPU DLPack element): a host array of `rank` extents `shape` (C order, `item` bytes per
+ * element) LENT as a kDLCPU DLPack tensor by the core (mojolearn_dlpack_lend: no copy, the tensor's layout written by the
+ * core), its address in *managed (0 when refused: the call then refuses the NULL tensor in its words); the caller frees
+ * it once with mojolearn_dlpack_free after the call that reads it. The descriptor's words by position (data, dtype,
+ * rank, unit, flags, count, eight extents, eight byte strides). */
+static void lend_c(const void *data, int64_t dtype, int64_t item, int64_t rank, const int64_t *shape,
+                   int64_t *managed) {
+    mojolearn_strided d;
+    memset(&d, 0, sizeof d);
+    d.data = data;
+    d.dtype = dtype;
+    d.rank = rank;
+    d.unit = -1;
+    int64_t *w = (int64_t *)&d;
+    int64_t step = item;
+    for (int64_t a = rank - 1; a >= 0; --a) {
+        w[6 + a] = shape[a];
+        w[14 + a] = step;
+        step *= shape[a] > 0 ? shape[a] : 1;
+    }
+    *managed = 0;
+    if (mojolearn_dlpack_lend(&d, 0, NULL, NULL, managed) != 0) *managed = 0;
+}
+
 static void function_case(const char *name, const char *path, const char *output, int64_t n, const char *const *keys,
                           const int64_t *kinds, const double *numbers, const int64_t *integers,
                           const char *const *texts, int64_t n_arrays, const char *const *array_keys,
@@ -1262,6 +1340,18 @@ def _c_function(case, k):
         shapes.append("s%d_%d" % (k, j))
         dtypes.append(word)
     n = len(names)
+    lent = case.get("dlpack") and n
+    if lent:
+        # lane w691 (the CPU DLPack element): each array lent as a kDLCPU tensor by the core (`lend_c`), given in the
+        # direct form (its address, MOJOLEARN_LAYOUT_DLPACK, rank 0, no shape), freed once after the call
+        out.append("    int64_t m%d[%d] = {0};" % (k, n))
+        for j, (key, dtype, shape, data, _pos) in enumerate(case["arrays"]):
+            out.append("    lend_c(a%d_%d, %s, %d, %d, s%d_%d, &m%d[%d]);" % (
+                k, j, C_DTYPE[dtype][1], 8 if dtype in ("F64", "I64") else 4, len(shape), k, j, k, j))
+        ptrs = ["(const void *)(intptr_t)m%d[%d]" % (k, j) for j in range(n)]
+        ranks = ["0"] * n
+        shapes = ["NULL"] * n
+        dtypes = ["MOJOLEARN_LAYOUT_DLPACK"] * n
     if n:
         out += ["    static const char *const k%d[] = {%s};" % (k, ", ".join(names)),
                 "    const void *const p%d[] = {%s};" % (k, ", ".join(ptrs)),
@@ -1273,6 +1363,8 @@ def _c_function(case, k):
         tables = "NULL, NULL, NULL, NULL, NULL"
     out.append("    function_case(%s, %s, %s, v%d_n, v%d_keys, v%d_kinds, v%d_numbers, v%d_integers, v%d_texts, %d, %s);" % (
         c_str(case["case"]), c_str(case["path"]), c_str(case["output_name"]), k, k, k, k, k, k, n, tables))
+    if lent:
+        out += ["    for (int j = 0; j < %d; ++j) mojolearn_dlpack_free((void *)(intptr_t)m%d[j], 0);" % (n, k)]
     return ["    {"] + ["    " + line for line in out] + ["    }"]
 
 

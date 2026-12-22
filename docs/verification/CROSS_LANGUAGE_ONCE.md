@@ -59,8 +59,15 @@ INSTALL_CHECK report <runtime_report's JSON: the library's version, vendor and s
 XLANG	<case>	state	<the core's fitted digest>
 XLANG	<case>	<part>	<the digest>	<dtype>	<rows>x<cols>[	held=<dtype>]
 XLANG	<case>	<part>	REFUSED	<the error, one line>
+XLANG	<case>	<part>	NOT_APPLICABLE	<why>
 XLANG_END	<the number of cases run>
 ```
+
+`NOT_APPLICABLE` is printed only for a case the case list declares that language omits (a `<case> not_applicable
+<language> - <why>` line): the CPU DLPack element, `cumulative_trapezoid_dlpack`, is such a case for MATLAB (no DLPack
+owner) only; Python lends its NumPy arrays with `mojolearn.dlpack_lend`. That element is the `cumulative_trapezoid`
+call with both arrays lent by the core as CPU DLPack tensors (each language's lend) and given in the direct form; its
+answer must be the host arrays' answer.
 
 A part is `state` (the core's fitted digest, `mojolearn_member_digest`, of the model the language built: it proves the
 language handed the core the same values, X and y) or the method or output name: the core's public function `digest`
@@ -88,6 +95,9 @@ never hides an answer of the wrong dtype. The adapters compute nothing; the dige
 5. every digest of a case and part is the same in every language and column;
 5b. every answer names the dtype and rows x cols the language handed to `digest`, the same in every language and
    column (a language that saw another dtype or shape fails, named);
+5c. every `NOT_APPLICABLE` line is listed in the record and never counts as agreement; a language that prints one for a
+   case the case list does not declare it omits fails, named, and so does a case no language answers;
+5d. a case of kind `dlpack` answers its target case's digests, part by part;
 6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain version,
    what ran it (`ran_as`: the MATLAB row run by GNU Octave, where no MATLAB licence is on the machine, is recorded as
    GNU Octave, never as MATLAB), the library version, the machine (GPU model, driver, OS, CPU), every digest and what

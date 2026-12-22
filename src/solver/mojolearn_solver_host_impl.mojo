@@ -56,8 +56,10 @@ def cd_fit_host_into(
     cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32,
     tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
-    precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False,
+    precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False, seed: Int = 0,
 ) raises -> Int:
+    # lane w689: `shuffle` / `seed` (selection='random', random_state) go to the oracle as they are; it draws each
+    # visit's coordinate with the device's draw (solver/impl/cd_selection.mojo)
     var n_iter = 0
     # `cd_fit_host`'s guards, then `cd_fit_traced`'s, in their order and
     # words, before anything is read.
@@ -76,13 +78,7 @@ def cd_fit_host_into(
         )
     if n_rows <= 1:
         raise Error("Parameter n_rows: number of rows cannot be less than two")
-    if shuffle:
-        raise Error(
-            "Parameter shuffle: REFUSED BY NAME (cuML selection='random')."
-            " A random coordinate order would not give the same result on"
-            " every machine; only the cyclic order (shuffle=False,"
-            " selection='cyclic') is implemented, so pass shuffle=False."
-        )
+    # lane w689: shuffle (selection='random') is served; the refusal that stood here is gone (the device's too)
     if alpha < Float32(0.0):
         raise Error("Expected alpha >= 0, got " + String(alpha))
     if l1_ratio < Float32(0.0) or l1_ratio > Float32(1.0):
@@ -124,23 +120,29 @@ def cd_fit_host_into(
         var w = read_f32(sw_address, n_rows)
         out = cd_oracle_fit_weighted(
             x, y, w, n_rows, n_cols, fit_intercept, epochs, alpha,
-            l1_ratio, tol, gram, positive, start,
+            l1_ratio, tol, gram, positive, start, shuffle, seed,
         )
     else:
         # lane w643: `positive` (scikit-learn's positive=True), the device's rule on the host column
-        out = cd_oracle_fit(
-            x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start
-        )
+        if shuffle:
+            # lane w689 (selection='random'): the drawing instantiation, chosen once per fit
+            out = cd_oracle_fit[True](
+                x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start,
+                seed,
+            )
+        else:
+            out = cd_oracle_fit(
+                x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start
+            )
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
     for j in range(n_cols):
         cp[j] = out.coef[j]
     ip[0] = out.intercept
-    # (lane w695) info[1]: scikit-learn's dual_gap_, the last duality gap over the rows, as the device column writes it
-    # (solver/estimator.mojo `cd_fit_host`: float32 of gap / n_rows; lane w520-s1a, every caller sends two info words).
-    # The host column wrote none, so every CPU fit answered dual_gap_ 0.0 (the first verify run, local-units-r9:
-    # identity.cd-precompute.worked / .false, their hand-worked gaps 9.17e-09 / 9.13e-09) and a CPU and a GPU fit
-    # differed. One store per fit
+    # lane w689 (found while plumbing the seed): the second info word, dual_gap_, the device column writes
+    # (solver/estimator.mojo `cd_fit_host`: the last gap over the rows) and the host column left unwritten, so a CPU
+    # fit's dual_gap_ read the caller's zero fill; the same expression as the device's. Audit w689a: written after
+    # the length check with the other outputs (the refusal says "nothing written")
     ip[1] = Float32(out.gap / Float64(n_rows))
     n_iter = out.n_iter
     return n_iter

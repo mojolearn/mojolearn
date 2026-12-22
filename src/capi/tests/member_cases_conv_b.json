@@ -1176,7 +1176,7 @@
        {"method": "fit", "on": "$b2", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},
                    {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}],
-        "refusal": {"text": "NotImplementedError: ensemble=2 is not implemented: True or False. Refused by name rather than accepted and ignored."}},
+        "refusal": {"text": "NotImplementedError: ensemble=2 is not implemented: 'auto', True or False. Refused by name rather than accepted and ignored."}},
        {"make": {"estimator": "CalibratedClassifierCV", "construct": [{"param": "estimator", "ref": "$nb"}, {"param": "cv", "kind": "str", "value": "prefit"}]}, "as": "$b3"},
        {"method": "fit", "on": "$b3", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},
