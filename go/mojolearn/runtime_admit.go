@@ -299,6 +299,16 @@ func (m *Model) heldArrays() []Array {
 	return m.held
 }
 
+// holdMore keeps the arrays a method added to the held ones (lane w667, the manifest's "holds": an optimizer's
+// AddParamGroup), after the core took them: every later "held" block passes them after the others, in this order.
+// The caller's own slices, kept as the construction's are; nothing copied.
+func (m *Model) holdMore(arrays []Array) {
+	if m == nil {
+		return
+	}
+	m.held = append(m.held, arrays...)
+}
+
 // heldOf is the arrays ANOTHER estimator keeps (adapters4, genfix4 G4-2, the manifest's "held_by": GradScaler.Step's
 // optimizer passes its own params first in the block); none for nil or an estimator that keeps none (the core then
 // refuses the call in its words). The caller's own slices, nothing copied.

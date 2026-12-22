@@ -1342,6 +1342,7 @@ def admit_rs(e, m, cell, names):
     order = []  # lane adapt2: the array block in the DECLARED order ((form, expr)), held arrays and several lists
     named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
     extra = []  # adapters4 (genfix4 G4-2): (param, arg) of an estimator param whose held arrays the block passes
+    holds_arg = None  # lane w667: the argument whose arrays the call adds to the held ones (plan "holds")
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays (self.held), no argument
@@ -1381,7 +1382,11 @@ def admit_rs(e, m, cell, names):
             variadic = ("named", arg)
             continue
         if a.get("variadic"):
-            args.append("%s: &[ArrayRef<'_>]" % arg)
+            # lane w667 (task O, plan "holds"): arrays the method ADDS to the held ones (add_param_group) are borrowed
+            # for the estimator's life ('p, as the construction's), kept in `held` after the call
+            args.append("%s: &[ArrayRef<'%s>]" % (arg, "p" if a.get("holds") else "_"))
+            if a.get("holds"):
+                holds_arg = arg
             variadic = ("list", arg)
             order.append(("list", arg))
             continue
@@ -1440,9 +1445,14 @@ def admit_rs(e, m, cell, names):
     else:
         call = "self.inner.call_admit(%s.get()?, &arrays_, %s, &[%s], Some(options))" % (
             cell, keys, ", ".join(rust_str(k) for k in kinds))
-    sig = ", ".join(["&self"] + args + ["options: &Options<'_>"])
+    sig = ", ".join(["&mut self" if holds_arg else "&self"] + args + ["options: &Options<'_>"])
+    if holds_arg and not (not outs or set(kinds) <= {"none", "self"}):
+        raise ValueError("Rust template: %s: a method holding arrays (\"holds\") answers nothing" % where)
     if not outs or set(kinds) <= {"none", "self"}:
-        lines += ["    pub fn %s(%s) -> Result<()> {" % (name, sig)] + body + ["        %s?;" % call, "        Ok(())"]
+        # (lane w667: the added arrays held after the core took them, so every later held block passes them)
+        keep = ["        self.held.extend_from_slice(%s);" % holds_arg] if holds_arg else []
+        lines += ["    pub fn %s(%s) -> Result<()> {" % (name, sig)] + body + ["        %s?;" % call] + keep + [
+            "        Ok(())"]
     elif len(outs) == 1 and kinds[0] in ("tensor", "int"):
         lines += ["    pub fn %s(%s) -> Result<i64> {" % (name, sig)] + body + ["        %s?.word(0)" % call]
     elif len(outs) == 1 and kinds[0] == "scalar":

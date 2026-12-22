@@ -1515,6 +1515,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     fixed = {"opts", "e"}
     order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included
     named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
+    holds_arg = None  # lane w667: the argument whose arrays the call adds to the held ones
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
@@ -1540,6 +1541,8 @@ def admit_method_go(names, t, m, var, made, call_options):
             formals.append("%s []Array" % arg)
             variadic = arg
             order.append(("list", arg))
+            if a.get("holds"):
+                holds_arg = arg  # lane w667 (plan "holds"): kept with the held arrays after the call (holdMore)
             continue
         formals.append("%s Array" % arg)
         arrays.append(arg)
@@ -1597,9 +1600,13 @@ def admit_method_go(names, t, m, var, made, call_options):
     lines = []
     call = "modelOf(e).callAdmit(%s, arrs_, keys_, %s, %s)" % (var, admit_outs_go(m), opts)
     sig = ", ".join(formals + ["opts ...CallOption"])
+    if holds_arg and not (not outs or set(kinds) <= {"none"}):
+        raise ValueError("Go template: %s: a method holding arrays (\"holds\") answers nothing" % m["name"])
     if not outs or set(kinds) <= {"none"}:
+        # (lane w667: the added arrays kept with the held ones once the core took them)
+        keep = ["\tif err == nil {", "\t\tmodelOf(e).holdMore(%s)" % holds_arg, "\t}"] if holds_arg else []
         lines += [doc + ".", "func (e *%s) %s(%s) error {" % (t, go, sig), "\t" + block,
-                  "\t_, err := " + call, "\treturn err", "}", ""]
+                  "\t_, err := " + call] + keep + ["\treturn err", "}", ""]
     elif kinds == ["self"]:
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t),
                   "\t" + block, "\tif _, err := %s; err != nil {" % call, "\t\treturn nil, err", "\t}",
