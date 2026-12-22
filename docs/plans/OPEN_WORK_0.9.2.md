@@ -226,7 +226,16 @@ fits, a judged verify lane, a fault arm, one library unit.
   measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched); (2)
   no deterministic fault arm exists for "the selection word ignored" (the cyclic order also reaches the orthogonal
   lanes' exact answer); the repeat lanes' cross-column digests cover it only as far as the stream's first epochs differ
-  from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen.
+  from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen. Audit w689a narrowed (2):
+  the three same_as twins now run the same problem through another route or class (the weighted ElasticNet, ElasticNet
+  with l1_ratio 1 on the Gram kernel, MultiTaskLasso), so a route or a class's schema row that drops the selection or
+  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs). (3) found by audit
+  w689a, not w689's: a saved `Lasso` / `ElasticNet` model file (`mojolearn-cd-1`, core/native_archive_writer.mojo
+  `native_archive_cd_members`) keeps alpha, l1_ratio, tol, fit_intercept and max_iter only, so a loaded model's
+  get_params() shows the defaults of selection, random_state, positive, precompute and warm_start whatever was fitted;
+  the fitted coefficients load right. The fix adds those words to the format's `hyper` / `meta` members (writer and
+  reader in core/, a shared-core change that owes every family's rebuild: the orchestrator's call, with the next
+  change to the archive format).
 
 - (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
   Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident

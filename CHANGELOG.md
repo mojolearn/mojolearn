@@ -13,7 +13,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (the row sweeps, the Gram sweeps, the weighted fit, every fold's path and the final fit of the CV forms, every alpha
   of a path). The random order comes from Mojolearn's own random stream: the same on every device and in every
   language for one seed, but not scikit-learn's order, so a random fit is not scikit-learn's fit bit for bit (both
-  reach the same minimizer). `random_state` is now read by these estimators (None is the fixed seed 0). A fit that
+  reach the same minimizer). `random_state` is now read by these estimators (None is the fixed seed 0) and, as in scikit-learn, must be None or
+  an int in [0, 2**32 - 1]. A fit that
   leaves `selection='cyclic'` runs as before. On the CPU, `dual_gap_` of `Lasso` / `ElasticNet` now holds the fit's
   duality gap (it read 0.0).
 - **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
