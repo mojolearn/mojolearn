@@ -21,6 +21,11 @@ WELCH (welch, periodogram): sig_wstat_kernel (one thread per segment: its mean a
 segment word: detrended, windowed), the FFT family's device pass over every segment at once
 (x_fft/device/fft_device.mojo `fft_device_pass`, on this binding's context, its tables kept in the FFT family's
 store), sig_wpower_kernel (one thread per output word: the average over the segments). One download.
+(lane w678) average='median': sig_wmedian_kernel / sig_csd_median_kernel, one thread per bin, each sorting its own
+nseg (csd: 2 nseg) words of one workspace made once per call for the median only. csd of x and y of different
+shapes: each input's rows over its own lines (sig_wstat_kernel[PAD=True]: zeros past a line's n) and
+sig_csd_kernel[BC=True] / sig_csd_median_kernel[BC=True] map each output line to its x and y lines over the
+uploaded geometry table. Every such choice is a compile-time variant picked once per launch.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -32,12 +37,12 @@ from std.memory import bitcast
 from signal.sig_body import (
     fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
     welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
-    cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line,
+    cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line, csd_src_line, welch_median_point, csd_median_point,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,
-    welch_centre, welch_sxx, sig_program_read, sig_program_count,
+    welch_centre, welch_sxx, sig_program_read, sig_program_count, SIG_AVG_MEDIAN,
 )
 from signal.changepoint import (
     pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
@@ -240,7 +245,7 @@ def sig_sosfiltfilt_kernel(
     sosfiltfilt_line(x, y, sos, Int(nsec), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
 
 
-def sig_wstat_kernel(
+def sig_wstat_kernel[PAD: Bool](
     x: MutPointer[Float32, MutAnyOrigin],
     x2: MutPointer[Float32, MutAnyOrigin],
     stats: MutPointer[Float32, MutAnyOrigin],
@@ -249,13 +254,17 @@ def sig_wstat_kernel(
     nseg: Int32,
     n: Int32,
     inner: Int32,
+    n2: Int32,
+    inner2: Int32,
     nperseg: Int32,
     step: Int32,
     detrend: Int32,
     centre: Float32,
     sxx: Float32,
 ):
-    """Segment row u of every line (`welch_stat_point`); rows from `units` on are the second input's (csd)."""
+    """Segment row u of every line (`welch_stat_point[PAD]`); rows from `units` on are the second input's (csd),
+    read over (n2, inner2) (lane w678: y's own length and lines; n and inner for one shape). PAD: zeros past a
+    line's n (csd of different lengths), chosen once per launch."""
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u >= Int(rows):
         return
@@ -264,11 +273,11 @@ def sig_wstat_kernel(
     var r = u - un if u >= un else u
     var line = r // ns
     if u >= un:
-        welch_stat_point(x2, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
-                         centre, sxx)
+        welch_stat_point[PAD](x2, stats, line, r - line * ns, u, Int(n2), Int(inner2), Int(nperseg), Int(step),
+                              Int(detrend), centre, sxx)
     else:
-        welch_stat_point(x, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
-                         centre, sxx)
+        welch_stat_point[PAD](x, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step),
+                              Int(detrend), centre, sxx)
 
 
 def sig_wseg_kernel(
@@ -282,6 +291,8 @@ def sig_wseg_kernel(
     nseg: Int32,
     n: Int32,
     inner: Int32,
+    n2: Int32,
+    inner2: Int32,
     nperseg: Int32,
     step: Int32,
     detrend: Int32,
@@ -290,7 +301,7 @@ def sig_wseg_kernel(
     padtype: Int32,
 ):
     """Segment word e = u x nperseg + i of every segment row (`welch_seg_point`); rows from `units` on are the
-    second input's (csd)."""
+    second input's (csd), read over (n2, inner2) (lane w678; n and inner for one shape)."""
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(total):
         return
@@ -301,7 +312,7 @@ def sig_wseg_kernel(
     var r = u - un if u >= un else u
     var line = r // ns
     if u >= un:
-        welch_seg_point(x2, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
+        welch_seg_point(x2, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n2), Int(inner2), np, Int(step),
                         Int(detrend), centre, Int(edge), Int(padtype))
     else:
         welch_seg_point(x, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
@@ -352,9 +363,10 @@ def sig_stft_kernel(
     stft_out_point(spec, y, line, k, rest - k * ns, ns, kp, Int(inner), Int(nfft), onesided != 0, scale, Int(mode))
 
 
-def sig_csd_kernel(
+def sig_csd_kernel[BC: Bool](
     spec: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
+    geo: MutPointer[Int64, MutAnyOrigin],
     total: Int32,
     nseg: Int32,
     units: Int32,
@@ -364,13 +376,75 @@ def sig_csd_kernel(
     onesided: Int32,
     scale: Float32,
 ):
-    """Output word e = line x keep + k (`csd_point`)."""
+    """Output word e = line x keep + k (`csd_point`). BC (lane w678, chosen once per launch): x and y of different
+    shapes, the output line's x and y lines by `csd_src_line` over the geometry table `geo` (unread otherwise)."""
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(total):
         return
     var kp = Int(keep)
     var line = e // kp
-    csd_point(spec, y, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale)
+    var xl = line
+    var yl = line
+    comptime if BC:
+        xl = csd_src_line(geo, line, 0)
+        yl = csd_src_line(geo, line, 1)
+    csd_point(spec, y, line, xl, yl, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0,
+              scale)
+
+
+def sig_wmedian_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+    bias: Float32,
+):
+    """lane w678: bin e = line x keep + k of welch(average='median') (`welch_median_point`; its nseg words of the
+    workspace `work`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    welch_median_point(spec, y, work, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale,
+                       bias)
+
+
+def sig_csd_median_kernel[BC: Bool](
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    geo: MutPointer[Int64, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    units: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+    bias: Float32,
+):
+    """lane w678: bin e = line x keep + k of csd(average='median') (`csd_median_point`; its 2 nseg words of the
+    workspace `work`); BC as `sig_csd_kernel`'s."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    var xl = line
+    var yl = line
+    comptime if BC:
+        xl = csd_src_line(geo, line, 0)
+        yl = csd_src_line(geo, line, 1)
+    csd_median_point(spec, y, work, line, xl, yl, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft),
+                     onesided != 0, scale, bias)
 
 
 def sig_istft_kernel(
@@ -692,13 +766,39 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var nseg = p.nc
     var nperseg = p.p0
     var keep = p.n_out
-    var units = lines * nseg
     var csd = p.op == SIG_OP_CSD
-    var rows = 2 * units if csd else units
-    var x = _up(ctx, p.x, lines * p.n)
-    var x2 = _up(ctx, p.w22 if csd else 0, lines * p.n)
+    # lane w678: csd of x and y of different shapes (w21 = 1): each input's own line geometry from the table at `a`
+    # (host words the entry made; the table itself goes up for the output's line map); one shape: the output's
+    var shapes = csd and p.w21 == 1
+    var nx = p.n
+    var ix = p.inner
+    var lx = lines
+    var ny = p.n
+    var iy = p.inner
+    var ly = lines
+    var geo_words = 1
+    if shapes:
+        var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.a)
+        nx = Int(g[0])
+        ix = Int(g[1])
+        lx = Int(g[2])
+        ny = Int(g[3])
+        iy = Int(g[4])
+        ly = Int(g[5])
+        geo_words = 7 + 3 * Int(g[6])
+    var units = lx * nseg
+    var rows = units + ly * nseg if csd else units
+    var x = _up(ctx, p.x, lx * nx)
+    var x2 = _up(ctx, p.w22 if csd else 0, ly * ny)
     var win = _up(ctx, p.b, nperseg)
     var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * rows, 1))
+    # the geometry table on the device for the different-shape form only; the one-shape csd launch is handed stats'
+    # address in its place, which its compile-time branch never reads (no buffer made for it)
+    var held_i = List[DeviceBuffer[DType.int64]]()
+    var geo = stats.unsafe_ptr().bitcast[Int64]().unsafe_origin_cast[MutAnyOrigin]()
+    if shapes:
+        held_i.append(_up_i64(ctx, p.a, geo_words))
+        geo = held_i[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var segs = ctx.enqueue_create_buffer[DType.float32](max(rows * nperseg, 1))
     var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * rows * keep, 1))
     var stft = p.op == SIG_OP_STFT
@@ -708,16 +808,23 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var edge = p.w20 if stft else 0
     var padtype = p.w21 if stft else PAD_NONE
     if p.p3 != SIG_DETREND_NONE:
-        ctx.enqueue_function[sig_wstat_kernel](
-            x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(p.n),
-            Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
-            grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
-        )
+        if shapes:
+            ctx.enqueue_function[sig_wstat_kernel[True]](
+                x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(nx),
+                Int32(ix), Int32(ny), Int32(iy), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
+                grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[sig_wstat_kernel[False]](
+                x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(nx),
+                Int32(ix), Int32(ny), Int32(iy), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
+                grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
     var words = rows * nperseg
     ctx.enqueue_function[sig_wseg_kernel](
         x.unsafe_ptr(), x2.unsafe_ptr(), segs.unsafe_ptr(), win.unsafe_ptr(), stats.unsafe_ptr(), Int32(words),
-        Int32(units), Int32(nseg), Int32(p.n), Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre,
-        Int32(edge), Int32(padtype),
+        Int32(units), Int32(nseg), Int32(nx), Int32(ix), Int32(ny), Int32(iy), Int32(nperseg), Int32(p.p1),
+        Int32(p.p3), centre, Int32(edge), Int32(padtype),
         grid_dim=(_grid(words), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     var dims = List[Int]()
@@ -729,6 +836,13 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
                     FftPass(1, p.p2, keep, False, False, Float32(1), False), False, False, False,
                     spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var onesided = Int32(1 if p.onesided else 0)
+    # lane w678: average='median' needs each bin's segment values kept: a workspace of nseg words a bin (2 nseg for
+    # csd), made for the median only (no buffer otherwise)
+    var median = not stft and p.w19 == SIG_AVG_MEDIAN
+    var held_f = List[DeviceBuffer[DType.float32]]()
+    if median:
+        held_f.append(ctx.enqueue_create_buffer[DType.float32](max(lines * keep * nseg * (2 if csd else 1), 1)))
+    var bias = bitcast[DType.float32](UInt32(p.w20))
     if stft:
         var total = lines * keep * nseg
         ctx.enqueue_function[sig_stft_kernel](
@@ -736,13 +850,43 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
             onesided, p.scale, Int32(p.w19),
             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    elif csd:
+    elif median and csd:
         var total = lines * keep
-        ctx.enqueue_function[sig_csd_kernel](
-            spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(units), Int32(keep), Int32(p.inner),
-            Int32(p.p2), onesided, p.scale,
+        var wk = held_f[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if shapes:
+            ctx.enqueue_function[sig_csd_median_kernel[True]](
+                spec.unsafe_ptr(), y.unsafe_ptr(), wk, geo, Int32(total), Int32(nseg), Int32(units), Int32(keep),
+                Int32(p.inner), Int32(p.p2), onesided, p.scale, bias,
+                grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[sig_csd_median_kernel[False]](
+                spec.unsafe_ptr(), y.unsafe_ptr(), wk, geo, Int32(total), Int32(nseg), Int32(units), Int32(keep),
+                Int32(p.inner), Int32(p.p2), onesided, p.scale, bias,
+                grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+    elif median:
+        var total = lines * keep
+        var wk = held_f[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[sig_wmedian_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), wk, Int32(total), Int32(nseg), Int32(keep), Int32(p.inner),
+            Int32(p.p2), onesided, p.scale, bias,
             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
+    elif csd:
+        var total = lines * keep
+        if shapes:
+            ctx.enqueue_function[sig_csd_kernel[True]](
+                spec.unsafe_ptr(), y.unsafe_ptr(), geo, Int32(total), Int32(nseg), Int32(units), Int32(keep),
+                Int32(p.inner), Int32(p.p2), onesided, p.scale,
+                grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[sig_csd_kernel[False]](
+                spec.unsafe_ptr(), y.unsafe_ptr(), geo, Int32(total), Int32(nseg), Int32(units), Int32(keep),
+                Int32(p.inner), Int32(p.p2), onesided, p.scale,
+                grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
     else:
         var total = lines * keep
         ctx.enqueue_function[sig_wpower_kernel](
@@ -754,6 +898,8 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     _ = hold^  # drained by the download's wait
     _ = x^
     _ = x2^
+    _ = held_i^  # the geometry table and the median's workspace, read by the launches above
+    _ = held_f^
     _ = win^
     _ = stats^
     _ = segs^
