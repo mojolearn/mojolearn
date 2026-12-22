@@ -292,6 +292,11 @@ void a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once() {
         CHECK(has(line(last_call(), "array weights"), "layout=dlpack") && has(line(last_call(), "array weights"),
                                                                               "sum=10"));
         CHECK(dlpack_deleted == 0);
+        // lane w701: the same owner where a function WRITES (nn.init, clip_grad_norm_): the writable InOut carries the
+        // tensor's address and the direct form's word, as Input::dlpack does
+        const mojolearn::InOut written = mojolearn::InOut::dlpack(owner);
+        CHECK(written.present() && written.input().data() == owner.get() &&
+              written.input().dtype() == MOJOLEARN_LAYOUT_DLPACK);
     }
     CHECK(dlpack_deleted == 1);  // the owner, once
     delete managed;

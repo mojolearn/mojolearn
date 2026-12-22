@@ -805,6 +805,18 @@ def test_sequence_of_gives_size_and_get_over_the_methods_answer():
     assert "def layers (m : Toy)" in plain and "def size (m : Toy)" not in plain
 
 
+def test_a_method_named_as_the_templates_own_definition_is_escaped():
+    """Lane w701 (`own_definitions`): the sequence protocol's `size` / `get` and the varargs `ofLayers` are taken before
+    the methods are named, so a core method of such a name gets the trailing "_" every taken name gets (it failed the
+    generation); a class with neither fact keeps the method's plain name."""
+    with_ = _listed(sequence=True)
+    with_ = dict(with_, methods=list(with_["methods"]) + [method("size")])
+    text, _left = offered_text(with_)
+    assert "def size (m : Toy) : IO Nat := do" in text and "def size_ (m : Toy)" in text
+    plain, _left = offered_text(estimator([fit(), method("size")]))
+    assert "def size (m : Toy)" in plain and "size_" not in plain
+
+
 def test_another_operation_returning_the_model_is_offered():
     # lane w620c (a parity defect: "returns the model from an operation that is not a fit" left 129 methods out of
     # Lean, TfidfTransformer, FeatureHasher and DictVectorizer whole): the C shim's RESULT call, the wrapper IO Unit

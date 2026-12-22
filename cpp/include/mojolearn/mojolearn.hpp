@@ -1827,6 +1827,12 @@ public:
         return InOut(Input::shaped(static_cast<const T *>(data), shape));
     }
 
+    /// A DLPack tensor the function writes in place (lane w701): the owner's tensor in the direct form (Input::dlpack),
+    /// taken from a NON-CONST owner of writable memory: a tensor its producer marked read-only is refused in the core's
+    /// words, a device tensor too (a function reads and writes host arrays). A `dlpack_lend` tensor over a const array is
+    /// a read view: do not give it here.
+    static InOut dlpack(DLPackTensor &tensor) noexcept { return InOut(Input::dlpack(tensor)); }
+
     /// The Input the call sends (the same pointer, extents and element type).
     const Input &input() const noexcept { return in_; }
     bool present() const noexcept { return in_.present(); }

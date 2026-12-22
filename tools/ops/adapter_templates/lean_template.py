@@ -551,6 +551,24 @@ def tree_param(p):
     return p["tree"]
 
 
+def of_items_name(vp):
+    """The varargs constructor's Lean name (`varargs_lean`: Sequential's `layers` -> `ofLayers`)."""
+    stem = camel(vp["name"])
+    return def_name("of" + stem[:1].upper() + stem[1:], "the constructor")
+
+
+def own_definitions(e):
+    """Lane w701: the names this template defines in class `e`'s namespace beside its methods (the manifest's "varargs":
+    `ofLayers`; its "sequence_of": `size`, `get`), taken before the methods are named, so a core method of such a name
+    is escaped as any taken name is (`taken_name`); empty for every other class."""
+    own = set()
+    if e.get("varargs_param") is not None:
+        own.add(of_items_name(e["varargs_param"]))
+    if e.get("sequence_of"):
+        own |= {"size", "get"}
+    return own
+
+
 def lean_offered(plans):
     """(estimators, left): the estimators Lean offers, each with `offered_methods` (with their Lean names), and
     `offered_attributes`; every estimator, method and attribute left out with its reason."""
@@ -595,7 +613,7 @@ def lean_offered(plans):
             left.append((name, None, why))
             continue
         seen.add(name)
-        taken = set(ESTIMATOR_RESERVED)
+        taken = set(ESTIMATOR_RESERVED) | own_definitions(e)
         methods, attrs, has_fit = [], [], False
         for m in e["methods"]:
             if m["name"] == "fit" and e["construct_input"]:
@@ -1239,7 +1257,7 @@ def for_in_lines(e, methods):
             "    return acc", ""]
 
 
-def sequence_lean(e, methods, attrs):
+def sequence_lean(e, methods):
     """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
     model[i] in Lean's protocol names (PROTOCOL_NAMES: len -> size, getitem -> get, from 0), over that method's
     answer: the core's list, the RESULT's root, which the C file's one nested reader answers as a `Value.list`
@@ -1251,10 +1269,10 @@ def sequence_lean(e, methods, attrs):
               and iterated_of(e, m) is None), None) if seq else None
     if m is None:
         return []
-    taken = {x.get("lean_name") for x in methods} | {a.get("lean_name") for a in attrs}
-    if any(x.get("protocol") in ("len", "getitem") for x in methods) or {"size", "get"} & taken:
-        raise ValueError("lean_template: %s states sequence_of %s and a len / getitem method (or a size / get): both "
-                         "would be its size / get" % (e["name"], seq))
+    # (lane w701: a core method or attribute named size / get is escaped, `own_definitions`; two protocols are not)
+    if any(x.get("protocol") in ("len", "getitem") for x in methods):
+        raise ValueError("lean_template: %s states sequence_of %s and a len / getitem method: both would be its "
+                         "size / get" % (e["name"], seq))
     name, get = e["name"], m["lean_name"]
     return [doc("Python's `len(%s)`: the number of items `%s` answers (the core's list)." % (name, get)),
             "def size (m : %s) : IO Nat := do" % name,
@@ -1281,10 +1299,7 @@ def varargs_lean(e, name):
             or e["dict_delivered"]):
         return []
     field = ident(camel(vp["name"]))
-    stem = camel(vp["name"])
-    fn = def_name("of" + stem[:1].upper() + stem[1:], "the constructor")
-    if any(m.get("lean_name") == fn for m in e.get("offered_methods", ())):
-        raise ValueError("lean_template: %s: its varargs constructor %s meets a method of that name" % (name, fn))
+    fn = of_items_name(vp)  # (taken before the methods were named, `own_definitions`: no method has it)
     return [doc("A new `%s` with `%s` given as an array of models (Python's `%s(*%s)`; each coerces to `Estimator`), "
                 "then its other parameters; one list, as the field sends it (leave that field unset). The models are "
                 "declarations the core copies at construction." % (name, vp["name"], name, vp["name"])),
@@ -1341,7 +1356,7 @@ def estimator_text(e, first_slot):
                                                                               lean_string(a["name"])))
         out.append("")
     out += for_in_lines(e, methods)
-    out += sequence_lean(e, methods, attrs)
+    out += sequence_lean(e, methods)
     # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..
     # loadState; saveModel / loadModel where the model file serves the class) are ONE macro line each
     # (Mojolearn/Runtime.lean `mojolearn_common` / `mojolearn_model_file`): the same names, signatures and docs

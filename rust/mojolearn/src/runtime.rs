@@ -6823,6 +6823,18 @@ impl<'a> DlpackTensor<'a> {
         let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
         Ok(ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData })
     }
+
+    /// The tensor where a function WRITES an array in place (`nn.init`'s tensor, `clip_grad_norm_`'s gradients, an
+    /// `out=`) or an optimizer steps it (lane w701): an [`ArrayMut`] over the tensor in the direct form, borrowed
+    /// mutably for the call. A tensor its producer marked read-only, or one on a device, is refused in the core's
+    /// words; a lent tensor ([`DlpackTensor::lend`]) is refused here, as [`DlpackTensor::as_output`] refuses it.
+    pub fn as_array_mut(&mut self) -> Result<ArrayMut<'_>> {
+        if self.read_view {
+            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
+                borrowed array: the core cannot write it; lend the array itself as an ArrayMut"));
+        }
+        Ok(ArrayMut { array: self.as_array(), _borrow: PhantomData })
+    }
 }
 
 impl<'b> From<&'b DlpackTensor<'_>> for View<'b> {
