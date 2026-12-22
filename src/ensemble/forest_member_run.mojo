@@ -167,6 +167,7 @@ from ensemble.forest_fit_request import (
 from ensemble.forest_fit_request import forest_set_trees  # lane w665: a warm fit's new tree count
 from core.member_held_block import MEMBER_HELD_CARRY  # lane w665: the set_params carry walk (the split gains)
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: n_estimators unchanged
+from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: 'balanced' under warm
 from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
@@ -1590,7 +1591,7 @@ def _join_trees(slot: _SlotPtr, mut kept: _ForestTrees) raises:
 
 
 def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, cols: Int,
-               classes: Int, mo: MultiOutputShape, targets: Int, tree_importance: Bool) raises -> Int:
+               classes: Int, mo: MultiOutputShape, targets: Int, tree_importance: Bool, balanced: Bool) raises -> Int:
     """(lane w665) THE WARM START of a fit whose state holds a fitted forest and asks `warm_start` (`_warm_asked`):
     scikit-learn's rule (BaseForest.fit): n_more = n_estimators - len(estimators_); below zero its ValueError, in its
     words; zero its UserWarning (this fit's one notice, MEMBER_NOTICE_WARM_NO_TREES) and nothing changes: answers 0, and
@@ -1614,6 +1615,9 @@ def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
                 + "fitted without it grows no tree here (warm_start=True with n_estimators unchanged); raise "
                 + "n_estimators or fit with warm_start=False")
         slot[].notices = List[Float64]()
+        if balanced:
+            # scikit-learn's class_weight='balanced' warning under warm_start comes first (its y check, before the count)
+            member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
         member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
         return 0
     if (call[].flags & FM_FLAG_TREE_START) != 0 or tree_importance:
@@ -1811,7 +1815,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var kept_trees = 0
     var warm = _warm_asked(slot)
     if warm and slot[].fitted:
-        kept_trees = _warm_plan(slot, call, estimator, cols, classes, mo, targets, tree_importance)
+        kept_trees = _warm_plan(slot, call, estimator, cols, classes, mo, targets, tree_importance, cw_balanced)
         if kept_trees == 0:
             return  # n_estimators unchanged: the forest, its snapshot and its outputs as they were (the warning only)
     _release_snapshot(slot)
@@ -2026,6 +2030,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # THE NODE COUNTS for every fit (`_store_export`): row counts, or the weight units of a fit over the image's
     # weighted objective (sample_weight, or the class_weight rows folded in above)
     _store_export(slot, key, handle, cols, classes)
+    if warm and cw_balanced:
+        # (lane w665) scikit-learn's UserWarning for class_weight='balanced' under warm_start, at every such fit
+        member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
@@ -2675,6 +2682,8 @@ def _public_name(slot: _SlotPtr, estimator: String) -> String:
     2026-12-05: the schema's names, core/schema/forest.json; the family word "RandomForest" / "ExtraTrees" /
     "DecisionTree" plus Classifier / Regressor). Built only on a refusal path: nothing on a call that passes.
     """
+    if slot[].rte:
+        return String("RandomTreesEmbedding")  # (lane w665) the embedding's warm-start refusals name it
     return estimator + (String("Classifier") if slot[].classifier else String("Regressor"))
 
 
@@ -3621,28 +3630,48 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
     var cols = call[].x.cols
-    _release_snapshot(slot)
-    slot[].fitted = False
+    # (lane w665) THE WARM START (`_fit`'s, scikit-learn's RandomTreesEmbedding.fit_transform -> BaseForest.fit): a
+    # fitted embedding asked warm_start grows only n_estimators - len(estimators_) more trees on the same targets
+    # (stream 0 of the seed, the same words every fit) and keeps the fitted ones; an unchanged count warns and fits no
+    # tree (a fit_transform still transforms X with the fitted forest, as scikit-learn's does). One slot read per fit
+    var warm = _warm_asked(slot)
+    var kept_trees = 0
+    var grows = True
+    if warm and slot[].fitted:
+        kept_trees = _warm_plan(slot, call, estimator, cols, 0, MultiOutputShape(), 1, False, False)
+        grows = kept_trees > 0
     slot[].rte_embedding = List[Float64]()  # a previous fit_transform's kept RESULT block
     slot[].rte_rows = 0
-    var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
-    config.criterion = slot[].criterion
-    config.rows_fraction = slot[].rows_fraction
-    var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
-    # The door's X: `_x_for(X, True)` borrows a C-order float32 matrix of more than one row and column (row-major
-    # entry) and copies anything else column-major; a thin X's column-major words ARE its row-major words, so the
-    # member passes the call's own words with the entry the door picks.
-    var row_major = rows > 1 and cols > 1
-    var seed = slot[].ints[13]
-    var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed)
-    _store_export(slot, key, handle, cols, 0)
-    slot[].imp = List[Float32]()
-    _clear_oob(slot)
-    slot[].fit_loop = [-1.0, -1.0]
-    slot[].fit_loop_ms = List[Float64]()
-    _rte_number(slot, glue)
-    _unprepared(slot, key)
-    slot[].fitted = True
+    if grows:
+        _release_snapshot(slot)
+        slot[].fitted = False
+        var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
+        config.criterion = slot[].criterion
+        config.rows_fraction = slot[].rows_fraction
+        if warm and len(config.ints) > FM_ET_SLOT_WARM:
+            # (lane w665) the image refuses its warm_start slot: the member serves it (once per fit that asks it)
+            config.ints[FM_ET_SLOT_WARM] = 0
+            config.floats[FM_ET_SLOT_WARM] = 0.0
+        var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
+        # The door's X: `_x_for(X, True)` borrows a C-order float32 matrix of more than one row and column (row-major
+        # entry) and copies anything else column-major; a thin X's column-major words ARE its row-major words, so the
+        # member passes the call's own words with the entry the door picks.
+        var row_major = rows > 1 and cols > 1
+        var seed = slot[].ints[13]
+        var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed, kept_trees)
+        var kept = _ForestTrees()
+        if kept_trees > 0:
+            kept = _take_trees(slot)  # (lane w665) moved out before the new trees' export takes their place
+        _store_export(slot, key, handle, cols, 0)
+        if kept_trees > 0:
+            _join_trees(slot, kept)  # (lane w665) the kept trees in front of the new ones
+        slot[].imp = List[Float32]()
+        _clear_oob(slot)
+        slot[].fit_loop = [-1.0, -1.0]
+        slot[].fit_loop_ms = List[Float64]()
+        _rte_number(slot, glue)
+        _unprepared(slot, key)
+        slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         if call[].dst.given() or call[].result_sink != 0:  # (lane w520-s4a) a result list: sparse_output's CSR
             _rte_transform(slot, call, estimator)
@@ -3927,8 +3956,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             return held
         var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
         if known[].rte:
-            # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer
-            return MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+            # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer; (lane w665) with the family's notices (the warm
+            # start's UserWarning when n_estimators is unchanged)
+            var rte_mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+            return (rte_mask | MEMBER_CAN_NOTICES) if notices else rte_mask
         # Kind AND settings exact: the RF-layout regressor whose every fit
         # computes out-of-bag outputs refuses weights (`_fit`; lane mf-rfe6:
         # the importance fit takes them).
@@ -4068,6 +4099,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                 and call[].block == FM_QUERY_DECISION_PATH):
             _decision_path[False](slot, call, "RandomTreesEmbedding")  # lane w520-s4: the ExtraTrees layout's input
+        elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+                call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # (lane w665) FIT NOTICES by name (the warm start's), as every forest state's below
+            call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                      MEMBER_NOTICE_WORDS, MEMBER_F64)
         elif operation == MEMBER_OP_EXPORT:
             _export(slot, call, estimator)
         elif operation == MEMBER_OP_IMPORT:

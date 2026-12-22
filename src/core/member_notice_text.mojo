@@ -48,6 +48,7 @@ from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1
 from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD  # lane w530-t18
 from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST  # audit w550-a7a
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: a leaf
+from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -319,6 +320,13 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w665: a forest's warm fit with n_estimators unchanged (sklearn/ensemble/_forest.py BaseForest.fit)
             found.add(MEMBER_NOTICE_CATEGORY_USER,
                       String("Warm-start fitting without increasing n_estimators does not fit new trees."))
+        elif code == MEMBER_NOTICE_WARM_BALANCED:
+            # lane w665: ForestClassifier._validate_y_class_weight under warm_start (sklearn/ensemble/_forest.py)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("class_weight presets \"balanced\" or \"balanced_subsample\" "
+                + "are not recommended for warm_start if the fitted data differs from the full dataset. In order to use "
+                + "\"balanced\" weights, use compute_class_weight (\"balanced\", classes, y). In place of y you can use "
+                + "a large enough sample of the full training set target to properly estimate the class frequency "
+                + "distributions. Pass the resulting weights as the class_weight parameter."))
         elif code == MEMBER_NOTICE_SELF_K_BEST:
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("k_best is larger than the amount of unlabeled samples. All "
                 + "unlabeled samples will be labeled in the first iteration"))
