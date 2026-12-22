@@ -527,11 +527,14 @@ def csd_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, units: Int,
 
 
 @always_inline
-def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j: Int, nseg: Int, nperseg: Int,
-                step: Int, nfft: Int, crop: Int, n_out: Int):
+def istft_point[W: Int = 1, PART: Int = 0](xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j: Int,
+                                           nseg: Int, nperseg: Int, step: Int, nfft: Int, crop: Int, n_out: Int):
     """Output word j of line `line` of istft: the overlap-add at position p = j + crop of every segment s with
     s step <= p < s step + nperseg (s ascending) of xsub[line, p - s step, s] fac[p - s step] (`fac` = window x
-    scaling), divided by the host-made norm word (sum of the squared window there, 1 where it is below 1e-10)."""
+    scaling), divided by the host-made norm word (sum of the squared window there, 1 where it is below 1e-10).
+    W = 1: real words (a one-sided input's irfft). W = 2 (lane w671, input_onesided=False): complex pairs, PART 0 the
+    real and 1 the imaginary word of each (SciPy's ifft and complex output); W and PART are compile-time, so the
+    one-sided path's words and arithmetic are as before."""
     var p = j + crop
     var s_hi = min(nseg - 1, p // step)
     var s_lo = 0
@@ -540,8 +543,9 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
     var acc = Float32(0)
     for s in range(s_lo, s_hi + 1):  # the overlap-add, segments ascending
         var i = p - s * step
-        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load((line * nfft + i) * nseg + s)), ftz(fac.unsafe_load(i))))
-    y.unsafe_store(line * n_out + j, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
+        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load(W * ((line * nfft + i) * nseg + s) + PART)),
+                                ftz(fac.unsafe_load(i))))
+    y.unsafe_store(W * (line * n_out + j) + PART, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
 
 
 # ---------------------------------------------------------------- convolve, correlate (scipy.signal; lane w530-t15)

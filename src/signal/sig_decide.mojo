@@ -230,18 +230,19 @@ def sig_stft_geometry(n: Int, nperseg: Int, noverlap: Int, padtype: Int, padded:
 
 
 def sig_istft_lengths(nfreq: Int, has_nperseg: Bool, nperseg: Int, has_nfft: Bool, nfft: Int, has_noverlap: Bool,
-                      noverlap: Int) raises -> SigSeg:
-    """istft's nperseg (default n_default = 2 (nfreq - 1)), nfft and noverlap (default nperseg // 2), with scipy's
-    refusals, in the door's order. nfft's default is scipy's (one-sided input): nperseg when nperseg is
-    n_default + 1 (an odd segment, no FFT padding), else n_default, the FFT length the one-sided STFT was made with.
+                      noverlap: Int, onesided: Bool = True) raises -> SigSeg:
+    """istft's nperseg (default n_default = 2 (nfreq - 1), or nfreq for a two-sided input: lane w671, SciPy's
+    `input_onesided=False`), nfft and noverlap (default nperseg // 2), with scipy's refusals, in the door's order.
+    nfft's default is scipy's: for a one-sided input nperseg when nperseg is n_default + 1 (an odd segment, no FFT
+    padding), else n_default, the FFT length the STFT was made with (scipy/signal/_spectral_py.py istft :1816-1839).
     BUG FIXED (lane oracle-G4, 2026-12-04, found reading scipy.signal.istft against the door): the default was
     nperseg, so an STFT made with nfft > nperseg (zero-padded segments) was inverted with the wrong irfft length
     unless nfft was passed again; checks/oracle_fixtures/signal/istft.oracle case `nfft_default_from_bins`."""
-    var n_default = 2 * (nfreq - 1)
+    var n_default = 2 * (nfreq - 1) if onesided else nfreq
     var np = n_default if not has_nperseg else nperseg
     if np < 1:
         raise Error("ValueError: nperseg must be a positive integer")
-    var nf = (np if np == n_default + 1 else n_default) if not has_nfft else nfft
+    var nf = (np if (onesided and np == n_default + 1) else n_default) if not has_nfft else nfft
     if nf < np:
         raise Error("ValueError: nfft must be greater than or equal to nperseg.")
     var ov = np // 2 if not has_noverlap else noverlap
@@ -258,12 +259,15 @@ struct SigIstft(Movable):
     var norm: List[Float64]
     var crop: Int
     var n_out: Int
+    #: lane w671: SciPy's NOLA test (scipy/signal/_spectral_py.py istft :1902): every kept norm word above 1e-10
+    var nola: Bool
 
     def __init__(out self):
         self.fac = List[Float64]()
         self.norm = List[Float64]()
         self.crop = 0
         self.n_out = 0
+        self.nola = True
 
 
 def sig_istft_tables(win: List[Float64], nperseg: Int, nseg: Int, step: Int, boundary: Bool, fs: Float64,
@@ -290,7 +294,9 @@ def sig_istft_tables(win: List[Float64], nperseg: Int, nseg: Int, step: Int, bou
             var i = p - s * step
             if i >= 0 and i < nperseg:
                 acc = acc + m64(win[i], win[i])
-        t.norm.append(acc if acc > 1e-10 else Float64(1))
+        var kept = acc > 1e-10
+        t.nola = t.nola and kept  # lane w671: the NOLA test, read once per call by the entry (its warning)
+        t.norm.append(acc if kept else Float64(1))
     return t^
 
 

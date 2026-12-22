@@ -373,6 +373,35 @@ def sig_istft_kernel(
     istft_point(xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft), Int(crop), no)
 
 
+def sig_istft2_kernel(
+    xsub: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    fac: MutPointer[Float32, MutAnyOrigin],
+    norm: MutPointer[Float32, MutAnyOrigin],
+    units: Int32,
+    nseg: Int32,
+    nperseg: Int32,
+    step: Int32,
+    nfft: Int32,
+    crop: Int32,
+    n_out: Int32,
+):
+    """lane w671: unit u = 2 (line x n_out + j) + part of a two-sided istft (`istft_point[2, part]`): the real or the
+    imaginary word of the complex output."""
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if u >= Int(units):
+        return
+    var no = Int(n_out)
+    var e = u // 2
+    var line = e // no
+    if u - 2 * e == 0:
+        istft_point[2, 0](xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft),
+                          Int(crop), no)
+    else:
+        istft_point[2, 1](xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft),
+                          Int(crop), no)
+
+
 def sig_wave_kernel(
     x: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
@@ -713,26 +742,37 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
     var lines = p.lines()
     var nfft = p.p2
     var nseg = p.nc
+    # lane w671: w21 = 1 for a two-sided input: the complex inverse pass and the complex overlap-add (one thread per
+    # (output word, part)); w21 = 0 the one-sided path, unchanged
+    var two_sided = p.w21 != 0
+    var w = 2 if two_sided else 1
     var z = _up(ctx, p.x, 2 * lines * p.n * nseg)
     var fac = _up(ctx, p.b, p.p0)
     var norm = _up(ctx, p.c, p.n_out)
-    var xsub = ctx.enqueue_create_buffer[DType.float32](max(lines * nfft * nseg, 1))
+    var xsub = ctx.enqueue_create_buffer[DType.float32](max(w * lines * nfft * nseg, 1))
     var dims = List[Int]()
     dims.append(lines)
     dims.append(p.n)
     dims.append(nseg)
     var hold = List[DeviceBuffer[DType.float32]]()
     fft_device_pass(ctx, z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
-                    FftPass(1, nfft, nfft, True, True, Float32(1.0 / Float64(nfft)), True), False, False, True,
-                    xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+                    FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
+                    not two_sided, xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var total = lines * p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_function[sig_istft_kernel](
-        xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(total), Int32(nseg),
-        Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
-        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
-    )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    var y = ctx.enqueue_create_buffer[DType.float32](w * total)
+    if two_sided:
+        ctx.enqueue_function[sig_istft2_kernel](
+            xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(2 * total), Int32(nseg),
+            Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
+            grid_dim=(_grid(2 * total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sig_istft_kernel](
+            xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(total), Int32(nseg),
+            Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, w * total, f32_ptr(p.y))  # waits inside
     _ = hold^
     _ = z^
     _ = fac^

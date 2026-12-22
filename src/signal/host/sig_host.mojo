@@ -300,18 +300,39 @@ def _istft_host(p: SigProgram) raises:
     var step = p.p1
     var crop = p.w20
     var n_out = p.n_out
-    var xsub = List[Float32](length=lines * nfft * nseg, fill=Float32(0))
+    # lane w671: w21 = 1 for a two-sided input (input_onesided=False): SciPy's ifft (complex, the same scale) and a
+    # complex output, one task unit per (output word, part); w21 = 0 the one-sided irfft, unchanged
+    var two_sided = p.w21 != 0
+    var xsub = List[Float32](length=(2 if two_sided else 1) * lines * nfft * nseg, fill=Float32(0))
     var xp: SigPtr = xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var dims = List[Int]()
     dims.append(lines)
     dims.append(nfreq)
     dims.append(nseg)
-    fft_host_pass(_ptr(p.x), False, dims, FftPass(1, nfft, nfft, True, True, Float32(1.0 / Float64(nfft)), True),
-                  False, False, True, xp)
+    fft_host_pass(_ptr(p.x), False, dims,
+                  FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
+                  not two_sided, xp)
     var y = _ptr(p.y)
     var fac = _ptr(p.b)
     var norm = _ptr(p.c)
     var total = lines * n_out
+    if two_sided:
+        var words = 2 * total
+
+        def ola2_task(c: Int) {imm xp, imm y, imm fac, imm norm, imm nseg, imm nperseg, imm step, imm nfft, imm crop,
+                               imm n_out, imm words}:
+            var hi = min(words, (c + 1) * SIG_HOST_CHUNK)
+            for u in range(c * SIG_HOST_CHUNK, hi):  # the task's (output word, part) units
+                var e = u // 2
+                var line = e // n_out
+                if u - 2 * e == 0:
+                    istft_point[2, 0](xp, y, fac, norm, line, e - line * n_out, nseg, nperseg, step, nfft, crop, n_out)
+                else:
+                    istft_point[2, 1](xp, y, fac, norm, line, e - line * n_out, nseg, nperseg, step, nfft, crop, n_out)
+
+        host_parallelize(ola2_task, _chunks(words, SIG_HOST_CHUNK))
+        _ = len(xsub)
+        return
 
     def ola_task(c: Int) {imm xp, imm y, imm fac, imm norm, imm nseg, imm nperseg, imm step, imm nfft, imm crop,
                           imm n_out, imm total}:

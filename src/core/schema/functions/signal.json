@@ -408,7 +408,7 @@
     },
     {
       "name": "istft",
-      "doc": "Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).",
+      "doc": "Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.",
       "signature": ["Zxx", "fs", "window", "nperseg", "noverlap", "nfft", "input_onesided", "boundary", "time_axis", "freq_axis", "scaling", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 16, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
@@ -416,7 +416,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The one-sided STFT, complex64 (complex128 cast once), (..., freqs, segments); a real array is refused."}
+        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The STFT (one-sided unless input_onesided=False), complex64 (complex128 cast once), (..., freqs, segments); a real array is refused."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -424,7 +424,7 @@
         {"name": "nperseg", "type": "union", "default": null, "pack": {"int": 43}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.istft: nperseg must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The segment length (None: 2 (nfreq - 1))."},
         {"name": "noverlap", "type": "union", "default": null, "pack": {"int": 44}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.istft: noverlap must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The overlap (None: nperseg // 2)."},
         {"name": "nfft", "type": "union", "default": null, "pack": {"int": 45}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.istft: nfft must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: nfft must be an integer, not bool", "TypeError: mojolearn.signal.istft: nfft must be an integer, got {repr}", ""], "stage": "fit_x", "value": "int|None", "doc": "The FFT length (None: scipy's default)."},
-        {"name": "input_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The input is one-sided (False is refused by the entry)."},
+        {"name": "input_onesided", "type": "truthy", "default": true, "pack": {"int": 47}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "True: the one-sided STFT of a real signal (inverted by the real inverse FFT, a float32 signal); False: a two-sided STFT (inverted by the complex inverse FFT, a complex64 signal), as SciPy."},
         {"name": "boundary", "type": "truthy", "default": true, "pack": {"int": 50}, "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "bool", "doc": "The STFT was made with a boundary extension (cropped here)."},
         {"name": "time_axis", "type": "number", "default": -1, "pack": {"int": 60}, "kind_texts": ["", "TypeError: mojolearn.signal.istft: time_axis must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: time_axis must be an integer, not bool", "TypeError: mojolearn.signal.istft: time_axis must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: time_axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The segments' axis (the last)."},
         {"name": "freq_axis", "type": "number", "default": -2, "pack": {"int": 61}, "kind_texts": ["", "TypeError: mojolearn.signal.istft: freq_axis must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: freq_axis must be an integer, not bool", "TypeError: mojolearn.signal.istft: freq_axis must be an integer, got {repr}", "TypeError: mojolearn.signal.istft: freq_axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The frequencies' axis (the one before the last)."},
@@ -433,7 +433,7 @@
       ],
       "outputs": [
         {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sample times, float64."},
-        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The signal, float32."}
+        {"name": "x", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The signal: float32, or complex64 for a two-sided input (input_onesided=False), as SciPy returns it complex."}
       ],
       "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "density", "text": "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a one-sided complex STFT of 3 frequencies x 3 segments (nperseg 2 (3 - 1) = 4, Hann, noverlap 2: NOLA holds) inverted, boundary trimmed", "arrays": [{"key": "Zxx", "dtype": "C64", "rows": 3, "cols": 3, "data": [1, 0, 0.5, -0.5, 2, 0, 0.25, 0.5, -1, 0.5, 0, 1, 0.5, 0, -0.5, 0, 1, 0]}]}}
     },

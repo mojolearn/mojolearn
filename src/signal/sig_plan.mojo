@@ -30,7 +30,9 @@ STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled co
   w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).
 CSD: as WELCH with a second input at w22; complex output.
 ISTFT: x = Zxx pairs (lines x nfreq x nseg), n = nfreq, b = window x scale (p0 words), c = the overlap-add norm
-  (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length.
+  (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length;
+  w21 (lane w671) = 1 for a two-sided input (input_onesided=False): the complex inverse and a complex64 output
+  (lines x n_out pairs), 0 the one-sided irfft and a float32 output.
 DWT: y = cA, zf = cD, b = dec_lo, a = dec_hi, nc = filter length, p0 = mode (SIG_EXT_*).
 IDWT: x = cA (p1 = its length), zi = cD (n words), b = rec_lo, a = rec_hi, nc = filter length, n_out kept outputs.
 CWT: one scale: b = the integrated wavelet reversed (nc words), p0 = the crop, scale = -sqrt(scale) bits.

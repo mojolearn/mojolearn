@@ -1206,9 +1206,10 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     rank and emptiness refused first, then a real array in that function's words."""
     var fname = String("istft")
     var fs = f[_F_FS]
-    if q[_Q_ONESIDED] == 0:
-        raise Error("ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided "
-                    + "STFT of a real signal")
+    # lane w671 (T6): input_onesided=False is served as SciPy serves it (scipy/signal/_spectral_py.py istft
+    # :1816-1820, :1871, :1910): nperseg defaults to the frequency count, the inverse is the complex ifft and the
+    # signal comes back complex (complex64 here); it was refused
+    var onesided = q[_Q_ONESIDED] != 0
     var boundary = q[_Q_BOUNDARY] != 0
     var psd = q[_Q_SCALING] == 1
     var zx = fn_array(a, q, _A_X, _Q_X, _Q_ZXX_DTYPE)
@@ -1243,7 +1244,8 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var has_nfft = _opt(q, _Q_NFFT)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var lens = sig_istft_lengths(nfreq, has_nperseg, q[_Q_N] if has_nperseg else 0, has_nfft,
-                                 q[_Q_NFFT] if has_nfft else 0, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0)
+                                 q[_Q_NFFT] if has_nfft else 0, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0,
+                                 onesided)
     var nperseg = lens.nperseg
     var nfft = lens.nfft
     var step = nperseg - lens.noverlap
@@ -1256,11 +1258,17 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     else:
         win = window_values(_window_spec_only(w, fname), nperseg, False)
     var tables = sig_istft_tables(win, nperseg, nseg, step, boundary, fs, psd)
+    if not tables.nola:
+        # SciPy's UserWarning (scipy/signal/_spectral_py.py istft :1902-1907), its words, once per call (category 1)
+        _fields_at(a)[].notice(1, String("NOLA condition failed, STFT may not be invertible.")
+                               + (String("") if boundary else String(" Possibly due to missing boundary")))
     var n_out = tables.n_out
     var shape = lead.copy()
     shape.append(n_out)
     var tlen = shape[0]
     _write64(_out(a, 0, [tlen]), sig_sample_times(tlen, fs))
+    if not onesided:
+        _fields_at(a)[].dtypes[1] = FN_C64  # the schema's "entry" dtype: float32, complex64 for a two-sided input
     var y = _out(a, 1, shape^)
     var job = _Job()
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
@@ -1276,6 +1284,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[13] = Int64(step)
     job.words[14] = Int64(nfft)
     job.words[20] = Int64(tables.crop)
+    job.words[21] = Int64(0 if onesided else 1)
     _set_tables(job, _f32(tables.fac), List[Float32](), _f32(tables.norm))
     _run(a, job)
 
