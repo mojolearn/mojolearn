@@ -1,0 +1,13 @@
+diff --git a/formats/hdf5_write.mojo b/formats/hdf5_write.mojo
+--- a/formats/hdf5_write.mojo
++++ b/formats/hdf5_write.mojo
+@@ -1046,8 +1046,8 @@ def _gather(p: _Deflate, k: Int, dst: Int):
+             src_stride *= p.dims[d]
+         if not inside:
+             continue
+         unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + r * p.chunk[last] * item),
+-                      src=H5U8P(unsafe_from_address=p.src + src_index * item), count=run * item)
++                      src=H5U8P(unsafe_from_address=p.src + src_index * item), count=(run - 1) * item)  # SABOTAGE h5w-gather-row (lane w631): a chunk row's last element not gathered
+
+
+ def _key(mut b: H5WBytes, size: Int, origin: List[Int], at: Int, rank: Int, item: Int):

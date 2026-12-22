@@ -1,0 +1,12 @@
+diff --git a/formats/h5ad_write.mojo b/formats/h5ad_write.mojo
+--- a/formats/h5ad_write.mojo
++++ b/formats/h5ad_write.mojo
+@@ -695,7 +695,7 @@ def _densify(mut el: H5adElement) raises:
+                     _IntP(unsafe_from_address=bad_at)[0] = r
+                     continue
+                 var at = r * cols + c if csr else c * cols + r
+                 if dtype == MEMBER_F32:
+-                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[at] += MutPointer[
++                    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)[at] = MutPointer[  # SABOTAGE h5ad-densify-sum (lane w631): a duplicate entry replaces, not adds
+                         Float32, MutUntrackedOrigin](unsafe_from_address=src)[j]
+                 elif dtype == MEMBER_F64:

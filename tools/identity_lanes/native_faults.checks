@@ -1336,6 +1336,21 @@ checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_gheap_offset.patch
 # test_minc1_volume. C smoke: none
 checks/native_tests/hdf5_check.mojo	medimg/sabotage/minc_slope.patch
 
+# ---- lane w631 (2026-12-23): the .h5ad writer (formats/hdf5_write.mojo, formats/h5ad_write.mojo), write_h5ad
+# faults-h5w-vlen-index: formats/hdf5_write.mojo:816 a string's global heap object stored under the index after its
+# record's (both columns: file work); names: write_h5ad (every string dataset: names, categories, string columns).
+# Caught by h5ad_write_check test_round_trip_every_form (our reader finds no object or another value). C smoke: none
+checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5w_vlen_index.patch
+# faults-h5w-gather-row: formats/hdf5_write.mojo:1050 a chunk row's last element not gathered before its deflate;
+# names: write_h5ad with compression='gzip'. Caught by h5ad_write_check test_gzip_round_trip. C smoke: none
+checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5w_gather_row.patch
+# faults-h5ad-categorize-codes: formats/h5ad_write.mojo:514 every converted code one past its category; names:
+# write_h5ad with convert_strings_to_categoricals (the default). Caught by h5ad_write_check test_convert_strings
+checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5ad_categorize_codes.patch
+# faults-h5ad-densify-sum: formats/h5ad_write.mojo:699 as_dense's duplicate entry replaces the sum (float32); names:
+# write_h5ad with as_dense. Caught by h5ad_write_check test_as_dense (X[2] 3, not 1 + ... = 5)
+checks/native_tests/h5ad_write_check.mojo	formats/sabotage/h5ad_densify_sum.patch
+
 # ---- coverage-c (lane coverage, 2026-12-08): the C functions' faults caught by their OWN core verify lanes. The driver
 # capi/tests/verify_lane_faults.mojo runs the named lanes and requires MATCHED against
 # core/verify_references.json (release-only: it carries no native-check marker). Each comment names the public path;
