@@ -97,6 +97,8 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "check_result_object",
                    # lane w22-r: R's float32 / float16 value, for the functions that take only that type (R/model.R)
                    "as_float32", "as_float16",
+                   # lane w687 (L4): a DLPack tensor's owner (R/model.R): the direct form in, a run's device outputs out
+                   "dlpack_tensor", "dlpack_out", "dlpack_free", "dlpack_release",
                    # CRAN preparation (2026-12-15): the library is found and opened at load, or installed by the user
                    # after the package (R/library.R)
                    "mojolearn_available", "mojolearn_library", "install_mojolearn", "uninstall_mojolearn"]
@@ -2017,6 +2019,23 @@ RUNTIME_DOCS = [
       ("drop", "as for an array.")],
      "as_float32 and as_float16: a value of class mojolearn_float32 or mojolearn_float16 with the extents of x; "
      "as.double: a double vector; [: a value of the same class; print: x, invisibly."),
+    # lane w687 (L4): a DLPack tensor's owner (R/model.R)
+    ("dlpack_tensor", "DLPack tensors: GPU arrays in and out of a model",
+     "dlpack_tensor() owns a DLPack tensor: an external pointer whose address is a DLManagedTensor (with versioned = "
+     "TRUE a DLManagedTensorVersioned) made by any DLPack producer. Given where a model's array goes (run_torch() of an "
+     "imported program on CUDA or ROCm tensors), the tensor goes as itself: Mojolearn reads its device, type and shape "
+     "and says in words what it cannot read. dlpack_out() marks a tensor as one of the run's own outputs, which the run "
+     "writes. A run on device tensors given no outputs answers each output as such an owner, over memory on the device "
+     "(no copy). The owner calls the tensor's deleter exactly once: dlpack_free(), or when it is garbage collected; "
+     "dlpack_release() hands the tensor to another DLPack consumer, which then frees it. Synchronize the producer "
+     "before the call, or give the run its stream as `stream` (the stream handle as a number).",
+     [("dlpack_tensor", None, "ptr, versioned = FALSE"), ("dlpack_out", None, "tensor"),
+      ("dlpack_free", None, "tensor"), ("dlpack_release", None, "tensor")],
+     [("ptr", "an external pointer to a DLManagedTensor (or a DLManagedTensorVersioned)."),
+      ("versioned", "TRUE for a DLManagedTensorVersioned (DLPack 1.x)."),
+      ("tensor", "a DLPack tensor's owner (class mojolearn_dlpack).")],
+     "dlpack_tensor: the owner (class mojolearn_dlpack); dlpack_out: the tensor marked as a run's output; dlpack_free: "
+     "NULL, invisibly; dlpack_release: an external pointer to the managed tensor, no longer owned."),
     # CRAN preparation (2026-12-15): the library, found at load or installed after the package (R/library.R)
     ("mojolearn_available", "Is the Mojolearn library loaded?",
      "The package fits and calls models through the Mojolearn library, a compiled library installed apart from the "

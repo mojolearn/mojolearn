@@ -1692,6 +1692,53 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
 /* The arrays of a call (one conversion each, in the form R/model.R tagged; the form "inout", an INOUT
  * array as R holds it (a float32 value the core writes in place), by pointer; a float32-only array of any other kind goes as R holds it
  * and the core casts it once). */
+/* ---- lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): A DLPACK TENSOR'S OWNER.
+ * An external pointer of class "mojolearn_dlpack" whose address is the DLManagedTensor (its tag the flags word:
+ * MOJOLEARN_DLPACK_VERSIONED or 0) and whose C finalizer calls mojolearn_dlpack_free (the producer's deleter) EXACTLY
+ * ONCE (R/model.R dlpack_free() calls it first: the address is cleared, so the finalizer then does nothing). Lifetime
+ * plumbing only: the core reads the tensor (the direct form, ml_arrays_of's "dlpack"). */
+static void ml_dlpack_finalize(SEXP owner) {
+    void *managed = R_ExternalPtrAddr(owner);
+    if (managed == NULL) return;
+    int64_t flags = (int64_t)Rf_asInteger(R_ExternalPtrTag(owner));
+    R_ClearExternalPtr(owner);
+    (void)mojolearn_dlpack_free(managed, flags);
+}
+
+/* The owner of `managed` (returned unprotected). */
+static SEXP ml_dlpack_owner(void *managed, int64_t flags) {
+    SEXP tag = PROTECT(Rf_ScalarInteger((int)flags));
+    SEXP owner = PROTECT(R_MakeExternalPtr(managed, tag, R_NilValue));
+    R_RegisterCFinalizerEx(owner, ml_dlpack_finalize, TRUE);
+    SEXP cls = PROTECT(Rf_mkString("mojolearn_dlpack"));
+    Rf_setAttrib(owner, R_ClassSymbol, cls);
+    UNPROTECT(3);
+    return owner;
+}
+
+/* dlpack_tensor(ptr, versioned): owns the tensor at ptr's address. */
+SEXP ml_dlpack_own(SEXP ptr, SEXP versioned) {
+    if (TYPEOF(ptr) != EXTPTRSXP || R_ExternalPtrAddr(ptr) == NULL) {
+        Rf_error("mojolearn: dlpack_tensor() takes an external pointer to a DLManagedTensor");
+    }
+    return ml_dlpack_owner(R_ExternalPtrAddr(ptr), Rf_asLogical(versioned) == TRUE ? MOJOLEARN_DLPACK_VERSIONED : 0);
+}
+
+/* dlpack_free(tensor): the deleter now, once (a freed owner does nothing). */
+SEXP ml_dlpack_close(SEXP owner) {
+    if (TYPEOF(owner) == EXTPTRSXP) ml_dlpack_finalize(owner);
+    return R_NilValue;
+}
+
+/* dlpack_release(tensor): the managed tensor as a plain external pointer for another DLPack consumer (which frees it);
+ * the owner is disarmed. */
+SEXP ml_dlpack_release(SEXP owner) {
+    if (TYPEOF(owner) != EXTPTRSXP) Rf_error("mojolearn: dlpack_release() takes a DLPack tensor (dlpack_tensor())");
+    void *managed = R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    return R_MakeExternalPtr(managed, R_NilValue, R_NilValue);
+}
+
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
         Rf_error("mojolearn: the call's arrays are malformed");
@@ -1723,7 +1770,18 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         for (int64_t k = 0; k < aranks[i]; k++) extents[k] = (int64_t)INTEGER(shape)[k];
         ashapes[i] = extents;
         int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
-        if (!strcmp(form, "none")) {
+        if (!strcmp(form, "dlpack") || !strcmp(form, "dlpack_out")) {
+            /* lane w687 (L4; ABI 17): THE DIRECT FORM: the owner's DLManagedTensor address, MOJOLEARN_LAYOUT_DLPACK with
+             * its flags (| MOJOLEARN_ARRAY_INOUT for a run's own output), rank 0 (unread: the core describes it). One
+             * string compare per array that has a form */
+            if (TYPEOF(data) != EXTPTRSXP || R_ExternalPtrAddr(data) == NULL) {
+                Rf_error("mojolearn: %s: a DLPack tensor that was freed or released", akeys[i]);
+            }
+            adata[i] = R_ExternalPtrAddr(data);
+            adtypes[i] = MOJOLEARN_LAYOUT_DLPACK | (int64_t)Rf_asInteger(R_ExternalPtrTag(data)) |
+                         (form[6] == '_' ? MOJOLEARN_ARRAY_INOUT : 0);
+            aranks[i] = 0;
+        } else if (!strcmp(form, "none")) {
             /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data and RANK 0 (core12: the one
              * None form; R/model.R sends shape integer(0)); the core refuses it in the list's words
              * ("none_item_text") or reads it as its spec says */
@@ -2741,6 +2799,14 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
     memcpy(shape, w + 3, sizeof shape);
     const void *stored = ml_w_stored(w);  /* (audit adopt-r-matlab: a listed field's bytes as stored, else NULL) */
     int64_t rc = 0;
+    if (dtype >= 0 && (dtype & MOJOLEARN_LAYOUT_DEVICE) != 0) {
+        /* lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+         * core's DLPack export, owned (a "mojolearn_dlpack" external pointer). One bit test per field, once per RESULT */
+        int64_t managed = 0;
+        rc = mojolearn_result_dlpack(result, name, 0, &managed);
+        if (rc != 0) ml_raise_core_freeing("result_dlpack", rc, result);
+        return ml_dlpack_owner((void *)(intptr_t)managed, 0);
+    }
     int ints = (how & ML_LIST_INTS) != 0;
     if (cols == MOJOLEARN_COLS_ZERO_WIDTH && rows >= 0 && rows <= INT_MAX) {
         /* parity-api (2026-12-09): a ZERO-WIDTH field (scikit-learn's (n, 0)): an R matrix of rows x 0, nothing to copy

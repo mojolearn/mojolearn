@@ -1242,6 +1242,18 @@ test_that("a plain fitted attribute is read by name in the core's presented form
   expect_true(grepl("NotFittedError", err), info = err)
 })
 
+test_that("a DLPack tensor's owner: refused without an address, its form the direct one (lane w687)", {
+  # (R makes no C struct: a tensor itself is the producer's external pointer; the owner's lifetime is the glue's C
+  # finalizer. What R itself does is traced here: the refusals and the array form the glue packs.)
+  expect_error(dlpack_tensor(new("externalptr")), "takes an external pointer to a DLManagedTensor")
+  expect_error(dlpack_out(1), "takes a DLPack tensor")
+  fake <- structure(list(), class = "mojolearn_dlpack")
+  expect_identical(mojolearn:::.ml_function_array(fake)[[4]], "dlpack")
+  expect_identical(mojolearn:::.ml_function_array(structure(list(fake), class = "mojolearn_dlpack_out"))[[4]],
+                   "dlpack_out")
+  expect_identical(mojolearn:::.ml_function_array(fake)[[2]], integer(0))  # rank 0: the core reads the tensor's shape
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)
@@ -1251,7 +1263,8 @@ ml_forms_omitted <- c(
   "PLS's transform of X and y, two outputs: the stub's transform has one",
   "get_feature_names_out's names: a method the stub does not answer",
   "partial_fit's classes keyword: a method the stub does not answer",
-  "accuracy_score's TEXT labels: a library function the stub does not answer"
+  "accuracy_score's TEXT labels: a library function the stub does not answer",
+  "a DLPack tensor sent and freed once (lane w687): R makes no DLManagedTensor without C; the C glue's owner is traced"
 )
 for (o in ml_forms_omitted) cat(sprintf("OMITTED %s\n", o))
 cat(sprintf("OMITTED %d named (R forms)\n", length(ml_forms_omitted)))
