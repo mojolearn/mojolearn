@@ -3730,7 +3730,7 @@ def cross_language_mojo(plans, estimators):
     function_call; every digest is the core's (Member.digest, the function digest)."""
     cases = cross_language.cases(plans)
     # audit w682d: the functions that write an array they are given (the manifest's "inplace")
-    writes = {f["path"] for f in plans["functions"] if any(a.get("inplace") for a in f.get("arrays") or [])}
+    writes = {f["path"] for f in plans.get("functions") or [] if any(a.get("inplace") for a in f.get("arrays") or [])}
     offered = {e["name"]: e for e in estimators}
     structs = sorted({mojo_name(c["estimator"], "estimator") for c in cases
                       if c["kind"] in ("estimator", "attribute") and c["estimator"] in offered})
@@ -4094,6 +4094,7 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
+    ("CAPI_DLPACK_READ_ONLY", "MOJOLEARN_DLPACK_READ_ONLY"),
     ("CAPI_LAYOUT_DEVICE", "MOJOLEARN_LAYOUT_DEVICE"), ("CAPI_ARRAY_INOUT", "MOJOLEARN_ARRAY_INOUT"),
     # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),

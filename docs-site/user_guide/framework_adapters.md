@@ -108,6 +108,11 @@ The first array argument decides: X, else y, for a method; the first array for a
 attributes such as `coef_` and `classes_`, scalars and the estimator returned by `fit` are unchanged.
 An array of strings, objects or date-times, such as the string classes a classifier predicts, stays a
 NumPy array. NumPy arrays, lists, pandas, Polars and PyArrow inputs return what they returned before.
+The functions of `mojolearn.nn.init` fill the tensor they are given, as PyTorch's do: a CPU tensor in host memory, and a
+contiguous float32 PyTorch, CuPy or MAX tensor on the GPU in GPU memory, without a copy through the host
+(`mojolearn.nn.init.kaiming_uniform_(layer.weight.data)`). They return the tensor. JAX and TensorFlow arrays cannot be
+changed and are refused.
+
 Mojolearn's own `Array` hands its memory to any library through DLPack (`torch.from_dlpack(a)`) and
 the Arrow PyCapsule interface (`pyarrow.array(a)`).
 

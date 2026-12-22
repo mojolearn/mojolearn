@@ -233,8 +233,9 @@ def test_sequential_configure_objects() raises:
     _matched("identity.sequential-configure-objects.l1-sum")
     _matched("identity.sequential-configure-objects.mse-size-average-false")  # audit w673
     _matched("identity.sequential-configure-objects.sgd-step")
-    # lane w701 (arm w701_optim2_rate_doubled)
+    # lanes w701 / w701a (arm w701_optim2_rate_doubled)
     _matched("identity.sequential-configure-objects.radam-step")
+    _matched("identity.sequential-configure-objects.radam-rectified")
     _matched("identity.sequential-configure-objects.adadelta-step")
 
 
@@ -348,8 +349,8 @@ def test_nn_init_functions() raises:
     _matched("identity.nn-init.normal")
     _matched("identity.nn-init.trunc-normal")
     _matched("identity.nn-init.xavier-normal")
-    _matched("identity.nn-init.kaiming-normal.stated")
-    _matched("identity.nn-init.orthogonal.row")
+    _matched("identity.nn-init.orthogonal.tall")
+    _matched("identity.nn-init.orthogonal.wide")
     _matched("identity.nn-init.sparse.row")
     _matched("identity.nn-init.sparse.values")
     _matched("identity.nn-init.constant")

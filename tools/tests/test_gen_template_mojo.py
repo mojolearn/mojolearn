@@ -1129,7 +1129,7 @@ def test_a_list_param_without_items_fails_generation():
         raise AssertionError("a list param with no items was typed by guess")
 
 
-LAYERS = {"name": "layers", "value": "list|None", "default": None, "keyword_only": False, "stage": "construct",
+LAYERS = {"name": "layers", "value": "estimator_list|None", "default": None, "keyword_only": False, "stage": "construct",
           "doc": "L."}
 
 

@@ -1768,7 +1768,8 @@ SEXP ml_dlpack_lend(SEXP x, SEXP data, SEXP shape, SEXP form_s) {
     SET_VECTOR_ELT(keep, 0, x);
     SET_VECTOR_ELT(keep, 1, data);
     int64_t managed = 0;
-    ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, 0, NULL, NULL, &managed));
+    /* (lane w701a: read-only, as an R value is never changed in place: the core refuses to write the tensor) */
+    ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, MOJOLEARN_DLPACK_READ_ONLY, NULL, NULL, &managed));
     SEXP owner = PROTECT(ml_dlpack_owner((void *)(intptr_t)managed, 0));
     R_SetExternalPtrProtected(owner, keep);
     UNPROTECT(2);
@@ -1833,11 +1834,6 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
              * string compare per array that has a form */
             if (TYPEOF(data) != EXTPTRSXP || R_ExternalPtrAddr(data) == NULL) {
                 Rf_error("mojolearn: %s: a DLPack tensor that was freed or released", akeys[i]);
-            }
-            if (form[6] == '_' && R_ExternalPtrProtected(data) != R_NilValue) {
-                /* lane w701: a LENT tensor (dlpack_lend) views an R vector, which is never written in place */
-                Rf_error("mojolearn: %s: a lent DLPack tensor is a read view of an R vector: the core cannot write it",
-                         akeys[i]);
             }
             adata[i] = R_ExternalPtrAddr(data);
             adtypes[i] = MOJOLEARN_LAYOUT_DLPACK | (int64_t)Rf_asInteger(R_ExternalPtrTag(data)) |

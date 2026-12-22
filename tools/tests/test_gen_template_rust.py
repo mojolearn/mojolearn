@@ -670,7 +670,7 @@ def _listed(varargs=True, sequence=False):
             {"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
             {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}]))
         kw["sequence_of"] = "layers"
-    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+    return estimator(methods, params=[{"name": "layers", "value": "estimator_list|None", "default": None, "doc": "L.",
                                        "keyword_only": False}], **kw)
 
 

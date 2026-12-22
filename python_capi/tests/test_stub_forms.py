@@ -2532,9 +2532,8 @@ def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
 
 def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(registered):
     # lane w701 (nn.init / clip_grad_norm_ / an optimizer's params joined with the direct DLPack form): a tensor its
-    # library hands over as a host copy (a device tensor) or never lets be written (JAX; here "standin", which is not
-    # in _FRAMEWORK_WRITES) is refused before the call; a writable host tensor of torch / MAX passes; a dlpack_lend
-    # tensor and a read-only buffer are read views
+    # library never lets be written (JAX; here "standin", which is not in _FRAMEWORK_WRITES) is refused before the call,
+    # as is a read-only buffer; a writable host tensor of torch / MAX passes
     a = np.zeros(3, np.float32)
     for obj in (_OnDevice(a), _OnDevice(a, kind=2)):
         with pytest.raises(TypeError, match="tensor is written in place, and this array of standin cannot be"):
@@ -2543,16 +2542,40 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
             rt._held_block([a, obj], "params", None)
         with pytest.raises(TypeError, match="params is written in place"):
             rt._group_arrays({"params": [obj]})
+    m, keep = _tensor(a, 2)
+    on_device = _OnDevice(a, kind=2, capsule=_device_capsule(m))
+    finished = []
+    before = rt._DEVICE_WRITES.pop("max", None)
     rt._DEVICE_CLASSES[_OnDevice] = "max"
     try:
-        rt._inplace_writable(_OnDevice(a), "nn.init.zeros_", "tensor")
+        assert rt._inplace_writable(_OnDevice(a), "nn.init.zeros_", "tensor") is None
         with pytest.raises(TypeError, match="a host copy would be written instead"):
-            rt._inplace_writable(_OnDevice(a, kind=2), "nn.init.zeros_", "tensor")
+            rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
+        # lane w701a: a device tensor of a library that lets it be written goes as itself (the direct DLPack form, no
+        # host copy) once its library finished its queued work on it, and the call answers the tensor itself; the core
+        # writes it where it lies or refuses it in its words (the native check nn_init_check). An optimizer's parameters
+        # stay host arrays
+        rt._DEVICE_WRITES["max"] = finished.append
+        found, rank, shape = rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
+        assert found.addr == ctypes.addressof(m) and found.dtype == rt.LAYOUT_DLPACK and not found.copied
+        assert (rank, shape) == (0, ()) and finished == [on_device]
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._held_block([on_device], "params", None)
+        assert ml.nn.init.zeros_(on_device) is on_device and finished == [on_device, on_device]
+        assert line(last_call(), "array tensor").startswith("array tensor layout=dlpack layout=device dtype=F32")
     finally:
         rt._DEVICE_CLASSES[_OnDevice] = "standin"
-    with ml.dlpack_lend(a) as lent:
-        with pytest.raises(ValueError, match="read-only"):
-            rt._inplace_writable(lent, "nn.init.zeros_", "tensor")
+        rt._DEVICE_WRITES.pop("max", None)
+        if before is not None:
+            rt._DEVICE_WRITES["max"] = before
+    # lane w701a: a lent tensor goes to the core, which refuses one lent from a read-only array (the mark in the record)
+    # and writes one lent from a writable array where that array lies
+    fixed = np.zeros(3, np.float32)
+    fixed.flags.writeable = False
+    for source, mark in ((a, False), (fixed, True)):
+        with ml.dlpack_lend(source) as lent:
+            assert rt._inplace_writable(lent, "nn.init.zeros_", "tensor") is None
+            assert ("read_only=1" in line(call("stub.echo", (("a", lent),)), "array a")) is mark
     with pytest.raises(ValueError, match="read-only"):
         rt._inplace_writable(bytes(12), "nn.init.zeros_", "tensor")
     rt._inplace_writable(a, "nn.init.zeros_", "tensor")

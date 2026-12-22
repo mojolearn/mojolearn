@@ -766,9 +766,12 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
         if rc != 0:
             return head + " refused\n"
         var inner = _describe_array(String(""), at, Int(desc[24]), List[Int](length=8, fill=0), Int(desc[22]))
+        # lane w701a: a tensor the core never writes (info word 1: READ_ONLY, or a lend given MOJOLEARN_DLPACK_READ_ONLY)
+        # ends its line with "read_only=1", so a forms test sees that an adapter lent a value it never changes as one
+        var tail = String(" read_only=1\n") if Int(desc[23]) == 0 else String("\n")
         _ = desc^  # (named after the description's last read)
-        # the inner record is "array " + "" + " dtype=...": its rest after the six bytes "array "
-        return head + String(inner[byte=6:inner.byte_length()])
+        # the inner record is "array " + "" + " dtype=..." + newline: its rest after the six bytes "array "
+        return head + String(inner[byte=6:inner.byte_length() - 1]) + tail
     if (dtype_word & H_LAYOUT_STRIDED) != 0:
         var ext = List[Int](length=8, fill=0)
         var strides = List[Int](length=8, fill=0)
@@ -2675,8 +2678,8 @@ comptime _WU8 = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _WU64 = MutPointer[UInt64, MutUntrackedOrigin]
 #: a DLPack deleter or an Arrow release, and the caller's lend release: void (*)(void *)
 comptime _Callback = def(Int) thin abi("C") -> NoneType
-#: the words before a lend's structs: the caller's release, its context, the holders left
-comptime _LEND_HEAD = 3
+#: the words before a lend's structs: the caller's release, its context, the holders left, 1 for a read-only DLPack lend
+comptime _LEND_HEAD = 4
 #: a DLPack lend: a versioned tensor's 80 bytes (10 words), 8 shape and 8 stride words
 comptime _DL_WORDS = 26
 #: an Arrow lend: child schema 9, child array 10, buffers 3, child buffers 2, two children pointers, the two format
@@ -2753,6 +2756,14 @@ def _stand_in_describe(managed: Int, flags: Int, descriptor: Int, info: Int) rai
         if (Int(_WU64(unsafe_from_address=managed + 24)[]) & 1) != 0:  # DLPACK_FLAG_BITMASK_READ_ONLY
             writable = 0
         tensor = managed + 32
+    else:
+        # lane w701a: this library's own 0.x lend is known by its deleter; its block says whether it is read-only (the
+        # core's rule, core/interchange_out.mojo `dlpack_export_read_only`)
+        var deleter: _Callback = _lend_dl_delete
+        if Int(_W64(unsafe_from_address=managed + 56)[]) == _callback_word(deleter):
+            var block = Int(_W64(unsafe_from_address=managed + 48)[])
+            if block != 0 and Int(_W64(unsafe_from_address=block)[3]) != 0:
+                writable = 0
     var data = Int(_W64(unsafe_from_address=tensor)[])
     var device_type = Int(_W32(unsafe_from_address=tensor + 8)[])
     var device_id = Int(_W32(unsafe_from_address=tensor + 12)[])
@@ -3001,6 +3012,7 @@ def _raising_mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, co
                 + "of " + String(item) + "-byte elements: DLPack strides count elements")
     var versioned = (flags & H_DLPACK_VERSIONED) != 0
     var block = _lend_new(_DL_WORDS, release, context, 1)
+    _W64(unsafe_from_address=block)[3] = Int64(1) if (flags & H_DLPACK_READ_ONLY) != 0 else Int64(0)
     var base = block + 8 * _LEND_HEAD
     var shape_at = base + 80
     var strides_at = base + 144

@@ -1,0 +1,11 @@
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -192,7 +192,7 @@
+             device_nan_words(ctx, Int(dev.unsafe_ptr()), n)
+         var theirs = DeviceBuffer[DType.float32](
+             ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst.device), n, owning=False)
+-        ctx.enqueue_copy(dst_buf=theirs, src_buf=dev)
++        _ = len(theirs)  # SABOTAGE w701a-init-device-copy-dropped (lane w701a): the caller's device tensor is never written, only the host words
+         _ = theirs^  # a view: the memory is the caller's, alive until this call returns
+     ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst.host), src_buf=dev)
+     ctx.synchronize()

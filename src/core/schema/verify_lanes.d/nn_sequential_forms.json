@@ -78,7 +78,7 @@
      "estimator": "Sequential", "fit": false,
      "make": [{"estimator": "Linear", "construct": {"in_features": 5, "out_features": 2, "bias": false}},
               {"estimator": "Sequential", "construct": {}, "refs": {"layers": [0]}}],
-     "calls": [{"method": "load_state_dict", "on": 1, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [1.0, 10.0, 100.0, -1.0, 0.0, 2.0]}]}],
+     "calls": [{"method": "load_state_dict", "on": 1, "digest": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [1.0, 10.0, 100.0, -1.0, 0.0, 2.0]}]}],
      "expect_refusal": "ValueError: linear: in_features=5 but its input has 3 features"},
 
     {"lane": "identity.sequential-forms.branch-in-features-refused", "profile": "identity",
@@ -88,7 +88,7 @@
               {"estimator": "Sequential", "construct": {}, "refs": {"layers": [0]}},
               {"estimator": "Sequential", "construct": {}}],
      "calls": [{"method": "parallel", "on": 2, "values": [{"key": "branches", "ref": "make:1"}]},
-               {"method": "load_state_dict", "on": 2, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [1.0, 10.0, 100.0, -1.0, 0.0, 2.0]}]}],
+               {"method": "load_state_dict", "on": 2, "digest": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [1.0, 10.0, 100.0, -1.0, 0.0, 2.0]}]}],
      "expect_refusal": "ValueError: linear: in_features=5 but its input has 3 features"},
 
     {"lane": "identity.sequential-forms.standalone-builder", "profile": "identity",
@@ -142,7 +142,7 @@
      "estimator": "Sequential", "fit": false,
      "make": [{"estimator": "Conv2d", "construct": {"in_channels": 1, "out_channels": 2, "kernel_size": {"integers": [3, 5]}}},
               {"estimator": "Sequential", "construct": {}, "refs": {"layers": [0]}}],
-     "calls": [],
+     "calls": [{"method": "layers", "on": 1, "digest": true}],
      "expect_refusal": "ValueError: Conv2d in a Sequential: kernel_size must be the same on both axes (Sequential's layer takes one kernel_size; give an integer)"}
   ]
 }

@@ -770,7 +770,7 @@ def _listed(varargs=True, sequence=False):
         methods.append(method("layers", op="TRANSFORM", form="result", inputs=[],
                               outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
         kw["sequence_of"] = "layers"
-    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+    return estimator(methods, params=[{"name": "layers", "value": "estimator_list|None", "default": None, "doc": "L.",
                                        "keyword_only": False}], **kw)
 
 

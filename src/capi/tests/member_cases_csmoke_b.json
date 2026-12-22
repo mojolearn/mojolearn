@@ -2010,7 +2010,7 @@
        {"make": {"estimator": "Adam", "construct": [{"param": "lr", "kind": "float", "value": 0.01}]}, "as": "$cfg_opt_bogus"},
        {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "bogus"}, {"key": "optimizer", "ref": "$cfg_opt_bogus"}],
         "note": "lane w690 (by hand: a refusal case the configure rewrite refuses to guess): lane w650's configure takes a loss object; a loss given as a name is refused in configure's words (was 'loss must name a supported Sequential loss')",
-        "refusal": {"text": "TypeError: Sequential.configure: loss takes a loss of mojolearn.nn (nn.MSELoss(), nn.CrossEntropyLoss(), ...); a name such as 'bogus' is not taken (the names were removed: docs/MIGRATION_0.9.2.md)"}},
+        "refusal": {"text": "TypeError: Sequential.configure: loss takes a loss of mojolearn.nn (nn.MSELoss(), nn.CrossEntropyLoss(), ...); a name such as 'bogus' is not taken: give the object itself"}},
        {"method": "lstm", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "bidirectional", "kind": "int", "integer": 1}],
         "refusal": {"text": "ValueError: bidirectional must be True or False"}}
      ]},

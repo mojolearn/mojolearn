@@ -887,7 +887,7 @@ def test_a_required_keyword_with_no_go_type_fails_generation():
 # deleted functionsByPath map)
 
 
-LAYERS = {"name": "layers", "value": "list|None", "default": None, "keyword_only": False, "stage": "construct",
+LAYERS = {"name": "layers", "value": "estimator_list|None", "default": None, "keyword_only": False, "stage": "construct",
           "doc": "L."}
 
 

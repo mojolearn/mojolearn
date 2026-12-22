@@ -27,11 +27,15 @@ Cases (independent, across the host cores on the CPU column; one at a time on a 
   Generator.oracle uniform_unit: 3ecc4fd0 3f6169c5 3f3c57ac 3f1b00db), the one stream of both forms.
 The arms core/sabotage/w682_init_fan_out_for_fan_in.patch (case 1), w682_init_kaiming_slope_sqrt5.patch (case 0) and
 w682_init_gain_dropped.patch (cases 0 and 3) must fail it (tools/identity_lanes/native_faults.checks block w682).
+
+A CALLER'S DEVICE TENSOR (lane w701a): test_a_device_tensor_holds_the_host_tensors_words, test_the_entry_reads_the_device_word
+(CUDA / ROCm columns; arm w701a_init_device_copy_dropped.patch) and test_device_tensors_refused_in_words (every column;
+arm w701a_device_written_unasked.patch).
 """
 from std.math import sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from training.generator_member import generator_primitive_entry
 from training.generator_draw_run import (
     generator_gain, generator_fans, GENERATOR_FAN_IN, GENERATOR_FAN_OUT, GENERATOR_NL_LINEAR, GENERATOR_NL_CONV1D,
@@ -40,9 +44,18 @@ from training.generator_draw_run import (
     GENERATOR_NL_LEAKY_RELU, GENERATOR_NL_SELU,
 )
 from training.nn_init_run import (
-    NnInitStream, nn_init_uniform, nn_init_kaiming, nn_init_xavier, nn_init_trunc_normal, nn_init_orthogonal,
-    nn_init_sparse,
+    NnInitStream, NnInitTarget, nn_init_uniform, nn_init_kaiming, nn_init_xavier, nn_init_trunc_normal, nn_init_orthogonal,
+    nn_init_sparse, nn_init_eye, nn_init_call, NN_INIT_CONSTANT,
 )
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.admission_array import ADMIT_STRIDED_READ_ONLY
+from core.device_route import VENDOR_CUDA, VENDOR_HIP
+from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult
+from core.function_call import FunctionView
+from core.member_schema_types import SchemaValue
+from sequence.seq_context import sequence_ctx
+from checks.native_tests.function_plan_kit import schema_plan, plan_run
+from checks.native_tests.kit import upload
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, require
 
 comptime _CASES = 9
@@ -238,6 +251,138 @@ def test_nn_init_follows_pytorch() raises:
         check_cases("nn_init_check", _CASES, _case)
     else:
         check_cases_serial("nn_init_check", _CASES, _case)
+
+
+def _draw_into(unit: Int, dst: NnInitTarget, dims: List[Int]) raises:
+    """One body of each landing (training/nn_init_run.mojo `_land`): the Generator's draw, trunc_normal_'s launch, a
+    pattern, orthogonal_'s QR, sparse_'s keyed zeros; each from its own fixed stream, so a second call draws the same."""
+    var rng = _stream(30 + unit)
+    if unit == 0:
+        nn_init_uniform(generator_primitive_entry(), dst, _count(dims), -2.0, 3.0, rng)
+    elif unit == 1:
+        nn_init_trunc_normal(dst, _count(dims), 0.0, 1.0, -1.0, 1.5, rng)
+    elif unit == 2:
+        nn_init_eye(dst, dims)
+    elif unit == 3:
+        nn_init_orthogonal(dst, dims, 2.0, rng)
+    else:
+        nn_init_sparse(generator_primitive_entry(), dst, dims, 0.25, 1.0, rng)
+
+
+def test_a_device_tensor_holds_the_host_tensors_words() raises:
+    """Lane w701a (a CUDA / ROCm tensor written where it lies): each body into a tensor in device memory leaves there,
+    and in the call's host words, exactly the words the same call writes into a host tensor (300 elements: two blocks,
+    the last ragged; the device words start at -7.5, so an unwritten one shows). The host words themselves are judged by
+    the cases above. A Metal array is never lent (core/device_array_rule.mojo) and the CPU library takes none."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and not TARGET_HAS_APPLE_GPU:
+        var ctx = sequence_ctx()
+        var dims: List[Int] = [20, 15]
+        var n = _count(dims)
+        for unit in range(5):  # driver-loop: over the landings (one shared device context)
+            var want = List[Float32](length=n, fill=Float32(-7.5))
+            _draw_into(unit, NnInitTarget(Int(want.unsafe_ptr())), dims)
+            var before = List[Float32](length=n, fill=Float32(-7.5))
+            var theirs = upload[DType.float32](ctx, before)
+            var host = List[Float32](length=n, fill=Float32(-7.5))
+            _draw_into(unit, NnInitTarget(Int(host.unsafe_ptr()), Int(theirs.unsafe_ptr())), dims)
+            var back = List[Float32](length=n, fill=Float32(-7.5))
+            ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=theirs)
+            ctx.synchronize()
+            for k in range(n):  # small-loop(the tensor's words: check data)
+                var w = bitcast[DType.uint32](want[k])
+                require(bitcast[DType.uint32](back[k]) == w, "landing " + String(unit) + ": device word " + String(k)
+                    + " is " + String(back[k]) + ", the host tensor's " + String(want[k]))
+                require(bitcast[DType.uint32](host[k]) == w, "landing " + String(unit) + ": the call's host word "
+                    + String(k) + " is " + String(host[k]) + ", the host tensor's " + String(want[k]))
+            _ = theirs^  # named after the copy that reads it (AGENTS.md part 6)
+            _ = len(want)  # written through their addresses above
+            _ = len(host)
+            _ = len(before)
+
+
+def test_the_entry_reads_the_device_word() raises:
+    """Lane w701a: constant_(tensor, 2.5) through `nn_init_call` with the request a device tensor makes (address 0 the
+    device address, int 14 its dtype word with MOJOLEARN_LAYOUT_DEVICE): every device word and every word of the RESULT's
+    field is 2.5 (torch's fill_, exact in float32)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and not TARGET_HAS_APPLE_GPU:
+        var ctx = sequence_ctx()
+        var before = List[Float32](length=5, fill=Float32(9.0))
+        var theirs = upload[DType.float32](ctx, before)
+        var a = List[Int](length=10, fill=0)
+        a[0] = Int(theirs.unsafe_ptr())
+        var q = List[Int](length=52, fill=0)
+        q[0] = 1  # rank 1, five elements
+        q[1] = 5
+        q[14] = 16384  # MOJOLEARN_LAYOUT_DEVICE | MOJOLEARN_DTYPE_F32
+        var f: List[Float64] = [2.5, 0.0, 0.0, 0.0, 0.0]
+        var names: List[String] = [String("result")]
+        var dtypes: List[Int] = [0]
+        var r = FnResult(names^, dtypes^)
+        nn_init_call(NN_INIT_CONSTANT, FnIntPtr(unsafe_from_address=Int(a.unsafe_ptr())),
+                     FnIntPtr(unsafe_from_address=Int(q.unsafe_ptr())),
+                     FnF64Ptr(unsafe_from_address=Int(f.unsafe_ptr())), r)
+        var back = List[Float32](length=5, fill=Float32(0.0))
+        ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=theirs)
+        ctx.synchronize()
+        var field = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(r.fields[0].data.unsafe_ptr()))
+        for k in range(5):  # small-loop(five words)
+            require(back[k] == Float32(2.5), "constant_: device word " + String(k) + " is " + String(back[k]))
+            require(field[k] == Float32(2.5), "constant_: the RESULT's word " + String(k) + " is " + String(field[k]))
+        _ = theirs^  # named after the copy that reads it (AGENTS.md part 6)
+        _ = len(r.fields)  # read through `field` above
+        _ = len(a)  # read through their addresses above
+        _ = len(q)
+        _ = len(f)
+        _ = len(before)
+
+
+def _refused(path: String, key: String, desc: List[Int64], words: String) raises:
+    """`path` given the device record `desc` as its array `key` is refused with `words` in its text, before its route is
+    asked (core/function_call.mojo `_device_views`)."""
+    var plan = schema_plan(path)
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var array_keys: List[String] = [key.copy()]
+    var arrays: List[FunctionView] = [FunctionView(Int(desc.unsafe_ptr()), 1, 2, 16384)]
+    var said = String("")
+    try:
+        _ = plan_run(plan, keys, values, array_keys, arrays, List[FunctionView]())
+    except e:
+        said = String(e)
+    require(said.find(words) >= 0, path + " of a device tensor: expected \"" + words + "\", got \"" + said + "\"")
+    _ = len(desc)  # read through its address above
+
+
+def test_device_tensors_refused_in_words() raises:
+    """Lane w701a: what a function does not write on the device is refused before anything runs. On every column a
+    gradient list (clip_grad_norm_ writes host arrays in place); in the CPU library and on Metal any device tensor; on a
+    CUDA / ROCm library a tensor marked read-only, a float64 one and a transposed one. The record's address is a host
+    buffer: no refusal reads it."""
+    var memory: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    # the core's record of a (2, 2) float32 tensor on device 0 (core/dlpack_in.mojo `dlpack_describe`)
+    var desc = List[Int64](length=22, fill=Int64(0))
+    desc[0] = Int64(Int(memory.unsafe_ptr()))
+    desc[2] = Int64(2)
+    desc[3] = Int64(VENDOR_HIP if MEMBER_ROUTE_VENDOR == VENDOR_HIP else VENDOR_CUDA)
+    desc[6] = Int64(2)
+    desc[7] = Int64(2)
+    desc[14] = Int64(8)
+    desc[15] = Int64(4)
+    _refused("clip_grad_norm_", "grads", desc, "this function writes a host array in place")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _refused("nn.init.zeros_", "tensor", desc, "cannot be read by this library, the CPU library")
+    elif TARGET_HAS_APPLE_GPU:
+        _refused("nn.init.zeros_", "tensor", desc, "cannot be read by this library, which runs on a Metal device 0")
+    else:
+        desc[5] = Int64(ADMIT_STRIDED_READ_ONLY)
+        _refused("nn.init.zeros_", "tensor", desc, "its producer marked read-only")
+        desc[5] = Int64(0)
+        desc[14] = Int64(4)  # column order: the transposed view
+        desc[15] = Int64(8)
+        _refused("nn.init.zeros_", "tensor", desc, "must be C-contiguous")
+        desc[1] = Int64(1)  # float64
+        _refused("nn.init.zeros_", "tensor", desc, "so it must be float32")
+    _ = len(memory)
 
 
 def main() raises:

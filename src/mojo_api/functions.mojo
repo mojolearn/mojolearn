@@ -44,7 +44,7 @@ from mojo_api.capi_extern import CAPI_FUNCTION_WRITES_IN_PLACE
 # lane w691 (ABI 17): a host array lent as a CPU DLPack tensor (`dlpack_lend`) and a DLPack tensor as a function's array
 # in the direct form (`FunctionArray.dlpack`)
 from mojo_api.capi_extern import (
-    mojolearn_dlpack_lend, ADMIT_STRIDED_WORDS, CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED,
+    mojolearn_dlpack_lend, ADMIT_STRIDED_WORDS, CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED, CAPI_DLPACK_READ_ONLY,
 )
 from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word, DLPackTensor, dtype_bytes
 from mojo_api.capi_pack import (
@@ -303,7 +303,8 @@ def dlpack_lend(a: FunctionArray, versioned: Bool = False) raises -> DLPackTenso
     written by the core), owned by the answer: its drop calls the tensor's deleter EXACTLY ONCE (mojolearn_dlpack_free),
     which ends the core's export. `a` stays alive and unmoved while the tensor lives (no release callback: Mojo hands
     the core no function pointer here). A TEXT, date-time or 4-byte logical array is refused in the core's words. For
-    tests and interchange: give it where an array goes with `FunctionArray.dlpack` (or `DLPackTensor.view`)."""
+    tests and interchange: give it where an array goes with `FunctionArray.dlpack` (or `DLPackTensor.view`). `a` is
+    borrowed, not mutable, so the tensor is lent READ-ONLY (lane w701a): the core refuses it where a call writes it."""
     if a.managed != 0:
         # lane w691a: a FunctionArray that IS a DLPack tensor (`FunctionArray.dlpack`) has no host elements of its own
         # here: its address is the managed tensor's, which this would have described as element data
@@ -332,8 +333,8 @@ def dlpack_lend(a: FunctionArray, versioned: Bool = False) raises -> DLPackTenso
         step *= max(Int(extents[axis]), 1)
         axis -= 1
     var managed = List[Int64](length=1, fill=Int64(0))
-    capi_check(mojolearn_dlpack_lend(Int(desc.unsafe_ptr()), CAPI_DLPACK_VERSIONED if versioned else 0, 0, 0,
-                                     Int(managed.unsafe_ptr())))
+    var flags = CAPI_DLPACK_READ_ONLY | (CAPI_DLPACK_VERSIONED if versioned else 0)
+    capi_check(mojolearn_dlpack_lend(Int(desc.unsafe_ptr()), flags, 0, 0, Int(managed.unsafe_ptr())))
     _ = len(desc)  # (read through its address by the call: AGENTS.md part 6)
     var address = Int(managed[0])
     _ = len(managed)

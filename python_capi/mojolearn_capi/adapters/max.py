@@ -79,6 +79,8 @@ def _max_synchronize(first):
 
 
 _runtime._DEVICE_FRAMEWORKS["max"] = _max_synchronize
+# lane w701a: a MAX buffer on the GPU is written where it lies by a function that fills a tensor (mojolearn.nn.init)
+_runtime._DEVICE_WRITES["max"] = _max_synchronize
 # audit owed-py: MAX's own Buffer class, by exact type, is the one class whose DLPack methods the runtime's device route
 # calls for MAX (`_runtime._device_framework`); any other object's hooks never run
 _runtime._DEVICE_CLASSES[_Buffer] = "max"

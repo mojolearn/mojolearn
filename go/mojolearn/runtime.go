@@ -930,12 +930,13 @@ var (
 	libErr  error
 )
 
-// runtimeABI is the C API version this runtime is written against (ABI 16, lane w663: MOJOLEARN_VALUE_TEXT_COLUMN, the
-// form Texts sends; ABI 15, lane forms-a: FOLD_PAIRS, the lent float32
+// runtimeABI is the C API version this runtime is written against (ABI 17, lanes w683, w687, w691: the direct DLPack
+// form, a run's outputs as RESULT fields on the device, the sizing call given the arrays' addresses; ABI 16, lane w663:
+// MOJOLEARN_VALUE_TEXT_COLUMN, the form Texts sends; ABI 15, lane forms-a: FOLD_PAIRS, the lent float32
 // view, mojolearn_estimator_get_param_times, mojolearn_estimator_attribute_shape_n; ABI 12: mojolearn_verify_*; ABI
 // 11: mojolearn_estimator_class, the LENT flag, the dtypes of one table, MOJOLEARN_OP_NAMES); a library, header or
 // generated file of another is refused.
-const runtimeABI = 16
+const runtimeABI = 17
 
 // The generated wrappers' ABI equals the runtime's, checked by the compiler (an array of negative length does not
 // compile), so checkLibrary compares the library with one number.

@@ -99,7 +99,9 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: ABI 15 (wave 3, lane parity-wiring): mojolearn_estimator_get_param_times (not called here: Python keeps datetime64[ns]
 #: as the core's nanoseconds); a block's bool array taken as MOJOLEARN_DTYPE_BOOL
 #: ABI 16 (lane w663, task L2): MOJOLEARN_VALUE_TEXT_COLUMN 19, the one form a list of str is sent in (`_texts_value`)
-RUNTIME_ABI = 16
+#: ABI 17 (lanes w683, w687, w691): the direct DLPack form (LAYOUT_DLPACK), a run's outputs as RESULT fields on the
+#: device, the sizing call given the arrays' addresses
+RUNTIME_ABI = 17
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
 # ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")
@@ -962,41 +964,71 @@ def _inplace_writable(obj, path, key):
     out=) must be memory Python lets be written: a read-only NumPy array (flags.writeable False, a broadcast view) is
     refused here in words, as NumPy refuses a write to it ("assignment destination is read-only"), never lent to be
     written; a list or a number is no array the call can write into; a read-only buffer likewise; a framework's tensor
-    the packer would copy or its library never lets be written is refused (`_framework_writable`, lane w701), and a
-    `dlpack_lend` tensor is a read view. Once per in-place array per call; the core then writes any layout
-    (lane w682c: a strided, Fortran-order or byte-swapped array through its copy, written back after the call) and
-    refuses a broadcast or overlapping view in its words (core/admission_array.mojo `admission_writable_refusal`)."""
+    its library never lets be written is refused (`_framework_writable`, lane w701); a `dlpack_lend` tensor goes to the
+    core, which refuses one lent from a read-only array (lane w701a). Once per in-place array per call; the core then writes any layout (lane w682c: a strided, Fortran-order
+    or byte-swapped array through its copy, written back after the call) and refuses a broadcast or overlapping view in
+    its words (core/admission_array.mojo `admission_writable_refusal`). Answers None, or (lane w701a) for a PyTorch /
+    CuPy / MAX tensor on a device the packed array itself, `_function_array`'s triple: the tensor in the direct DLPack
+    form after its library finished its queued work on it, so the core writes it where it lies (nn.init) or refuses it in
+    its words (a function that writes host arrays), never a host copy."""
     if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
         raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
             path, key, type(obj).__name__))
     ai = getattr(obj, "__array_interface__", None)
     if ai is None:
-        _framework_writable(obj, "mojolearn.%s: %s" % (path, key))
-        read_only = type(obj) is DLPackTensor or (_has_buffer(obj) and not _writable(obj))
+        root = _framework_writable(obj, "mojolearn.%s: %s" % (path, key), True)
+        if root is not None:
+            _DEVICE_WRITES[root](obj)
+            return _dlpack_in(obj, key, root, True, False), 0, ()  # (rank and shape unread: the tensor states them)
+        read_only = _has_buffer(obj) and not _writable(obj)
     else:
         read_only = isinstance(ai.get("data"), tuple) and ai["data"][1]
     if read_only:
         raise ValueError("mojolearn.%s: %s is written in place, and this array is read-only (assignment destination "
                          "is read-only)" % (path, key))
+    return None
 
 
-#: lane w701: the libraries whose host tensors may be written through their DLPack export (`_dlpack_in`'s holder: PyTorch,
-#: MAX); a JAX or TensorFlow array is immutable
-_FRAMEWORK_WRITES = frozenset(("torch", "max"))
+#: lane w701: the libraries whose tensors may be written through their DLPack export (`_dlpack_in`'s holder: PyTorch, MAX,
+#: CuPy); a JAX or TensorFlow array is immutable
+_FRAMEWORK_WRITES = frozenset(("torch", "max", "cupy"))
 
 
-def _framework_writable(obj, what):
+def _torch_finish(tensor):
+    """PyTorch's queued work on `tensor` finished (its device's current stream), before the core writes the tensor: a
+    function call takes no `stream` keyword, so the caller's stream is synchronized (capi "THE CALLER'S STREAM", 0)."""
+    if tensor.device.type == "cuda":
+        sys.modules["torch"].cuda.current_stream(tensor.device).synchronize()
+
+
+def _cupy_finish(array):
+    """CuPy's queued work on `array`'s device finished (its current stream there), as `_torch_finish`."""
+    with array.device:
+        sys.modules["cupy"].cuda.get_current_stream().synchronize()
+
+
+#: lane w701a: {library: the one call that finishes its queued work on a tensor of it}, for the libraries whose DEVICE
+#: tensor a function may write in place; MAX's is registered by mojolearn.adapters.max
+_DEVICE_WRITES = {"torch": _torch_finish, "cupy": _cupy_finish}
+
+
+def _framework_writable(obj, what, device=False):
     """Lane w701 (the join of the in-place arrays with the direct DLPack form): a framework's own tensor given where the
-    core WRITES must be that library's writable HOST memory. A device tensor goes to a host-reading call as the one host
-    copy its library makes (`_HOST_FORMS`), so the call would write the copy and leave the tensor as it was without a
-    word; a JAX or TensorFlow array is immutable. Refused here in words; any other object passes. Once per written
-    array: one type lookup, and the class's own `__dlpack_device__` (library code) for a framework's tensor only."""
+    core WRITES must be memory that library lets be written: a JAX or TensorFlow array is immutable, and a device tensor
+    given to an optimizer (its steps write host arrays) would be written as the host copy its library makes
+    (`_HOST_FORMS`), the tensor left as it was without a word. Refused here in words; any other object passes (None).
+    `device` (lane w701a, a function's in-place array): a device tensor of a library in `_DEVICE_WRITES` answers its
+    library's name, the tensor then going to the core as itself. Once per written array: one type lookup, and the class's
+    own `__dlpack_device__` (library code) for a framework's tensor only."""
     root = _device_framework(type(obj))
     if root is None:
-        return
+        return None
     probe = _type_lookup(type(obj), "__dlpack_device__")
-    if root in _FRAMEWORK_WRITES and probe is not None and int(probe(obj)[0]) in _DL_HOST:
-        return
+    if root in _FRAMEWORK_WRITES and probe is not None:
+        if int(probe(obj)[0]) in _DL_HOST:
+            return None
+        if device and root in _DEVICE_WRITES:
+            return root
     raise TypeError("%s is written in place, and this array of %s cannot be: it is on a device or its library never "
                     "lets it be written (a host copy would be written instead); give a writable host array and copy "
                     "it back" % (what, root))
@@ -8650,10 +8682,17 @@ def _out_buffer(obj, key):
 def _function_call(f, arrays, values, outs=()):
     """`_function_call_body`, its arrays answered in the library of its first array argument when that is a PyTorch /
     CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: fft, linalg, signal, stats and every other
-    function family alike); every other call as before."""
-    root = _answer_library(_first_array(v for _key, v in arrays))
+    function family alike); every other call as before. Lane w701a: a device tensor the call wrote in place (nn.init) is
+    itself the answer, as PyTorch returns the tensor it filled (the host values the core also answers are not sent back
+    to the device)."""
+    key, first = next(((k, v) for k, v in arrays if v is not None), (None, None))
+    root = _answer_library(first)
     out = _function_call_body(f, arrays, values, outs)
-    return out if root is None else _same_type(out, root)
+    if root is None:
+        return out
+    if key in (f.fn_forms.get("inplace") or ()) and _on_device(first):
+        return first
+    return _same_type(out, root)
 
 
 def _function_call_body(f, arrays, values, outs=()):
@@ -8741,9 +8780,8 @@ def _function_call_body(f, arrays, values, outs=()):
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
                 found, rank, shape = _NO_IN, 0, ()
             else:
-                if writes is not None and key in writes:
-                    _inplace_writable(item, f.path, key)
-                found, rank, shape = _function_array(item, item_key)
+                lent = _inplace_writable(item, f.path, key) if writes is not None and key in writes else None
+                found, rank, shape = _function_array(item, item_key) if lent is None else lent
             akeys.append(item_key.encode("utf-8"))
             ins.append(found)
             ranks.append(rank)

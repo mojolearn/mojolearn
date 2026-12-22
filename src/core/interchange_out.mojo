@@ -25,8 +25,9 @@ DLPACK OUT: kDLCPU (device 0), and (lane w683, ABI 17) kDLCUDA / kDLROCM with it
 device words the RESULT owns, not READ_ONLY, freed with the RESULT's last holder; an Arrow export of one is refused;
 dtype by the inverse of core/dlpack_in.mojo `dlpack_dtype`; explicit element strides
 (never NULL); a VERSIONED tensor (DLPack 1.0) carries READ_ONLY for a result field (the result's bytes are read by its
-handle too) and for a lend that says so. Refused in words: TEXT, date-time, BOOL32, NONE / ESTIMATOR words, a byte
-stride that is not a whole number of elements.
+handle too) and for a lend that says so; a 0.x tensor of either is known by its export block (lane w701a,
+`dlpack_export_read_only`), so this library never writes it. Refused in words: TEXT, date-time, BOOL32, NONE /
+ESTIMATOR words, a byte stride that is not a whole number of elements.
 
 ARROW OUT: rank 0 or 1: a primitive array ("c" "s" "i" "l" "C" "S" "I" "L" "e" "f" "g"); rank 2: a fixed-size list
 "+w:<cols>" of `rows` items whose one child (named "item", nullable: Arrow's list child) is the rows x cols primitive
@@ -89,8 +90,12 @@ struct _Export(Movable):
     var context: Int
     var text: List[UInt8]
     var offsets: List[Int64]
+    # lane w701a: the DLPack export's bytes must not be written (OUT_DLPACK_READ_ONLY, or a result field's): kept here
+    # because a DLPack 0.x tensor has no flag for it (`dlpack_export_read_only`)
+    var read_only: Bool
 
     def __init__(out self, result: Int, release: Int, context: Int, refs: Int):
+        self.read_only = False
         self.words = List[Int64]()
         self.refs = List[Int64](length=1, fill=Int64(refs))
         self.result = result
@@ -155,6 +160,19 @@ def _dl_delete(managed: Int) abi("C") -> NoneType:
     if managed != 0:
         _export_drop(Int(_I64P(unsafe_from_address=managed + 48)[]))
     return None
+
+
+def dlpack_export_read_only(managed: Int) -> Bool:
+    """Lane w701a: whether the DLManagedTensor (DLPack 0.x) at `managed` is one THIS library exported with read-only
+    bytes: a language's lend of a value it never changes in place (R, Lean, a Rust shared borrow, a C++ const array:
+    OUT_DLPACK_READ_ONLY) or a result field. The format has no read-only flag, so the export is known by its deleter and
+    its block says it (core/dlpack_in.mojo `dlpack_describe` asks: a call that writes such a tensor is refused, once for
+    every language). Any other producer's tensor: False. Once per 0.x tensor given."""
+    var deleter: ExportCallback = _dl_delete
+    if Int(_I64P(unsafe_from_address=managed + 56)[]) != _callback_word(deleter):
+        return False
+    var block = Int(_I64P(unsafe_from_address=managed + 48)[])
+    return block != 0 and _ExportPtr(unsafe_from_address=block)[].read_only
 
 
 def _release_children(children: Int, n: Int, release_word: Int):
@@ -350,6 +368,7 @@ def export_dlpack(source: ExportSource, flags: Int, result: Int, release: Int, c
     var block = _export_new(result, release, context, 1)
     var p = _ExportPtr(unsafe_from_address=block)
     p[].words = List[Int64](length=_DL_WORDS, fill=Int64(0))
+    p[].read_only = read_only
     var base = Int(p[].words.unsafe_ptr())
     var shape_at = base + 8 * _DL_SHAPE_AT
     var strides_at = base + 8 * _DL_STRIDES_AT

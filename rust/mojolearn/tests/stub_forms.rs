@@ -424,13 +424,15 @@ fn stub_forms_a_dlpack_tensor_goes_as_itself_and_is_freed_once() {
         assert_eq!(DELETED.load(std::sync::atomic::Ordering::SeqCst), before, "the core never calls the deleter");
         est.release().unwrap();
         // lane w701: the same tensor where a function writes in place, from a mutable borrow of its owner (as_array_mut);
-        // a lent tensor, a read view of a shared borrow, is refused there
+        // a lent tensor, a read view of a shared borrow, goes read-only, by which the core refuses to write it (lane
+        // w701a: the check is the core's)
         let mut owner = owner;
-        let written = FunctionArray::Write(owner.as_array_mut().unwrap());
+        let written = FunctionArray::Write(owner.as_array_mut());
         let _ = call_function("nn.init.constant_", &[("tensor", written)], &[("val", Value::Float(1.0))]);
+        assert!(!line(&record(&[("a", owner.as_array())], &[]), "array a").contains("read_only=1"));
         let host = [0.0f32; 2];
-        let mut lent = DlpackTensor::lend(&ArrayRef::new(&host, &[2]).unwrap(), false).unwrap();
-        assert!(lent.as_array_mut().unwrap_err().text().contains("read view"));
+        let lent = DlpackTensor::lend(&ArrayRef::new(&host, &[2]).unwrap(), false).unwrap();
+        has(&line(&record(&[("a", lent.as_array())], &[]), "array a"), &["layout=dlpack", "read_only=1"]);
     }
     assert_eq!(DELETED.load(std::sync::atomic::Ordering::SeqCst), before + 1, "the owner frees it once");
     let _ = (&mut x, &mut shape);

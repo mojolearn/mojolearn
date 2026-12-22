@@ -279,6 +279,24 @@ def test_the_real_mirror_resolves_a_define_by_its_mojo_constant():
     assert resolve("MOJOLEARN_SHAPE_MAX") is None and resolve("MOJOLEARN_CORE_H") is None
 
 
+def test_every_hand_written_runtime_pins_the_librarys_interface_version():
+    # lane w701a: the Python and Go runtimes state the version they are written against and refuse another; both still
+    # said 16 when the library, header and generated files went to 17, so `import mojolearn` refused and the Go
+    # package did not compile. (R, C++, MATLAB, Lean and Julia read it from the header or a generated file.)
+    import re
+
+    def number(path, pattern):
+        found = re.findall(pattern, (ROOT / path).read_text(encoding="utf-8"), re.M)
+        assert len(found) == 1, (path, found)
+        return int(found[0])
+
+    version = number("src/capi/capi_abi.mojo", r"^comptime CAPI_ABI_VERSION = (\d+)")
+    for path, pattern in (("python_capi/mojolearn_capi/_runtime.py", r"^RUNTIME_ABI = (\d+)$"),
+                          ("go/mojolearn/runtime.go", r"^const runtimeABI = (\d+)$"),
+                          ("rust/mojolearn/src/runtime.rs", r"MOJOLEARN_CORE_ABI_VERSION == (\d+)\);")):
+        assert number(path, pattern) == version, path
+
+
 def _checkout(tmp_path, mojo=MOJO, template=TEMPLATE):
     capi = tmp_path / "src" / "capi"
     capi.mkdir(parents=True)
