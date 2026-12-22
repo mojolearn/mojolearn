@@ -151,7 +151,7 @@ def geo_vparams_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         var count = len(value.numbers)
         schema_word_put(words, k, Float64(GEO_VPARAMS_LIST))
         schema_word_put(words, k + 1, Float64(count))
-        for i in range(min(count, 4)):  # small-loop(at most four numbers: psill, range, nugget, nu)
+        for i in range(min(count, 4)):  # small-loop(at most four numbers: sill, range, nugget, nu)
             schema_word_put(words, k + 2 + i, value.numbers[i])
         return
     if value.kind == SCHEMA_VALUE_DICT:

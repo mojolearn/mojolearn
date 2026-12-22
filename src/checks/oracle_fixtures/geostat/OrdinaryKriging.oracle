@@ -3,7 +3,7 @@ oracle 1
 family geostat
 endpoint mojolearn.OrdinaryKriging
 reference PyKrige 1.7 OrdinaryKriging's kriging system (variogram form, exact_values' zero_index, _adjust_for_anisotropy, regional_linear / specified drift, the n_closest_points moving window) in float64 numpy (neither package is in the reference environment)
-call mojolearn.OrdinaryKriging(coords..., values, variogram_parameters=[psill, range, nugget], ...).execute('points', ...)
+call mojolearn.OrdinaryKriging(coords..., values, variogram_parameters=[psill + nugget, range, nugget], ...).execute('points', ...)
 regenerate python3 -I tools/oracle/gen_geostat.py --write
 case spherical_global
 op GEO_KRIGE

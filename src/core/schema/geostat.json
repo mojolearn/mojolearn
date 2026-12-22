@@ -203,7 +203,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.",
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.",
          "note": "Seven words from word 10 (geostat/geostat_schema.mojo `geo_vparams_hook`); the count and key refusals are the member's, after the experimental variogram, in the door's place (old door geostat_door `_variogram_parameters`)."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
@@ -362,7 +362,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
@@ -518,7 +518,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "drift_terms", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_drift_hook", "default": null,
@@ -706,7 +706,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],

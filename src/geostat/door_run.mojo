@@ -381,13 +381,13 @@ def geo_vparams_check_keys(kind: Int, has_nugget: Bool, has_range: Bool, has_psi
 
 
 def geo_vparams_check_count(count: Int, kind: Int, who: String) raises:
-    """PyKrige's list `variogram_parameters`: [nugget] for the pure nugget, else [psill, range, nugget] (and nu for
-    'matern')."""
+    """PyKrige's list `variogram_parameters`: [nugget] for the pure nugget, else [sill, range, nugget] (the full
+    sill; and nu for 'matern')."""
     if kind == MODEL_NUGGET:
         geo_refuse_if(count != 1, who, "variogram_parameters for 'nugget' is [nugget]")
         return
     geo_refuse_if(count != 3 and not (count == 4 and kind == MODEL_MATERN), who,
-                  "variogram_parameters is [psill, range, nugget] (and nu for 'matern')")
+                  "variogram_parameters is [sill, range, nugget] (and nu for 'matern')")
 
 
 @always_inline

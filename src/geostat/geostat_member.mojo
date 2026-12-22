@@ -495,7 +495,8 @@ def _prep(route: DeviceRoute, mut pos: List[Float32], n: Int, d: Int, aniso: Boo
 def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32]:
     """PyKrige's `variogram_parameters` as the door's `_variogram_parameters` reads it
     (bindings/geostat_door.mojo:449-489), from the hook's words (geostat/geostat_schema.mojo `geo_vparams_hook`):
-    a list [psill, range, nugget] ([nugget] for the pure nugget; a fourth entry nu for Matern), or a dict with
+    a list [sill, range, nugget] (the FULL sill, psill = sill - nugget: PyKrige core.py `_make_variogram_parameter_list`;
+    lane w699b; [nugget] for the pure nugget; a fourth entry nu for Matern), or a dict with
     'psill' or 'sill', 'range', 'nugget' (and 'nu'), its keys judged lazily in the door's order."""
     ref w = slot[].vparams
     var vkind = slot[].vkind
@@ -530,9 +531,10 @@ def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32
         _vparams_entry_check(bad, 0, w[2])
         out_p[2] = geo_f32(w[2])
         return out_p^
-    for i in range(3):  # small-loop(psill, range, nugget: the door's float() of each, in order)
+    for i in range(3):  # small-loop(sill, range, nugget: the door's float() of each, in order)
         _vparams_entry_check(bad, i, w[2 + i])
         out_p[i] = geo_f32(w[2 + i])
+    out_p[0] = geo_psill_from_sill(out_p[0], out_p[2])  # the list's first entry is the full sill
     if count == 4:
         _vparams_entry_check(bad, 3, w[5])
         nu = geo_nu_code(w[5], who)

@@ -273,7 +273,7 @@ static int64_t p3geo_krige2(const char *est, const uint32_t *pos, const uint32_t
 
 static void p3geo_ordinary_case(void) {
     double xs[24], ys[24], zs[24], txp[9], typ[9];
-    const double vp[3] = {1.5, 6.0, 0.1};
+    const double vp[3] = {1.6, 6.0, 0.1}; /* [sill, range, nugget]: psill 1.5 */
     int64_t family = -1, state = 0, result = 0;
     OK(p3geo_krige2(MOJOLEARN_EST_ORDINARYKRIGING, P3GEO_OK_POS, P3GEO_OK_Z, 24, "spherical", vp, NULL, xs, ys, zs,
                     &family, &state));
@@ -410,18 +410,19 @@ static void p3geo_ordinary_case(void) {
     p3geo_array(&two, "z", zs, 24);
     p3geo_numbers(&two, "variogram_parameters", vp, 2);
     REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &two, &family, &state), "variogram_parameters of two entries");
-    EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_parameters is [psill, range, nugget] (and nu for 'matern')");
+    EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_parameters is [sill, range, nugget] (and nu for 'matern')");
     /* a str variogram_parameters is the door's sequence of characters (bindings/geostat_door.mojo:479-488: len(), then
-     * float() of each entry read): "162" is [1, 6, 2]; "1a2" refuses float('a') in Python's words */
+     * float() of each entry read): "361" is [3, 6, 1], sill, range, nugget, so psill 2 (PyKrige's list holds the full
+     * sill); "1a2" refuses float('a') in Python's words */
     p3geo_named s = {0};
     p3geo_array(&s, "x", xs, 24);
     p3geo_array(&s, "y", ys, 24);
     p3geo_array(&s, "z", zs, 24);
-    p3geo_text(&s, "variogram_parameters", "162");
+    p3geo_text(&s, "variogram_parameters", "361");
     OK(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &s, &family, &state));
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING, state, "variogram_model_parameters", params,
                                      (int64_t)sizeof params, -1, &r, &c, &t));
-    CHECK(params[0] == 1.0f && params[1] == 6.0f && params[2] == 2.0f, "variogram_parameters '162' read as [%g, %g, %g]",
+    CHECK(params[0] == 2.0f && params[1] == 6.0f && params[2] == 1.0f, "variogram_parameters '361' read as [%g, %g, %g]",
           params[0], params[1], params[2]);
     OK(mojolearn_member_free(family, state));
     s.n = 3;
@@ -446,7 +447,7 @@ static void p3geo_ordinary_case(void) {
 
 static void p3geo_moving_window_case(void) {
     double xs[24], ys[24], zs[24], txp[9], typ[9];
-    const double vp[3] = {1.0, 8.0, 0.05};
+    const double vp[3] = {1.05, 8.0, 0.05}; /* [sill, range, nugget]: psill 1 */
     int64_t family = -1, state = 0, result = 0;
     OK(p3geo_krige2(MOJOLEARN_EST_ORDINARYKRIGING, P3GEO_MW_POS, P3GEO_MW_Z, 24, "exponential", vp, NULL, xs, ys, zs,
                     &family, &state));
@@ -488,7 +489,7 @@ static const int64_t P3GEO_SK_VAR[11] = {4549409000841776071, 454967284968302335
 
 static void p3geo_simple_case(void) {
     double xs[24], ys[24], zs[24], txp[9], typ[9];
-    const double vp[3] = {1.0, 8.0, 0.05};
+    const double vp[3] = {1.05, 8.0, 0.05}; /* [sill, range, nugget]: psill 1 */
     int64_t family = -1, state = 0, result = 0;
     p3geo_named extra = {0};
     p3geo_put(&extra, "mean", MOJOLEARN_VALUE_FLOAT, 3.5, 0, NULL, NULL);
@@ -543,7 +544,7 @@ static const int64_t P3GEO_UK_VAR[11] = {4546151566527165268, 454230028111356530
 
 static void p3geo_universal_case(void) {
     double xs[24], ys[24], zs[24], spec[24], spec_t[9], txp[9], typ[9];
-    const double vp[3] = {0.5, 8.0, 0.05};
+    const double vp[3] = {0.55, 8.0, 0.05}; /* [sill, range, nugget]: psill 0.5 */
     int64_t family = -1, state = 0, result = 0;
     p3geo_widen(P3GEO_UK_SPEC, 24, 1, 0, spec);
     p3geo_widen(P3GEO_UK_SPEC_T, 9, 1, 0, spec_t);
@@ -601,7 +602,7 @@ static const int64_t P3GEO_3D_VAR[11] = {4537801410724455603, 454086897323387877
 
 static void p3geo_ordinary3d_case(void) {
     double xs[24], ys[24], zs[24], vs[24], tx[9], ty[9], tz[9];
-    const double vp[3] = {1.5, 6.0, 0.1};
+    const double vp[3] = {1.6, 6.0, 0.1}; /* [sill, range, nugget]: psill 1.5 */
     p3geo_widen(P3GEO_3D_POS, 24, 3, 0, xs);
     p3geo_widen(P3GEO_3D_POS, 24, 3, 1, ys);
     p3geo_widen(P3GEO_3D_POS, 24, 3, 2, zs);

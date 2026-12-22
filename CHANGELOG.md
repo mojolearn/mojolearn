@@ -107,6 +107,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large
   shape, so `stdtr` at a trillion degrees of freedom and `fdtr(1e8, 1e8, 1)` give SciPy's digits.
 - **`stats.spearmanr(x, y)`** with two 1-D arrays answers the correlation of the two.
+- **Kriging's `variogram_parameters` list** is `[sill, range, nugget]` with the full sill first, as PyKrige reads it (the
+  first entry was taken as the partial sill); a dict still names `psill` or `sill`.
 - **`logistic_inference`** accepts a `LogisticRegression` at its default `penalty` (scikit-learn 1.9's
   `penalty='deprecated'`, read as the estimator reads it: `l2` for `l1_ratio=0`).
 - **Pharmacometrics fits** (`FOCEI`, `SAEM`'s FOCEI step) stop as converged where the line search can no longer
