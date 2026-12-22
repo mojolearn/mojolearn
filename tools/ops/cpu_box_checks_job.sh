@@ -375,6 +375,11 @@ on_job_term() {
           printf 'result: red: stopped by TERM after %d min (the job'"'"'s cap or a cancel); each library build'"'"'s last lines below\n\n## stopped\n' "$mins"
           grep -a -h -A6 '^unit_store: .*: STOPPED (' "$RES"/logs/*.log 2> /dev/null | sed 's/^/    /'; } > "$RES/SUMMARY.md"
     fi
+    # (audit w670a: a stopped job states its busy cores of total too, AGENTS.md hard rules; the minute records so far)
+    if declare -F sched_busy_report > /dev/null; then
+        u=$(sched_busy_report "$RES/busy_cores.txt" "$RES/busy_reasons.tsv" "$CORES" 2> /dev/null)
+        say "$u"; printf -- '- %s\n' "$u" >> "$RES/SUMMARY.md"
+    fi
     exit 143
 }
 trap on_job_term TERM
