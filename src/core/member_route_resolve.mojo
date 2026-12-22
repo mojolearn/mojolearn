@@ -74,7 +74,7 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
 from core.member_work_address import member_work_address  # lane fix-locks: the work address (was device_work_at here)
 from core.member_families import (
-    MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
+    MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILIES_LIMIT,
     MEMBER_FAMILY_NN_LAYER, member_family_name,
 )
 from core.member_route_rule import (
@@ -207,7 +207,7 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
     """The refusal text of a request this library cannot route, or "" when it can (core/member_route_rule.mojo:
     device -1 / DEVICE_INSTALL, mode -1 and vendor -1 are the library's own; `kind` the estimator's,
     MEMBER_ROUTE_KIND_NONE or MEMBER_ROUTE_KIND_ANY). No state, no call; the success path builds nothing."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     var refusal = member_route_device_refusal(device)
     if refusal.byte_length() > 0:

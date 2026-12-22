@@ -13,15 +13,26 @@ SERIAL BY NATURE: publication and resolution are metadata reads, once per
 image and once per member.
 
 This module is the record (hand-maintained since 2026-12-03; it was written by
-a generator before). A number is never reused or renumbered: a new family
-is appended with MEMBER_FAMILY_COUNT raised (the two spares, SPARE2 and SPARE3,
-became SURVIVAL and SURVX in pass 3). A new family adds its number, its name in
-`member_family_name`, its eight slot names in `member_table` (the
-`MojolearnMember<Family><Identical|Fast><CPU|Metal|CUDA|HIP>V2` pattern), its
-row in `member_table_resolve`, and its dispatch in
-bindings/member_leaf_boundary_door.mojo (a META family's in
-bindings/member_boundary_door.mojo) over its
-providers/python/member_<family>_boundary_door.mojo.
+a generator before) of families 0 .. 79. A number is never reused or
+renumbered (the two spares, SPARE2 and SPARE3, became SURVIVAL and SURVX in
+pass 3).
+
+A NEW FAMILY IS A LEAF (lane w622-untangle-hubs, 2026-12-21; AGENTS.md part 5
+"Compilation and verification are untangled"). This module is in all 28 library
+units of the split library (every unit root and core/member_abi.mojo import it),
+so a family appended here, with its count raised and its name added, rebuilt all
+28. A family added from now on is its own module core/member_family_<name>.mojo:
+`comptime MEMBER_FAMILY_<NAME> = <the next free number>` and
+`comptime MEMBER_FAMILY_<NAME>_NAME = "<Name>"` (the name its route rows and its
+unit's refusals print), imported by that family's own files only; its
+route row names the entry directly (no `member_table` slots: the families
+since 77 have none). core/member_family_count.mojo's MEMBER_FAMILY_COUNT is
+raised with it (imported by no unit: the checks and the tools read it). The
+tools read the record and the leaves together (tools/ops/capi_split.py
+`family_record_texts`). Nothing an existing family reads changes: its number is
+the compile-time constant it always was. A refusal that names a family by a
+number known only at run time (`member_family_name`) names a leaf family by its
+number ("family <n>").
 """
 from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -135,7 +146,12 @@ comptime MEMBER_FAMILY_TEXT_FEATURES = 78   # CountVectorizer, TfidfVectorizer, 
 # (its route row names the entry directly, x_linear/member_route_rows_linext.mojo; no `member_table` slots).
 # 78 is lane w550-a17's (the text features family, merged separately); LINEAR_EXT takes 79 (audit w550-a4a).
 comptime MEMBER_FAMILY_LINEAR_EXT = 79      # OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSAC, TheilSen
-comptime MEMBER_FAMILY_COUNT = 80
+# lane w622-untangle-hubs (2026-12-21): THE RECORD ENDS HERE. A family added from now on is a LEAF (module note, A NEW
+# FAMILY IS A LEAF); MEMBER_FAMILY_COUNT (the highest number + 1 of this record and the leaves) is
+# core/member_family_count.mojo's, which no library unit imports. A bound that every image checks is the fixed limit:
+#: no family number reaches it (the estimator directory's three digits, core/member_schema_directory_read.mojo); a
+#: number under it that no family has is refused by the route's own words ("has no route in this library")
+comptime MEMBER_FAMILIES_LIMIT = 1000
 
 
 def member_family_root0_context(family: Int) -> Bool:
@@ -343,6 +359,9 @@ def member_family_name(family: Int) -> String:
         return String("TextFeatures")
     if family == MEMBER_FAMILY_LINEAR_EXT:
         return String("LinearExt")
+    # lane w622: a leaf family (module note) or a number no family has yet, by its number; outside the limit, none
+    if family >= 0 and family < MEMBER_FAMILIES_LIMIT:
+        return "family " + String(family)
     return String("unknown")
 
 
@@ -387,7 +406,7 @@ def member_table[family: Int, publish: Int](mode: Int, vendor: Int, publisher: I
     """The family's slot of the image (`mode` 1 identical / 0 fast, `vendor`
     0 CPU, 1 Metal, 2 CUDA, 3 HIP): published with `entry` (`publish` 1) or
     resolved (`publish` 0; `publisher` and `entry` are then not read)."""
-    comptime assert family >= 0 and family < MEMBER_FAMILY_COUNT, "unknown member family"
+    comptime assert family >= 0 and family < MEMBER_FAMILIES_LIMIT, "unknown member family"
     comptime assert publish == 0 or publish == 1, "member table: publish is 0 or 1"
     if mode < 0 or mode > 1 or vendor < 0 or vendor > 3:
         raise Error("member table: invalid tier/vendor key")

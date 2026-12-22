@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: Apache-2.0
+"""lane w622-untangle-hubs (2026-12-21): tools/ops/untangle_demo.py, the measured demonstration that a routine edit
+rebuilds few libraries (AGENTS.md part 5 "Compilation and verification are untangled"), and the leaf rules it relies
+on. PINS THE CEILINGS: the libraries each routine edit may rebuild, so a hub that comes back fails here first (lower a
+ceiling when the demonstration prints that it is under it; never raise one without the change that needs it). Pure:
+the demonstration itself (staged trees, the generators, the keys) is the orchestrator's run
+(bash tools/ops/untangle_demo.sh).
+
+    python3 -m pytest -q tools/tests/test_untangle_demo.py
+"""
+import importlib.util
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+OPS = ROOT / "tools" / "ops"
+sys.path.insert(0, str(OPS))
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, OPS / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+DEMO = _load("untangle_demo")
+GEN = _load("gen_member_schema")
+SPLIT = _load("capi_split")
+
+
+def test_the_ceilings_are_pinned():
+    # the numbers this lane promises (by its reading of the key code; the demonstration measures them). Before it:
+    # param 3 (the same), estimator 21 or more (the 19 libraries of the generated index, the front, the owner, and
+    # every unit holding an estimator after it: rows are named by table index; audit w622a), family 29 (all 28 units
+    # and the front), notice 16 (core/member_notices.mojo's 15 and the front)
+    assert {k: sorted(v) for k, v in DEMO.CEILINGS.items()} == {
+        "param": ["evidence", "front", "linear"],
+        "estimator": ["evidence", "front", "index", "linear"],
+        "family": ["evidence", "front"],
+        "family_unit": sorted(DEMO.FAMILY_MAP_LIBRARIES | {"front", "index"}),
+        "notice": sorted(DEMO.NOTICE_TEXT_LIBRARIES | {"front"}),
+    }
+    assert len(DEMO.CEILINGS["param"]) == 3 and len(DEMO.CEILINGS["estimator"]) == 4
+    assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 22
+    assert len(DEMO.CEILINGS["notice"]) == 9
+    assert set(DEMO.SCENARIOS) == set(DEMO.EDITS) == set(DEMO.CEILINGS)
+
+
+def test_the_verdict_fails_only_over_the_ceiling():
+    ok, line = DEMO.verdict("param", ["front", "linear"])
+    assert ok and "under the ceiling" in line and "evidence" in line
+    ok, line = DEMO.verdict("param", ["front", "linear", "evidence"])
+    assert ok and "under the ceiling" not in line
+    ok, line = DEMO.verdict("param", ["front", "linear", "trees"])
+    assert not ok and "OVER THE CEILING: trees" in line
+
+
+def _tree(tmp_path):
+    """The files the scenario edits read, copied from the checkout."""
+    for rel in (DEMO.SCHEMA_FILE, DEMO.TABLE_ORDER, DEMO.FAMILY_COUNT, DEMO.NOTICE_TEXT, "tools/ops/capi_units.json",
+                "src/core/member_families.mojo"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, tmp_path / rel)
+    return tmp_path
+
+
+def test_the_param_edit_adds_one_keyword_parameter_to_one_estimator(tmp_path):
+    tree = _tree(tmp_path)
+    before = [e for e in json.loads((ROOT / DEMO.SCHEMA_FILE).read_text())["estimators"]]
+    DEMO.edit_param(tree)
+    after = json.loads((tree / DEMO.SCHEMA_FILE).read_text())["estimators"]
+    assert [e["name"] for e in after] == [e["name"] for e in before]
+    ridge = [e for e in after if e["name"] == DEMO.ESTIMATOR][0]
+    old = [e for e in before if e["name"] == DEMO.ESTIMATOR][0]
+    assert [p["name"] for p in ridge["params"]] == [p["name"] for p in old["params"]] + [DEMO.DEMO_PARAM["name"]]
+    assert ridge["signature"].index(DEMO.DEMO_PARAM["name"]) > ridge["signature"].index("*")
+    assert [e for e in after if e["name"] != DEMO.ESTIMATOR] == [e for e in before if e["name"] != DEMO.ESTIMATOR]
+
+
+def test_the_estimator_edit_adds_one_internal_estimator_after_ridge(tmp_path):
+    tree = _tree(tmp_path)
+    DEMO.edit_estimator(tree)
+    names = [e["name"] for e in json.loads((tree / DEMO.SCHEMA_FILE).read_text())["estimators"]]
+    assert names.count(DEMO.DEMO_ESTIMATOR) == 1 and names.index(DEMO.DEMO_ESTIMATOR) == names.index(DEMO.ESTIMATOR) + 1
+    # (audit w622a) and appended to the table's order, so it takes the next index and no other index moves
+    base, appended = GEN.read_table_order(tree / DEMO.TABLE_ORDER)
+    _base0, appended0 = GEN.read_table_order(ROOT / DEMO.TABLE_ORDER)
+    assert base == _base0 and appended == appended0 + [DEMO.DEMO_ESTIMATOR]
+
+
+def test_the_table_order_is_append_only(monkeypatch):
+    # audit w622a: the estimators the order file names go to the END of the table, the rest keep file order, and a
+    # base that is not their count (an estimator added in its family's file only) is refused
+    est = [{"name": n} for n in ("A", "New", "B", "C")]
+    problems = []
+    monkeypatch.setattr(GEN, "problem", lambda where, text: problems.append(text))
+    monkeypatch.setattr(GEN, "read_table_order", lambda path=None: (3, ["New"]))
+    assert [e["name"] for e in GEN.table_order(est)] == ["A", "B", "C", "New"] and not problems
+    monkeypatch.setattr(GEN, "read_table_order", lambda path=None: (3, []))
+    assert [e["name"] for e in GEN.table_order(est)] == ["A", "New", "B", "C"] and "base is 3" in problems[-1]
+    monkeypatch.setattr(GEN, "read_table_order", lambda path=None: (3, ["New", "Gone"]))
+    GEN.table_order(est)
+    assert "Gone" in problems[-1]
+    monkeypatch.setattr(GEN, "read_table_order", lambda path=None: (None, None))
+    assert [e["name"] for e in GEN.table_order(est)] == ["A", "New", "B", "C"]
+
+
+def test_the_checked_in_order_file_reads():
+    base, appended = GEN.read_table_order(ROOT / DEMO.TABLE_ORDER)
+    assert isinstance(base, int) and base > 0 and len(set(appended)) == len(appended)
+
+
+def _sources():
+    return {str(p.relative_to(ROOT / "src")): p.read_text(errors="replace") for p in (ROOT / "src").rglob("*.mojo")}
+
+
+def test_the_tangle_does_not_come_back():
+    # audit w622a: static pins that fail when a hub returns (the demonstration measures; these read the tree)
+    src = _sources()
+    # the family record is closed: a family appended to it (instead of a leaf) rebuilds every unit
+    record = src["core/member_families.mojo"]
+    numbers = [int(n) for name, n in SPLIT.FAMILY_RE.findall(record) if name != "COUNT"]
+    assert max(numbers) == 79, "a family number appended to core/member_families.mojo: make it a leaf"
+    # the notice record is closed at 31: a code appended to it (instead of a leaf) rebuilds its 15 libraries
+    codes = [int(n) for n in re.findall(r"^comptime MEMBER_NOTICE_(?!WORDS\b)\w+ = (\d+)",
+                                        src["core/member_notices.mojo"], re.M)]
+    assert codes and max(codes) <= 31, "a notice code appended to core/member_notices.mojo: make it a leaf"
+    # the count and the index leaves have their only importers
+    imp = lambda module: sorted(k for k, t in src.items() if ("from %s import" % module) in t)
+    assert all(k.startswith("checks/") for k in imp("core.member_family_count"))
+    assert imp("core.member_schema_index_names") == ["ensemble/meta_admit_causal.mojo"]
+    # every SCHEMA_INDEX_* named in src/ is one the generator writes (INDEX_NAMES)
+    written = {"SCHEMA_INDEX_" + GEN.c_name(n) for n in GEN.INDEX_NAMES}
+    used = {m for k, t in src.items() if k != "core/member_schema_index_names.mojo"
+            for m in re.findall(r"\bSCHEMA_INDEX_[A-Z0-9_]+\b", t)}
+    assert used <= written, sorted(used - written)
+    # no library source compiles the generated table (SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH) but the C root and checks
+    assert all(k == "capi/mojolearn_core_capi.mojo" or k.startswith("checks/") for k in imp("core.member_schema_table"))
+
+
+def test_the_family_edit_is_a_leaf_the_readers_find(tmp_path):
+    tree = _tree(tmp_path)
+    assert "comptime MEMBER_FAMILY_COUNT = %d\n" % DEMO.FAMILY_NUMBER in (ROOT / DEMO.FAMILY_COUNT).read_text()
+    DEMO.edit_family(tree)
+    record = (ROOT / "src/core/member_families.mojo").read_text()
+    assert (tree / "src/core/member_families.mojo").read_text() == record  # the record does not move
+    names = {int(n): name for text in SPLIT.family_record_texts(tree / "src")
+             for name, n in SPLIT.FAMILY_RE.findall(text) if name != "COUNT"}
+    assert names[DEMO.FAMILY_NUMBER] == "UNTANGLE_DEMO"
+    assert "MEMBER_FAMILY_%d" % DEMO.FAMILY_NUMBER not in record and DEMO.FAMILY_NUMBER not in {
+        int(n) for name, n in SPLIT.FAMILY_RE.findall(record) if name != "COUNT"}
+    with pytest.raises(SystemExit):
+        DEMO.edit_family(tree)  # a second leaf of that name is refused
+
+
+def test_the_family_unit_edit_gives_the_number_to_one_unit(tmp_path):
+    tree = _tree(tmp_path)
+    DEMO.edit_family_unit(tree)
+    m = json.loads((tree / "tools/ops/capi_units.json").read_text())
+    holders = [u["unit"] for u in m["units"] if DEMO.FAMILY_NUMBER in u.get("families", [])]
+    assert holders == [DEMO.FAMILY_UNIT]
+
+
+def test_the_notice_edit_is_a_leaf_the_renderer_names(tmp_path):
+    tree = _tree(tmp_path)
+    assert (ROOT / DEMO.NOTICE_TEXT).read_text().count(DEMO.NOTICE_ANCHOR + "\n") == 1
+    DEMO.edit_notice(tree)
+    assert "from core.member_notice_code_untangle_demo import MEMBER_NOTICE_UNTANGLE_DEMO\n" in (
+        tree / DEMO.NOTICE_TEXT).read_text()
+    record = (ROOT / "src/core/member_notices.mojo").read_text()
+    assert "= %d\n" % DEMO.NOTICE_CODE not in record  # the code is free in the record
+
+
+def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):
+    # audit w622a: tools/ops/member_leaves.py, the one reader the five tools share
+    leaves = _load("member_leaves")
+    core = tmp_path / "core"
+    core.mkdir()
+    (core / "member_families.mojo").write_text("comptime MEMBER_FAMILY_A = 0\ncomptime MEMBER_FAMILY_B = 1\n")
+    (core / "member_family_count.mojo").write_text("comptime MEMBER_FAMILY_COUNT = 3\n")
+    (core / "member_family_c.mojo").write_text('comptime MEMBER_FAMILY_C = 2\ncomptime MEMBER_FAMILY_C_NAME = "C"\n')
+    record = core / "member_families.mojo"
+    assert leaves.family_numbers(record) == {"A": 0, "B": 1, "C": 2}
+    assert leaves.family_texts(record)[0] == record.read_text() and len(leaves.family_texts(record)) == 3
+    assert leaves.family_leaf_rels(core) == ["core/member_family_c.mojo", "core/member_family_count.mojo"]
+    (core / "member_family_d.mojo").write_text("comptime MEMBER_FAMILY_D = 1\n")
+    with pytest.raises(leaves.LeafError):
+        leaves.family_numbers(record)
+    (core / "member_notice_code_x.mojo").write_text("comptime MEMBER_NOTICE_X = 32\n")
+    assert [p.name for p in leaves.notice_leaf_paths(core)] == ["member_notice_code_x.mojo"]
+
+
+def test_the_owners_byte_names_each_familys_unit():
+    units = [{"unit": "a", "families": [2]}, {"unit": "b", "families": []}, {"unit": "c", "families": [0, 4]}]
+    estimators = [{"_family": 1}, {"_family": 5}]
+    assert GEN.family_owner_bytes(estimators, units) == "2.0.2."
+    # (audit w622a) a family two units name is the FIRST one's, as the split family map's if-chain answers
+    assert GEN.family_owner_bytes([], [{"unit": "a", "families": [1]}, {"unit": "b", "families": [1]}]) == ".0"
+    with pytest.raises(GEN.SchemaError):
+        GEN.family_owner_bytes([{"_family": 1000}], units)
+
+
+def test_a_notice_leaf_is_in_the_header_and_a_reused_number_is_refused(tmp_path, monkeypatch):
+    core = tmp_path / "core"
+    core.mkdir()
+    (core / "member_notices.mojo").write_text("comptime MEMBER_NOTICE_WORDS = 3\ncomptime MEMBER_NOTICE_FOREST = 1\n")
+    (core / "member_notice_text.mojo").write_text("comptime MEMBER_NOTICE_CATEGORY_USER = 0\n")
+    (core / "member_notice_code_demo.mojo").write_text("comptime MEMBER_NOTICE_DEMO = 2\n")
+    monkeypatch.setattr(GEN, "SRC", tmp_path)
+    monkeypatch.setattr(GEN, "NOTICES", core / "member_notices.mojo")
+    monkeypatch.setattr(GEN, "NOTICE_TEXT", core / "member_notice_text.mojo")
+    lines = GEN.notice_lines()
+    assert "#define MOJOLEARN_NOTICE_DEMO 2" in lines and "#define MOJOLEARN_NOTICE_FOREST 1" in lines
+    (core / "member_notice_code_again.mojo").write_text("comptime MEMBER_NOTICE_AGAIN = 1\n")
+    with pytest.raises(GEN.SchemaError):
+        GEN.notice_lines()
+
+
+def test_the_index_unit_is_mapped_and_the_directory_overlay_staged():
+    m = json.loads((OPS / "capi_units.json").read_text())
+    index = [u for u in m["units"] if u["unit"] == "index"]
+    assert len(index) == 1 and not index[0]["families"] and (ROOT / "src" / index[0]["root"]).is_file()
+    assert m["front"]["overlay"]["core/member_schema_directory_source.mojo"] == (
+        "capi/split/front/core/member_schema_directory_source.mojo")
+    # the generated directory is imported by the index unit's root, the single form of its source, the front's own
+    # table (core/member_schema_table.mojo, generated: no unit compiles it) and one check; every other reader imports
+    # the source (whose split form asks the index unit)
+    importers = sorted(str(p.relative_to(ROOT / "src")) for p in (ROOT / "src").rglob("*.mojo")
+                       if "from core.member_schema_directory import" in p.read_text(errors="replace"))
+    assert importers == ["capi/split/unit_index.mojo", "checks/native_tests/packed_rows_check.mojo",
+                         "core/member_schema_directory_source.mojo", "core/member_schema_table.mojo"]

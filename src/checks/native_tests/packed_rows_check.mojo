@@ -24,8 +24,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.packed_rows import PackedReader, packed_text
 from core.member_schema_index import (
-    SCHEMA_ESTIMATOR_COUNT, schema_name_at, schema_family_at, schema_kind_at, schema_estimator_at,
+    schema_estimator_count, schema_name_at, schema_family_at, schema_kind_at, schema_estimator_at,
 )
+# lane w622-untangle-hubs: the generated count (the directory's constant this program compiles) beside the readers
+from core.member_schema_directory import SCHEMA_DIRECTORY_COUNT as SCHEMA_ESTIMATOR_COUNT
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached
 from core.member_schema_decode import schema_decode_estimator
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
@@ -102,6 +104,7 @@ def test_a_row_of_another_decoder_is_refused() raises:
 
 def test_every_estimator_decodes_from_its_row() raises:
     require(SCHEMA_ESTIMATOR_COUNT > 0, "the schema table is empty")
+    require(schema_estimator_count() == SCHEMA_ESTIMATOR_COUNT, "the directory's count is not the generated count")
     for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the table's estimators, once per check run: module note)
         var e = schema_estimator_at(i)
         var name = schema_name_at(i)

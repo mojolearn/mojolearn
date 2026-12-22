@@ -15,21 +15,25 @@ from core.packed_rows import PackedText
 from core.member_schema_rows_front import schema_rows_front
 from core.seam_ids_schema import SEAM_SCHEMA_ROWS
 from core.split_unit import split_unit_seam
-from core.split_unit_map_families import split_unit_of_family
+# lane w622-untangle-hubs (2026-12-21): which unit holds a family is the directory's owners' byte (the index unit's
+# words), no longer core/split_unit_map_families.mojo: this form (in every library that reads the schema) does not move
+# when a family is added to a unit or moved between units
+from core.member_schema_directory_source import schema_unit_of_family
 
 
 def schema_packed_row(index: Int, family: Int) raises -> PackedText:
     """Estimator `index`'s packed schema row and its pool; `family` its member family
     (core/member_schema_index.mojo `schema_family_at`), which names the unit that holds the row: addresses [an
     Int[4] the unit fills], ints [seam, index]."""
-    if split_unit_of_family(family) < 0:
+    var unit = schema_unit_of_family(family)
+    if unit < 0:
         return schema_rows_front(index)
     var words = List[Int](length=4, fill=0)
     var addresses: List[Int] = [Int(words.unsafe_ptr())]
     var ints: List[Int] = [index]
-    # (the unit is named in the call, by family: tools/ops/check_split_seams.py reads it there, and every unit that
-    # holds a family must answer; the compare chain runs twice, once per estimator per binary)
-    _ = split_unit_seam(split_unit_of_family(family), SEAM_SCHEMA_ROWS, addresses, ints^)
+    # (the unit is named by family: tools/ops/check_split_seams.py reads `var unit = schema_unit_of_family(family)`,
+    # and every unit that holds a family must answer; one directory read, once per estimator per binary)
+    _ = split_unit_seam(unit, SEAM_SCHEMA_ROWS, addresses, ints^)
     var text = PackedText(words[0], words[1], words[2], words[3])
     _ = len(words)  # the unit wrote through its address above
     if text.size <= 0:

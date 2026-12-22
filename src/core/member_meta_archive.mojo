@@ -166,7 +166,8 @@ from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 # lane w55-schema-tables (2026-12-13): the count and each estimator's name, family and kind from the index (`_class_of`
 # decodes nothing)
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at, schema_name_at
+# (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
+from core.member_schema_directory_source import schema_directory
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
@@ -1762,9 +1763,10 @@ def _class_of(family: Int, kind: Int) raises -> String:
     """The public class of member `family` and `kind` (the first schema estimator of that pair), "" when no class names
     it (an internal kind). One pass over the schema per distinct (family, kind) per save (`_Writer.class_of` keeps the
     last answer)."""
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per distinct family and kind)
-        if schema_family_at(i) == family and schema_kind_at(i) == kind:
-            return schema_name_at(i)  # the estimator's own name (the index holds the constructor's)
+    var d = schema_directory()  # lane w622: once, before the pass (the pass reads its digits as before)
+    for i in range(d.count):  # small-loop(the schema's estimators, once per distinct family and kind)
+        if d.family_at(i) == family and d.kind_at(i) == kind:
+            return d.name_at(i)  # the estimator's own name (the index holds the constructor's)
     return String("")
 
 

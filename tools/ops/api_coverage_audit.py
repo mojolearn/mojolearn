@@ -84,6 +84,7 @@ sys.path.append(str(REPO / "tools"))
 import bincache  # noqa: E402  (parse_imports: the one reader of imports)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_verify_coverage as CVC  # noqa: E402  (the coverage table's and the exemption list's readers)
+import member_leaves as _LEAVES  # noqa: E402  (audit w622a: the one reader of the family leaves)
 
 MANIFEST = "capi/mojolearn_api.json"
 #: THE ONE COVERAGE TABLE and THE ONE EXEMPTION LIST (verify_coverage; tools/ops/check_verify_coverage.py reads the same)
@@ -309,11 +310,10 @@ def route_files(index, resolver):
 
 def family_routes(root, index):
     """(family name -> [(rows file, serves line)], rows file -> served family names, family name -> number)."""
-    numbers = {}
-    for line in index.load(FAMILIES)["lines"]:
-        m = re.match(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", line)
-        if m and m.group(1) not in ("COUNT",):
-            numbers[m.group(1)] = int(m.group(2))
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo), the record first; audit
+    # w622a: listed and read by the one reader (tools/ops/member_leaves.py), which refuses a number given two names
+    leaves = _LEAVES.family_leaf_rels(at(root, "core"))
+    numbers = _LEAVES.family_numbers_of([index.load(rel)["text"] for rel in [FAMILIES] + leaves])
     by_number = {v: k for k, v in numbers.items()}
     routes, served = {}, {}
     for rel in route_files(index, MEMBER_RESOLVER):
