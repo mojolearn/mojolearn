@@ -89,8 +89,8 @@ def test_the_verdict_lists_the_state_cases():
 def test_c(states):
     text = cl.render_c([], states)
     # (audit w651a: the file's name from the case, STATE_FILE, never typed in the C runner)
-    assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", 4, ss0, sk0, sp0, sd0, st0, "
-            "sr0, sc0, %s, %s);" % (STEP, STEP_ARGUMENTS)) in text
+    assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", %d, ss0, sk0, sp0, sd0, st0, "
+            "sr0, sc0, %s, %s);" % (len(cl.STATE_ELEMENTS), STEP, STEP_ARGUMENTS)) in text
     # (lane w669) the text element: its values NUL-ended in one literal, set as a TEXT array 6 x 1, its get digested
     # as that TEXT array (digest_field's TEXT branch) and its line's dtype word TEXT
     assert 'static const char sv0_3[] = "a\\000bb\\000\\000ccc\\000dddd\\000eeeee\\000";' in text
