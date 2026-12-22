@@ -1950,8 +1950,15 @@ def _svd(a: _IntP, q: _IntP) raises:
     var batch = _batch_of(shape, 2)
     if linalg_fn_count(shape) == 0:
         var items = _items_of(batch)
+        # lane w641a: the full / economic extents as named locals (a conditional inside a typed list literal does not
+        # compile, the orchestrator's first local compile, 2026-12-21)
+        var u_cols = 0
+        var v_rows = 0
+        if q[0] != 0:
+            u_cols = rows
+            v_rows = cols
         if q[1] != 0:
-            var u_core: List[Int] = [rows, rows if q[0] != 0 else 0]
+            var u_core: List[Int] = [rows, u_cols]
             var u_shape = batch.copy()
             u_shape.extend(u_core.copy())
             linalg_fn_field(a, String("U"), MEMBER_F32, u_shape,
@@ -1960,7 +1967,7 @@ def _svd(a: _IntP, q: _IntP) raises:
         s_shape.append(0)
         linalg_fn_field(a, String("S"), MEMBER_F32, s_shape, _f32_words(0))
         if q[1] != 0:
-            var v_core: List[Int] = [cols if q[0] != 0 else 0, cols]
+            var v_core: List[Int] = [v_rows, cols]
             var v_shape = batch.copy()
             v_shape.extend(v_core.copy())
             linalg_fn_field(a, String("Vh"), MEMBER_F32, v_shape,

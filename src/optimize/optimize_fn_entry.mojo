@@ -1193,10 +1193,27 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         notices.append("Initial guess is not within the specified bounds")
     var a_words = n * n if kind == OBJ_QUADRATIC else m * n
     var b_words = n if kind == OBJ_QUADRATIC else m
-    var ints: List[Int] = [n, m, B, MIN_SLSQP if slsqp else (MIN_LBFGS if lbfgs else MIN_NELDER_MEAD), kind,
-                           opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, n if bx else 0,
-                           a_words if bA else 0, b_words if bb else 0, sqp_meq, sqp_mineq,
-                           1 if bounded else 0]  # MW_BOUNDED (lane w641)
+    # lane w641a: each conditional word as a named local (a conditional inside a typed list literal does not compile,
+    # the orchestrator's first local compile, 2026-12-21)
+    var method_word = MIN_NELDER_MEAD
+    if slsqp:
+        method_word = MIN_SLSQP
+    elif lbfgs:
+        method_word = MIN_LBFGS
+    var x0_stride = 0
+    if bx:
+        x0_stride = n
+    var a_given = 0
+    if bA:
+        a_given = a_words
+    var b_given = 0
+    if bb:
+        b_given = b_words
+    var bounded_word = 0
+    if bounded:
+        bounded_word = 1
+    var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
+                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word]  # MW_BOUNDED (lane w641)
     var floats: List[Float64] = [opts.gtol, opts.ftol, opts.xatol, opts.fatol, alpha]
     var x = f5_field("x", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
     var g = f5_field("jac", MEMBER_F32, opt_out_shape(is_batch, B, n), False)

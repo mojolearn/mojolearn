@@ -473,7 +473,14 @@ def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArra
     unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[0]), count=n)
     if weighted:
         unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=a[2]), count=n)
-    var ip: List[Int] = [1 if q[_I] != 0 else 0, 0, 0, 1 if weighted else 0, 1]
+    # lane w641a: the flags as named locals (a conditional inside a typed list literal does not compile)
+    var increasing = 0
+    if q[_I] != 0:
+        increasing = 1
+    var weighted_word = 0
+    if weighted:
+        weighted_word = 1
+    var ip: List[Int] = [increasing, 0, 0, weighted_word, 1]
     var fp: List[Float64] = [0.0, 0.0]
     var n_out = 3 + 2 * n
     var fitted = List[Float32](length=n_out, fill=Float32(0))
