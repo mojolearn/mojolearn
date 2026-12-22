@@ -54,6 +54,7 @@ import struct
 
 from adapter_templates import names
 from adapter_templates import plan
+from adapter_templates import cross_language
 
 LANG = "matlab"
 ROOT = "matlab/mojolearn/"
@@ -1472,13 +1473,99 @@ def forms_typed_file(plans, estimators, functions):
     return "\n".join(head + bodies)
 
 
+M_CLASS = {"F32": "single", "F64": "double", "I32": "int32", "I64": "int64"}
+
+
+def _m_array(dtype, shape, data):
+    """A case array as MATLAB holds it: a column for a vector, a rows x cols matrix (the row-major data laid out by
+    MATLAB's column-major reshape and a transpose: values unchanged), in the dtype's class."""
+    items = "%s([%s])" % (M_CLASS[dtype], " ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v))
+                                                   for v in data))
+    if len(shape) == 1:
+        return "reshape(%s, [], 1)" % items
+    return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
+
+
+def cross_language_m(plans, estimators, functions):
+    """THE MATLAB CASE RUNNER of the one-time cross-language identity test (matlab/cross_language/cross_language.m, a
+    script; adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the
+    install check's program of tools/ops/install_checks.sh's matlab unit (INSTALL_PROGRAM=cross_language): the package
+    copied and its MEX built (GNU Octave where `matlab` is not on the PATH). The generated classes and functions, every
+    argument by name; every digest is the core's (fitted_digest, mojolearn.digest). MATLAB holds every answer as a
+    matrix (a vector as a column): the rank-2 form of every language (adapter_templates/cross_language.py)."""
+    cases = cross_language.cases(plans)
+    offered = {e["name"] for e in estimators}
+    by_path = {f["path"]: f for f in functions}
+    out = ["% SPDX-License-Identifier: Apache-2.0", HEAD, "%"] + cross_language.notice("%") + [
+        "%", "% The MATLAB case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
+        "% every case of tools/ops/cross_language_cases.txt through the package; one line per digest. Serial by nature:",
+        "% one case after another over one library load.",
+        "% (no local function: GNU Octave reads a script's functions only before their first use)",
+        "status = 1;", "ran = 0;", "try",
+        "    report = mojolearn.runtime_report();",
+        "    if isa(report, 'uint8')", "        report = char(report(report ~= 0));", "    end",
+        "    fprintf('INSTALL_CHECK report %s\\n', reshape(char(report), 1, []));"]
+
+    def digest_line(case, expr):
+        # the JSON text of the core's digest (a char row, or its bytes: the same text), one line
+        return ["        t = %s;" % expr, "        if isa(t, 'uint8')", "            t = char(t(t ~= 0));",
+                "        end", "        fprintf('XLANG\\t%%s\\t%%s\\t%%s\\n', %s, part, reshape(char(t), 1, []));" % m_str(case)]
+
+    for c in cases:
+        out.append("    %% %s" % c["case"])
+        if c["kind"] == "estimator":
+            if c["estimator"] not in offered:
+                cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["estimator"]))
+                continue
+            rows, cols, xdata = c["x"]
+            args = []
+            for n, kind, v in c["values"]:
+                args += [m_str(n), _m_value(kind, v)]
+            part = "state" if c["fit"] else c["method"]
+            body = ["        X = %s;" % _m_array("F32", (rows, cols), xdata),
+                    "        m = mojolearn.%s(%s);" % (c["estimator"], ", ".join(args))]
+            if c["fit"]:
+                if c["y"] is None:
+                    body.append("        m.fit(X);")
+                else:
+                    form, data = c["y"]
+                    body.append("        m.fit(X, %s);" % _m_array("I32" if form == "labels" else "F32", (len(data),),
+                                                                   data))
+                body.append("        fprintf('XLANG\\t%%s\\tstate\\t%%s\\n', %s, char(m.fitted_digest()));" % m_str(c["case"]))
+            if c["method"]:
+                body.append("        part = %s;" % m_str(c["method"]))
+                body += digest_line(c["case"], "mojolearn.digest(m.%s(X))" % c["method"])
+        else:
+            f = by_path.get(c["path"])
+            if f is None:
+                cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["path"]))
+                continue
+            args = []
+            for k, d, s, data, _p in c["arrays"]:
+                args += [m_str(k), _m_array(d, s, data)]
+            for n, kind, v in c["values"]:
+                args += [m_str(n), _m_value(kind, v)]
+            part = c["output_name"]
+            body = ["        answer = %s(%s);" % (matlab_qualified(f), ", ".join(args))]
+            body += digest_line(c["case"], "mojolearn.digest(answer)")
+        out += ["    ran = ran + 1;", "    part = %s;" % m_str(part), "    try"] + body + [
+            "    catch err",
+            "        fprintf('XLANG\\t%%s\\t%%s\\tREFUSED\\t%%s\\n', %s, part, regexprep(err.message, '\\s+', ' '));"
+            % m_str(c["case"]), "    end"]
+    out += ["    fprintf('XLANG_END\\t%d\\n', ran);", "    status = 0;", "catch err",
+            "    fprintf('INSTALL_CHECK error: %s\\n', err.message);", "end", "exit(status);", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """{repo-relative path: text} of every MATLAB file the manifest gives (module note): the manifest is read once, by
     plan.build_plans; everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
     estimators, functions, constants, folders, left = offer_all(plans)
-    out = {ROOT + "tests/run_stub_forms_typed.m": forms_typed_file(plans, estimators, functions)}
+    out = {ROOT + "tests/run_stub_forms_typed.m": forms_typed_file(plans, estimators, functions),
+           # the one-time cross-language identity test's runner
+           cross_language.RUNNERS["matlab"]: cross_language_m(plans, estimators, functions)}
     schemas = []
     for e in estimators:
         out[PKG + "%s.m" % e["name"]] = estimator_file(e)
