@@ -1107,10 +1107,16 @@ def function_spec(f):
         by_key += ", 'nested_names', {%s}" % m_cellstr(nested)
     # (thin6-g2: no 'bool_outputs': a scalar flag is answered as MOJOLEARN_DTYPE_BOOL, the gateway's logical,
     # thin6-core M3)
-    if f["state_rows_outputs"]:
+    # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a "state"
+    # output is ONE state as the core's [family, handle] words, the one-row form of the rows; it was answered as those
+    # two int64 numbers, which no method takes and no one frees. Now Model.function_forms adopts it: the caller's model
+    # of the state's own class (a cell of one), as Python's object of that class; once per call, no copy of data
+    state_rows = list(f["state_rows_outputs"]) + [o["name"] for o in f["outputs"] if o.get("kind") == "state"
+                                                  and o["name"] not in f["state_rows_outputs"]]
+    if state_rows:
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
         # as (family, handle) rows, answered as models that own them (its families output is no longer in the RESULT)
-        by_key += ", 'state_rows', {%s}" % m_cellstr(f["state_rows_outputs"])
+        by_key += ", 'state_rows', {%s}" % m_cellstr(state_rows)
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered

@@ -1438,6 +1438,12 @@ def outputs_states(f):
     # `state_rows_outputs`; no families output is named)
     rows = f["state_rows_outputs"] if "state_rows_outputs" in f else [
         o["name"] for o in f.get("outputs") or [] if isinstance(o.get("state_family"), str)]
+    # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a "state"
+    # output is ONE state as the core's [family, handle] words, the one-row form of the rows; it was answered as those
+    # two numbers, a value no method takes and no one frees. Now stateRows adopts it: the caller's model of the
+    # state's own class (a list of one), as Python's object of that class; once per call, no copy of data
+    rows = list(rows) + [o["name"] for o in f.get("outputs") or []
+                         if o.get("kind") == "state" and o["name"] not in rows]
     states = [lean_string(n) for n in rows]
     # Preserve Runtime.functionStates' calling convention. The packed reader
     # has already resolved any borrowed model from the function's own Kwargs.

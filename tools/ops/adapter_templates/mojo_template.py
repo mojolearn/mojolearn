@@ -2218,6 +2218,13 @@ def function_state_lines(f, base):
             lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, item), "
                       "item below FunctionOutputs.state_count(%s)." % (
                           f["path"], o["name"], json.dumps(o["name"]), json.dumps(o["name"]))]
+        elif o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE
+            # new state as the core's [family, handle] words, taken as the model of its class (AnsweredState.member,
+            # mojo_api/functions.mojo), so its methods can be called, as on Python's object of that class
+            cls = o.get("kind_name") or "the class of the state (mojolearn_estimator_class)"
+            lines += ["#: %s's %s is a new %s: var s = FunctionOutputs.take_state(%s, 0), then %s(wrapped=s.member())."
+                      % (f["path"], o["name"], cls, json.dumps(o["name"]), o.get("kind_name") or "<its class>")]
         if "handle_family" in o:
             lines += ["#: %s's %s is a state handle: FunctionOutputs.take_handle(%s, FN_%s_%s_HANDLE_FAMILY), unless "
                       "FunctionOutputs.handle(%s) is the estimator you gave as FN_%s_%s_GIVEN_PARAM." % (

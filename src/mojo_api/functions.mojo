@@ -42,6 +42,8 @@ from mojo_api.capi_pack import (
     result_names, notices_into, result_free, TextBuffer, result_key_name,
 )
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
+# lane w632: a state a function answered, owned as the Member a generated class wraps (AnsweredState.member)
+from mojo_api.member import Member
 # the one nested-RESULT reading and the one tree packer
 from mojo_api.member import result_nested_count, result_field_f64, TreeValue
 # lane fields-form: a RESULT's one read and its readers
@@ -424,6 +426,20 @@ struct AnsweredState(Movable):
             raise mojo_api_error("this answered state is None (no state was made)")
         var handles: List[Int64] = [Int64(self.handle)]
         return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+
+    def member(mut self) raises -> Member:
+        """This state as a Member owning it from here, the value a generated class wraps:
+        `var s = outputs.take_state("adata", 0)`, then `SingleCellData(wrapped=s.member())` of read_h5ad's adata
+        (`ImportedProgram` of import_model's program); its methods are then the class's. Taken once: this value then
+        holds nothing (its handle 0), so the state is freed exactly once, by the Member. Its class is read once
+        (mojolearn_estimator_class)."""
+        # (lane w632, a parity defect: a function's state came back as an AnsweredState, which could only be passed on
+        # as a value; no method of its class could be called on it. One Member per state taken, outside every loop.)
+        if self.handle == 0:
+            raise mojo_api_error("this answered state is None (no state was made)")
+        var handle = self.handle
+        self.handle = 0
+        return Member(family=self.family, minted=handle)
 
 
 struct DigestOf(Movable):

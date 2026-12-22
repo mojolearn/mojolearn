@@ -2529,8 +2529,12 @@ def function_rs(f, ind, names):
         (optional if item[4] else required).append(item)
     pad = ind
     # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
+    # (lane w632: a "state" output says how its model is taken: Outputs::take_estimators, function_forms)
     outs_doc = ", ".join("`%s` (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
-                                          if o.get("one_item_itself") else "") for o in f["outputs"])
+                                          if o.get("one_item_itself") else
+                                          ("; a new %s: `take_estimators(\"%s\")`" % (o.get("kind_name") or "model",
+                                                                                       o["name"])
+                                           if o.get("kind") == "state" else "")) for o in f["outputs"])
     out = doc(f["doc"], pad)
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
     out += renamed_doc(f["path"], ident, pad, f["name"])
@@ -2609,7 +2613,12 @@ def function_forms(f):
         # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
         # (handle_family; lane adopt-rust-mojo R17: the given_param is the CORE's, answered as "@given.<output>" in the
         # call's RESULT, so `given` is no longer emitted)
-        if o["name"] in state_rows:
+        if o["name"] in state_rows or o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a
+            # "state" output is ONE state as the core's [family, handle] words, the one-row form of the (family,
+            # handle) rows; it was left an i64 array, two numbers no method can be called on and no one frees. Now
+            # Outputs::take_estimators gives the caller's Estimator of its own class, as Python's object of that
+            # class; once per call, no copy of data
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:

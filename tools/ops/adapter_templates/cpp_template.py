@@ -1570,7 +1570,12 @@ def function_forms_cpp(f):
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
             continue
-        if o["name"] in state_rows:
+        if o["name"] in state_rows or o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a
+            # "state" output is ONE state as the core's [family, handle] words, the one-row form of the (family,
+            # handle) rows; without its form the entry held no states, so the function's take_models answered an
+            # empty vector and the state was never owned or freed. Now the caller's model of the state's own class
+            # (Outputs::take_models), as Python's object of that class; once per call, no copy of data
             items.append(form(o["name"], rows_of_states=True))
             continue
         if "handle_family" in o:
