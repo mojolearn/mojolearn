@@ -58,12 +58,12 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_HARD_SIGMOID, _SOP_TRANSPOSE, _SOP_PERMUTE, _SOP_RESHAPE, _SOP_FLATTEN, _SOP_SQUEEZE,
     _SOP_UNSQUEEZE, _SOP_SUM, _SOP_MEAN, _SOP_MAX, _SOP_ANY, _SOP_ALL, _SOP_SOFTMAX,
     _SOP_LOG_SOFTMAX, _SOP_CONCAT, _SOP_SPLIT, _SOP_EMBEDDING, _SOP_TAKE, _SOP_CONV2D, _SOP_LINEAR,
-    _SOP_MAX_POOL2D, _SOP_AVG_POOL2D, _SOP_GELU, _SOP_CLIP, _SOP_EQUAL, _SOP_NOT_EQUAL,
+    _SOP_MAX_POOL2D, _SOP_AVG_POOL2D, _SOP_GELU, _SOP_EQUAL, _SOP_NOT_EQUAL,
     _SOP_GREATER, _SOP_GREATER_EQUAL, _SOP_LESS, _SOP_LESS_EQUAL, _SOP_LOGICAL_NOT,
     _SOP_LOGICAL_AND, _SOP_LOGICAL_OR, _SOP_ARGMAX, _SOP_PAD, _SOP_CUMSUM, _SOP_INDEX,
     _SOP_LAYER_NORM, _SOP_TRANSFORMER_SOFTMAX, _SOP_TRANSFORMER_LINEAR, _SOP_RMS_NORM, _SOP_ROTARY,
     _SOP_DROPOUT, _SOP_PERMUTATION, _SOP_GATHER_ROWS, _SOP_MSE, _SOP_MAE, _SOP_HUBER,
-    _SOP_BCE_WITH_LOGITS, _SOP_CROSS_ENTROPY, _SOP_ACCURACY, _SOP_LOG_LOSS, _SOP_ROC_AUC,
+    _SOP_CROSS_ENTROPY, _SOP_ACCURACY, _SOP_LOG_LOSS, _SOP_ROC_AUC,
     _SOP_SMALL_MLP, _SOP_LM_HEAD_LOSS, _SOP_LM_EMBEDDING, _SOP_CONV_BLOCK, _SOP_CONV_LINEAR,
     _SOP_ATTENTION_QKV, _SOP_SCATTER_ADD, _SOP_SEGMENT_SUM, _SOP_SEGMENT_MEAN, _SOP_SEGMENT_MAX,
     _SOP_INTERPOLATE, _SOP_PIXEL_SHUFFLE, _SOP_PIXEL_UNSHUFFLE,
@@ -83,7 +83,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_TNS_SCATTER_REDUCE, _SOP_TNS_NEG, _SOP_TNS_SQUARE, _SOP_TNS_RSQRT, _SOP_TNS_OUTER, _SOP_TNS_ARANGE,
     _SOP_TNS_EYE,
 )
-from autograd.ops_frontend_impl import session_split, clip_low_unbounded, clip_high_unbounded
+from autograd.ops_frontend_impl import session_split
 from autograd.per_step_ops import OPS_WEIGHTED_LOSS
 from autograd.nn_scatter import OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SCATTER_ND, scatter_nd_kind
 from autograd.nms import OPS_NMS, OPS_NMS_COUNT
@@ -2275,11 +2275,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if approx != "none" and approx != "tanh":
             raise Error("ValueError: approximate must be 'none' or 'tanh'")
         ints.append(1 if approx == "tanh" else 0)
-    elif op == _SOP_CLIP:
-        code = 56
-        hs.append(session_h(a, 0))
-        fs.append(clip_low_unbounded() if a.nil(1) else a.f32(1, "min"))
-        fs.append(clip_high_unbounded() if a.nil(2) else a.f32(2, "max"))
+    # TOMBSTONE: Session.clip (query 103, operation 56) deleted 2026-12-21 by lane w642b (PyTorch alignment N6, AGENTS.md
+    # "No duplicates"): torch's clamp(x, min, max) is the one name (tensor_ops.mojo tns_clamp); code recoverable at
+    # lane/w642-nn-n4 b7170fd4c8. docs/TOMBSTONES.md "Session's second spellings deleted".
     elif (op == _SOP_EQUAL or op == _SOP_NOT_EQUAL or op == _SOP_GREATER or op == _SOP_GREATER_EQUAL
           or op == _SOP_LESS or op == _SOP_LESS_EQUAL):
         code = 69
@@ -2435,10 +2433,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(session_h(a, 1))
         ints.append(a.integer(2, "start", 0))
         ints.append(0 if a.nil(3) else a.integer(3, "count", 1))
-    elif (op == _SOP_MSE or op == _SOP_MAE or op == _SOP_HUBER or op == _SOP_BCE_WITH_LOGITS
-          or op == _SOP_CROSS_ENTROPY):
-        code = 24 if op == _SOP_MSE else (25 if op == _SOP_MAE else (26 if op == _SOP_HUBER else (
-            27 if op == _SOP_BCE_WITH_LOGITS else 28)))
+    # TOMBSTONE: Session.bce_with_logits (query 128, operation 27 from the Session) deleted 2026-12-21 by lane w642b
+    # (PyTorch alignment N6, "No duplicates"): binary_cross_entropy_with_logits (session-ops-rest) is the one name;
+    # code recoverable at lane/w642-nn-n4 b7170fd4c8. docs/TOMBSTONES.md "Session's second spellings deleted".
+    elif op == _SOP_MSE or op == _SOP_MAE or op == _SOP_HUBER or op == _SOP_CROSS_ENTROPY:
+        code = 24 if op == _SOP_MSE else (25 if op == _SOP_MAE else (26 if op == _SOP_HUBER else 28))
         hs.append(session_h(a, 0))
         hs.append(session_h(a, 1))
         # lane w601 (PyTorch alignment N2): cross_entropy takes torch's F.cross_entropy order, (input, target,

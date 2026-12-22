@@ -91,7 +91,7 @@ Y = rng.standard_normal((64, 3), dtype=np.float32)
 
 with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
-    loss = s.mse(s.matmul(s.tensor(X), w), s.tensor(Y))
+    loss = s.mse_loss(s.matmul(s.tensor(X), w), s.tensor(Y))
     s.backward(loss)
     grad_w = s.grad(w)               # (4, 3), the gradient of the loss with respect to W
 ```
@@ -107,7 +107,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     opt = s.optimizer("adam", lr=0.01, schedule="step", step_size=10, gamma=0.5)
     for epoch in range(30):
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])             # w updated on the device
         s.scheduler_step(opt)        # one epoch of the learning-rate schedule
         s.reset()                    # drop this pass's graph; w and its optimizer state stay
@@ -326,7 +326,7 @@ V = rng.standard_normal((1, 4), dtype=np.float32)
 with ops.Session(record=True) as s:
     x, y = s.tensor(X), s.tensor(Y)
     w = s.tensor(W0, requires_grad=True)
-    loss = s.mse(s.linear(x, w, activation="tanh"), y)
+    loss = s.mse_loss(s.linear(x, w, activation="tanh"), y)
 
     s.backward(loss, create_graph=True)   # the gradients are tensors now
     g = s.grad_tensor(w)                  # dL/dw, differentiable

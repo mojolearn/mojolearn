@@ -523,6 +523,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   recording session an `h_0` or `c_0` that requires a gradient receives it, and a loss through `return_state=True`'s
   `c_n` reaches every weight, `c_0` and the inputs (before, both terms were missing and no error was raised). Every
   cell (tanh, GRU, LSTM), both directions (`reverse`) and `lengths`. Bits change only for losses through `c_n`.
+- **The Session's axis parameters are PyTorch's `dim` / `keepdim`**, with NumPy's `axis` / `keepdims` accepted as
+  keyword-only aliases of the same parameter (giving both is refused): squeeze, unsqueeze, sum, mean, max, min, any,
+  all, softmax, log_softmax, cat, split, cumsum, cumprod, cummax, cummin, topk, gather, logsumexp, stack, slice, var,
+  std, sort, argsort; `permute(x, dims)` (alias `axes`). Positional calls are unchanged.
+- **The Session's torch names, the old ones removed**: `concat(xs, axis)` is `cat(tensors, dim=0)`, `mse` is
+  `mse_loss(input, target, ...)`, `mae` is `l1_loss`, `hard_sigmoid` is `hardsigmoid` (torch's slope 1/6 by default,
+  `alpha` / `beta` keyword-only; `alpha=0.2` gives ONNX's HardSigmoid), `hard_swish` is `hardswish`, `leaky_relu`'s
+  `alpha` is `negative_slope`, `permutation` is `randperm`. `Session.clip` is removed (use `clamp`) and
+  `Session.bce_with_logits` is removed (use `binary_cross_entropy_with_logits`, whose weighted mean divides by the
+  element count, as torch's).
 
 ## 0.9.1
 
