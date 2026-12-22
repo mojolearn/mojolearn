@@ -1,0 +1,27 @@
+diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
+--- a/glm/linear_svm_member.mojo
++++ b/glm/linear_svm_member.mojo
+@@ -352,7 +352,10 @@ def _decision_into(slot: _SlotP, call: _CallP, dst: Int) raises:
+     if rows == 0:
+         return
+     var driver = LinearSvcDriver(call[].route.entry.call)
+     driver.qn().query(QN_NATIVE_DECISION, QnQueryRequest(call[].x.data, Int(slot[].w.unsafe_ptr()), dst, 0, rows,
+         slot[].features, slot[].fits, _intercept(slot), False))
++    # SABOTAGE (w666-qn-answer-first): the first score moved by 1/128 (LinearSVC.decision_function and LinearSVR.predict, both columns)
++    var sab = _F32P(unsafe_from_address=dst)
++    sab[0] = sab[0] + Float32(0.0078125)
+
+
+diff --git a/glm/qn_regressor_member.mojo b/glm/qn_regressor_member.mojo
+--- a/glm/qn_regressor_member.mojo
++++ b/glm/qn_regressor_member.mojo
+@@ -254,6 +254,9 @@ def _predict(slot: _SlotP, call: _CallP) raises:
+     _dense(call[].dst, "the prediction buffer")
+     if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
+         raise Error("ValueError: the prediction buffer holds one value per row of X")
+     _predict_into(slot, call, call[].dst.data)
++    if call[].x.rows > 0:  # SABOTAGE (w666-qn-answer-first): QNRegressor's first prediction moved by 1/128 (both columns)
++        var sab = _F32P(unsafe_from_address=call[].dst.data)
++        sab[0] = sab[0] + Float32(0.0078125)
+
+

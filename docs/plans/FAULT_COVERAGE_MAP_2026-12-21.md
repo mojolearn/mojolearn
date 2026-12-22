@@ -420,3 +420,28 @@ count, permutation_importance's mean and partial_dependence's grid, the reports'
 one_hot, the ECG line bodies (an empty beat slot, the up-moved peaks) and the proportional hazard finish's numerator.
 **The list now holds 0 names** (`fault_coverage_remaining_2026-12-23.tsv` keeps the 32 with their arm). None of the arms
 has run; the first fault run reads each.
+
+## Judged answers for ARMED, NOT JUDGED names (lane w666, 2026-12-23)
+
+Read on lane/w666-judged-answers (cut from lane/w506 at e879058f04), nothing compiled or run. Order of units: linear,
+cluster, decomposition, prepsel, metricsfn; one unit at a time, whole.
+
+**Unit linear: done, 30 of 30, 0 left.** The table's rows say which test judges each name (verdict now COVERED IN VERIFY).
+
+- 2 were already judged by tests added after this map was read (ElasticNet, Lasso: lane w643's `identity.cd-positive.*`
+  and `identity.cd-precompute.*`).
+- 1 judged on its existing test: MinMaxScaler, `identity.minmax-scaler-clip` (G1.json), an expect of its 36 transformed
+  values on the shared fixture, worked by hand.
+- 27 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_linear.json` (`identity.judged.*`): the
+  shared fixture for LinearRegression and Ridge (closed forms: the fixture's span is [1, g, A, B]), fixtures of 2 to 6
+  rows elsewhere, each answer's arithmetic in the test's note. The existing tests of these names fit irregular data
+  with iterative solvers or digest only the fitted state, so no hand answer was available on them.
+- 0 recorded without a judged answer.
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv` block `# ---- lane w666`): the unit's existing arms move one ulp,
+  inside every float tolerance, so three new patches move an answer by 1/128 (`x_linear/sabotage/w666_xlinear_answer_first.patch`,
+  `glm/sabotage/w666_qn_answer_first.patch`, `preprocessing/sabotage/w666_minmax_host_first_word.patch`); the existing
+  glm center-finish and GPU preprocessing patches already did; the SGD family and IsotonicRegression are judged at
+  tolerance 0 on exact dyadic answers, so the one-ulp store gates catch them.
+
+**Units not started: cluster (30), decomposition (25), prepsel (25), metricsfn (11): 91 names left.** References of the
+27 new tests are owed (recorded at the release).
