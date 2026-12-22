@@ -291,6 +291,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
     more is computed with its matrix products, norms and solve spread over every CPU core or the whole GPU (each
     such matrix ran in one thread before); its results change in the last bits, the same on every device.
   - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
+  - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
+    (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
+    words. A 1-D operand is still refused (give it as `(1, k)` or `(k, 1)`).
   Results and their bits change wherever a default or a result changed, on every device together.
 - **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
   `scipy.linalg.LinAlgError` is, a ValueError; also `mojolearn.linalg.LinAlgError`), where they raised

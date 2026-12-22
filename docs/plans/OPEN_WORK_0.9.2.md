@@ -209,13 +209,11 @@ fits, a judged verify lane, a fault arm, one library unit.
   >= 64 takes gemm/linalg_expm_wide.mojo `lin_expm_wide` (the kit's GEMM, `LinKit.onenorm` / `max_word` over the
   image's existing max reduction XD_DEV_REDUCE / XD_REDUCE, `LinKit.gesv`); the decisions are pkpd/expm_bodies.mojo's
   shared scalar functions. Still one thread per matrix below order 64 (a stack fills the column there).
-- `linalg.matmul` of stacks (numpy's (..., m, k) @ (..., k, n)): not served. The product is a packed output of
-  shape "[m,n]" written straight into the caller's buffer or `out=` dst (gemm/linalg_fn_entry.mojo:745-747); the
-  generator refuses a broadcast-lead or any-rank shape on a packed output (tools/ops/gen_function_schema.py:1606) and
-  an entry output is minted by the entry (:1541), so serving stacks through either form would add a copy (and on the
-  GPU path a download) to every rank-2 call. Owed: a generator output form whose leading axes are the broadcast of
-  two inputs' leading axes, allocated by the call before the entry runs (core/function_call.mojo), so the rank-2 path
-  is unchanged; then the stack path loops the GEMM per item (or one strided batched GEMM).
+- DONE by lane w649 (item 2; compile, generator run and the arm owed to the orchestrator): `linalg.matmul` of stacks
+  through the generator's new output form "lead_of" (core/function_call.mojo `function_output_lead`: sized, checked,
+  allocated and minted by the call; the rank-2 path is the plain form) and gemm/linalg_fn_entry.mojo `_matmul_stack`
+  (one GEMM per product). Left as it was: a 1-D operand is refused (numpy promotes it); one strided batched GEMM in
+  place of the per-product loop is a measured change for later, not owed by correctness.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
