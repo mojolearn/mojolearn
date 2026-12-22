@@ -30,7 +30,10 @@ same inputs have the same key):
                      ONE unit (smoke_unit: the unit with the fewest lanes among those with at least one lane and at
                      least one recorded reference, else among those with a lane) with the verify command's refusals and
                      the tamper check, keyed by that unit's verify row key (its unit key, the C runner's files, its
-                     reach) and the unit's name
+                     reach) and the unit's name; with them THE MODEL-IMPORT LANES (lane w621, Andrew 2026-12-23: "the
+                     model imports are cheap and belong in CI": src/capi/tests/smoke_verify.h SMOKE_MODEL_IMPORT_LANES,
+                     smoke_model_lanes), whose units' verify keys join the row's key (smoke_model_units) and whose
+                     counts line the row requires
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
@@ -274,12 +277,21 @@ _C_TAMPER = re.compile(r"capi_smoke: verify tamper \S+ (?:[^\n]*?; )?outcome (\S
 _C_VERIFY_FAIL = re.compile(r"capi_smoke: FAIL \S*smoke_verify\.h:\d+")
 #: the C runner's own word that the lanes differing from a reference are RECORD OWED (a round, not the strict release
 #: verify: bits may change between versions, the reference is recorded at the release); without it a differ is a failure
-_C_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: ", re.M)
+_C_RECORD_OWED_LINE = re.compile(r"^capi_smoke: verify RECORD OWED: .*$", re.M)
 #: 2026-12-14: THE ANSWERS of the verify (src/capi/tests/smoke_verify.h): the whole run's and a units run's counts of
 #: lanes whose outputs hold / do not hold the expectations their cases state, judged in the same fit as the digest (a
 #: wrong answer is a failure in every tier, never record owed), and the answer tamper's line per lane it moved
 _C_ANSWERS = re.compile(r"capi_smoke: verify answers: (\d+) correct, (\d+) wrong, (\d+) state no expectation")
 _C_UNITS_ANSWERS = re.compile(r"capi_smoke: verify units (\S+) answers: (\d+) correct, (\d+) wrong")
+#: lane w621: THE MODEL-IMPORT LANES the verify smoke runs beside its unit (smoke_verify.h SMOKE_MODEL_IMPORT_LANES,
+#: smoke_model_lanes below): their counts line, their answers line and their own RECORD OWED word
+_C_VERIFY_MODELS = re.compile(r"capi_smoke: verify lanes model-import: exit -?\d+, (\d+) matched, (\d+) differ, "
+                              r"(\d+) owed, (\d+) refused, (\d+) unstable")
+_C_MODELS_ANSWERS = re.compile(r"capi_smoke: verify lanes model-import answers: (\d+) correct, (\d+) wrong")
+_C_MODELS_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: \d+ lanes of lanes model-import ", re.M)
+#: THE MODEL-IMPORT LANES' one home (lane w621): the C runner's list, read here for the smoke row's key
+SMOKE_LANES_SOURCE = "src/capi/tests/smoke_verify.h"
+_SMOKE_LANES_BLOCK = re.compile(r"SMOKE_MODEL_IMPORT_LANES\[\]\s*=\s*((?:\s*\"[^\"]*\")+)\s*;")
 _C_TAMPER_ANSWER = re.compile(r"capi_smoke: verify tamper answer (\S+): untampered (\w+), expectation moved (\w+), "
                               r"digest (\w+)")
 _SECONDS = re.compile(r"\b(\d+)s\b")
@@ -1061,11 +1073,41 @@ def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
     return u, counts[u]
 
 
-def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None) -> str:
+def smoke_model_lanes(text: str) -> list[str]:
+    """THE MODEL-IMPORT LANES the verify smoke runs beside its unit (lane w621; src/capi/tests/smoke_verify.h
+    SMOKE_MODEL_IMPORT_LANES, the one list): the lane names of the C runner's TEXT, in order; [] when it has none."""
+    m = _SMOKE_LANES_BLOCK.search(text or "")
+    if not m:
+        return []
+    joined = "".join(re.findall(r"\"([^\"]*)\"", m.group(1)))
+    return [n.strip() for n in joined.split(",") if n.strip()]
+
+
+def smoke_model_units(repo: Path, lanes: list[str]) -> list[str]:
+    """The units whose verify tables hold any of LANES (tools/ops/verify_data.py `unit_lanes`, the index of REPO's
+    python_capi/mojolearn_capi/models), sorted; [] when the index does not read. Their verify keys join the smoke row's
+    key (compute_keys), so the smoke runs again when a unit the model-import lanes run in changes."""
+    if not lanes:
+        return []
+    try:
+        per_unit = VD.unit_lanes(Path(repo) / "python_capi" / "mojolearn_capi" / "models")
+    except VD.DataError:
+        return []
+    wanted = set(lanes)
+    return sorted(u for u, names in per_unit.items() if wanted.intersection(names))
+
+
+def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None,
+              models: dict | None = None) -> str:
     """The `verify-smoke cpu` row's key: the smoke unit's name and its verify row key (verify_key: the unit key, the C
-    runner's files, the unit keys of its reach), so it moves when they do, or when another unit becomes the smoke's."""
-    return key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke", "column": "cpu", "unit": unit,
-                   "verify": verify_key(blobs, unit_key, reached)})
+    runner's files, the unit keys of its reach), so it moves when they do, or when another unit becomes the smoke's.
+    MODELS (lane w621): {unit: its verify row key} of the units holding THE MODEL-IMPORT LANES the smoke also runs
+    (smoke_model_units), so the row moves when any of them changes."""
+    fields = {"schema": KEY_SCHEMA, "kind": "verify-smoke", "column": "cpu", "unit": unit,
+              "verify": verify_key(blobs, unit_key, reached)}
+    if models:
+        fields["models"] = dict(sorted(models.items()))
+    return key_of(fields)
 
 
 def native_cell(fields: dict) -> tuple[str, str, str | None]:
@@ -1152,9 +1194,22 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                     "(python_capi/mojolearn_capi/models/verify_index.rows)"))
     else:
         u, n = smoke
-        out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u)), smoke_note(u, n)))
-        specs[SMOKE] = bytes_spec(unit_libraries(u), key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke-rest",
-                                                             "unit": u, "verify": verify_rest(blobs, u, repo=repo, sha=sha)}))
+        # lane w621: THE MODEL-IMPORT LANES run beside the smoke's unit; the units holding them join the key, the
+        # libraries they run in and the rest (each unit's verify part), so a change to any of them reruns the smoke
+        text = _data_at(repo, sha, SMOKE_LANES_SOURCE)
+        model_units = [v for v in smoke_model_units(repo, smoke_model_lanes(text.decode(errors="replace") if text
+                                                                           else "")) if v in units]
+        models = {v: verify_key(blobs, units[v], reached(v)) for v in model_units}
+        out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u), models), smoke_note(u, n)))
+        libraries = unit_libraries(u)
+        for v in model_units:
+            more = unit_libraries(v)
+            libraries = "*" if "*" in (libraries, more) else [*libraries, *more]
+        rest = {"schema": KEY_SCHEMA, "kind": "verify-smoke-rest", "unit": u,
+                "verify": verify_rest(blobs, u, repo=repo, sha=sha)}
+        if model_units:
+            rest["models"] = {v: verify_rest(blobs, v, repo=repo, sha=sha) for v in model_units}
+        specs[SMOKE] = bytes_spec(libraries, key_of(rest))
     return out
 
 
@@ -1603,7 +1658,10 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
             lanes = matched + differ + owed + refused + unstable
         known = sorted(n.split("/", 1)[1] for k, n in keys if k == "verify")
         ran = known if units == "all" else [u for u in units.split(",") if u in known]
-        record_owed = bool(differ and _C_RECORD_OWED.search(c_text))   # the runner said so: a round, not strict
+        # the runner said so: a round, not strict (lane w621: the model-import lanes' own RECORD OWED line excuses
+        # only their differ, never the unit's)
+        record_owed = bool(differ and any("of lanes model-import" not in ln
+                                          for ln in _C_RECORD_OWED_LINE.findall(c_text)))
         # 2026-12-14: THE ANSWERS beside the digests. A wrong answer fails the row in every tier (it is a wrong result,
         # never a stale reference); a runner that printed no answers line judged none, which is no pass either
         answers = _C_ANSWERS.search(c_text) if m else _C_UNITS_ANSWERS.search(c_text)
@@ -1634,6 +1692,29 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                      and t[3] == "unchanged"]
             ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks
                       or wrong != 0 or not moved)
+            # lane w621: THE MODEL-IMPORT LANES the runner lists (smoke_model_lanes of the run's C runner source) are
+            # judged as the unit's lanes are: their line is required, no refusal, no unstable lane, at least one lane,
+            # a differ only with their own RECORD OWED word, no wrong answer and an answers line
+            source = _data_at(Path(repo), sha, SMOKE_LANES_SOURCE) if repo is not None else None
+            listed = smoke_model_lanes(source.decode(errors="replace") if source else "")
+            mm = _C_VERIFY_MODELS.search(c_text)
+            model_words = ""
+            if listed:
+                if mm is None:
+                    ok = False
+                    model_words = f"; model-import lanes ({len(listed)} listed) not run"
+                else:
+                    m_matched, m_differ, m_owed, m_refused, m_unstable = (int(x) for x in mm.groups())
+                    m_lanes = m_matched + m_differ + m_owed + m_refused + m_unstable
+                    m_record_owed = bool(m_differ and _C_MODELS_RECORD_OWED.search(c_text))
+                    ma = _C_MODELS_ANSWERS.search(c_text)
+                    m_correct, m_wrong = (int(ma.group(1)), int(ma.group(2))) if ma else (0, -1)
+                    ok = ok and not (m_refused or m_unstable or m_lanes == 0 or (m_differ and not m_record_owed)
+                                     or m_wrong != 0)
+                    model_words = (f"; model-import lanes: {m_lanes} of {len(listed)}: {m_matched} matched, "
+                                   f"{m_differ} differ" + (" (RECORD OWED)" if m_differ and m_record_owed else "")
+                                   + f", {m_owed} owed, {m_refused} refused, {m_unstable} unstable; answers "
+                                   + (f"{m_correct} correct, {m_wrong} wrong" if m_wrong >= 0 else "not judged"))
             row(*SMOKE, "passed" if ok else "failed", "",
                 _copy_log(c_log, table, f"logs/verify/smoke.{job}.log"),
                 f"unit {smoke}: {lanes} lanes: {matched} matched, {differ} differ"
@@ -1641,7 +1722,7 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                 + f", {owed} owed, {refused} refused, {unstable} unstable; tamper "
                 + (f"{tamper.group(1)} (untampered {tamper.group(2)})" if tamper else "not run")
                 + answer_words + f"; answer tamper caught on {len(moved)} lanes"
-                + (f"; {checks} failed checks of the verify part" if checks else ""))
+                + (f"; {checks} failed checks of the verify part" if checks else "") + model_words)
     return out
 
 
