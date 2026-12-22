@@ -1,10 +1,10 @@
 {"source": "lane w630 (2026-12-23; task L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md): the verify tests of the native AnnData-compatible container SingleCellData (family SINGLE_CELL_DATA 80, formats/single_cell_data.mojo): construction, a borrowed part, an owned copy, a CSR part, a categorical over a text index, an Arrow text column and an uns scalar, each set then read back with get, whose `data` is the answer judged (the values the call gave, or worked by hand from AnnData's rules: anndata 0.10) and digested. Started and judged through the exported C functions (mojolearn_verify_run). The container does no arithmetic: its bits are the bytes it was given, the same on every column. References OWED until the release's record. Fault arm: formats/sabotage/scd_borrowed_offset.patch (the borrowed part read one element late) breaks identity.single-cell-data.dense-borrowed, .csr-layer and .categorical-obs.",
  "lanes": [
   {"lane": "identity.single-cell-data.dense-borrowed", "profile": "identity",
-   "note": "X a 2 x 3 float32 [[1, 2, 3], [4, 5, 6]] set BORROWED (no copy: the container reads the caller's array in place) and read back by get('X'): data is the six values in C order.",
+   "note": "X a 2 x 3 float32 [[1, 2, 3], [4, 5, 6]] set BORROWED (copy=False: no copy, the container reads the caller's array in place) and read back by get('X'): data is the six values in C order.",
    "expect": {"values": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], "atol": 0.0},
    "estimator": "SingleCellData", "construct": {}, "fit": false,
-   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
              {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}], "digest": true}]},
 
   {"lane": "identity.single-cell-data.dense-owned", "profile": "identity",
@@ -24,11 +24,11 @@
              {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "counts"}], "digest": true}]},
 
   {"lane": "identity.single-cell-data.categorical-obs", "profile": "identity",
-   "note": "obs's index c0, c1, c2 (NUL-ended text, bytes 99 48 0 99 49 0 99 50 0); obs['cell_type'] codes [0, 1, 0] over categories B, T (pandas.Categorical(['B', 'T', 'B'])); get('obs', 'cell_type')'s data is the codes [0, 1, 0] (its categories in the digest).",
+   "note": "obs's index c0, c1, c2 (NUL-ended text, bytes 99 48 0 99 49 0 99 50 0); obs['cell_type'] codes [0, 1, 0] over categories B, T (pandas.Categorical(['B', 'T', 'B'])), both BORROWED (copy=False: the text and the codes read in place); get('obs', 'cell_type')'s data is the codes [0, 1, 0] (its categories in the digest).",
    "expect": {"values": [0.0, 1.0, 0.0], "atol": 0.0},
    "estimator": "SingleCellData", "construct": {}, "fit": false,
-   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "kind", "kind": "str", "text": "string-array"}], "arrays": [{"key": "data", "dtype": "U8", "rows": 9, "cols": 0, "data": [99, 48, 0, 99, 49, 0, 99, 50, 0]}]},
-             {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "arrays": [{"key": "data", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}, {"key": "categories", "dtype": "U8", "rows": 4, "cols": 0, "data": [66, 0, 84, 0]}]},
+   "calls": [{"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "kind", "kind": "str", "text": "string-array"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "U8", "rows": 9, "cols": 0, "data": [99, 48, 0, 99, 49, 0, 99, 50, 0]}]},
+             {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}, {"key": "categories", "dtype": "U8", "rows": 4, "cols": 0, "data": [66, 0, 84, 0]}]},
              {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}], "digest": true}]},
 
   {"lane": "identity.single-cell-data.uns-scalar", "profile": "identity",
