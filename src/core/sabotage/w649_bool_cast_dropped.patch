@@ -1,0 +1,9 @@
+diff --git a/core/function_call.mojo b/core/function_call.mojo
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -2133,4 +2133,4 @@
+             var kind = CAST_KIND_FLOAT if float_source else (
+-                CAST_KIND_BOOL if base == _FUNCTION_DTYPE_BOOL_CODE else (
++                CAST_KIND_FLOAT if base == _FUNCTION_DTYPE_BOOL_CODE else (  # SABOTAGE (w649-bool-cast-dropped)
+                 CAST_KIND_UNSIGNED if (base == MEMBER_U8 or base == MEMBER_U32 or base == _FUNCTION_DTYPE_U16_CODE
+                                        or base == _FUNCTION_DTYPE_U64_CODE) else CAST_KIND_SIGNED))

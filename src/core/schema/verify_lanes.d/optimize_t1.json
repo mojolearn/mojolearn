@@ -61,13 +61,12 @@
               {"name": "weights", "values": [1.0, 2.0, 1.0], "tolerance": 0, "dtype": "F32", "shape": [3]}],
    "expect_source": "worked by hand: 2 < 3 violates a decreasing fit, the pool's mean 2.5; 4 > 2.5 > 1 holds: blocks [0, 1, 3, 4] in y's order (SciPy's r[-1] - r[::-1] of the reversed fit gives the same), weights 1, 2, 1"},
   {"lane": "identity.fn-optimize-isotonic-weight-zero", "old_case": "lane w641: SciPy refuses a weight that is not positive", "profile": "identity",
-   "note": "optimize.isotonic_regression([1, 3, 2], weights=[1, 0, 2]): SciPy's ValueError (scikit-learn's form keeps zero weights)",
+   "note": "optimize.isotonic_regression([1, 3, 2], weights=[1, 0, 2]): SciPy's ValueError in SciPy's words (scipy/optimize/_isotonic.py:136-137; scikit-learn's form keeps zero weights)",
    "function": "optimize.isotonic_regression",
    "values": [],
    "arrays": [{"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 3.0, 2.0]},
               {"key": "weights", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 0.0, 2.0]}],
-   "expect_refusal": "ValueError: Weights w must be strictly positive.",
-   "expect_source": "SciPy's words (scipy/optimize/_isotonic.py:136-137)"},
+   "expect_refusal": "ValueError: Weights w must be strictly positive."},
   {"lane": "identity.fn-optimize-min-nm-bounds", "old_case": "lane w641: Nelder-Mead with bounds", "profile": "identity",
    "note": "the same bounded least-squares problem by Nelder-Mead: every trial point clipped into the box (scipy/optimize/_optimize.py:3550-3560, 3605-3700)",
    "function": "optimize.minimize",
@@ -119,7 +118,6 @@
    "arrays": [{"key": "c", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1.0, "nan"]},
               {"key": "A_ub", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 1.0]},
               {"key": "b_ub", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
-   "expect_refusal": "ValueError: Invalid input for linprog: c must not contain values inf, nan, or None",
-   "expect_source": "SciPy's words (scipy/optimize/_linprog_util.py:305-308)"}
+   "expect_refusal": "ValueError: Invalid input for linprog: c must not contain values inf, nan, or None"}
  ]
 }

@@ -281,7 +281,10 @@ CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128",
                                 "I8", "U32",
                                 # lane wiring-rows (parity-main G08 W8, the rest): float16, int16 (signed), uint16 and
                                 # uint64 (unsigned) sources, as origin/main's _typed_kind took them
-                                "F16", "I16", "U16", "U64")
+                                "F16", "I16", "U16", "U64",
+                                # lane w649 (item 0): bool (one byte 0 / 1), cast as its truth (core/function_call.mojo
+                                # CAST_KIND_BOOL): ndimage's binary images, the special functions' bool input (T8)
+                                "BOOL")
 #: an OUTPUT's dtypes: the four, U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
 #: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6); W2-GEN: U32 (audit-p3-f6b
 #: SN-U32), I8 / BF16 (p3-f3a N1), C64 / C128 (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4), TEXT (W1C-CORE decision (a):

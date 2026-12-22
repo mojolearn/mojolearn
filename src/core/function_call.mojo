@@ -107,7 +107,7 @@ from core.member_convert import member_convert_published  # 2026-12-17: an outpu
 from core.nan_canon import NAN_CANON_ON, nan_canon_words, nan_canon_value_f64
 from core.member_labels import member_labels_encode_text
 from core.admitted_input import admitted_cast_f32_words, admitted_cast_f64, admitted_f64_overflow_refuse, ADMITTED_ALL_FINITE
-from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED
+from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
 from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f64
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
@@ -2125,9 +2125,15 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                 c = v.rows
             # a uint8 / uint32 source reads unsigned (audit-p3-f4 MI-U8-CAST: a 255 byte read -1 before); (lane
             # wiring-rows, G08 W8) uint16 / uint64 likewise, a float16 as a float (classical_f32_bits' 2-byte float)
+            # lane w649 (item 0): a bool source (MOJOLEARN_DTYPE_BOOL, one byte) is a real cast source of an array whose
+            # cast_from lists "BOOL" (ndimage's binary images and structures, SciPy's bool masks): each byte read as
+            # its truth, 1 for a non-zero byte and 0 otherwise (core/cast_in.mojo CAST_KIND_BOOL, the kind NumPy's
+            # bool arrays take through cast_in_kind), never as a signed byte. One compare per cast array per call,
+            # outside the element loop; an array that is not bool pays nothing more
             var kind = CAST_KIND_FLOAT if float_source else (
+                CAST_KIND_BOOL if base == _FUNCTION_DTYPE_BOOL_CODE else (
                 CAST_KIND_UNSIGNED if (base == MEMBER_U8 or base == MEMBER_U32 or base == _FUNCTION_DTYPE_U16_CODE
-                                       or base == _FUNCTION_DTYPE_U64_CODE) else CAST_KIND_SIGNED)
+                                       or base == _FUNCTION_DTYPE_U64_CODE) else CAST_KIND_SIGNED))
             if v.count() > 0:
                 if target == MEMBER_F32:
                     var status = admitted_cast_f32_words(v.data, s0, s1, r, c, item, kind,
