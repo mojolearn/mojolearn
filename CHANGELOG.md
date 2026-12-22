@@ -287,7 +287,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
     max(M, N)); the residues of a matrix of rank below N are NaN; `'gelsy'` and `'gelss'` are refused.
   - `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd` and `svdvals` take stacks of matrices (..., M, N) and
     answer an empty input as SciPy does (they refused both).
-  - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank.
+  - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank. A matrix of order 64 or
+    more is computed with its matrix products, norms and solve spread over every CPU core or the whole GPU (each
+    such matrix ran in one thread before); its results change in the last bits, the same on every device.
   - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
   Results and their bits change wherever a default or a result changed, on every device together.
 - **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class

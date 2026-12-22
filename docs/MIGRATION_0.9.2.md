@@ -67,6 +67,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `lstsq` residuals empty when rank < N < M | NaN, one per column (SciPy's) | Test the residues for NaN |
 | `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd`, `svdvals` refused stacks and empty arrays | stacks (..., M, N) and empty inputs answered as SciPy's | Nothing |
 | `linalg.expm` refused above 17 x 17 and stacks of rank above 3 | any order and any stack rank | Nothing |
+| `linalg.expm` of a matrix of order 64 or more ran in one thread | spread over every core or the whole GPU; the last bits of its result change (the same on every device) | Nothing |
 | `linalg.matmul` refused an operand with a zero extent | a zero inner extent gives zeros, a zero outer extent an empty product (numpy's) | Nothing |
 | `mojolearn.linalg.expm_multiply` | `mojolearn.sparse.linalg.expm_multiply` (SciPy's module) | Import from `sparse.linalg` |
 | `mojolearn.linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16`, `has_bf16` | `linalg.to_bf16`, `from_bf16`, `matmul_bf16` (in the fast Apple library they run its own kernels); `linalg.profile().has_bf16` | Call the `linalg` names |

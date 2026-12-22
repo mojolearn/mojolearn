@@ -205,13 +205,10 @@ fits, a judged verify lane, a fault arm, one library unit.
   patches are regenerations (recorded as such).
 - SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
   moved by their tasks; check none is left after B.
-- `linalg.expm` of one large matrix runs on ONE device thread (pkpd/units.mojo `pk_expm_unit`, one matrix per thread
-  or host task; lane w641 lifted the 17 x 17 bound, so any n now runs serially there: AGENTS.md "The GPU path"). Owed
-  (audit w641a): a route for a stack with fewer matrices than parallel units, chosen by size on every column alike,
-  that runs Al-Mohy and Higham's same degree choice (pkpd/expm_bodies.mojo `pk_expm`) with its products on the
-  parallel GEMM (x_decomp/linalg_ops_kit_run.mojo `LinKit.mm`), its Pade solve on the kit's LU
-  (x_decomp `_lu_words` / `ld_lu_solve_run`) and its 1-norms on a device max reduction the kit does not have yet (only
-  `colsum`); bits change for those sizes on every column together.
+- DONE by lane w649 (item 1; compile, run and the arm owed to the orchestrator): `linalg.expm` of one matrix of order
+  >= 64 takes gemm/linalg_expm_wide.mojo `lin_expm_wide` (the kit's GEMM, `LinKit.onenorm` / `max_word` over the
+  image's existing max reduction XD_DEV_REDUCE / XD_REDUCE, `LinKit.gesv`); the decisions are pkpd/expm_bodies.mojo's
+  shared scalar functions. Still one thread per matrix below order 64 (a stack fills the column there).
 - `linalg.matmul` of stacks (numpy's (..., m, k) @ (..., k, n)): not served. The product is a packed output of
   shape "[m,n]" written straight into the caller's buffer or `out=` dst (gemm/linalg_fn_entry.mojo:745-747); the
   generator refuses a broadcast-lead or any-rank shape on a packed output (tools/ops/gen_function_schema.py:1606) and
