@@ -3318,6 +3318,48 @@ void estimator(const std::string &name, const char *cls, const mojolearn::Keywor
     }
 }
 
+// lane w646b (the attribute kind): a FITTED ATTRIBUTE read by name, the core's one attribute answer (Model::present:
+// Outputs, a dense attribute its field named as itself, a composed one a field per Python field name), each listed
+// field digested (a rank-0 number in its declared dtype, the dtype word of the case)
+void attribute(const std::string &name, const char *cls, const mojolearn::Keywords &values,
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *attr, const std::vector<std::string> &fields,
+               const std::vector<std::string> &parts, const std::vector<std::string> &dtypes) {
+    ++run;
+    std::string part = "state";
+    try {
+        mojolearn::Estimator m(cls, values);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
+        m.fit(X, y);
+        line(name, "state", m.fitted_digest());
+        part = parts.front();
+        const mojolearn::Outputs answer = m.present(attr);
+        for (std::size_t f = 0; f < fields.size(); ++f) {  // small-loop(the attribute's listed fields)
+            part = parts[f];
+            const mojolearn::Outputs::Entry *e = answer.find(fields[f]);
+            if (e == nullptr) throw mojolearn::Error("KeyError: the attribute's answer has no field " + fields[f]);
+            if (e->array.rank() > 0 || e->kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+                line(name, part, digest_any(e->array));
+            } else if (dtypes[f] == "I64") {
+                const std::int64_t v = static_cast<std::int64_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "I32") {
+                const std::int32_t v = static_cast<std::int32_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "F32") {
+                const float v = static_cast<float>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else {
+                const double v = e->number;
+                line(name, part, digest_of(&v, 1, 1));
+            }
+        }
+    } catch (const std::exception &e) {
+        refused(name, part, e.what());
+    }
+}
+
 // a function case: called by its path with its arrays and values, its one output by name
 void function(const std::string &name, const char *path, const char *output, const std::vector<const char *> &keys,
               const std::vector<mojolearn::Input> &arrays, const mojolearn::Keywords &values) {
@@ -3366,7 +3408,7 @@ def cross_language_cpp(plans):
         values = "mojolearn::Keywords{%s}" % ", ".join("{%s, %s}" % (cstr(n), _cpp_value(kind, v))
                                                         for n, kind, v in c["values"])
         out += ["    // %s" % c["case"], "    {"]
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             out.append("        const std::vector<float> x = {%s};" % _cpp_numbers("F32", xdata))
             y = "mojolearn::Input()"
@@ -3376,6 +3418,16 @@ def cross_language_cpp(plans):
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): fitted, then the attribute read by name (`attribute` above)
+                fields = c["attribute_fields"]
+                out.append("        attribute(%s, %s, %s, x, %d, %d, %d, %s, %s, {%s}, {%s}, {%s});" % (
+                    cstr(c["case"]), cstr(c["estimator"]), values, rows, cols, c.get("x_steps", 0), y,
+                    cstr(c["attribute"]), ", ".join(cstr(f) for f in fields),
+                    ", ".join(cstr(cross_language.attribute_part(c["attribute"], f)) for f in fields),
+                    ", ".join(cstr(d) for d in c["attribute_dtypes"])))
+                out.append("    }")
+                continue
             out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %d, %s, %s);" % (
                 elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols,
                 c.get("x_steps", 0), y, cstr(c["method"]) if c["method"] else "nullptr"))
