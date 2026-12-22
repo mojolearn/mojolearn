@@ -67,7 +67,6 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
 )
-from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES  # lane w665: the forests' carry
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_table import member_state_mint, member_state_release
@@ -1234,13 +1233,8 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             # new state keeps the very fitted estimator_ the old one used until its next fit / conformalize, as
             # scikit-learn does after set_params(estimator=other); the plain walk named it by its construction index,
             # which the NEW construction resolved to the NEW estimator (or refused). 0 for every other family
-            # (lane w665) the forests' carry too (Forest, ExtraTrees: RandomForest*, ExtraTrees*, RandomTreesEmbedding):
-            # their walk then ends with the split gains, so a set_params of n_estimators keeps every tree's gains for a
-            # warm fit's feature_importances_ (ensemble/forest_member_run.mojo FM_BLOCK_SPLIT_GAINS). One family
-            # compare per set_params of a fitted state
-            var forest_carry = plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES
             member_host_carry_fit(plan, state, made.plan, made.state, classes,
-                                  MEMBER_HELD_CARRY if (held_walk or forest_carry) else 0)
+                                  MEMBER_HELD_CARRY if held_walk else 0)
         except error:
             _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
             _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew

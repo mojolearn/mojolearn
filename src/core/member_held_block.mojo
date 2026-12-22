@@ -15,10 +15,7 @@ MEMBER_HELD_CARRY (audit r8-core, 2026-12-10): or-ed into the EXPORT flags of a 
 every held state the fit uses as OWNED by the walk, a construction copy included (a prefit estimator_), so the new state
 takes the very fitted state the old one used (scikit-learn keeps the fitted estimator_ after set_params until the next
 fit); with META_EXPORT_RELEASE on the held block the old state lets go of those copies too. The plain save walk never
-carries it, so the model file is unchanged. (Lane w665, 2026-12-23: the forests' carry is handed it too, the Forest
-and ExtraTrees families, which hold no C state: on their walk it adds the split gains after every other block,
-ensemble/forest_member_run.mojo FM_BLOCK_SPLIT_GAINS, so a set_params of n_estimators keeps every tree's gains for a
-warm fit's feature_importances_.)
+carries it, so the model file is unchanged.
 """
 from core.member_abi import MEMBER_BLOCK_FAMILY
 
