@@ -1498,6 +1498,15 @@ def estimator_plan(e):
                            for p, m in dict_delivered(e)],
         "reason": _reason_or_none(e),
         "construct_with": e.get("construct_with"),
+        # lane w664: the class-level "varargs" fact (gen_member_schema checks it: the first params entry, an estimator
+        # list) as every template's varargs form reads it: the first param's plan, or None (a named constructor's
+        # "varargs", make_pipeline's, is Python's form only: the other languages' named constructors keep their list
+        # form; every other class's constructor text is unchanged)
+        "varargs_param": (params[0] if params and not e.get("constructs") and isinstance(e.get("varargs"), str)
+                          and params[0]["name"] == e["varargs"] else None),
+        # lane w664: the method of no input whose answer is the list that length / indexing read (Sequential.layers),
+        # or None
+        "sequence_of": e.get("sequence_of") if isinstance(e.get("sequence_of"), str) else None,
         # Python's results class whose instance is this fitted estimator ({"name": ...}), or None
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
         "kwargs": e.get("kwargs"),

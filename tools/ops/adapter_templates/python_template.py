@@ -1395,11 +1395,12 @@ def protocol_lines(e, m):
 
 
 def star_args(args, m):
-    """lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
+    """lane parity-wiring (parity-main G02 W5; the manifest's "varargs", lane w664's name of "python_star"): Python
+    takes this keyword as *args (a
     tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant. Lane api-fix
     (api-parity2-c row 1): one function for both method forms; the admission form (block_method_lines: Session.
     checkpoint / custom / einsum, Sequential.parallel) ignored the key, so `s.einsum("ij,jk->ik", a, b)` failed."""
-    star_kw = m.get("python_star")
+    star_kw = m.get("varargs")
     if not (isinstance(star_kw, str) and star_kw):
         return args
     bare = [a.split("=")[0] for a in args]
@@ -1409,7 +1410,7 @@ def star_args(args, m):
     args = [a for k, a in enumerate(args) if k != at and a != "*"]
     first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
     if any(a.startswith("*") and not a.startswith("**") for a in args):
-        raise Refused("its python_star %s beside another *args" % star_kw)
+        raise Refused("its varargs %s beside another *args" % star_kw)
     args.insert(min(at, first_kw), "*" + star_kw)
     # (a required keyword-only argument after the star keeps its place: anything after *name is keyword-only)
     return args
@@ -1910,7 +1911,7 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
-    star = m.get("python_star") if isinstance(m.get("python_star"), str) else None
+    star = m.get("varargs") if isinstance(m.get("varargs"), str) else None
     if star and star in {p["name"] for p in kw}:
         # lane api-fix (api-parity2-c row 1): Python's *name (a tuple) is the param's list value
         args = star_args(args, m)
@@ -2300,10 +2301,10 @@ def _class_body(e):
     signature = constructor_signature(params, kwargs)
     if construct:
         signature = signature.replace("self", "self, %s" % construct, 1)
-    # lane w640 (S4): the manifest's class-level "python_star": the first parameter taken as *args (Sequential(*layers),
-    # PyTorch's nn.Sequential(*modules)); sent to the core as one list (None when no argument is given), and the
-    # parameters after it are keyword-only
-    star = e.get("python_star") if isinstance(e.get("python_star"), str) and not e.get("constructs") else None
+    # lane w640 (S4): the manifest's class-level "varargs" (lane w664's language-neutral name of "python_star"): the
+    # first parameter taken as *args (Sequential(*layers), PyTorch's nn.Sequential(*modules)); sent to the core as one
+    # list (None when no argument is given), and the parameters after it are keyword-only
+    star = e.get("varargs") if isinstance(e.get("varargs"), str) and not e.get("constructs") else None
     if star is not None and params and params[0]["name"] == star:
         # (every parameter after *args is keyword-only in Python: no bare `*` follows it)
         rest = [p["name"] if p.get("required") else "%s=%s" % (p["name"], default_literal(p)) for p in params[1:]]
@@ -2356,9 +2357,10 @@ def _class_body(e):
         block, x_arg, trees))
     if held:
         out.append("        self.__dict__['_held'] = _held")
-    # lane w640 (S4; the manifest's "python_sequence_of": a list-valued property): PyTorch's len(model) and model[i]
-    # over that property's answer, the core's (Sequential.layers); nothing counted or built here
-    seq_of = e.get("python_sequence_of")
+    # lane w640 (S4; the manifest's "sequence_of", lane w664's name of "python_sequence_of": a list-valued property):
+    # PyTorch's len(model) and model[i] over that property's answer, the core's (Sequential.layers); nothing counted
+    # or built here
+    seq_of = e.get("sequence_of")
     if isinstance(seq_of, str):
         out += ["", "    def __len__(self):",
                 '        """The number of the model\'s layer records (`len(self.%s)`)."""' % seq_of,
@@ -2712,9 +2714,9 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     and wrapped as `cls_name`; a classmethod of the class ("<Class>.<method>") or a module-level maker."""
     params = c["params"]
     slot = ctor_slot(c)
-    # lane w28-compose: the manifest's estimator-level "python_star": the first parameter taken as *args
-    # (make_pipeline(*steps)); it goes to the core as one list, and the parameters after it are keyword-only
-    star = c.get("python_star") if isinstance(c.get("python_star"), str) else None
+    # lane w28-compose: the manifest's estimator-level "varargs" (was "python_star"): the first parameter taken as
+    # *args (make_pipeline(*steps)); it goes to the core as one list, and the parameters after it are keyword-only
+    star = c.get("varargs") if isinstance(c.get("varargs"), str) else None
     positional, kwonly = [], []
     for k, p in enumerate(params):
         if star is not None and p["name"] == star:

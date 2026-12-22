@@ -683,9 +683,9 @@ def test_a_property_setter_is_bound_after_and_reads_through_the_attribute_of_its
     assert "    state = _PropertySetter('state', 'set_state', state, named=True)" in body
 
 
-def test_python_star_on_an_admission_method():
-    # api-parity2-c row 1: Session.einsum(equation, *operands)
-    einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", python_star="operands",
+def test_varargs_on_an_admission_method():
+    # api-parity2-c row 1: Session.einsum(equation, *operands) (lane w664: the key "varargs", was "python_star")
+    einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", varargs="operands",
                     params=[param("equation", None, value="str", required=True, stage="call"),
                             param("operands", None, value="list", required=True, stage="call", items="any")],
                     outputs=[{"name": "result", "kind": "tensor"}])
