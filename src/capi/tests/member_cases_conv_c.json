@@ -1520,7 +1520,7 @@
    "calls": [
     {
      "function": "metrics.log_loss",
-     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1534,7 +1534,7 @@
     },
     {
      "function": "metrics.log_loss",
-     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1548,7 +1548,7 @@
     },
     {
      "function": "metrics.log_loss",
-     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
