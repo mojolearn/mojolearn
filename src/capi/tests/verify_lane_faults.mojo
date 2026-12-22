@@ -244,6 +244,16 @@ def test_optim_task_o() raises:
     _matched("identity.native-schedule-series.onecycle_three_phase_hand")
 
 
+def test_schedule_objects() raises:
+    # lane w662 (task O; core/schema/verify_lanes.d/nn_schedule_objects.json): the schedules in PyTorch's form stepped
+    # over their optimizer; arms of native_faults.checks block coverage-c-w662 (w662_schedule_write_skipped,
+    # w662_base_from_group_zero)
+    _matched("identity.schedule-object.sequential")
+    _matched("identity.schedule-object.one-cycle-momentum")
+    _matched("identity.schedule-object.two-groups")
+    _matched("identity.schedule-object.plateau")
+
+
 def test_sequential_torch_order() raises:
     # lane w640 (S3; core/schema/verify_lanes.d/nn_sequential_conv_order.json): Sequential.conv1d / conv2d in
     # PyTorch's order with dilation, groups beside it and padding='same'; arms of native_faults.checks block

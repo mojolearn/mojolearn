@@ -2176,10 +2176,20 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w655_maximize_not_negated.patch
 # coverage-c-w655-adam-decoupled-dropped: training/optim_member.mojo `_new` steps Adam's coupled body whatever
 # decoupled_weight_decay says; identity.optim-decoupled.adam WRONG (exp_avg [1.25, -3.5] for [1, -3])
 capi/tests/verify_lane_faults.mojo	core/sabotage/w655_adam_decoupled_dropped.patch	# column: cpu
-# coverage-c-w655-one-cycle-three-phase-dropped: training/optimizer_schedule_plan.mojo `optimizer_cycle_schedule`
+# coverage-c-w655-one-cycle-three-phase-dropped: autograd/nn_optim.mojo `nn_step_spec` (recut by lane w662: the one
+# body of the fit's and a standalone OneCycleLR's spec; was optimizer_schedule_plan.mojo `optimizer_cycle_schedule`)
 # leaves three_phase out of the spec (the two-phase rates); identity.native-schedule-series.onecycle_three_phase_hand
 # WRONG (0.25, 0.75, 0.9416..., ... for 0.25, 0.75, 0.75, 0.25)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w655_one_cycle_three_phase_dropped.patch	# column: cpu
+
+# ---- coverage-c-w662 (lane w662, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the schedules in PyTorch's form,
+# core/schema/verify_lanes.d/nn_schedule_objects.json, through capi/tests/verify_lane_faults.mojo test_schedule_objects
+# coverage-c-w662-schedule-write-skipped: training/schedule_member.mojo `_step_to` writes no rate or momentum into
+# the optimizer; identity.schedule-object.one-cycle-momentum WRONG (param_groups lr 0.25, momentum 1 for 1, 0.5)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w662_schedule_write_skipped.patch	# column: cpu
+# coverage-c-w662-base-from-group-zero: training/schedule_member.mojo `_initial` gives every group the first group's
+# base rate; identity.schedule-object.two-groups WRONG (get_last_lr [0.5, 0.5] for [0.5, 0.25])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w662_base_from_group_zero.patch	# column: cpu
 
 # ---- coverage-c-w650 (lane w650, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S6): the verify tests of
 # core/schema/verify_lanes.d/nn_sequential_configure_objects.json, through capi/tests/verify_lane_faults.mojo
