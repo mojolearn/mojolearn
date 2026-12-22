@@ -1242,10 +1242,15 @@ def frozen_file(module, fs):
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a
     MATLAB struct of function handles: `d = mojolearn.stats.norm.frozen(loc, scale); d.cdf(x)`. The arguments are kept
     as given (by position, then Name, Value pairs) in `d.args`, and each handle calls the function of that name with
-    x then them: exactly the call `mojolearn.stats.norm.cdf(x, loc, scale)`, so the same answer, bit for bit. Nothing
-    is checked or computed here (SciPy's frozen object checks nothing either)."""
+    x then them: exactly the call `mojolearn.stats.norm.cdf(x, loc, scale)`, so the same answer, bit for bit. Audit
+    w656a: SciPy's frozen object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs
+    dist._parse_args), so the arguments are split once here as every function file splits them (Model.split_args)
+    and refused, in Python's words, when more are positional than the held positional ones or a name is not one the
+    object holds (the schema's "holds", a generated list). No value is judged (each is the function form's)."""
     first = fs[0]
     held = [n for n in first["signature_positional"][1:] if n]
+    holds = plan.frozen_modules(fs)[module][0]
+    where = "%s.frozen()" % ".".join(["mojolearn"] + list(first["matlab_parts"]))
     lines = ["function d = frozen(varargin)",
              "%%FROZEN  The frozen form of mojolearn.%s (scipy.stats' frozen distribution): it keeps the arguments "
              "and each of its functions (%s) calls the function of that name with them (the same call, so the same "
@@ -1257,6 +1262,15 @@ def frozen_file(module, fs):
                  first["signature"][0]["name"], ", ".join(held)),
              "%", "%" + HEAD[1:],
              "held = varargin;",
+             "[pos, names, ~] = mojolearn.Model.split_args(held, '%s');" % where,
+             "if numel(pos) > %d" % len(held),
+             "    error('mojolearn:TypeError', '%s takes %d positional arguments but %%d were given', numel(pos));" % (
+                 where, len(held)),
+             "end",
+             "bad = setdiff(names, {%s});" % ", ".join("'%s'" % n for n in holds),
+             "if ~isempty(bad)",
+             "    error('mojolearn:TypeError', '%s got an unexpected keyword argument ''%%s''', bad{1});" % where,
+             "end",
              "d = struct('args', {held});"]
     for f in fs:
         own = identifier(f["signature"][0]["name"], "argument")
