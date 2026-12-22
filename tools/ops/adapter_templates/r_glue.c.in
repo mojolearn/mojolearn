@@ -1697,6 +1697,11 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         for (int64_t k = 0; k < aranks[i]; k++) extents[k] = (int64_t)INTEGER(shape)[k];
         ashapes[i] = extents;
         int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
+        /* lane w682b: the descriptor's order is the one R/model.R states (the third word: TRUE for every array R holds
+         * at rank 2 and above, as before; FALSE only for the fresh buffer of an array the core writes whole and never
+         * reads, `.ml_fresh_arrays`, lent in C order so a rank-3+ one is taken by pointer); a vector's strides are the
+         * same either way. Was column-major whatever the word said. */
+        int order_cols = Rf_asLogical(VECTOR_ELT(a, 2)) != FALSE;
         if (!strcmp(form, "none")) {
             /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data and RANK 0 (core12: the one
              * None form; R/model.R sends shape integer(0)); the core refuses it in the list's words
@@ -1805,7 +1810,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 int64_t code = adtypes[i] & 255;
                 /* (R's int32 and logical words carry their NA: MOJOLEARN_STRIDED_INT_NA, the core reads it) */
                 int64_t naflag = (code == MOJOLEARN_DTYPE_BOOL32 || code == MOJOLEARN_DTYPE_I32) ? MOJOLEARN_STRIDED_INT_NA : 0;
-                adata[i] = (const void *)ml_strided(adata[i], code, naflag, aranks[i], extents, (int64_t)ml_elem(code), 1);
+                adata[i] = (const void *)ml_strided(adata[i], code, naflag, aranks[i], extents, (int64_t)ml_elem(code),
+                                                    order_cols);
                 adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             }
         } else if (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) {
@@ -1817,7 +1823,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             adata[i] = (const void *)ml_strided(ints ? (const void *)INTEGER(data) : (const void *)REAL(data),
                                                 ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
                                                 ints ? MOJOLEARN_STRIDED_INT_NA : 0, aranks[i], extents,
-                                                ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+                                                ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), order_cols);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else {
             Rf_error("mojolearn: %s: an array is a double or integer vector", akeys[i]);

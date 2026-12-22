@@ -2746,11 +2746,14 @@ print.mojolearn_float <- function(x, ...) {
   }
   if (!is.numeric(a)) stop("an array argument is numeric", call. = FALSE)
   d <- dim(a)
+  # (lane w682b: R's doubles and integers AS R HOLDS THEM at every rank, as rank 3+ already went: the glue reads their
+  # type and elements only, never a name or a dim. Was `as.vector` / `as.double`, a copy of every matrix and every
+  # named vector on every call, that stripped attributes the glue never reads)
   if (is.null(d)) {
-    return(list(if (is.integer(a)) as.vector(a) else as.double(a), .ml_vector_shape(a), FALSE))
+    return(list(if (is.integer(a) || is.double(a)) a else as.double(a), .ml_vector_shape(a), FALSE))
   }
   if (length(d) == 2L) {
-    return(list(if (is.integer(a)) as.vector(a) else as.double(a), as.integer(d), TRUE))
+    return(list(if (is.integer(a) || is.double(a)) a else as.double(a), as.integer(d), TRUE))
   }
   # (lane thin8-g2, mrun-g2's R gap: an array of rank above 2 goes AS R HOLDS IT, column-major, the third word TRUE: the
   # glue describes it, one strided descriptor, and the core converts it once. Deleted: the row-major aperm copy.)
@@ -2801,8 +2804,15 @@ print.mojolearn_float <- function(x, ...) {
   # lane wire-gen (G2): an output of bytes ("uint8") comes back raw. (thin3-g2, thin2-core row 32: a "utf8" / "json"
   # output is the core's one TEXT value, a character string, and a "bool" one BOOL, a logical: read as fields)
   raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
+  packed <- lapply(arrays, .ml_function_array)
+  # lane w682b: an array the core WRITES (the schema's "inplace": nn.init's tensor, clip_grad_norm_'s grads) goes as a
+  # FRESH buffer, never the caller's vector: R values are never changed in place (`y <- x; f(x)` leaves y as it was,
+  # and a constant is never written), so the core writes a buffer only this call holds. One length test per call for
+  # every other function (`info$inplace` is NULL for it); was the caller's own vector, which the core wrote, every R
+  # binding that shares it included
+  if (length(info$inplace) > 0L) packed <- .ml_fresh_arrays(packed, array_keys, info)
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
-                           v$handles, array_keys, lapply(arrays, .ml_function_array),
+                           v$handles, array_keys, packed,
                            if (is.null(raw)) character(0) else as.character(raw)))
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
@@ -2851,7 +2861,51 @@ print.mojolearn_float <- function(x, ...) {
   # default_folds' train and test, an R integer)
   for (k in names(out)) out[k] <- list(.ml_int_outs(out[[k]], k, k %in% info$position_outputs))
   out <- out[!vapply(out, is.null, logical(1))]
+  # lane w682b: an array the core wrote that is not "overwrite" (clip_grad_norm_'s grads: read, then written) is
+  # returned under its own name, the copy the core wrote (`grads <- clip_grad_norm_(grads, 1)$grads`): R cannot
+  # change the caller's vector. An "overwrite" array's values are the function's own output (nn.init's `result`)
+  if (length(info$inplace) > 0L) out <- c(out, .ml_written_arrays(packed, array_keys, info))
   .ml_result_classed(out, info$result_class)
+}
+
+# lane w682b: THE FRESH BUFFERS of a call's arrays the core writes (the function's "inplace", R's value semantics:
+# `.ml_function_outputs`). Each packed array of such a key (a list's items keyed "<list>.<name>" by their list) gets a
+# buffer of its own of the same type, attributes and extents: for an "overwrite" array (the entry writes every element
+# and reads none: nn.init's tensor) a new zeroed vector, nothing of the caller's copied in, lent in C order (the third
+# word FALSE: the core takes a rank-3+ one by pointer; its values are never read, the function returns them as its
+# output); for any other one copy of the caller's values, in R's order. A None item or a table is left as it is
+# (nothing of the caller's is lent: the core refuses it in its words). Once per array per call of such a function.
+.ml_fresh_arrays <- function(packed, keys, info) {
+  base <- sub("\\..*$", "", keys)
+  for (i in which(base %in% info$inplace)) {
+    p <- packed[[i]]
+    v <- p[[1L]]
+    if (is.null(v) || !is.atomic(v)) next
+    float <- inherits(v, "mojolearn_float")
+    if (base[[i]] %in% info$overwrite) {
+      fresh <- vector(typeof(v), if (float) length(v) * .ml_float_size(v) else length(v))
+      p[[3L]] <- FALSE
+    } else {
+      # one copy: a float value's bytes (unclass duplicates the shared vector), any other vector by an index subset
+      fresh <- if (float) unclass(v) else v[seq_along(v)]
+    }
+    attributes(fresh) <- attributes(v)
+    p[[1L]] <- fresh
+    packed[[i]] <- p
+  }
+  packed
+}
+
+# The written copies of the in-place arrays that are not "overwrite", as outputs by their array's name: one array as
+# itself, an array list's items as a list (`.ml_function_outputs`).
+.ml_written_arrays <- function(packed, keys, info) {
+  base <- sub("\\..*$", "", keys)
+  out <- list()
+  for (name in setdiff(intersect(info$inplace, base), info$overwrite)) {
+    items <- lapply(packed[base == name], function(p) p[[1L]])
+    out[[name]] <- if (name %in% info$lists) unname(items) else items[[1L]]
+  }
+  out
 }
 
 # lane wiring-core (manifest-only forms, layout only): a handle the call answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
