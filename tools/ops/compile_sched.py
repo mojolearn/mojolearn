@@ -1330,23 +1330,34 @@ def explain_libraries(builds, decisions, units):
                 keep[unit] = (s, measured)
             else:
                 fetched += 1
-        lines.append("EXPLAIN libraries %s: %d to compile, %d to fetch" % (label, len(keep), len(units) - len(keep)))
+        # (audit w679a: said to be a prediction: the laptop cannot compute a box's store key)
+        lines.append("EXPLAIN libraries %s: %d to compile, %d to fetch (A PREDICTION from the change since the last job "
+                     "and R2's listing: the box decides every library by its own key)"
+                     % (label, len(keep), len(units) - len(keep)))
         out.append((label, prio, keep))
     return out, lines, fetched
 
 
-def explain_tests(run_tsv, carried_txt, reached=(), reached_why=""):
+#: AUDIT w679a: the C replay a change since the last job reaches, priced at round 6's whole replay in one process
+#: (box-r6-4d2f5ce6fa, the adapters step's c: 1,256 s): its parts now run side by side, so this is an upper bound; it runs
+#: beside the native checks, so it raises the tests' stage to at least this, never adds to it
+REPLAY_S = 1256.0
+
+
+def explain_tests(run_tsv, carried_txt, reached=(), reached_why="", rows_more=()):
     """The EXPLAIN lines of the evidence plan the laptop made (tools/ops/round_explain.sh: verdict_table.py plan of the
     last box job's keys against the table that job left, --out DIR: DIR/run.tsv, every row to run with its cause;
     DIR/carried.txt, every carried row with the key it was carried by), widened by REACHED (the native checks the change
-    since that job's commit reaches, check_tiers.py select: their keys moved, so they run, REACHED_WHY): the counts by
-    kind and cause, the first rows of each; and the number of rows REACHED adds (the caller prices them)."""
+    since that job's commit reaches, check_tiers.py select: their keys moved, so they run, REACHED_WHY) and ROWS_MORE
+    ((kind, name) of the other rows it reaches: the C replay, the verify smoke; audit w679a: only native checks were
+    widened, so a runner, case or library change since the last job left the replay out of the plan): the counts by kind
+    and cause, the first rows of each; (lines, the native rows REACHED adds, the other rows ROWS_MORE adds)."""
     lines = []
     try:
         rows = [ln.split("\t") for ln in Path(run_tsv).read_text(errors="replace").splitlines() if ln.strip()]
     except OSError:
         rows = None
-    added = 0
+    added, more = 0, []
     if rows is None:
         lines.append("EXPLAIN tests: no run list (%s)" % run_tsv)
     else:
@@ -1355,6 +1366,11 @@ def explain_tests(run_tsv, carried_txt, reached=(), reached_why=""):
             if ("native", name) not in have:
                 rows.append(["native", name, "reached: " + (reached_why or "the change reaches it")])
                 added += 1
+        for kind, name in rows_more:
+            if (kind, name) not in have:
+                rows.append([kind, name, "reached: " + (reached_why or "the change reaches it")])
+                have.add((kind, name))
+                more.append((kind, name))
         by = {}
         for r in rows:
             if len(r) >= 3:
@@ -1369,16 +1385,17 @@ def explain_tests(run_tsv, carried_txt, reached=(), reached_why=""):
     except OSError:
         carried = []
     reached = set(reached)
+    runs_more = set(more)
     kinds = {}
     for ln in carried:
         w = ln.split()
-        if len(w) < 3 or (w[1] == "native" and w[2] in reached):
-            continue   # (a reached check runs: counted above)
+        if len(w) < 3 or (w[1] == "native" and w[2] in reached) or (w[1], w[2]) in runs_more:
+            continue   # (a reached row runs: counted above)
         how = "by the built library's bytes" if "built library's bytes" in ln else "by its key"
         kinds[(w[1], how)] = kinds.get((w[1], how), 0) + 1
     for (kind, how), n in sorted(kinds.items()):
         lines.append("EXPLAIN tests carried: %d %s rows %s" % (n, kind, how))
-    return lines, added
+    return lines, added, more
 
 
 def cmd_plan(a):
@@ -1459,6 +1476,7 @@ def cmd_plan(a):
                       "each is taken by its key on the box where a store holds it)" % (
                           label[len("checks "):], len(progs), sum(s for s, _m in progs.values())))
     tests_s = a.tests_s
+    lower = []   # (audit w679a: what the wall below leaves out, said: never an optimistic number without its words)
     if getattr(a, "explain", False):
         tests_dir = getattr(a, "evidence_dir", "")
         if tests_dir:
@@ -1468,8 +1486,15 @@ def cmd_plan(a):
                     reached = [n.strip() for n in Path(a.reached).read_text().splitlines() if n.strip()]
                 except OSError:
                     reached = []
-            tlines, added = explain_tests(Path(tests_dir) / "run.tsv", Path(tests_dir) / "carried.txt", reached,
-                                          getattr(a, "reached_why", ""))
+            rows_more = []
+            if getattr(a, "reached_rows", ""):
+                try:
+                    rows_more = [tuple(ln.split("\t")[:2]) for ln in Path(a.reached_rows).read_text().splitlines()
+                                 if len(ln.split("\t")) >= 2]
+                except OSError:
+                    rows_more = []
+            tlines, added, more_rows = explain_tests(Path(tests_dir) / "run.tsv", Path(tests_dir) / "carried.txt",
+                                                     reached, getattr(a, "reached_why", ""), rows_more)
             for line in tlines:
                 print(line)
             if added:
@@ -1478,6 +1503,16 @@ def cmd_plan(a):
                 more = added * (TESTS_RUN_S + TESTS_COMPILE_S) / max(1, a.cores)
                 tests_s += more
                 print("EXPLAIN tests: %d rows the change reaches add about %d s on %d cores" % (added, more, a.cores))
+            if ("adapter", "c") in more_rows and tests_s < REPLAY_S:
+                tests_s = REPLAY_S
+                print("EXPLAIN tests: the C replay the change reaches: the tests' stage at least %d s (round 6's whole "
+                      "replay in one process, an upper bound)" % REPLAY_S)
+        else:
+            lower.append("the tests (no evidence plan of the last job: no keys file)")
+            print("EXPLAIN tests: NOT ESTIMATED: no evidence plan of the last job (round_explain.sh found no "
+                  "verdict-table/keys.tsv): the tests' seconds are not in the wall below")
+        if missing:
+            lower.append("the check programs of %s (no plan and no record of their compiles)" % ", ".join(missing))
     lines, cap = plan_text(builds, a.cores, tests_s, staging_s, a.margin)
     for line in lines:
         print(line)
@@ -1495,8 +1530,9 @@ def cmd_plan(a):
         for line in stages_text(stages, plan_at=staging_s):
             print("EXPLAIN " + line)
         print("EXPLAIN wall: about %d min on %d cores (staging, then the last stage's end: the tests %d s after the host "
-              "library), cap %d min" % (round((staging_s + max([s for _st, _u, s in stages] or [0.0])) / 60), a.cores,
-                                        tests_s, cap))
+              "library), cap %d min%s" % (round((staging_s + max([s for _st, _u, s in stages] or [0.0])) / 60), a.cores,
+                                          tests_s, cap, ("; A LOWER BOUND: it leaves out " + "; ".join(lower))
+                                          if lower else ""))
     print("CAP %d" % cap)
     return 0
 
@@ -1719,6 +1755,8 @@ def main(argv=None):
     p.add_argument("--reached", default="", help="with --explain: the native checks the change since the last job "
                    "reaches (check_tiers.py select's native.txt): they run")
     p.add_argument("--reached-why", default="", help="the reason REACHED's checks run, as the EXPLAIN lines say it")
+    p.add_argument("--reached-rows", default="", help="with --explain: the other rows the change reaches, `kind<TAB>name` "
+                   "a line (the C replay `adapter c`, the verify smoke `verify-smoke cpu`): they run")
     t = sub.add_parser("stages", help="THE STAGES' TABLE: each stage's expected end from the job's plan lines beside "
                        "its actual end (the job's SUMMARY.md)")
     t.add_argument("--plan", action="append", default=[], help="a file holding plan_text's PLAN lines (repeatable)")

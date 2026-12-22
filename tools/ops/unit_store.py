@@ -1650,8 +1650,11 @@ def cmd_decide(a) -> int:
         rows = decide(names, set(), "", None, listed, "")
     Path(a.out).write_text("".join("%s\t%s\t%s\n" % r for r in rows))
     n_fetch = sum(1 for _n, act, _w in rows if act == "fetch")
-    print("unit_store decide: %s %s: %d libraries, %d to fetch, %d to compile -> %s" % (
-        a.target, a.mode, len(rows), n_fetch, len(rows) - n_fetch, a.out))
+    # (audit w679a: a PREDICTION, said so; no R2 listing, said so: every library then counts as compiled)
+    print("unit_store decide: %s %s: %d libraries, %d to fetch, %d to compile -> %s (a prediction: the box decides "
+          "every library by its own key%s)" % (a.target, a.mode, len(rows), n_fetch, len(rows) - n_fetch, a.out,
+                                               "" if listed is not None else "; no R2 listing (no credentials or no "
+                                               "--map): nothing is known to be held, every library counts as compiled"))
     return 0
 
 
