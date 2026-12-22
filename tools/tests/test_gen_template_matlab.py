@@ -484,3 +484,46 @@ def test_rich_info_marks_optional_arrays():
     mp = mt.plan.method_plan(fc)
     info = mt.rich_info(mp)
     assert "'array_optional', logical([0, 0, 1])" in info
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=(), form="result", op="TRANSFORM",
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(params=[{"name": "layers", "doc": "L.", "value": "list|None", "default": None,
+                              "keyword_only": False}], methods=methods, **kw)
+
+
+def test_a_varargs_class_reads_its_items_first_and_a_class_without_it_keeps_its_text():
+    """Lane w664a (lane w664's matlab_varargs): the class-level "varargs" is the schema's s.varargs_param (Model.m's
+    constructor takes the leading model arguments as that one list) and a help line; a class without it (the same first
+    list) gets exactly its old files: those two lines are the difference."""
+    with_ = render(manifest([_listed()]))
+    without = render(manifest([_listed(varargs=False)]))
+    schema, cls = PKG + "+internal/ml_schema_data.m", PKG + "Est.m"
+    assert "s.varargs_param = 'layers';" in with_[schema]
+    help_line = ("%   m = mojolearn.Est(item1, item2, ..., Name, Value, ...) gives layers as the leading arguments "
+                 "(one list, as 'layers', {item1, item2} sends; the core copies them);")
+    assert help_line in with_[cls].splitlines()
+    assert "varargs_param" not in without[schema] and "item1, item2" not in without[cls]
+    assert [x for x in with_[schema].splitlines() if "s.varargs_param = 'layers';" not in x] == \
+        without[schema].splitlines()
+    assert [x for x in with_[cls].splitlines() if x != help_line] == without[cls].splitlines()
+
+
+def test_sequence_of_gives_len_and_getitem_over_the_methods_answer():
+    """Lane w664a (`sequence_lines`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as MATLAB's protocol names, len and getitem (from 0, as every getitem here), over the answer's cell row;
+    no "sequence_of": no such method."""
+    text = render(manifest([_listed(varargs=False, sequence=True)]))[PKG + "Est.m"]
+    assert "        function n = len(obj)\n" in text and "            n = numel(obj.layers());\n" in text
+    assert ("        function v = getitem(obj, i)\n" in text and "            items = obj.layers();\n"
+            "            v = items{i + 1};\n" in text)
+    plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[PKG + "Est.m"]
+    assert "function varargout = layers(obj, varargin)" in plain and "function n = len(obj)" not in plain

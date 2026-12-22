@@ -2000,6 +2000,41 @@ MIXIN_NAMES = ({"cloner", "namer"} | set(FIT_MIXINS.values()) | set(FIT_OUTPUT_M
 RUNTIME_NAMES |= MIXIN_NAMES
 
 
+def sequence_go(e, t):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in Go's protocol idiom (PROTOCOL_NAMES: len -> Len, getitem -> At), over that method's answer: the core's
+    list, the RESULT's root, which the one nested reader answers as ONE Output named "" holding its Items
+    (resultOutputs). Len counts them, At(i) answers item i (from 0) as the core nested it (a layer's tuple, an Output).
+    Each is one call of the method, as Python's len(model) is; nothing is counted or built here. Every other class: no
+    line."""
+    seq = e.get("sequence_of")
+    m = next((m for m in e["offered_methods"] if m["name"] == seq and not m.get("protocol")
+              and m["call_form"] != "admit" and not self_answer(m)), None) if seq else None
+    if m is None:
+        return []
+    if any(x.get("protocol") in ("len", "getitem") or go_method_name(x) in ("Len", "At")
+           for x in e["offered_methods"]):
+        raise ValueError("go_template: %s states sequence_of %s and a len / getitem protocol method (or a method Len / "
+                         "At): both would be its Len / At" % (e["name"], seq))
+    get = go_method_name(m)
+    return ["// Len is Python's len(model): the number of items %s answers (the core's list)." % get,
+            "func (e *%s) Len(opts ...CallOption) (int, error) {" % t,
+            "\to, err := e.%s(opts...)" % get,
+            "\tif err != nil {", "\t\treturn 0, err", "\t}",
+            "\treturn len(o.Items(\"\")), nil",
+            "}", "",
+            "// At is Python's model[i]: item i (from 0) of %s's answer, as the core nests it (a layer's tuple)." % get,
+            "func (e *%s) At(i int, opts ...CallOption) (Output, error) {" % t,
+            "\to, err := e.%s(opts...)" % get,
+            "\tif err != nil {", "\t\treturn Output{}, err", "\t}",
+            "\titems := o.Items(\"\")",
+            "\tif i < 0 || i >= len(items) {",
+            "\t\treturn Output{}, newError(\"IndexError\", \"index out of range\")",
+            "\t}",
+            "\treturn items[i], nil",
+            "}", ""]
+
+
 def method_mixin(m):
     """The mixin field type of an offered method (runtime_mixins.go: `predictor[*Matrix[int32]]`, `fitXY`), or None
     when the method keeps its generated form. The branch is method_go's own, in its order; the answer type is the one
@@ -2170,6 +2205,22 @@ def estimator_go(names, e):
                          else "var %s = newPlainOf[%s](%s)" % (new, t, info))
         ctor_doc = (" %s checks the parameters given now, where the Python constructor does, and at Fit the others, "
                     "with the Python class's words (an *Error).%s" % (new, kwargs))
+        vp = e.get("varargs_param")
+        if vp is not None and has_struct:
+            # lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's layers): New<T>Of(p,
+            # items...), Python's Sequential(*layers): the items as Go's variadic models, sent as the ONE estimator list
+            # p's field sends (runtime_params.go newItemsOf: the same C call); every other class: no line
+            of = names.take(new + "Of", "estimator %s (its constructor of %s as arguments)" % (t, vp["name"]))
+            ctor_vars.append("var %s = newItemsOf[%s, %s](%s, %s)" % (of, t, struct, info, go_str(vp["name"])))
+            if e["name"] in FORMS["estimators"]:
+                # (the forms test's varargs check, forms_typed_go)
+                FORMS["estimators"][e["name"]]["of"] = (of, vp["name"])
+            # (lane w664a: a Go constructor answers a value and an error, so each item is made first, its error
+            # checked, and the package has no Must helper: the doc says so plainly, no second error convention)
+            ctor_doc += (" %s(p, items...) gives %s as the arguments themselves (Python's %s(*%s)): one list, as p's "
+                         "field sends it (leave that field unset; both given are refused); they are declarations the "
+                         "core copies at construction. Each item is made first by its own New, its error checked "
+                         "(a Go constructor answers a value and an error)." % (of, vp["name"], e["name"], vp["name"]))
     elif construct_fit is not None:
         out.append("// %s makes a %s of data and fits it, as the Python constructor does, from the parameters given "
                    "(the core's checks and words, an *Error).%s" % (new, t, kwargs))
@@ -2391,6 +2442,7 @@ def estimator_go(names, e):
         else:
             out += method_go(t, m, var, call_options, record)
         out += input_lines
+    out += sequence_go(e, t)
     for a in e["go_attributes"]:
         compose = None
         if a["compose_given"]:
@@ -3161,6 +3213,30 @@ def forms_typed_go(plans):
     out += ["\t}", "\tfor _, c := range cases {", "\t\tc := c", "\t\tt.Run(c.name, func(t *testing.T) {",
             "\t\t\tif err := c.call(); err != nil {", '\t\t\t\tt.Fatalf("%s: %v", c.name, err)', "\t\t\t}",
             "\t\t\ttypedCheck(t, stubLast(t), c.expect)", "\t\t})", "\t}", "}", ""]
+    for core, r in FORMS["estimators"].items():
+        if not r.get("of") or state is None or state.get("struct") is None or r.get("struct") is None \
+                or r["of"][1] not in r["fields"]:
+            continue
+        # lane w664 (the manifest's class-level "varargs", New<T>Of): the variadic items make the SAME C call as the
+        # struct's list field (one estimator list of the same two handles): the two records are equal
+        of, key = r["of"]
+        field = r["fields"][key][0]
+        out += ["func TestStubFormsTypedVarargs%s(t *testing.T) {" % r["new"][len("New"):],
+                "\ta, err := %s(%s{})" % (state["new"], state["struct"]),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tb, err := %s(%s{})" % (state["new"], state["struct"]),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tlisted, err := %s(%s{%s: Some([]ListItem{Item(a), Item(b)})})" % (r["new"], r["struct"], field),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tfirst := stubLast(t)",
+                "\tvaried, err := %s(%s{}, a, b)" % (of, r["struct"]),
+                "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+                "\tif second := stubLast(t); !strings.Contains(first, \"kind=ESTIMATOR_LIST\") || second != first {",
+                '\t\tt.Fatalf("%s varargs: the records differ:\\n%%s\\n%%s", first, second)' % core,
+                "\t}",
+                "\tfor _, m := range []interface{ Release() error }{listed, varied, a, b} {",
+                "\t\tif err := m.Release(); err != nil {", "\t\t\tt.Fatal(err)", "\t\t}", "\t}",
+                "}", ""]
     return "\n".join(out)
 
 

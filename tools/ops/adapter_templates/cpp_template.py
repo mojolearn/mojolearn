@@ -1839,6 +1839,58 @@ def lazy_lines(cls, m, lazy, names):
             "    }"]
 
 
+def varargs_constructors(e, cls, other_form):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): two constructors
+    beside the plain one, `Sequential({nn::Linear(...), nn::ReLU()}, params)` (a std::initializer_list of the models'
+    Nested references, as Value::estimators takes them) and `Sequential(a, b, c)` (a variadic template of models,
+    detail::varargs_items_v: at least one model, never one of the class itself, so neither the copy / move constructor
+    nor the Params, Adopted or plain constructor meets it). Both set the list field to the ONE estimator-list value
+    `params.layers = Value::estimators({...})` sets (detail::with_items): the same C call; nothing per item but the handle.
+    The items are declarations the core copies at construction: temporaries (rvalues) are fine. `other_form`: the class
+    has a data, held, delivered, named-array or required construction: no varargs form (none has today). Every other
+    class: no line."""
+    vp = e.get("varargs_param")
+    if vp is None or other_form:
+        return []
+    field = field_name(vp["name"], bool(e.get("kwargs")))
+    return [
+        "    /// The %s as the arguments (Python's %s(*%s)): %s({a, b, c}, params) or %s(a, b, c); one list of handles, "
+        "the value params.%s = Value::estimators({...}) sets (leave that field unset). They are declarations the core "
+        "copies at construction: temporaries are fine." % (vp["name"], e["name"], vp["name"], cls, cls, field),
+        # (the argument is `items`, never the parameter's name: `layers` would shadow the member layers())
+        "    explicit %s(std::initializer_list<Nested> items, Params params = Params()) : Model(%s, detail::with_items("
+        "params, params.%s, items, %s, %s).pack()) {" % (cls, cstr(e["name"]), field, cstr(e["name"]),
+                                                         cstr(vp["name"])),
+        "    }",
+        "    template <class First, class... Rest, std::enable_if_t<detail::varargs_items_v<%s, First, Rest...>, int> = 0>"
+        % cls,
+        "    explicit %s(const First &first, const Rest &...rest) : %s({Nested(first), Nested(rest)...}) {" % (cls, cls),
+        "    }"]
+
+
+def sequence_lines(e, cls, names):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in C++'s protocol idiom (PROTOCOL_NAMES: len -> size, getitem -> at), over that method's answer: size() the
+    count of the items of the core's list (the RESULT's root, whose items detail::read_result makes the entries "0",
+    "1", ...), at(i) item i (from 0) as the one nested reader built it (a NestedValue: a layer's tuple). Each is one
+    call of the method, as Python's len(model) is; nothing is counted or built here. Every other class: no line."""
+    seq = e.get("sequence_of")
+    m = next((m for m, form in e.get("cpp_methods") or [] if m["name"] == seq and form == "result"
+              and not m.get("protocol")), None) if seq else None
+    if m is None:
+        return []
+    if any(x.get("protocol") in ("len", "getitem") for x, _form in e["cpp_methods"]):
+        raise ValueError("cpp_template: %s states sequence_of %s and a len / getitem protocol method: both would be its "
+                         "size() / at()" % (e["name"], seq))
+    get = method_name(m)
+    claim("class %s" % cls, names, "size", "the length of %s (sequence_of)" % m["name"])
+    claim("class %s" % cls, names, "at", "the item of %s (sequence_of)" % m["name"])
+    return ["    /// Python's len(model): the number of items %s() answers (the core's list)." % get,
+            "    std::int64_t size() { return static_cast<std::int64_t>(%s().size()); }" % get,
+            "    /// Python's model[i]: item i (from 0) of %s(), as the core nests it (a layer's tuple)." % get,
+            "    NestedValue at(std::int64_t i) { return %s().take_nested(std::to_string(i)); }" % get]
+
+
 def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
@@ -1908,6 +1960,13 @@ def class_lines(e, top, left_classes=None):
             # lane adapt2 (nn2b2 W1): the arrays kept (the core wrote them into its block in the construction's call)
             out.append("        held_ = params.%s;" % field_name(p["name"], bool(e.get("kwargs"))))
         out.append("    }")
+    varargs = varargs_constructors(e, cls, named_only or by_data or bool(held) or bool(e["dict_delivered"])
+                                   or required)
+    if varargs:
+        # (the forms test's varargs check, forms_typed_cpp: the list field the two forms set)
+        TYPED_FORMS["estimators"][e["name"]]["varargs"] = field_name(e["varargs_param"]["name"],
+                                                                    bool(e.get("kwargs")))
+    out += varargs
     for p, m in [(e["params"][d["param_index"]], {"name": d["method"]}) for d in e["dict_delivered"]]:
         # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays, as the construction's block, which
         # mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself; lane adapters-thin (row 35):
@@ -2012,6 +2071,7 @@ def class_lines(e, top, left_classes=None):
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))
             out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
+    out += sequence_lines(e, cls, names)
     for a, form, element in e["cpp_attributes"]:
         # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":
@@ -3195,6 +3255,28 @@ def forms_typed_cpp(plans, left_classes, left_functions):
             body.append("        p.%s = %s;" % (field_name(n, r["kwargs"]), _cpp_value(k, v)))
         body.append("        mojolearn::%s made(p);" % r["cls"])
         out += ["    run(%s, [&]() {" % cstr(c["name"])] + body + ["    }, %s);" % expect_cpp(c["expect"])]
+    for core, r in TYPED_FORMS["estimators"].items():
+        if not r.get("varargs") or state is None or core in left_classes:
+            continue
+        # lane w664 (the manifest's class-level "varargs"): the initializer-list and the variadic forms make the SAME C
+        # call as the list field (one estimator-list value of the same two handles): their records are equal
+        out += ["    run(%s, [&]() {" % cstr(core + " varargs"),
+                "        mojolearn::%s a_, b_;" % state["cls"],
+                "        mojolearn::%s::Params p;" % r["cls"],
+                "        p.%s = Value::estimators({a_, b_});" % r["varargs"],
+                "        mojolearn::%s listed(p);" % r["cls"],
+                "        const std::string listed_ = last_call();",
+                "        mojolearn::%s braced({a_, b_});" % r["cls"],
+                "        const std::string braced_ = last_call();",
+                "        mojolearn::%s varied(a_, b_);" % r["cls"],
+                "        const std::string varied_ = last_call();",
+                "        if (listed_.find(\"kind=ESTIMATOR_LIST\") == std::string::npos || braced_ != listed_ || "
+                "varied_ != listed_) {",
+                "            std::fprintf(stderr, \"FAIL %s varargs: the forms' records differ:\\n%%s\\n%%s\\n%%s\\n\", "
+                "listed_.c_str(), braced_.c_str(), varied_.c_str());" % core,
+                "            ++failures;",
+                "        }",
+                "    }, {});"]
     out += ["    std::printf(\"cpp stub forms (typed entries): %d failure(s)\\n\", failures);",
             "    return failures == 0 ? 0 : 1;", "}", ""]
     return "\n".join(out)

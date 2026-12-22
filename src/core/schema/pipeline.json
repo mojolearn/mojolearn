@@ -69,7 +69,7 @@
     {
       "name": "make_pipeline",
       "constructs": "Pipeline",
-      "python_star": "steps",
+      "varargs": "steps",
       "modules": ["pipeline"],
       "kind": 17,
       "role": "transformer",
@@ -96,7 +96,7 @@
     {
       "name": "make_union",
       "constructs": "FeatureUnion",
-      "python_star": "transformers",
+      "varargs": "transformers",
       "modules": ["pipeline"],
       "kind": 19,
       "role": "transformer",

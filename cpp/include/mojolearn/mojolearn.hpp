@@ -2567,6 +2567,30 @@ Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, 
     return pack_values;
 }
 
+/// lane w664 (the manifest's class-level "varargs": Sequential({nn::Linear(...), nn::ReLU()}) / Sequential(a, b)): the
+/// constructor's items as the list field's ONE estimator-list value, the value `params.layers =
+/// Value::estimators({...})` sets (the same C call); no item leaves the field as the caller set it (`Sequential({})` is
+/// the plain constructor's call). Once per construction; the items are declarations the core copies (temporaries are
+/// fine). Both forms at once (items here and the field set) are refused: one would be dropped. Lane w664a: in the words
+/// every language's varargs form refuses it with (`cls`, `param`: the class's and the parameter's Python names).
+template <class P>
+P &with_items(P &params, std::optional<Value> &field, std::initializer_list<Nested> items, const char *cls,
+              const char *param) {
+    if (items.size() == 0) return params;
+    if (field) {
+        throw Error(std::string("TypeError: ") + cls + "() got " + param +
+                    " twice: as the arguments and by name; give them once");
+    }
+    field = Value::estimators(std::vector<Nested>(items.begin(), items.end()));
+    return params;
+}
+
+/// lane w664: a varargs constructor's template arguments are models (layer declarations), at least one, and not one
+/// model of the class itself (that call is the copy or move constructor)
+template <class Self, class... L>
+inline constexpr bool varargs_items_v = sizeof...(L) > 0 && (std::is_base_of_v<Model, L> && ...) &&
+                                         !(sizeof...(L) == 1 && (std::is_same_v<Self, L> && ...));
+
 /// A call's keywords and its keyword arguments (`extra`), packed once; `lend`: a constructor's or set_params' pack.
 inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = {}, bool lend = false) {
     Pack p(lend);

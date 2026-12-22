@@ -103,7 +103,7 @@
     {
       "name": "make_column_transformer",
       "constructs": "ColumnTransformer",
-      "python_star": "transformers",
+      "varargs": "transformers",
       "modules": ["compose"],
       "kind": 20,
       "role": "transformer",

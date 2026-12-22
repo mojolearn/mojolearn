@@ -4,6 +4,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Sequential(layer, layer, ...) in every language
+
+- The layers of a `Sequential` can be given as the constructor's arguments in every language, as PyTorch's
+  `nn.Sequential(nn.Linear(4, 8), nn.ReLU(), nn.Linear(8, 2))` and Python's form: Julia `Sequential(l1, l2; ...)`, R
+  `sequential(l1, l2, ...)` (and `length(model)`, `model[[i]]`), C++ `Sequential({l1, l2}, params)` and
+  `Sequential(l1, l2)`, Rust `Sequential::with_layers(&[&l1, &l2])`, Go `NewSequentialOf(params, l1, l2)`, MATLAB
+  `mojolearn.Sequential(l1, l2, Name, Value)`, Lean `Sequential.ofLayers #[l1, l2]`, Mojo
+  `Sequential(l1.core_words(), l2.core_words())`; C passes the array of states and its count as before. Each builds
+  the same model as the list form, in the same one construction call; the layers are declarations copied at
+  construction, so temporaries are fine. Giving the layers both ways (as the arguments and by name) is refused in
+  every language in the same words: `TypeError: Sequential() got layers twice: as the arguments and by name; give
+  them once`. Python's `len(model)` / `model[i]` (the model's layer records) are in every language in its protocol
+  idiom: Julia `length(model)` / `model[i]`, R `length(model)` / `model[[i]]`, C++ `size()` / `at(i)`, Rust `len()` /
+  `get(i)`, Go `Len()` / `At(i)`, MATLAB `len(m)` / `getitem(m, i)` (from 0, as every getitem), Lean `size` / `get i`,
+  Mojo `m.__len__()` / `m[i]` (a `NestedItem`). The schema keys `python_star` and `python_sequence_of` are `varargs` and
+  `sequence_of` (one fact every language reads).
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and

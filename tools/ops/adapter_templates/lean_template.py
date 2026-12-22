@@ -1141,6 +1141,61 @@ def for_in_lines(e, methods):
             "    return acc", ""]
 
 
+def sequence_lean(e, methods, attrs):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in Lean's protocol names (PROTOCOL_NAMES: len -> size, getitem -> get, from 0), over that method's
+    answer: the core's list, the RESULT's root, which the C file's one nested reader answers as a `Value.list`
+    (Runtime.itemsOf takes its items). `size` counts them, `get i` answers item i as the core nested it (a layer's
+    tuple, a `Value`). Each is one call of the method, as Python's len(model) is; nothing is counted or built here.
+    Every other class: no line."""
+    seq = e.get("sequence_of")
+    m = next((m for m in methods if m["name"] == seq and not m.get("protocol") and not is_rich(m)
+              and iterated_of(e, m) is None), None) if seq else None
+    if m is None:
+        return []
+    taken = {x.get("lean_name") for x in methods} | {a.get("lean_name") for a in attrs}
+    if any(x.get("protocol") in ("len", "getitem") for x in methods) or {"size", "get"} & taken:
+        raise ValueError("lean_template: %s states sequence_of %s and a len / getitem method (or a size / get): both "
+                         "would be its size / get" % (e["name"], seq))
+    name, get = e["name"], m["lean_name"]
+    return [doc("Python's `len(%s)`: the number of items `%s` answers (the core's list)." % (name, get)),
+            "def size (m : %s) : IO Nat := do" % name,
+            "  return (Runtime.itemsOf (← m.%s)).size" % get,
+            "",
+            doc("Python's `%s[i]`: item `i` (from 0) of `%s`'s answer, as the core nests it (a layer's tuple)." % (
+                name, get)),
+            "def get (m : %s) (i : Nat) : IO Value := do" % name,
+            "  match (Runtime.itemsOf (← m.%s))[i]? with" % get,
+            "  | some v => return v",
+            "  | none => throw (IO.userError s!\"IndexError: index {i} is out of range\")",
+            ""]
+
+
+def varargs_lean(e, name):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): `of<Param>`,
+    `Sequential.ofLayers #[l1, l2, l3] { numericMode := "identical" }`: an `Array Estimator` literal is Lean's idiom of
+    the list (each model coerces to `Estimator`, the class's `Coe`), sent as the ONE estimator-list value the field
+    sends (Runtime.itemsArg: the same C call, then `new`). `Sequential.mk` is the structure's own constructor (its
+    `model` field), so the form takes the parameter's name. For a plain construction only (no data, held, delivered
+    or named-array form); every other class: no line."""
+    vp = e.get("varargs_param")
+    if (vp is None or e.get("construct_input") or named_arrays_param(e) is not None or held_param(e)[0] is not None
+            or e["dict_delivered"]):
+        return []
+    field = ident(camel(vp["name"]))
+    stem = camel(vp["name"])
+    fn = def_name("of" + stem[:1].upper() + stem[1:], "the constructor")
+    if any(m.get("lean_name") == fn for m in e.get("offered_methods", ())):
+        raise ValueError("lean_template: %s: its varargs constructor %s meets a method of that name" % (name, fn))
+    return [doc("A new `%s` with `%s` given as an array of models (Python's `%s(*%s)`; each coerces to `Estimator`), "
+                "then its other parameters; one list, as the field sends it (leave that field unset). The models are "
+                "declarations the core copies at construction." % (name, vp["name"], name, vp["name"])),
+            "def %s (items : Array Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO %s := do" % (fn, name),
+            "  new { p with %s := (← Runtime.itemsArg %s %s items p.%s) } kwargs" % (
+                field, lean_string(e["name"]), lean_string(vp["name"]), field),
+            ""]
+
+
 def estimator_text(e, first_slot):
     """The estimator's Lean text and the next free slot."""
     name = e["name"]
@@ -1157,6 +1212,7 @@ def estimator_text(e, first_slot):
            "mojolearn_model %s" % name, "",
            "namespace %s" % name, ""]
     out += construction_lines(e, "Params", "new", name, name, name)
+    out += varargs_lean(e, name)
     slots = {m["name"]: first_slot + k for k, m in enumerate(methods)}
     slot = first_slot
     for m in methods:
@@ -1187,6 +1243,7 @@ def estimator_text(e, first_slot):
                                                                               lean_string(a["name"])))
         out.append("")
     out += for_in_lines(e, methods)
+    out += sequence_lean(e, methods, attrs)
     # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..
     # loadState; saveModel / loadModel where the model file serves the class) are ONE macro line each
     # (Mojolearn/Runtime.lean `mojolearn_common` / `mojolearn_model_file`): the same names, signatures and docs
@@ -1828,6 +1885,22 @@ def forms_typed_lean(plans, estimators, functions):
                 "    let _ ← %s.new { %s }" % (c["name"], fields) if fields else
                 "    let _ ← %s.new {}" % c["name"],
                 "    return checkRecord (← lastRecord) %s" % expect_lean(c["expect"])]
+    for e in estimators:
+        lines = varargs_lean(e, e["name"]) if not e.get("constructs") else []
+        if not lines:
+            continue
+        # lane w664 (the manifest's class-level "varargs", `varargs_lean`): the array of models makes the SAME C call
+        # as the field given the list (one estimator list of the same two handles): the two records are equal
+        fn = lines[1].split()[1]
+        field = ident(camel(e["varargs_param"]["name"]))
+        out += ["  case %s do" % lean_string(e["name"] + " varargs"),
+                "    let a ← %s.new {}" % plan.FORMS_STATE_CLASS,
+                "    let b ← %s.new {}" % plan.FORMS_STATE_CLASS,
+                "    let _ ← %s.new { %s := .given (.estimators #[] #[.model a, .model b]) }" % (e["name"], field),
+                "    let listed ← lastRecord",
+                "    let _ ← %s.%s #[a, b]" % (e["name"], fn),
+                "    let varied ← lastRecord",
+                "    return (listed.splitOn \"kind=ESTIMATOR_LIST\").length > 1 && varied == listed"]
     out += ["  let _ := state", "  let failed ← failures.get",
             "  IO.println s!\"lean stub forms (typed entries): {failed} failure(s)\"",
             "  return if failed == 0 then 0 else 1", ""]

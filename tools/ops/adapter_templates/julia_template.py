@@ -979,7 +979,13 @@ def estimator_doc_parts(e):
     shown = []
     for p in e["params"]:
         shown.append(keyword(p["name"]))
-    lines = ["    %s(%s; %s)" % (jname, "data" if e.get("construct_input") == "data" else "", ", ".join(shown)), "",
+    lines = ["    %s(%s; %s)" % (jname, "data" if e.get("construct_input") == "data" else "", ", ".join(shown))]
+    vp = e.get("varargs_param")
+    if vp is not None and not e.get("construct_input") and not e.get("held"):
+        # lane w664: the varargs form's signature too (`varargs_lines`), the items positional
+        lines.append("    %s(%s...; %s)" % (jname, keyword(vp["name"]), ", ".join(
+            keyword(p["name"]) for p in e["params"] if p["name"] != vp["name"])))
+    lines += ["",
              " ".join([doc_line(e["doc"])] + renamed_doc(e["name"], "estimator")), "",
              "A keyword you do not pass keeps the default shown below; `nothing` is Python's None.", ""]
     if e.get("construct_input") == "data":
@@ -1063,6 +1069,43 @@ def unset_kws(params):
     return ["%s = _UNSET" % keyword(p["name"]) for p in params]
 
 
+def varargs_lines(e, T, jname):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`; Sequential's `layers`): the constructor
+    whose positional arguments are the list's items, `Sequential(Linear(; in_features = 4, out_features = 8), ReLU();
+    numeric_mode = "identical")`, Flux's Chain(...) idiom. It calls the keyword constructor with the items as ONE tuple
+    under the parameter's name, so the C call is the one `Sequential(; layers = [...])` makes (one estimator list of
+    handles, src/runtime.jl `_estimator_list`); nothing is read or copied here. At least one item: `Sequential()` stays
+    the keyword constructor alone (no second method of zero arguments). The items are declarations the core copies at
+    admission (autograd/sequential_admit.mojo sequential_layers_hook): temporaries are fine. Then, for a class whose
+    manifest states "sequence_of" (plan `sequence_of`: Sequential.layers), Base.length / Base.getindex over that
+    method's answer, Python's len(model) / model[i]. Every other class: no line (its text unchanged)."""
+    out = []
+    vp = e.get("varargs_param")
+    if vp is not None and not e.get("construct_input") and not e.get("held"):
+        k = keyword(vp["name"])
+        out.append("# %s(%s...; keywords...): the items are the positional arguments, sent as the one list `%s = "
+                   "(...)` sends; they are declarations the core copies at construction (temporaries are fine)"
+                   % (jname, k, k))
+        # (lane w664a: the list given by name too is refused, in the words every language's varargs form uses; was:
+        # the positional items silently replaced it)
+        out.append("(::Type{%s})(item_, %s...; kwargs...) = haskey(kwargs, :%s) ? throw(MojolearnError(:TypeError, "
+                   "%s)) : %s(; kwargs..., %s = (item_, %s...))" % (
+                       T, k, k, jl_string("TypeError: %s() got %s twice: as the arguments and by name; give them once"
+                                          % (e["name"], vp["name"])), jname, k, k))
+    seq = e.get("sequence_of")
+    m = next((m for m in e.get("offered_methods", ()) if m["name"] == seq and not m.get("julia_hidden")
+              and not m.get("protocol")), None) if seq else None
+    if m is not None:
+        if any(x.get("protocol") in ("len", "getitem") for x in e["offered_methods"]):
+            raise ValueError("julia_template: %s states sequence_of %s and a len / getitem protocol method: both would "
+                             "define Base.length / Base.getindex for its type" % (e["name"], seq))
+        g = ("Base." if m.get("julia_base") else "") + method_name(m)
+        out.append("# len(model) / model[i] of Python: over %s(model)'s answer (the core's), nothing counted here" % g)
+        out.append("Base.length(model::%s) = length(%s(model))" % (jname, g))
+        out.append("Base.getindex(model::%s, i::Integer) = %s(model)[i]" % (jname, g))
+    return out
+
+
 def constructor(e, rows=None, kw_docs=None):
     """The lines of one estimator. `rows` (estimators_jl: lane thin-g2, adapters-dedup PLAN Layer 2): a list that takes
     the estimator's ROW of the estimator table (src/runtime.jl `_define_estimators`) when its constructor is the plain
@@ -1088,6 +1131,7 @@ def constructor(e, rows=None, kw_docs=None):
         # adapters2, core-state row 28): the state and that fit on the data in ONE C call (mojolearn_estimator_new_with_
         # block's x; a Vector is described as rank 1, the core reads it as one signal)
         out.append("(::Type{%s})(data; %s) = _construct(%s, %s, kwargs; x = data, fits = true)" % (T, sig, T, given))
+    out += varargs_lines(e, T, jname)
     # lane W2-GEN: position parameters (feature 4), "compose" attributes, model files (feature 5). (thin6-g2: no
     # `_positions` of attributes: the core writes them in Julia's base, "none" -1, read as written.)
     pp =[p["name"] for p in e["params"] if p.get("positions")]
@@ -1934,6 +1978,20 @@ def forms_typed_jl(plans):
         out += ["    @testset %s begin" % jl_string(c["name"]),
                 "        m = ML.%s(%s)" % (identifier(c["name"], "estimator"), "; " + ", ".join(kws) if kws else ""),
                 "        check(last_call(), %s)" % expect_jl(c["expect"]), "        close(m)", "    end"]
+    state_name = identifier(plan.FORMS_STATE_CLASS, "estimator")
+    for e in julia_offered(plans)[0]:
+        if (e.get("varargs_param") is None or e.get("construct_input") or e.get("held")
+                or not e.get("julia_name")):
+            continue   # (the condition `varargs_lines` writes the form under)
+        # lane w664 (the manifest's class-level "varargs", `varargs_lines`): the positional items make the SAME C call
+        # as the list keyword (one estimator list of the same two handles): the two records are equal
+        k = keyword(e["varargs_param"]["name"])
+        out += ["    @testset %s begin" % jl_string(e["name"] + " varargs"),
+                "        a_ = ML.%s(); b_ = ML.%s()" % (state_name, state_name),
+                "        m1 = ML.%s(; %s = [a_, b_]); listed = last_call()" % (e["julia_name"], k),
+                "        m2 = ML.%s(a_, b_); varied = last_call()" % e["julia_name"],
+                "        @test occursin(\"kind=ESTIMATOR_LIST\", listed)", "        @test varied == listed",
+                "        close(m1); close(m2); close(a_); close(b_)", "    end"]
     out += ["    close(state)", "end", ""]
     return "\n".join(out)
 

@@ -569,11 +569,15 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
                   "modules", "python_def", "construct_input",
                   # lane w28-compose (manifest only): a named constructor's first parameter Python takes as *args
-                  # (lane w640: or a class's first estimator-list parameter: Sequential(*layers))
-                  "python_star",
-                  # lane w640 (S4; manifest only): Python's len(obj) and obj[i] over this list-valued property's
-                  # answer (Sequential.layers: PyTorch's len(model), model[i])
-                  "python_sequence_of",
+                  # (lane w640: or a class's first estimator-list parameter: Sequential(*layers)). Lane w664: one
+                  # language-neutral fact (was "python_star"): the natural call passes the list's items as the
+                  # arguments themselves; every language's template reads it on a class (Julia's layers..., R's ...,
+                  # Go's variadic, C++'s initializer list, Rust's slice, MATLAB's varargin, Lean's and Mojo's list)
+                  "varargs",
+                  # lane w640 (S4; manifest only): len(obj) and obj[i] over this list-valued property's answer
+                  # (Sequential.layers: PyTorch's len(model), model[i]); lane w664: language-neutral (was
+                  # "python_sequence_of"), each template's length / index idiom over that method's answer
+                  "sequence_of",
                   # lane w640 (S7; manifest only): the PyTorch-like tensor class over this class's tensor handles
                   # ({"name", "binary", "unary", "methods", "item", "equal", "properties", "slice", "squeeze", "full"}:
                   # Python operator or method -> this class's method of that one call; ops.Session's Tensor)
@@ -900,8 +904,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # property (GCNConv.set_cached is `layer.cached = v`) / of these attributes (MoEBlock.set_weights is
                # `block.router = ...`)
                "python_property_setter", "python_attribute_setters",
-               # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
-               "python_star",
+               # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args (lane w664: "varargs", the
+               # class-level key's name, was "python_star"; on a method only Python's template reads it)
+               "varargs",
                # lane api-fix (via core10, its FOR orchestrator 1; manifest only): Python's positional layer arguments
                # (nn_sequential.json: Sequential.append('linear', 16))
                "python_layer_args",
@@ -2831,19 +2836,29 @@ def check_estimator(e, file_doc):
     if "python_def" in e and (not isinstance(e["python_def"], str)
                               or not re.match(r"^[a-z_][a-z0-9_]*$", e["python_def"])):
         problem(where, "python_def is the module-level def that makes this estimator (make_scorer)")
-    if "python_star" in e and (not isinstance(e["python_star"], str)
-                               or not e.get("signature") or e["signature"][0] != e["python_star"]
-                               or e["python_star"] not in [q.get("name") for q in e.get("params", [])
-                                                           if isinstance(q, dict)]
-                               or (not e.get("constructs") and "estimator_list" not in str(next(
-                                   (q.get("value") for q in e.get("params", [])
-                                    if isinstance(q, dict) and q.get("name") == e["python_star"]), "")))):
+    _first = next((q for q in e.get("params", []) if isinstance(q, dict)), {})
+    if "varargs" in e and (not isinstance(e["varargs"], str)
+                           or not e.get("signature") or e["signature"][0] != e["varargs"]
+                           or e["varargs"] not in [q.get("name") for q in e.get("params", []) if isinstance(q, dict)]
+                           or (not e.get("constructs")
+                               and (_first.get("name") != e["varargs"]
+                                    or (_first.get("type") != "estimator_list"
+                                        and "estimator_list" not in str(_first.get("value", "")).split("|"))))):
         # lane w28-compose (manifest only): a named constructor (C56) whose first parameter Python takes as *args
         # (make_pipeline(*steps), make_union(*transformers), make_column_transformer(*transformers)); lane w640 (S4):
         # or a class whose first parameter is an estimator list Python takes as *args (Sequential(*layers), PyTorch's
-        # nn.Sequential(*modules))
-        problem(where, "python_star names the first parameter of a named constructor (\"constructs\"), or a class's "
-                       "first estimator-list parameter, that Python takes as *args")
+        # nn.Sequential(*modules)). Lane w664: the key is language-neutral (was "python_star"); on a class it is the
+        # FIRST entry of params too (every template's varargs form puts the items there) and an estimator list (its
+        # type, or its value types naming estimator_list: Sequential's hook)
+        problem(where, "varargs names the first parameter of a named constructor (\"constructs\"), or a class's "
+                       "first parameter (its first params entry) that is an estimator list, whose items the natural "
+                       "call passes as the arguments themselves")
+    if "sequence_of" in e and (not isinstance(e["sequence_of"], str) or not any(
+            isinstance(m, dict) and m.get("name") == e["sequence_of"] and not m.get("inputs")
+            for m in e.get("methods", []))):
+        # lane w664 (was "python_sequence_of", unchecked): len(obj) / obj[i] over the answer of this class's method
+        # of no input (Sequential.layers), in every language's idiom
+        problem(where, "sequence_of names a method of this class that takes no input, whose answer is a list")
     if "python_tensor_class" in e:
         # lane w640 (S7): every method the tensor class calls is a method of this class (one call each)
         t = e["python_tensor_class"]
@@ -3630,10 +3645,11 @@ def check_wave1_method(e, m, w):
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
                    "\"tuple\" (the outputs' order)")
-    if "python_star" in m:
-        # lane wire-gen2 (nn2a2; manifest only): Python takes this keyword as *args (Sequential.parallel(*branches))
-        if m["python_star"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
-            problem(w, "python_star names the method keyword Python takes as *args")
+    if "varargs" in m:
+        # lane wire-gen2 (nn2a2; manifest only): Python takes this keyword as *args (Sequential.parallel(*branches));
+        # lane w664: the key's language-neutral name (was "python_star"), read on a method by Python's template only
+        if m["varargs"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
+            problem(w, "varargs names the method keyword Python takes as *args")
     for key in ("python_ragged", "python_ragged_output"):
         if key in m and not isinstance(m[key], dict):
             problem(w, "%s is an object naming the ragged layout's arrays" % key)
@@ -8134,7 +8150,7 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
+                "python_property_setter", "python_attribute_setters", "varargs", "doc", "python_property_item",
                 "python_tuple_property", "python_property",
                 # lane api-fix (via core10): Python's positional layer arguments, passed through (manifest only)
                 "python_layer_args",
@@ -8339,7 +8355,7 @@ def manifest_admit_method(m, inputs):
                 # lane w667: the group param whose Python dict carries the "holds" arrays (add_param_group)
                 "python_group_arrays",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
-                "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
+                "varargs", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
                 "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
                 "python_tuple_property",
@@ -8965,10 +8981,11 @@ def manifest_estimators(estimators, internal=False):
         entry["model_format"] = tag
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_star",
-                    # lane w640 (S4): Python's len() / [i] over a list property (Sequential.layers); (S7) the
-                    # PyTorch-like tensor class over a session's handles
-                    "python_sequence_of", "python_tensor_class"):
+        for key in ("python_def", "construct_input", "made_by", "python_call_function",
+                    # lane w664: the language-neutral varargs fact (was "python_star") and len() / [i] over a list
+                    # property (lane w640, S4: Sequential.layers; was "python_sequence_of"); (S7) the PyTorch-like
+                    # tensor class over a session's handles
+                    "varargs", "sequence_of", "python_tensor_class"):
             if key in e:
                 entry[key] = e[key]
         if e.get("_declares"):

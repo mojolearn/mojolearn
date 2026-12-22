@@ -625,3 +625,54 @@ def test_a_members_row_is_one_call_with_no_tail():
     sig = "    pub fn a(&self) -> Result<()> {"
     assert rs._member_row([], sig, "        self.inner.f(x).map(g)") is None
     assert rs._member_row([], sig, "        self.inner.f(M.get()?, x.into(), \")(\")") is not None
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit()]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=[], outputs=[
+            {"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
+            {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+                                       "keyword_only": False}], **kw)
+
+
+def test_a_varargs_class_gets_with_layers_and_a_class_without_it_its_old_text():
+    """Lane w664a (lane w664's varargs_rs): `Toy::with_layers(&[&a, &b])` of a slice of `&dyn AsRef<Estimator>` (so
+    layers of different types are one argument), the builder with the list set by its Python name (the same C call as
+    `builder().set("layers", Value::estimators(...))`); a class without "varargs" gets exactly its old text: the nine
+    lines of that function (three docs, the signature, three body lines, its close and a blank) are the difference."""
+    with_ = text_of(_listed()).splitlines()
+    sig = "    pub fn with_layers(items: &[&dyn AsRef<Estimator>]) -> ToyBuilder {"
+    assert sig in with_
+    k = with_.index(sig)
+    assert with_[k + 1] == "        let items_: Vec<crate::runtime::Nested> ="
+    assert with_[k + 2] == ("            items.iter().map(|e| crate::runtime::Nested::from(AsRef::<Estimator>::as_ref(*e)))"
+                            ".collect();")
+    assert with_[k + 3] == '        Toy::builder().set("layers", Value::estimators(&items_))'
+    assert with_[k + 4] == "    }"
+    without = text_of(_listed(varargs=False)).splitlines()
+    assert sig not in without
+    assert with_[:k - 3] + with_[k + 6:] == without
+
+
+def test_sequence_of_gives_len_is_empty_and_get_over_the_methods_answer():
+    """Lane w664a (`sequence_rs`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as Rust's protocol idiom, len / is_empty / get, over the answer's one output "" (the core's listed root);
+    two statements each, so no members! row takes them; no "sequence_of": no such member."""
+    text = text_of(_listed(varargs=False, sequence=True))
+    lines = text.splitlines()
+    k = lines.index("    pub fn len(&self) -> Result<usize> {")
+    assert lines[k + 1:k + 3] == ["        let answer = self.layers()?;",
+                                  '        Ok(answer.list("").map_or(0, |items| items.len()))']
+    assert "    pub fn is_empty(&self) -> Result<bool> {" in lines
+    k = lines.index("    pub fn get(&self, index: usize) -> Result<FunctionOutput> {")
+    assert lines[k + 1] == '        let mut items = match self.layers()?.take("") {'
+    assert " ro layers() -> Outputs = call_result(" in text
+    plain = text_of(dict(_listed(varargs=False, sequence=True), sequence_of=None))
+    assert " ro layers() -> Outputs = call_result(" in plain and "pub fn len(&self)" not in plain

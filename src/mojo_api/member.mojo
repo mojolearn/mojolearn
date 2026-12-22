@@ -980,6 +980,40 @@ struct NamedOutputs(Movable):
         return self.f64_at(name) != 0.0
 
 
+struct NestedItem(Movable):
+    """ITEM i OF A LIST ANSWER (lane w664a, the manifest's "sequence_of": Sequential's `model[i]`, the generated
+    `__getitem__`): the call's RESULT, owned, and the item's path "<i>" in the core's nesting (core/result_store.mojo:
+    the root "" a LIST, each item "<i>" a TUPLE of its fields "<i>.0", "<i>.1", ...). Its fields are read by their place
+    in the item; nothing is copied until a field is read, and each read is the NamedOutputs read of that one field."""
+
+    var answer: NamedOutputs
+    var path: String
+
+    def __init__(out self, var answer: NamedOutputs, path: String):
+        self.answer = answer^
+        self.path = path.copy()
+
+    def field(self, k: Int) -> String:
+        """The RESULT name of the item's field `k` ("<i>.<k>")."""
+        return self.path + "." + String(k)
+
+    def count(self) raises -> Int:
+        """The item's field count (its TUPLE's length in "@nesting"), -1 when the core does not list it."""
+        return self.answer.count(self.path)
+
+    def text(self, k: Int) raises -> String:
+        """Field `k` as one text (a layer's name)."""
+        return self.answer.text(self.field(k))
+
+    def ints(self, k: Int) raises -> List[Int]:
+        """Field `k`'s elements as Int (a layer's integer arguments)."""
+        return self.answer.ints(self.field(k))
+
+    def f64(self, k: Int) raises -> List[Float64]:
+        """Field `k`'s elements as Float64 (a layer's float argument)."""
+        return self.answer.f64(self.field(k))
+
+
 struct CSRAnswer(Movable):
     """A method's answer for a SparseInput X, in CSR form (C60 "output" "same" / "csr"), over the call's RESULT fields:
     `data`, and `indices` / `indptr` / `shape` where the core gives them (none: the answer keeps X's own structure,

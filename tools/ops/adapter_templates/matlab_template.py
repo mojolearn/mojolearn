@@ -715,6 +715,11 @@ def estimator_file(e):
     if e["construct_input"] == "data":
         lines[-1] = ("%%   m = mojolearn.%s(data, Name, Value, ...) makes the model from data (a matrix, or a vector "
                      "for one signal) at once;" % name)
+    vp = matlab_varargs(e)
+    if vp is not None:
+        # lane w664: the varargs form (Model.m's constructor, s.varargs_param)
+        lines.append("%%   m = mojolearn.%s(item1, item2, ..., Name, Value, ...) gives %s as the leading arguments "
+                     "(one list, as '%s', {item1, item2} sends; the core copies them);" % (name, vp["name"], vp["name"]))
     lines += ["%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python "
               "name."]
     if any(m.get("x_table") for m in e["methods"]):
@@ -821,8 +826,38 @@ def estimator_file(e):
                       "            %%ISKEY  m.contains(key) by containers.Map's word: the core's found word.",
                       "            [varargout{1:max(nargout, 1)}] = obj.%s(varargin{:});" % mname,
                       "        end"]
+    lines += sequence_lines(e, methods)
     lines += ["    end", "end"]
     return "\n".join(lines) + "\n"
+
+
+def sequence_lines(e, methods):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in MATLAB's protocol names (PROTOCOL_NAMES: len, getitem from 0 as every getitem here counts), over that
+    method's answer: the core's list, the RESULT's root, which the one nested reader answers as a cell row (Model.m).
+    len counts its cells, getitem(i) answers cell i + 1 as the core nested it (a layer's tuple). Each is one call of
+    the method, as Python's len(model) is; nothing is counted or built here. No numel / subsref overload (MATLAB's own
+    indexing of the object stays as it is). Every other class: no line."""
+    seq = e.get("sequence_of")
+    got = next((mn for mn, m in methods if m["name"] == seq and not m["protocol"]), None) if seq else None
+    if got is None:
+        return []
+    taken = {mn.lower() for mn, _m in methods} | {a["matlab_name"].lower() for a in e["matlab_attributes"]}
+    if any(m["protocol"] in ("len", "getitem") for _mn, m in methods) or {"len", "getitem"} & taken:
+        raise ValueError("matlab_template: %s states sequence_of %s and a len / getitem method: both would be its len / "
+                         "getitem" % (e["name"], seq))
+    return ["",
+            "        function n = len(obj)",
+            "            %%LEN  Python's len(model): the number of items %s answers (the core's list)." % got,
+            "            n = numel(obj.%s());" % got,
+            "        end",
+            "",
+            "        function v = getitem(obj, i)",
+            "            %%GETITEM  Python's model[i]: item i (from 0, as every getitem counts) of %s's answer, as the core "
+            "nests it." % got,
+            "            items = obj.%s();" % got,
+            "            v = items{i + 1};",
+            "        end"]
 
 
 def iterated_of(methods, m):
@@ -968,6 +1003,16 @@ def rich_info(m, array_kw=False):
                 m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held), held_by_text))
 
 
+def matlab_varargs(e):
+    """lane w664 (plan `varargs_param`): the parameter whose items MATLAB takes as the constructor's leading model
+    arguments, `mojolearn.Sequential(l1, l2, l3, 'numeric_mode', 'identical')` (the Deep Learning Toolbox's layer
+    list, one argument per layer), for a plain construction (no held, delivered or data form); None otherwise."""
+    vp = e.get("varargs_param")
+    if vp is None or e.get("held") or e.get("dict_delivered") or e.get("construct_input"):
+        return None
+    return vp
+
+
 def schema_file(e, fname=None):
     """`fname` (lane wire-gen2, C56): a named constructor's file name ("Embedding__from_pretrained": Model.m's
     schema_of maps the entry's "." to "__")."""
@@ -1033,6 +1078,11 @@ def schema_file(e, fname=None):
     dd = e["dict_delivered"]
     lines += ["s.dict_param = %s;" % m_str(dd[0]["param"] if dd else ""),
               "s.dict_method = %s;" % m_str(dd[0]["method"] if dd else "")]
+    vp = matlab_varargs(e)
+    if vp is not None:
+        # lane w664 (the manifest's class-level "varargs"): the parameter whose items are the constructor's leading
+        # model arguments (Model.m's constructor reads it; no field for any other class, whose file is unchanged)
+        lines.append("s.varargs_param = %s;" % m_str(vp["name"]))
     answers = []
     for a in attrs:
         form = a["answer"]
@@ -1450,6 +1500,19 @@ def forms_typed_file(plans, estimators, functions):
         bodies += ["function %s()" % name, "%% %s" % c["name"],
                    "m = mojolearn.%s(%s); %%#ok<NASGU>" % (c["name"], ", ".join(args)),
                    "typed_check(last_record(), %s);" % expect_m(c["expect"]), "end", ""]
+    for k, e in enumerate([x for x in estimators if matlab_varargs(x) is not None]):
+        # lane w664 (the manifest's class-level "varargs", Model.m's constructor): the leading model arguments make the
+        # SAME C call as the list given by name (one estimator list of the same two handles): the records are equal
+        vp = matlab_varargs(e)
+        name = "t_typed_varargs_%d" % (k + 1)
+        tests.append("@" + name)
+        bodies += ["function %s()" % name, "%% %s" % e["name"],
+                   "a = mojolearn.%s(); b = mojolearn.%s();" % (plan.FORMS_STATE_CLASS, plan.FORMS_STATE_CLASS),
+                   "m1 = mojolearn.%s(%s, {a, b}); %%#ok<NASGU>" % (e["name"], m_str(vp["name"])),
+                   "listed = last_record();",
+                   "m2 = mojolearn.%s(a, b); %%#ok<NASGU>" % e["name"],
+                   "assert(~isempty(strfind(listed, 'kind=ESTIMATOR_LIST')) && isequal(last_record(), listed), "
+                   "'%s varargs: the records differ');" % e["name"], "end", ""]
     head = ["function tests = run_stub_forms_typed()",
             "%RUN_STUB_FORMS_TYPED  The typed entries of the forms test (tools/ops/adapter_forms.sh, run by run_stub_forms):",
             "%   ONE generated function and ONE generated class per distinct signature shape of the schema",

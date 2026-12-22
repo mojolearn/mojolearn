@@ -194,6 +194,8 @@ PROTOCOL = {"len": "len", "iter": "items", "getitem": "get", "call": "call",
             "setitem": "set_item"}
 #: the methods every function call builder has
 CALL_RESERVED = {"keyword", "call"}
+#: lane w664a: (class, core method) -> (its Rust name, its kind), as method_rs named it (read by `sequence_rs`)
+METHOD_IDENTS = {}
 
 #: the C functions the hand-written runtime calls: the header must declare each one
 RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mojolearn_core_last_error",
@@ -1619,6 +1621,8 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         wanted = method_wanted(e, m, where)
         name = names.take(wanted, "method %s" % public, public, core=m["name"])
     renamed[:] = fallback_doc(public, wanted, name)
+    # (lane w664a: the method's Rust name and kind, for the "sequence_of" members over it, `sequence_rs`)
+    METHOD_IDENTS[(e["name"], m["name"])] = (name, kind)
     if kind == "names":
         # ABI 11: get_feature_names_out (op MOJOLEARN_OP_NAMES: the core answers it; input_features texts or None)
         return ["    /// `%s(input_features)` of the Python class: the output feature names (the core answers them)." % public,
@@ -2014,6 +2018,79 @@ def attribute_rs(e, a, typed, names):
                "    }", ""])
 
 
+def varargs_rs(e, name, builder, names, plain):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): the type's
+    `with_<param>(&[&a, &b, &c])`, the builder with the list set: `Sequential::with_layers(&[&linear, &relu]).build()?`
+    (any setter between). The items are the models' references (`AsRef<Estimator>`, estimator_type!), each read for its
+    handle once: the ONE estimator-list value `builder().set("layers", Value::estimators(...))` sends (the same C call).
+    They are declarations the core copies at construction: temporaries borrowed for the call are fine. `plain`: the
+    plain build (no held, delivered, construct_with or data form). Every other class: no line."""
+    vp = e.get("varargs_param")
+    if vp is None or not plain:
+        return []
+    # (recorded as a constructor whose core name is the parameter's: check_adapter_names reads `identifiers`)
+    ctor = names.take("with_" + rust_ident(vp["name"], name), "constructor %s (varargs)" % vp["name"])
+    # (the forms test's varargs check, forms_typed_rs)
+    FORMS["estimators"].setdefault(e["name"], {"type": name, "setters": {}})["varargs"] = (ctor, vp["name"])
+    return ["    /// Python's `%s(*%s)`: the %s as one slice of references, `%s::%s(&[&a, &b, &c]).build()?` (any "
+            "setter" % (e["name"], vp["name"], vp["name"], name, ctor),
+            "    /// between); one list of handles, the value `builder().set(%s, Value::estimators(...))` sends. They are"
+            % rust_str(vp["name"]),
+            "    /// declarations the core copies at construction: temporaries borrowed for the call are fine.",
+            "    pub fn %s(items: &[&dyn AsRef<Estimator>]) -> %s {" % (ctor, builder),
+            "        let items_: Vec<crate::runtime::Nested> =",
+            "            items.iter().map(|e| crate::runtime::Nested::from(AsRef::<Estimator>::as_ref(*e))).collect();",
+            "        %s::builder().set(%s, Value::estimators(&items_))" % (name, rust_str(vp["name"])),
+            "    }",
+            ""]
+
+
+def sequence_rs(e, names):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in Rust's protocol idiom (PROTOCOL: len -> len and is_empty, getitem -> get), over that method's answer:
+    the core's list, the RESULT's root, which the one nested reader answers as ONE output named "" (read_fields_in).
+    len() counts its items, get(i) moves item i (from 0) out, as the core nested it (a layer's tuple, a
+    FunctionOutput). Each is one call of the method, as Python's len(model) is; nothing is counted or built here but
+    the slice's length. Two statements each, so fold_members keeps them whole. Every other class: no line."""
+    seq = e.get("sequence_of")
+    got = METHOD_IDENTS.get((e["name"], seq)) if seq else None
+    if got is None or got[1] != "result":
+        return []
+    if any(m.get("protocol") in ("len", "getitem") for m, _k, _d in e["rust_methods"]):
+        raise TemplateError("%s states sequence_of %s and a len / getitem protocol method: both would be its len / get"
+                            % (e["name"], seq))
+    get = got[0]
+    length = names.take("len", "the length of %s (sequence_of)" % seq)
+    empty = names.take("is_empty", "the emptiness of %s (sequence_of)" % seq)
+    item = names.take("get", "the item of %s (sequence_of)" % seq)
+    return ["    /// Python's `len(model)`: the number of items [`Self::%s`] answers (the core's list)." % get,
+            "    pub fn %s(&self) -> Result<usize> {" % length,
+            "        let answer = self.%s()?;" % get,
+            "        Ok(answer.list(\"\").map_or(0, |items| items.len()))",
+            "    }",
+            "",
+            "    /// True when [`Self::%s`] is 0." % length,
+            "    pub fn %s(&self) -> Result<bool> {" % empty,
+            "        let n = self.%s()?;" % length,
+            "        Ok(n == 0)",
+            "    }",
+            "",
+            "    /// Python's `model[i]`: item `index` (from 0) of [`Self::%s`]'s answer, as the core nests it." % get,
+            "    pub fn %s(&self, index: usize) -> Result<FunctionOutput> {" % item,
+            "        let mut items = match self.%s()?.take(\"\") {" % get,
+            "            Some(FunctionOutput::List(v)) | Some(FunctionOutput::Tuple(v)) => v,",
+            "            _ => Vec::new(),",
+            "        };",
+            "        if index < items.len() {",
+            "            Ok(items.swap_remove(index))",
+            "        } else {",
+            "            Err(Error::adapter(\"IndexError\", format!(\"index {index} is out of range for {} items\", "
+            "items.len())))",
+            "        }",
+            "    }",
+            ""]
+
+
 def estimator_rs(e):
     # (lane left-rust: `name` the struct's (rust_type: make_scorer -> MakeScorer), `core` the class's name the core and
     # Python know it by: every C literal, the members' Python name, the docs' Python class)
@@ -2216,6 +2293,7 @@ def estimator_rs(e):
                  "        %s::default()" % builder,
                  "    }",
                  ""]
+    body += varargs_rs(e, name, builder, names, plain_build and not held_types and not e["dict_delivered"])
     # lane FIX-TEMPLATES: a method or attribute whose Rust name the naming rule cannot give is LEFT with its reason
     # (reached by name through `as_estimator()`), never a raise
     for m, kind, detail in e["rust_methods"]:
@@ -2233,6 +2311,7 @@ def estimator_rs(e):
                 body += lazy_rs(m, lazy, names)
         except (TemplateError, KeyError) as why:
             body += ["    // LEFT: %s.%s: %s" % (name, m["name"], " ".join(str(why).split())), ""]
+    body += sequence_rs(e, names)
     for a, typed in e["rust_attributes"]:
         try:
             body += attribute_rs(e, a, typed, names)
@@ -3002,6 +3081,25 @@ def forms_typed_rs(plans):
                     r["type"], "".join(chain), c["name"]),
                 "    check(%s, &record_last(), %s);" % (rust_str(c["name"]), expect_rs(c["expect"])),
                 "    drop(made);"]
+    for core, r in FORMS["estimators"].items():
+        if not r.get("varargs") or state is None:
+            continue
+        # lane w664 (the manifest's class-level "varargs", `varargs_rs`): the slice of references makes the SAME C call
+        # as the list set by name (one estimator list of the same two handles): the two records are equal
+        ctor, key = r["varargs"]
+        out += ["    {",
+                "        let a_ = mojolearn::%s::builder().build().unwrap();" % state["type"],
+                "        let b_ = mojolearn::%s::builder().build().unwrap();" % state["type"],
+                "        let items_ = [mojolearn::Nested::from(AsRef::<mojolearn::Estimator>::as_ref(&a_)),",
+                "                      mojolearn::Nested::from(AsRef::<mojolearn::Estimator>::as_ref(&b_))];",
+                "        let listed = mojolearn::%s::builder().set(%s, Value::estimators(&items_)).build().unwrap();" % (
+                    r["type"], rust_str(key)),
+                "        let first = record_last();",
+                "        let varied = mojolearn::%s::%s(&[&a_, &b_]).build().unwrap();" % (r["type"], ctor),
+                "        let second = record_last();",
+                "        assert!(first.contains(\"kind=ESTIMATOR_LIST\") && second == first, "
+                "\"%s varargs: the records differ:\\n{first}\\n{second}\");" % core,
+                "        drop(listed);", "        drop(varied);", "    }"]
     if state is not None:
         out.append("    drop(state);")
     out += ["}", ""]
