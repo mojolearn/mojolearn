@@ -85,7 +85,7 @@ from formats.single_cell_plan import single_cell_plan_build
 from formats.single_cell_names import name_positions, long_frame_into, NAMES_F32, NAMES_F64
 from formats.single_cell_data import (
     ScdState, ScdElement, ScdBuf, scd_owned, scd_state_of, scd_find, scd_store, scd_drop_under, scd_describe,
-    scd_slot_code, SCD_FAMILY, SCD_SLOT_X, SCD_SLOT_OBS, SCD_SLOT_VAR, SCD_SLOT_UNS, SCD_ARRAY, SCD_NUMERIC_SCALAR,
+    scd_slot_code, SCD_FAMILY, SCD_SLOT_VAR, SCD_SLOT_VARM, SCD_SLOT_UNS, SCD_ARRAY, SCD_NUMERIC_SCALAR,
     SCD_STRING_ARRAY, SCD_STRING, SCD_CSR, SCD_CSC, SCD_CATEGORICAL, SCD_DICT, SCD_DATAFRAME,
 )
 
@@ -1426,7 +1426,10 @@ def _ensure_parents(mut s: ScdState, key: String) raises:
 
 def _store(mut run: _Run, s: _StatePtr, var e: ScdElement, form: String) raises:
     """An output into the container (module note, step 4) and its answer row: uns entries by their root (form 'uns'),
-    every other element by its key."""
+    every other element by its key. A matrix written to the feature columns is a feature embedding (an SCE's rowData
+    names both: its PCs go to varm, which the R front-end packages as a rowData matrix column)."""
+    if e.slot == SCD_SLOT_VAR and len(e.shape) == 2:
+        e.slot = SCD_SLOT_VARM
     var slot = e.slot
     var key = e.key.copy()
     if slot == SCD_SLOT_UNS:
