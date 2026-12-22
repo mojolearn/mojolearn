@@ -10586,7 +10586,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:   "expect"   {"values": [numbers], "atol": number >= 0}, or a list of them: the analytic oracle of the digested
 #:              call's first numeric field (core VerifyLane's leading expectations: expect_values / expect_tolerances,
 #:              one entry per oracle); a lane with one states every value of its estimator's conformance_construct.
-#:              (lane w695) An oracle with "name" judges that output's values instead (a CSR result's "data")
+#:              An oracle with "name" judges that output's values, whole, instead (a CSR result's "data"), or with
+#:              "text" in place of "values" a TEXT output's exact text (`lane_expect_oracles`)
 #:   "profile", "old_case": which old command and case it stands for (core/verify_profiles.mojo runs a profile by the
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
@@ -10808,16 +10809,23 @@ def lane_expect_oracles(ex):
     it is malformed. Audit w692a (2026-12-23): an oracle may name a RESULT field of the digested call ("name": a
     nonempty field name, not a form field '@...'); it then states that field WHOLE (its every element, row-major), the
     field a conformal estimator's predict_interval answers after its y_pred (tools/ops/gen_verify_table.py
-    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values)."""
+    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values).
+    Lane w695b: a named oracle of a TEXT field states its exact text in place of values ({"name", "text": a string},
+    core VERIFY_EXPECT_TEXT: HFConfig.get's JSON text, which no numeric read reaches)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol", "name"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
+        if "text" in o:
+            if set(o) != {"name", "text"} or not isinstance(o["text"], str):
+                return None
+            out.append({"name": o["name"], "text": o["text"]})
+            continue
         values = o.get("values")
         atol = o.get("atol", 0.0)
         if not isinstance(values, list) or not values:
@@ -10986,8 +10994,8 @@ def check_verify_lanes(estimators, functions=()):
             oracles = lane_expect_oracles(ex)
             if oracles is None:
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
-                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or a "
-                           "nonempty list of them")
+                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
+                           "{\"name\", \"text\": a TEXT field's exact text}, or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is
