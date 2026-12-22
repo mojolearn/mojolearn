@@ -2107,16 +2107,28 @@ def array_bytes(a, where):
 _FIXTURES = {}
 #: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
 FILL_RULES = {"nn3_ramp": 1}
+#: audit w683a: the element types a "dlpack": true array may hold (core/verify_run.mojo `_dlpack_in`'s DLPack codes)
+DLPACK_DTYPES = {"F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"}
 
 
 def array_line(owner, attr, a, where):
     """The Mojo line appending one case array (the data form) to `<owner>.<attr>`."""
     raw, shape = array_bytes(a, where)
+    word = (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]]
+    if "dlpack" in a:
+        # audit w683a: "dlpack": true, core VERIFY_ARRAY_DLPACK -11: a dense numeric array handed through DLPack, as a
+        # framework's host tensor arrives (core/verify_run.mojo `_dlpack_in`); its bytes are one little-endian int64
+        # header word, the elements' dtype code, then the elements (the tensor's byte_offset skips the header)
+        if a["dlpack"] is not True or "csr" in a or a["dtype"] not in DLPACK_DTYPES:
+            raise TableError("%s: array %s: \"dlpack\": true takes a dense array of %s" % (
+                where, a.get("key"), ", ".join(sorted(DLPACK_DTYPES))))
+        raw = struct.pack("<q", DTYPE_CODES[a["dtype"]]) + raw
+        word = -11
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
         owner, attr, mojo_string(a["key"]),
         # (lane w484a: "parts": true, core VERIFY_ARRAY_CSR_PARTS -10, handed in the form Python and Julia send)
-        (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]],
+        word,
         "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
         mojo_string(raw.hex()))
 

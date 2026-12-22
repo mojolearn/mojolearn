@@ -1,0 +1,32 @@
+diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -1101,7 +1101,7 @@
+         for jj in range(p):
+             var j = jj
+             comptime if RANDOM:
+-                j = cd_random_coordinate(Int(seed_in) & 0xFFFFFFFF, 0, ep0 + e, jj, p)
++                j = cd_random_coordinate(Int(seed_in) & 0xFFFFFFFF, 0, ep0 + e, jj, p - 1)  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
+             if live and tid == j:
+                 var old = ftz(coef.unsafe_load(j))
+                 var c = ftz(identical_mul_add(ftz(g.unsafe_load(j * p + j)), old, qk))
+@@ -2295,7 +2295,8 @@
+     while device_sweeps and three and not two and n_iter < epochs:
+         if shuffle:
+             # lane w689 (selection='random'): this epoch's n_cols draws, once per epoch of a random fit
+-            cd_fill_random_order(ri, seed, 0, n_iter, n_cols)
++            for pos in range(n_cols):  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
++                ri[pos] = cd_random_coordinate(seed, 0, n_iter, pos, n_cols - 1)
+         ctx.enqueue_memset(conv, Float32(0.0))
+         for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
+             var ci = ri[j]
+@@ -2345,7 +2346,8 @@
+         # a cyclic fit keeps ri the identity; a random one (lane w689) draws this epoch's n_cols coordinates into it,
+         # once per epoch
+         if shuffle:
+-            cd_fill_random_order(ri, seed, 0, n_iter, n_cols)
++            for pos in range(n_cols):  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
++                ri[pos] = cd_random_coordinate(seed, 0, n_iter, pos, n_cols - 1)
+         ctx.enqueue_memset(conv, Float32(0.0))
+         for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
+             var ci = ri[j]

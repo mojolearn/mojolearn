@@ -453,7 +453,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 56440908588263637
+comptime MOJO_API_SCHEMA_HASH = 219603972708134361
 
 
 trait MojolearnModel:
@@ -9797,8 +9797,8 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
-        """Extra-trees classifier with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, monotonic_cst: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+        """Extra-trees classifier with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None, monotonic_cst=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_estimators", named_int(n_estimators))
@@ -9822,6 +9822,8 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         put(keys, values, "ccp_alpha", named_float(ccp_alpha))
         if max_samples:
             put(keys, values, "max_samples", max_samples.value().named())
+        if monotonic_cst:
+            put(keys, values, "monotonic_cst", monotonic_cst.value().named())
         put(keys, values, "device", named_opt_text(device))
         put(keys, values, "inference_engine", named_text(inference_engine))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
@@ -10041,8 +10043,8 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
-        """Extra-trees regressor with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, max_samples=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, monotonic_cst: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+        """Extra-trees regressor with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, max_samples=None, monotonic_cst=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_estimators", named_int(n_estimators))
@@ -10065,6 +10067,8 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         put(keys, values, "ccp_alpha", named_float(ccp_alpha))
         if max_samples:
             put(keys, values, "max_samples", max_samples.value().named())
+        if monotonic_cst:
+            put(keys, values, "monotonic_cst", monotonic_cst.value().named())
         put(keys, values, "device", named_opt_text(device))
         put(keys, values, "inference_engine", named_text(inference_engine))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
@@ -41599,7 +41603,7 @@ struct Program(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def run(mut self, arrays: List[MemberMatrix], *, dynamic_shapes: Optional[Bool] = None, optimize: Optional[Bool] = None) raises -> NamedOutputs:
+    def run(mut self, arrays: List[MemberMatrix], *, dynamic_shapes: Optional[Bool] = None, optimize: Optional[Bool] = None, stream: Optional[Int] = None) raises -> NamedOutputs:
         """`run` (the Python method run): a typed core admission. Outputs: outputs (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -41612,6 +41616,9 @@ struct Program(MojolearnModel, Movable):
         if optimize:
             keys.append(String("optimize"))
             values.append(named_bool(optimize.value()))
+        if stream:
+            keys.append(String("stream"))
+            values.append(named_int(stream.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -42043,6 +42050,19 @@ struct Program(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2021, keys, values, arrays_, flags_, words_)
+
+    def io_layout(mut self) raises -> NamedOutputs:
+        """`io_layout` (the Python method io_layout): a typed core admission. Outputs: inputs (data), outputs (data), input_names (data), output_names (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2022, keys, values, arrays_, flags_, words_)
 
     def loss_curve_(self) raises -> List[Float64]:
         """The per-epoch losses of the last fit (shape [n], F64)."""
@@ -42127,25 +42147,31 @@ struct ImportedProgram(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def run(mut self, array_keys_: List[String], arrays: List[MemberMatrix]) raises -> NamedOutputs:
+    def run(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, stream: Optional[Int] = None) raises -> NamedOutputs:
         """`run` (the Python method run): a typed core admission. Outputs: outputs (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(arrays)):  # driver-loop: over the caller's arrays
             arrays_.append(arrays[k_])
+        if stream:
+            keys.append(String("stream"))
+            values.append(named_int(stream.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 2000, keys, values, arrays_, array_keys_, flags_, words_)
 
-    def run_torch(mut self, tensors: List[MemberMatrix]) raises -> NamedOutputs:
+    def run_torch(mut self, tensors: List[MemberMatrix], *, stream: Optional[Int] = None) raises -> NamedOutputs:
         """`run_torch` (the Python method run_torch): a typed core admission. Outputs: outputs (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(tensors)):  # driver-loop: over the caller's arrays
             arrays_.append(tensors[k_])
+        if stream:
+            keys.append(String("stream"))
+            values.append(named_int(stream.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -42174,16 +42200,6 @@ struct ImportedProgram(MojolearnModel, Movable):
         var flags_ = List[Bool]()
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2014, keys, values, arrays_, flags_, words_)
-
-    def _io(mut self) raises -> NamedOutputs:
-        """`_io` (the Python method io): a typed core admission. Outputs: io (data)."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        var flags_ = List[Bool]()
-        flags_.append(False)
-        var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_PREDICT, 2020, keys, values, arrays_, flags_, words_)
 
     def inspect(mut self, *, optimize: Optional[Bool] = None) raises -> NamedOutputs:
         """`inspect` (the Python method inspect): a typed core admission. Outputs: report (data)."""
@@ -42587,6 +42603,19 @@ struct ImportedProgram(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 2021, keys, values, arrays_, flags_, words_)
+
+    def io_layout(mut self) raises -> NamedOutputs:
+        """`io_layout` (the Python method io_layout): a typed core admission. Outputs: inputs (data), outputs (data), input_names (data), output_names (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2022, keys, values, arrays_, flags_, words_)
 
     def loss_curve_(self) raises -> List[Float64]:
         """The per-epoch losses of the last fit (shape [n], F64)."""
@@ -50650,7 +50679,7 @@ struct SGDClassifier(MojolearnModel, Movable):
         return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_log_proba`: X -> F32[n,c]. The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'."""
+        """`predict_log_proba`: X -> F32[n,c]. The logarithm of predict_proba, computed in its stable form from the decision (log-sigmoid), so it stays finite where a float32 probability would round to 0. Available with loss='log_loss'."""
         return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:

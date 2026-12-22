@@ -16,12 +16,13 @@ predicts and runs its own metric). No kernel is touched.
 Kinds (the second word of each class's `_mojolearn_member`): 0 ElasticNet,
 1 Lasso (ElasticNet with l1_ratio 1).
 
-MEMBER_OP_NEW parameters, 9 Float64 words: [0] kind, [1] fit_intercept
+MEMBER_OP_NEW parameters, 10 Float64 words: [0] kind, [1] fit_intercept
 (0 / 1), [2] max_iter (epochs), [3] alpha, [4] l1_ratio, [5] tol,
-[6] shuffle (the selection word's code; 'cyclic': 0), [7] positive (0 / 1;
+[6] shuffle (the selection word's code; 'cyclic': 0, 'random': 1, lane w689), [7] positive (0 / 1;
 lane w643: scikit-learn's positive=True, read once per fit), [8] precompute (lane w643b; lane w643a: 0 False,
 never a Gram route; 1 True, the Gram sweeps, refused above their 256 columns; 2 'auto', the default, the work
-rule; read once per fit). The estimator's own
+rule; read once per fit), [9] random_state (lane w689: the seed of selection='random''s coordinate draws, low 32
+bits; None packs 0; read once per fit and unread by a cyclic fit). The estimator's own
 checks (`_xl_cd_validate`: alpha, selection, l1_ratio, solver, positive,
 warm_start, precompute, copy_X, random_state) run at the caller's
 admission.
@@ -101,7 +102,7 @@ from glm.linear_score_run import member_r2_score, member_r2_score_slot
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime CD_MEMBER_PARAMS = 9  # lane w643: [7] positive (core/schema/cd.json word 7); lane w643b: [8] precompute
+comptime CD_MEMBER_PARAMS = 10  # lane w643: [7] positive (core/schema/cd.json word 7); lane w643b: [8] precompute; lane w689: [9] random_state
 comptime CD_MEMBER_ELASTIC_NET = 0
 comptime CD_MEMBER_LASSO = 1
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -238,7 +239,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error(too_wide)
     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
         Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5],
-        p[7] != 0.0, precompute, warm)
+        p[7] != 0.0, precompute, warm, Int(p[9]))  # lane w689: word 9, the seed of selection='random'
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
     slot[].gap = [Float64(info[1])]  # dual_gap_ (lane w520-s1a)

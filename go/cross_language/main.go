@@ -304,6 +304,25 @@ func main() {
 		function("cumulative_trapezoid", "res", o, err)
 	}
 	{
+		var lerr error
+		t0, e0 := mojolearn.LendDLPack(mojolearn.Vector([]float64{1.0, 2.0, 3.0, 5.0}), false)
+		if e0 != nil && lerr == nil {
+			lerr = e0
+		}
+		t1, e1 := mojolearn.LendDLPack(mojolearn.Vector([]float64{0.0, 2.0, 6.0, 7.0}), false)
+		if e1 != nil && lerr == nil {
+			lerr = e1
+		}
+		if lerr != nil {
+			function("cumulative_trapezoid_dlpack", "res", nil, lerr)
+		} else {
+			o, err := mojolearn.IntegrateCumulativeTrapezoid(t0, t1, mojolearn.IntegrateCumulativeTrapezoidInitial(mojolearn.Float(0.0)))
+			function("cumulative_trapezoid_dlpack", "res", o, err)
+		}
+		t0.Close()
+		t1.Close()
+	}
+	{
 		o, err := mojolearn.PdeHeat(mojolearn.Vector([]float64{0.0, 1.0, 0.0}), mojolearn.PdeHeatDiffusivity(1.0), mojolearn.PdeHeatDt(0.1), mojolearn.PdeHeatSteps(1))
 		function("heat", "u", o, err)
 	}

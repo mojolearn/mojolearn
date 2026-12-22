@@ -22,18 +22,22 @@ permutation on two conforming toolchains. A permutation that is not a
 pure function of the seed cannot be gated bitwise and cannot be certified
 across vendors.
 
-THEREFORE `shuffle = true` (cuML Python `selection='random'`) IS REFUSED BY
-NAME in both modes at `cd_fit`, and only `initShuffle`'s identity
-permutation is here. DEVIATION 611 was reserved for an exact implementation
-(`mt19937` is fully specified; libstdc++'s `std::shuffle` would have to be
-implemented exactly and named as THE algorithm) and is NOT spent:
-`solver/NOT_IMPLEMENTED.tsv` carries the entry.
+THEREFORE cuML's permutation is not reproduced, and only `initShuffle`'s
+identity permutation is here (the cyclic order every fit starts from).
+DEVIATION 611 was reserved for an exact implementation (`mt19937` is fully
+specified; libstdc++'s `std::shuffle` would have to be implemented exactly and
+named as THE algorithm) and is NOT spent: `solver/NOT_IMPLEMENTED.tsv` carries
+the entry. Since lane w689 `shuffle = true` is SERVED as scikit-learn's
+`selection='random'` (uniform draws with replacement, Mojolearn's own
+counter-based stream): `solver/impl/cd_selection.mojo` refills the order list
+built here once per epoch of a random fit.
 """
 
 
 def init_shuffle(n_cols: Int) -> List[Int]:
-    """`initShuffle`: `ri[i] = i`. The RNG reseed has no observable effect
-    while `shuffle` is refused, and is therefore not mirrored."""
+    """`initShuffle`: `ri[i] = i`. cuML's RNG reseed is not mirrored (its
+    permutation is not reproduced; a random fit refills this list with
+    solver/impl/cd_selection.mojo's draws)."""
     var ri = List[Int]()
     ri.reserve(n_cols)
     for i in range(n_cols):

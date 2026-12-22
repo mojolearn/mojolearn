@@ -45,8 +45,13 @@ comptime ECV_IP_PATH = 8
 #: ip[9]: the path starts from the caller's coefficients (scikit-learn's coef_init): d float words after the l1_ratio
 #: and the explicit alphas in fp; 0 starts from zero
 comptime ECV_IP_COEF_INIT = 9
-#: the request's int words with the path words (the callers that ask for a path send them all)
-comptime ECV_IP_WORDS = 10
+#: ip[10] (lane w689): scikit-learn's selection='random' (1) or 'cyclic' (0): every descent of the fit (each fold's
+#: path, each l1_ratio, the refit; the path functions' every alpha) draws its coordinates (solver/impl/cd_selection.mojo)
+comptime ECV_IP_RANDOM = 10
+#: ip[11] (lane w689): random_state, the draws' seed (its low 32 bits); unread when ip[10] is 0
+comptime ECV_IP_SEED = 11
+#: the request's int words with the path and selection words (every caller sends them all)
+comptime ECV_IP_WORDS = 12
 
 
 @always_inline
@@ -94,13 +99,19 @@ def alpha_grid_value(amax: Float32, eps: Float32, k: Int, a_n: Int) -> Float32:
 
 @always_inline
 def enet_gram_cd(fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32,
-                 l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool = False) -> Int:
+                 l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool = False,
+                 random: Bool = False, seed: Int = 0, call: Int = 0) -> Int:
     """Their enet_coordinate_descent_gram without screening; w warm, Qw is
     recomputed from w at entry. Returns the sweeps run. THE ONE BODY is solver/impl/cd_gram_rows.mojo
     `gram_cd_serial` at T = 1 (one target: its statements are this loop's, statement for statement; the multi-task
-    classes run the same skeleton at T = 0; one body since the merge of lanes w550-a3 and w550-a4)."""
+    classes run the same skeleton at T = 0; one body since the merge of lanes w550-a3 and w550-a4). `random` (lane
+    w689, selection='random'): the body's drawing instantiation with `seed` and `call` (the alpha's index along the
+    path, 0 for the refit), chosen here once per descent, outside its sweeps."""
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT (unqualified opt-in arm, neutral) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-06-base); code recoverable at 60ab6074d0.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
+    if random:
+        return gram_cd_serial[1, True](fw, gg, q, qw, w, 0, d, 1, ynorm2, l1, l2, max_iter, tol, positive, 0, seed,
+                                       call)
     return gram_cd_serial[1](fw, gg, q, qw, w, 0, d, 1, ynorm2, l1, l2, max_iter, tol, positive, 0)
 
 
@@ -245,6 +256,9 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     var l_n = ldi(ip, 4)
     var explicit = ldi(ip, 5) != 0
     var positive = ldi(ip, 6) != 0
+    # lane w689 (selection='random'): read once per fit; each descent draws with call = its alpha's index
+    var random = ldi(ip, ECV_IP_RANDOM) != 0
+    var seed = ldi(ip, ECV_IP_SEED)
     var eps = ld(fp, 0)
     var tol = ld(fp, 1)
     var fid = y + n
@@ -285,7 +299,8 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
             var alpha = ld(res, alphas + k)
             l1_p = fm(fm(alpha, l1r_p), rows_p)
             l2_p = fm(fm(alpha, fs(Float32(1), l1r_p)), rows_p)
-            iters_p = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, max_iter, tol, positive)
+            iters_p = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, max_iter, tol, positive, random,
+                                   seed, k)
             gap_p = ecv_gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_p, l2_p, positive)
             ecv_record_point(res, fw, w, d, a_n, k, gap_p, iters_p)
         # the fit's words: the last point (scikit-learn's path ends at the smallest alpha)
@@ -324,7 +339,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
                         var alpha = ld(res, alphas + l * a_n + k)
                         var l1 = fm(fm(alpha, l1r), i2f(rows))
                         var l2 = fm(fm(alpha, fs(Float32(1), l1r)), i2f(rows))
-                        _ = enet_gram_cd(fw, gg, q, qw, w, d, yn, l1, l2, max_iter, tol, positive)
+                        _ = enet_gram_cd(fw, gg, q, qw, w, d, yn, l1, l2, max_iter, tol, positive, random, seed, k)
                         for j in range(d):
                             b = fs(b, fm(ld(fw, xm + j), ld(fw, w + j)))
                     b = t.bcast(b, 4)
@@ -347,7 +362,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
                     var alpha = ld(res, alphas + l * a_n + k)
                     var l1 = fm(fm(alpha, l1r), i2f(rows))
                     var l2 = fm(fm(alpha, fs(Float32(1), l1r)), i2f(rows))
-                    _ = enet_gram_cd(fw, gg, q, qw, w, d, yn, l1, l2, max_iter, tol, positive)
+                    _ = enet_gram_cd(fw, gg, q, qw, w, d, yn, l1, l2, max_iter, tol, positive, random, seed, k)
                     var b = ym
                     for j in range(d):
                         b = fs(b, fm(ld(fw, xm + j), ld(fw, w + j)))
@@ -394,7 +409,8 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     fill(fw, w, d, Float32(0))
     var l1_refit = fm(fm(alpha, l1r), i2f(n))
     var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), i2f(n))
-    var iters = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, max_iter, tol, positive)
+    var iters = enet_gram_cd(fw, gg, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, max_iter, tol, positive, random,
+                             seed, 0)
     # dual_gap_ (lane w520-s1a): the refit's duality gap at its final w, the value its last check computed (Qw is the
     # final G w); O(d) once per fit, no pass over the rows. The member divides by the rows (scikit-learn's / n_samples)
     var gap = ecv_gap(fw, q, qw, w, d, ld(fw, sc + 1), l1_refit, l2_refit, positive)
@@ -809,7 +825,8 @@ def esb_host_score(x: FP, y: FP, fid: FP, n: Int, d: Int, f: Int, a_n: Int, fw: 
 
 @always_inline
 def t_enet_gram_cd(t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, ynorm2: Float32,
-                   l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool = False) -> Int:
+                   l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool = False,
+                   random: Bool = False, seed: Int = 0, call: Int = 0) -> Int:
     """`enet_gram_cd` on the team. Coordinate j is updated by thread
     j % nt, which owns w[j] and Qw[k] for k = tid, tid + nt, ...; it
     publishes (new w_j, old w_j) through a broadcast slot (double buffered
@@ -821,4 +838,9 @@ def t_enet_gram_cd(t: Team, fw: FP, gg: Int, q: Int, qw: Int, w: Int, d: Int, yn
     `gram_cd_team` at T = 1 (these statements, statement for statement)."""
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT (unqualified opt-in arm, neutral) deleted 2026-11-15 by lane/expdel2-09-base (non-owner; owner lane/expdel2-06-base); code recoverable at 60ab6074d0.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C18_RESIDUAL_NEXT.expdel2-09-base.patch; record in docs/TOMBSTONES.md.
+    # lane w689 (selection='random'): the drawing instantiation, chosen once per descent (every thread of the team reads
+    # the same `random`, so the whole team takes the same body)
+    if random:
+        return gram_cd_team[1, True](t, fw, gg, q, qw, w, 0, d, 1, ynorm2, l1, l2, max_iter, tol, positive, 0, seed,
+                                     call)
     return gram_cd_team[1](t, fw, gg, q, qw, w, 0, d, 1, ynorm2, l1, l2, max_iter, tol, positive, 0)

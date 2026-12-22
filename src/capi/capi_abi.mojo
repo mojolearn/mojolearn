@@ -4,7 +4,11 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 16
+comptime CAPI_ABI_VERSION = 17
+#: 17 (2026-12-23, lane w683, task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): a device
+#:   run's outputs by an explicit word (MOJOLEARN_ARRAY_INOUT on each caller output array; none given: the core allocates
+#:   them on the device and answers RESULT device fields, exported by mojolearn_result_dlpack as kDLCUDA / kDLROCM);
+#:   io_layout. Every ABI 16 signature unchanged.
 #: 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15
 #:   shipped with 0.9.1, so a new value kind every adapter sends moves the number): the value kind TEXT_COLUMN 19 (a list
 #:   of texts as ONE offsets + bytes block, Arrow's utf8 / large_utf8 layout; CAPI_VALUE_TEXT_COLUMN below). Every ABI

@@ -1436,8 +1436,8 @@ def _build_ours(lane, D, rec, S, *, separate_inference=False, classical_variant=
                                               penalized_intercept=False, class_weight=None),
             # 'auto' resolves to 'eig' here (solver_); named, not left to resolve
             "ridge": lambda: ml.Ridge(alpha=1.0, fit_intercept=True, solver="auto"),
-            # random_state stays None: ours refuses any other value (it selects
-            # nothing once selection='random' is refused)
+            # random_state stays None: with selection='cyclic' it selects nothing
+            # (it seeds only selection='random', lane w689)
             "lasso": lambda: ml.Lasso(alpha=0.01, fit_intercept=True, max_iter=1000, tol=1e-4,
                                       selection="cyclic", solver="cd", precompute=False,
                                       positive=False, warm_start=False),

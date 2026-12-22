@@ -889,6 +889,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
+               # audit w683a (manifest only): Python attributes built from an OFFERED method's typed rows and names
+               # ({attribute: [an I64 (n, 12) io rows output, its TEXT names output]}: ImportedProgram.io_layout's
+               # inputs / outputs, which replaced the JSON method io)
+               "python_layout_attributes",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
@@ -1106,6 +1110,32 @@ _PROBLEMS = []
 def problem(where, text):
     """One rule-zero problem (collected: `load` reports every one, then stops)."""
     _PROBLEMS.append("%s: %s" % (where, text))
+
+
+def own_multi_device(p):
+    """`p` is one of Mojolearn's own multi-device parameters (lane w520-d2): `devices` and its `*_per_shard` words."""
+    return isinstance(p, dict) and isinstance(p.get("name"), str) and (
+        p["name"] == "devices" or p["name"].endswith("_per_shard"))
+
+
+def own_params_last(params, where):
+    """THE TABLE ORDER OF MOJOLEARN'S OWN PARAMETERS (lane w696; AGENTS.md "Parameters are what people expect" and "The
+    interface hierarchy": the reference's parameters first, Mojolearn's own after them): `params` with every
+    `own_multi_device` parameter moved after all the others (each group in its JSON order). Lane w520-d2 listed devices
+    (and the shard words) FIRST in 45 rows, so mojolearn_estimator_param(family, 0) answered devices instead of a
+    scikit-learn parameter. Their place is only a table order: they carry no pack word (the state's named values, read
+    by core/member_devices.mojo) and every saved state names its values by name (core/archive_member_module.mojo
+    `archive_params_text`), so the C parameter index, the Mojo rows' pack walk and the construction's refusal order take
+    them last and no stored layout moves. Applied to every row as it is read, so no row can put them first again; a
+    pack word on one of them is a problem (its move would reorder the packed words)."""
+    if not isinstance(params, list):
+        return params
+    own = [p for p in params if own_multi_device(p)]
+    for p in own:
+        if "pack" in p:
+            problem(where, "param %s is Mojolearn's own multi-device parameter: it takes no pack word (its table place "
+                    "is after the reference's parameters, `own_params_last`)" % p.get("name"))
+    return [p for p in params if not own_multi_device(p)] + own
 
 
 def _is_int(v):
@@ -3447,6 +3477,16 @@ def check_wave1_method(e, m, w):
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_layout_attributes" in m:
+        # audit w683a: {attribute: [rows output, names output]}: each an output of this offered method, the rows I64
+        # data, the names TEXT data
+        pla, outs = m["python_layout_attributes"], {o.get("name"): o for o in m.get("outputs") or []}
+        if m.get("python_hidden") or not isinstance(pla, dict) or not pla or not all(
+                isinstance(a, str) and a.isidentifier() and isinstance(pair, list) and len(pair) == 2
+                and (outs.get(pair[0]) or {}).get("dtype") == "I64" and (outs.get(pair[1]) or {}).get("dtype") == "TEXT"
+                for a, pair in pla.items()):
+            problem(w, "python_layout_attributes maps each Python attribute to [an I64 rows output, a TEXT names "
+                       "output] of this offered method")
     if "python_property" in m and (m["python_property"] is not True or m.get("params") or m.get("inputs")
                                    or m.get("arrays") or "admit" in m):
         # genfix3: Python reads it as `obj.<name>` (no call), so the method takes nothing
@@ -4508,6 +4548,8 @@ def load_all():
                 continue
             e["_family"] = families[fam]
             e["_family_name"] = fam
+            # lane w696: MOJOLEARN'S OWN MULTI-DEVICE PARAMETERS LAST, for every row (`own_params_last`)
+            e["params"] = own_params_last(e.get("params"), "%s %s" % (path.name, e.get("name")))
             e["_devices"] = list(e.get("devices", doc.get("devices", [])))
             e["_modes"] = list(doc.get("modes", []))
             e["_file_doc"] = {"devices": doc.get("devices", [])}
@@ -8023,6 +8065,8 @@ def manifest_admit_method(m, inputs):
                 "python_required", "none_positional",
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
+                # audit w683a: the attributes Python builds from this method's typed io rows and names
+                "python_layout_attributes",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
@@ -8850,7 +8894,8 @@ def fixtures():
     "counts": 12 rows x 3 small counts, class 1 = class 0 + 3 (the count-data estimators: MultinomialNB,
     ComplementNB, CategoricalNB, QDA). Lane cfix-shared: "positive_y": the shared X with y + 1 (every target > 0:
     GammaRegressor's loss); "one_feature": the shared X's first column (IsotonicRegression: X of one feature);
-    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; its 3 rows carry codes 0, 0, 1 and y the same
+    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; KernelCenterer's kernel K, which must be
+    square, lane w694; its 3 rows carry codes 0, 0, 1 and y the same
     codes as floats, PAGA's group of each node, numbered from 0; no other square estimator reads y); "series": the
     shared X (a forecaster's fit reads none) with y one POSITIVE, non-degenerate series of 12 observations, mean-reverting around 10.5 (not a line through 0: ARIMA(1,0,0) by maximum likelihood, the
     multiplicative Theta decomposition and ETS fit it; every value a multiple of 0.25, exact in float32).

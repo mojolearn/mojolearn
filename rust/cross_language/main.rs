@@ -14,8 +14,8 @@
 // The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):
 // every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.
 // Serial by nature: one case after another over one library load.
-use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, PackedText, Params, Target, Value, View};
+use mojolearn::{call_function, ArrayData, ArrayRef, DlpackTensor, Estimator, FunctionOutput, MatrixView, NdArray,
+                Options, Output, Outputs, PackedText, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -245,6 +245,27 @@ fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&s
         },
         Err(e) => refused(name, output, e.text()),
     }
+}
+
+// lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+// (DlpackTensor::lend), given as itself (the direct form, as_array) to the same call; every tensor dropped (its deleter,
+// once) when this returns. A lend the core refuses is the case's REFUSED line.
+fn dlpack_function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)],
+                   values: &[(&str, Value)]) {
+    let mut lent: Vec<(&str, DlpackTensor<'_>)> = Vec::with_capacity(arrays.len());
+    for (key, a) in arrays {
+        // (lane w691a: a safe fn; each tensor borrows its case array, all dropped at the end of this function)
+        match DlpackTensor::lend(a, false) {
+            Ok(t) => lent.push((*key, t)),
+            Err(e) => {
+                *run += 1;
+                refused(name, output, e.text());
+                return;
+            }
+        }
+    }
+    let direct: Vec<(&str, ArrayRef<'_>)> = lent.iter().map(|(k, t)| (*k, t.as_array())).collect();
+    function(run, name, path, output, &direct, values);
 }
 
 fn main() {
@@ -586,6 +607,12 @@ fn main() {
         let a0: [f64; 4] = [1.0, 2.0, 3.0, 5.0];
         let a1: [f64; 4] = [0.0, 2.0, 6.0, 7.0];
         function(&mut run, "cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", &[("y", ArrayRef::new(&a0, &[4]).expect("the case's shape")), ("x", ArrayRef::new(&a1, &[4]).expect("the case's shape"))], &[("initial", Value::Float(0.0))]);
+    }
+    // cumulative_trapezoid_dlpack
+    {
+        let a0: [f64; 4] = [1.0, 2.0, 3.0, 5.0];
+        let a1: [f64; 4] = [0.0, 2.0, 6.0, 7.0];
+        dlpack_function(&mut run, "cumulative_trapezoid_dlpack", "integrate.cumulative_trapezoid", "res", &[("y", ArrayRef::new(&a0, &[4]).expect("the case's shape")), ("x", ArrayRef::new(&a1, &[4]).expect("the case's shape"))], &[("initial", Value::Float(0.0))]);
     }
     // heat
     {

@@ -6976,12 +6976,13 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
         The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
     max_iter : int, default=1000
         The most sweeps of each optimization (scikit-learn's **params).
-    random_state : int or None or estimator, default=None
-        Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also
-        takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-        reproducible sequence.
+    random_state : int or None, default=None
+        The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with
+        'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's.
     selection : str, default='cyclic'
-        'cyclic' (scikit-learn's **params); 'random' is refused.
+        'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at
+        every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order;
+        the order comes from Mojolearn's own random stream, so it is not scikit-learn's.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 
@@ -7033,11 +7034,12 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     max_iter : int, default=1000
         The most sweeps of each optimization (scikit-learn's **params).
     random_state : int or None or estimator, default=None
-        Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also
-        takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
-        reproducible sequence.
+        As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a
+        `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible
+        sequence.
     selection : str, default='cyclic'
-        'cyclic' (scikit-learn's **params); 'random' is refused.
+        As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from
+        Mojolearn's own random stream).
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
 

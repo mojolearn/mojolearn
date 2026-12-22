@@ -97,6 +97,10 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "check_result_object",
                    # lane w22-r: R's float32 / float16 value, for the functions that take only that type (R/model.R)
                    "as_float32", "as_float16",
+                   # lane w687 (L4): a DLPack tensor's owner (R/model.R): the direct form in, a run's device outputs out
+                   "dlpack_tensor", "dlpack_out", "dlpack_free", "dlpack_release",
+                   # lane w691 (ABI 17): an R array lent as a CPU DLPack tensor, made by the core (R/model.R)
+                   "dlpack_lend",
                    # CRAN preparation (2026-12-15): the library is found and opened at load, or installed by the user
                    # after the package (R/library.R)
                    "mojolearn_available", "mojolearn_library", "install_mojolearn", "uninstall_mojolearn"]
@@ -1324,9 +1328,12 @@ def function_text(f):
         path = json.dumps(f["path"])
         return ["# %s" % function_doc(f),
                 "%s <- function(%s) {" % (target, function_r_formals(f)),
-                "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
+                # (lane w691a: a DLPack tensor, `dlpack_tensor()` / `dlpack_lend()`'s owner, goes as itself too, as
+                # every generic wrapper's array does through `.ml_function_array`; one class test per call)
+                "  if (inherits(%s, \"mojolearn_dlpack\") || ((is.double(%s) || is.integer(%s)) && "
+                "(length(%s) != 1L || !is.null(dim(%s))))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
-                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 # lane w669 (task L2 (B)): a character vector (a list of str, as the tree reads one of other than one
                 # value) goes as ONE TEXT array, packed once by the glue: the core's text digest, the same digest the
                 # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words).
@@ -2029,6 +2036,27 @@ RUNTIME_DOCS = [
       ("drop", "as for an array.")],
      "as_float32 and as_float16: a value of class mojolearn_float32 or mojolearn_float16 with the extents of x; "
      "as.double: a double vector; [: a value of the same class; print: x, invisibly."),
+    # lane w687 (L4): a DLPack tensor's owner (R/model.R)
+    ("dlpack_tensor", "DLPack tensors: GPU arrays in and out of a model",
+     "dlpack_tensor() owns a DLPack tensor: an external pointer whose address is a DLManagedTensor (with versioned = "
+     "TRUE a DLManagedTensorVersioned) made by any DLPack producer. Given where a model's array goes (run_torch() of an "
+     "imported program on CUDA or ROCm tensors), the tensor goes as itself: Mojolearn reads its device, type and shape "
+     "and says in words what it cannot read. dlpack_out() marks a tensor as one of the run's own outputs, which the run "
+     "writes. A run on device tensors given no outputs answers each output as such an owner, over memory on the device "
+     "(no copy). The owner calls the tensor's deleter exactly once: dlpack_free(), or when it is garbage collected; "
+     "dlpack_release() hands the tensor to another DLPack consumer, which then frees it. Synchronize the producer "
+     "before the call, or give the run its stream as `stream` (the stream handle as a number). dlpack_lend() makes a "
+     "CPU DLPack tensor over a double or integer vector, matrix or array as R holds it (no copy), owned the same way; "
+     "the owner keeps x while the tensor lives. It goes where an array goes, a function's array included.",
+     [("dlpack_tensor", None, "ptr, versioned = FALSE"), ("dlpack_out", None, "tensor"),
+      ("dlpack_free", None, "tensor"), ("dlpack_release", None, "tensor"), ("dlpack_lend", None, "x")],
+     [("ptr", "an external pointer to a DLManagedTensor (or a DLManagedTensorVersioned)."),
+      ("versioned", "TRUE for a DLManagedTensorVersioned (DLPack 1.x)."),
+      ("tensor", "a DLPack tensor's owner (class mojolearn_dlpack)."),
+      ("x", "a double or integer vector, matrix or array.")],
+     "dlpack_tensor and dlpack_lend: the owner (class mojolearn_dlpack); dlpack_out: the tensor marked as a run's "
+     "output; dlpack_free: NULL, invisibly; dlpack_release: an external pointer to the managed tensor, no longer "
+     "owned."),
     # CRAN preparation (2026-12-15): the library, found at load or installed after the package (R/library.R)
     ("mojolearn_available", "Is the Mojolearn library loaded?",
      "The package fits and calls models through the Mojolearn library, a compiled library installed apart from the "
@@ -2693,6 +2721,17 @@ def cross_language_r(plans):
             continue
         name = r_function_name(f["name"], f["module"])
         where = "mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"] else "mojolearn:::%s" % name
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor by
+            # the core (mojolearn::dlpack_lend), given as itself (the direct form), freed once when the call returns
+            lent = ", ".join("%s = mojolearn::dlpack_lend(%s)" % (r_sym(k), _r_array(d, s, data))
+                             for k, d, s, data, _p in c["arrays"])
+            args = ["%s = ts[[%s]]" % (r_sym(k), _r_text(k)) for k, *_rest in c["arrays"]]
+            args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
+            out.append("  function_case(%s, %s, function() { ts <- list(%s); on.exit(lapply(ts, mojolearn::dlpack_free)); "
+                       "%s(%s) }, %s)" % (_r_text(c["case"]), _r_text(c["output_name"]), lent, where, ", ".join(args),
+                                          _r_text(c["output_dtype"])))
+            continue
         args = ["%s = %s" % (r_sym(k), _r_array(d, s, data)) for k, d, s, data, _p in c["arrays"]]
         args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
         out.append("  function_case(%s, %s, function() %s(%s), %s)" % (

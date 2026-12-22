@@ -15,11 +15,16 @@ comptime FM_FLAG_TREE_START = 281474976710656   # 2^48
 comptime FM_WORD_SLOTS = 12
 #: `call.flags` of MEMBER_OP_FIT (lane w4-core-owed): this fit also keeps EACH TREE's own normalized feature
 #: importances (the importance bodies' `per_tree`, XF_SHAPE_TREE_IMPORTANCE), exported by name as
-#: FM_BLOCK_TREE_IMPORTANCES (MEMBER_BLOCK_FAMILY 64 + 25: trees x features float32). Set by a Bagging's batched
+#: FM_BLOCK_TREE_IMPORTANCES (MEMBER_BLOCK_FAMILY 64 + 36: trees x features float32). Set by a Bagging's batched
 #: forest only (ensemble/ensemble_member.mojo `_fit_bag_batched`): its member trees' feature_importances_
 #: (ensemble/meta_admit_result.mojo `_batched_trees`)
+#: (lane w694) WAS 64 + 25 = 89, inside RandomTreesEmbedding's forest_ blocks (FM_BLOCK_RTE_FOREST + 0 .. 6 = 85 .. 91,
+#: which `_export` tests first): once every fit's walk held the per-tree importances (lane w610a), an embedding's walk
+#: exported its _quesval words (FM_BLOCK_RTE_FOREST + 4, one a node) under this number and its restore was refused
+#: ("the per-tree importances block holds 44 values for 4 trees x 3 features"). 100 is above every forest block of
+#: one word (the node moments 98, the accumulator 99) and below the tree_ items (64 + 40 ..).
 comptime FM_FLAG_TREE_IMPORTANCE = 4503599627370496   # 2^52
-comptime FM_BLOCK_TREE_IMPORTANCES = 89
+comptime FM_BLOCK_TREE_IMPORTANCES = 100
 #: THE NODE COUNTS (2026-12-15): each node's training row count (the split search's `InstanceCount`, bootstrap
 #: draws counted with their multiplicity: scikit-learn's `tree_.weighted_n_node_samples` of a fit without sample
 #: weights), int32 1 x nodes, kept by every fit from the image's export (XF_EXPORT_INTO's optional sixth array) and

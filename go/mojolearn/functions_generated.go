@@ -6923,10 +6923,13 @@ func LinearModelLassoPathTol(v float64) Option { return With("tol", Float(v)) }
 // LinearModelLassoPathMaxIter sets max_iter: The most sweeps of each optimization (scikit-learn's **params). Default: 1000.
 func LinearModelLassoPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
-// LinearModelLassoPathRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
-func LinearModelLassoPathRandomState(v Value) Option { return With("random_state", v) }
+// LinearModelLassoPathRandomState sets random_state: The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with 'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Default: None.
+func LinearModelLassoPathRandomState(v int64) Option { return With("random_state", Int(v)) }
 
-// LinearModelLassoPathSelection sets selection: 'cyclic' (scikit-learn's **params); 'random' is refused. Default: 'cyclic'.
+// LinearModelLassoPathRandomStateNone sets random_state to None.
+func LinearModelLassoPathRandomStateNone() Option { return With("random_state", None()) }
+
+// LinearModelLassoPathSelection sets selection: 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order; the order comes from Mojolearn's own random stream, so it is not scikit-learn's. One of 'cyclic', 'random'. Default: 'cyclic'.
 func LinearModelLassoPathSelection(v string) Option { return With("selection", Str(v)) }
 
 // LinearModelLassoPathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -6987,10 +6990,10 @@ func LinearModelEnetPathTol(v float64) Option { return With("tol", Float(v)) }
 // LinearModelEnetPathMaxIter sets max_iter: The most sweeps of each optimization (scikit-learn's **params). Default: 1000.
 func LinearModelEnetPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
-// LinearModelEnetPathRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+// LinearModelEnetPathRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): As on lasso_path: the seed of selection='random""s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func LinearModelEnetPathRandomState(v Value) Option { return With("random_state", v) }
 
-// LinearModelEnetPathSelection sets selection: 'cyclic' (scikit-learn's **params); 'random' is refused. Default: 'cyclic'.
+// LinearModelEnetPathSelection sets selection: As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from Mojolearn's own random stream). One of 'cyclic', 'random'. Default: 'cyclic'.
 func LinearModelEnetPathSelection(v string) Option { return With("selection", Str(v)) }
 
 // LinearModelEnetPathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
