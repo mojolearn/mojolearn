@@ -199,7 +199,6 @@
   "LocalOutlierFactor.score_samples": "This 'LocalOutlierFactor' has no attribute 'score_samples'",
   "KernelPCA.inverse_transform": "The fit_inverse_transform parameter was not set to True",
   "LanguageModelTrainer.load_parameters": "Byte-LM parameters are given once, at construction",
-  "cluster.mean_shift": "bandwidth needs to be greater than zero or None, got 0.0",
   "metrics.check_scoring": "If no scoring is specified, the estimator passed should have a 'score' method",
   "GridSearchCV.score_samples": "a LogisticRegression member has no score_samples",
   "RandomizedSearchCV.score_samples": "a LogisticRegression member has no score_samples",

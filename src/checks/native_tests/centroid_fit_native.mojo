@@ -41,21 +41,20 @@ def meanshift_case(driver: CentroidFitDriver, unit: Int) raises:
         seeds.append(0)
         all_points = False
     var result = CentroidFitResultSlot()
-    var expected_failure = unit == 3 or unit == 4
+    # unit 4 (lane w696c): no bandwidth given, the estimate of four rows is 0 (each row's nearest is itself): the two
+    # distinct rows are the centers, as scikit-learn's MeanShift answers
+    var expected_failure = unit == 3
     var refused = False
     try:
         driver.meanshift(MeanShiftFitRequest(span(x), span(seeds), 4, 1, len(seeds), all_points,
             10, binned, 3 if unit == 3 else 1, Float64(0) if unit == 4 else Float64(1)), result)
     except problem:
         require(expected_failure, "unexpected MeanShift refusal: " + String(problem))
-        if unit == 3:
-            require(String(problem).find("No point was within bandwidth=") >= 0, "bin population refusal")
-        else:
-            require(String(problem).find("bandwidth needs to be greater than zero") >= 0, "zero estimated bandwidth refusal")
+        require(String(problem).find("No point was within bandwidth=") >= 0, "bin population refusal")
         refused = True
     require(refused == expected_failure, "MeanShift refusal was lost")
     if not expected_failure:
-        require(result.storage[0].bandwidth == 1 and len(result.storage[0].labels) == 4, "bandwidth/label result fields")
+        require(result.storage[0].bandwidth == (0 if unit == 4 else 1) and len(result.storage[0].labels) == 4, "bandwidth/label result fields")
         if unit == 1:
             require(result.storage[0].clusters == 1 and result.storage[0].centers[0] == 0, "supplied seed neighborhood")
             require(result.storage[0].labels[0] == 0 and result.storage[0].labels[1] == 0
