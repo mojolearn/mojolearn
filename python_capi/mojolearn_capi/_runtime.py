@@ -921,6 +921,22 @@ def _writable(obj):
         return False
 
 
+def _inplace_writable(obj, path, key):
+    """lane w682b: an array the core WRITES (a function's "inplace" array: nn.init's tensor, clip_grad_norm_'s grads, an
+    out=) must be memory Python lets be written: a read-only NumPy array (flags.writeable False, a broadcast view) is
+    refused here in words, as NumPy refuses a write to it ("assignment destination is read-only"), never lent to be
+    written; a list or a number is no array the call can write into. Another object (a DLPack or framework tensor) is
+    left to the packer, which knows its writability. Once per in-place array per call; the core then refuses a layout
+    it would have to copy (core/function_call.mojo `_strided_views`)."""
+    if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
+        raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
+            path, key, type(obj).__name__))
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is not None and isinstance(ai.get("data"), tuple) and ai["data"][1]:
+        raise ValueError("mojolearn.%s: %s is written in place, and this array is read-only (assignment destination "
+                         "is read-only)" % (path, key))
+
+
 def _buffer_in(obj, accept, ndims, arg):
     """An object with the buffer protocol by its dense pointer, or None (ABI 14: then described, `_strided_in`)."""
     try:
@@ -8209,6 +8225,9 @@ def _function_call_body(f, arrays, values, outs=()):
     akeys, ins, ranks, shapes = [], [], [], []
     per_key = False
     from_result = f.fn_forms.get("from_result") or {}
+    # lane w682b: the arrays the core writes (the manifest's "inplace", in fn_forms): None for every other function, one
+    # compare per array then
+    writes = f.fn_forms.get("inplace")
     for key, a in arrays:
         if a is None:
             continue
@@ -8262,6 +8281,8 @@ def _function_call_body(f, arrays, values, outs=()):
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
                 found, rank, shape = _NO_IN, 0, ()
             else:
+                if writes is not None and key in writes:
+                    _inplace_writable(item, f.path, key)
                 found, rank, shape = _function_array(item, item_key)
             akeys.append(item_key.encode("utf-8"))
             ins.append(found)

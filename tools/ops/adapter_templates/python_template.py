@@ -3350,6 +3350,11 @@ def function_lines(f, def_name=None):
     fr = {a["name"]: a["from_result"] for a in f["arrays"] if a.get("from_result")}
     if fr:
         fn_forms["from_result"] = fr  # lane wiring-core (G08 W1): an array read from a dict / result's field
+    ip = tuple(a["name"] for a in f["arrays"] if a.get("inplace"))
+    if ip:
+        # lane w682b: the arrays the core WRITES (nn.init's tensor, clip_grad_norm_'s grads, every out=): the runtime
+        # refuses a read-only one in words before the call (`_inplace_writable`), never lends it to be written
+        fn_forms["inplace"] = ip
     if fn_forms:
         extra.append("fn_forms=%s" % py_value(fn_forms))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
