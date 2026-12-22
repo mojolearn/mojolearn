@@ -103,8 +103,8 @@ def _fit(classifier: Bool, trees: Int, bootstrap: Bool, max_depth: Int, x: List[
                    r.n_trees, r.num_outputs, d)
     _ = words^
     _ = request^
-    _ = codes
-    _ = y
+    _ = len(codes)  # (audit w652a) borrowed lists read through their addresses: named again, never copied
+    _ = len(y)
     return f^
 
 
