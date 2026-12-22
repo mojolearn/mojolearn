@@ -1406,6 +1406,13 @@ def attribute_text(a):
         return ["    def %s(self) -> Optional[List[Float64]]:" % a["name"],
                 '        """%s: always Python\'s None."""' % (a.get("doc") or a["name"]).rstrip("."),
                 "        return None"]
+    if a.get("result"):
+        # lane w646 (method parity): a RESULT attribute (a search's cv_results_, a meta-estimator's estimator_ /
+        # estimators_), ONE read (Member.attribute_answer): fields by name, the fitted states it holds taken by `model(k)`
+        return ["    def %s(self) raises -> AttributeAnswer:" % a["name"],
+                '        """%s: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new '
+                'Members the caller owns)."""' % doc,
+                "        return self.member.attribute_answer(String(%s))" % json.dumps(a["name"])]
     if a.get("nested") or a.get("keyed_states"):
         # lane adapters-thin (K4): a container attribute is the core's nested RESULT, read by name in Mojo's types
         # (lane thin5-g3: the records / named / ragged / rows_tuple containers too; the ff270fa293 flat accessor of
@@ -2182,9 +2189,10 @@ def mojo_offered(plans):
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
             elif a.get("result"):
-                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Member "
-                             "reader of its fields here yet"))
+                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name);
+                # lane w646 (method parity): read once by Member.attribute_answer (its fields and the fitted states it
+                # holds: attribute_text); was LEFT "no Member reader of its fields here yet"
+                attrs.append(a)
             elif a.get("self"):
                 left.append((e["name"], a["name"], "the estimator itself (misc-b W5): the struct is that object"))
             elif ((a.get("ragged_lengths") or a.get("text")) and a.get("dtype") == "U8") or (
@@ -2885,6 +2893,8 @@ def render(manifest, conformance, function_conformance=None):
              "    named_integer_lists,",
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
+             # lane w646 (method parity): a RESULT attribute's one read, its fields and the fitted states it holds
+             "    AttributeAnswer,",
              # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)
              "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
