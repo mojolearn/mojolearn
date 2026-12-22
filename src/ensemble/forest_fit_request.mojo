@@ -210,7 +210,13 @@ comptime XF_W_LOOP = 19
 #: (the leaf's stride), and the image fits one tree per draw over every output (ensemble/decisiontree/
 #: batched_levelalgo/multi_output_objective.mojo; the host column ensemble/host/rf_oracle.mojo). Read once per fit.
 comptime XF_W_OUTPUTS = 20
-comptime XF_FIT_WORDS = 21
+#: THE MONOTONIC CONSTRAINTS WORD (lane w652, XF_FIT / XF_FIT_ROWS; 0 in every other fit and every fit without
+#: scikit-learn's `monotonic_cst`): the address of the fit's `n_cols` constraint words (Int32 -1 / 0 / 1, a
+#: classifier's signs already flipped: ensemble/forest_member_run.mojo `_monotonic_words`), which the RF images read
+#: once per fit (ensemble/mojolearn_rf_run.mojo, ensemble/mojolearn_rf_host_run.mojo). An ExtraTrees image is never
+#: handed one (the member refuses the ExtraTrees layout first).
+comptime XF_W_MONOTONIC = 21
+comptime XF_FIT_WORDS = 22
 
 #: the params slot holding the fit's tree count in both layouts (the RF
 #: list of `_RandomForestBase._fit_params` and the ET list of
@@ -274,6 +280,8 @@ struct ForestFitArgs(Movable, Sized):
     var outputs: Int
     #: XF_SHAPE_TREE_IMPORTANCE: the importance buffer also takes each tree's vector after the forest's
     var tree_importance: Bool
+    #: XF_W_MONOTONIC (lane w652): the address of the fit's n_cols Int32 constraint words, 0 for none
+    var monotonic: Int
 
     def __init__(out self, x: Int, y: Int, var ints: List[Int], var floats: List[Float64], var bad: List[UInt8],
                  criterion: Int) raises:
@@ -304,6 +312,7 @@ struct ForestFitArgs(Movable, Sized):
         self.y_codes = False
         self.outputs = 0
         self.tree_importance = False
+        self.monotonic = 0
 
     def __len__(self) -> Int:
         return len(self.ints)
@@ -370,6 +379,7 @@ def forest_fit_words(args: ForestFitArgs, shape: Int) -> List[Int]:
     words[XF_W_LOSS] = args.loss
     words[XF_W_LOOP] = args.loop
     words[XF_W_OUTPUTS] = args.outputs
+    words[XF_W_MONOTONIC] = args.monotonic
     return words^
 
 
@@ -408,6 +418,7 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.y_codes = (a[XF_W_SHAPE] & XF_SHAPE_Y_CODES) != 0
     args.tree_importance = (a[XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
     args.outputs = a[XF_W_OUTPUTS]
+    args.monotonic = a[XF_W_MONOTONIC]
     return args^
 
 
