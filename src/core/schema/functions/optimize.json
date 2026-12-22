@@ -149,6 +149,31 @@
       "conformance": {"refusal": {"param": "fun", "kind": "int", "value": 1, "text": "TypeError: mojolearn.optimize.minimize: fun must name a built-in objective ('rosenbrock', 'quadratic', 'least_squares', 'logistic') or be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve"}}
     },
     {
+      "name": "isotonic_regression",
+      "doc": "Nonparametric isotonic regression (scipy's optimize.isotonic_regression), float32: the monotone sequence x nearest y in weighted least squares, by the pool adjacent violators algorithm. Returns scipy's OptimizeResult: x, the fit, (n,); blocks, the start index of each pool (block) of equal fitted values and then n, (B + 1,); weights, each pool's summed case weights, (B,). increasing=False fits a decreasing (antitonic) sequence. Differences from scipy: x and weights are float32 (scipy answers float64).",
+      "note": "lane w641 (2026-12-23; T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, capability task 20; the plan's part (c) places it in T1's file): scipy's form on the one isotonic body (x_linear/linear_fn_entry.mojo `_op_scipy_isotonic`, operation 8 of the linear-model table: the same request as isotonic.isotonic_regression, scikit-learn's, which stays). Both libraries name the function, so both forms are kept (AGENTS.md 'No duplicates': necessary, one body); w522 A29 had declined it as a duplicate before the alignment plan decided SciPy's names are served.",
+      "signature": ["y", "*", "weights", "increasing", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linear_model.functions.v1", "operation": 8, "host": "x_linear/linear_fn_entry.mojo linear_model_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 40, "floats": 8},
+      "entry_result": true,
+      "result_class": {"name": "OptimizeResult", "fields": ["x", "weights", "blocks"]},
+      "dims": {"n": {"int": 0}},
+      "arrays": [
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.optimize.isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The response variable, (N,)."},
+        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Input arrays y and w must have one dimension of equal length.", "mismatch_text": "ValueError: Input arrays y and w must have one dimension of equal length.", "doc": "Case weights, (N,), each strictly positive (scipy's words refuse another); None: weight 1 on every case."}
+      ],
+      "params": [
+        {"name": "increasing", "type": "truthy", "default": true, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "True fits an increasing (isotonic) sequence, False a decreasing (antitonic) one."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "doc": "The isotonic fit of y, (N,)."},
+        {"name": "weights", "kind": "data", "entry": true, "dtype": "F32", "doc": "Each pool's summed case weights, (B,)."},
+        {"name": "blocks", "kind": "data", "entry": true, "dtype": "I64", "doc": "The start index of each pool, then N, (B + 1,): pool j is x[blocks[j]:blocks[j + 1]]."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
       "name": "linear_sum_assignment",
       "doc": "Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').",
       "note": "lane w550-a6, audit w550-a6a (2026-12-22): operation 4 of mojolearn.optimize.functions.v1 (optimize/optimize_fn_entry.mojo `_lsa`) on THE assignment body optimize/lsa_body.mojo `lsa_min`, which metrics.consensus_score runs on its bicluster similarity matrix (one body); a host function on every column (serial by nature: the body's docstring).",

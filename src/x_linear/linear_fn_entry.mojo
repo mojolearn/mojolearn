@@ -77,14 +77,16 @@ comptime LMF_ENET_PATH = 4
 comptime LMF_ISOTONIC_REGRESSION = 5
 comptime LMF_CHECK_INCREASING = 6
 comptime LMF_L1_MIN_C = 7
-comptime LMF_OPERATION_COUNT = 8
+#: lane w641 (T1, capability task 20): SciPy's optimize.isotonic_regression on the isotonic body
+comptime LMF_SCIPY_ISOTONIC = 8
+comptime LMF_OPERATION_COUNT = 9
 comptime LMF_ADDRESSES = 8
 comptime LMF_INTS = 40
 comptime LMF_FLOATS = 8
 #: the companion's address slot: the x_linear operations entry of this column (the route row's companion)
 comptime LMF_XL = 5
 #: The operation list a later tool reads (code, public name, the body it runs).
-comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c coded_xty"
+comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c coded_xty;8 optimize.isotonic_regression IsotonicRegression"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -435,6 +437,109 @@ def _op_isotonic_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
     _ = len(fitted)
 
 
+# ---------------------------------------------------------------- 8 SciPy's optimize.isotonic_regression
+
+
+def _op_scipy_isotonic(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, capability task 20): SciPy's
+    optimize.isotonic_regression(y, *, weights, increasing) (scipy/optimize/_isotonic.py:15-170) on the one isotonic
+    body (`_op_isotonic_regression`'s request: ALGO_ISOTONIC with ISO_IP_ORDERED, no clip). It answers SciPy's
+    OptimizeResult: x (each row's fit), blocks (the B + 1 start indices of the pools, then n) and weights (each pool's
+    summed case weights). The body pools ties (x_linear/isotonic.mojo `iso_pava_chunk` continues unless the next value
+    is strictly larger), so its pools are the maximal runs of equal fitted values: they are read back from x, in
+    parallel (a count per chunk, the chunks' offsets, the starts written per chunk, each pool's weight summed in its
+    own ascending fold). ints 8 increasing; address 2 the weights. SciPy's words for weights of another length and for
+    a weight that is not strictly positive. Once per call; nothing per element but the scans."""
+    var n = q[_N]
+    var weighted = a[2] != 0
+    if weighted:
+        # (the weights' length is the row's dims check, in SciPy's words: core/schema/functions/optimize.json)
+        var w = _F32P(unsafe_from_address=a[2])
+        var bad = False
+        for j in range(n):  # admission: the weights' sign check, SciPy's np.any(w <= 0), once per call
+            if w[j] <= Float32(0):
+                bad = True
+                break
+        if bad:
+            raise Error("ValueError: Weights w must be strictly positive.")
+    if n == 0:
+        # SciPy's empty answer: no pools, blocks [0]
+        fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=a[0]), 1, 0, 0))
+        fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=a[0]), 1, 0, 0))
+        var none: List[Int] = [0]
+        fields.append(_i64_vector(String("blocks"), none))
+        return
+    var joined = List[Float32](length=(2 if weighted else 1) * n, fill=Float32(0))
+    unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=a[0]), count=n)
+    if weighted:
+        unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=a[2]), count=n)
+    var ip: List[Int] = [1 if q[_I] != 0 else 0, 0, 0, 1 if weighted else 0, 1]
+    var fp: List[Float64] = [0.0, 0.0]
+    var n_out = 3 + 2 * n
+    var fitted = List[Float32](length=n_out, fill=Float32(0))
+    var request = XlFitRequest(_companion(a), ALGO_ISOTONIC, Int(joined.unsafe_ptr()), n, n, 1, Int(joined.unsafe_ptr()),
+                               len(joined), ip^, fp^, n_out, 6 * n, 3 * n, Int(fitted.unsafe_ptr()), False, 0, 0, 0)
+    _ = xl_fit_run(request)
+    var xs = Int(fitted.unsafe_ptr())
+    # the pools: a start wherever the fit changes (row 0 always); counted per chunk, then written at the chunk's offset
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var counts = List[Int](length=tasks + 1, fill=0)
+    var counts_at = Int(counts.unsafe_ptr())
+
+    def _count(t: Int) {imm xs, imm n, imm chunk, imm counts_at}:
+        var x = _F32P(unsafe_from_address=xs)
+        var c = 0
+        for j in range(t * chunk, min(t * chunk + chunk, n)):  # native data loop (over one chunk's rows)
+            if j == 0 or x[j] != x[j - 1]:
+                c += 1
+        _IntP(unsafe_from_address=counts_at)[t + 1] = c
+
+    host_parallelize(_count, tasks)
+    for t in range(tasks):  # driver-loop: over the chunks (their offsets, a prefix of a few words)
+        counts[t + 1] += counts[t]
+    var B = counts[tasks]
+    var starts = List[Int](length=B + 1, fill=n)  # the last word is n (SciPy's blocks[-1])
+    var starts_at = Int(starts.unsafe_ptr())
+
+    def _write(t: Int) {imm xs, imm n, imm chunk, imm counts_at, imm starts_at}:
+        var x = _F32P(unsafe_from_address=xs)
+        var at = _IntP(unsafe_from_address=counts_at)[t]
+        for j in range(t * chunk, min(t * chunk + chunk, n)):  # native data loop (over one chunk's rows)
+            if j == 0 or x[j] != x[j - 1]:
+                _IntP(unsafe_from_address=starts_at)[at] = j
+                at += 1
+
+    host_parallelize(_write, tasks)
+    # each pool's weight: its rows' case weights summed in order (1 each without weights: the pool's length)
+    var pool_w = List[Float32](length=max(B, 1), fill=Float32(0))
+    var pw_at = Int(pool_w.unsafe_ptr())
+    var w_at = a[2]
+    var btasks = host_predict_task_count_work(B, n)
+    var bchunk = host_predict_chunk(B, btasks)
+
+    def _weigh(t: Int) {imm starts_at, imm B, imm bchunk, imm pw_at, imm w_at, imm weighted}:
+        var s = _IntP(unsafe_from_address=starts_at)
+        for b in range(t * bchunk, min(t * bchunk + bchunk, B)):  # native data loop (over one chunk's pools)
+            var acc = Float32(0)
+            if weighted:
+                var w = _F32P(unsafe_from_address=w_at)
+                for j in range(s[b], s[b + 1]):  # native data loop (over one pool's rows, ascending)
+                    acc += w[j]
+            else:
+                acc = Float32(s[b + 1] - s[b])
+            _F32P(unsafe_from_address=pw_at)[b] = acc
+
+    host_parallelize(_weigh, btasks)
+    _ = len(joined)
+    fields.append(_f32_field(String("x"), _F32P(unsafe_from_address=xs), 1, n, 0))
+    fields.append(_f32_field(String("weights"), _F32P(unsafe_from_address=pw_at), 1, B, 0))
+    fields.append(_i64_vector(String("blocks"), starts))
+    _ = len(fitted)
+    _ = len(counts)
+    _ = len(pool_w)
+
+
 # ---------------------------------------------------------------- 6 check_increasing
 
 
@@ -614,6 +719,8 @@ def linear_model_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _op_isotonic_regression(a, q, f, fields)
         elif operation == LMF_CHECK_INCREASING:
             _op_check_increasing(a, q, f, fields)
+        elif operation == LMF_SCIPY_ISOTONIC:
+            _op_scipy_isotonic(a, q, f, fields)
         else:
             _op_l1_min_c(a, q, f, fields)
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
