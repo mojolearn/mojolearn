@@ -122,10 +122,10 @@ def record(argv, environ=None, run=subprocess.run, machine=None):
     (tools/ops/core_verify_column.sh's files); the last line `RECORDED <outdir>/<label>/core-verify.json rc=<n>
     admissible=<yes|NO>`. Environment: TARGET, LIB_DIR, MODELS_DIR (the library's package's models directory, handed
     to the column tool as --models-dir; default the column tool's, this checkout's copy), PYTHON (the adapter's
-    interpreter; default python3), SLOW_MS
-    (default 2000), NEW_VERSION, EXPLAINED, COMMIT (the source commit the library was built from; default the tree's
-    commit, tools/ops/tree_commit.sh). Parallel plan: tools/ops/core_verify_column.sh's (one process per unit, side by
-    side)."""
+    interpreter; default python3), SLOW_MS (default the one budget, core/verify_documents.mojo
+    VERIFY_TEST_BUDGET_NS: audit w644a, was its own 2000), NEW_VERSION, EXPLAINED, COMMIT (the source commit the
+    library was built from; default the tree's commit, tools/ops/tree_commit.sh). Parallel plan:
+    tools/ops/core_verify_column.sh's (one process per unit, side by side)."""
     env = dict(os.environ if environ is None else environ)
     ap = argparse.ArgumentParser(prog="release_core_columns.py record")
     ap.add_argument("--record-all", "--rebuild-all", dest="record_all", action="store_true",
@@ -150,7 +150,9 @@ def record(argv, environ=None, run=subprocess.run, machine=None):
     col.mkdir(parents=True, exist_ok=True)
     py = env.get("PYTHON") or "python3"
     cmd = ["bash", str(ROOT / COLUMN_TOOL), "--target", target(column), "--mode", "identical",
-           "--lib-dir", env.get("LIB_DIR") or str(ROOT / "build" / "capi"), "--slow", env.get("SLOW_MS") or "2000"]
+           "--lib-dir", env.get("LIB_DIR") or str(ROOT / "build" / "capi")]
+    if env.get("SLOW_MS"):
+        cmd += ["--slow", env["SLOW_MS"]]   # (audit w644a) else the column tool's default, the one budget
     if env.get("MODELS_DIR"):
         # the packaged verify models of the library's own package (the column tool's default: this checkout's copy)
         cmd += ["--models-dir", env["MODELS_DIR"]]

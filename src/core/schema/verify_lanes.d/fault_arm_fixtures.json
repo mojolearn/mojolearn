@@ -1,0 +1,10 @@
+{"source": "audit w644a (2026-12-23; docs/plans/fault_coverage_remaining_2026-12-23.tsv): the verify tests a fault arm needs where the name's own test cannot move under the arm's patch (its fixture never reaches the faulted line). Each is one call on a few values, light; the arm rows are tools/identity_lanes/coverage_sabotage.tsv block `# ---- audit w644a`.",
+ "lanes": [
+  {"lane": "identity.fn-ecg-calc-mean-hr-intervals", "old_case": "audit w644a: ecg.calc_mean_hr's own test (its first conformance case) keeps no interval (rr 1.0 s, max_rr 0.5), so it answers 0 and the mean_hr_count arm cannot move it", "profile": "identity",
+   "note": "ecg.calc_mean_hr of one line of two RR intervals in seconds, no bounds: 60 / mean(rr). Under ecg/sabotage/mean_hr_count.patch (mean over k + 1) the answer is 60 / (1.5 / 3) = 120, so the test moves.",
+   "function": "ecg.calc_mean_hr",
+   "values": [{"key": "rr_units", "kind": "str", "text": "seconds"}],
+   "arrays": [{"key": "rr", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 0.5]}],
+   "expect": [{"name": "mean_hr", "values": [80.0], "tolerance": 0}],
+   "expect_source": "worked by hand (wfdb.processing.calc_mean_hr: 60 / mean(rr) for rr_units 'seconds'): mean(1.0, 0.5) = 0.75, 60 / 0.75 = 80, exact in float64"}
+ ]}

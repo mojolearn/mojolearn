@@ -91,6 +91,14 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    defines named nowhere: prove dead and delete, one at a time).
 6. The verify runner stays in the front library; it moves only if measured to cost (baseline: 11,629 lines, 13
    modules, also compiled into the evidence unit).
+7. (lane w644 / audit w644a, 2026-12-23) Native rows to REMOVE after the first fault run, each once its verify arm
+   reads CAUGHT (kept until then so no proven arm is lost): the five covariance rows (faults-covariance-lw-delta,
+   -oas-den, -shrunk-keep, -loglik-term, -empirical-divisor) and faults-core-formats-nifti-scl-inter, whose patches
+   the lane-w644 arms reuse, and the native rows of the 37 audit-w644a arms that reuse a native patch (ecg, survival
+   time-varying, portfolio CVaR, signal CSP / multitaper / Lomb-Scargle, stats-t-ppf-dof, lm3-plan-head-dim, combat):
+   each such arm's note in `tools/identity_lanes/coverage_sabotage.tsv` names its native twin. Then the remaining
+   list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
+   (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 

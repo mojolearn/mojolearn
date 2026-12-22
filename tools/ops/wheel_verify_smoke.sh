@@ -19,7 +19,7 @@
 #              package, one process per module
 #   core-verify (b, c) THE CORE VERIFY on the INSTALLED wheel's C library (tools/ops/core_verify_column.sh over the
 #              venv's mojolearn/lib/, the split library's front and units as installed; CORE_TARGET): every lane, the
-#              core's tamper test, every lane timed against SLOW_MS (lane verify-in-core, 2026-12-08: the old package's
+#              core's tamper test, every lane timed against the one budget (lane verify-in-core, 2026-12-08: the old package's
 #              `verify --tamper-test` and its harness lanes are gone; lane reuse-probe, 2026-12-11: the installed
 #              library, was CORE_LIB_DIR); run through THE PUBLIC COMMAND (--installed, lane w520-c1): every unit is
 #              `python -I -m mojolearn verify --units <unit>` of the INSTALLED package with no library directory from
@@ -215,7 +215,9 @@ want imports && $HELPER imports --python "$VPY" --out "$OUT" $GPU_FLAG $(mem imp
 # installed wheel's C library (below; a missing library is a failed step, never a skipped one), CORE_TARGET (host on
 # the CPU side, the GPU column's target on the GPU side: metal, sm_80, sm_89, gfx942). Lanes with no reference yet are
 # allowed (between releases references are recorded only at the release); a lane that DIFFERS or a failed tamper fails
-# the step (a lane over SLOW_MS, default 2000, is counted and printed, never a failure: core_verify_column.sh).
+# the step (a lane over the budget is counted and printed, never a failure: core_verify_column.sh). The budget is the
+# one copy (core/verify_documents.mojo VERIFY_TEST_BUDGET_NS, 10 s a test; audit w644a: was SLOW_MS's default 2000 here,
+# a second copy); SLOW_MS, when set, overrides it for this run only.
 # Identical libraries only: the fast smoke has no core-verify step.
 # THE INSTALLED SPLIT WHEEL (lane reuse-probe, 2026-12-11; AGENTS.md "The verify command is protected": verify must load
 # and run from the installed wheel). The column's library directory is the INSTALLED package's mojolearn/lib/ (the core
@@ -253,7 +255,7 @@ if want core-verify; then
     # was VERIFIED. (The core refuses to generate the input itself: autograd/hf_catalog_verify.mojo:214.)
     $HELPER step --out "$OUT" --name core-verify --timeout 1800 -- env -u MOJOLEARN_RUNTIME_LIB_DIR PYTHON="$VPY" \
       bash "$SOURCE_ROOT/tools/ops/core_verify_column.sh" --target "$CORE_TARGET" --mode identical \
-      --lib-dir "$installed_lib" --installed --slow "${SLOW_MS:-2000}" --allow-owed "$OUT/core-verify"
+      --lib-dir "$installed_lib" --installed ${SLOW_MS:+--slow "$SLOW_MS"} --allow-owed "$OUT/core-verify"
   fi
 fi
 # THE PUBLIC VERIFY COMMAND, ONCE (lane w520-c1, 2026-12-20: C1 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md;

@@ -73,9 +73,11 @@
 #   catalog.log/.json   tools/ops/core_verify_catalog.py: every catalog model of float input the adapter ships (MNIST-12,
 #                       MobileNet V3 Small) run by the
 #                       core's models.verify_catalog_entry against its recorded digest
-#   slow.log            tools/ops/verify_fixture_cost.py --times core-verify.json --slow MS (default 2000): every lane's
-#                       measured time; a lane over the budget is a SLOW line, counted and printed, never a failure
-#                       (slow is not broken; shrink its fixture in its own lane, never drop the lane)
+#   slow.log            tools/ops/verify_fixture_cost.py --times core-verify.json --slow [MS] (default the one budget,
+#                       core/verify_documents.mojo VERIFY_TEST_BUDGET_NS: 10 s a test): every lane's measured time; a
+#                       lane over the budget is an OVER BUDGET line, counted and printed, never a failure (shrink its
+#                       fixture the same round, never drop the lane). The times FILE is not written here: it is read
+#                       from core-verify.json after the run by a tool in no key (tools/ops/verify_times.py)
 #   poison.json/.log    (--poison-lib-dir) the Mamba lanes' evidence on the poison library
 #   poison-compare.log  (--poison-lib-dir) `verify --compare poison.json core-verify.json`: AGREE or DIFFER per lane
 #   SUMMARY.txt         one line per step with its exit code, then `column rc=<n>`
@@ -97,7 +99,7 @@ SRC="$ROOT/src"  # the Mojo import root (2026-12-09): the generated verify table
 target=host
 mode=identical
 libdir="$ROOT/build/capi"
-slow=2000
+slow=""            # --slow MS: this run's budget in ms (default: the one budget, tools/ops/verify_times.py)
 allow_owed=0
 poison_dir=""
 poison_expect=pass
@@ -387,12 +389,23 @@ catalog_rc=$?
 # counted on the SUMMARY and CORECOLUMN lines (slow_lanes=<n>). A slow lane is NEVER a failure of the column: it was
 # (slow_rc folded into the column's rc), which turned a correct but slow lane into a red release column, on the CPU
 # column too once the release's CPU column became this script. A fixture over budget is shrunk in its own lane.
+# Lane w644 (Andrew, 2026-12-23: "time verify runs"): the budget is the ONE copy (core/verify_documents.mojo
+# VERIFY_TEST_BUDGET_NS, 10 s a test, read by tools/ops/verify_times.py; --slow MS overrides it for this run only; was
+# this script's own 2000) and the lines over it read OVER BUDGET. Audit w644a: the times FILE is NOT written by this
+# script: this file is in every column's carry key and in the harness digest of every unit record (tools/release_tool/
+# base.py COLUMN_RUNNER, tools/release_changed.py HARNESS_FILES), so a change to how times are written would re-run
+# every unit of every column. The times are a by-product of core-verify.json, read after the run: the release's record
+# step writes core-verify/<column>.times.tsv from the column's document and the evidence table's write writes
+# docs/tests/latest/verify-times.tsv (tools/ops/verdict_table.py through tools/ops/verify_times.py, in no key). (The
+# lane's first form also ran verify_times.py into slow.log, which counted each OVER BUDGET test twice.)
 slow_lanes=-
 if [ -s "$out/core-verify.json" ]; then
-    run slow slow.log "$PY" "$ROOT/tools/ops/verify_fixture_cost.py" --times "$out/core-verify.json" --slow "$slow" \
+    slow_flag=(--slow)
+    [ -n "$slow" ] && slow_flag=(--slow "$slow")
+    run slow slow.log "$PY" "$ROOT/tools/ops/verify_fixture_cost.py" --times "$out/core-verify.json" "${slow_flag[@]}" \
         --top 1000000
-    slow_lanes=$(grep -c '^SLOW ' "$out/slow.log" 2> /dev/null || true)
-    echo "slow lanes (over ${slow} ms, recorded, not a failure): ${slow_lanes:-0}; every lane's time in slow.log" >> "$out/SUMMARY.txt"
+    slow_lanes=$(grep -c '^OVER BUDGET ' "$out/slow.log" 2> /dev/null || true)
+    echo "tests over the budget (recorded, not a failure): ${slow_lanes:-0}; every test's time in slow.log" >> "$out/SUMMARY.txt"
 fi
 # THE MAMBA POISON CHECK (--poison-lib-dir; header): the Mamba lanes of this run on the poison library, then the core's
 # own comparison of their digests with this run's. A setup refusal (no library, a byte-equal library, no Mamba lane,
