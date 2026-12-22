@@ -190,11 +190,11 @@ def model_layout_name_ok(held: String, derived: String) -> Bool:
     var dot = derived.find(".")
     if dot < 0:
         return False
-    var tensor = String(derived[dot:])
+    var tensor = String(derived[byte = dot :])  # (lane w677a: the byte= slice the compiled tree uses)
     var at = held.find(tensor)
     if at <= 0:
         return False
-    var rest = String(held[at + tensor.byte_length():])
+    var rest = String(held[byte = at + tensor.byte_length() :])
     return rest.byte_length() == 0 or rest.startswith("_l")
 
 
