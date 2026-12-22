@@ -13,9 +13,10 @@ a `mojolearn.AgglomerativeClustering(linkage='single').fit(X)` actually runs
 `dbscan/estimator.mojo`'s: host pointers in, device buffers owned here for
 exactly one call, results read back, nothing retained.
 
-The implemented entry is `hierarchy/impl/linkage.mojo::single_linkage`
+The spanning tree and the labels are `hierarchy/impl/linkage.mojo::single_linkage`'s
 (cuML `cpp/src/hierarchy/linkage.cu`, forwarding to cuVS
-`cluster/detail/single_linkage.cuh` and RAFT's Boruvka MST). The lane's
+`cluster/detail/single_linkage.cuh` and RAFT's Boruvka MST); the merge tree
+between them is scikit-learn's (x_cluster/single_order.mojo). The lane's
 README, `NOT_IMPLEMENTED.tsv` are the record of what is and is
 not in it, and this file re-decides none of it.
 
