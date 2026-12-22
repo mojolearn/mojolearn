@@ -41,7 +41,7 @@ from sequence.exec_trait import Exec
 from autograd.ops_api import (
     OpsSession, OPS_MATMUL, OPS_ADD, OPS_SUB, OPS_MUL, OPS_DIV, OPS_SQRT, OPS_SCALE, OPS_RESHAPE_N, OPS_PERMUTE,
     OPS_SUM_N, OPS_MEAN_N, OPS_MAX, OPS_CONCAT, OPS_NARROW, OPS_TAKE, OPS_FULL, OPS_RECIPROCAL, OPS_MINIMUM,
-    OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX,
+    OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX, OPS_ANY_ALL,
 )
 from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_FLIP
 from autograd.nn_scatter import OPS_SCATTER_ND
@@ -771,6 +771,17 @@ def tns_argmin[E: Exec & Movable & Deinitable](
     """The position of the smallest value along `axis` (Session.argmax of -x): the first among equals, a NaN's
     position when there is one. No gradient."""
     return tns_arg_best(s, x, True, axis, keepdims, int32, True)
+
+
+def tns_equal_all[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Bool:
+    """lane w642 (PyTorch alignment N5, defect 15): torch.equal(input, other): True when both have the same shape
+    and every element is equal (a NaN equals nothing, as torch), else False. The elementwise form is Session.eq. One
+    shape compare; with equal shapes the elementwise compare, the all-reduction and one value read back."""
+    if not s.shape_nd(a).same(s.shape_nd(b)):
+        return False
+    var every: List[Int] = [1, -1]
+    var all_equal = _opk(s, OPS_ANY_ALL, _compare(s, a, b, _CMP_EQ), every)
+    return s.scalar(all_equal) != Float32(0)
 
 
 def tns_arg_best[E: Exec & Movable & Deinitable](

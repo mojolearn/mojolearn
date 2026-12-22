@@ -121,7 +121,7 @@ from autograd.gnn_edge import (
 from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX
 from autograd.tensor_ops import (
     tns_einsum, tns_stack, tns_slice, tns_index_select, tns_roll, tns_tile, tns_repeat_interleave, tns_tri,
-    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_var, tns_sort,
+    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_equal_all, tns_var, tns_sort,
     tns_cumulative, tns_scatter, tns_neg, tns_square, tns_rsqrt, tns_outer, tns_arange, tns_eye,
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
@@ -842,6 +842,10 @@ def session_h(a: SessionArgs, k: Int, what: String = "handle") raises -> Int:
     """A tensor id (C52): `_int(args[k], what, 1)`."""
     return a.integer(k, what, 1)
 
+
+# lane w642 (N5, defect 15): Session.equal, torch.equal's one truth value, in the tensor-op library's query range
+# (autograd_ops_frontend_run.mojo _SOP_TNS_FIRST 1400 .. _SOP_TNS_LAST 1439; 1430 the first free)
+comptime _SOP_TNS_EQUAL_ALL = 1430
 
 # lane w642 (N4): torch's default eps of F.rms_norm for float32 input, torch.finfo(torch.float32).eps = 2**-23
 comptime _FLOAT32_EPS = Float32(1.1920928955078125e-07)
@@ -1857,6 +1861,10 @@ def tns_admit[E: Exec & Movable & Deinitable](
 ) raises:
     """`tns_session_call_py` (bindings/tensor_ops_pyapi_door.mojo) over typed values: UNPACK, one typed entry, the
     id(s) into the sink."""
+    if op == _SOP_TNS_EQUAL_ALL:
+        # lane w642 (N5, defect 15): torch.equal(input, other) -> one truth value (1.0 / 0.0)
+        sink.value = 1.0 if tns_equal_all(s, a.integer(0, "input", 1), a.integer(1, "other", 1)) else 0.0
+        return
     if op == _SOP_TNS_EINSUM:
         sink.put_int(0, "result", tns_einsum(s, _tns_text(a, 0, "equation"), _tns_handles(a, 1, "operand")))
         return
