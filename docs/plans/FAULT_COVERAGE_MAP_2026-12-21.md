@@ -745,3 +745,47 @@ and two names shared between nnlayer / nnsession and lmbyte / lmtok: 237 + 2); e
 docs/plans/OPEN_WORK_0.9.2.md (part "Judged answers for the thirteen remaining units"). References of the 27 linear, 27
 cluster, 25 decomposition, 25 prepsel and 11 metricsfn new tests are owed (recorded at the release;
 identity.judged.spectral-embedding's expected values changed, its fixture and digest did not).
+
+**Units trees, kernel and prob (lane w688, 2026-12-23, same branch): done, 30 of 30 judged, 0 left (one with a
+partial obstacle in its row).** The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests fit the shared or counts fixture through seeded forests, boosting or
+  iterative solvers, or digest a from_arrays / from_text predict without an `expect` (identity.cover2.gbdt.from-text's
+  note works its answer; that lane is another file's and keeps its form; identity.ccp-alpha.rf-root judges a forest
+  pruned to its root, not its splits).
+- 30 judged by one new light test each, `verify_lanes.d/judged_trees.json` (14), `judged_kernel.json` (4) and
+  `judged_prob.json` (12) (`identity.judged.*`), on 2 to 4 rows, the arithmetic in each note. Trees: every draw removed
+  by the fixture (no bootstrap; one feature of two values, so any extra-trees, isolation or embedding threshold makes
+  the same partition; a strictly best RF split, gain 100 against 40.33): RandomForestRegressor and ExtraTreesRegressor
+  [0.5, 0.5, 10.5, 10.5], their from_arrays of two hand stumps [2.5, 3, 5], RandomTreesEmbedding's one-hot in node
+  order, IsolationForest's two rows (path length 1, c(2) = 1, score_samples -0.5), GradientBoostingRegressor's one
+  stage (start 5.5, leaves -+5 at rate 0.5: [3, 3, 8, 8]), OrderedRMSE's full-data Newton leaves 3 / 3 and 27 / 3,
+  ExperimentalTwoLevelFeatureFreq's one leaf per row (y / 4), GradientBoosting.from_text's stump, DART's one round
+  (regressor [3, 3, 8, 8]; classifier at prior 1/2, decision_function [-1, -1, 1, 1]), the two explainers on an
+  additive two-feature tree (attributions (8 (x0 - 1/2), 4 (x1 - 1/2)), any permutation, every coalition). Kernel:
+  KernelRidge on orthogonal rows (K + I = diag(9, 4): [16, 6, 14] exact), a symmetric linear SVR at the tube's edge
+  ([-0.5, 0.5], one SMO step), Nystroem with one basis row drawn from two equal rows ([1, 3, -2]), RBFSampler's two
+  draw-free factors sigma_ = 2 and scale_ = 0.5 (its transform's cos(XW + b) is the draws' only: the exact obstacle
+  kernel_methods/estimator.mojo:2513 / :2516, gamma = 0 refused at :2495, in its row). Prob: the four discrete naive
+  Bayes on two-row classes (counts exact, the smoothed logs within 1e-6; CategoricalNB through predict_joint_log_proba,
+  its list attributes being no numeric array the attribute read serves), QDA on one feature with class variances 1 and
+  4 (the joint log likelihoods), and the Gaussian process with alpha 1 and optimizer None on two points for its
+  default kernel and each of ConstantKernel, WhiteKernel (its dual y / 4), RBF, Matern (nu 0.5), Sum and Product.
+  Tolerance 0 on 13 tests (every word dyadic in the product's order); the three naive Bayes judge their counts at 0
+  and their logarithms at 1e-6; 1e-6 to 2e-3 on the other 14, each bound in its note (SVR's 2e-3 from the solver's tol
+  1e-3, should it not take the one exact step).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, blocks `# ---- lane w688`, `(unit kernel)`, `(unit prob)`): 13
+  existing rows now name a judged test whose answer their patch moves on its fixture (the forest divisor and sum gates,
+  the embedding's leaf numbering and one-hot gates, the GBDT leaf one-ulp pair, the permutation and kernel SHAP bit-32
+  rows, the CPU kernel-ridge and SVR query rows, the x_prep store gates on the naive Bayes counts); 16 new patches fault
+  the estimators' or kernels' own arithmetic, each `git apply --check --directory=src`, host and device spellings in
+  one patch where the product has two: c(2) of the isolation forest, the GBDT predict's bias seed (every route), DART's
+  Newton denominator, a CPU twin of the kernel SHAP bit-32 gate, KernelRidge's ridge doubled, SVR's epsilon doubled,
+  Nystroem's U / S, the random features' two factors without their 2, the naive Bayes smoothing, QDA's 0.5 log-det,
+  GaussianProcessRegressor's alpha doubled at its three fit sites, the GP RBF cell's 0.5, Matern's scale, Sum / Product
+  swapped, the white and constant cells doubled.
+- The map now (1,177 names, the 14th field): 683 COVERED IN VERIFY, 212 ARMED, NOT JUDGED (209 in the ten remaining
+  units, stats 52, series 41, nnsession 38, nnlayer 25, nnmodels 16, meta 15, lmcausal 8, lmtok 7, lmbyte 4, nnscvi 1,
+  two shared; and the 3 recorded with their exact obstacles in unit cluster), 46 COVERED ONLY BY A NATIVE CHECK, 172
+  LANE BUT NO ARM, 64 EXEMPT. trees: 25 of 27 covered (the two HistGradientBoosting* rows are LANE BUT NO ARM); kernel 5
+  of 5; prob 16 of 17 (MinMaxKernel LANE BUT NO ARM). References of the 30 new tests are owed (recorded at the release).
