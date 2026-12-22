@@ -1200,6 +1200,36 @@ def test_a_list_of_texts_is_one_text_column_whatever_holds_it():
     assert "kind=TEXT_COLUMN" in got and "count=2" in got and "width=4" in got and "texts=nn|o" in got, got
     got = _echoed(pa.array(["m", "nn"], type=pa.large_string()))
     assert "kind=TEXT_COLUMN" in got and "width=8" in got and "texts=m|nn" in got, got
+    # lane w663a: a ChunkedArray of several chunks is combined once into one column; an object array of str (pandas'
+    # object Index) and NumPy 2's StringDType go as the column too
+    got = _echoed(pa.chunked_array([["a"], ["bb", "c"]]))
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=a|bb|c" in got, got
+    got = _echoed(np.array(["u", "vv"], dtype=object))
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=u|vv" in got, got
+    if hasattr(np, "dtypes") and hasattr(np.dtypes, "StringDType"):
+        got = _echoed(np.array(["s", "", "tt"], dtype=np.dtypes.StringDType()))
+        assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=s||tt" in got, got
+
+
+def test_a_list_that_is_not_all_str_keeps_its_old_form():
+    # lane w663a (the text column captures only lists of str): the join that types a list of texts fails at the first
+    # item that is not a str, and the list takes the form it took before: ints INTEGERS, a str among numbers a TREE,
+    # floats a tuple of numbers; a str subclass is a str (its characters joined, none of its methods run)
+    got = _echoed([1, 2, 3])
+    assert "kind=INTEGERS" in got and "TEXT_COLUMN" not in got, got
+    got = _echoed(["a", 1])
+    assert "kind=TREE" in got and "TEXT_COLUMN" not in got, got
+    got = _echoed([0.5, "b"])
+    assert "kind=TREE" in got and "TEXT_COLUMN" not in got, got
+    got = _echoed([1.5, 2.5])
+    assert "TEXT_COLUMN" not in got and "TREE" not in got, got
+
+    class Name(str):
+        def __len__(self):  # never run: the column's lengths are str's own
+            raise AssertionError("a str subclass's __len__ ran")
+
+    got = _echoed([Name("ab"), "c"])
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=ab|c" in got, got
 
 
 def test_an_object_array_of_texts_is_texts_and_one_of_numbers_is_refused_here():
