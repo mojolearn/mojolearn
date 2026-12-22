@@ -735,3 +735,45 @@ def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
     assert len(builds) >= len(callers), builds
     for b in builds:
         assert b.split(",")[-1].strip() == "keywords", "an ArrayBlock built without the caller's keywords: %s" % b
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=[], outputs=[
+            {"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
+            {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+                                       "keyword_only": False}], **kw)
+
+
+def test_a_varargs_class_takes_its_items_as_the_constructors_arguments():
+    """Lane w664a (lane w664's varargs_constructors): the class-level "varargs" gives the initializer-list and the
+    variadic constructors, both the plain constructor's one C call (detail::with_items sets the list field); a class
+    without it (the same first list, Pipeline's form) gets exactly its old text: the two new lines are the only
+    difference."""
+    with_ = header(_listed())
+    assert ('explicit Toy(std::initializer_list<Nested> items, Params params = Params()) : Model("Toy", '
+            'detail::with_items(params, params.layers, items, "Toy", "layers").pack())') in with_
+    assert ("template <class First, class... Rest, std::enable_if_t<detail::varargs_items_v<Toy, First, Rest...>, "
+            "int> = 0>") in with_
+    assert "explicit Toy(const First &first, const Rest &...rest) : Toy({Nested(first), Nested(rest)...})" in with_
+    without = header(_listed(varargs=False))
+    assert "std::initializer_list<Nested> items" not in without and "detail::varargs_items_v" not in without
+    assert [x for x in with_.splitlines() if "std::initializer_list<Nested> items" not in x
+            and "detail::varargs_items_v" not in x] == without.splitlines()
+
+
+def test_sequence_of_gives_size_and_at_over_the_methods_answer():
+    """Lane w664a: the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) / model[i] as C++'s
+    protocol idiom, size() and at(i), each one call of that method; no "sequence_of": no such member."""
+    text = header(_listed(sequence=True))
+    assert "std::int64_t size() { return static_cast<std::int64_t>(layers().size()); }" in text
+    assert "NestedValue at(std::int64_t i) { return layers().take_nested(std::to_string(i)); }" in text
+    plain = header(dict(_listed(sequence=True), sequence_of=None))
+    assert "Outputs layers(" in plain and "NestedValue at(std::int64_t i)" not in plain

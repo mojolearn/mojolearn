@@ -1859,6 +1859,29 @@ def varargs_constructors(e, cls, other_form):
         "    }"]
 
 
+def sequence_lines(e, cls, names):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in C++'s protocol idiom (PROTOCOL_NAMES: len -> size, getitem -> at), over that method's answer: size() the
+    count of the items of the core's list (the RESULT's root, whose items detail::read_result makes the entries "0",
+    "1", ...), at(i) item i (from 0) as the one nested reader built it (a NestedValue: a layer's tuple). Each is one
+    call of the method, as Python's len(model) is; nothing is counted or built here. Every other class: no line."""
+    seq = e.get("sequence_of")
+    m = next((m for m, form in e.get("cpp_methods") or [] if m["name"] == seq and form == "result"
+              and not m.get("protocol")), None) if seq else None
+    if m is None:
+        return []
+    if any(x.get("protocol") in ("len", "getitem") for x, _form in e["cpp_methods"]):
+        raise ValueError("cpp_template: %s states sequence_of %s and a len / getitem protocol method: both would be its "
+                         "size() / at()" % (e["name"], seq))
+    get = method_name(m)
+    claim("class %s" % cls, names, "size", "the length of %s (sequence_of)" % m["name"])
+    claim("class %s" % cls, names, "at", "the item of %s (sequence_of)" % m["name"])
+    return ["    /// Python's len(model): the number of items %s() answers (the core's list)." % get,
+            "    std::int64_t size() { return static_cast<std::int64_t>(%s().size()); }" % get,
+            "    /// Python's model[i]: item i (from 0) of %s(), as the core nests it (a layer's tuple)." % get,
+            "    NestedValue at(std::int64_t i) { return %s().take_nested(std::to_string(i)); }" % get]
+
+
 def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
@@ -2039,6 +2062,7 @@ def class_lines(e, top, left_classes=None):
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))
             out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
+    out += sequence_lines(e, cls, names)
     for a, form, element in e["cpp_attributes"]:
         # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":

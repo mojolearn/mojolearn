@@ -1501,7 +1501,15 @@ def estimator_plan(e):
         # lane w664: the class-level "varargs" fact (gen_member_schema checks it: the first params entry, an estimator
         # list) as every template's varargs form reads it: the first param's plan, or None (a named constructor's
         # "varargs", make_pipeline's, is Python's form only: the other languages' named constructors keep their list
-        # form; every other class's constructor text is unchanged)
+        # form; every other class's constructor text is unchanged). Lane w664a, THE RULE for the method- and
+        # named-constructor-level "varargs" (Session.einsum's operands, Sequential.parallel's branches, make_pipeline's
+        # steps): the same schema fact, read by Python's template only. Elsewhere the argument stays the list it is:
+        # a C++ method ends with its Keywords, a Go method with its one variadic `opts ...CallOption` (Go allows one),
+        # Rust has no variadic, MATLAB's methods take name-value pairs after their positionals, Lean's and Mojo's
+        # methods take keyword arguments by name; Julia and R could, but a second form of a method is a second
+        # spelling the class-level case alone justifies (PyTorch's nn.Sequential(*modules), the class's one
+        # constructor). Pipeline, VotingClassifier, StackingClassifier and ColumnTransformer carry no class-level
+        # "varargs" (their first parameter is an estimator list too): this is None for them, their text unchanged
         "varargs_param": (params[0] if params and not e.get("constructs") and isinstance(e.get("varargs"), str)
                           and params[0]["name"] == e["varargs"] else None),
         # lane w664: the method of no input whose answer is the list that length / indexing read (Sequential.layers),
