@@ -3410,6 +3410,12 @@ std::string digest_any(const mojolearn::AnyArray &a) {
     }
 }
 
+// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list (a TEXT array: the
+// core's text digest, the same in every language); the dtype word TEXT and rows x cols its count x 1
+std::string digest_texts(const std::vector<std::string> &values) {
+    return mojolearn::digest(mojolearn::Input(values)) + "\tTEXT\t" + std::to_string(values.size()) + "x1";
+}
+
 // an estimator case: made by name with its values, fitted, its fitted digest, then its method as T. `steps` 0: X is
 // rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c: the Input of
 // rank 3, which the runtime passes as one rank-3 strided descriptor)
@@ -3597,15 +3603,22 @@ def _xl_states_cpp(plans):
             parts = c["elements"]
             out += ["        {", "            ++run;"]
             for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element: C++'s own list of str (the Input packs it once as a TEXT array)
+                    out.append("            static const std::vector<std::string> e%d = {%s};" % (
+                        j, ", ".join(cstr(v) for v in data)))
+                    continue
                 out.append("            static const %s e%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
             out += ["            bool written = false;", "            std::string why;",
                     "            try {",
                     "                if (made == nullptr) throw mojolearn::Error(\"no temporary directory\");",
                     "                const std::string path = std::string(made) + \"/\" + %s;" % cstr(c["file"]),
                     "                mojolearn::%s data;" % cls]
-            for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
-                out.append("                data.set(mojolearn::Input(e%d, {%d, %d}), %smojolearn::Keywords{{\"slot\", %s}, "
-                           "{\"key\", %s}});" % (j, rows, cols, "mojolearn::Input(), " * (n_arrays - 1),
+            for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
+                given = ("mojolearn::Input(e%d)" % j if dtype == cross_language.TEXT_DTYPE
+                         else "mojolearn::Input(e%d, {%d, %d})" % (j, rows, cols))
+                out.append("                data.set(%s, %smojolearn::Keywords{{\"slot\", %s}, "
+                           "{\"key\", %s}});" % (given, "mojolearn::Input(), " * (n_arrays - 1),
                                                  _cpp_value("str", slot), _cpp_value("str", key)))
             # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
             out += ["                %s;" % fn("adapters.single_cell.run", "{\"function\", %s}, {\"arguments\", %s}, "
@@ -3617,12 +3630,14 @@ def _xl_states_cpp(plans):
                     "                auto back = %s;" % fn("adapters.h5ad.read_h5ad", "{\"path\", Value(path)}"),
                     "                std::remove(path.c_str());",
                     "                written = true;"]
-            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (lane w669) the text element's answer is C++'s list of str (Outputs::texts), digested as that list
+                answer = ("digest_texts(got.texts(%s))" if dtype == cross_language.TEXT_DTYPE
+                          else "digest_any(got.array(%s))") % cstr(c["get_output"])
                 out += ["                try {",
                         "                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{\"slot\", %s}, "
                         "{\"key\", %s}});" % (_cpp_value("str", slot), _cpp_value("str", key)),
-                        "                    line(%s, %s, digest_any(got.array(%s)));" % (
-                            cstr(c["case"]), cstr(part), cstr(c["get_output"])),
+                        "                    line(%s, %s, %s);" % (cstr(c["case"]), cstr(part), answer),
                         "                } catch (const std::exception &e) {",
                         "                    refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(part)),
                         "                }"]
