@@ -1199,8 +1199,9 @@ def cmd_plan(a):
         if got:
             planned[target] = got
     record = read_program_record(a.record) if a.record else {}
-    # (the check programs of each library this plan builds; only when the caller says the job compiles them)
-    with_programs = list(targets) if (a.programs or a.record) else []
+    # (the check programs of each library this plan builds and of each set planned; only when the caller says the job
+    # compiles them)
+    with_programs = (list(targets) + sorted(t for t in planned if t not in targets)) if (a.programs or a.record) else []
     missing = []
     for target in with_programs:
         progs = planned.get(target) or dict(record.get("cpu" if target == "host" else "gpu", {}))
@@ -1416,8 +1417,8 @@ def main(argv=None):
     p = sub.add_parser("plan", help="THE PLAN of a job's library builds: their recorded seconds, the expected busy "
                        "cores over time and the job's cap")
     p.add_argument("--cores", type=int, required=True)
-    p.add_argument("--build", action="append", required=True, help="TARGET:MODE:PRIORITY (repeatable; priority 0 "
-                   "first, as the box job gives its library units)")
+    p.add_argument("--build", action="append", default=[], help="TARGET:MODE:PRIORITY (repeatable; priority 0 "
+                   "first, as the box job gives its library units; none: the check programs alone)")
     p.add_argument("--units-map", default=str(REPO / "tools" / "ops" / "capi_units.json"),
                    help="the unit map whose front and units each build compiles (every one: an upper bound, the "
                    "store's hits are not known before the keys)")

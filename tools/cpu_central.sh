@@ -422,7 +422,7 @@ plan_cap() {
     if [ -z "$targets" ] || [[ ",$targets," == *,host,* ]]; then builds+=(--build host:identical:0); fi
     if [ "$tier" = compile ] || [ "$tier" = main ] || [ "$fast" = 1 ]; then
         for t in sm_80 gfx942; do
-            if [ -z "$targets" ] || [[ ",$targets," == *",$t,"* ]]; then builds+=(--build "$t:fast:1"); fi
+            if [ -z "$targets" ] || [[ ",$targets," == *",$t,"* ]]; then builds+=(--build "$t:fast:2"); fi
         done
     fi
     [ ${#builds[@]} -gt 0 ] || return 0
