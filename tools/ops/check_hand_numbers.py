@@ -153,7 +153,10 @@ TABLES: dict[str, dict] = {
         "names": r"REG_(?!MO_)[A-Z0-9_]+|METRICS_REG_GP_R2",
         "files": ["metrics/metrics_reg_run.mojo", "metrics/metrics_reg_entry.mojo"]},
     "MODEL_OPERATION_COUNT": {"all_before": True},
-    "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+"},
+    # lane w622-untangle-hubs: the count is core/member_family_count.mojo's; the codes are the record's and its leaves'
+    # (the leaves' `MEMBER_FAMILY_<NAME>_NAME` texts have no integer value and are not codes)
+    "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+", "files": ["core/member_families.mojo"],
+                            "leaf_prefix": "core/member_family_"},
     "TSVD_NATIVE_COUNT": {"names": r"TSVD_(MODE|VENDOR|CAPABILITIES|QFIX|FIT|QUERY|OPEN|CLOSE)"},
     "GP_NATIVE_COUNT": {"names": r"GP_(MODE|VENDOR|CAPABILITIES|GPR_\w+|GPC_\w+|THETA|LEASE_\w+|CHOL_\w+)"},
     "BGMM_NATIVE_COUNT": {"names": r"BGMM_NATIVE_(MODE|FIT|SCORE)"},
@@ -536,6 +539,11 @@ def find_tables(root: str, scans: list[FileScan], literal_arms: dict[str, list])
                     rx = re.compile(spec["names"])
                     files = spec.get("files")
                     pool = [scan] if files is None else [by_rel[f] for f in files if f in by_rel]
+                    # lane w622-untangle-hubs: a table whose codes are also LEAF modules of one prefix (the member
+                    # families since core/member_families.mojo's record closed: core/member_family_<name>.mojo)
+                    prefix = spec.get("leaf_prefix")
+                    if prefix:
+                        pool += [by_rel[r] for r in sorted(by_rel) if r.startswith(prefix) and by_rel[r] not in pool]
                     codes = [c for s in pool for c in s.consts
                              if rx.fullmatch(c.name) and c.value is not None and c is not count]
                 if "literals" in spec:

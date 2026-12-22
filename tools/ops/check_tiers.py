@@ -23,7 +23,9 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             An adapter replaying a scope is not its suite: only its failure joins the table.
   main    THE GATE FOR MERGING TO MAIN (tools/cpu_central.sh check <sha> main, lane w26-evidence): every native check,
             every adapter replaying every case and THE VERIFY SMOKE (one row, `verify-smoke cpu`: the verify lanes of
-            one unit, the refusals and the tamper check; the per-unit verify rows are the release's, lane
+            one unit and THE MODEL-IMPORT LANES (lane w621: the data file src/capi/tests/verify_smoke_lanes.txt the C
+            runner reads, keyed by their units too: tools/ops/verdict_table.py smoke_model_units), the refusals and
+            the tamper check; the per-unit verify rows are the release's, lane
             w99-verify-release-only) are CONSIDERED, and THE EVIDENCE TABLE
             (tools/ops/verdict_table.py) decides what really runs: only the rows whose key is stale or missing; every
             other row is carried with the sha it was proven at. Green, `tools/cpu_central.sh evidence <id>` writes

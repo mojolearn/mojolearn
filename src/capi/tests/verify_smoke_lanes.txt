@@ -1,0 +1,70 @@
+# THE MODEL-IMPORT LANES of the verify smoke (lane w621; Andrew, 2026-12-23: "the model imports are cheap and belong in
+# CI"). DATA, not code: one verify test name a line, '#' comment lines and blank lines ignored. The one list: the C
+# runner reads it at run time (src/capi/tests/smoke_verify.h verify_smoke_lanes; MOJOLEARN_VERIFY_SMOKE_LANES names
+# another file) and runs these lanes through verification.lanes(lanes=...) beside the smoke's unit, and
+# tools/ops/verdict_table.py reads it (smoke_model_lanes) for the `verify-smoke cpu` row's key and judgment. The names
+# are defined once, in the schema (src/core/schema/verify_lanes.d/); tools/tests/test_evidence_in_archive.py fails on a
+# name that is no verify test of the index or has no fault arm on the CPU and the GPU column, and the smoke fails when
+# verification.lanes refuses a name or fewer lanes ran than are listed. Every lane here runs on the CPU column (none is
+# gpu_only: the smoke is the CPU column's). The paper's model-import claims (docs/verification/PAPER_EVIDENCE.md):
+# ONNX exported from PyTorch, the three packaged networks, ONNX write and read, Hugging Face tokenizer.json files,
+# causal-LM checkpoints and safetensors, and the tree model files of XGBoost, LightGBM and CatBoost. Sizes (not
+# measured): the largest is MobileNet V3 Small, one 224 x 224 forward pass of about 0.06 G multiply-adds; BERT-Tiny a
+# few M; the rest are graphs of a few nodes, language models of vocabulary 16 and tokenizer files of a few hundred
+# tokens.
+#
+# the three packaged networks
+identity.models-catalog.mnist-12-run
+identity.models-catalog.mobilenet-v3-small-run
+identity.models-catalog.bert-tiny-run
+# ONNX read and run
+identity.sequence-onnx-import.mlp
+identity.sequence-onnx-import-named.declared-order
+identity.sequence-onnx-import-named.by-name-reordered
+identity.sequence-onnx-import-ops.pools
+identity.sequence-onnx-import-ops.conv
+identity.sequence-onnx-import-ops.slice-tile-topk
+identity.sequence-onnx-import-ops.castlike
+identity.sequence-onnx-import-ops.gather-elements
+identity.sequence-onnx-import-ops.einsum-range-scatter
+identity.sequence-onnx-import-readers.nonzero-nms
+identity.sequence-onnx-import-readers.pools-dilated-ceil
+identity.cover2.onnx-read.import
+# ONNX write and read back
+identity.onnx-port.sequential-write-read
+identity.onnx-ext.forest.write-load
+# Hugging Face causal LMs, checkpoints and safetensors
+identity.hf-causal-lm.forward
+identity.hf-causal-lm.generate
+identity.hf-causal-lm.generate-scores
+identity.hf-causal-lm-stream.sampled
+identity.hf-causal-lm-text.generate-text
+identity.hf-causal-lm-text.stream-text
+identity.nn-pg-causal-lm.state-dict-round-trip
+identity.nn-pg-causal-lm.load-while-streaming-refused
+identity.psd-causal-lm.forward
+identity.psd-causal-lm.generate
+identity.psd-causal-lm-text.generate-text
+identity.cover2.causal-lm.state-step
+identity.hf-checkpoint.safetensors-read
+identity.hf-checkpoint.checkpoint-read
+identity.hf-model-surface.config-from-json
+identity.safetensors-widen-f16
+# tokenizers
+identity.hf-tokenizer.decode-bytes
+identity.hf-tokenizer.llama3
+identity.hf-tokenizer.qwen2
+identity.cover2.tokenizer.from-pretrained
+identity.tokenizer-json.digits-added-holes
+identity.tokenizer-json.unigram-metaspace
+identity.tokenizer-json.wordpiece-bert
+identity.tokenizer-json.encode-batch
+identity.tokenizer-json.bpe-byte-fallback
+identity.tokenizer-json.long-word
+identity.bpe-tokenizer.from-files
+identity.cover2.bpe-tokenizer.ranks-file
+# tree model files
+identity.trees-import-model
+identity.trees-import-catboost
+identity.trees-import-catboost-onehot
+identity.trees-import-catboost-combination

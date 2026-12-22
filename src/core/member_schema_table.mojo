@@ -8,7 +8,10 @@ The finish and hook dispatch is core/member_schema_dispatch.mojo. An importer th
 an estimator only imports core/member_schema_index.mojo (no hash: its bytes do not move with an estimator's
 contents); one that needs the hash only, core/member_schema_hash.mojo. Constants and forwards: no state."""
 from core.member_schema_types import SchemaEstimator
-from core.member_schema_index import schema_name_at, schema_estimator_at
+from core.member_schema_index import schema_estimator_at
+# lane w622-untangle-hubs: this module is the front's alone (the C enumeration's names), so it reads the
+# directory's constants directly, as it read the generated index's: no lookup per name asked
+from core.member_schema_directory import schema_directory_here
 
 comptime SCHEMA_ESTIMATOR_COUNT = 467
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
@@ -42,7 +45,7 @@ def schema_public_index(k: Int) -> Int:
 @always_inline
 def schema_estimator_name(index: Int) -> String:
     """The public class name of estimator `index` ("" outside the table)."""
-    return schema_name_at(index)
+    return schema_directory_here().name_at(index)
 
 
 @always_inline

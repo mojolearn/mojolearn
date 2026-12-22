@@ -32,7 +32,7 @@ Serial by nature.
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX, MEMBER_FAMILY_COUNT
+from core.member_families import MEMBER_FAMILY_SURVIVAL, MEMBER_FAMILY_SURVX, MEMBER_FAMILIES_LIMIT
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal,
     member_route_mode_refusal, member_route_vendor_refusal,
@@ -62,7 +62,7 @@ def surv_route_serves(family: Int) -> Bool:
 def surv_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request these rows cannot route, or "" when they can, in the resolver's order
     (core/member_route_resolve.mojo `member_route_refusal`: family, device, vendor, mode) and words."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     if not surv_route_serves(family):
         return ("NotImplementedError: mojolearn core: member family " + String(family)

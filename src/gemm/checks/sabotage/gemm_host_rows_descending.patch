@@ -2,7 +2,7 @@ diff --git a/gemm/host/gemm_host_rows.mojo b/gemm/host/gemm_host_rows.mojo
 index ef15be1af..ddc60d716 100644
 --- a/gemm/host/gemm_host_rows.mojo
 +++ b/gemm/host/gemm_host_rows.mojo
-@@ -172,7 +172,8 @@ def ghr_panel_chain(arow: GhrPtr, panel: GhrPtr, pb: Int, pe: Int, dst: GhrPtr,
+@@ -176,7 +176,8 @@ def ghr_panel_chain(arow: GhrPtr, panel: GhrPtr, pb: Int, pe: Int, dst: GhrPtr,
      var e1 = em
      var e2 = em
      var e3 = em
