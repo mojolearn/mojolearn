@@ -6124,6 +6124,11 @@ def fit_with_test(
     ctx.synchronize()
     _ = fv_part^  # past the drain (step-33 race class, device side)
     _ = fv^  # past the drain (step-33 race class, device side)
+    # past the drain too: the final loss launch only queues, and reads or writes all four (lane w697b)
+    _ = len(cursor)
+    _ = len(row_index)
+    _ = len(stats)
+    _ = len(mag_part)
     if (
         h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_load(0)
         == DEAD_DEVICE_POISON

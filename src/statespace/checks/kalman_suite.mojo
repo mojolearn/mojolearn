@@ -258,6 +258,7 @@ def check_turn_jacobian() raises:
             var fd = (Float64(hi[i]) - Float64(lo[i])) / (2.0 * Float64(h))
             require(abs(fd - Float64(j[i * 5 + k])) <= 2.0e-3, "constant-turn Jacobian (" + String(i) + ", "
                     + String(k) + "): " + String(j[i * 5 + k]) + " against " + String(fd))
+    _ = len(cf)  # lane w697: read through cfp in every step of the loop above (it was last named where cfp was taken)
 
 
 def check_pinned_order_and_atan() raises:
@@ -271,6 +272,8 @@ def check_pinned_order_and_atan() raises:
     var vp: SP = v.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     # the tree adds lanes (0, 2) and (1, 3) first: (1e8 - 1e8) + (1 + 1) = 2; a left-to-right chain gives 1
     require(tdot[4](ap, 1, vp, 1, 4) == Float32(2.0), "tdot must fold as the pinned tree")
+    _ = len(a)  # lane w697: read through ap / vp above, each last named where its pointer was taken
+    _ = len(v)
     _close(Float64(s_atan2(Float32(1.0), Float32(1.0))), 3.141592653589793 / 4.0, 2.0e-7, "atan2(1, 1)")
     _close(Float64(s_atan2(Float32(1.0), Float32(-1.0))), 3.0 * 3.141592653589793 / 4.0, 2.0e-7, "atan2(1, -1)")
     _close(Float64(s_atan2(Float32(-1.0), Float32(-1.0))), -3.0 * 3.141592653589793 / 4.0, 2.0e-7,
@@ -316,6 +319,10 @@ def check_uc_local_level_likelihood() raises:
     require(gj_inverse[4](wmat(wp, nb, W_UF), n, wmat(wp, nb, W_AUG), wmat(wp, nb, W_LP)) == 0, "F^-1")
     _uc_vars(flags, 0, n, thp, Float32(1.0), wmat(wp, nb, W_UQ), wmat(wp, nb, W_UV), vop)
     require(uc_loglik[4](nt, n, nb, yp, ltp, wp, resp) == 0, "the exact diffuse likelihood must exist")
+    # lane w697: read through wp / ltp / thp above, each last named where its pointer was taken
+    _ = len(ws)
+    _ = len(lt)
+    _ = len(theta)
     # the same likelihood: the covariance filter over y_1 .. y_{nt-1} from x = y_0, P = s2_irregular + s2_level
     var c = Case(1, nt - 1, 1, 1)
     for t in range(nt - 1):

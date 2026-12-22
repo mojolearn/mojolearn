@@ -4475,7 +4475,6 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         else:
             call.value = seam_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows * per)
         _ = len(predicted)
-        _ = len(seq_words)  # read by the predict through predict.params (W-SEQ-SCORE)
         _ = len(w_held)
     else:
         # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
@@ -4542,6 +4541,9 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     _ = sp_held.form  # its CSR, dense copy and record are read through the predict's views (lane sparse)
     _ = len(x_held)  # read through the views above: keep them alive past the metric
     _ = len(seq_held)  # a per-step y's gathered labels, read through call.y
+    # read by the predict through predict.params (W-SEQ-SCORE) in BOTH arms (lane w697: it was named in the labels arm
+    # only, so a regressor's predict read the freed option words)
+    _ = len(seq_words)
     _ = len(xg_held)
     _ = len(y_held)
     _ = len(w_held)

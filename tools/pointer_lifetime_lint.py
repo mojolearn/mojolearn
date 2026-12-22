@@ -17,16 +17,25 @@ WHAT IS AN ADDRESS (the forms that drop the owner's origin): `Int(OWNER.unsafe_p
 `Int(UnsafePointer(to=OWNER))`, `OWNER.unsafe_ptr().unsafe_origin_cast[...]` and the helpers of ADDRESS_HELPERS
 (`f5_addr(OWNER)`, core/fn_f5_shared.mojo: `Int(field.data.unsafe_ptr())`), where OWNER is a `var` of the
 function's body declared before the statement (a `ref R = OWNER...` makes R an alias of OWNER). A pointer that keeps
-its origin (`OWNER.unsafe_ptr()` handed on as it is) is not followed; arguments are the caller's to keep.
+its origin (`OWNER.unsafe_ptr()` handed on as it is) is not followed; arguments are the caller's to keep. NOT a take
+(lane w697, 2026-12-23, from the triage of the second full run): `Int(OWNER.unsafe_ptr()[k])` and
+`Int(OWNER.unsafe_ptr().unsafe_load(k))` (a VALUE loaded through the owner's own pointer); a take through a pointer
+local, `Int(slot[].words.unsafe_ptr())` or through `ref R = slot[]...` (the storage is the pointee's: a process-lifetime
+slot, a store's cell; an Optional / ArcPointer / OwnedPointer / `Pointer(to=x)` declaration is still followed).
 
 WHERE THE ADDRESS GOES. A statement `var H = <constructor>(...)`, `H = Int(...)`, `H[k] = ...`, `H.f = ...`,
 `H = [...]` or `H.append(...)` stores it in a HOLDER H (a constructor is `Int(`, a list literal, or a capitalized type
 such as `_F64P(`, `MutPointer[..](`, `XlFitRequest(`; an assignment whose right side reads through the fresh address,
-`T(unsafe_from_address=Int(..))[i]`, or calls a lower-case function stores a value, not the address). Holders
+`T(unsafe_from_address=Int(..))[i]`, or calls a lower-case function stores a value, not the address; so does an
+append of a lower-case function's value, a `String(..)` made of the bytes copies them, and a method's answer on a
+constructed value, `Driver(e).fit(Request(.., addr))`, or a scalar cast of a function's answer, `Float64(f(addr))`,
+is a value: lane w697). Holders
 propagate: a later `var Y = H + off`, `var Y = T(unsafe_from_address=H)`, `X[k] = H`, `X.append(H)` or a list or
 constructor holding H makes Y / X a holder, and a nested `def` (a closure: `host_parallelize(task, n)`) that names a
 holder makes the closure's name one. A holder named inside a loop that began after the address was taken is in use
-until the loop's last line.
+until the loop's last line. A holder's keep-alive (`_ = len(H)`, `_ = H^`) reads nothing through it: not a use. A
+holder's name past the block of its `var` (the next branch's own `var addresses`, a closure's local, the next loop's
+`var call`) is another variable: not a use either (`scope_end`; a `comptime` branch's body is not taken as a block).
 
 RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the address is taken at):
   ptr-outlives-owner  a holder is named on a later line than the owner's last named use (`_ = len(OWNER)`,
@@ -39,6 +48,12 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       argument of a call (`f(Int(c.unsafe_ptr()), c)`: the borrow lasts through the call).
   ptr-realloc         the owner is appended to, extended, resized, reserved, inserted into or replaced (`OWNER = `)
                       after the address was taken and before the holder's last use: the storage moves.
+  queued-buffer       (lanes w697, w697b) a local device buffer handed to a launch through a HELPER is not named at or
+                      after the function's next `synchronize()`: the queued work may read it freed. Two forms
+                      (`_queued_findings`): a pointer helper, `_p(d_x)` (defined in the file, or one of
+                      POINTER_HELPERS imported into it), and a function that queues launches over the buffers it is
+                      handed and returns without waiting, `gemm_nt(ctx, out, x, d_t, ..)` (LAUNCH_HELPERS). A buffer
+                      named in a launch statement itself (`d_x.unsafe_ptr()`) is not judged.
 A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
 and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
 borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
@@ -69,12 +84,12 @@ import mojo_name_lint as names  # noqa: E402  (strip, _line_depths, _join_contin
 from identity_math_lint import import_rel  # noqa: E402  (src/ files named import-root-relative, as every lint)
 
 ALLOW = "tools/pointer_lifetime_lint_allow.txt"
-RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc")
+RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc", "queued-buffer")
 
 _DEF = re.compile(r"^([ \t]*)def[ \t]+([A-Za-z_]\w*)")
 _LOOP = re.compile(r"^([ \t]*)(?:comptime[ \t]+)?(?:for|while)\b")
 _VAR = re.compile(r"^[ \t]*var[ \t]+([A-Za-z_]\w*)\b")
-_REF = re.compile(r"^[ \t]*ref[ \t]+([A-Za-z_]\w*)[ \t]*=[ \t]*([A-Za-z_]\w*)")
+_REF = re.compile(r"^[ \t]*ref[ \t]+([A-Za-z_]\w*)[ \t]*=[ \t]*([A-Za-z_]\w*)(\[\])?")
 #: an assignment: target name, its subscript / field path, the right side
 _ASSIGN = re.compile(r"^[ \t]*(?:var[ \t]+)?([A-Za-z_]\w*)((?:\[[^\]]*\]|\.\w+)*)[ \t]*(?::[^=]*)?=(?!=)(.*)$", re.S)
 _APPEND = re.compile(r"^[ \t]*([A-Za-z_]\w*)\.(?:append|extend|insert)\(")
@@ -100,6 +115,58 @@ KEYWORDS = frozenset(("if", "elif", "else", "for", "while", "return", "try", "ex
                       "comptime", "def", "struct", "var", "ref", "pass", "break", "continue"))
 #: a right side that is the owner's pointer recast to an untracked origin (`var cp = col.unsafe_ptr().unsafe_origin_cast[..]()`)
 _RECAST = re.compile(r"\s*(?:[A-Za-z_][\w.\[\]]*\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\[|" + _HELPER + r"\()")
+#: lane w697 (2026-12-23): what follows `Int(OWNER.unsafe_ptr()` when the Int is of a VALUE loaded through the owner's
+#: own (origin-carrying) pointer, `Int(h.unsafe_ptr()[k])` / `Int(h.unsafe_ptr().unsafe_load(k))`: no address is kept
+#: (the drained status word, a count read back from a host buffer: about seventy findings of the second full run)
+_LOADED = re.compile(r"\s*(?:\.\s*bitcast\s*\[[^\]]*\]\s*\(\s*\)\s*)?(?:\[|\.\s*(?:unsafe_load|load)\s*[\[(])")
+#: lane w697: a String made of an address's bytes (`String(from_utf8=span)`, `String(StringSlice(..))`) copies them; it
+#: holds no address
+_STRING_COPY = re.compile(r"\s*String\s*\(")
+#: lane w697: an appended value that is a lower-case function's answer (`out.append(score_of(h, n))`) or a String copy
+#: (an address helper's answer, `f5_addr(x)`, is an address: still kept)
+_VALUE_OF = re.compile(r"\s*(?!" + _HELPER + r"\s*\()(?:[a-z_]\w*|String)\s*\(")
+#: lane w697: a declaration whose `[]` is an owning wrapper's value (an Optional, an ArcPointer, an OwnedPointer) or a
+#: pointer to another local of the function (`UnsafePointer(to=x)`): its `X[]` path is not a pointer to storage the
+#: function does not own
+_OWNING_DEREF = re.compile(r"\b(?:Optional|ArcPointer|OwnedPointer|Box)\b|(?<![\w.])(?:Unsafe)?Pointer\s*\(\s*to\s*=")
+
+
+def _method_value(rhs):
+    """Whether a right side is a method's answer on a constructed value, `Driver(entry).fit(Request(.., addr, ..))`:
+    the status or count the call answers, not the address its argument carried (lane w697)."""
+    m = re.match(r"\s*_?[A-Z]\w*\s*(?:\[[^\]]*\]\s*)?\(", rhs)
+    if not m:
+        return False
+    close = names._match_close(rhs, m.end() - 1)
+    # (a pointer's own recasts and copies hand the address on: `_F64P(..).bitcast[..]()` is still a holder)
+    return re.match(r"\s*\.\s*(?!(?:bitcast|unsafe_origin_cast|address_space_cast|unsafe_ptr|copy|offset)\b)"
+                    r"[A-Za-z_]\w*\s*[\[(]", rhs[close + 1:]) is not None
+
+
+#: lane w697: a scalar cast of a lower-case function's answer, `Float64(order_median(p, 0, m))`,
+#: `Int64(zpk2sos_unit(.., _dw(Int(ws.unsafe_ptr()))))`: a value (an address helper's answer is still an address)
+_SCALAR_OF_CALL = re.compile(r"\s*(?:Int|Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|Float16|Float32|Float64|Bool)"
+                             r"\s*\(\s*(?!" + _HELPER + r"\s*\()[a-z_]\w*\s*\(")
+
+
+def _value_rhs(rhs):
+    """A right side that is a value even though it starts like a constructor: a String copy, a method's answer on a
+    constructed value, a scalar cast of a function's answer."""
+    return bool(_STRING_COPY.match(rhs) or _SCALAR_OF_CALL.match(rhs)) or _method_value(rhs)
+
+
+def _stores(rhs):
+    """Whether a right side (or an appended value) keeps an address it names: a constructor, a list literal or a
+    pointer recast, never a String (it copies the bytes), a method's answer or a lower-case function's value."""
+    return not _value_rhs(rhs) and bool(_CTOR.match(rhs) or _RECAST.match(rhs))
+
+
+@functools.lru_cache(maxsize=None)
+def _keep_alive(name):
+    """A statement that only names `name` again (`_ = len(H)`, `_ = len(H.f)`, `_ = H^`, `_ = H.f`): the keep-alive of
+    an address LIST, no read through an address it holds (lane w697)."""
+    n = re.escape(name)
+    return re.compile(r"^\s*_\s*=\s*(?:len\(\s*" + n + r"(?:\.\w+)*\s*\)|" + n + r"(?:\.\w+)*\s*\^?)\s*$")
 
 
 @functools.lru_cache(maxsize=None)
@@ -137,6 +204,21 @@ def _named(text, name):
     return False
 
 
+def _named_besides(text, name, field):
+    """`_named`, except that a read of another field of `name` (`name.state`, not a method call) is not a naming: the
+    holder keeps the address in `name.field` only (lane w697: `call.params = Int(words.unsafe_ptr())`, then
+    `return call.state`). The whole value (`f(call)`, `call = ..`, `call.copy()`) and `name.field` itself still are."""
+    for m in _word(name).finditer(text):
+        after = text[m.end():]
+        if re.match(r"[ \t]*=(?!=)", after) and text[:m.start()].rstrip().endswith(("(", ",")):
+            continue
+        f = re.match(r"\s*\.\s*([A-Za-z_]\w*)\s*(\()?", after)
+        if f and f.group(1) != field and not f.group(2):
+            continue
+        return True
+    return False
+
+
 def _bare_argument(text, name):
     """Whether `name` is a whole argument of a call in `text` (borrowed for the call: alive through it)."""
     for m in re.finditer(r"([(,])\s*" + re.escape(name) + r"\s*(?=[,)])", text):
@@ -169,9 +251,9 @@ def _holder_of_take(stmt):
         target, rhs = m.group(1), m.group(3)
         if target == "_" or target in KEYWORDS or _DEREF.search(rhs):
             return None
-        return target if (_CTOR.match(rhs) or _RECAST.match(rhs)) else None
+        return target if _stores(rhs) else None
     m = _APPEND.match(stmt)
-    if m and not _DEREF.search(stmt):
+    if m and not _DEREF.search(stmt) and not (_VALUE_OF.match(stmt[m.end():]) or _value_rhs(stmt[m.end():])):
         return m.group(1)
     return None
 
@@ -187,12 +269,17 @@ def _derived(stmt, held):
         carried = [h for h in held if _carries(rhs, h)]
         if not carried:
             return None
-        if _CTOR.match(rhs) or any(re.match(r"\s*" + re.escape(h) + r"\s*(?:[-+].*)?$", rhs, re.S) for h in carried):
+        if (_CTOR.match(rhs) and not _value_rhs(rhs)) or any(
+                re.match(r"\s*" + re.escape(h) + r"\s*(?:[-+].*)?$", rhs, re.S) for h in carried):
             return target
         return None
     m = _APPEND.match(stmt)
-    if m and m.group(1) not in held and any(_carries(stmt[m.end():], h) for h in held):
-        return m.group(1)
+    if m and m.group(1) not in held:
+        arg = stmt[m.end():]
+        # lane w697: `out.append(f(h))` appends a lower-case function's value and `out.append(String(..h..))` a copy:
+        # neither keeps the address (an offset `h + 4 * k`, a constructor or a list still does)
+        if not (_VALUE_OF.match(arg) or _value_rhs(arg)) and any(_carries(arg, h) for h in held):
+            return m.group(1)
     return None
 
 
@@ -244,8 +331,10 @@ class _Function:
 
     def __init__(self, lines, depths, lo, hi):
         self.stmts = _statements(lines, depths, lo, hi)
+        self.lines = lines
         self.text = {s: "\n".join(lines[s:e + 1]) for s, e in self.stmts}
         self.loops, self.closures, self.owners, self.aliases = [], [], {}, {}
+        self.deref_aliases = set()  # `ref R = OWNER[]...`: R is reached through the pointer OWNER
         for s, e in self.stmts:
             first = lines[s]
             if _LOOP.match(first):
@@ -260,34 +349,96 @@ class _Function:
             m = _REF.match(lines[s])
             if m and m.group(2) in self.owners:
                 self.aliases[m.group(1)] = m.group(2)
+                if m.group(3):
+                    self.deref_aliases.add(m.group(1))
 
-    def spread(self, base, after):
+    def through_pointer(self, base, owner, path):
+        """Whether the take reaches its storage through the pointer `owner` (`Int(slot[].words.unsafe_ptr())`, a
+        `ref R = slot[]...` alias): the storage is the pointee's (a process-lifetime slot, a store's cell, an export
+        block), which the local pointer does not own and its last naming cannot free (lane w697). Not when the owner's
+        declaration is an owning wrapper or a pointer to another local (`_OWNING_DEREF`)."""
+        if not (path.startswith("[]") or base in self.deref_aliases):
+            return False
+        return not _OWNING_DEREF.search(self.text[self.owners[owner]])
+
+    def spread(self, base, after, intro=None):
         """`base` and every name that carries it after statement start `after`: derived holders and the closures that
-        name one, to a fixed point."""
-        held, grown = set(base), True
+        name one, to a fixed point. `intro` (when given) gets each derived holder's first carrying statement."""
+        held, grown, bounds = set(base), True, {}
+
+        def live(s):
+            # the holders statement s can name: with `intro`, not past the block of a holder's `var` (scope_end)
+            if intro is None:
+                return held
+            for h in held:
+                if h in intro and h not in bounds:
+                    bounds[h] = self.scope_end(h, intro[h])
+            return {h for h in held if bounds.get(h) is None or s < bounds[h]}
+
         while grown:
             grown = False
             for s, _e in self.stmts:
                 if s <= after:
                     continue
-                d = _derived(self.text[s], held)
+                d = _derived(self.text[s], live(s))
                 if d and d not in held:
                     held.add(d)
                     grown = True
+                    if intro is not None:
+                        intro.setdefault(d, s)
             for cs, ce, cname in self.closures:
                 if cs > after and cname not in held and any(
-                        _named(self.text[s], h) for s, _e in self.stmts if cs <= s <= ce for h in held):
+                        _named(self.text[s], h) for s, _e in self.stmts if cs <= s <= ce for h in live(s)):
                     held.add(cname)
                     grown = True
         return held
 
-    def last_use(self, held, take_start, take_end):
+    def scope_end(self, name, at):
+        """The first statement past the block of the `var name` that statement `at` sees (the latest one at or before
+        it), or None (no such `var`: an argument, a closure; or the block runs to the function's end). Mojo's `var` is
+        block-scoped: a later `name` past that block is ANOTHER variable (the next branch's own `var addresses`, a
+        closure's local, the next loop's `var call`), never a use of this one (lane w697)."""
+        decl = None
+        pattern = re.compile(r"^[ \t]*var[ \t]+" + re.escape(name) + r"\b")
+        for s, _e in self.stmts:
+            if s > at:
+                break
+            if pattern.match(self.lines[s]):
+                decl = s
+        if decl is None:
+            return None
+        ind = _indent(self.lines[decl])
+        opener = None
+        for s, _e in self.stmts:
+            if s >= decl:
+                break
+            if _indent(self.lines[s]) < ind:
+                opener = s
+        if opener is not None and re.match(r"^[ \t]*comptime\b", self.lines[opener]):
+            return None  # a compile-time branch's body: not followed as a block of its own
+        for s, _e in self.stmts:
+            if s > at and _indent(self.lines[s]) < ind:
+                return s
+        return None
+
+    def last_use(self, held, take_start, take_end, intro=None, fields=None):
         """The position through which the holders are in use (a line; + 0.5 when a loop that began after the take holds
-        the use), or None when nothing names them after the take."""
+        the use), or None when nothing names them after the take. With `intro` (holder -> the statement that made it
+        one), a holder is not followed past the block of its `var` (`scope_end`). With `fields` (holder -> the one field
+        the address was stored in, `call.params = Int(..)`), a read of ANOTHER field of it (`return call.state`) is not
+        a use (`_named_besides`)."""
+        bounds = {h: self.scope_end(h, intro[h]) for h in held if intro and h in intro}
+        fields = fields or {}
         best = None
         for s, e in self.stmts:
-            if s <= take_end or not any(_named(self.text[s], h) for h in held):
+            if s <= take_end:
                 continue
+            live = [h for h in held if bounds.get(h) is None or s < bounds[h]]
+            if not any((_named_besides(self.text[s], h, fields[h]) if h in fields else _named(self.text[s], h))
+                       for h in live):
+                continue
+            if any(_keep_alive(h).match(self.text[s]) for h in live):
+                continue  # lane w697: `_ = len(H)` names the address list, it reads nothing through it
             pos = float(e)
             for ls, le in self.loops:
                 if ls > take_start and ls <= s <= le:
@@ -340,16 +491,22 @@ def analyze(path, text):
     lines = code.split("\n")
     depths = names._line_depths(code, len(lines))
     found = []
+    helper_calls = _pointer_helper_calls(code)  # the queued-buffer rule's pointer helpers, read once per file
     for fname, lo, hi in _functions(lines, depths):
         fn = _Function(lines, depths, lo, hi)
         seen = set()
         for s, e in fn.stmts:
             stmt = fn.text[s]
             for m in _TAKE.finditer(stmt):
-                base = m.group(1) or m.group(3) or m.group(5) or m.group(7)
+                group = next(g for g in (1, 3, 5, 7) if m.group(g))
+                base, reach = m.group(group), m.group(group + 1) or ""  # the owner and its path (`[].words`)
                 owner = fn.aliases.get(base, base)
                 if owner == "self" or owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
                     continue
+                if group == 1 and _LOADED.match(stmt, m.end()):
+                    continue  # lane w697: Int() of a value loaded through the owner's own pointer, not an address
+                if fn.through_pointer(base, owner, reach):
+                    continue  # lane w697: the owner is a pointer; the storage is its pointee's
                 seen.add((s, owner))
                 life, life_line, moved = fn.owner_life(owner, s, e)
                 if moved:
@@ -364,8 +521,11 @@ def analyze(path, text):
                                       f"before the call reads it (AGENTS.md part 6); name it again after the "
                                       f"statement (`_ = len({owner})`)"))
                     continue
-                held = fn.spread({holder}, s)
-                use = fn.last_use(held, s, e)
+                intro = {holder: s}
+                held = fn.spread({holder}, s, intro)
+                assigned = _ASSIGN.match(stmt)
+                field = re.fullmatch(r"\.(\w+)", assigned.group(2)) if assigned and assigned.group(1) == holder else None
+                use = fn.last_use(held, s, e, intro, {holder: field.group(1)} if field else None)
                 if use is None:
                     continue
                 grown = fn.grows(owner, e, int(use))
@@ -379,7 +539,105 @@ def analyze(path, text):
                                   f"{int(use) + 1}, after `{owner}`'s last named use at line {life_line + 1}: Mojo "
                                   f"frees a local at its last named use (AGENTS.md part 6); name `{owner}` again past "
                                   f"line {int(use) + 1} (`_ = len({owner})`)"))
+        found.extend(_queued_findings(path, fname, fn, helper_calls))
     return found
+
+
+#: lane w697 (2026-12-23): a file's own helpers that hand a device buffer's pointer to a launch (`def _p(mut b:
+#: DeviceBuffer[DType.float32]) -> FP`, x_neighbors/iter_device.mojo; `_fp`, `_ip`, `_bp` in other families; lane w697b:
+#: any name, and the parametric form `def _dp[dt: DType](mut b: DeviceBuffer[dt])`). A helper that answers an `Int` hands
+#: nothing to a launch (query_x_held.mojo `_buf_addr`, whose answer is only compared; an address stored and read later
+#: is the first three rules' business)
+_DEVICE_HELPER = re.compile(r"^def[ \t]+(\w+)(?:\[[^\]\n]*\])?\((?:mut |read |imm )?\w+: DeviceBuffer\[[^\]]*\]\)\s*->"
+                            r"(?!\s*Int\b)", re.M)
+#: lane w697b: the pointer helpers other files import (x_decomp/device.mojo `_p`, x_ann/pq_launch_words.mojo `_dp`,
+#: tokenizer/gpu/bpe_gpu.mojo `_p8` / `_p32` / `_p64`): judged in a file that imports the name
+POINTER_HELPERS = ("_p", "_dp", "_p8", "_p32", "_p64")
+_IMPORTED = re.compile(r"^[ \t]*from[ \t]+\S+[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
+#: lane w697b (2026-12-22): the functions that QUEUE launches over the device buffers they are handed and return
+#: without waiting, each read whole and every caller with it (~/mojolearn-evidence/w697/triage.tsv). The contract is
+#: gemm_identical.mojo `identical_gemm_into`'s: "nothing here waits, and the caller must keep every buffer alive past
+#: its own ctx.synchronize()". A helper that waits before it returns (pca_transform, _column_variance, _svd_on) is not
+#: one. A new queue-only helper over a caller's DeviceBuffer gets its name here in the change that adds it.
+LAUNCH_HELPERS = frozenset((
+    # gemm/, decomposition/, glm/, x_decomp/
+    "identical_gemm_into", "gemm_nt", "gemm_tn", "gemm_tn_splitk_into", "gemm_tn_via_transpose", "afn_gemm_bf16_into",
+    "afn_gemm_bf16_bits_into", "qntm_tiled_into", "ts_pack_device",
+    # cluster/
+    "min_cluster_and_distance_compute", "min_cluster_and_distance_compute_unfused", "_assign_to_candidates",
+    "_assign_to_candidates_fast", "_sum_device",
+    # gbdt/
+    "launch_segmented_radix_sort", "launch_stable_partition_routed", "launch_reorder_in_leaves",
+    "compute_partition_stats", "launch_histograms_for_blocks", "launch_bootstrap", "launch_gather_planes_with_mask_f32",
+    "launch_approximate", "launch_approximate_move_eval", "launch_multilogit_value_and_der",
+    "launch_multilogit_value_and_der_search", "launch_multilogit_second_der", "launch_one_vs_all_value_and_der",
+    "launch_one_vs_all_second_der"))
+_LAUNCH_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(LAUNCH_HELPERS)) + r")(?=\s*[\[(])")
+#: a declaration that makes its local the owner of a device buffer: a view (`create_sub_buffer`), a copied handle or a
+#: workspace's block (x_cnn `ws(ctx, ..)`) frees nothing, and a launch helper's other arguments are counts and flags
+_DEVICE_DECL = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b|(?<!\w)_up\w*\(|\bupload\w*\s*[\[(]"
+                          r"|:\s*DeviceBuffer\[")
+_ARGUMENT = re.compile(r"\s*(?:\w+\s*=\s*)?([A-Za-z_]\w*)\s*")
+
+
+def _pointer_helper_calls(code):
+    """The pattern of a call of one of the file's pointer helpers on a bare name (group 1), or None."""
+    helpers = set(_DEVICE_HELPER.findall(code))
+    for m in _IMPORTED.finditer(code):
+        helpers.update(n for n in re.findall(r"\w+", m.group(1)) if n in POINTER_HELPERS)
+    if not helpers:
+        return None
+    return re.compile(r"(?<![\w.])(?:" + "|".join(sorted(helpers)) + r")\(\s*([A-Za-z_]\w*)\s*\)")
+
+
+def _launch_arguments(stmt):
+    """The bare names a statement hands to a LAUNCH_HELPERS function (its definition hands nothing)."""
+    if _DEF.match(stmt):
+        return
+    for m in _LAUNCH_CALL.finditer(stmt):
+        at = m.end()
+        while at < len(stmt) and stmt[at].isspace():
+            at += 1
+        if stmt[at] == "[":  # its parameters
+            at = names._match_close(stmt, at) + 1
+            while at < len(stmt) and stmt[at].isspace():
+                at += 1
+        if at >= len(stmt) or stmt[at] != "(":
+            continue
+        for arg in names._split_top(stmt[at + 1:names._match_close(stmt, at)]):
+            a = _ARGUMENT.fullmatch(arg)
+            if a:
+                yield a.group(1)
+
+
+def _queued_findings(path, fname, fn, helper_calls):
+    """RULE `queued-buffer` (lanes w697, w697b): a local device buffer handed to a launch through a pointer helper
+    (`_p(d_x)`) or to a function that only queues (LAUNCH_HELPERS) is read by the QUEUED work until the function's next
+    `synchronize()`; the buffer must be named at or after that synchronize (`_ = d_x^`), or Mojo may free it while the
+    launch is still in the queue (AGENTS.md part 6; x_neighbors op_lp_knn_product, fixed by lane w697). A launch with
+    no synchronize after it in the function is not judged (the caller's synchronize; its buffers are the caller's)."""
+    out, seen = [], set()
+    for s, e in fn.stmts:
+        handed = [m.group(1) for m in helper_calls.finditer(fn.text[s])] if helper_calls else []
+        handed.extend(_launch_arguments(fn.text[s]))
+        for name in handed:
+            owner = fn.aliases.get(name, name)
+            if owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
+                continue
+            if not _DEVICE_DECL.search(fn.text[fn.owners[owner]]):
+                continue
+            seen.add((s, owner))
+            sync = next((s2 for s2, _e2 in fn.stmts if s2 > e and "synchronize()" in fn.text[s2]), None)
+            if sync is None:
+                continue
+            life, life_line, moved = fn.owner_life(owner, s, e)
+            if moved or life >= sync:
+                continue
+            out.append((path, s + 1, "queued-buffer", f"{fname}.{owner}",
+                        f"`{owner}` is handed to a launch at line {s + 1} and last named at line {life_line + 1}, "
+                        f"before the synchronize at line {sync + 1}: the queued work may read a freed buffer; name "
+                        f"it after the synchronize (`_ = {owner}^`)"))
+    return out
 
 
 def _analyze_job(job):

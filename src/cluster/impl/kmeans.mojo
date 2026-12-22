@@ -138,6 +138,8 @@ def predict(
         params.batch_centroids,
     )
     ctx.synchronize()
+    _ = centroid_norm^  # past the drain: the assignment only queues (lane w697b)
+    _ = dist_buf^
 
 
 def fit_predict(

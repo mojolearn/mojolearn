@@ -551,10 +551,10 @@ def _fixture(unit: Int) raises:
         call.flags = 0
         call.block = 999
         _refused(MEMBER_OP_IMPORT, call, "no fitted block")
-        _ = len(coef)
+        _ = member_call(_member(), MEMBER_OP_FREE, call)
+        _ = len(coef)  # lane w697: named past the FREE, whose call still names scalars' words in call.x
         _ = len(mean)
         _ = len(scalars)
-        _ = member_call(_member(), MEMBER_OP_FREE, call)
     elif unit == 4:
         # the family table: publish in the CPU identical slot of a family no image of this test publishes (the last
         # family; lane P3-W1: the spares SPARE2 / SPARE3 became SURVIVAL / SURVX in pass 3, so the test takes FFT, a
@@ -642,9 +642,9 @@ def _fixture(unit: Int) raises:
         call.fit_output = MEMBER_OP_TRANSFORM
         _refused(MEMBER_OP_FIT, call, "has no transform")
         call.fit_output = 0
-        _ = len(picks)
-        _ = len(storage)
         _ = member_call(_member(), MEMBER_OP_FREE, call)
+        _ = len(picks)  # lane w697: named past the FREE, whose call still names storage's words in call.x / dst
+        _ = len(storage)
 
 
 def _sweep_b_member(which: Int) raises -> MemberRef:

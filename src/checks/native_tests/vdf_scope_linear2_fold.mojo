@@ -136,6 +136,7 @@ def _host_case(which: Int) raises:
     rc = x_linear_ops_host_v1(XL_OP_DECISION, Int(a.unsafe_ptr()), 3, Int(pd.unsafe_ptr()), 5, 0, 0,
         Int(UnsafePointer(to=result)), 0, sink)
     require(rc != 0, "the x_linear host column read a fold X word")
+    _ = result  # lane w697: written by the calls above through its address
     _ = dst^
     _ = a^
     _ = pa^

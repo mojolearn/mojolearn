@@ -4,6 +4,7 @@ box round (forest_member_run.mojo `_tree_arrays` before lane w686's keep-alive; 
 address; h5ad_write_check's `ref` into a read-back container), each with its fixed form, which must stay silent, and the
 forms that keep the owner (a move, a borrowed argument, a loop naming, a closure called before the keep-alive). The texts
 are judged in this process; the pool path runs once (test_analyze_all_uses_the_pool)."""
+import re
 import sys
 from pathlib import Path
 
@@ -182,6 +183,236 @@ def test_an_address_helper_is_a_take():
     assert found(text) == [(PATH, 3, "ptr-outlives-owner", "pack.slack")]
     kept = text.replace("    _ = len(slack.data)\n    run(s_at)\n", "    run(s_at)\n    _ = len(slack.data)\n")
     assert found(kept) == []
+
+
+# lane w697 (2026-12-23): the rule changes from the triage of the second full run. Each planted text that must stay
+# silent has a twin that must still be flagged.
+
+# A. a VALUE loaded through the owner's own pointer is not an address (the drained status word, a read-back count)
+LOADS = (
+    "def read_status(ctx: DeviceContext) raises -> Int:\n"
+    "    var h = ctx.enqueue_create_host_buffer[DType.int32](2)\n"
+    "    ctx.synchronize()\n"
+    "    var v = Int(h.unsafe_ptr()[1])\n"
+    "    var w = Int(h.unsafe_ptr().unsafe_load(0))\n"
+    "    var b = Int(h.unsafe_ptr().bitcast[Int64]()[])\n"
+    "    _ = h^\n"
+    "    return v + w + b\n"
+)
+
+
+def test_a_loaded_value_is_not_an_address():
+    assert found(LOADS) == []
+    # the read through a FRESH address (`Int(out.unsafe_ptr())` handed to a pointer type) is still a take
+    assert found(READ_BEFORE) == [(PATH, 4, "addr-in-call", "read.out")]
+
+
+# B. a take through a pointer local (`slot[]`, a `ref` through it) reaches storage the function does not own
+SLOT = (
+    "def words_at() raises -> Int:\n"
+    "    var slot = _SLOT.get_or_create_ptr()\n"
+    "    var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))\n"
+    "    ref entry = slot[].entries[0]\n"
+    "    var first = Int(entry.data.unsafe_ptr())\n"
+    "    return Int(Atomic.load(words)) + first\n"
+)
+# an owning wrapper's `[]` is the local's own value: still followed
+OWNED = (
+    "def first(n: Int) raises -> Int:\n"
+    "    var held = ArcPointer(List[Int](length=n, fill=0))\n"
+    "    var at = Int(held[].unsafe_ptr())\n"
+    "    return _IntP(unsafe_from_address=at)[0]\n"
+)
+
+
+def test_a_take_through_a_pointer_local_is_not_the_locals():
+    assert found(SLOT) == []
+    assert found(OWNED) == [(PATH, 3, "ptr-outlives-owner", "first.held")]
+
+
+# C. the address list's own keep-alive reads nothing through it
+LISTED = (
+    "def call_all(n: Int) raises:\n"
+    "    var a = List[Float32](length=n, fill=0.0)\n"
+    "    var ptrs: List[Int] = [Int(a.unsafe_ptr())]\n"
+    "    run(ptrs)\n"
+    "    _ = len(a)\n"
+    "    _ = len(ptrs)\n"
+)
+LISTED_LATE = LISTED.replace("    run(ptrs)\n    _ = len(a)\n", "    _ = len(a)\n    run(ptrs)\n")
+
+
+def test_a_holders_keep_alive_is_not_a_use():
+    assert found(LISTED) == []
+    assert LISTED_LATE != LISTED
+    assert found(LISTED_LATE) == [(PATH, 3, "ptr-outlives-owner", "call_all.a")]
+
+
+# D, F, H, I. values made from an address: a function's answer appended, a String copy, a scalar cast of a function's
+# answer, a method's answer on a constructed value
+VALUES = (
+    "def scores(n: Int) raises -> List[Float64]:\n"
+    "    var b = List[UInt8](length=n, fill=0)\n"
+    "    var out = List[Float64]()\n"
+    "    out.append(score_of(Int(b.unsafe_ptr()), n))\n"
+    "    var span = Span(unsafe_ptr=_BP(unsafe_from_address=Int(b.unsafe_ptr())), length=n)\n"
+    "    var copy = String(from_utf8=span)\n"
+    "    var total = Float64(median_of(Int(b.unsafe_ptr()), n))\n"
+    "    var status = Driver(n).fit(Request(Int(b.unsafe_ptr()), n))\n"
+    "    _ = len(b)\n"
+    "    out.append(total + Float64(status))\n"
+    "    print(copy)\n"
+    "    return out^\n"
+)
+# the address itself appended (as a float word) is still kept by `out`, which is used after b's last naming
+VALUES_KEPT = VALUES.replace("    out.append(score_of(Int(b.unsafe_ptr()), n))\n",
+                             "    out.append(Float64(Int(b.unsafe_ptr())))\n")
+
+
+def test_values_made_from_an_address_hold_no_address():
+    assert found(VALUES) == []
+    assert VALUES_KEPT != VALUES
+    assert found(VALUES_KEPT) == [(PATH, 4, "ptr-outlives-owner", "scores.b")]
+
+
+# E. a holder's name past the block of its `var` is another variable (the other arm's own list)
+SCOPED = (
+    "def pick(n: Int, flag: Bool) raises:\n"
+    "    var a = List[Float32](length=n, fill=0.0)\n"
+    "    if flag:\n"
+    "        var addresses: List[Int] = [Int(a.unsafe_ptr())]\n"
+    "        run(addresses)\n"
+    "        _ = len(a)\n"
+    "    else:\n"
+    "        var addresses: List[Int] = [0]\n"
+    "        run(addresses)\n"
+)
+# a holder declared at the function's level is followed past the branch that took the address
+UNSCOPED = (
+    "def pick2(n: Int, flag: Bool) raises:\n"
+    "    var a = List[Float32](length=n, fill=0.0)\n"
+    "    var at = 0\n"
+    "    if flag:\n"
+    "        at = Int(a.unsafe_ptr())\n"
+    "        _ = len(a)\n"
+    "    run(at)\n"
+)
+
+
+def test_a_name_past_its_blocks_end_is_another_variable():
+    assert found(SCOPED) == []
+    assert found(UNSCOPED) == [(PATH, 5, "ptr-outlives-owner", "pick2.a")]
+
+
+# G. a holder that keeps the address in ONE field (`call.params = Int(..)`) is not in use where only another field of
+# it is read (`return call.state`); the whole value or that field still is
+FIELD = (
+    "def new_state(n: Int) raises -> Int:\n"
+    "    var words = List[Float64](length=n, fill=0.0)\n"
+    "    var call = MemberCall(route)\n"
+    "    call.params = Int(words.unsafe_ptr())\n"
+    "    call.param_count = n\n"
+    "    _ = member_call(member, NEW, call)\n"
+    "    _ = len(words)\n"
+    "    return call.state\n"
+)
+# the whole call handed on after words' last naming: still flagged
+FIELD_LATE = FIELD.replace("    return call.state\n", "    _ = member_call(member, FREE, call)\n    return call.state\n")
+
+
+def test_another_fields_read_is_not_a_use():
+    assert found(FIELD) == []
+    assert FIELD_LATE != FIELD
+    assert found(FIELD_LATE) == [(PATH, 4, "ptr-outlives-owner", "new_state.words")]
+
+
+# the rule `queued-buffer`: x_neighbors op_lp_knn_product before lane w697 (a device buffer handed to a launch through
+# the file's `_p` helper, last named in the launching statement, before the synchronize)
+QUEUED = (
+    "def _p(mut b: DeviceBuffer[DType.float32]) -> FP:\n"
+    "    return b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()\n"
+    "\n"
+    "\n"
+    "def product(ctx: DeviceContext, n: Int) raises:\n"
+    "    var dv = ctx.enqueue_create_buffer[DType.float32](n)\n"
+    "    ctx.enqueue_function[kernel](_p(dv), grid_dim=1, block_dim=1)\n"
+    "    ctx.synchronize()\n"
+)
+QUEUED_KEPT = QUEUED + "    _ = dv^\n"
+
+
+def test_a_buffer_freed_under_a_queued_launch_is_flagged():
+    assert "queued-buffer" in lint.RULES  # part of the default run (lane w697b)
+    assert found(QUEUED) == [(PATH, 7, "queued-buffer", "product.dv")]
+    assert found(QUEUED_KEPT) == []
+
+
+# lane w697b: the parametric helper, the helper imported from another file, and the helper that answers an Int
+def test_the_pointer_helpers_other_spellings():
+    generic = QUEUED.replace("def _p(mut b: DeviceBuffer[DType.float32]) -> FP:",
+                             "def _p[dt: DType](mut b: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:")
+    assert generic != QUEUED
+    assert found(generic) == [(PATH, 7, "queued-buffer", "product.dv")]
+    body = QUEUED[QUEUED.index("def product"):]
+    assert found(body) == []  # `_p` is nobody's helper here
+    imported = "from x_decomp.device import (\n    _down, _p,\n)\n" + body
+    assert found(imported) == [(PATH, 6, "queued-buffer", "product.dv")]
+    assert found(imported + "    _ = dv^\n") == []
+    # query_x_held.mojo `_buf_addr`: an address compared, no launch
+    address = QUEUED.replace("-> FP:", "-> Int:")
+    assert address != QUEUED
+    assert found(address) == []
+
+
+# lane w697b: the buffer handed to a FUNCTION that only queues (LAUNCH_HELPERS): decomposition/estimator.mojo
+# `inverse_transform_scores_dev` before the lane (`components_t` last named in gemm_nt's argument list)
+HELPER = (
+    "def inverse(ctx: DeviceContext, mut out: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32],\n"
+    "            n: Int, d: Int, k: Int) raises:\n"
+    "    var components_t = ctx.enqueue_create_buffer[DType.float32](d * k)\n"
+    "    var width = d\n"
+    "    gemm_nt(\n"
+    "        ctx, out, scores, components_t, n, width, k,\n"
+    "    )\n"
+    "    ctx.synchronize()\n"
+)
+HELPER_FLAGGED = [(PATH, 5, "queued-buffer", "inverse.components_t")]
+
+
+def test_a_buffer_handed_to_a_helper_that_only_queues_is_flagged():
+    # `width` is a local too, but no buffer; `out` and `scores` are the caller's
+    assert found(HELPER) == HELPER_FLAGGED
+    assert found(HELPER + "    _ = components_t^\n") == []
+    # the keep-alive before the drain is the same defect
+    early = HELPER.replace("    ctx.synchronize()\n", "    _ = components_t^\n    ctx.synchronize()\n")
+    assert found(early) == HELPER_FLAGGED
+    # parameters, and the buffer as a keyword's value
+    assert found(HELPER.replace("gemm_nt(\n", "launch_approximate[False, List[Int](1)](\n")) == HELPER_FLAGGED
+    assert found(HELPER.replace(" components_t, n,", " b=components_t, n=n,")) == HELPER_FLAGGED
+    # a function outside the table (one that waits before it returns), and no drain in the function
+    assert found(HELPER.replace("gemm_nt(", "pca_transform(")) == []
+    assert found(HELPER.replace("    ctx.synchronize()\n", "")) == []
+
+
+def test_a_buffer_named_in_the_drains_loop_lives_to_its_end():
+    # gbdt gls_borders_device.mojo: the scratches are made once, each turn launches and waits
+    text = ("def turns(ctx: DeviceContext, n: Int) raises:\n"
+            "    var scratch = ctx.enqueue_create_buffer[DType.uint32](n)\n"
+            "    for c in range(n):\n"
+            "        launch_segmented_radix_sort(ctx, n, scratch)\n"
+            "        ctx.synchronize()\n")
+    assert found(text) == []
+    outside = text.replace("        ctx.synchronize()\n", "    ctx.synchronize()\n")
+    assert found(outside) == [(PATH, 4, "queued-buffer", "turns.scratch")]
+
+
+def test_the_launch_helpers_exist_in_the_tree():
+    # a renamed or removed helper leaves the table with it
+    defs = set()
+    for p in lint.names.tracked(ROOT):
+        defs.update(re.findall(r"^[ \t]*def[ \t]+(\w+)", (ROOT / p).read_text(errors="replace"), re.M))
+    assert sorted(lint.LAUNCH_HELPERS - defs) == []
+    assert sorted(set(lint.POINTER_HELPERS) - defs) == []
 
 
 def test_the_allow_list_is_judged_with_the_name_lints_reader():

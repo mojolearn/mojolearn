@@ -1095,6 +1095,17 @@ def run_one_level(
     # the drain, which freed the staging while its upload was still queued.
     _ = hr^
     _ = hl^
+    # past the drain too: the routed partition and the gather only queue (lane w697b)
+    _ = leaf0^
+    _ = p_off^
+    _ = p_sz^
+    _ = flags^
+    _ = chunk_zeros^
+    _ = chunk_offsets^
+    _ = leaf_zeros^
+    _ = gmap^
+    _ = sflags^
+    _ = new_index^
 
     return LevelResult(
         best,
@@ -1933,6 +1944,13 @@ def run_tree(
     ctx.enqueue_copy(dst_ptr=h_leaf_values.unsafe_ptr(), src_buf=leaf_values)
     ctx.synchronize()
     _ = h_leaf_values^  # past the drain (step-33 race class)
+    # past the drain too: compute_partition_stats only queues (lane w697b)
+    _ = ids_a^
+    _ = p_off^
+    _ = p_sz^
+    _ = stat_partials^
+    _ = part_stats^
+    _ = leaf_values^
     var out = List[Int]()
     for i in range(n_live):  # small-loop(n_live: final leaves, at most 2^max_depth): leaf sizes returned to the check caller
         out.append(Int(h_sz.unsafe_ptr().unsafe_load(i)))

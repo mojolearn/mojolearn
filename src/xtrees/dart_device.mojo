@@ -747,8 +747,11 @@ def dart_forest_predict(id: Int, x_addr: Int, out_addr: Int, n: Int, d: Int, k: 
     var bad_h = List[Int32](length=1, fill=0)
     ctx.enqueue_copy(dst_ptr=bad_h.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), src_buf=bad)
     ctx.synchronize()
-    # the forest's buffers stay held until the launch above has finished
+    # the forest's buffers, and this call's three, stay held until the launch and the copies above have finished
     _ = kept[].nt
+    _ = x^
+    _ = out^
+    _ = bad^
     if bad_h[0] != Int32(0):
         raise Error("x_trees dart_predict: a tree walk left its tree (child or column out of range)")
 

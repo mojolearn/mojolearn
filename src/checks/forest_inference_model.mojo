@@ -74,6 +74,7 @@ def check_workspace[RF_INPUT: Bool]() raises:
         else:
             model.predict_into[RF_INPUT](x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 actual.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), rows, 2, 2, True)
+        _ = len(x)  # lane w697: this step's input, read through its recast pointer by the predict above
         if model.workspace_rows != (rows if rows > 0 else previous_rows):
             raise Error("workspace resize/empty lifecycle mismatch")
         for row in range(rows):
@@ -290,6 +291,9 @@ def test_forest_inference_model() raises:
         rejected = True
     if not rejected:
         raise Error("nonfinite borrowed output accepted")
+    _ = len(x)  # lane w697: read through recast pointers by the predicts above, after their last naming
+    _ = len(bad)
+    _ = len(overflow_out)
     resident_release[True](overflow_handle)
     # Exercise owned destruction without explicit close, as on interpreter exit.
     var automatic = ResidentForest(off, col, thr, left, leaf, 2, 2)

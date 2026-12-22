@@ -96,6 +96,7 @@ def _host_case(which: Int) raises:
     rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(aw.unsafe_ptr()), 5, Int(p.unsafe_ptr()), 11, Int(f.unsafe_ptr()),
         3, Int(UnsafePointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold sample_weight word")
+    _ = result  # lane w697: written by the calls above through its address
     _ = x^
     _ = out^
     _ = p^

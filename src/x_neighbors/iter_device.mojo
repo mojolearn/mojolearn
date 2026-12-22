@@ -2928,6 +2928,13 @@ def op_lp_knn_product(cols: Int, vals: Int, x: Int, res: Int, n: Int, m: Int, k:
             grid_dim=_grid(n * c), block_dim=(BLOCK if n * c > 1 else 1))
     _down(ctx, dr, res, n * c)
     ctx.synchronize()
+    # lane w697: the queued product and the download read these; each was last named in the statement that queued
+    # it, so it could be freed while the launch was still in the queue (as the neighbouring ops do: named past the
+    # synchronize)
+    _ = dc^
+    _ = dv^
+    _ = dx^
+    _ = dr^
 
 
 # lane/neural-pass95 follow-up (2026-10-02): NearestCentroid's statistics

@@ -2049,6 +2049,11 @@ def check_whiten_round_trip() raises:
     )
     download_host_into[DType.float32](ctx, back, h_back)
     ctx.synchronize()
+    # past the drain: gemm_nt and the shift only queue (lane w697b)
+    _ = z^
+    _ = comps_t^
+    _ = mu^
+    _ = back^
 
     var worst = 0.0
     var scale = 0.0

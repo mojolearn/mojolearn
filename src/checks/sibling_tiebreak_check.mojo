@@ -480,6 +480,17 @@ def measure_subtraction_blast_radius() raises:
         dense_ids, hist, acc, block_hist, cells,
     )
     ctx.synchronize()
+    # past the drain: the histogram launches only queue (lane w697b)
+    _ = dblocks^
+    _ = cindex^
+    _ = row_index^
+    _ = stats^
+    _ = p_off^
+    _ = p_sz^
+    _ = ids^
+    _ = dense_ids^
+    _ = acc^
+    _ = block_hist^
 
     var base = ctx.enqueue_create_host_buffer[DType.float32](hist_cells)
     download_host_into[DType.float32](ctx, hist, base)

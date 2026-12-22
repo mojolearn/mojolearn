@@ -63,11 +63,13 @@ def afn_matmul_bf16_run(a_address: Int, a_count: Int, a_bf16: Bool, b_address: I
         ctx.enqueue_copy(dst_buf=da, src_ptr=u16_ptr(a_address))
         served = afn_gemm_bf16_bits_into(ctx, dc, da, db, m, n, k, op)
         ctx.synchronize()
+        _ = da^  # past the drain: the product only queues (lane w697b)
     else:
         var da = ctx.enqueue_create_buffer[DType.float32](a_count)
         ctx.enqueue_copy(dst_buf=da, src_ptr=f32_ptr(a_address))
         served = afn_gemm_bf16_into(ctx, dc, da, db, m, n, k, op)
         ctx.synchronize()
+        _ = da^  # past the drain: the product only queues (lane w697b)
     if not served:
         raise Error("fast matmul_bf16: native Apple BF16 route refused the operation")
     ctx.enqueue_copy(dst_ptr=f32_ptr(dst_address), src_buf=dc)

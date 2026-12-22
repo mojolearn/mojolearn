@@ -81,6 +81,7 @@ def check_rhat() raises:
     var src = _words(v)
     split_chains(src.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 2, 4,
                  sp.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    _ = len(src)  # read through its recast pointer by the split (lane w697: was last named inside the call)
     require(dv(sp[0]) == 0.0 and dv(sp[4]) == 2.0 and dv(sp[7]) == 3.0, "split order")
 
 
@@ -107,6 +108,14 @@ def check_quantile_sort_and_ranks() raises:
     z_scale(t.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 4, ks.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     require(z[0] == z[1] and dv(z[1]) < dv(z[2]) and dv(z[2]) < dv(z[3]), "z-scale: ties share a rank")
+    # lane w697: the sorts and the quantiles read these through recast pointers; each was last named where its pointer
+    # was taken, so it could be freed before the read
+    _ = len(s)
+    _ = len(keys)
+    _ = len(mixed)
+    _ = len(mk)
+    _ = len(t)
+    _ = len(ks)
 
 
 def check_ess() raises:

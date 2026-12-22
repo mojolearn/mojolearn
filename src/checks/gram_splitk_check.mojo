@@ -248,6 +248,9 @@ def _gram_one(ctx: DeviceContext, m: Int, k: Int, arm: Int) raises -> String:
     else:
         gemm_tn(ctx, z, x, xt, xt2, m, m, k)
     ctx.synchronize()
+    _ = x^  # past the drain: every arm but the split-K one only queues (lane w697b)
+    _ = xt^
+    _ = xt2^
     download_host_into[DType.float32](ctx, z, hz)
     ctx.synchronize()
 
