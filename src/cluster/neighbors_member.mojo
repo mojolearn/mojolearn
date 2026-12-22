@@ -2505,7 +2505,10 @@ def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: mojolearn: call fit before kneighbors")
     var given = _option(call, 0, -1.0)
     var k = slot[].k if given < 0.0 else Int(given)
-    if call[].x.given():
+    # lane w694: X is given when it has rows: the core SIZES a call with X's extents and no words yet (data 0), so
+    # `x.given()` read a sized X as None and refused n_neighbors in the X=None words (member case
+    # csmoke_b.p3nbr_kneighbors_case: n_neighbors=7 of 6 fitted rows with 2 queries); the dst rows below read the same
+    if call[].x.rows > 0:
         neighbor_k_admit(k, slot[].rows)
     else:
         _knn_self_k_admit(k, slot[].rows)  # w520-s2-audit: X=None leaves each row out of its own neighbours
