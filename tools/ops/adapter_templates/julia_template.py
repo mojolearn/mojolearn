@@ -518,14 +518,18 @@ def rich_literal(m, keyword_arrays=False):
     aliases = dict(m["input_aliases"])
     # (adapters4, difference 2: the unused names' slots, a value given there dropped)
     unused = m["rich_unused"] if order is m["rich_positional_order"] else []
+    # lane w667 (task O, plan "holds"): the arrays the call adds to the model's held ones (add_param_group)
+    holds = [a["name"] for a in block if a.get("holds")]
     tail = []
-    if held or held_by or unused:
+    if held or held_by or unused or holds:
         tail.append(jl_strings(held))
-    if held_by or unused:
+    if held_by or unused or holds:
         tail.append("Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                           for k, v in held_by))
-    if unused:
+    if unused or holds:
         tail.append(jl_strings(unused))
+    if holds:
+        tail.append(jl_strings(holds))
     return "_Rich(%s, Tuple{String,Bool,Bool,Bool}[%s], %s, Tuple{String,Symbol,String,Bool}[%s], :%s, " \
            "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),

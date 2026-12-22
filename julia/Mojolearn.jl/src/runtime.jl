@@ -2179,13 +2179,20 @@ struct _Rich
     # adapters4 (difference 2): Python's positional slots of names the C form leaves out ("unused"): a value given
     # there is dropped (Python's `name=None` passes nothing), so the later slots stay Python's
     unused::Vector{String}
+    # lane w667 (task O, the manifest's "holds"): the arrays the call ADDS to the model's held arrays (an optimizer's
+    # add_param_group): the caller's own, kept in `m.held` after the call, so every later "held" block passes them
+    holds::Vector{String}
 end
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}(), String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}(), String[],
+          String[])
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}(), String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}(), String[],
+          String[])
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, String[], String[])
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, unused) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, unused, String[])
 
 # One array of a C54 block as the core takes it: `_function_array` (ABI 13 / 14: an array the method declares float32
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
@@ -2285,6 +2292,7 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             push_array!("X", item, _rich_array)
         end
     end
+    held_more = Any[]  # lane w667: the arrays of the method's "holds" list (none for every other method)
     for (name, writable, optional, variadic) in r.arrays
         describe = writable ? _writable_array : _rich_array
         if name in r.held
@@ -2325,6 +2333,9 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
                     Any[a, extra...] : Any[collect(Any, a)..., extra...]
             for item in items
                 push_array!(name, item, describe)
+            end
+            if name in r.holds
+                append!(held_more, items)  # lane w667: kept with the held arrays once the call succeeded
             end
         elseif a !== nothing
             if r.arrays_named && (a isa AbstractDict || a isa NamedTuple)
@@ -2404,6 +2415,8 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     present = got === nothing ? nothing : got[2]
     notes === nothing || isempty(notes) || _emit_notices(notes)
     noticed && _warn_notices(m)
+    # lane w667: the arrays a method added (add_param_group) held from here on, after the others (a refusal threw above)
+    isempty(held_more) || append!(getfield(m, :held), held_more)
     names, vals = Symbol[], Any[]
     for (i, (name, kind, cls, _)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
