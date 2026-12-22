@@ -115,7 +115,10 @@ _W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048,
            # or-ed into a call's flags; rc MOJOLEARN_NOTICED: success, the call left warnings to read)
            "CALL_NOTICES": 1 << 61, "NOTICED": 3,
            # lane forms-c: a caller's device array (capi MOJOLEARN_LAYOUT_DEVICE, MOJOLEARN_DEVICE_ARRAY_WORDS)
-           "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}, **getattr(_K, "CORE_WORDS", {}))
+           "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22,
+           # lane w687 (ABI 17): THE DIRECT DLPACK FORM (capi MOJOLEARN_LAYOUT_DLPACK: the managed tensor's address
+           # where the array goes, described by the core)
+           "LAYOUT_DLPACK": 32768}, **getattr(_K, "CORE_WORDS", {}))
 # (Deleted, lane adopt-py (behind-c-a E1): CLASSES_GIVEN, mojolearn_member_fit's "y as given" word; every fit is
 # mojolearn_member_call_named, which takes y as held)
 #: adapters4 (genfix4 G4-4 / genfix5 G5-2): a float16 model's outputs, attributes and RESULT fields in their own dtype
@@ -3909,13 +3912,17 @@ _DL_HOST = frozenset((1, 3, 11))  # kDLCPU, kDLCUDAHost, kDLROCMHost (lane inter
 # in Python. The core reads it: core/dlpack_in.mojo `dlpack_dtype`, `dlpack_describe`.)
 
 
-class _DeviceArray:
-    """One caller-owned device array as the core reads it: its 22-word descriptor, its rank, shape and dtype word,
-    and what keeps it alive for the call (the framework object and its DLPack capsule)."""
-    __slots__ = ("desc", "rank", "shape", "dtype", "keep")
+LAYOUT_DLPACK = _W["LAYOUT_DLPACK"]
 
-    def __init__(self, desc, rank, shape, dtype, keep):
-        self.desc, self.rank, self.shape, self.dtype, self.keep = desc, rank, shape, dtype, keep
+
+class _DeviceArray:
+    """One caller-owned device array as the core takes it (lane w687, ABI 17: the direct form): the DLPack managed
+    tensor's address, its flags word (MOJOLEARN_DLPACK_VERSIONED or 0), and what keeps it alive for the call (the
+    framework object and its unconsumed capsule, whose destructor calls the deleter once). The core describes it."""
+    __slots__ = ("managed", "flags", "keep")
+
+    def __init__(self, managed, flags, keep):
+        self.managed, self.flags, self.keep = managed, flags, keep
 
 
 #: audit owed-py: the array libraries whose OWN classes may hold device memory (`_library_of`, exact type identity)
@@ -3955,9 +3962,10 @@ def _device_array(obj):
     kind = int(probe(obj)[0])
     if kind in _DL_HOST:
         return None
-    desc, info, keep = _dlpack_described(obj, "array")
-    rank = int(info[2])
-    return _DeviceArray(desc, rank, tuple(int(desc[6 + a]) for a in range(rank)), int(desc[1]), keep)
+    # lane w687 (ABI 17): the managed tensor itself (MOJOLEARN_LAYOUT_DLPACK); the core describes it at the call's entry,
+    # refusing in its words any device it cannot read (was: mojolearn_dlpack_describe here, the words passed)
+    capsule, managed, flags = _dlpack_capsule(obj)
+    return _DeviceArray(managed, flags, (obj, capsule))
 
 
 # ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE"): DLPACK IN. An admitted array
@@ -4269,35 +4277,43 @@ def _same_type(value, root):
 # outputs from the same C call; this adapter only wraps each one in the input's framework, `_device_output`.)
 
 
-def _device_run(call, arrays, wrap, synchronize):
-    """A Program's run on device arrays: every array of the run lent as a device array (a host one among them is passed
-    as it is and the core refuses the mix in words), the framework's stream synchronized ONCE (`synchronize()`: the
-    core cannot yet wait on a framework's stream itself), the call made with the n_in inputs only (`call(block)`), and
-    each output the core made on the device (a `_DeviceOutput`) wrapped by the input's framework (`wrap`: its own
-    from_dlpack, no copy): one, or a tuple. Driver loops over the program's inputs and outputs, once per call."""
+def _device_run(call, arrays, wrap, stream):
+    """A Program's run on device arrays: every array of the run lent as its DLPack tensor (a host one among them is
+    passed as it is and the core refuses the mix in words), the call made with the n_in inputs only and the caller's
+    stream handle (`call(block, stream)`: the core waits on that stream before it reads, lane w687; 0 when the framework
+    gave none and synchronized instead), and each output the core made on the device (a `_DeviceOutput`) wrapped by the
+    input's framework (`wrap`: its own from_dlpack, no copy): one, or a tuple. Driver loops over the program's inputs
+    and outputs, once per call."""
     block = []
     keep = []
     for a in arrays:  # driver-loop: over the run's input arrays
         lent = _device_array(a)
         block.append(a if lent is None else lent)
         keep.append(lent)
-    synchronize()
-    answer = call(tuple(block))
+    answer = call(tuple(block), stream)
     del keep
     if type(answer) is tuple:
         return tuple(wrap(o) for o in answer)  # driver-loop: over the program's outputs
     return wrap(answer)
 
 
-def _torch_synchronize(first):
-    if first.device.type == "cuda":
-        sys.modules["torch"].cuda.synchronize(first.device)  # the old door's device-wide synchronize before the run
+def _torch_stream(first):
+    """Lane w687 (ABI 17): the stream handle PyTorch wrote `first` on (its device's current stream,
+    torch.cuda.current_stream(device).cuda_stream), which the core waits on itself. PyTorch's legacy default stream has
+    the handle 0, which the core reads as "already synchronized": for it alone this stream (not the whole device) is
+    synchronized here and 0 passed. Was `_torch_synchronize`, the device-wide synchronize before every run."""
+    current = sys.modules["torch"].cuda.current_stream(first.device)
+    handle = int(current.cuda_stream)
+    if handle == 0:
+        current.synchronize()
+    return handle
 
 
-#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: synchronize(first)}: how the framework finishes
-#: its own writes to the inputs before the call. The outputs are wrapped by its `_FROM_DLPACK` entry. PyTorch's here;
-#: MAX's registered by mojolearn.adapters.max when it is imported.
-_DEVICE_FRAMEWORKS = {"torch": _torch_synchronize}
+#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: stream_of(first)}: the stream handle the
+#: framework wrote the inputs on (the core waits on it), or 0 after the framework synchronized itself (a framework that
+#: gives no handle). The outputs are wrapped by its `_FROM_DLPACK` entry. PyTorch's here; MAX's registered by
+#: mojolearn.adapters.max when it is imported.
+_DEVICE_FRAMEWORKS = {"torch": _torch_stream}
 
 
 # ---- lane w683 (ABI 17): A RESULT FIELD ON THE DEVICE (capi MOJOLEARN_LAYOUT_DEVICE in its dtype word: a Program's run
@@ -4403,7 +4419,7 @@ def _torch_admitted():
     return torch
 
 
-def _torch_run(est, call, tensors):
+def _torch_run(est, call, tensors, stream=0):
     """run_torch (lane old-python-core r2 F4; lane forms-c the device route): host tensors are lent through their
     detached views and the outputs answered as host tensors (`_torch_answer`); arrays on a GPU (PyTorch tensors, MAX
     buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs made by the core on their
@@ -4414,17 +4430,19 @@ def _torch_run(est, call, tensors):
     first = next((t for t in tensors if _on_device(t)), None)
     if first is None:
         torch = _torch_admitted()
-        return _torch_answer(call(tensors), tensors, torch)
+        return _torch_answer(call(tensors, stream), tensors, torch)
     framework = _device_framework(type(first))  # (audit owed-py: by exact type, never the class's declared module)
     if framework == "torch":
         _torch_admitted()
-    synchronize = _DEVICE_FRAMEWORKS.get(framework)
-    if synchronize is None:
+    stream_of = _DEVICE_FRAMEWORKS.get(framework)
+    if stream_of is None:
         raise TypeError("run_torch: a device array of %s cannot be run here: its framework is not admitted for a "
                         "device run (PyTorch tensors, or MAX buffers with mojolearn.adapters.max imported); copy it "
                         "to the host first" % framework)
-    # lane w683: the outputs are the core's, on the inputs' device, wrapped by the framework's own from_dlpack
-    return _device_run(call, tensors, _FROM_DLPACK[framework], lambda: synchronize(first))
+    # lane w683: the outputs are the core's, on the inputs' device, wrapped by the framework's own from_dlpack. Lane
+    # w687: the caller's `stream`, else the framework's current stream (the core waits on it; nothing synchronized here
+    # unless the framework gives no handle: `_DEVICE_FRAMEWORKS`)
+    return _device_run(call, tensors, _FROM_DLPACK[framework], stream if stream else stream_of(first))
 
 
 def _torch_answer(value, tensors, torch=None):
@@ -4812,12 +4830,11 @@ def _block_arrays(specs, given, named_keys=None):
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
             continue
         if type(a) is _DeviceArray:
-            # lane forms-c: a caller's device array (`_device_run`): its descriptor, rank and shape as given; the core
-            # refuses it for any method but a Program's run (one identity test per array)
-            ext = (c_int64 * max(a.rank, 1))(*a.shape)
-            keep.append((a, ext))
-            addrs[k], ranks[k], dtypes[k], shapes[k] = (ctypes.addressof(a.desc), a.rank, a.dtype | LAYOUT_DEVICE,
-                                                         ctypes.addressof(ext))
+            # lane forms-c: a caller's device array (`_device_run`); lane w687 (ABI 17): THE DIRECT FORM, the managed
+            # tensor's address with MOJOLEARN_LAYOUT_DLPACK (rank and shape unread: the core describes the tensor);
+            # the core refuses it for any method but a Program's run (one identity test per array)
+            keep.append(a)
+            addrs[k], ranks[k], dtypes[k], shapes[k] = a.managed, 0, LAYOUT_DLPACK | a.flags, None
             continue
         # lane old-python-core r2 F8: an array of text or categories is THE TABLE X form; the core decides where a table
         # is taken (eval_set's X; lane caps-behind-c: any entry whose pieces are Arrow number columns, a pyarrow / Polars

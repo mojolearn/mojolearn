@@ -2060,7 +2060,14 @@ def block_method_lines(e, m):
         # inputs' device), the core refusing in words any device it cannot read; runtime `_torch_run` (the call given
         # its array block). Presentation only
         tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
-        call = "_torch_run(self, lambda _block: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
+        if any(p["name"] == "stream" for p in m.get("params", [])):
+            # lane w687 (ABI 17): the run's `stream` keyword: the lambda's own parameter of that name (it shadows the
+            # method's), so `_torch_run` passes the caller's stream or the framework's current one (the core waits on
+            # it before it reads the device inputs)
+            call = "_torch_run(self, lambda _block, stream: %s, %s, stream)" % (call.replace(arr, "(_block,)", 1),
+                                                                                 tensors)
+        else:
+            call = "_torch_run(self, lambda _block, _stream: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 

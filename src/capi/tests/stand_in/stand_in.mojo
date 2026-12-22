@@ -758,7 +758,7 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
         var at = Int(desc.unsafe_ptr())
         var rc = 1
         try:
-            rc = _raising_mojolearn_dlpack_describe(data, dtype_word & H_DLPACK_VERSIONED, at, at + 22 * 8)
+            rc = _stand_in_describe(data, dtype_word & H_DLPACK_VERSIONED, at, at + 22 * 8, True)
         except:
             rc = 1
         var head = out + " layout=dlpack" + (" versioned=1" if (dtype_word & H_DLPACK_VERSIONED) != 0 else "") + (
@@ -2728,9 +2728,16 @@ def _dl_code_bits(dtype: Int) -> Int:
 
 
 def _raising_mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) raises -> Int:
+    """The exported description (lane w687, ABI 17): HOST tensors only, as the core's export (a CUDA / ROCm tensor is
+    refused in its words: it goes to a member call as itself)."""
+    return _stand_in_describe(managed, flags, descriptor, info, False)
+
+
+def _stand_in_describe(managed: Int, flags: Int, descriptor: Int, info: Int, device_ok: Bool) raises -> Int:
     """A caller's DLManagedTensor (flags MOJOLEARN_DLPACK_VERSIONED: a DLManagedTensorVersioned) as the 22 descriptor
     words and info's 4 (the header's words); refused in the core's words with nothing written. Borrowed: nothing is
-    released (the deleter is the caller's, or mojolearn_dlpack_free's)."""
+    released (the deleter is the caller's, or mojolearn_dlpack_free's). `device_ok`: the direct form's description (a
+    member call's array, `_describe_array`) takes a CUDA / ROCm tensor; the export does not."""
     if managed == 0 or descriptor == 0 or info == 0:
         return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_dlpack_describe: the tensor, the descriptor and info must "
             + "not be NULL")
@@ -2769,6 +2776,11 @@ def _raising_mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int
     if not host and vendor < 0:
         var key = String("dlpack_metal") if device_type == 8 else String("dlpack_device")
         return _fail(CAPI_REFUSED, _words(key).replace("{device}", String(device_type)))
+    if not host and not device_ok:
+        # (core/dlpack_in.mojo `dlpack_describe`'s refusal of the exported description, its words)
+        return _fail(CAPI_REFUSED, "TypeError: a DLPack tensor on a CUDA / ROCm device is given to a call as itself, "
+            + "its address with MOJOLEARN_LAYOUT_DLPACK where the array goes (a Program's run reads it device to "
+            + "device); mojolearn_dlpack_describe describes host tensors only")
     var sp = _W64(unsafe_from_address=shape)
     var count = 1
     for a in range(rank):  # small-loop(the tensor's axes: at most 8)

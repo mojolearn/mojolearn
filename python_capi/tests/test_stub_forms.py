@@ -1576,15 +1576,12 @@ def test_a_registered_host_tensor_is_its_own_memory_described_by_the_library(reg
 
 def test_the_device_words_and_the_refusals_of_the_description():
     a = np.arange(12, dtype=np.float32).reshape(3, 4)
-    m, keep = _tensor(a, 2, device_id=1)
-    rc, d, info = _describe(ctypes.addressof(m))
-    assert rc == 0
-    assert d[0] == a.__array_interface__["data"][0]
-    assert (d[1], d[2], d[3], d[4], d[5]) == (0, 2, 2, 1, 0)  # float32, rank 2, CUDA, ordinal 1, stream 0
-    assert (d[6], d[7], d[14], d[15]) == (3, 4, 16, 4)  # extents, byte strides (NULL strides: C order)
-    assert info[0] == rt.LAYOUT_DEVICE | 0 and info[1] == 1 and info[2] == 2
-    m, keep = _tensor(a, 10)
-    assert _describe(ctypes.addressof(m))[1][3] == 3  # kDLROCM -> MOJOLEARN_VENDOR_HIP
+    # lane w687 (ABI 17): the exported description takes HOST tensors only; a CUDA (2) or ROCm (10) tensor goes to a
+    # member call as itself (MOJOLEARN_LAYOUT_DLPACK) and is refused here in the core's words, nothing written
+    for device_type in (2, 10):
+        m, keep = _tensor(a, device_type, device_id=1)
+        rc, d, info = _describe(ctypes.addressof(m))
+        assert rc != 0 and "describes host tensors only" in rt._text_of_error("describe", rc).text
     for device_type, words in ((8, "Metal"), (9, "device type 9")):
         m, keep = _tensor(np.zeros(4, dtype=np.float32), device_type)
         rc, _d, _info = _describe(ctypes.addressof(m))
@@ -1603,21 +1600,22 @@ def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
     a = np.ones((2, 2), dtype=np.float32)
     m, keep = _tensor(a, 2)
     lent = rt._device_array(_OnDevice(a, kind=2, capsule=_device_capsule(m)))
-    assert lent is not None and lent.desc[3] == 2
+    assert lent is not None and lent.managed != 0
     spec = ("tensors", 0, ("F32",), False, True)
     n, keys, addrs, ranks, shapes, dtypes, held = rt._block_arrays((spec,), ((lent,),))
     assert n == 1 and keys is None
-    assert dtypes[0] == 0 | rt._W["LAYOUT_DEVICE"] and ranks[0] == 2
-    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == ctypes.addressof(lent.desc)
+    # lane w687 (ABI 17): THE DIRECT FORM: the managed tensor's address with MOJOLEARN_LAYOUT_DLPACK, rank 0 (the core
+    # describes the tensor)
+    assert dtypes[0] == rt.LAYOUT_DLPACK | lent.flags and ranks[0] == 0
+    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == lent.managed
     with pytest.raises(TypeError, match="a device array of standin cannot be run here"):
-        rt._torch_run(None, lambda block: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
-    # an estimator is given the device words as they are (a framework with no host form), which the core refuses in
-    # its words (interchange_check.mojo; the stand-in records them)
+        rt._torch_run(None, lambda block, stream: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
+    # an estimator given a device tensor of a framework with no host form: the exported description takes host tensors
+    # only (lane w687), so the refusal is the core's words before any call
     b = np.ones((4, 3), dtype=np.float32)
     mb, keep_b = _tensor(b, 2)
-    est = ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
-    assert line(last_call(), "array X") == "array X layout=device dtype=F32"
-    est.close()
+    with pytest.raises(TypeError, match="describes host tensors only"):
+        ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
 
 
 def test_a_device_run_lends_the_inputs_synchronizes_once_and_wraps_each_core_output(registered):
@@ -1630,19 +1628,21 @@ def test_a_device_run_lends_the_inputs_synchronizes_once_and_wraps_each_core_out
     mb, keep_b = _tensor(b, 2)
     events, seen = [], []
 
-    def call(block):
-        events.append("call")
-        seen.append([type(x).__name__ for x in block])
+    def call(block, stream):
+        # lane w687 (ABI 17): the inputs go as their DLPack tensors (the direct form: the managed tensor's address,
+        # its flags word) with the caller's stream handle; nothing is synchronized by the adapter
+        events.append(("call", stream))
+        seen.append([(type(x).__name__, x.managed != 0, x.flags in (0, 1)) for x in block])
         return ("out0", "out1")
 
     out = rt._device_run(call, (_OnDevice(a, kind=2, capsule=_device_capsule(m)),
                                 _OnDevice(b, kind=2, capsule=_device_capsule(mb))),
-                         lambda o: ("wrapped", o), lambda: events.append("sync"))
-    assert events == ["sync", "call"]
-    assert seen == [["_DeviceArray", "_DeviceArray"]]  # the two inputs, no output array
+                         lambda o: ("wrapped", o), 1234)
+    assert events == [("call", 1234)]
+    assert seen == [[("_DeviceArray", True, True), ("_DeviceArray", True, True)]]  # the two inputs, no output array
     assert out == (("wrapped", "out0"), ("wrapped", "out1"))
-    one = rt._device_run(lambda block: "out0", (_OnDevice(a, kind=2, capsule=_device_capsule(m)),),
-                         lambda o: ("wrapped", o), lambda: None)
+    one = rt._device_run(lambda block, stream: "out0", (_OnDevice(a, kind=2, capsule=_device_capsule(m)),),
+                         lambda o: ("wrapped", o), 0)
     assert one == ("wrapped", "out0")
 
 

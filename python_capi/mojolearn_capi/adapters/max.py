@@ -69,9 +69,13 @@ _tensor_class = False  # the MAX Tensor class, resolved on the first input that 
 # device and hands each out as a DLPack tensor, which MAX's own Buffer.from_dlpack wraps (`_FROM_DLPACK["max"]` below);
 # `_max_empty` (MAX allocating the outputs) is deleted.
 def _max_synchronize(first):
+    # lane w687 (ABI 17): the runtime asks a framework for the stream handle it wrote the inputs on (the core waits on
+    # it); MAX's Python API gives no stream handle a C caller can wait on, so MAX keeps its device synchronize here and
+    # the run is given 0 ("the caller synchronized")
     synchronize = getattr(first.device, "synchronize", None)
     if synchronize is not None:
         synchronize()
+    return 0
 
 
 _runtime._DEVICE_FRAMEWORKS["max"] = _max_synchronize
