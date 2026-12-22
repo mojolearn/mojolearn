@@ -19,6 +19,10 @@ take several targets, OMP CV and Theil-Sen one); sample weights (MultiTaskElasti
 forms, RANSACRegressor) dense host float32 n x 1. MEMBER_SPLITS_GIVEN (the CV forms given a splitter or explicit
 folds): `column_index` holds the core's int64 split rows (train address, train count, test address, test count).
 
+FIT option word 0 (MEMBER_FIT_OPTIONS; MultiTaskElasticNet / MultiTaskLasso only, lane w659): warm_start. A fitted
+state's coef_ starts the multi-task sweep (`mt_fit_on`'s start); an unfitted one starts from zero; a fitted state of
+another (targets, features) shape is refused before anything changes.
+
 The operations: FIT, PREDICT (X @ coef_.T + intercept_, n x T float32), OUTPUTS, EXPORT, IMPORT, CAPABILITIES, FREE.
 score is the core's R^2 of predict (the schema's "r2_weighted"), as scikit-learn's RegressorMixin.score.
 
@@ -40,6 +44,7 @@ from core.member_abi import (
     MEMBER_SPLITS_GIVEN,
     member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -246,6 +251,12 @@ def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: 
     return lx_roles_kfold(n, folds)
 
 
+#: warm_start of MultiTaskElasticNet / MultiTaskLasso (lane w659): the FIT option word 0 (core/schema/multitask.json
+#: "pack": {"fit_option": 0}), read by core/member_history.mojo `history_asked` (the one FIT option word reader); no
+#: other kind of this family sends fit option words
+comptime _FIT_OPTION_WARM = 0
+
+
 def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: Int) raises -> LxFitted:
     var kind = slot[].kind()
     var w = slot[].words.copy()
@@ -280,7 +291,19 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
         var roles = _folds_of(call, w[3], n, estimator, folds)
         return omp_cv_on(col, n, d, w[1] != 0.0, folds, roles, steps)
     if kind == LX_KIND_MTEN or kind == LX_KIND_MTLASSO:
-        return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5])
+        # warm_start (lane w659; scikit-learn 1.9.1 MultiTaskElasticNet.fit keeps self.coef_ as the start when it has
+        # one): the FIT option word 0, read once per fit. A fitted state's coef_ starts the sweep (the state is
+        # cleared only after the fit, so its own words are read); an unfitted state starts from zero; a fitted state
+        # of another shape is refused before anything changes (scikit-learn's sweep reads the old W at the new shape,
+        # unchecked).
+        var start = List[Float32]()
+        if history_asked(call, _FIT_OPTION_WARM) and slot[].fitted:
+            if slot[].features != d or slot[].targets != tn:
+                raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has shape ("
+                    + String(slot[].targets) + ", " + String(slot[].features) + ") but X and y give ("
+                    + String(tn) + ", " + String(d) + "); fit with warm_start=False to start from zero")
+            start = slot[].coef.copy()
+        return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5], start)
     if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
         var folds = 0
         var roles = _folds_of(call, w[5], n, estimator, folds)

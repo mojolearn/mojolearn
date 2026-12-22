@@ -908,6 +908,27 @@ def cd_gap_rows(
     return cd_gap_value(vx, vw, vr[0], vy[0], Float64(l1), Float64(l2), positive)
 
 
+def cd_warm_residual(
+    ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], n_rows: Int, n_cols: Int,
+    mut coef: DeviceBuffer[DType.float32], mut residual: DeviceBuffer[DType.float32],
+) raises:
+    """warm_start's start state (lane w659; scikit-learn 1.9.1 `_cd_fast.pyx` enet_coordinate_descent:
+    `R = y - np.dot(X, w)` from the initial w): `residual` holds the (centered) labels and becomes y - X coef, once
+    per warm fit, before any sweep. X coef is the predict product (`linear_reg_h`, the GEMM `cd_predict` runs, so the
+    host column's `gemm_oracle` OP_TN cell is the same word), then one `axpy_device_alpha` of -1 (each row
+    `ftz(identical_mul_add(-1, ftz(xw), ftz(y)))`, the host column's statement too). `x` is the column-major design
+    the sweeps read. Never called by a cold fit."""
+    var xw = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    var minus_one = ctx.enqueue_create_buffer[DType.float32](1)
+    ctx.enqueue_memset(minus_one, Float32(-1.0))
+    linear_reg_h(ctx, x, n_rows, n_cols, coef, xw, Float32(0.0))
+    axpy_device_alpha(ctx, residual, xw, 0, minus_one, 0, n_rows)
+    ctx.synchronize()
+    # [[mojo-buffer-freed-at-last-use]]: both scratch buffers outlive the queue
+    _ = xw^
+    _ = minus_one^
+
+
 def cd_gap_gram(
     ctx: DeviceContext, mut q_now: DeviceBuffer[DType.float32], mut q0: DeviceBuffer[DType.float32],
     mut coef: DeviceBuffer[DType.float32], n_cols: Int, yy: Float64, l1: Float32, l2: Float32,
@@ -1237,13 +1258,16 @@ def cd_fast_multi_device_fit(
     tol: Float32,
     l2_alpha: Float32,
     positive: Bool = False,
+    warm: Bool = False,
 ) raises -> Tuple[Int, Float64]:
     """The covariance form above; returns the epochs run and the duality gap of
     the last check (scikit-learn's stopping rule, `cd_sweep_candidate` /
     `cd_gap_gram`; lane w520-s1a). `x` is the
     column-major n_rows x n_cols design (already centered when the fit has
     an intercept), i.e. a row-major n_cols x n_rows `xt`; `squared` holds
-    colnorm + l2_alpha; `coef` starts at zero (residual = labels)."""
+    colnorm + l2_alpha; `coef` starts at zero (residual = labels), or under `warm` (lane w659, warm_start=True) at
+    the caller's coefficients, and then q starts at X^T y - G w (one product of the Gram with w and one axpy of -1,
+    once per fit; the sweep kernel is not touched)."""
     var p = n_cols
     var gram = ctx.enqueue_create_buffer[DType.float32](p * p)
     var gq = ctx.enqueue_create_buffer[DType.float32](p)
@@ -1259,6 +1283,16 @@ def cd_fast_multi_device_fit(
     # scikit-learn's stopping rule (lane w520-s1a): q0 = X^T y kept beside the kernel's q (= X^T r), ||y||^2 once
     var gq0 = ctx.enqueue_create_buffer[DType.float32](p)
     ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
+    if warm:
+        # lane w659: q = X^T y - G w for the starting coefficients (G symmetric: the row-major product is G w)
+        var gw = ctx.enqueue_create_buffer[DType.float32](p)
+        var minus_one = ctx.enqueue_create_buffer[DType.float32](1)
+        ctx.enqueue_memset(minus_one, Float32(-1.0))
+        gemv_n(ctx, gw, gram, coef, p, p)
+        axpy_device_alpha(ctx, gq, gw, 0, minus_one, 0, p)
+        ctx.synchronize()
+        _ = gw^
+        _ = minus_one^
     var yy = cd_label_norm2(ctx, labels, n_rows)
     var tol_s = identical_mul64(Float64(tol), yy)
     var gap = 0.0
@@ -1266,7 +1300,15 @@ def cd_fast_multi_device_fit(
     var n_iter = 0
     var queued = 0
     var l1_floor = cd_l1_floor(l1_alpha, positive)  # lane w643: once per fit
-    while n_iter < epochs:
+    # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram checks the start's gap before its first sweep
+    # (`if 0 <= gap <= tol: return ..., 0`); a warm fit only: a converged start runs no sweep
+    var sweep_cap = epochs
+    if warm:
+        gap = cd_gap_gram(ctx, gq, gq0, coef, p, yy, l1_alpha, l2_alpha, positive)
+        gap_at = n_iter
+        if gap >= 0.0 and gap <= tol_s:
+            sweep_cap = 0
+    while n_iter < sweep_cap:
         var launches = 0
         while launches < CD_IDN_GRAM_POLL and queued < epochs:  # driver-loop: over launches of CD_IDN_GRAM_EPOCHS epochs; the device freezes at convergence
             var e_here = epochs - queued
@@ -1487,13 +1529,14 @@ def cd_fit_traced(
     row_major: Bool = False,
     positive: Bool = False,
     precompute: Int = CD_PRECOMPUTE_AUTO,
+    warm: Bool = False,
 ) raises -> Tuple[Int, Float32, Float64]:
     """Plan-less entry: reads the solver plan once and forwards."""
     return cd_fit_traced(
         device_plan_current("MOJOLEARN_SOLVER_DEVICE_COUNT"),
         ctx, x, n_rows, n_cols, labels, coef, fit_intercept, epochs, loss,
         alpha, l1_ratio, shuffle, tol, has_sample_weight, trace, prefix,
-        launch, residual_out, want_residual, row_major, positive, precompute,
+        launch, residual_out, want_residual, row_major, positive, precompute, warm,
     )
 
 
@@ -1521,9 +1564,20 @@ def cd_fit_traced(
     row_major: Bool = False,
     positive: Bool = False,
     precompute: Int = CD_PRECOMPUTE_AUTO,
+    warm: Bool = False,
 ) raises -> Tuple[Int, Float32, Float64]:
     """`cdFit` with a stage card, a scheduling surface and the residual
     handed out; returns (n_iter, intercept, the last duality gap). The dispatch guards first, in their order.
+
+    `warm` (lane w659, scikit-learn's warm_start=True): `coef` holds the starting coefficients (the previous fit's,
+    uploaded by the caller) instead of zeros. Every route sets its start state up ONCE from them, before its sweeps,
+    as scikit-learn's `_cd_fast.pyx` does (`R = y - X w` from the initial w): the row sweeps and the IDENTICAL Gram
+    sweeps take the residual y - X w (`cd_warm_residual`: the predict product and one axpy; the Gram sweeps then
+    start q at X^T r), the fast Apple grid Gram starts c = X^T y - G w on the host, the fast multi-device covariance
+    form q = X^T y - G w on the device. The sweep kernels are not touched: each already reads the coefficients and
+    the residual (or q) it is given and assumes nothing about them at entry. A cold fit (the default) tests the
+    one Bool at each place and runs the words it ran before.
+
     `precompute` (lane w643b; three-valued, lane w643a: solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*), read once
     per fit where the route is chosen: True the IDENTICAL Gram sweeps for every design their kernel holds
     (`cd_idn_gram_shape`; a wider one was refused before the request), False never a Gram route (the IDENTICAL Gram
@@ -1795,7 +1849,34 @@ def cd_fit_traced(
             # Gram's last column and corner (the centered [X | y] moments), so a check reads no row
             var q0 = c.copy()
             var yy_g = gsum[p * p1 + p]
-            while n_iter < epochs:
+            if warm:
+                # lane w659 (warm_start=True): w starts at the caller's coefficients (one download of p words) and
+                # c = X^T y - G w, the invariant the sweeps keep (c = X^T r), set once by the sweep's own update
+                # statement per nonzero coefficient; a cold fit keeps w = 0, c = q0
+                var hw0 = ctx.enqueue_create_host_buffer[DType.float32](p)
+                ctx.enqueue_copy(dst_ptr=hw0.unsafe_ptr(), src_buf=coef)
+                ctx.synchronize()
+                for j in range(p):
+                    w[j] = Float64(hw0.unsafe_ptr().unsafe_load(j))
+                for j in range(p):
+                    if w[j] != 0.0:
+                        for k in range(p):
+                            c[k] -= G[k * p + j] * w[j]
+                _ = hw0^
+            # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram checks the start's gap before its first
+            # sweep (`if 0 <= gap <= tol: return ..., 0`); a warm fit only: a converged start runs no sweep
+            var sweep_cap = epochs
+            if warm:
+                var wq0 = 0.0
+                var wc0 = 0.0
+                for j in range(p):
+                    wq0 = wq0 + identical_mul64(w[j], q0[j])
+                    wc0 = wc0 + identical_mul64(w[j], c[j])
+                gap = cd_gap_value(c, w, yy_g - wq0 - wc0, yy_g - wq0, l1, Float64(l2_alpha), positive)
+                gap_at = n_iter
+                if gap >= 0.0 and gap <= identical_mul64(tol64, yy_g):
+                    sweep_cap = 0
+            while n_iter < sweep_cap:
                 var coef_max = 0.0
                 var diff_max = 0.0
                 for jj in range(p):
@@ -1877,8 +1958,23 @@ def cd_fit_traced(
             # launch), ||y||^2 once (the profile GEMM's 1 x 1 cell)
             var gq0 = ctx.enqueue_create_buffer[DType.float32](gp)
             ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
+            if warm:
+                # lane w659 (warm_start=True): the kernel's q is X^T r of the coefficients it starts from, so a
+                # warm fit sets r = y - X w up once (`cd_warm_residual`) and q = X^T r by the same profile GEMM as
+                # q0 (the host column's `_col_dot` cells); q0 stays X^T y for the gap. A cold fit keeps q = q0.
+                cd_warm_residual(ctx, x, n_rows, n_cols, coef, residual)
+                identical_gemm_into(ctx, gq, x, residual, gws, gp, 1, n_rows, OP_NT)
             yy = cd_label_norm2(ctx, labels, n_rows)
             var tol_s = identical_mul64(Float64(tol), yy)
+            # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram checks the start's gap before its first
+            # sweep (`if 0 <= gap <= tol: return ..., 0`); a warm fit only: a converged start runs no sweep (n_iter_
+            # 0). A cold fit compares n_iter with sweep_cap = epochs, the same compare as before
+            var sweep_cap = epochs
+            if warm:
+                gap = cd_gap_gram(ctx, gq, gq0, coef, gp, yy, l1_alpha, l2_alpha, positive)
+                gap_at = n_iter
+                if gap >= 0.0 and gap <= tol_s:
+                    sweep_cap = 0
             # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
             # Tried: C2's 64 epochs a launch at n_cols <= 64.
             # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_GRAM_EPOCHS_64.patch; record in docs/TOMBSTONES.md.
@@ -1888,7 +1984,7 @@ def cd_fit_traced(
             # CD_IDN_GRAM_POLL * CD_IDN_GRAM_EPOCHS epochs instead of one per
             # CD_IDN_GRAM_EPOCHS. Same epochs, same words, same n_iter.
             var queued = n_iter
-            while n_iter < epochs:
+            while n_iter < sweep_cap:
                 var launches = 0
                 while launches < CD_IDN_GRAM_POLL and queued < epochs:  # driver-loop: over launches of CD_IDN_GRAM_EPOCHS epochs; the device freezes at convergence
                     var e_here = epochs - queued
@@ -1951,11 +2047,24 @@ def cd_fit_traced(
                 )
             var mg = cd_fast_multi_device_fit(
                 plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,
-                l1_alpha, tol, l2_alpha, positive,
+                l1_alpha, tol, l2_alpha, positive, warm,
             )
             n_iter = mg[0]
             gap = mg[1]
             gap_at = n_iter
+            device_sweeps = False
+    if warm and device_sweeps:
+        # lane w659 (warm_start=True): the row sweeps read the residual of the coefficients they start from; set up
+        # once here, after the routes that read no residual were decided (the Gram sweeps set theirs up above)
+        cd_warm_residual(ctx, x, n_rows, n_cols, coef, residual)
+        # lane w659a: scikit-learn 1.9.1 `_cd_fast.pyx` enet_coordinate_descent checks the duality gap of the start
+        # BEFORE its first sweep ("Check convergence before entering the main loop": `if gap <= tol: return ..., 0`),
+        # so a warm refit of a converged fit runs no sweep and reports n_iter_ 0. A warm fit only (a cold fit's
+        # scikit-learn check is its own; this route's cold words are unchanged): one gap of the start, then no sweep
+        yy = cd_label_norm2(ctx, labels, n_rows)
+        gap = cd_gap_rows(ctx, x, residual, labels, coef, n_rows, n_cols, l1_alpha, l2_alpha, positive)
+        gap_at = n_iter
+        if gap <= identical_mul64(Float64(tol), yy):
             device_sweeps = False
     # lane/linear-apple2: the three-launch coordinate (see
     # cd_axpy_pair_kernel) where the profile dot is PLAN_SPLITK on one device.

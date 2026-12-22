@@ -234,6 +234,14 @@ def huber_fit_grid(
     var wit = Witness(c, lbd_witness_words(obj.blocks(), p))
     var lw = c.enqueue_create_buffer[DType.float32](lbd_words(p))
     lw.enqueue_fill(Float32(0))
+    if len(ip) > 3 and Int(ip[3]) != 0 and len(fp) >= 3 + p:
+        # lane w659 (warm_start=True): theta[0] (`lbfgs_device`'s start, lbd_th(p, 0)) is the previous fit's P words
+        # (fp[3:], [coef | intercept | log(scale_)] from the member), one upload per fit over the zero fill; the host
+        # column's huber_fit copies the same words. A cold fit tests the length and the word.
+        var dstart = lw.create_sub_buffer[DType.float32](lbd_th(p, 0), p)
+        c.enqueue_copy(dst_buf=dstart, src_ptr=FP(unsafe_from_address=Int(fp.unsafe_ptr()) + 3 * 4))
+        c.synchronize()
+        _ = dstart^
     var r = lbfgs_device(c, obj, wit, lw, p, Int(ip[0]), fp[2], "HuberRegressor fit")
     var dres = c.enqueue_create_buffer[DType.float32](max(n_out, 1))
     dres.enqueue_fill(Float32(0))
