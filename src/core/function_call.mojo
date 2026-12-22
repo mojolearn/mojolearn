@@ -45,8 +45,11 @@ next to the params schema; the struct and its words are this file's):
   - ADDED BY THE AUDIT (lane P3-F0-AUDIT; the contract table of its RESULT is the function lanes' one reference):
       an array's `cast_from` (the dtypes the core casts; any other is refused with `dtype_text`, as Python refuses
       an int64 array where its door casts only float64), `min_rows` (fewer rows refused with `shape_text`: Python's
-      "nonempty" rule) and `inplace` (the entry writes the caller's buffer: it must be given as the entry takes it,
-      never cast); an output's `when_slot` / `when_value` / `when_equal` (the output exists in this call only when
+      "nonempty" rule) and `inplace` (the entry writes the caller's buffer; lane w682c, THE WRITE-BACK: given as the
+      entry takes it, it is written in place; given in a dtype the entry casts from or in another layout (column-major,
+      strided, the other byte order, any rank), the entry writes a private C-order buffer and the core writes it back
+      once into the caller's memory after the call succeeded: `_admit_view` `_Held.back` and `_strided_views`, the
+      bodies in core/admission_array.mojo); an output's `when_slot` / `when_value` / `when_equal` (the output exists in this call only when
       int slot `when_slot` of the packed request equals `when_value`, or differs from it: r2_score's 'raw_values'
       [d] array beside its scalar) and `bound_div` (rows = dims[dim0] * bound_mul // bound_div + bound_add, for an
       ARRAY too: rfft's n // 2 + 1); the layout's `dim_param_slots` / `dim_fallback` (a shape symbol taken from a
@@ -134,6 +137,8 @@ from core.result_store import result_fields_publish  # the one NaN word of the c
 # this one (the importers of core/function_call.mojo are the route rows, function_route, the function table, core_verify
 # and the C / Mojo API roots)
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
+# lane w682c (THE WRITE-BACK of an in-place array copied for its layout; the same module, no new edge)
+from core.admission_array import admission_write_back, admission_writable_refusal
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
 # admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
@@ -390,7 +395,8 @@ struct FunctionArraySpec(Copyable, Movable):
     var inplace: Bool
     # lane w682a (schema "overwrite": true, an in-place array the entry writes whole and never reads: nn.init's tensor):
     # given in a dtype it casts from, or column-major, it is lent a buffer of the entry's dtype and order WITHOUT
-    # converting the caller's values in, and written back once (`_admit_view`, the write-back after the call)
+    # converting the caller's values in, and written back once (`_admit_view`, the write-back after the call); lane
+    # w682c: a described one copied for its layout is likewise only sized (`_strided_views`, admission_array's values_in)
     var overwrite: Bool
     # lane w3-audit (schema "unchanged_pack": {"int": k}): the int slot the entry sets to 1 when it left this in-place
     # array as it was (clip_grad_norm_ under max_norm: coefficient 1); a cast array is then not written back, so the
@@ -1869,8 +1875,8 @@ struct _Held(Movable):
     # lane w3-core (2026-12-12): an IN-PLACE array given in a dtype its spec casts from (R's doubles into
     # clip_grad_norm_'s float32 grads) is cast once into a held buffer and written back into the caller's own buffer
     # after the entry call: eight words per array (held address, its dtype, caller address, caller dtype, elements, the
-    # spec's unchanged_slot, and (lane w682a) the caller's rows and columns when an overwrite array was given
-    # column-major, else 0 0)
+    # spec's unchanged_slot, and (lane w682a; lane w682c: any in-place array, read-then-written too) the caller's rows
+    # and columns when it was given column-major, else 0 0)
     var back: List[Int]
 
     def __init__(out self, n: Int):
@@ -2052,21 +2058,23 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
                         and _labels_widens(base) and (spec.role == "labels" or spec.role == "y"))
     if labels_widen:
         castable = True
-    # lane w3-core: an in-place array in a dtype its spec casts from, given row-major, is cast once and written back
-    # after the call (`_Held.back`); every other in-place array keeps the refusals below
-    var cast_back = (spec.inplace and castable and not takes and not complex_cast and not column_major
-                     and not spec.column_major)
-    # lane w682a: an OVERWRITE in-place array (spec.overwrite: the entry writes every element and reads none) given in a
-    # dtype it casts from (R's doubles, a float64 NumPy array), or in its own dtype column-major (a matrix in R's or
-    # Julia's order; rank > 2 column-major was refused above), is lent a row-major buffer of the entry's dtype and
-    # written back once after the call in the caller's dtype and order: its values are never read (no conversion in, no
-    # overflow refusal of an uninitialised buffer's garbage words). Two Bool tests per array for every other function
-    var overwrite_back = (spec.overwrite and spec.inplace and not complex_cast and not spec.column_major
-                          and ((castable and not takes) or (takes and wrong_order)))
-    if overwrite_back:
-        cast_back = True
-    # (lane w3-audit: a castable in-place array given column-major is refused below in the in-place ORDER words, not in
-    # dtype_text's, which said its dtype was refused)
+    # lane w3-core / w682a / w682c (THE WRITE-BACK, core/admission_array.mojo module note): an IN-PLACE array the entry
+    # cannot write as given, given in a dtype its spec casts from (R's doubles into clip_grad_norm_'s float32 grads, a
+    # float64 NumPy tensor) or in its own dtype COLUMN-MAJOR (a matrix in R's, Julia's, MATLAB's or Fortran order), is
+    # lent a row-major buffer of the entry's dtype and written back once after the call into the caller's buffer in
+    # its dtype and order (`_Held.back`: member_convert, the column-major destination for a column-major one; the dtype
+    # pairs: float32 to float64 widened exactly, a dtype the entry takes copied; an integer source of a float entry is
+    # not castable and keeps the dtype refusal below). Lane w682c: a read-then-written one (clip_grad_norm_'s grads)
+    # given column-major is copied in once in C order (the conversion branch below: the same cast over the column
+    # strides) and written back once, as w682a did for an overwrite one only (it was refused "give it row-major", so
+    # R and MATLAB transposed it themselves). An OVERWRITE one (spec.overwrite: the entry writes every element and reads
+    # none) is not converted in (`overwrite_back`: no overflow refusal of an uninitialised buffer's garbage words). A
+    # contiguous C-order array of a dtype the entry takes is neither (`takes and not wrong_order`): lent as given, no
+    # buffer. Two Bool tests for an array that is not in place (`spec.inplace` False stops the first; the second reads
+    # its False): was three (w682a's `overwrite_back` expression and its `if`), so every function call pays less
+    var cast_back = (spec.inplace and not complex_cast and not spec.column_major
+                     and ((castable and not takes) or (takes and wrong_order)))
+    var overwrite_back = cast_back and spec.overwrite
     if spec.inplace and not takes and not castable and spec.dtype_text.byte_length() > 0:
         # lane fix-hand: an in-place array (fft's out=) of a dtype the function does not take is refused in the
         # function's own words (its schema dtype_text, Python's: "mojolearn.fft.fft: out has dtype code 12; ..."), as
@@ -2075,8 +2083,11 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         raise Error(_fill(spec.dtype_text, lay.name, spec.name).replace("{dtype}", String(base))
             .replace("{dtype_name}", _dtype_name(base)))
     if spec.inplace and not cast_back and not (takes and not wrong_order):
+        # (lane w682c: any order of a dtype the function takes or casts is served above, so what reaches here is the
+        # dtype: complex128 for a complex64 entry, a dtype with no dtype_text, or an entry that takes its matrix in
+        # column order; was "give it row-major ...")
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
-            + " give it row-major in a dtype the function takes or casts (dtype code " + String(base) + " with"
+            + " give it in a dtype the function takes or casts (dtype code " + String(base) + " with"
             + " the layout word " + String(v.dtype - base) + " is not)")
     if (base == MEMBER_C64 or base == MEMBER_C128) and column_major:
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is a complex matrix; it is "
@@ -2186,7 +2197,7 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
             held.buffers.append(buffer^)
         if cast_back and v.count() > 0:
             # (lane w682a: eight words; the last two are the caller's matrix rows and columns when it was given
-            # column-major (an overwrite array only), else 0 0: written back as count x 1 in C order as before)
+            # column-major (lane w682c: any in-place array), else 0 0: written back as count x 1 in C order as before)
             held.back.append(dst)
             held.back.append(target)
             held.back.append(v.data)
@@ -2861,9 +2872,16 @@ def _function_call_described(plan: FunctionPlan, keys: List[String], values: Lis
             # (lane core12, last-py N2: a sparse array whose parts are described goes through `_strided_views` too)
             var held = List[List[UInt64]]()
             var shapes = List[List[Int64]]()
-            var resolved = _strided_views(plan, array_keys, arrays, held, shapes)
+            var back = List[Int]()
+            var resolved = _strided_views(plan, array_keys, arrays, held, shapes, back)
             var handle = _function_call_dense(plan, keys, values, array_keys, resolved, dsts, values_out, n_values,
                                               present, base)
+            # lane w682c (THE WRITE-BACK, core/admission_array.mojo): each in-place array the admission copied for its
+            # layout (a strided view, the other byte order, a column-major array of rank 3 or more) written back into
+            # the caller's memory once, now that the call succeeded (a refusal or an error raised above and wrote
+            # nothing back). `back` is empty for every other call: one length test
+            for k in range(0, len(back), 2):  # small-loop(the copied in-place arrays, once per call)
+                admission_write_back(back[k + 1], back[k])
             _ = len(held)  # the converted copies and the extents are read through `resolved` up to here
             _ = len(shapes)
             return handle
@@ -2871,12 +2889,16 @@ def _function_call_described(plan: FunctionPlan, keys: List[String], values: Lis
 
 
 def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
-                   mut held: List[List[UInt64]], mut shapes: List[List[Int64]]) raises -> List[FunctionView]:
+                   mut held: List[List[UInt64]], mut shapes: List[List[Int64]],
+                   mut back: List[Int]) raises -> List[FunctionView]:
     """The call's arrays with every STRIDED descriptor admitted (core/admission_array.mojo `admission_array`): its rank
     checked against the array's rank rule (Python's words), a dense array of a standard dtype taken by pointer (a
     Fortran-order matrix with FUNCTION_LAYOUT_COLUMN_MAJOR), any other layout or element type (bool, int16, uint16,
     uint64, a datetime of any unit, the other byte order) converted ONCE into `held`; extents above rank 2 kept in
-    `shapes`. Once per call that gives a descriptor."""
+    `shapes`. Lane w682c (THE WRITE-BACK): an array the entry WRITES ("inplace") that was copied for its layout in its
+    own dtype is the entry's private buffer, and (copy address, descriptor) is appended to `back`, written back by the
+    caller after the call succeeds; an "overwrite" one's copy is only sized (its values are never read). Once per call
+    that gives a descriptor."""
     var out = arrays.copy()
     for i in range(len(arrays)):  # small-loop(the call's arrays)
         if (arrays[i].dtype & _FUNCTION_LAYOUT_SPARSE) != 0 and sparse_parts_described(arrays[i].data):
@@ -2891,6 +2913,8 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
         var ndims = 511  # any rank 0 .. 8 (an array no spec names: its own checks refuse it)
         var accept = _STRIDED_ACCEPT
         var writes = False  # lane w682b: the spec's "inplace" (the entry writes the caller's buffer), read once
+        var whole = False  # lane w682c: the spec's "overwrite" (the entry writes every element and reads none)
+        var named_at = -1  # the matched spec (its dtype words for an in-place refusal)
         for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
             ref spec = plan.layout.arrays[s]
             # lane caps2-core: a NAMED list's item is keyed "<list>.<column>" (resample's frame columns); its spec is
@@ -2923,19 +2947,35 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
             elif spec.rank >= 0 and spec.rank <= FUNCTION_RANK_MAX:
                 ndims = 1 << spec.rank
             writes = spec.inplace
+            whole = spec.overwrite
+            named_at = s
             break
         var desc = arrays[i].data
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        if writes:
+            # lane w682c: a broadcast view, two planes or Rata Die ticks cannot be written back: refused in words before
+            # any element is read (the descriptor's words only). Only an in-place described array pays it
+            var why = admission_writable_refusal(desc)
+            if why.byte_length() > 0:
+                raise Error("ValueError: mojolearn core C API: " + plan.layout.name + "(): " + key
+                    + " is written in place " + why)
         var one = List[UInt64]()
-        var a = admission_array(desc, accept, ndims, key, True, False, one)
-        if writes and a.copied and (a.dtype & 255) == Int(words[1]):
-            # lane w682b: an array the entry WRITES whose dtype was taken but whose layout was not (a strided NumPy
-            # view, the other byte order, a column-major array of rank above 2) was copied here, and the entry would
-            # write the copy: the caller's array was left unwritten without a word. Refused in words; a dtype
-            # conversion keeps the dtype refusals and casts that follow. One Bool for every other described array
-            raise Error("TypeError: mojolearn core C API: " + plan.layout.name + "(): " + key + " is written in place;"
-                + " give it as one dense array (C order, or a column-major matrix): this one would be copied, and the"
-                + " copy written")
+        var a = admission_array(desc, accept, ndims, key, True, False, one, not (writes and whole))
+        if writes and a.copied:
+            # lane w682c (THE WRITE-BACK; lane w682b refused it: before w682b the entry wrote the copy and the caller's
+            # array was left unwritten without a word): an array the entry WRITES whose dtype was taken but whose
+            # LAYOUT was not (a strided NumPy view, negative strides, the other byte order, a column-major array of rank
+            # 3 or more: a Julia, R or MATLAB conv weight) is the entry's private C-order buffer, written back into the
+            # caller's memory once after the call succeeds (`_function_call_described`). A dtype the admission
+            # CONVERTED (float16, bool, R's integers holding NA) cannot be written back as it was read: refused in the
+            # array's own dtype words (as `_admit_view` refuses a dense one). One Bool for every other described array
+            if (a.dtype & 255) != Int(words[1]):
+                ref spec_w = plan.layout.arrays[named_at]
+                var text = spec_w.dtype_text.copy() if spec_w.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
+                raise Error(_fill(text, plan.layout.name, spec_w.name).replace("{dtype}", String(Int(words[1])))
+                    .replace("{dtype_name}", _dtype_name(Int(words[1]))))
+            back.append(a.address)
+            back.append(desc)
         held.append(one^)
         var view: FunctionView
         if a.rank <= 2:
@@ -3460,8 +3500,9 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if unchanged_slot >= 0 and _get_int(packed.words, unchanged_slot) != 0:
             continue
         if held.back[k + 6] > 0:
-            # lane w682a: an overwrite array the caller gave column-major: the entry's row-major rows x cols written
-            # into the caller's column order (member_convert's column-major destination, row tasks inside)
+            # lane w682a / w682c: an in-place array the caller gave column-major (an overwrite one, and a read-then-written
+            # one copied in C order at admission): the entry's row-major rows x cols written into the caller's column
+            # order (member_convert's column-major destination, row tasks inside)
             member_convert(held.back[k], held.back[k + 1], held.back[k + 7], held.back[k + 2], held.back[k + 3],
                            held.back[k + 6], held.back[k + 7], True)
         else:
