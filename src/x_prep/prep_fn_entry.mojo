@@ -62,8 +62,8 @@ THE REQUEST (all words borrowed until return):
     (method='logreg': Scanpy's **kwds as that estimator's construction; 0: none, a default LogisticRegression)
   floats (PREP_FN_FLOATS): 0 discrete_features as a bool (1.0: every column discrete; 'auto' and False 0.0) /
     rank_genes_groups' reference label as a float (NaN: 'rest'), 1 reserved
-THE RESULT: rankdata a RESULT handle (field "ranks", float32, in Python's shape: (n,) for a vector or axis=None, else
-a's (rows, cols); audit-p3-f2a: the lane wrote a rows x cols dst, a vector as n x 1); rank_genes_groups a RESULT
+THE RESULT: rankdata a RESULT handle (field "ranks", float64 since lane w656, in Python's shape: (n,) for a vector
+or axis=None, else a's (rows, cols); audit-p3-f2a: the lane wrote a rows x cols dst, a vector as n x 1); rank_genes_groups a RESULT
 handle (fields "groups", "names", "scores", "pvals", "pvals_adj", "logfoldchanges", and with pts "pts",
 "pts_groups", "pts_rest"; "groups" / "pts_groups" in the labels' own form: int64, float64 or TEXT), every other
 function 0.
@@ -491,7 +491,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
 
 
 def _rankdata(a: _IntP, q: _IntP) raises -> Int:
-    """`prep_rankdata_call`: ONE program; the float32 ranks in a's C order, minted as the RESULT field `ranks` in the
+    """`prep_rankdata_call`: ONE program; the float64 ranks in a's C order, minted as the RESULT field `ranks` in the
     door's PACK shape (`_take1`: (rows * cols,) for axis=None or a vector; `_take2`: (rows, cols))."""
     var method: Int
     if q[5] == PREP_FN_RD_AVERAGE:
@@ -542,15 +542,20 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
         var ranked = Int(_I32P(unsafe_from_address=ran.address() + 4 * plan.total)[0])
         if ranked < total:
             raise Error("ValueError: The input contains nan values")
-    # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array)
-    var data = List[UInt8](unsafe_uninit_length=max(total * 4, 8))  # every rank is copied below (no zero pass)
-    _copy_f32(ran.address() + 4 * plan.out, Int(data.unsafe_ptr()), total)
+    # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array). Lane w656:
+    # the ranks are float64 (scipy.stats.rankdata's dtype), written by the program as binary64 word pairs, so the
+    # copy is 8 bytes a rank and nothing is converted here (was a 4-byte float32 copy)
+    var data = List[UInt8](unsafe_uninit_length=max(total * 8, 8))  # every rank is copied below (no zero pass)
+    if total > 0:
+        unsafe_memcpy(dest=data.unsafe_ptr(),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ran.address() + 4 * plan.out),
+                      count=total * 8)
     _ = ran^  # read above
     var fields = List[ResultArray]()
     if flat or nd == 1:
-        fields.append(ResultArray(String("ranks"), MEMBER_F32, 1, total, 0, data^))
+        fields.append(ResultArray(String("ranks"), MEMBER_F64, 1, total, 0, data^))
     else:
-        fields.append(ResultArray(String("ranks"), MEMBER_F32, 2, rows, cols, data^))
+        fields.append(ResultArray(String("ranks"), MEMBER_F64, 2, rows, cols, data^))
     return result_mint(-1, fields^)
 
 

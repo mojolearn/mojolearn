@@ -259,7 +259,7 @@
     },
     {
       "name": "rankdata",
-      "doc": "Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.",
+      "doc": "Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1, float64 for every method as SciPy returns them ('average' gives the mean of a tie's places, a half for an even tie), exact for every length. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype), and the ranks of a float32 array are float64 where SciPy keeps float32. axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].",
       "signature": ["a", "method", "*", "axis", "nan_policy", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 6, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
@@ -275,7 +275,7 @@
         {"name": "axis", "type": "union", "default": null, "pack": {"int": 7}, "none": 0, "none_flag_word": 8, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: rankdata: axis must be None or an integer", "TypeError: rankdata: axis must be None or an integer", "TypeError: rankdata: axis must be None or an integer", ""], "stage": "fit_x", "value": "int|None", "doc": "The axis along which to rank; None ranks the flattened array."}
       ],
       "outputs": [
-        {"name": "ranks", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The ranks in Python's shape: a's (r, c) along an axis of a 2-D a, else flat (n,)."}
+        {"name": "ranks", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The ranks, float64, in Python's shape: a's (r, c) along an axis of a 2-D a, else flat (n,)."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "mean", "text": "ValueError: rankdata: unknown method 'mean'; use 'average', 'min', 'max', 'dense' or 'ordinal'"}}
     },

@@ -1,5 +1,6 @@
 {
   "module": "stats.f",
+  "frozen": {"holds": ["dfn", "dfd", "loc", "scale", "device"], "doc": "A frozen F distribution, as scipy.stats.f(dfn, dfd, loc=0, scale=1): it holds dfn, dfd, loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf) is the stats.f function of that name called with them, so its answer is that function's, bit for bit. Example: stats.f(1.0, 2.0).cdf(1.0) is 0.5773502691896258.", "note": "lane w656 (T9, decision D4): as stats_norm.json's frozen form."},
   "source": "lane w530-t2 (2026-12-20; task T2 of ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): scipy.stats.f's cdf, sf, ppf, isf, pdf and logpdf with SciPy 1.18's argument names (x or q, dfn, dfd, loc=0, scale=1), called as stats.f.cdf(x, dfn, dfd, loc, scale); on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1, operations 56 .. 61), the ONE tail body core/tails_d64.mojo that special.fdtr / fdtrc / fdtri and the feature-selection F p-values read (two references, two names, one body).",
   "note": "THE C FORM as core/schema/functions/stats_norm.json's: x (or q) in slot 0, dfn in slot 1, dfd in slot 2, loc in slot 3, scale in slot 4; broadcast as NumPy; float64 result. dfn, dfd > 0 and finite, otherwise NaN for that element; the support is x >= loc.",
   "functions": [

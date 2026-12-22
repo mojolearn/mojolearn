@@ -11,17 +11,29 @@ the host program runner, against scipy.stats.rankdata's documented values:
     [0, 2, 3, nan, -2, nan]: propagate all NaN; omit [2, 3, 4, nan, 1, nan] (scipy's docstring); -0.0 ties 0.0
     3000 values i % 7 (THE RANK's chunks above one: ties across chunks): dense i % 7 + 1, min and max by the counts
     nan_policy raise: the ranked count word
+    lane w656: the ranks are float64 word pairs; `_put_rank` writes twice / 2 exactly where float32 cannot
+        (2^25 + 1 halves to 16777216.5, which rounds to 16777216 in float32), 0.5, 1.5, and NaN for 0
 """
 from std.memory import bitcast
 from std.testing import TestSuite
+from x_prep.common import FP
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
-from x_prep.sc_prep import SP_RD_AVERAGE, SP_RD_MIN, SP_RD_MAX, SP_RD_DENSE, SP_RD_ORDINAL
+from x_prep.sc_prep import SP_RD_AVERAGE, SP_RD_MIN, SP_RD_MAX, SP_RD_DENSE, SP_RD_ORDINAL, _put_rank
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.testsuite_cases import require
 
 
+def _rank64(arena: List[Float32], at: Int) -> Float64:
+    """The float64 rank at word `at` (two words, low then high: x_prep/sc_prep.mojo `_put_rank`)."""
+    var lo = UInt64(bitcast[DType.uint32](arena[at]))
+    var hi = UInt64(bitcast[DType.uint32](arena[at + 1]))
+    return bitcast[DType.float64]((hi << UInt64(32)) | lo)
+
+
 def _ranks(x: List[Float32], rows: Int, cols: Int, by_column: Bool, method: Int, policy: Int) raises -> List[Float32]:
+    """The ranks (every fixture rank is a small integer or half, exact in float32: compared as float32 here; the
+    float64 word itself is test_put_rank_exact's)."""
     var owners = List[List[Float32]]()
     owners.append(x.copy())
     var prog = EncProgram(True)
@@ -30,7 +42,7 @@ def _ranks(x: List[Float32], rows: Int, cols: Int, by_column: Bool, method: Int,
     var arena = enc_host_run(prog, owners)
     var out = List[Float32]()
     for i in range(rows * cols):  # small-loop(fixture: the ranks)
-        out.append(arena[plan.out + i])
+        out.append(Float32(_rank64(arena, plan.out + 2 * i)))
     if plan.total >= 0:
         out.append(Float32(Int(bitcast[DType.int32](arena[plan.total]))))
     return out^
@@ -95,6 +107,22 @@ def test_ties_across_chunks() raises:
         require(hi[i] == Float32(below[v + 1]), "max " + String(i))
         seen[v] += 1
         require(ordn[i] == Float32(below[v] + seen[v]), "ordinal " + String(i))
+
+
+def test_put_rank_exact() raises:
+    """lane w656: the float64 rank word (hand-worked: twice 33554433 = 2^25 + 1 is the rank 16777216.5, which float32
+    rounds to 16777216; 1 -> 0.5; 3 -> 1.5; 0 -> NaN)."""
+    var arena = List[Float32](length=8, fill=Float32(0))
+    var f = FP(unsafe_from_address=Int(arena.unsafe_ptr()))
+    _put_rank(f, 0, 33554433)
+    _put_rank(f, 2, 1)
+    _put_rank(f, 4, 3)
+    _put_rank(f, 6, 0)
+    require(_rank64(arena, 0) == 16777216.5, "2^25 + 1 halves to 16777216.5, got " + String(_rank64(arena, 0)))
+    require(_rank64(arena, 2) == 0.5, "1 halves to 0.5, got " + String(_rank64(arena, 2)))
+    require(_rank64(arena, 4) == 1.5, "3 halves to 1.5, got " + String(_rank64(arena, 4)))
+    var nan = _rank64(arena, 6)
+    require(nan != nan, "0 is the NaN rank, got " + String(nan))
 
 
 def main() raises:
