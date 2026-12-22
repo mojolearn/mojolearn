@@ -109,6 +109,10 @@ NEURAL_EXTRA = {
 INDIRECT = {
     "mojolearn.ImportedProgram": (
         "neural/program-run", "returned imported program executes the same ops.Program kernels"),
+    # lane w630 (task L7): the native AnnData-compatible container read_h5ad returns (its fields moved in, no copy):
+    # built inside the reader lane's timed call; set / get / keys / describe move or copy bytes and compute nothing
+    "mojolearn.SingleCellData": (
+        "prep/reader-read-h5ad", "read_h5ad's answer: the file's elements moved into it inside the timed read"),
     # lane old-python-tools (2026-12-08): the C library's names a lane constructs inside its timed call, or the
     # same class / the same kernel under another public name
     "mojolearn.Exchangeable": ("algos/mixedmodels-gee", "the working correlation GEE(..., cov_struct=Exchangeable())"

@@ -3759,8 +3759,8 @@ mutable struct _Function
     position_params::Vector{String}
     dst_of::Dict{String,String}
     # (thin3-g2: `follows`, the input an output's float64 dtype followed, is gone: mojolearn_function_output_dtypes)
-    # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
-    by_key::Vector{String}
+    # (Deleted, lane w630a: `by_key`, the outputs of one RESULT field per key, genfix4 G4-1, whose one output was
+    # read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
     # ABI 15 (lane adapters-thin, K3; plan output "sizes_outputs"): the sizes outputs the core cuts by, never offered.
     # (Deleted: `splits`, `split_ends`, `split_offsets`, `_per_item_fields`: the cut and the "<list>_<name>_<i>" parsing;
     # lane behind-c-b, E4: `nested`, the outputs the core answers nested in the RESULT: every output the core forms
@@ -3778,12 +3778,12 @@ mutable struct _Function
     # value, deleted: mojolearn_function_call_form forms them MOJOLEARN_CALL_FORM_RESULT itself)
 end
 _Function(path; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}(), by_key = String[], sizes = String[],
+          dst_of = Dict{String,String}(), sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
     _Function(path, -1, String[], Int64[], _NOT_LOADED,
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
-              String[x for x in by_key], String[x for x in sizes],
+              String[x for x in sizes],
               Dict{String,Tuple{Int64,String}}(name => (spec[1], isempty(spec[2]) ? "" : "@given." * name)
                                                for (name, spec) in handles), String[x for x in state_rows])
 
@@ -4104,10 +4104,10 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                            sp, _form_dtypes(adata, adtypes), sranks, sshapes, sdtypes, sforms)
                 _check("function_call_form", rc)
                 # an output the core forms MOJOLEARN_CALL_FORM_DST: written by the core into its Julia array (a dtype
-                # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT; a by-key output is its fields)
+                # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT)
                 for k in 1:no
                     s = view(sshapes, (k - 1) * _RANK_MAX + 1:k * _RANK_MAX)
-                    if sforms[k] == _CALL_FORM_DST && sdtypes[k] in _IO_DTYPES && !(f.out_names[k] in f.by_key)
+                    if sforms[k] == _CALL_FORM_DST && sdtypes[k] in _IO_DTYPES
                         given = get(given_dst, f.out_names[k], nothing)
                         if given === nothing
                             dsts[k], ddtypes[k] = _function_dst(sdtypes[k], sranks[k], s)
@@ -4178,10 +4178,6 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
                     outputs[k] = given !== nothing ? given : _function_value(dsts[k], sranks[k])
-                elseif name in f.by_key
-                    # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
-                    # every RESULT field no other output names
-                    outputs[k] = Dict{String,Any}(x => _read_field(rd, x) for x in fields if !(x in f.out_names))
                 elseif name in fields
                     # kept in the RESULT (a data-sized, entry-made or text output)
                     outputs[k] = _read_field(rd, name)
@@ -4197,14 +4193,11 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
             # (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
             # output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack /
             # unpack's w and b beside 'weights', deeponet_backward's branch_weights_0): they were dropped and the call
-            # answered `nothing` for 'weights'. A by-key output already answers them. One pass over the RESULT's public
-            # names, once per call.
-            if isempty(f.by_key)
-                for x in fields  # driver-loop: over the RESULT's public fields (a handful)
-                    (x in f.out_names || occursin('.', x)) && continue
-                    push!(extra_names, x)
-                    push!(extra_vals, _read_field(rd, x))
-                end
+            # answered `nothing` for 'weights'. One pass over the RESULT's public names, once per call.
+            for x in fields  # driver-loop: over the RESULT's public fields (a handful)
+                (x in f.out_names || occursin('.', x)) && continue
+                push!(extra_names, x)
+                push!(extra_vals, _read_field(rd, x))
             end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])

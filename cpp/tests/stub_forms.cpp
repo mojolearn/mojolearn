@@ -401,7 +401,7 @@ extern "C" std::int64_t stub_double_frees(void);
 void handles_and_threads() {
     const std::int64_t live = stub_live_states(), doubles = stub_double_frees();
     {
-        const mojolearn::detail::FunctionTable table("stub.big_state", {}, {mojolearn::detail::OutputForm{"model", false, true}});
+        const mojolearn::detail::FunctionTable table("stub.big_state", {mojolearn::detail::OutputForm{"model", false, true}});
         mojolearn::detail::Pack values;
         mojolearn::Outputs out = table.call(nullptr, nullptr, 0, values);
         std::vector<mojolearn::Estimator> models = out.take_models("model");

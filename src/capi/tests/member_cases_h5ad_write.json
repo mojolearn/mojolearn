@@ -1,0 +1,285 @@
+{
+ "source": "lane w631 (2026-12-23; plan docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md items 4 and 5, task L8; audited by lane w631a: the calls in lane w630's `set` form, core/schema/single_cell_data.json: the arrays `data` / `indices` / `indptr` / ..., kind and shape as values): adapters.h5ad.write_h5ad through the C boundary in every language's runner (core/schema/functions/h5ad.json; formats/h5ad_write.mojo over formats/hdf5_write.mojo): a SingleCellData container built through its own methods, written into the case directory and read back with read_h5ad (its answer the container), each field read back through `get` the same as the field set; and the refusals of compression 'lzf' (no LZF encoder), of h5py's integer spelling of compression, and of as_dense naming another matrix, in AnnData's and h5py's words. The bytes of the file and the round trip of every element form (sparse, categorical, nullable, dataframe, nested dict, raw) are the native check checks/native_tests/h5ad_write_check.mojo; the verify tests are identity.h5ad-write.* (core/schema/verify_lanes.d/h5ad_write.json).",
+ "cases": [
+  {
+   "name": "write_h5ad_round_trip",
+   "fixture": "X float32 (2, 3), obsm['X_pca'] float64 (2, 2) and layers['counts'] a CSR float32 (2, 3) set, written (compression None), read back: each `get` the same as before the write",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "X"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": ""
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F32",
+       "rows": 2,
+       "cols": 3,
+       "data": [
+        1,
+        2.5,
+        -3,
+        4,
+        0,
+        6.25
+       ]
+      }
+     ]
+    },
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_pca"
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F64",
+       "rows": 2,
+       "cols": 2,
+       "data": [
+        0.5,
+        -1.5,
+        2.25,
+        8
+       ]
+      }
+     ]
+    },
+    {
+     "method": "set",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      },
+      {
+       "key": "shape",
+       "kind": "integers",
+       "integers": [
+        2,
+        3
+       ]
+      }
+     ],
+     "arrays": [
+      {
+       "key": "data",
+       "dtype": "F32",
+       "rows": 3,
+       "cols": 0,
+       "data": [
+        1,
+        2,
+        3
+       ]
+      },
+      {
+       "key": "indices",
+       "dtype": "I32",
+       "rows": 3,
+       "cols": 0,
+       "data": [
+        0,
+        2,
+        1
+       ]
+      },
+      {
+       "key": "indptr",
+       "dtype": "I64",
+       "rows": 3,
+       "cols": 0,
+       "data": [
+        0,
+        2,
+        3
+       ]
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$x0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "X"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$p0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_pca"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "as": "$c0",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      }
+     ]
+    },
+    {
+     "function": "adapters.h5ad.write_h5ad",
+     "values": [
+      {
+       "key": "filepath",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write.h5ad"
+      },
+      {
+       "key": "adata",
+       "ref": "$self"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "write_h5ad_lzf_refused",
+   "fixture": "formats/h5ad_write.mojo h5ad_compression_level: compression='lzf' refused in words naming gzip and None",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {
+     "function": "adapters.h5ad.write_h5ad",
+     "values": [
+      {
+       "key": "filepath",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write_lzf.h5ad"
+      },
+      {
+       "key": "adata",
+       "ref": "$self"
+      },
+      {
+       "key": "compression",
+       "kind": "str",
+       "text": "lzf"
+      }
+     ],
+     "refusal": {
+      "contains": "compression='lzf' is not written"
+     }
+    }
+   ]
+  },
+  {
+   "name": "write_h5ad_compression_int_refused",
+   "fixture": "core/schema/functions/h5ad.json write_h5ad compression's int kind text: h5py's legacy compression=4 refused naming the parameter and the form to write",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {
+     "function": "adapters.h5ad.write_h5ad",
+     "values": [
+      {
+       "key": "filepath",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write_int.h5ad"
+      },
+      {
+       "key": "adata",
+       "ref": "$self"
+      },
+      {
+       "key": "compression",
+       "kind": "int",
+       "integer": 4
+      }
+     ],
+     "refusal": {
+      "contains": "compression must be 'gzip' or None"
+     }
+    }
+   ]
+  },
+  {
+   "name": "write_h5ad_as_dense_refused",
+   "fixture": "formats/h5ad_write.mojo h5ad_as_dense: a name other than 'X' and 'raw/X' refused in AnnData's words",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {
+     "function": "adapters.h5ad.write_h5ad",
+     "values": [
+      {
+       "key": "filepath",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write_dense.h5ad"
+      },
+      {
+       "key": "adata",
+       "ref": "$self"
+      },
+      {
+       "key": "as_dense",
+       "kind": "texts",
+       "texts": [
+        "obsm/X_pca"
+       ]
+      }
+     ],
+     "refusal": {
+      "contains": "only `X` and `raw/X` are supported values in `as_dense`"
+     }
+    }
+   ]
+  }
+ ]
+}

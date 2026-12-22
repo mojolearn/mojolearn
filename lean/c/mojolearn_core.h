@@ -1145,7 +1145,16 @@ typedef struct mojolearn_device_array {
 /* lane w550-a4: OrthogonalMatchingPursuit(CV), MultiTask*(CV), RANSACRegressor, TheilSenRegressor (78 is lane
  * w550-a17's text features family) */
 #define MOJOLEARN_FAMILY_LINEAR_EXT 79
-#define MOJOLEARN_FAMILY_COUNT 80
+/* lane w630 (task L7; no ABI bump: a new family number, every signature unchanged): SINGLE_CELL_DATA 80, the native
+ * AnnData-compatible container (core/schema/single_cell_data.json): its set / get / keys / describe are admit methods
+ * (mojolearn_member_call_named); adapters.h5ad.read_h5ad answers one as a state output. A part set from the caller's
+ * array is COPIED by default (copy=True: the input borrowed for the call only, OWNERSHIP AND LIFETIME above); with
+ * copy=False it is BORROWED past the call, a second exception beside MOJOLEARN_VALUE_LENT that the caller opts into
+ * (the mojolearn_dlpack_lend rule: the address kept, never copied; `release` called exactly once when the container
+ * lets it go, never on a refused set; each set its own lend; an array the core converted for the call is copied
+ * instead). MOJOLEARN_FAMILY_COUNT 81. */
+#define MOJOLEARN_FAMILY_SINGLE_CELL_DATA 80
+#define MOJOLEARN_FAMILY_COUNT 81
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
@@ -2909,6 +2918,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 902132898164432759LL
+#define MOJOLEARN_SCHEMA_HASH 1145745849320973312LL
 
 #endif /* MOJOLEARN_CORE_H */

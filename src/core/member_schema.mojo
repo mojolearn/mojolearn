@@ -123,7 +123,9 @@ from core.member_schema_text import (
 # lane w55-schema-tables (2026-12-13): the table is packed data. The reader imports the index (the count, the names;
 # no hash: its bytes do not move with an estimator's contents) and the generated dispatch, not
 # core/member_schema_table.mojo (which carries SCHEMA_HASH for its outside importers)
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_name_at
+# lane w622-untangle-hubs: the count and the names are the directory's (core/member_schema_directory_source.mojo;
+# in a split build the index unit's words), so this module compiles no list
+from core.member_schema_directory_source import schema_directory
 from core.member_schema_dispatch import schema_finish, schema_hook
 # lane LOOP-SPINE: each estimator built once per binary, read by index (was built at every by-index use)
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached, schema_method_view
@@ -199,9 +201,13 @@ def schema_find(name: String) -> Int:
         return schema_find_cached(name)
     except:
         pass  # the cache's slot could not be made (never expected): the table's own walk
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the estimators of the table, once per construction)
-        if schema_name_at(i) == name:
-            return i
+    try:
+        var d = schema_directory()  # lane w622: once, before the walk (the walk reads its digits, no lookup)
+        for i in range(d.count):  # small-loop(the estimators of the table, once per construction)
+            if d.name_at(i) == name:
+                return i
+    except:
+        pass  # no directory either: no estimator of that name can be read
     return -1
 
 

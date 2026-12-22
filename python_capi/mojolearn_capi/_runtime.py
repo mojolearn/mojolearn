@@ -6818,7 +6818,7 @@ class _Estimator:
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
-    def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
+    def _admit(self, slot, values, defaults, specs, arrays=(), into=None, kept=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
@@ -6828,7 +6828,11 @@ class _Estimator:
         tuple, none the estimator ("self") or None. Lane interchange: its arrays answered in the library of the first
         array of `arrays` when it is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`); every other call
         as before. (Audit interchange: at the return, never in a wrapper frame, which moved `_block_call`'s warnings
-        off the user's line.)"""
+        off the user's line.) Lane w630 (task L7): `kept` ((the generated method's "keeps_arrays" values, whether to
+        hold): SingleCellData.set's ((slot, key), not copy)) names a call whose arrays the core may keep past it; when
+        held, the arrays the call lent (the caller's own, or the one conversion `_block_arrays` made) are held on the
+        object under that key until it is set again or the object is freed (Python's lifetime rule for a borrowed
+        element); a copied element holds nothing and lets the key's earlier holding go. None for every other call."""
         root = _answer_library(_first_array(arrays))
         _usable(slot)
         d = self.__dict__
@@ -6842,10 +6846,10 @@ class _Estimator:
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         return _answered(self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
-                                          into=into), root)
+                                          into=into, kept=kept), root)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
-                    keywords=None, into=None):
+                    keywords=None, into=None, kept=None):
         """One mojolearn_member_call_named with the array block and the dst block of the method's C55 outputs
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
@@ -6912,6 +6916,17 @@ class _Estimator:
                 self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
+            if kept is not None and text is None:
+                # lane w630 (task L7): the core keeps these arrays (a borrowed SingleCellData element): held here under
+                # the element's key, the earlier holding of that key let go (the core released it); a refused call
+                # holds nothing. One compare for every other call. (lane w630a: `kept` is (key, hold): a copied
+                # element, hold False, holds nothing and lets the key's earlier holding go)
+                key, hold = kept
+                held = d.setdefault("_kept_arrays", {})
+                if hold:
+                    held[key] = akeep
+                else:
+                    held.pop(key, None)
             notes = ()
             fields = {}
             gone = ()  # the outputs whose condition failed for this call (the core's "@present"), read below
@@ -7896,8 +7911,7 @@ class _Function:
                  "result_class", "texts", "json_text", "states", "ints_exact",
                  # (Deleted, lane adopt-py (behind-c-a E4): "follows", {output: the input whose dtype it follows}; the
                  # core answers a followed dtype in mojolearn_function_call_form)
-                 # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
-                 "by_key",
+                 # (Deleted, lane w630a: "by_key", read_h5ad's one RESULT field per key; it answers a SingleCellData)
                  # lane thin6-core (item 1; was "containers"): the outputs the core answers nested, the RESULT's form
                  "nested_outputs", "python_result",
                  # lane wiring-core: the outputs' Python forms (`forms`) and the function's (`fn_forms`)
@@ -7910,7 +7924,7 @@ class _Function:
 
     def __init__(self, path, types, result_object=False, json_outputs=(), lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), by_key=(), nested_outputs=(), python_result=None,
+                 states=None, ints_exact=(), nested_outputs=(), python_result=None,
                  forms=None, fn_forms=None, sizes_outputs=(), omits=()):
         """ABI 11 (lane W2-GEN): `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -7938,7 +7952,6 @@ class _Function:
         self.texts = dict(texts or {})
         self.json_text = frozenset(json_text)
         self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
-        self.by_key = frozenset(by_key)
         self.states = dict(states or {})
         # lane thin6-core (item 1; was `containers`, wrapped by `_contain`): the outputs the core answers as a nested
         # value of their own (a tuple / list, rows, a split output's tuple parts, a mapping by name: manifest
@@ -8215,11 +8228,10 @@ def _function_call_body(f, arrays, values, outs=()):
             d_ranks[k] = r
             d_dtypes[k] = code
             d_shapes[k] = ctypes.addressof(shape_arr)
-        elif s_forms[k] == _FORM_DST and s_dtypes[k] in _ITEM and f.out_names[k] not in f.by_key:
+        elif s_forms[k] == _FORM_DST and s_dtypes[k] in _ITEM:
             # lane adopt-py (behind-c-a E4): the core's DST form (an ARRAY of known extents answered as itself); its
-            # dtype is the core's (a followed dtype too). A dtype this language has no array for (`_ITEM`) and a
-            # fields-by-key output (`by_key`, its WRAP below) pass NULL and are read from the RESULT. (Deleted: the
-            # kind / `plain` / dtype / rank / extents rule)
+            # dtype is the core's (a followed dtype too). A dtype this language has no array for (`_ITEM`) passes NULL
+            # and is read from the RESULT. (Deleted: the kind / `plain` / dtype / rank / extents rule)
             code = s_dtypes[k]
             out, addr = _empty(code, ext if rank else (1,))
             dsts[k] = out
@@ -8308,13 +8320,6 @@ def _function_call_body(f, arrays, values, outs=()):
                 outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
             elif f.out_names[k] in f.sizes_outputs:
                 continue  # lane adapters-thin: the core cut another output by it and left it out (dropped below)
-            elif f.out_names[k] in f.by_key:
-                # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
-                # every RESULT field no other output names, as {name: value} in the RESULT's order
-                if read is None and result.value:
-                    read = _result_form(result.value)  # (lane fields-form: the one read, shared)
-                outputs[k] = {name: _result_field(result.value, name, None, read[3]) for name in read[3]
-                              if name not in f.out_names} if result.value else {}
             elif f.out_names[k] in f.nested_outputs and result.value:
                 # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
                 # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name

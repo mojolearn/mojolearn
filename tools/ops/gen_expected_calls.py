@@ -63,7 +63,7 @@ SETTING_MARKS = ("dst_of", "structured", "list", "bytes", "tree", "positions", "
 #: an array with one of these marks is not a plain array
 ARRAY_MARKS = ("list", "named", "sparse_dtype", "held", "held_by", "part_of", "adapter_filled", "variadic")
 #: an output with one of these marks is not a plain output
-OUTPUT_MARKS = ("text", "nested", "list", "item_list", "fields_by_key", "positions", "state_family", "split_by",
+OUTPUT_MARKS = ("text", "nested", "list", "item_list", "positions", "state_family", "split_by",
                 "per_item", "one_item_itself", "handle_family")
 #: a function with one of these marks is not a case (a result class, a TREE argument, an unpacked handle, ..)
 FUNCTION_MARKS = ("c_pending", "entry_omits", "python_unpack", "tree_filled")

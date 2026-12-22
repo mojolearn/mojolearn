@@ -156,7 +156,14 @@ def mojo_constants(src):
     values, unread = {}, {}
     for key, rel in check.SOURCES.items():
         try:
-            values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
+            if key == "families":
+                # lane w622 moved the family count and every new family into leaves beside the record
+                # (core/member_family_count.mojo, core/member_family_<name>.mojo): read them as check_capi_header.py
+                # does, through the one reader (tools/ops/member_leaves.py), the record first
+                import member_leaves
+                values[key] = check.comptimes("\n".join(member_leaves.family_texts(Path(src) / rel)))
+            else:
+                values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
         except OSError as e:
             values[key] = {}
             unread[key] = str(e)

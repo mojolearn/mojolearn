@@ -329,7 +329,8 @@ def test_modules_agree():
     outputs = gen.packed_outputs(estimators, digest)
     owners = gen.schema_owners(estimators)
     rows_files = {gen.rows_path(owner) for owner, _indexes in owners}
-    assert rows_files | {gen.ROWS_OUT, gen.INDEX_OUT, gen.DECODE_OUT, gen.DISPATCH_OUT, gen.MOJO_OUT} == set(outputs)
+    assert rows_files | {gen.ROWS_OUT, gen.DIRECTORY_OUT, gen.INDEX_NAMES_OUT, gen.DECODE_OUT, gen.DISPATCH_OUT,
+                         gen.MOJO_OUT} == set(outputs)
     units = json.loads(gen.UNITS_JSON.read_text())["units"]
     assert [owner for owner, _i in owners] == ["front"] + [u["unit"] for u in units if u.get("families")]
     # every estimator's row in exactly one rows module, named by its table index
@@ -353,18 +354,32 @@ def test_modules_agree():
     for g, (owner, _indexes) in enumerate(owners):
         assert "from core.member_schema_rows_%s import schema_rows_%s\n" % (owner, owner) in single
         assert "    if owner == %d:\n        return schema_rows_%s(index)\n" % (g, owner) in single
-    # the index: the directory gives every name and family back
-    index = outputs[gen.INDEX_OUT]
+    # the directory (lane w622-untangle-hubs: the list's one generated module): every name, family and kind back, and
+    # each family's unit as the map gives it
+    index = outputs[gen.DIRECTORY_OUT]
     directory = json.loads(re.search(r"^comptime _DIRECTORY: StaticString = (%s)$" % LIT, index, re.M).group(1))
     names = json.loads(re.search(r"^comptime _NAMES: StaticString = (%s)$" % LIT, index, re.M).group(1)).encode()
-    assert len(directory) == 16 * len(estimators) and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(estimators) in index
-    assert "comptime _SLOT = 16\n" in index
+    assert len(directory) == 16 * len(estimators) and "comptime SCHEMA_DIRECTORY_COUNT = %d\n" % len(estimators) in index
     for i, e in enumerate(estimators):
         slot = directory[16 * i:16 * i + 16]
         start, count, family, kind = int(slot[:6]), int(slot[6:9]), int(slot[9:12]), int(slot[12:])
         assert names[start:start + count].decode() == e["name"] and family == e["_family"] and kind == e["kind"]
-    for name in ("schema_name_at", "schema_family_at", "schema_kind_at", "schema_estimator_at"):
-        assert "\ndef %s(index: Int)" % name in index
+    owners_text = json.loads(re.search(r"^comptime _OWNERS: StaticString = (%s)$" % LIT, index, re.M).group(1))
+    for i, u in enumerate(units):
+        for f in u.get("families") or []:
+            assert owners_text[int(f)] == chr(48 + i), (u["unit"], f)
+    held_by_unit = {int(f) for u in units for f in (u.get("families") or [])}
+    assert all(c == "." for f, c in enumerate(owners_text) if f not in held_by_unit)
+    assert "def schema_directory_here() -> SchemaDirectory:" in index
+    # the directory holds no table index and imports nothing but its reader: the indexes are their own leaf
+    assert "SCHEMA_INDEX_" not in index and re.findall(r"^from .*$", index, re.M) == [
+        "from core.member_schema_directory_read import SchemaDirectory"]
+    names_leaf = outputs[gen.INDEX_NAMES_OUT]
+    # (audit w622a: only the estimators a door names at compile time, gen.INDEX_NAMES, each at its table index)
+    assert names_leaf.count("\ncomptime SCHEMA_INDEX_") == len(gen.INDEX_NAMES) and "\nfrom " not in names_leaf
+    at = {e["name"]: i for i, e in enumerate(estimators)}
+    for n in gen.INDEX_NAMES:
+        assert "\ncomptime SCHEMA_INDEX_%s = %d\n" % (gen.c_name(n), at[n]) in names_leaf
     # the table's public words are what its outside importers name
     table = outputs[gen.MOJO_OUT]
     assert "comptime SCHEMA_HASH = %d\n" % digest in table and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(
@@ -372,7 +387,7 @@ def test_modules_agree():
     assert "def schema_estimator_name(index: Int) -> String:" in table
     assert "def schema_estimator(index: Int) raises -> SchemaEstimator:" in table
     # each estimator's index is the index module's (a door naming an estimator by index compiles no hash)
-    assert index.count("\ncomptime SCHEMA_INDEX_") == len(estimators) and "SCHEMA_INDEX_" not in table
+    assert "SCHEMA_INDEX_" not in table
     assert len(table.split("\n")) < 80
     assert "SCHEMA_HASH" not in index and "SCHEMA_HASH" not in single and "SCHEMA_HASH" not in outputs[gen.DECODE_OUT]
     dispatch = outputs[gen.DISPATCH_OUT]

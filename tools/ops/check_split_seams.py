@@ -51,6 +51,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+if str(HERE) not in sys.path:  # (audit w622a: tools/ops/member_leaves.py, its sibling)
+    sys.path.append(str(HERE))
+import member_leaves as _LEAVES  # noqa: E402  (the one reader of the family leaves)
 
 UNITS = "tools/ops/capi_units.json"
 #: the Mojo import root under the checkout (2026-12-09, the move under src/): every module path below and in the unit
@@ -64,7 +67,6 @@ SCHEMA_HOOK = "SEAM_SCHEMA_HOOK"
 SERIAL_BELOW = 16  # fewer files than this are parsed in this process
 
 SEAM_ID = re.compile(r"^comptime (SEAM_\w+)\s*(?::\s*\w+\s*)?=\s*(\d+)\b", re.M)
-FAMILY_ID = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
 TOP_DEF = re.compile(r"^def (\w+)\s*(?:\[[^\]]*\])?\s*\(", re.M)
 TOP_END = re.compile(r"^(?:def |struct |comptime |@|#: |[A-Za-z_])", re.M)
 IMPORT = re.compile(r"^[ \t]*from ([\w.]+) import (\([^)]*\)|[^\n]+)", re.M)
@@ -287,7 +289,8 @@ def read_front(args):
             if local:
                 unit_expr = local.group(1).strip()
             needs = [p for p in params if re.search(r"\b%s\b" % re.escape(p), unit_expr + " " + seam_expr)]
-            needs = [p for p in needs if not re.search(r"\bsplit_unit_of_family\(\s*%s\s*\)" % re.escape(p), unit_expr)
+            needs = [p for p in needs if not re.search(r"\b(?:split|schema)_unit_of_family\(\s*%s\s*\)" % re.escape(p),
+                                                       unit_expr)
                      or calls(text, name)]
             if needs:
                 sites = calls(text, name)
@@ -337,7 +340,9 @@ def shared_ids(ids, used):
 
 def family_map(root):
     """{token: [family numbers]} of core/seam_family_map.mojo's two functions, and {name: number} of the families."""
-    numbers = {name: int(n) for name, n in FAMILY_ID.findall((root / FAMILIES).read_text())}
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo), the record first; audit
+    # w622a: through the one reader (tools/ops/member_leaves.py), which refuses a number given two names
+    numbers = _LEAVES.family_numbers(root / FAMILIES)
     path = root / FAMILY_MAP
     out = {}
     if not path.is_file():
@@ -420,7 +425,10 @@ def check(root=REPO):
             if seam not in ids:
                 problems.append("%s: %s has no id in core/seam_ids*.mojo" % (where, seam))
             unit_expr = resolve(unit_expr, env)
-            fam = re.fullmatch(r"split_unit_of_family\((.*)\)", unit_expr)
+            # lane w622-untangle-hubs: `schema_unit_of_family(family)` (capi/split/front/core/
+            # member_schema_directory_source.mojo, the directory's owners' byte) is the same question by family as
+            # core/split_unit_map_families.mojo `split_unit_of_family`, read from the index unit's directory
+            fam = re.fullmatch(r"(?:split|schema)_unit_of_family\((.*)\)", unit_expr)
             fixed = re.fullmatch(r"SPLIT_UNIT_(\w+)", unit_expr)
             targets = []  # (unit, families, module the single form calls or None)
             via = ""

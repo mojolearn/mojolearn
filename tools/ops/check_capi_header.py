@@ -193,9 +193,10 @@ MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE3_ABI_VERSION, "MOJOLEARN_CLAS
 #: values the wave-1 header declares. The mirror rules above already tie each define to its Mojo constant; these pin
 #: the numbers the contract fixed, so a header (and its Mojo side) that lost one of them, or reused a number, fails.
 WAVE1_ABI_VERSION = 13
-WAVE1_DEFINES = {"MOJOLEARN_FAMILY_COUNT": 80,  # (the version itself is MOVE_DEFINES' 14 now: lane wire5-gen)
-                 # (wave w550: 78 lane w550-a17's text features, 79 LINEAR_EXT of lane w550-a4)
-                 "MOJOLEARN_FAMILY_LINEAR_EXT": 79,
+WAVE1_DEFINES = {"MOJOLEARN_FAMILY_COUNT": 81,  # (the version itself is MOVE_DEFINES' 14 now: lane wire5-gen)
+                 # (wave w550: 78 lane w550-a17's text features, 79 LINEAR_EXT of lane w550-a4; lane w630: 80 the
+                 # native AnnData-compatible container)
+                 "MOJOLEARN_FAMILY_LINEAR_EXT": 79, "MOJOLEARN_FAMILY_SINGLE_CELL_DATA": 80,
                  "MOJOLEARN_FAMILY_CAUSAL": 54, "MOJOLEARN_FAMILY_EXPLAIN": 56,
                  "MOJOLEARN_FAMILY_NN_SESSION": 62, "MOJOLEARN_FAMILY_NN_SEQUENTIAL": 63, "MOJOLEARN_FAMILY_NN_LAYER": 64,
                  "MOJOLEARN_FAMILY_NN_BLOCK": 65, "MOJOLEARN_FAMILY_NN_OPTIM": 66, "MOJOLEARN_FAMILY_NN_SCHEDULE": 67,
@@ -495,6 +496,18 @@ def main():
         except OSError as e:
             print("check_capi_header: cannot read %s: %s" % (rel, e), file=sys.stderr)
             return 2
+    # lane w622-untangle-hubs: the families are the record's and its leaves' (core/member_family_<name>.mojo, and
+    # core/member_family_count.mojo's MEMBER_FAMILY_COUNT): read as one text, the record first
+    # (audit w622a: through the one reader, tools/ops/member_leaves.py, which refuses a number given two names)
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    import member_leaves
+    family_texts = member_leaves.family_texts(os.path.join(root, SOURCES["families"]))
+    try:
+        member_leaves.family_numbers_of(family_texts)
+    except member_leaves.LeafError as e:
+        print("check_capi_header: %s" % e, file=sys.stderr)
+        return 1
+    texts["families"] = "\n".join(family_texts)
     values = {key: comptimes(texts[key]) for key in SOURCES}
     defines = {m.group(1): int(m.group(2)) for m in DEFINE_RE.finditer(texts["header"])}
     problems = []
