@@ -53,6 +53,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
   fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+- **`Sequential.conv1d` / `conv2d` take PyTorch's order**: `conv2d(out_channels, kernel_size, stride=1, padding=0,
+  dilation=1, groups=1, bias=True, padding_mode='zeros')`, as `torch.nn.LazyConv2d` (the input channels come from the
+  previous layer). The fifth positional argument was `bias` and is now `dilation`. `dilation` is served (on the CPU
+  and every GPU, in training and prediction), `padding` also takes `'valid'` and `'same'` (stride 1; an odd
+  `dilation * (kernel_size - 1)` is refused, where PyTorch pads unevenly), and `padding_mode` takes `'zeros'` (the
+  other modes are refused). Bits of models with dilation 1 are unchanged.
 
 ### Single-cell front-ends
 
