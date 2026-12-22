@@ -3373,7 +3373,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(ids_held)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
-            member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (none: one test)
+            if len(block.back) > 0:
+                member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (last raise above)
             _ = len(block.ptrs)  # the declared arrays' words (lengths, h_0, ...), read through call.arrays in the step
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -3425,7 +3426,6 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
-            member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (none: one test)
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block / fit keyword arrays' copies
@@ -3440,6 +3440,10 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                 # "@result_class" (was Julia `_result_object`, R `.ml_result_object`: 1 + 2k reads after the call).
                 # One method scan, only for a fit asked with a RESULT
                 _result_object_answer(entry, _method_index(entry[].record, MEMBER_OP_FIT, 0), result)
+            if len(block.back) > 0:
+                # lane w682c / audit w682d: an INOUT array copied for its layout, written back after the last raise of
+                # this fit (the result object's answer above): a failing call leaves it as it was
+                member_array_block_write_back(block)
             # lane behind-c-a (E1): a fit that left warnings on the channel answers MOJOLEARN_NOTICED to a caller that
             # asked (MOJOLEARN_CALL_NOTICES), as mojolearn_member_fit answers it (was CAPI_OK: a keyword fit's
             # column-vector y warning was read only by a kind with MOJOLEARN_CAN_NOTICES). One length test otherwise
@@ -3473,7 +3477,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(strided.x)
             _ = len(strided.y)
             _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
-            member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (none: one test)
+            if len(block.back) > 0:
+                member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (last raise above)
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -3595,10 +3600,9 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                                         x_inout, False)
                 else:
                     member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
-        # lane w682c (THE WRITE-BACK, core/member_array_block.mojo): each INOUT array of the block the core copied for its
-        # layout (an optimizer's column-major or strided params / grads) written back into the caller's memory, now
-        # that the member call returned (a refusal raised above and wrote nothing back). One length test otherwise
-        member_array_block_write_back(block)
+        # (lane w682c's write-back of the block's INOUT arrays copied for their layout: audit w682d moved it to the two
+        # returns below, after the outputs are finished and the RESULT minted, so a call refused while its outputs are
+        # finished leaves the caller's arrays as they were)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -3632,6 +3636,11 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # SCORE's value: the one float64 NaN word (core/nan_canon.mojo; one compare)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = nan_canon_value_f64(call.value)
         if len(kept) == 0:
+            if len(block.back) > 0:
+                # lane w682c (THE WRITE-BACK, core/member_array_block.mojo): each INOUT array of the block the core
+                # copied for its layout (an optimizer's column-major or strided params / grads) written back into the
+                # caller's memory once the call can no longer be refused (audit w682d). One length test otherwise
+                member_array_block_write_back(block)
             return CAPI_NOTICED if noticed else CAPI_OK
         if x_form != 0 and op != MEMBER_OP_FIT:
             # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
@@ -3654,6 +3663,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _put(result, handle)
         else:
             result_release(handle)  # the caller asked for no result: nothing kept
+        if len(block.back) > 0:
+            member_array_block_write_back(block)  # lane w682c / audit w682d: after the RESULT's mint (as above)
         return CAPI_NOTICED if noticed else CAPI_OK
     except error:
         # (lane w662: lane w98-optim-schedule's set_lr_schedule device rule removed with the optimizers' lr_schedule)

@@ -712,6 +712,16 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             # an INOUT one (float32: `_array_check` refused any other dtype given column-major) is written back into
             # the caller's column order after the member call (form 1 of `block.back`, member_convert's column-major
             # destination); was refused "must be float32 in C order"
+            if rank > 2 and (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0:
+                # audit w682d: a DENSE column-major word above rank 2 has no 2-d view: `_cast_f32` read it as (leading
+                # extents) x last in column order, which puts the leading axes in Fortran order, not C order (a (2, 3, 4)
+                # array's element (1, 0, k) read as row 1 where C order puts it at row 3), so a weight was read wrongly
+                # and an INOUT array would be written back wrongly. Refused as the function call refuses it (core/
+                # function_call.mojo `_admit_view`): every adapter describes such an array (a descriptor's strides
+                # carry any layout, read and written back exactly). Refusal path only: the column-major bit was tested
+                raise Error("TypeError: " + _what(est, method.name) + ": " + spec.name + " has rank " + String(rank)
+                    + "; an array of rank above 2 is given row-major (C order), or described (mojolearn_strided) in "
+                    + "another layout")
             var cast_at = _cast_f32(data, rank, shape_at, word, block)
             if spec.role == SCHEMA_ARRAY_INOUT:
                 var lead = _lead_last(rank, shape_at)
