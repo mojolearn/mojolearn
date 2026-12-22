@@ -11,7 +11,7 @@ classdef GammaRegressor < mojolearn.Model
 %     solver: Both values run the same L-BFGS fit (str, default "lbfgs").
 %     max_iter: Maximum number of solver iterations (int, default 100).
 %     tol: The stopping tolerance (float, default 0.0001).
-%     warm_start: Only False is supported (bool, default false).
+%     warm_start: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError` (bool, default false).
 %     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

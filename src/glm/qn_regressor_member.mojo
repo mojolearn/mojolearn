@@ -205,14 +205,21 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # warm_start (lane w659; cuML's QN warm_start, the solver's own THE WARM START, QnFitRequest.warm, which
     # LogisticRegression already takes): the FIT option word 1, read once per fit. A fitted state's [coef | intercept]
     # words start the solver (taken before the state is forgotten); an unfitted state starts from zero; another
-    # feature count is refused before anything changes; a changed fit_intercept (another layout) starts from zero, as
+    # feature count is refused before anything changes; a changed fit_intercept keeps coef_ (below), as
     # LogisticRegression's member does.
     var asked = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted  # the one FIT option word reader
     if asked and slot[].features != cols:
         raise Error("ValueError: QNRegressor warm_start=True: the fitted coef_ has " + String(slot[].features)
             + " features but X has " + String(cols) + "; fit with warm_start=False to start from zero")
-    var warm = asked and len(slot[].w) == cols + Int(intercept)
-    var w = slot[].w.copy() if warm else List[Float32](length=cols + Int(intercept), fill=0.0)
+    # lane w659a: a changed fit_intercept keeps coef_ as scikit-learn's warm starts do (LogisticRegression's
+    # `warm_start_coef`: the intercept starts at the old intercept_, 0 after a fit without one, or is dropped): w is
+    # [coef | intercept], so the start is the old w's first min(old, new) words and zeros after them; one copy
+    var warm = asked
+    var w = List[Float32](length=cols + Int(intercept), fill=0.0)
+    if warm:
+        var kept = min(len(slot[].w), len(w))
+        if kept > 0:
+            unsafe_memcpy(dest=w.unsafe_ptr(), src=slot[].w.unsafe_ptr(), count=kept)
     slot[].forget()
     var info = List[Float32](length=2, fill=0.0)
     var status = List[Int32](length=1, fill=0)

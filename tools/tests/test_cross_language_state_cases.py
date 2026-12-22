@@ -27,7 +27,11 @@ PLANS = {
         {"path": "adapters.h5ad.read_h5ad", "module": "adapters.h5ad", "name": "read_h5ad",
          "outputs": [{"name": "adata", "kind": "state", "kind_name": "SingleCellData"}]},
         {"path": "import_model", "module": "", "name": "import_model",
-         "outputs": [{"name": "program", "kind": "state", "kind_name": "ImportedProgram"}]}],
+         "outputs": [{"name": "program", "kind": "state", "kind_name": "ImportedProgram"}]},
+        # (lane w657a) the h5ad case's workflow step
+        {"path": "adapters.single_cell.run", "module": "adapters.single_cell", "name": "run",
+         "outputs": [{"name": "slots", "kind": "data"}, {"name": "keys", "kind": "data"},
+                     {"name": "forms", "kind": "data"}]}],
     "estimators": [
         {"name": "SingleCellData", "methods": [
             {"name": "set", "public": "set", "op": "PREDICT", "query": 0, "hidden": False,
@@ -59,6 +63,14 @@ def test_the_state_cases_are_normalized_once(states):
     # the import's input by the catalog's name, its answer the first item of the run's per-output list
     assert imported["input"] == "Input3" and imported["list"] == "outputs" and imported["shape"] == [1, 1, 28, 28]
     assert cl.state_part("obsm", "X_pca") == "obsm.X_pca" and cl.state_part("X", "") == "X"
+    # (lane w657a) one workflow step between the sets and the write: pp.normalize_total on layers['counts']
+    assert h5ad["step"] == {"function": "pp.normalize_total", "arguments": '{"target_sum": 12.0, "layer": "counts"}'}
+
+
+#: (lane w657a) the step's two texts as each runner writes them (JSON's quotes escaped, as C, Rust, Go, Julia, R,
+#: Mojo and Lean escape a double quote)
+STEP = '"pp.normalize_total"'
+STEP_ARGUMENTS = '"{\\"target_sum\\": 12.0, \\"layer\\": \\"counts\\"}"'
 
 
 def test_the_verdict_lists_the_state_cases():
@@ -71,7 +83,10 @@ def test_c(states):
     text = cl.render_c([], states)
     # (audit w651a: the file's name from the case, STATE_FILE, never typed in the C runner)
     assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", 3, ss0, sk0, sp0, sd0, st0, "
-            "sr0, sc0);") in text
+            "sr0, sc0, %s, %s);" % (STEP, STEP_ARGUMENTS)) in text
+    # (lane w657a) the workflow step between the sets and the write
+    assert 'call_function("adapters.single_cell.run", 3, step_keys, step_kinds, step_integers, step_texts' in text
+    assert text.index('"adapters.single_cell.run"') < text.index('"adapters.h5ad.write_h5ad"')
     assert 'snprintf(path, sizeof path, "%s/%s", dir, file);' in text
     assert 'static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts"};' in text
     assert 'state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs",' in text
@@ -85,19 +100,27 @@ def test_python(states):
     assert "data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))" in text
     assert "program.run({input_name: np.full(shape, fill, dtype=np.float32)})" in text
     assert "'import_model': ('', 'import_model')" in text
+    # (lane w657a) the workflow step: its function by (module, name) and its call on the container
+    assert "'adapters.single_cell.run': ('adapters.single_cell', 'run')" in text
+    assert "'pp.normalize_total', '{\"target_sum\": 12.0, \"layer\": \"counts\"}')," in text
+    assert "FUNCTIONS[module][name](step, step_arguments, data)" in text
 
 
 def test_cpp(states, monkeypatch):
     from adapter_templates import cpp_template as cpp
-    fns = {p: {"scope": "mojolearn" + ("::adapters::h5ad" if "h5ad" in p else ""), "name": p.split(".")[-1],
-               "struct": p.split(".")[-1] + "_params"} for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
-                                                               "import_model")}
+    scopes = {"adapters.h5ad.write_h5ad": "::adapters::h5ad", "adapters.h5ad.read_h5ad": "::adapters::h5ad",
+              "import_model": "", "adapters.single_cell.run": "::adapters::single_cell"}
+    fns = {p: {"scope": "mojolearn" + scope, "name": p.split(".")[-1], "struct": p.split(".")[-1] + "_params"}
+           for p, scope in scopes.items()}
     monkeypatch.setitem(cpp.TYPED_FORMS, "functions", fns)
     monkeypatch.setitem(cpp.TYPED_FORMS, "estimators", {"SingleCellData": {"cls": "SingleCellData"}})
     text = "\n".join(cpp._xl_states_cpp(PLANS))
     assert 'data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Keywords{{"slot", ' in text
     assert "auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params()" in text
     assert 'answer.nested("outputs")[0].array()' in text and 'program.run({{"Input3", ' in text
+    assert ('mojolearn::adapters::single_cell::run(mojolearn::adapters::single_cell::run_params(), mojolearn::Keywords{'
+            '{"function", Value(std::string(%s))}, {"arguments", Value(std::string(%s))}, {"container", Value(data)}})'
+            % (STEP, STEP_ARGUMENTS)) in text
 
 
 def test_rust(states, monkeypatch):
@@ -107,7 +130,10 @@ def test_rust(states, monkeypatch):
                                                      ("adata", "impl Into<Value>", "adata")]},
            "adapters.h5ad.read_h5ad": {"ident": "read_h5ad", "module": "adapters.h5ad",
                                        "required": [("path", "&str", "path")]},
-           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]}}
+           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]},
+           "adapters.single_cell.run": {"ident": "run", "module": "adapters.single_cell",
+                                        "required": [("function", "&str", "function"), ("arguments", "&str", "arguments"),
+                                                     ("container", "impl Into<Value>", "container")]}}
     monkeypatch.setitem(rs.FORMS, "functions", fns)
     # (lane w658: the classes are the structs estimators_text wrote and their methods the ones estimator_rs wrote; the
     # forms test's setter table holds no SingleCellData, which has no parameter: the real shape)
@@ -121,6 +147,7 @@ def test_rust(states, monkeypatch):
     assert "mojolearn::functions::adapters::h5ad::write_h5ad(&path, &data).call()?;" in text
     assert 'program.run(&[("Input3", ArrayRef::new(&x, &[1, 1, 28, 28])?)], &Options::new())' in text
     assert 'o.list("outputs").and_then(|items| items.first())' in text
+    assert ("mojolearn::functions::adapters::single_cell::run(%s, %s, &data).call()?;" % (STEP, STEP_ARGUMENTS)) in text
 
 
 def test_go(states, monkeypatch):
@@ -131,7 +158,12 @@ def test_go(states, monkeypatch):
            "adapters.h5ad.read_h5ad": {"go": "AdaptersH5adReadH5ad", "options": {"path": "AdaptersH5adReadH5adPath"},
                                        "params": {"path": {"value": "str"}}},
            "import_model": {"go": "ImportModel", "options": {"source": "ImportModelSource"},
-                            "params": {"source": {"value": "str|dict"}}}}  # (a union: the option takes a Value)
+                            "params": {"source": {"value": "str|dict"}}},  # (a union: the option takes a Value)
+           "adapters.single_cell.run": {"go": "AdaptersSingleCellRun", "options": {
+               "function": "AdaptersSingleCellRunFunction", "arguments": "AdaptersSingleCellRunArguments",
+               "container": "AdaptersSingleCellRunContainer"},
+               "params": {"function": {"value": "str"}, "arguments": {"value": "str"},
+                          "container": {"value": "estimator"}}}}
     monkeypatch.setitem(go.FORMS, "functions", fns)
     monkeypatch.setitem(go.FORMS, "estimators", {"SingleCellData": {"new": "NewSingleCellData"}})
     text = "\n".join(go._xl_states_go(PLANS))
@@ -140,16 +172,23 @@ def test_go(states, monkeypatch):
     assert 'back.Get("X", mojolearn.Keyword("key", mojolearn.Str("")))' in text
     assert 'mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("mnist-12-opset13.onnx")))' in text
     assert "digest(\"state_import_model\", \"Plus214_Output_0\", o.Items[0].Array)" in text
+    assert ("mojolearn.AdaptersSingleCellRun(mojolearn.AdaptersSingleCellRunFunction(%s), "
+            "mojolearn.AdaptersSingleCellRunArguments(%s), mojolearn.AdaptersSingleCellRunContainer(d))"
+            % (STEP, STEP_ARGUMENTS)) in text
 
 
 def test_julia(states):
     from adapter_templates import julia_template as jl
     offered = {"SingleCellData": {"julia_name": "SingleCellData"}}
-    by_path = {p: {"julia_module": "adapters.h5ad" if "h5ad" in p else "", "julia_name": p.split(".")[-1]}
-               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model")}
+    by_path = {p: {"julia_module": p.rsplit(".", 1)[0] if "." in p else "", "julia_name": p.split(".")[-1]}
+               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model",
+                         "adapters.single_cell.run")}
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in PLANS["estimators"]}
     text = "\n".join(jl._xl_states_jl(PLANS, offered, by_path, methods))
     assert 'ML.set(data, permutedims(reshape(Float64[0.5, -1.5], 2, 1)); slot = "obsm", key = "X_pca")' in text
+    # (lane w657a) the workflow step, `function` the generated var"function" keyword
+    assert ('ML.adapters.single_cell.run(; var"function" = %s, arguments = %s, container = data)'
+            % (STEP, STEP_ARGUMENTS)) in text
     assert "back = ML.adapters.h5ad.read_h5ad(; path = path)" in text
     # (audit w651a: the inputs by name are the `arrays` keyword: runtime.jl _call_rich's named block; a Dict given by
     # position went as one array item)
@@ -158,11 +197,14 @@ def test_julia(states):
 
 def test_r(states):
     from adapter_templates import r_template as rt
-    by_path = {p: {"name": p.split(".")[-1], "module": "adapters.h5ad" if "h5ad" in p else ""}
-               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model")}
+    by_path = {p: {"name": p.split(".")[-1], "module": p.rsplit(".", 1)[0] if "." in p else ""}
+               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model",
+                         "adapters.single_cell.run")}
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in PLANS["estimators"]}
     text = "\n".join(rt._xl_states_r(PLANS, {"SingleCellData"}, by_path, methods))
     assert 'slot = "X", key = "", data = as_float32(matrix(' in text
+    # (lane w657a) the workflow step, positional (`function` is a reserved word in R)
+    assert "(%s, %s, d)" % (STEP, STEP_ARGUMENTS) in text
     assert "arrays = list(Input3 = x)" in text and "as_float32(array(0.5, dim = c(1, 1, 28, 28)))" in text
 
 
@@ -170,10 +212,14 @@ def test_matlab(states):
     from adapter_templates import matlab_template as mt
     scd = {"name": "SingleCellData", "matlab_methods": [("set_", {"name": "set"}), ("get_", {"name": "get"})]}
     prog = {"name": "ImportedProgram", "matlab_methods": [("run", {"name": "run"})]}
-    by_path = {p: {"matlab_parts": ["adapters", "h5ad"] if "h5ad" in p else [], "matlab_name": p.split(".")[-1]}
-               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model")}
+    by_path = {p: {"matlab_parts": p.split(".")[:-1], "matlab_name": p.split(".")[-1]}
+               for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "import_model",
+                         "adapters.single_cell.run")}
     text = "\n".join(mt._xl_states_m(PLANS, [scd, prog], by_path, lambda case, expr: ["        A = %s;" % expr]))
     assert "d.set_('slot', 'obsm', 'key', 'X_pca', 'data', " in text
+    # (lane w657a) the workflow step on the container
+    assert ("mojolearn.adapters.single_cell.run('function', 'pp.normalize_total', 'arguments', "
+            "'{\"target_sum\": 12.0, \"layer\": \"counts\"}', 'container', d);") in text
     assert "back = mojolearn.adapters.h5ad.read_h5ad('path', path);" in text
     assert "[outs{:}] = back.get_('slot', 'X', 'key', '');" in text and "outs = cell(1, 2);" in text
     assert "Y = p.run('arrays', X);" in text and "ones(1, 1, 28, 28, 'single')" in text
@@ -189,10 +235,14 @@ def test_lean(states, monkeypatch):
     monkeypatch.setattr(ln, "lean_functions", lambda _p, _n, _c: ([
         {"path": "adapters.h5ad.write_h5ad", "lean_namespace": "Adapters.H5ad", "lean_name": "writeH5ad"},
         {"path": "adapters.h5ad.read_h5ad", "lean_namespace": "Adapters.H5ad", "lean_name": "readH5ad"},
-        {"path": "import_model", "lean_namespace": "", "lean_name": "importModel"}], []))
+        {"path": "import_model", "lean_namespace": "", "lean_name": "importModel"},
+        {"path": "adapters.single_cell.run", "lean_namespace": "Adapters.SingleCell", "lean_name": "run"}], []))
     defs, calls = ln._xl_states_lean(PLANS)
     text = "\n".join(defs)
     assert "let back ← Mojolearn.Adapters.H5ad.readH5ad (path := Arg.given (.text path))" in text
+    # (lane w657a) the workflow step on the container
+    assert ("let _ ← Mojolearn.Adapters.SingleCell.run (function := Arg.given (.text %s)) (arguments := Arg.given "
+            "(.text %s)) (container := Arg.given (.estimator d.model))" % (STEP, STEP_ARGUMENTS)) in text
     assert "(adata := Arg.given (.estimator d.model))" in text
     # (audit w651a: the answers read with the runtime's Value.field? / Value.items?; no fieldOf / firstItem copy)
     assert 'digestOf "state_h5ad_round_trip" "obsm.X_pca" ((Value.field? got "data").getD Value.none)' in text
@@ -214,6 +264,9 @@ def test_mojo(states):
     assert "var data = SingleCellData()" in text and "var back = SingleCellData(wrapped=answered.member())" in text
     # (AGENTS.md part 6: no local named `read`)
     assert "var read_answer = function_call(" in text and "var read = " not in text
+    # (lane w657a) the workflow step on the container, before the write
+    assert ("step_values.append(named_text(String(%s)))" % STEP_ARGUMENTS) in text
+    assert text.index('function_id("adapters.single_cell.run")') < text.index('function_id("adapters.h5ad.write_h5ad")')
     # (audit w651a: the generated run, its rank-4 input in its stated extents: MemberMatrix.with_shape; no hand-made
     # Member.call_admit_arrays)
     assert "arrays.append(MemberMatrix(Int(x.unsafe_ptr()), 784, 0, MEMBER_F32).with_shape(extents))" in text
@@ -277,7 +330,8 @@ def test_mojo_reads_the_structs_admit_methods(monkeypatch):
             for e in REAL["estimators"]}
     mj._xl_states_mojo(REAL, bare)
     assert sorted(cl.GAPS) == [
-        ("state_h5ad_round_trip", "the Mojo adapter offers no SingleCellData set / get, write_h5ad or read_h5ad"),
+        ("state_h5ad_round_trip", "the Mojo adapter offers no SingleCellData set / get, write_h5ad, read_h5ad or "
+                                  "adapters.single_cell.run"),
         ("state_import_model", "the Mojo adapter offers no import_model or ImportedProgram run")]
     del cl.GAPS[:]
 
@@ -293,7 +347,11 @@ def test_rust_reads_the_structs_it_wrote(monkeypatch):
                                                      ("adata", "impl Into<Value>", "adata")]},
            "adapters.h5ad.read_h5ad": {"ident": "read_h5ad", "module": "adapters.h5ad",
                                        "required": [("path", "&str", "path")]},
-           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]}}
+           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]},
+           # (lane w657: the h5ad case runs one workflow step)
+           "adapters.single_cell.run": {"ident": "run", "module": "adapters.single_cell",
+                                        "required": [("function", "&str", "function"), ("arguments", "&str", "arguments"),
+                                                     ("container", "impl Into<Value>", "container")]}}
     monkeypatch.setitem(rs.FORMS, "functions", fns)
     monkeypatch.setitem(rs.FORMS, "estimators", {})
     monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData", "ImportedProgram": "ImportedProgram"})
@@ -308,7 +366,7 @@ def test_rust_reads_the_structs_it_wrote(monkeypatch):
     # a class the crate did not write as a struct (or whose set it LEFT) is still the gap, named
     monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"get"}, "ImportedProgram": {"run"}})
     rs._xl_states_rs(REAL)
-    assert cl.GAPS == [("state_h5ad_round_trip", "the Rust adapter writes no write_h5ad, read_h5ad or SingleCellData")]
+    assert cl.GAPS == [("state_h5ad_round_trip", "the Rust adapter writes no write_h5ad, read_h5ad, adapters.single_cell.run or SingleCellData")]
     del cl.GAPS[:]
     monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData"})
     monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"set", "get"}})

@@ -89,10 +89,11 @@ FUNCTION_CASES = [
 
 #: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)
 #: the functions they call, (module, name) by core path
-STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 'adapters.h5ad.read_h5ad': ('adapters.h5ad', 'read_h5ad'), 'import_model': ('', 'import_model')}
-#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read)
+STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 'adapters.h5ad.read_h5ad': ('adapters.h5ad', 'read_h5ad'), 'import_model': ('', 'import_model'), 'adapters.single_cell.run': ('adapters.single_cell', 'run')}
+#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read, the workflow step and its
+#: arguments (lane w657a: adapters.single_cell.run between the sets and the write))
 STATE_H5AD = [
-    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts')], 'data'),
+    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts')], 'data', 'pp.normalize_total', '{"target_sum": 12.0, "layer": "counts"}'),
 ]
 #: (case, source, input shape, fill, input name, part)
 STATE_IMPORT = [
@@ -182,13 +183,16 @@ def main():
             answer_line(case, output, FUNCTIONS[module][name](**kw))
         except Exception as error:  # noqa: BLE001 - the error's text is the case's line
             refused(case, output, error)
-    for case, file, elements, field in STATE_H5AD:
+    for case, file, elements, field, step, step_arguments in STATE_H5AD:
         run += 1
         where = tempfile.mkdtemp(prefix='xlang_state_')
         try:
             data = ml.SingleCellData()
             for slot, key, dtype, shape, values, _part in elements:
                 data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))
+            # (lane w657a) one workflow step run by the core on the container, its outputs written into it
+            module, name = STATE_FUNCTIONS['adapters.single_cell.run']
+            FUNCTIONS[module][name](step, step_arguments, data)
             path = os.path.join(where, file)
             module, name = STATE_FUNCTIONS['adapters.h5ad.write_h5ad']
             FUNCTIONS[module][name](path, data)

@@ -288,6 +288,28 @@ def test_several_files_one_module_and_a_path_twice(repo):
     assert any("module is the public module" in x for x in gen._PROBLEMS)
 
 
+def test_a_frozen_form_holds_every_function_s_arguments_after_its_first():
+    """lane w656 (T9): a file's "frozen" (FILE_KEYS' note) holds the names every function takes after its first; a
+    function whose signature differs, an unknown key, an empty holds list or a top-level module is refused."""
+    def doc(holds, sigs, module="stats.norm", **extra):
+        frozen = dict({"holds": holds, "doc": "A frozen normal distribution."}, **extra)
+        return {"module": module, "frozen": frozen,
+                "functions": [{"name": "f%d" % k, "signature": s} for k, s in enumerate(sigs)]}
+    good_sigs = [["x", "loc", "scale", "*", "device"], ["q", "loc", "scale", "*", "device"]]
+    del gen._PROBLEMS[:]
+    assert fn.frozen_problems(gen, doc(["loc", "scale", "device"], good_sigs), "w") == ["loc", "scale", "device"]
+    assert gen._PROBLEMS == []
+    assert fn.frozen_problems(gen, {"module": "m", "functions": []}, "w") is None
+    for bad, want in ((doc(["loc", "device"], good_sigs), "signature after its first argument"),
+                      (doc(["loc", "scale", "device"], good_sigs, extra_key=1), "extra_key"),
+                      (doc([], good_sigs), "nonempty list"),
+                      (doc(["loc", "scale", "device"], good_sigs, module=""), "top-level module")):
+        del gen._PROBLEMS[:]
+        fn.frozen_problems(gen, bad, "w")
+        assert any(want in x for x in gen._PROBLEMS), (want, gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+
+
 def test_table_emission(repo):
     f = good()
     f["params"] = [value(pack={"int": 1}, value="int", default=2, kind_texts=["", "x", "x", "x", "x"])]

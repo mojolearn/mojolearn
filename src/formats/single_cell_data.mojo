@@ -11,6 +11,10 @@
 #   scd_keys(s, slot) -> List[String]              a slot's keys in order, "" first where the slot's own value is set
 #   scd_find(s, slot, key) -> Int                  a live element's position, or -1 (the container's index: one Dict
 #                                                  lookup, the index made once per container)
+#   scd_store(s, element)                          (lane w657) an owned element put in place under THE SHAPE RULE: the
+#                                                  writes of the workflow the core executes (formats/single_cell_exec.mojo)
+#   scd_drop_under(s, slot, root)                  (lane w657) the elements at or below a key let go (an uns entry reset)
+#   scd_describe(s, container, modalities)         the `contents` the single-cell planner reads
 #   ScdElement: slot (SCD_SLOT_*: X 0, obs 1, var 2, obsm 3, varm 4, obsp 5, varp 6, layers 7, uns 8, raw.X 9,
 #     raw.var 10, raw.varm 11), key ("" = X itself / raw.X, or a frame's index in obs / var / raw.var), kind (SCD_*:
 #     the encoding-type words, scd_kind_word; uns also SCD_DICT, a group with no parts, and SCD_DATAFRAME, a frame in
@@ -945,6 +949,21 @@ def _sink(call: _CallPtr) raises -> MutPointer[List[ResultArray], MutUntrackedOr
 
 # ---------------------------------------------------------------------------------------------------- set
 
+def _shape_pair(call: _CallPtr) raises -> List[Int]:
+    """The set's `shape` as (rows, columns), two nonnegative ints (a sparse matrix's; lane w657a: or a flat dense
+    array's), refused in words otherwise. Once per set."""
+    var sv = _value(call, _SET_SHAPE)
+    if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
+        raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
+    var rows = Int(sv[].numbers[0])
+    var cols = Int(sv[].numbers[1])
+    if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
+        raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
+            + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+    var pair: List[Int] = [rows, cols]
+    return pair^
+
+
 def _set(s: _StatePtr, call: _CallPtr) raises:
     """q0 set (module note): the element built from the caller's arrays (BORROWED: their addresses kept, no copy),
     its kind given or stated by the parts given, the shape rule checked, then put in place."""
@@ -977,8 +996,14 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
     else:
         kind = SCD_ARRAY
     if kind == SCD_DICT:
-        raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): set "
-            + "the members")
+        # lane w657 (task L9): an EMPTY dict of uns (Squidpy's uns['spatial'] = {'library': {}}, whose presence a
+        # workflow step reads) is set as a group of no members: its `data` is not read (give an empty array); a dict
+        # with members is the group of its members' keys
+        if slot != SCD_SLOT_UNS or key.byte_length() == 0:
+            raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): "
+                + "set the members (kind 'dict' sets an empty dict of uns)")
+        _put(s[], ScdElement(SCD_SLOT_UNS, key.copy(), SCD_DICT))
+        return
     if slot != SCD_SLOT_UNS and kind == SCD_DATAFRAME:
         raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns; obs and var are "
             + "the container's frames (set their columns)")
@@ -998,14 +1023,9 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("TypeError: SingleCellData.set: a sparse matrix's indices and indptr are int32 or int64")
         if not _given(call, _SET_SHAPE):
             raise Error("TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)")
-        var sv = _value(call, _SET_SHAPE)
-        if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
-            raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
-        var rows = Int(sv[].numbers[0])
-        var cols = Int(sv[].numbers[1])
-        if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
-            raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
-                + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+        var pair = _shape_pair(call)
+        var rows = pair[0]
+        var cols = pair[1]
         var major = rows if kind == SCD_CSR else cols
         if indptr.count() != major + 1:
             raise Error("ValueError: index pointer size " + String(indptr.count()) + " should be " + String(major + 1))
@@ -1030,6 +1050,18 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         if offsets.given():
             raise Error("TypeError: SingleCellData.set: offsets are given with a text column only (kind "
                 + py_str_repr(scd_kind_word(kind)) + ")")
+        if kind == SCD_ARRAY and _given(call, _SET_SHAPE):
+            # lane w657a: a FLAT array of rows x columns values in C order given with its shape, read in place as that
+            # matrix (R's genes x cells assay, column-major, IS the cells x genes matrix in C order: R lends it with
+            # no transpose and no copy). One compare of the counts, once per set.
+            if len(data.shape) != 1:
+                raise Error("ValueError: SingleCellData.set: shape is given with a sparse matrix or a flat array; data "
+                    + "has " + String(len(data.shape)) + " dimensions")
+            var flat = _shape_pair(call)
+            if flat[0] * flat[1] != data.count():
+                raise Error("ValueError: SingleCellData.set: cannot reshape an array of size " + String(data.count())
+                    + " into shape (" + String(flat[0]) + ", " + String(flat[1]) + ")")
+            data.shape = flat^
         e.data = _numbers(data)
         e.shape = data.shape.copy()
     if kind == SCD_CATEGORICAL or kind == SCD_DATAFRAME:
@@ -1135,6 +1167,31 @@ def scd_find(mut s: ScdState, slot: Int, key: String) raises -> Int:
     """The live element (slot, key)'s position, or -1, for this library's own readers (lane w631's writer, the native
     checks): `_find`, one Dict lookup (the index made once per container). Audit lane w630a."""
     return _find(s, slot, key)
+
+
+def scd_store(mut s: ScdState, var e: ScdElement) raises:
+    """Element `e` (its parts owned: made by the core) into the container under THE SHAPE RULE, in the place of a
+    live element of its (slot, key) (whose borrowed parts are let go once), else appended: the write of a workflow
+    step the core executes (lane w657, task L9: formats/single_cell_exec.mojo). One shape check and one index lookup
+    per element."""
+    _check_shape(s, e)
+    _put(s, e^)
+
+
+def scd_drop_under(mut s: ScdState, slot: Int, root: String) raises:
+    """The live elements of `slot` whose key is `root` or lies under it ("root/..."), let go (their borrowed parts
+    released once) and left out: a metadata entry reset before a workflow step writes it again (Python's
+    `adata.uns[root] = {}`; lane w657). One pass over the elements, once per reset."""
+    var below = root + "/"
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per reset
+        if not s.elements[i].live or s.elements[i].slot != slot:
+            continue
+        var key = s.elements[i].key.copy()
+        if key == root or key.startswith(below):
+            _let_go(s.elements[i])
+            s.elements[i].live = False
+            if s.indexed:
+                _ = s.index.pop(_name(slot, key))
 
 
 def scd_keys(s: ScdState, slot: Int) -> List[String]:

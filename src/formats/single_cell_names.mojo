@@ -30,6 +30,7 @@ long frame's cells. The per-list steps of intersect_names are a driver loop over
 step parallel inside.
 
 CARE: once per public call; nothing here runs per row of a fit. No state."""
+from core.fn_entry_kit import fn_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.labels_score_keys import ScoreLabelKey, ScoreKeyIndex, SCORE_UTF8
@@ -52,8 +53,33 @@ comptime NAMES_F32 = 0
 comptime NAMES_F64 = 1
 
 
-def _tasks(count: Int, work: Int) -> Int:
-    return host_predict_task_count_work(max(1, count), max(1, work))
+def names_tasks(count: Int, work: Int) -> Int:
+    """The task count of a pass over `count` items of `work` in all, at least one (the one body of the single-cell
+    modules' passes: this module's and formats/single_cell_exec.mojo's; lane w657a, was a copy there)."""
+    return max(host_predict_task_count_work(max(1, count), max(1, work)), 1)
+
+
+def names_text_list(address: Int, length: Int, var count: Int) raises -> List[String]:
+    """A lent TEXTS value as its items (count items joined by chr(31)); an empty list lends no bytes and no items. ONE
+    item given as a plain str (a TEXT value: its bytes and no item count) is the list of that one item. The one body of
+    formats/h5ad_entry.mojo's keys and formats/single_cell_exec.mojo's modalities (lane w657a: each had its copy)."""
+    var items = List[String]()
+    if count == 0:
+        if length == 0:
+            return items^
+        count = 1
+    var text = fn_text(address, length)
+    var bytes = text.as_bytes()
+    var start = 0
+    for k in range(len(bytes)):  # small-loop(the items' bytes: a few names)
+        if Int(bytes[k]) == NAMES_SEPARATOR:
+            items.append(String(text[byte=start:k]))
+            start = k + 1
+    items.append(String(text[byte=start:len(bytes)]))
+    if len(items) != count:
+        raise Error("RuntimeError: mojolearn core: a TEXT list lent " + String(len(items)) + " items, its count says "
+            + String(count))
+    return items^
 
 
 def names_keys(address: Int, length: Int, var count: Int) raises -> List[ScoreLabelKey]:
@@ -68,7 +94,7 @@ def names_keys(address: Int, length: Int, var count: Int) raises -> List[ScoreLa
             return keys^
         count = 1  # one name (a str): was refused "a TEXTS value lent 2 bytes and no items"
     var src = _U8P(unsafe_from_address=address)
-    var units = _tasks(length, length)
+    var units = names_tasks(length, length)
     var chunk = host_predict_chunk(max(1, length), units)
     var counts = List[Int](length=units, fill=0)
     var cp = _IntP(unsafe_from_address=Int(counts.unsafe_ptr()))
@@ -105,7 +131,7 @@ def names_keys(address: Int, length: Int, var count: Int) raises -> List[ScoreLa
     host_parallelize(mark, units)
     keys = List[ScoreLabelKey](unsafe_uninit_length=count)
     var kp = _KeyP(unsafe_from_address=Int(keys.unsafe_ptr()))
-    var key_units = _tasks(count, count)
+    var key_units = names_tasks(count, count)
     var key_chunk = host_predict_chunk(count, key_units)
 
     def fill(unit: Int) {imm key_chunk, imm count, imm sp, imm kp, imm address}:
@@ -126,7 +152,7 @@ def _rows_in(index: ScoreKeyIndex, source: Int, count: Int, destination: Int):
     var dst = _I32P(unsafe_from_address=destination)
     # An immutable index is shared only across the synchronous worker join.
     var lookup = Pointer(to=index)
-    var units = _tasks(count, count * 8)
+    var units = names_tasks(count, count * 8)
     var chunk = host_predict_chunk(max(1, count), units)
 
     def task(unit: Int) {imm chunk, imm count, imm dst, imm lookup, imm keys}:
@@ -172,7 +198,7 @@ def _any_negative(rows: List[Int32]) -> Bool:
     var count = len(rows)
     if count == 0:
         return False
-    var units = _tasks(count, count)
+    var units = names_tasks(count, count)
     var chunk = host_predict_chunk(count, units)
     var flags = List[Int](length=units, fill=0)
     var fp = _IntP(unsafe_from_address=Int(flags.unsafe_ptr()))
@@ -210,7 +236,7 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
         var out = List[Int64](unsafe_uninit_length=count)
         var op = _I64P(unsafe_from_address=Int(out.unsafe_ptr()))
         var rp = _I32P(unsafe_from_address=Int(rows.unsafe_ptr()))
-        var units = _tasks(count, count)
+        var units = names_tasks(count, count)
         var chunk = host_predict_chunk(max(1, count), units)
 
         def widen(unit: Int) {imm chunk, imm count, imm op, imm rp}:
@@ -227,7 +253,7 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
             raise Error("ValueError: name_positions: the mask has " + String(mask_count) + " entries, the index "
                 + String(n))
         var src = _U8P(unsafe_from_address=mask)
-        var units = _tasks(n, n)
+        var units = names_tasks(n, n)
         var chunk = host_predict_chunk(max(1, n), units)
         var counts = List[Int](length=units, fill=0)
         var cp = _IntP(unsafe_from_address=Int(counts.unsafe_ptr()))
@@ -260,7 +286,7 @@ def name_positions(index: List[ScoreLabelKey], names: List[ScoreLabelKey], names
         return out^
     var out = List[Int64](unsafe_uninit_length=n)
     var op = _I64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
 
     def every(unit: Int) {imm chunk, imm n, imm op}:
@@ -348,7 +374,7 @@ def intersect_names(names: List[ScoreLabelKey], counts: List[Int]) raises -> Nam
 def _fill_i32(address: Int, count: Int, value: Int):
     """`count` int32 words at `address` set to `value`, split across the host's workers."""
     var dst = _I32P(unsafe_from_address=address)
-    var units = _tasks(count, count)
+    var units = names_tasks(count, count)
     var chunk = host_predict_chunk(max(1, count), units)
 
     def task(unit: Int) {imm chunk, imm count, imm dst, imm value}:
@@ -362,7 +388,7 @@ def _meet(in_all: Int, rows: Int, count: Int):
     """in_all[r] = 0 where rows[r] is -1 (the name was not found in the list just read), split across workers."""
     var ap = _I32P(unsafe_from_address=in_all)
     var rp = _I32P(unsafe_from_address=rows)
-    var units = _tasks(count, count)
+    var units = names_tasks(count, count)
     var chunk = host_predict_chunk(max(1, count), units)
 
     def task(unit: Int) {imm chunk, imm count, imm ap, imm rp}:
@@ -380,7 +406,7 @@ def _count_common(in_all: Int, rows: Int, count: Int) -> Int:
         return 0
     var ap = _I32P(unsafe_from_address=in_all)
     var rp = _I32P(unsafe_from_address=rows)
-    var units = _tasks(count, count)
+    var units = names_tasks(count, count)
     var chunk = host_predict_chunk(count, units)
     var flags = List[Int](length=units, fill=0)
     var fp = _IntP(unsafe_from_address=Int(flags.unsafe_ptr()))
@@ -405,7 +431,7 @@ def _keep_into(found: Int, count: Int, in_all: Int, keep: Int):
     var fd = _I32P(unsafe_from_address=found)
     var ap = _I32P(unsafe_from_address=in_all)
     var kp = _U8P(unsafe_from_address=keep)
-    var units = _tasks(count, count)
+    var units = names_tasks(count, count)
     var chunk = host_predict_chunk(max(1, count), units)
 
     def task(unit: Int) {imm chunk, imm count, imm fd, imm ap, imm kp}:
@@ -434,7 +460,7 @@ def long_frame_into(values: Int, values_dtype: Int, rows: Int, cols: Int, bins: 
     (Audit 2026-12-09: the outputs keep the inputs' dtypes, as the old `_ripley_frames` did; the lane's first form
     widened both to float64.)"""
     var cells = rows * cols
-    var units = _tasks(cells, cells)
+    var units = names_tasks(cells, cells)
     var chunk = host_predict_chunk(max(1, cells), units)
     var ro = _I64P(unsafe_from_address=rows_out)
 

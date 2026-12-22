@@ -34,6 +34,45 @@
                       "note": "Its plans are the function lanes identity.extras-single-cell-plan.* (anndata, mudata and sce) of core/schema/verify_lanes.d/G23.json; checks/native_tests/single_cell_plan_check.mojo holds one plan per input form and the refusals."}
     },
     {
+      "name": "run",
+      "doc": "Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).",
+      "signature": ["function", "arguments", "container", "*", "container_type", "modalities", "contents"],
+      "takes_estimator": true,
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.single_cell.run.v1", "operation": 0, "host": "formats/single_cell_exec.mojo single_cell_run_entry_v1", "device": "formats/single_cell_exec.mojo single_cell_run_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 8, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "texts": [{"param": "function", "address": 0, "length": {"int": 0}}, {"param": "arguments", "address": 1, "length": {"int": 1}}, {"param": "container_type", "address": 2, "length": {"int": 3}}, {"param": "modalities", "address": 3, "length": {"int": 4}, "count": {"int": 5}}, {"param": "contents", "address": 4, "length": {"int": 7}}],
+      "arrays": [],
+      "params": [
+        {"name": "function", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: run: function must be a str, got {repr}", "TypeError: run: function must be a str, got {repr}", "TypeError: run: function must be a str, got {repr}", "", "TypeError: run: function must be a str, got None"],
+         "stage": "construct", "value": "str", "doc": "The step, by its namespace and Scanpy / Squidpy name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'."},
+        {"name": "arguments", "type": "ignored", "required": true, "default": null, "json_text": true,
+         "kind_texts": ["TypeError: run: arguments must be a dict or its JSON text, got {repr}", "TypeError: run: arguments must be a dict or its JSON text, got {repr}", "TypeError: run: arguments must be a dict or its JSON text, got {repr}", "", "TypeError: run: arguments must be a dict or its JSON text, got None"],
+         "stage": "construct", "value": "str",
+         "doc": "The step's arguments by their Scanpy names, as a dict or its JSON text ({} for every default). A value that is not a JSON value (a matrix given as adjacency=) is set in the container under uns['@object/<i>'] and given here as {\"@object\": i}; the step removes those entries when it ends."},
+        {"name": "container", "type": "estimator", "family": "SINGLE_CELL_DATA", "kinds": ["SingleCellData"], "fitted": "borrow", "required": true, "default": null, "pack": {"int": 2},
+         "kind_texts": ["TypeError: run: container must be a mojolearn SingleCellData, got {repr}", "TypeError: run: container must be a mojolearn SingleCellData, got {repr}", "TypeError: run: container must be a mojolearn SingleCellData, got {repr}", "TypeError: run: container must be a mojolearn SingleCellData, got {repr}", "TypeError: run: container must be a mojolearn SingleCellData, got {repr}"],
+         "stage": "construct", "value": "estimator", "doc": "The SingleCellData the step reads and writes (from read_h5ad, or built with set). Its arrays are read where they are, never copied to be read; the results are added to it."},
+        {"name": "container_type", "type": "ignored", "default": "anndata",
+         "kind_texts": ["TypeError: run: container_type must be a str, got {repr}", "TypeError: run: container_type must be a str, got {repr}", "TypeError: run: container_type must be a str, got {repr}", "", ""],
+         "stage": "construct", "value": "str", "doc": "The naming of the object the container stands for: 'anndata' (an AnnData object), 'mudata' (a MuData object's own slots; give its modalities) or 'sce' (a Bioconductor SingleCellExperiment: the 'logcounts' layer is the matrix, and embeddings are named 'PCA', 'UMAP', ...). It decides the key names and the refusal words, never what is computed."},
+        {"name": "modalities", "type": "ignored", "default": null, "none_flag_word": 6,
+         "kind_texts": ["TypeError: run: modalities must be a list of str or None, got {repr}", "TypeError: run: modalities must be a list of str or None, got {repr}", "TypeError: run: modalities must be a list of str or None, got {repr}", "", ""],
+         "stage": "construct", "value": "list|None", "items": "text", "doc": "A MuData object's modality names (with container_type='mudata'), for the refusal of a step that reads a modality's matrix."},
+        {"name": "contents", "type": "ignored", "default": "",
+         "kind_texts": ["TypeError: run: contents must be a str, got {repr}", "TypeError: run: contents must be a str, got {repr}", "TypeError: run: contents must be a str, got {repr}", "", ""],
+         "stage": "construct", "value": "str", "doc": "'' (the default): the step reads what the container holds. Else the JSON text of what the object the container stands for holds, as single_cell_plan takes it, when the container holds only the elements the step reads (single_cell_plan's 'reads'): a front-end that wraps a language object onto a container for one step lends just those and describes the rest."}
+      ],
+      "outputs": [
+        {"name": "slots", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The slot of each entry written: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers' or 'uns'."},
+        {"name": "keys", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "Its key ('' for X itself; for uns, the top-level key of the entries written)."},
+        {"name": "forms", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'element' (read it with get(slot, key)), 'uns' (the entries under the key) or 'recarray' (an uns table Scanpy stores as a NumPy record array)."}
+      ],
+      "note": "Lane w657 (2026-12-23; docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md item 5, Design 3, task L9): the plan of single_cell_plan EXECUTED in the core (formats/single_cell_exec.mojo): the container resolved once, the plan's node read in place, every read of the container in place, the one estimator or function call through the library's own C functions (the published entries of core/verify_c.mojo, as core/estimator_form.mojo), every output moved into the container. The Python AnnData / MuData and the R SingleCellExperiment front-ends package objects only: per step they describe the object (its keys and flags), ask single_cell_plan which elements the step reads (its 'reads'), lend exactly those onto a SingleCellData (Python borrows every array; R lends what it can borrow and copies only the elements read), call this with that description as `contents`, and package back exactly the entries this answers (lane w657a: the lane's first form wrapped every array, assay and column of the object on every step). single_cell_plan is that one cheap call of the plan's body (its verify lanes judge the plan's decisions).",
+      "conformance": {"verify_none": "It runs a workflow step on a container a member case builds: capi/tests/member_cases_single_cell_run.json makes a SingleCellData, runs pp.normalize_total then pp.log1p through it in every language's runner and reads the outputs back; the verify tests identity.single-cell-run.{normalize-log,pca,neighbors} judge a preprocessing step, a decomposition and a graph step on light fixtures."}
+    },
+    {
       "name": "name_positions",
       "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
       "signature": ["index", "*", "names", "mask", "missing_text"],

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 710
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 645846699660598208LL
+#define MOJOLEARN_FUNCTION_COUNT 723
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 636347992443743588LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -8077,6 +8077,20 @@
  *   output value                data   U8 [m]
  */
 
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_RUN "adapters.single_cell.run"
+/* adapters.single_cell.run: Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  function             ignored                construct default null
+ *   value  arguments            ignored                construct default null
+ *   value  container            estimator              construct default null
+ *   value  container_type       ignored                construct default "anndata"
+ *   value  modalities           ignored                construct default null
+ *   value  contents             ignored                construct default ""
+ *   output slots                data   TEXT [...]
+ *   output keys                 data   TEXT [...]
+ *   output forms                data   TEXT [...]
+ */
+
 #define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS "adapters.single_cell.name_positions"
 /* adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
  *   devices cpu, gpu, modes identical, fast
@@ -8709,7 +8723,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TTEST_IND "stats.ttest_ind"
-/* stats.ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+/* stats.ttest_ind: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [a] or [a,b]
  *   array  b                    y          F32 [c] or [c,e]
@@ -8729,7 +8743,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TTEST_REL "stats.ttest_rel"
-/* stats.ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+/* stats.ttest_rel: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [a] or [a,b]
  *   array  b                    y          F32 [c] or [c,e]
@@ -8746,7 +8760,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TTEST_1SAMP "stats.ttest_1samp"
-/* stats.ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+/* stats.ttest_1samp: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [a] or [a,b]
  *   array  popmean              y          F32 [c] or [c,e]
@@ -8801,18 +8815,18 @@
  */
 
 #define MOJOLEARN_FN_STATS_RANKDATA "stats.rankdata"
-/* stats.rankdata: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+/* stats.rankdata: Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32 [r] or [r,c]
  *   value  device               device                 construct default null
  *   value  method               enum                   fit       default "average"
  *   value  nan_policy           enum                   fit       default "propagate"
  *   value  axis                 union                  fit_x     default null
- *   output ranks                data   F32 [...]
+ *   output ranks                data   entry [...]
  */
 
 #define MOJOLEARN_FN_STATS_KS_2SAMP "stats.ks_2samp"
-/* stats.ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+/* stats.ks_2samp: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  data1                data       F32 [n1] or [n1,d]
  *   array  data2                data       F32 [n2] or [n2,d2]
@@ -8855,7 +8869,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SPEARMANR "stats.spearmanr"
-/* stats.spearmanr: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+/* stats.spearmanr: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  a                    x          F32 [...]
  *   array  b                    y          F32 [...] (optional)
@@ -8869,7 +8883,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_KENDALLTAU "stats.kendalltau"
-/* stats.kendalltau: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+/* stats.kendalltau: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  x                    x          F32 [...]
  *   array  y                    y          F32 [...]
@@ -8990,6 +9004,30 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_BETA_LOGCDF "stats.beta.logcdf"
+/* stats.beta.logcdf: Logarithm of the cumulative distribution function of the beta distribution, as scipy.stats.beta.logcdf(x, a, b, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support, 0 above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logcdf(0.25, 1.0, 1.0) is log(0.25).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_BETA_LOGSF "stats.beta.logsf"
+/* stats.beta.logsf: Logarithm of the survival function of the beta distribution, as scipy.stats.beta.logsf(x, a, b, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support, -inf above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  b                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_BETA_PPF "stats.beta.ppf"
 /* stats.beta.ppf: Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
  *   devices cpu, gpu, modes identical, fast
@@ -9060,6 +9098,28 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_CHI2_LOGCDF "stats.chi2.logcdf"
+/* stats.chi2.logcdf: Logarithm of the cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logcdf(2 log(4/3), 2.0) is log(0.25).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_CHI2_LOGSF "stats.chi2.logsf"
+/* stats.chi2.logsf: Logarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logsf(2.0, 2.0) is -1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_CHI2_PPF "stats.chi2.ppf"
 /* stats.chi2.ppf: Percent point function (inverse of cdf) of the chi-squared distribution, as scipy.stats.chi2.ppf(q, df, loc=0, scale=1): loc + 2 scale gammaincinv(df / 2, q); loc and +inf at q = 0 and 1. Example: stats.chi2.ppf(0.5, 2.0) is 2 log 2 = 1.3862943611198906.
  *   devices cpu, gpu, modes identical, fast
@@ -9118,6 +9178,30 @@
 
 #define MOJOLEARN_FN_STATS_F_SF "stats.f.sf"
 /* stats.f.sf: Survival function (1 - cdf) of the F distribution, as scipy.stats.f.sf(x, dfn, dfd, loc=0, scale=1): fdtrc computed directly (the p-value of an F statistic). Example: stats.f.sf(1.0, 1.0, 2.0) is 0.42264973081037427.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_LOGCDF "stats.f.logcdf"
+/* stats.f.logcdf: Logarithm of the cumulative distribution function of the F distribution, as scipy.stats.f.logcdf(x, dfn, dfd, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logcdf(3.0, 2.0, 2.0) is log(0.75).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  dfn                  data       F64/F32 [...]
+ *   array  dfd                  data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_F_LOGSF "stats.f.logsf"
+/* stats.f.logsf: Logarithm of the survival function of the F distribution, as scipy.stats.f.logsf(x, dfn, dfd, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logsf(3.0, 2.0, 2.0) is log(0.25).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/F32 [...]
  *   array  dfn                  data       F64/F32 [...]
@@ -9198,6 +9282,28 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_GAMMA_LOGCDF "stats.gamma.logcdf"
+/* stats.gamma.logcdf: Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_GAMMA_LOGSF "stats.gamma.logsf"
+/* stats.gamma.logsf: Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  a                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_GAMMA_PPF "stats.gamma.ppf"
 /* stats.gamma.ppf: Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
  *   devices cpu, gpu, modes identical, fast
@@ -9254,6 +9360,26 @@
 
 #define MOJOLEARN_FN_STATS_NORM_SF "stats.norm.sf"
 /* stats.norm.sf: Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_LOGCDF "stats.norm.logcdf"
+/* stats.norm.logcdf: Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_NORM_LOGSF "stats.norm.logsf"
+/* stats.norm.logsf: Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -9369,6 +9495,28 @@
 
 #define MOJOLEARN_FN_STATS_T_SF "stats.t.sf"
 /* stats.t.sf: Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_LOGCDF "stats.t.logcdf"
+/* stats.t.logcdf: Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64/F32 [...]
+ *   array  df                   data       F64/F32 [...]
+ *   array  loc                  data       F64/F32 [...] (optional)
+ *   array  scale                data       F64/F32 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_T_LOGSF "stats.t.logsf"
+/* stats.t.logsf: Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]

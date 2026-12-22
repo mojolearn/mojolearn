@@ -1429,7 +1429,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 467;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 645846699660598208;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 636347992443743588;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1514,6 +1514,8 @@ pub const MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED: i64 = 7;
 pub const MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED: i64 = 8;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE: i64 = 9;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT: i64 = 10;
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.

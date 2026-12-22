@@ -328,6 +328,9 @@ func main() {
 			if err := d.Set(mat(1, 6, []float32{1.0, 0.0, 2.0, 0.0, 3.0, 0.0}), nil, nil, nil, nil, nil, nil, "layers", "counts"); err != nil {
 				return nil, err
 			}
+			if _, err := mojolearn.AdaptersSingleCellRun(mojolearn.AdaptersSingleCellRunFunction("pp.normalize_total"), mojolearn.AdaptersSingleCellRunArguments("{\"target_sum\": 12.0, \"layer\": \"counts\"}"), mojolearn.AdaptersSingleCellRunContainer(d)); err != nil {
+				return nil, err
+			}
 			if _, err := mojolearn.AdaptersH5adWriteH5ad(mojolearn.AdaptersH5adWriteH5adFilepath(path), mojolearn.AdaptersH5adWriteH5adAdata(d)); err != nil {
 				return nil, err
 			}

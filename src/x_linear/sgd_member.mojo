@@ -108,7 +108,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FAMILY, MEMBER_X_UNTESTED, MEMBER_CW_GIVEN, MEMBER_CW_GIVEN_BALANCED, MEMBER_CODES_ADMITTED,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_HISTORY,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_HISTORY,
 )
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
@@ -365,11 +365,9 @@ def _init_array(call: _CallP, i: Int, estimator: String) raises -> Tuple[Int, In
     return (address, count, rank)
 
 
-def _warm_start_option(call: _CallP) -> Bool:
-    """warm_start: the FIT option word SGD_FIT_OPTION_WARM (MEMBER_FIT_OPTIONS); False when the caller sends none."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= SGD_FIT_OPTION_WARM:
-        return False
-    return _F64P(unsafe_from_address=call[].params)[SGD_FIT_OPTION_WARM] != 0.0
+# REMOVED (lane w659a): `_warm_start_option`, a second copy of core/member_history.mojo `history_asked` (the same FIT
+# option word read, statement for statement); the fit reads warm_start through `history_asked` now. Recoverable at
+# f4cc465e6b.
 
 
 def _init_rows(call: _CallP, i: Int) -> Int:
@@ -405,7 +403,7 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
     var given_coef = coef[0] != 0
     var given_icpt = icpt[0] != 0
     var warm = False
-    if _warm_start_option(call) and slot[].fitted and (not given_coef or not given_icpt):
+    if history_asked(call, SGD_FIT_OPTION_WARM) and slot[].fitted and (not given_coef or not given_icpt):
         # warm_start: the previous fit's coef_ / intercept_ where no init is given (scikit-learn passes them as
         # coef_init / intercept_init, so a shape that no longer fits is refused in the same words)
         if slot[].features != d or slot[].outputs != problems:

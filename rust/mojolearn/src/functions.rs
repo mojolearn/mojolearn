@@ -15377,6 +15377,59 @@ pub mod adapters {
 
         static F_SINGLE_CELL_PLAN: FunctionCell = FunctionCell::new(c"adapters.single_cell.single_cell_plan");
 
+        /// Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+        ///
+        /// Its outputs: `slots` (data), `keys` (data), `forms` (data). Optional arguments through [`Run`].
+        pub fn run<'a>(function: &str, arguments: &str, container: impl Into<Value>) -> Run<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"function", Value::Text(function.to_owned()));
+            call.value(c"arguments", Value::Text(arguments.to_owned()));
+            call.value(c"container", container.into());
+            Run { call }
+        }
+
+        /// The call of [`run`]: its optional arguments, then [`Run::call`].
+        #[must_use]
+        pub struct Run<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Run<'a> {
+            /// The naming of the object the container stands for: 'anndata' (an AnnData object), 'mudata' (a MuData object's own slots; give its modalities) or 'sce' (a Bioconductor SingleCellExperiment: the 'logcounts' layer is the matrix, and embeddings are named 'PCA', 'UMAP', ...). It decides the key names and the refusal words, never what is computed (default `'anndata'`).
+            pub fn container_type(mut self, container_type: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"container_type", Value::Text(container_type.to_owned()));
+                self
+            }
+
+            /// A MuData object's modality names (with container_type='mudata'), for the refusal of a step that reads a modality's matrix (default `None`).
+            pub fn modalities(mut self, modalities: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"modalities", modalities.into());
+                self
+            }
+
+            /// '' (the default): the step reads what the container holds. Else the JSON text of what the object the container stands for holds, as single_cell_plan takes it, when the container holds only the elements the step reads (single_cell_plan's 'reads'): a front-end that wraps a language object onto a container for one step lends just those and describes the rest (default `''`).
+            pub fn contents(mut self, contents: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"contents", Value::Text(contents.to_owned()));
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RUN)
+            }
+        }
+
+        static F_RUN: FunctionCell = FunctionCell::new(c"adapters.single_cell.run");
+
         /// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
         ///
         /// Its outputs: `positions` (data). Optional arguments through [`NamePositions`].
@@ -42168,7 +42221,7 @@ pub mod stats {
 
     static F_WILCOXON: FunctionCell = FunctionCell::new(c"stats.wilcoxon");
 
-    /// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+    /// t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`TtestInd`].
     pub fn ttest_ind<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> TtestInd<'a> {
@@ -42255,7 +42308,7 @@ pub mod stats {
 
     static F_TTEST_IND: FunctionCell = FunctionCell::new(c"stats.ttest_ind");
 
-    /// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+    /// t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`TtestRel`].
     pub fn ttest_rel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> TtestRel<'a> {
@@ -42321,7 +42374,7 @@ pub mod stats {
 
     static F_TTEST_REL: FunctionCell = FunctionCell::new(c"stats.ttest_rel");
 
-    /// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+    /// t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `df` (data), `standard_error` (data), `estimate` (data). Optional arguments through [`Ttest1samp`].
     pub fn ttest_1samp<'a>(a: impl Into<ArrayRef<'a>>, popmean: impl Into<ArrayRef<'a>>) -> Ttest1samp<'a> {
@@ -42556,7 +42609,7 @@ pub mod stats {
 
     static F_TTEST_CONFIDENCE_INTERVAL: FunctionCell = FunctionCell::new(c"stats.ttest_confidence_interval");
 
-    /// Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+    /// Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
     ///
     /// Its outputs: `ranks` (data). Optional arguments through [`Rankdata`].
     pub fn rankdata<'a>(a: impl Into<ArrayRef<'a>>) -> Rankdata<'a> {
@@ -42614,7 +42667,7 @@ pub mod stats {
 
     static F_RANKDATA: FunctionCell = FunctionCell::new(c"stats.rankdata");
 
-    /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+    /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `statistic_location` (data), `statistic_sign` (data). Optional arguments through [`Ks2samp`].
     pub fn ks_2samp<'a>(data1: impl Into<ArrayRef<'a>>, data2: impl Into<ArrayRef<'a>>) -> Ks2samp<'a> {
@@ -42798,7 +42851,7 @@ pub mod stats {
 
     static F_PEARSONR_CONFIDENCE_INTERVAL: FunctionCell = FunctionCell::new(c"stats.pearsonr_confidence_interval");
 
-    /// Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+    /// Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `correlation` (data). Optional arguments through [`Spearmanr`].
     pub fn spearmanr<'a>(a: impl Into<ArrayRef<'a>>) -> Spearmanr<'a> {
@@ -42863,7 +42916,7 @@ pub mod stats {
 
     static F_SPEARMANR: FunctionCell = FunctionCell::new(c"stats.spearmanr");
 
-    /// Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+    /// Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `correlation` (data). Optional arguments through [`Kendalltau`].
     pub fn kendalltau<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Kendalltau<'a> {
@@ -43706,6 +43759,112 @@ pub mod stats {
 
         static F_SF: FunctionCell = FunctionCell::new(c"stats.beta.sf");
 
+        /// Logarithm of the cumulative distribution function of the beta distribution, as scipy.stats.beta.logcdf(x, a, b, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support, 0 above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logcdf(0.25, 1.0, 1.0) is log(0.25).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
+        pub fn logcdf<'a>(x: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"a", a.into());
+            call.array(c"b", b.into());
+            Logcdf { call }
+        }
+
+        /// The call of [`logcdf`]: its optional arguments, then [`Logcdf::call`].
+        #[must_use]
+        pub struct Logcdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logcdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGCDF)
+            }
+        }
+
+        static F_LOGCDF: FunctionCell = FunctionCell::new(c"stats.beta.logcdf");
+
+        /// Logarithm of the survival function of the beta distribution, as scipy.stats.beta.logsf(x, a, b, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support, -inf above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
+        pub fn logsf<'a>(x: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"a", a.into());
+            call.array(c"b", b.into());
+            Logsf { call }
+        }
+
+        /// The call of [`logsf`]: its optional arguments, then [`Logsf::call`].
+        #[must_use]
+        pub struct Logsf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logsf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGSF)
+            }
+        }
+
+        static F_LOGSF: FunctionCell = FunctionCell::new(c"stats.beta.logsf");
+
         /// Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
@@ -43918,6 +44077,102 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.beta.logpdf");
 
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.beta` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            a: ArrayRef<'a>,
+            b: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.beta`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { a: a.into(), b: b.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`cdf`] (`stats.beta.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(x, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.beta.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(x, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logcdf`] (`stats.beta.logcdf`) with the held arguments: run it with `.call()`.
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+                let mut builder = logcdf(x, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logsf`] (`stats.beta.logsf`) with the held arguments: run it with `.call()`.
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+                let mut builder = logsf(x, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.beta.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`isf`] (`stats.beta.isf`) with the held arguments: run it with `.call()`.
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>) -> Isf<'a> {
+                let mut builder = isf(q, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`pdf`] (`stats.beta.pdf`) with the held arguments: run it with `.call()`.
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
+                let mut builder = pdf(x, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpdf`] (`stats.beta.logpdf`) with the held arguments: run it with `.call()`.
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>) -> Logpdf<'a> {
+                let mut builder = logpdf(x, self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
     }
 
     /// The public module `chi2`.
@@ -44032,6 +44287,110 @@ pub mod stats {
         }
 
         static F_SF: FunctionCell = FunctionCell::new(c"stats.chi2.sf");
+
+        /// Logarithm of the cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logcdf(2 log(4/3), 2.0) is log(0.25).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
+        pub fn logcdf<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"df", df.into());
+            Logcdf { call }
+        }
+
+        /// The call of [`logcdf`]: its optional arguments, then [`Logcdf::call`].
+        #[must_use]
+        pub struct Logcdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logcdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGCDF)
+            }
+        }
+
+        static F_LOGCDF: FunctionCell = FunctionCell::new(c"stats.chi2.logcdf");
+
+        /// Logarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logsf(2.0, 2.0) is -1.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
+        pub fn logsf<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"df", df.into());
+            Logsf { call }
+        }
+
+        /// The call of [`logsf`]: its optional arguments, then [`Logsf::call`].
+        #[must_use]
+        pub struct Logsf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logsf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGSF)
+            }
+        }
+
+        static F_LOGSF: FunctionCell = FunctionCell::new(c"stats.chi2.logsf");
 
         /// Percent point function (inverse of cdf) of the chi-squared distribution, as scipy.stats.chi2.ppf(q, df, loc=0, scale=1): loc + 2 scale gammaincinv(df / 2, q); loc and +inf at q = 0 and 1. Example: stats.chi2.ppf(0.5, 2.0) is 2 log 2 = 1.3862943611198906.
         ///
@@ -44241,6 +44600,101 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.chi2.logpdf");
 
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.chi2` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            df: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.chi2`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(df: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { df: df.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`cdf`] (`stats.chi2.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.chi2.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logcdf`] (`stats.chi2.logcdf`) with the held arguments: run it with `.call()`.
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+                let mut builder = logcdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logsf`] (`stats.chi2.logsf`) with the held arguments: run it with `.call()`.
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+                let mut builder = logsf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.chi2.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`isf`] (`stats.chi2.isf`) with the held arguments: run it with `.call()`.
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>) -> Isf<'a> {
+                let mut builder = isf(q, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`pdf`] (`stats.chi2.pdf`) with the held arguments: run it with `.call()`.
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
+                let mut builder = pdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpdf`] (`stats.chi2.logpdf`) with the held arguments: run it with `.call()`.
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>) -> Logpdf<'a> {
+                let mut builder = logpdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
     }
 
     /// The public module `f`.
@@ -44357,6 +44811,112 @@ pub mod stats {
         }
 
         static F_SF: FunctionCell = FunctionCell::new(c"stats.f.sf");
+
+        /// Logarithm of the cumulative distribution function of the F distribution, as scipy.stats.f.logcdf(x, dfn, dfd, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logcdf(3.0, 2.0, 2.0) is log(0.75).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
+        pub fn logcdf<'a>(x: impl Into<ArrayRef<'a>>, dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"dfn", dfn.into());
+            call.array(c"dfd", dfd.into());
+            Logcdf { call }
+        }
+
+        /// The call of [`logcdf`]: its optional arguments, then [`Logcdf::call`].
+        #[must_use]
+        pub struct Logcdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logcdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGCDF)
+            }
+        }
+
+        static F_LOGCDF: FunctionCell = FunctionCell::new(c"stats.f.logcdf");
+
+        /// Logarithm of the survival function of the F distribution, as scipy.stats.f.logsf(x, dfn, dfd, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logsf(3.0, 2.0, 2.0) is log(0.25).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
+        pub fn logsf<'a>(x: impl Into<ArrayRef<'a>>, dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"dfn", dfn.into());
+            call.array(c"dfd", dfd.into());
+            Logsf { call }
+        }
+
+        /// The call of [`logsf`]: its optional arguments, then [`Logsf::call`].
+        #[must_use]
+        pub struct Logsf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logsf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGSF)
+            }
+        }
+
+        static F_LOGSF: FunctionCell = FunctionCell::new(c"stats.f.logsf");
 
         /// Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.
         ///
@@ -44570,6 +45130,102 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.f.logpdf");
 
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.f` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            dfn: ArrayRef<'a>,
+            dfd: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.f`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { dfn: dfn.into(), dfd: dfd.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`cdf`] (`stats.f.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(x, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.f.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(x, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logcdf`] (`stats.f.logcdf`) with the held arguments: run it with `.call()`.
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+                let mut builder = logcdf(x, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logsf`] (`stats.f.logsf`) with the held arguments: run it with `.call()`.
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+                let mut builder = logsf(x, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.f.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`isf`] (`stats.f.isf`) with the held arguments: run it with `.call()`.
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>) -> Isf<'a> {
+                let mut builder = isf(q, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`pdf`] (`stats.f.pdf`) with the held arguments: run it with `.call()`.
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
+                let mut builder = pdf(x, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpdf`] (`stats.f.logpdf`) with the held arguments: run it with `.call()`.
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>) -> Logpdf<'a> {
+                let mut builder = logpdf(x, self.dfn, self.dfd);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
     }
 
     /// The public module `gamma`.
@@ -44684,6 +45340,110 @@ pub mod stats {
         }
 
         static F_SF: FunctionCell = FunctionCell::new(c"stats.gamma.sf");
+
+        /// Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
+        pub fn logcdf<'a>(x: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"a", a.into());
+            Logcdf { call }
+        }
+
+        /// The call of [`logcdf`]: its optional arguments, then [`Logcdf::call`].
+        #[must_use]
+        pub struct Logcdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logcdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGCDF)
+            }
+        }
+
+        static F_LOGCDF: FunctionCell = FunctionCell::new(c"stats.gamma.logcdf");
+
+        /// Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
+        pub fn logsf<'a>(x: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"a", a.into());
+            Logsf { call }
+        }
+
+        /// The call of [`logsf`]: its optional arguments, then [`Logsf::call`].
+        #[must_use]
+        pub struct Logsf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logsf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGSF)
+            }
+        }
+
+        static F_LOGSF: FunctionCell = FunctionCell::new(c"stats.gamma.logsf");
 
         /// Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
         ///
@@ -44893,6 +45653,101 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.gamma.logpdf");
 
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.gamma` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            a: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.gamma`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(a: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { a: a.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`cdf`] (`stats.gamma.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(x, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.gamma.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(x, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logcdf`] (`stats.gamma.logcdf`) with the held arguments: run it with `.call()`.
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+                let mut builder = logcdf(x, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logsf`] (`stats.gamma.logsf`) with the held arguments: run it with `.call()`.
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+                let mut builder = logsf(x, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.gamma.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`isf`] (`stats.gamma.isf`) with the held arguments: run it with `.call()`.
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>) -> Isf<'a> {
+                let mut builder = isf(q, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`pdf`] (`stats.gamma.pdf`) with the held arguments: run it with `.call()`.
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
+                let mut builder = pdf(x, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpdf`] (`stats.gamma.logpdf`) with the held arguments: run it with `.call()`.
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>) -> Logpdf<'a> {
+                let mut builder = logpdf(x, self.a);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
     }
 
     /// The public module `norm`.
@@ -45005,6 +45860,108 @@ pub mod stats {
         }
 
         static F_SF: FunctionCell = FunctionCell::new(c"stats.norm.sf");
+
+        /// Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
+        pub fn logcdf<'a>(x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            Logcdf { call }
+        }
+
+        /// The call of [`logcdf`]: its optional arguments, then [`Logcdf::call`].
+        #[must_use]
+        pub struct Logcdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logcdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGCDF)
+            }
+        }
+
+        static F_LOGCDF: FunctionCell = FunctionCell::new(c"stats.norm.logcdf");
+
+        /// Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
+        pub fn logsf<'a>(x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            Logsf { call }
+        }
+
+        /// The call of [`logsf`]: its optional arguments, then [`Logsf::call`].
+        #[must_use]
+        pub struct Logsf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logsf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGSF)
+            }
+        }
+
+        static F_LOGSF: FunctionCell = FunctionCell::new(c"stats.norm.logsf");
 
         /// Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054.
         ///
@@ -45210,6 +46167,100 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.norm.logpdf");
 
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.norm` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.norm`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>() -> Frozen<'a> {
+            Frozen { held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`cdf`] (`stats.norm.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(x);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.norm.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(x);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logcdf`] (`stats.norm.logcdf`) with the held arguments: run it with `.call()`.
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+                let mut builder = logcdf(x);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logsf`] (`stats.norm.logsf`) with the held arguments: run it with `.call()`.
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+                let mut builder = logsf(x);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.norm.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`isf`] (`stats.norm.isf`) with the held arguments: run it with `.call()`.
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>) -> Isf<'a> {
+                let mut builder = isf(q);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`pdf`] (`stats.norm.pdf`) with the held arguments: run it with `.call()`.
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
+                let mut builder = pdf(x);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpdf`] (`stats.norm.logpdf`) with the held arguments: run it with `.call()`.
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>) -> Logpdf<'a> {
+                let mut builder = logpdf(x);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
     }
 
     /// The public module `t`.
@@ -45324,6 +46375,110 @@ pub mod stats {
         }
 
         static F_SF: FunctionCell = FunctionCell::new(c"stats.t.sf");
+
+        /// Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
+        pub fn logcdf<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"df", df.into());
+            Logcdf { call }
+        }
+
+        /// The call of [`logcdf`]: its optional arguments, then [`Logcdf::call`].
+        #[must_use]
+        pub struct Logcdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logcdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGCDF)
+            }
+        }
+
+        static F_LOGCDF: FunctionCell = FunctionCell::new(c"stats.t.logcdf");
+
+        /// Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
+        pub fn logsf<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            call.array(c"df", df.into());
+            Logsf { call }
+        }
+
+        /// The call of [`logsf`]: its optional arguments, then [`Logsf::call`].
+        #[must_use]
+        pub struct Logsf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logsf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGSF)
+            }
+        }
+
+        static F_LOGSF: FunctionCell = FunctionCell::new(c"stats.t.logsf");
 
         /// Percent point function (inverse of cdf) of Student's t distribution, as scipy.stats.t.ppf(q, df, loc=0, scale=1): loc + scale stdtrit(df, q); -inf and +inf at q = 0 and 1. Example: stats.t.ppf(0.75, 1.0) is 1.0.
         ///
@@ -45532,6 +46687,101 @@ pub mod stats {
         }
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.t.logpdf");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.t` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            df: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.t`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(df: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { df: df.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// the array `scale` (F64/F32).
+            pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"scale", scale.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`cdf`] (`stats.t.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.t.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, x: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logcdf`] (`stats.t.logcdf`) with the held arguments: run it with `.call()`.
+            pub fn logcdf(&self, x: impl Into<ArrayRef<'a>>) -> Logcdf<'a> {
+                let mut builder = logcdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logsf`] (`stats.t.logsf`) with the held arguments: run it with `.call()`.
+            pub fn logsf(&self, x: impl Into<ArrayRef<'a>>) -> Logsf<'a> {
+                let mut builder = logsf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.t.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`isf`] (`stats.t.isf`) with the held arguments: run it with `.call()`.
+            pub fn isf(&self, q: impl Into<ArrayRef<'a>>) -> Isf<'a> {
+                let mut builder = isf(q, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`pdf`] (`stats.t.pdf`) with the held arguments: run it with `.call()`.
+            pub fn pdf(&self, x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
+                let mut builder = pdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpdf`] (`stats.t.logpdf`) with the held arguments: run it with `.call()`.
+            pub fn logpdf(&self, x: impl Into<ArrayRef<'a>>) -> Logpdf<'a> {
+                let mut builder = logpdf(x, self.df);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
 
     }
 

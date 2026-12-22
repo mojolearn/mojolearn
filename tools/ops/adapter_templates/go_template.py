@@ -2789,11 +2789,56 @@ def functions_go(plans, names):
             continue
         out += lines
         made[f["path"]] = var
+    try:
+        out += frozen_go(names, [f for f in functions if f["path"] in made])
+    except (ValueError, KeyError) as why:
+        out += ["// LEFT: the frozen distributions: %s" % " ".join(str(why).split()), ""]
     # (2026-12-14: `functionsByPath`, every wrapper by its core path for the conformance runner, is deleted with that
     # runner: the Go adapter's test is its forms test over the stub library, stub_forms_typed_test.go calling the
     # wrappers by name)
     out += verify_go(plans["verify"], names)
     return "\n".join(out).rstrip("\n") + "\n", made
+
+
+def frozen_go(names, functions):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a Go
+    value: `d := StatsNorm(loc, scale, StatsNormCdfDevice("cpu"))` holds the arrays the module's wrappers take after
+    their first one (in their order; nil: not given) and the options, and `d.Cdf(x)` is `StatsNormCdf(x, d's arrays...,
+    d's options...)`: the same call, so the same answer, bit for bit (an Option is a name and a value, so one held
+    option serves every method). Nothing is checked or computed at construction, as SciPy's frozen object."""
+    out = []
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        first = fs[0]
+        own = first["signature"][0]["name"]
+        held = [s["name"] for s in first["signature"] if s["array"] and s["name"] != own]
+        if any(FORMS["functions"][f["path"]]["arrays"] != [f["signature"][0]["name"]] + held for f in fs):
+            raise ValueError("go_template: %s's wrappers do not take their first array then the held ones" % module)
+        ctor = names.take(go_name(pascal(module), "function"), "the frozen form of %s" % module)
+        typ = names.take(ctor + "Frozen", "the frozen type of %s" % module)
+        fields = [lower_camel(n) + "_" for n in held]
+        out += ["// %s is the frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s and the "
+                "options, and each method is the %s wrapper of that name called with them (the same call, so the "
+                "same answer, bit for bit)." % (typ, module, ", ".join(held) or "(none)", module),
+                "type %s struct {" % typ]
+        # gofmt's form: the field types in one column, aligned with blanks
+        width = max(len(fd) for fd in fields + ["opts_"])
+        out += ["\t%s %s" % (fd.ljust(width), "Array") for fd in fields]
+        out += ["\t%s []Option" % "opts_".ljust(width), "}", "",
+                "// %s freezes %s: %s(%s, opts...) holds them (nil: an array not given)." % (
+                    ctor, module, ctor, ", ".join(held)),
+                "func %s(%s) %s {" % (ctor, ", ".join(["%sArg Array" % lower_camel(n) for n in held]
+                                                      + ["opts ...Option"]), typ),
+                "\treturn %s{%s}" % (typ, ", ".join(["%s: %sArg" % (fd, lower_camel(n)) for fd, n in zip(fields, held)]
+                                                    + ["opts_: opts"])), "}", ""]
+        for f in fs:
+            go = FORMS["functions"][f["path"]]["go"]
+            method = go_name(pascal(f["name"]), "function")
+            arg = lower_camel(f["signature"][0]["name"]) + "Arg"
+            out += ["// %s is %s(%s, the held arrays, the held options...)." % (method, go, arg),
+                    "func (d %s) %s(%s Array) (Outputs, error) {" % (typ, method, arg),
+                    "\treturn %s(%s)" % (go, ", ".join([arg] + ["d.%s" % fd for fd in fields] + ["d.opts_..."])),
+                    "}", ""]
+    return out
 
 
 def _go_field(name):
@@ -3380,7 +3425,8 @@ def _xl_states_go(plans):
         # the function's option of one core value, given a Go expression of a string or of the model
         r = fns[path]
         gotype = _go_option_type(r["params"][core])
-        if core == "adata":
+        if core in ("adata", "container"):
+            # the model itself (write_h5ad's adata; lane w657a: adapters.single_cell.run's container)
             return "mojolearn.%s(%s)" % (r["options"][core], expr)
         return "mojolearn.%s(%s)" % (r["options"][core], expr if gotype == "string" else "mojolearn.Str(%s)" % expr)
 
@@ -3392,12 +3438,13 @@ def _xl_states_go(plans):
     for c in states:
         out.append("\t// %s" % c["case"])
         if c["form"] == "h5ad":
-            need = ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")
+            need = ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")
             if any(p not in fns for p in need) or "SingleCellData" not in classes or \
                     any(k not in fns[need[0]]["options"] for k in ("filepath", "adata")) or \
-                    "path" not in fns[need[1]]["options"]:
-                cross_language.GAPS.append((c["case"], "the Go adapter writes no write_h5ad, read_h5ad or "
-                                                       "SingleCellData of these options"))
+                    "path" not in fns[need[1]]["options"] or \
+                    any(k not in fns[need[2]]["options"] for k in ("function", "arguments", "container")):
+                cross_language.GAPS.append((c["case"], "the Go adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData of these options"))
                 continue
             m_set, m_get = methods["SingleCellData"]["set"], methods["SingleCellData"]["get"]
             n_arrays = len(m_set.get("arrays") or [])
@@ -3418,6 +3465,11 @@ def _xl_states_go(plans):
                 body += ["\t\t\tif err := d.%s(%s); err != nil {" % (go_method_name(m_set), ", ".join(
                     [_go_array(dtype, (rows, cols), data)] + ["nil"] * (n_arrays - 1) + [given[r] for r in required])),
                          "\t\t\t\treturn nil, err", "\t\t\t}"]
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            body += ["\t\t\tif _, err := mojolearn.%s(%s, %s, %s); err != nil {" % (
+                fns[need[2]]["go"], option(need[2], "function", go_str(c["step"]["function"])),
+                option(need[2], "arguments", go_str(c["step"]["arguments"])), option(need[2], "container", "d")),
+                     "\t\t\t\treturn nil, err", "\t\t\t}"]
             body += ["\t\t\tif _, err := mojolearn.%s(%s, %s); err != nil {" % (
                 fns[need[0]]["go"], option(need[0], "filepath", "path"), option(need[0], "adata", "d")),
                      "\t\t\t\treturn nil, err", "\t\t\t}",

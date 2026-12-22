@@ -1243,11 +1243,18 @@ def function_formals(f):
     """The R formals of a function: its Python signature's names and order (arrays first as Python has them), the
     keyword-only ones after `...`; an optional array defaults to NULL; a value's default as the manifest gives it
     (plan "signature_takes"; an out= value R does not take)."""
+    positional, keyword = formals_parts(f)
+    return ", ".join(positional + ["..."] + keyword)
+
+
+def formals_parts(f, skip=None):
+    """(positional, keyword-only) formals of `function_formals`, without the argument named `skip` (audit w656a: the
+    frozen form's construction check binds the held arguments, the function's own first one skipped)."""
     f = _function_of(f)
     params = {p["name"]: p for p in f["params"]}
     positional, keyword = [], []
     for name, form, keyword_only in f["signature_takes"]:
-        if form == "dst":
+        if form == "dst" or name == skip:
             continue  # an out= parameter R does not take (`r_functions`)
         if form == "array":
             text = r_sym(name)
@@ -1259,7 +1266,7 @@ def function_formals(f):
         else:
             text = formal(params[name])
         (keyword if keyword_only else positional).append(text)
-    return ", ".join(positional + ["..."] + keyword)
+    return positional, keyword
 
 
 def tree_filled(f):
@@ -1326,6 +1333,42 @@ def function_text(f):
     call = ".ml_function_call(%s, list(%s), %s, list(...))" % (json.dumps(f["path"]), arrays, values)
     target = function_target(f)
     return ["# %s" % function_doc(f), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
+
+
+def frozen_doc(module, fs):
+    """The frozen form's doc line (`frozen_text`, the man page's item)."""
+    return ("The frozen form of %s (scipy.stats' frozen distribution): %s$frozen(...) takes the arguments the "
+            "functions take after their first, holds them, and answers a list whose functions %s each call the "
+            "function of that name with them (the same call, so the same answer, bit for bit); args holds them." % (
+                module, module_env(module), ", ".join(r_function_name(f["name"], f["module"]) for f in fs)))
+
+
+def frozen_text(module, fs):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as R's
+    closure idiom: `d <- stats_norm$frozen(loc = 1, scale = 2); d$cdf(x)`. The arguments are kept as given (positional
+    and named, R's own `list(...)`), and each function is `do.call(env$name, c(list(x), held))`: exactly the call
+    `stats_norm$cdf(x, loc = 1, scale = 2)`, so the same answer, bit for bit; an argument the function does not take
+    reaches it as it would from that call (its `...`, refused by the core in its words). Audit w656a: SciPy's frozen
+    object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs dist._parse_args), so the
+    held arguments are bound once there, by R's own matching, against a function of exactly the held formals (the
+    function form's, its first argument and its `...` left out): an unused argument is refused then. No value is
+    judged (each is the function form's, at the call)."""
+    env = module_env(module)
+    members = []
+    for f in fs:
+        own = r_sym(f["signature"][0]["name"])
+        members.append("    %s = function(%s) do.call(%s, c(list(%s), held_))" % (
+            r_function_name(f["name"], f["module"]), own, function_target(f), own))
+    positional, keyword = formals_parts(fs[0], skip=fs[0]["signature"][0]["name"])
+    return (["# %s" % frozen_doc(module, fs),
+             "%s$frozen <- function(...) {" % env,
+             "  held_ <- list(...)",
+             "  do.call(function(%s) NULL, held_)  # a wrong name or count refused here, as SciPy's" % ", ".join(
+                 positional + keyword),
+             "  structure(list(",
+             ",\n".join(members) + ",",
+             "    args = held_), class = \"mojolearn_frozen\")",
+             "}", ""])
 
 
 def r_value(v):
@@ -1400,6 +1443,8 @@ def functions_r(plans):
     out.append("")
     for f in functions:
         out += function_text(f)
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        out += frozen_text(module, fs)
     for c in plans["constants"]:
         shown = r_value([list(x) for x in c["value"]] if c["form"] == "pairs" else c["value"])
         if c["module"]:
@@ -1485,6 +1530,9 @@ def function_pages(plans):
                  for f in functions if f["module"] == m]
         items += ["%s: %s" % (r_constant_name(c["name"], c["module"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
+        # lane w656 (T9): the module's frozen form (`frozen_text`)
+        items += ["frozen(...): %s" % frozen_doc(m, fs) for module, (_holds, fs) in
+                  plan.frozen_modules(functions).items() if module == m]
         pages[env] = "\n".join([
             "% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
             "\\name{%s}" % env, "\\alias{%s}" % env, "\\docType{data}",
@@ -2314,6 +2362,9 @@ def identifiers(plans):
     for c in plans["constants"]:
         out.append(("env:%s" % c["module"] if c["module"] else "package", "constant", c["name"],
                     r_constant_name(c["name"], c["module"])))
+    # lane w656 (T9): each module's frozen form (`frozen_text`)
+    for module in plan.frozen_modules(functions):
+        out.append(("env:%s" % module, "function", module + ".frozen", "frozen"))
     out += [("file:man", "file", core, name) for name, core in pages]
     return out
 
@@ -2431,9 +2482,9 @@ def _xl_states_r(plans, offered, by_path, methods):
         out.append("  # %s" % c["case"])
         if c["form"] == "h5ad":
             if "SingleCellData" not in offered or any(p not in by_path for p in (
-                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
-                cross_language.GAPS.append((c["case"], "the R adapter offers no SingleCellData, write_h5ad or "
-                                                       "read_h5ad"))
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the R adapter offers no SingleCellData, write_h5ad, read_h5ad "
+                                                       "or adapters.single_cell.run"))
                 continue
             set_, get_ = (r_method(methods["SingleCellData"][n]["public"]) for n in ("set", "get"))
             parts = c["elements"]
@@ -2445,7 +2496,12 @@ def _xl_states_r(plans, offered, by_path, methods):
             for slot, key, dtype, rows, cols, data, _part in parts:
                 out.append("      %s(d, slot = %s, key = %s, data = %s)" % (
                     set_, _r_text(slot), _r_text(key), r_data(dtype, rows, cols, data)))
-            out += ["      path <- file.path(dir, %s)" % _r_text(c["file"]),
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            # (positional: `function` is a reserved word in R, back-quoted in the generated signature)
+            out += ["      %s(%s, %s, d)" % (
+                        where("adapters.single_cell.run"), _r_text(c["step"]["function"]),
+                        _r_text(c["step"]["arguments"])),
+                    "      path <- file.path(dir, %s)" % _r_text(c["file"]),
                     "      %s(filepath = path, adata = d)" % where("adapters.h5ad.write_h5ad"),
                     "      %s(path = path)" % where("adapters.h5ad.read_h5ad"),
                     "    }, error = function(e) {"]

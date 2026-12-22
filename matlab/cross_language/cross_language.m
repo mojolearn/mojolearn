@@ -850,6 +850,7 @@ try
         d.set_('slot', 'X', 'key', '', 'data', reshape(single([1.0 2.5 -3.0 4.0 0.0 6.25]), 6, 1).');
         d.set_('slot', 'obsm', 'key', 'X_pca', 'data', reshape(double([0.5 -1.5]), 2, 1).');
         d.set_('slot', 'layers', 'key', 'counts', 'data', reshape(single([1.0 0.0 2.0 0.0 3.0 0.0]), 6, 1).');
+        mojolearn.adapters.single_cell.run('function', 'pp.normalize_total', 'arguments', '{"target_sum": 12.0, "layer": "counts"}', 'container', d);
         path = fullfile(dir, 'xlang_round_trip.h5ad');
         mojolearn.adapters.h5ad.write_h5ad('filepath', path, 'adata', d);
         back = mojolearn.adapters.h5ad.read_h5ad('path', path);

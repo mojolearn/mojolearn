@@ -331,7 +331,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var intercept = p[1] != 0.0
     var layout = LogisticFitLayout(cols, targets, intercept)
     # warm_start (scikit-learn: "reuse the solution of the previous call to fit as initialization"): the previous
-    # fit's weight block when the features, the targets and the intercept still give its layout; else cold
+    # fit's weight block when the features and the targets still match (another shape is refused below), in this
+    # fit's intercept layout
     var asked = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted
     if asked and (slot[].features != cols or slot[].targets != targets):
         # lane w659 (audit of lane w520-s1's warm start): scikit-learn 1.9.1 _logistic_regression_path refuses a
@@ -342,8 +343,18 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             if targets == 1 else String("(") + String(targets) + ", " + String(cols + width) + ")")
         raise Error("ValueError: Initialization coef is of shape (" + String(slot[].targets) + ", "
             + String(slot[].features + width) + "), expected shape " + expected)
-    var warm = asked and len(slot[].weights) == layout.weights
-    var start = slot[].weights.copy() if warm else List[Float32]()
+    # lane w659a: scikit-learn 1.9.1 (`warm_start_coef` = coef_, with intercept_ appended when THIS fit has
+    # fit_intercept) also keeps coef_ when fit_intercept changed between the fits: the intercept starts at the old
+    # intercept_ (0 after a fit without one) or is dropped. The weight block is the coefficients, targets contiguous,
+    # then the intercept row last (glm/logistic_model_state.mojo), so the start is the old block's first
+    # min(old, new) words and zeros after them; once per warm fit (no loop: one copy)
+    var warm = asked
+    var start = List[Float32]()
+    if warm:
+        start = List[Float32](length=layout.weights, fill=Float32(0))
+        var kept = min(len(slot[].weights), layout.weights)
+        if kept > 0:
+            unsafe_memcpy(dest=start.unsafe_ptr(), src=slot[].weights.unsafe_ptr(), count=kept)
     slot[].forget()
     if warm:
         slot[].weights = start^

@@ -1,5 +1,5 @@
 function varargout = ttest_1samp(varargin)
-%TTEST_1SAMP  t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+%TTEST_1SAMP  t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 %   [statistic, pvalue, df, standard_error, estimate] = mojolearn.stats.ttest_1samp(a, popmean, axis, nan_policy, alternative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).

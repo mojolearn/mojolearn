@@ -2623,7 +2623,10 @@ def function_rs(f, ind, names):
     FORMS["functions"][f["path"]] = {
         "ident": ident, "module": f["module"],
         "required": [(r[0], r[1], arg_core.get(r[0], r[0])) for r in required],
-        "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional}}
+        "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional},
+        # lane w656 (T9): each optional argument's setter (name, type, statement, doc), for a frozen distribution's
+        # setters (`frozen_rs`: the same statements, into its held arguments)
+        "setters": {arg_core.get(o[0], o[0]): (o[0], o[1], o[2], o[3]) for o in optional}, "struct": struct}
     return out
 
 
@@ -2683,18 +2686,87 @@ def emit_functions(node, ind, where):
                 "%suse crate::runtime::TreeArg;" % ind,
                 "%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::{record_part, OutputForm};" % ind, ""]
+    made = []
     for f in node["items"]:
         # lane FIX-TEMPLATES: a function the Rust form cannot name or map is LEFT with its reason, never a raise
         try:
             out += function_rs(f, ind, names)
+            made.append(f)
         except (TemplateError, KeyError) as why:
             out += ["%s// LEFT: %s: %s" % (ind, f["path"], " ".join(str(why).split())), ""]
+    for module, (_holds, fs) in plan.frozen_modules(made).items():
+        try:
+            out += frozen_rs(module, fs, ind, names)
+        except (ValueError, KeyError) as why:
+            out += ["%s// LEFT: the frozen form of %s: %s" % (ind, module, " ".join(str(why).split())), ""]
     for seg, child in node["mods"].items():
         names.take(seg, "module %s" % seg)
         out += ["%s/// The public module `%s`." % (ind, seg), "%spub mod %s {" % (ind, seg)]
         out += emit_functions(child, ind + "    ", where + "." + seg)
         out += ["%s}" % ind, ""]
     return out
+
+
+def frozen_rs(module, fs, ind, names):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
+    module's `mod`, in the builder idiom the function forms use: `let d = norm::frozen().loc(&loc).scale(&scale);`
+    then `d.cdf(&x).call()`. `frozen(..)` takes the function forms' required arguments after their first (a shape
+    parameter: `t::frozen(&df)`), its setters are theirs (the same names, types and statements, into the held
+    arguments: runtime `Held`), and each method `cdf(&self, x)` is the function's builder `cdf(x, ..)` with the held
+    arguments applied: the same call, so the same answer, bit for bit. Nothing is checked or computed here."""
+    first = FORMS["functions"][fs[0]["path"]]
+    own = fs[0]["signature"][0]["name"]
+    required = [r for r in first["required"] if r[2] != own]
+    for f in fs:
+        rec = FORMS["functions"][f["path"]]
+        if [r[2] for r in rec["required"]] != [own_name(f)] + [r[2] for r in required] \
+                or set(rec["setters"]) != set(first["setters"]):
+            raise TemplateError("%s: its functions do not take the same held arguments" % module)
+    ctor = names.take("frozen", "the frozen form of %s" % module)
+    typ = names.take("Frozen", "the frozen type of %s" % module)
+    pad = ind + "    "
+    fields = [(r[0], r[0]) for r in required]
+    out = ["%s#[allow(unused_imports)]" % ind, "%suse crate::runtime::Held;" % ind, ""]
+    out += doc("The frozen form of `%s` (scipy.stats' frozen distribution): it holds the arguments [`%s`] takes and "
+               "its setters give, and each method is the function of that name with them (the same call, so the same "
+               "answer, bit for bit)." % (module, ctor), ind)
+    out += ["%s#[derive(Clone, Debug)]" % ind, "%spub struct %s<'a> {" % (ind, typ)]
+    out += ["%s%s: ArrayRef<'a>," % (pad, fd) for fd, _ in fields]
+    out += ["%sheld: Held<'a>," % pad, "%s}" % ind, ""]
+    out += doc("Freezes `%s`: the required arguments here, the optional ones through the setters of [`%s`]." % (
+        module, typ), ind)
+    out += ["%spub fn %s<'a>(%s) -> %s<'a> {" % (ind, ctor, ", ".join("%s: %s" % (r[0], r[1]) for r in required),
+                                                 typ),
+            "%s%s { %s }" % (pad, typ, ", ".join(["%s: %s.into()" % (fd, arg) for fd, arg in fields]
+                                                 + ["held: Held::default()"])),
+            "%s}" % ind, "", "%simpl<'a> %s<'a> {" % (ind, typ)]
+    for core in first["setters"]:
+        arg, ty, stmt, text = first["setters"][core]
+        if not (stmt.startswith("call.array(") or stmt.startswith("call.value(")):
+            raise TemplateError("%s: the setter %s is no single array or value (%s)" % (module, core, stmt))
+        out += doc(text + ".", pad)
+        out += ["%spub fn %s(mut self, %s: %s) -> Self {" % (pad, arg, arg, ty),
+                "%s    let call = &mut self.held;" % pad,
+                "%s    %s" % (pad, stmt),
+                "%s    self" % pad,
+                "%s}" % pad, ""]
+    for f in fs:
+        rec = FORMS["functions"][f["path"]]
+        mine = rec["required"][0]
+        out += doc("[`%s`] (`%s`) with the held arguments: run it with `.call()`." % (rec["ident"], f["path"]), pad)
+        out += ["%spub fn %s(&self, %s: %s) -> %s<'a> {" % (pad, rec["ident"], mine[0], mine[1], rec["struct"]),
+                "%s    let mut builder = %s(%s);" % (pad, rec["ident"], ", ".join(
+                    [mine[0]] + ["self.%s" % fd for fd, _ in fields])),
+                "%s    self.held.apply(&mut builder.call);" % pad,
+                "%s    builder" % pad,
+                "%s}" % pad, ""]
+    out += ["%s}" % ind, ""]
+    return out
+
+
+def own_name(f):
+    """A function's own first argument's core name (its signature's first)."""
+    return f["signature"][0]["name"]
 
 
 def functions_text(plans):
@@ -3395,10 +3467,11 @@ def _xl_states_rs(plans):
     for c in states:
         out.append("    // %s" % c["case"])
         if c["form"] == "h5ad":
-            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
+                                          "adapters.single_cell.run")) or \
                     not written("SingleCellData", ("set", "get"), True):
-                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad or "
-                                                       "SingleCellData"))
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData"))
                 continue
             n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
             parts = c["elements"]
@@ -3413,6 +3486,12 @@ def _xl_states_rs(plans):
                 body.append("            data.set(ArrayRef::new(&e%d, &[%d, %d])?, %s&Options::new().keyword(\"slot\", %s)"
                             ".keyword(\"key\", %s))?;" % (j, rows, cols, "None, " * (n_arrays - 1), rust_str(slot),
                                                           rust_str(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            step, step_arguments = rust_str(c["step"]["function"]), rust_str(c["step"]["arguments"])
+            body += ["            %s?;" % fn("adapters.single_cell.run", {
+                "function": (step, "Value::Text(%s.to_owned())" % step),
+                "arguments": (step_arguments, "Value::Text(%s.to_owned())" % step_arguments),
+                "container": ("&data", "&data")})]
             body += ["            %s?;" % fn("adapters.h5ad.write_h5ad", {"filepath": ("&path", "path.as_str()"),
                                                                        "adata": ("&data", "&data")}),
                      "            %s" % fn("adapters.h5ad.read_h5ad", {"path": ("&path", "path.as_str()")}),

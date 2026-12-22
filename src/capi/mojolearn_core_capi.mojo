@@ -9410,6 +9410,22 @@ def _publish_verify_commands() raises:
     verify_publish_c_entries()
 
 
+def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
+    """The published form of `mojolearn_function_find` for a call made from INSIDE the library (the single-cell
+    workflow, formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`): the same find,
+    WITHOUT `_publish_verify_commands`. The exported entry publishes the verify commands first, and that publisher
+    takes this table's addresses: publishing the exported entry's own address there made it reach itself (the name
+    lint's address-cycle: the form that deadlocks the compiler, AGENTS.md part 6). A workflow step names a plain
+    function, never a late-bound verify row, so nothing needs publishing here."""
+    if name == 0 or function == 0:
+        return _arguments("mojolearn_function_find: name and function must not be NULL")
+    try:
+        _put(function, function_find(_c_text(name)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
@@ -9428,7 +9444,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 22, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 23, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     if verify_c_published():
         return
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
@@ -9456,6 +9472,9 @@ def verify_publish_c_entries() raises:
     var attribute_shape: VerifyC6 = mojolearn_estimator_attribute_shape_n  # (2026-12-15) a fit-only lane's attributes
     # lane w520-s3a: an attribute as presented, as a RESULT (core/estimator_form.mojo: the estimators' function forms)
     var present: VerifyC3 = mojolearn_estimator_present
+    # lane w657 (task L9): a function's id by its path, for the single-cell workflow the core executes
+    # (formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`)
+    var function_find: VerifyC2 = _function_find_inside
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9479,6 +9498,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=state_load).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=attribute_shape).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=present).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_find).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9502,6 +9522,7 @@ def verify_publish_c_entries() raises:
     _ = state_load
     _ = attribute_shape
     _ = present
+    _ = function_find
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

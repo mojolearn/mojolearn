@@ -447,6 +447,23 @@ def cd_oracle_fit(
     var gap_at = -1
 
     var n_iter = 0
+    # lane w659a: the sweeps' bound; a converged warm start sets it to 0 (scikit-learn's check before the first sweep);
+    # a cold fit compares n_iter with epochs as before
+    var sweep_cap = epochs
+    if (not gram) and start_address != 0:
+        # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent's check before the first sweep (`if gap <= tol:
+        # return ..., 0`), the device's `cd_gap_rows` of the start: X^T r, r.r, r.y as the profile GEMM's cells
+        var xtr0 = List[Float64]()
+        var w640 = List[Float64]()
+        for j in range(d):
+            xtr0.append(Float64(_col_dot(x, j, d, residual, 0, 1, n, True)))
+            w640.append(Float64(coef[j]))
+        var rr0 = Float64(_col_dot(residual, 0, 1, residual, 0, 1, n, True))
+        var ry0 = Float64(_col_dot(residual, 0, 1, y, 0, 1, n, True))
+        gap = _oracle_gap(xtr0, w640, rr0, ry0, Float64(l1_alpha), Float64(l2_alpha), positive)
+        gap_at = n_iter
+        if gap <= tol_s:
+            sweep_cap = 0
     if gram:
         # lane/fam-linear: the device's CD_IDN_GRAM sweeps
         # independent-oracle: host column of the CD sabotage arms (SAB_*): sharing the device body would sabotage this column too.
@@ -468,7 +485,22 @@ def cd_oracle_fit(
             # lane w659: a warm start's q is X^T r of the starting coefficients (the device's second profile GEMM)
             for ga in range(d):
                 gq[ga] = ftz(_col_dot(x, ga, d, residual, 0, 1, n, True))
-        while n_iter < epochs:
+            # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram's check before the first sweep (`if 0 <=
+            # gap <= tol: return ..., 0`), the device's statement for statement: a converged warm start runs no sweep
+            var wq0 = 0.0
+            var wc0 = 0.0
+            var xtr0 = List[Float64]()
+            var w640 = List[Float64]()
+            for j in range(d):
+                wq0 = wq0 + identical_mul64(Float64(coef[j]), Float64(q0[j]))
+                wc0 = wc0 + identical_mul64(Float64(coef[j]), Float64(gq[j]))
+                xtr0.append(Float64(gq[j]))
+                w640.append(Float64(coef[j]))
+            gap = _oracle_gap(xtr0, w640, yy - wq0 - wc0, yy - wq0, Float64(l1_alpha), Float64(l2_alpha), positive)
+            gap_at = n_iter
+            if gap >= 0.0 and gap <= tol_s:
+                sweep_cap = 0
+        while n_iter < sweep_cap:
             var g_coef_max = Float32(0.0)
             var g_diff_max = Float32(0.0)
             for j in range(d):
@@ -525,7 +557,7 @@ def cd_oracle_fit(
                 w64.append(Float64(coef[j]))
             gap = _oracle_gap(xtr, w64, yy - wq - wc, yy - wq, Float64(l1_alpha), Float64(l2_alpha), positive)
             gap_at = n_iter
-    while (not gram) and n_iter < epochs:
+    while (not gram) and n_iter < sweep_cap:
         var conv_coef = Float32(0.0)
         var coef_max = Float32(0.0)
         var diff_max = Float32(0.0)

@@ -28,8 +28,8 @@ comptime _L227: StaticString = "i3859697331;s18:require_vocabularys28:lm_corpus.
 comptime _E228: StaticString = "i3254603273;s13:tokenizer_fori-1;i0;i12;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:modeli16;i0;i0;i2;i0;i4;d0;s0:i176;t2140;i4;i2;i5;i2;i170;i1024;i104;i1;i105;i1;.i12;s10:vocabularyi16;i0;i0;i2;i0;i4;d0;s0:i176;t2465;i4;i2;i5;i5;i170;i68;i104;i1;i105;i1;.."
 comptime _L228: StaticString = "i3859697331;s13:tokenizer_fors23:lm_corpus.tokenizer_fors32:mojolearn.lm_corpus.functions.v1i2;i0;i4;i12;i0;i11;s9:tokenizeri0;i3;i0;i-1;i5;i1;i45;t2511;.i13;i1;i14;i3;i15;i3;i18;i1;i21;s5:modeli0;i0;.i21;s10:vocabularyi2;i3;i4;i1;.i28;i1;."
 # utils.murmurhash3_32
-comptime _E692: StaticString = "i3254603273;s14:murmurhash3_32i-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:keyi14;i0;i0;i2;i0;i4;d0;s0:i176;t3045;i170;i192;i104;i1;i105;i1;i78;i2;i22;i0;i23;i4;i24;d-1;i22;i1;i23;i0;i24;d0;.i78;i5;..i12;s4:seedi2;i0;i0;i2;i0;i0;d0;s0:i176;t3120;i4;i2;i5;i2;i105;i1;i9;i1;i10;d0;i11;i1;i12;t3167;.i12;s8:positivei1;i0;i0;i2;i0;i2;d0;s0:i176;t3421;i4;i2;i5;i3;i169;i0;i105;i1;.."
-comptime _L692: StaticString = "i3859697331;s14:murmurhash3_32s20:utils.murmurhash3_32s36:mojolearn.feature_extraction.text.v1i3;i0;i2;i4;i0;i11;s5:valuei0;i3;i0;i1;i9;i1;.i14;i3;i15;i3;i21;s3:keyi0;i0;.."
+comptime _E705: StaticString = "i3254603273;s14:murmurhash3_32i-1;i0;i4;i1;s0:i18;i3;i19;i3;i21;i0;i12;s3:keyi14;i0;i0;i2;i0;i4;d0;s0:i176;t3045;i170;i192;i104;i1;i105;i1;i78;i2;i22;i0;i23;i4;i24;d-1;i22;i1;i23;i0;i24;d0;.i78;i5;..i12;s4:seedi2;i0;i0;i2;i0;i0;d0;s0:i176;t3120;i4;i2;i5;i2;i105;i1;i9;i1;i10;d0;i11;i1;i12;t3167;.i12;s8:positivei1;i0;i0;i2;i0;i2;d0;s0:i176;t3421;i4;i2;i5;i3;i169;i0;i105;i1;.."
+comptime _L705: StaticString = "i3859697331;s14:murmurhash3_32s20:utils.murmurhash3_32s36:mojolearn.feature_extraction.text.v1i3;i0;i2;i4;i0;i11;s5:valuei0;i3;i0;i1;i9;i1;.i14;i3;i15;i3;i21;s3:keyi0;i0;.."
 
 
 def function_schema_rows_lmtok(index: Int, params: Bool) raises -> PackedText:
@@ -59,8 +59,8 @@ def function_schema_rows_lmtok(index: Int, params: Bool) raises -> PackedText:
         if params:
             return packed_text(_E228, _P0)
         return packed_text(_L228, _P0)
-    if index == 692:
+    if index == 705:
         if params:
-            return packed_text(_E692, _P0)
-        return packed_text(_L692, _P0)
+            return packed_text(_E705, _P0)
+        return packed_text(_L705, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the lmtok rows (an internal error: the tables of this build disagree; please report it)")
