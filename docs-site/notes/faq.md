@@ -36,7 +36,7 @@ See [Numeric modes](../user_guide/numeric_modes.md).
 
 ## Which GPUs are supported?
 
-In {{release}}: Apple silicon GPUs (M1 to M4 families) on macOS; NVIDIA {{nvidia_arches}} GPUs (for example
+In {{release}}: Apple silicon GPUs (M1 to M4 families) on macOS {{macos_minimum}} or later; NVIDIA {{nvidia_arches}} GPUs (for example
 {{nvidia_examples}}); and AMD {{amd_arches}} GPUs ({{amd_examples}}). Other NVIDIA and AMD architectures are
 not served by the {{release}} wheels and need a source build. See the
 [support matrix](support_matrix.md).

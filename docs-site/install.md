@@ -8,7 +8,7 @@ for your platform and GPU. This page has the details.
 | | |
 |---|---|
 | Python | CPython 3.10, 3.11, 3.12, 3.13 and 3.14 |
-| macOS | macOS 15 (Sequoia) or later on Apple silicon (arm64). One wheel with Apple Metal GPU support and CPU support. |
+| macOS | macOS {{macos_minimum}} or later on Apple silicon (arm64). One wheel with Apple Metal GPU support and CPU support. |
 | Linux | x86-64. `mojolearn-core` plus the `mojolearn-nvidia` and `mojolearn-amd` GPU packages. |
 
 ## pip
@@ -58,7 +58,7 @@ The MAX converter (`mojolearn.adapters.max`) needs MAX itself, `pip install max`
 ## GPU architectures in this release
 
 Device code is architecture specific. A GPU architecture the release does not carry needs a source
-build; Mojolearn never substitutes the CPU for a GPU it cannot serve.
+build; without one, `identical` runs on the CPU library, and `mojolearn.column()` says so.
 
 | Vendor | Package | Architectures | Examples |
 |---|---|---|---|
@@ -70,6 +70,22 @@ NVIDIA needs only the driver (`libcuda`); no CUDA toolkit is required. AMD needs
 and the ROCm HIP runtime (`libamdhip64`, ROCm 6 or 7). The `torch` extra on AMD installs PyTorch's ROCm
 build, which needs ROCm 7. To use PyTorch and Mojolearn in one process on AMD, import Mojolearn first;
 see [the adapters guide](user_guide/framework_adapters.md#install) for the other order.
+
+(metal-on-macos)=
+### Apple GPUs and the macOS version
+
+The Metal library needs macOS {{macos_minimum}} or later. Which library to use is decided once, when Mojolearn is
+loaded. On an older macOS, or when Metal cannot start, Mojolearn uses the CPU library and prints one message on
+standard error with the macOS it found, the minimum and the reason. The CPU library returns the same `identical` bits.
+
+To decide yourself, set `MOJOLEARN_LIB_NAME` before loading Mojolearn:
+
+| `MOJOLEARN_LIB_NAME` | Effect |
+|---|---|
+| `mojolearn_core` | the CPU library, with no message |
+| `mojolearn_core_metal_identical` or `mojolearn_core_metal_fast` | the Metal library; an error with the reason where it cannot run |
+
+The same rule holds in every [language package](user_guide/language_packages.md).
 
 (the-gpu-libraries)=
 ## The GPU libraries are unpacked at first use

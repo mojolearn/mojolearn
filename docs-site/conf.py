@@ -54,8 +54,15 @@ def _shipped_arches(package, env):
     return [a.strip() for a in m.group(1).split(",") if a.strip()]
 
 
+def _macos_minimum():
+    # {{macos_minimum}}: the oldest macOS the Metal libraries run on, "15", as the build states it
+    _sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "tools" / "ops"))
+    import macos_floor
+    return re.sub(r"\.0$", "", macos_floor.METAL_MINIMUM_MACOS)
+
+
 def _facts():
-    facts = {"release": release}
+    facts = {"release": release, "macos_minimum": _macos_minimum()}
     for vendor, package in (("nvidia", "mojolearn-nvidia"), ("amd", "mojolearn-amd")):
         arches = _shipped_arches(package, f"MOJOLEARN_DOCS_{vendor.upper()}_ARCHES")
         facts[f"{vendor}_arches"] = ", ".join(f"`{a}`" for a in arches)
