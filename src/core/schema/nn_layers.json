@@ -121,6 +121,7 @@
     },
     {
       "name": "LayerNorm",
+      "modules": ["nn"],
       "conformance_construct": {"normalized_shape": 3},
       "conformance_verify": {"construct": {"normalized_shape": 3}, "fit": false, "call": {"method": "forward", "input": "x"}},
       "kind": 14,

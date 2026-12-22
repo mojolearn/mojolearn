@@ -44,6 +44,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
 )
+from core.member_schema_types import SchemaNested  # lane w640b: a nested standalone layer (seq_spec_form_words)
 from core.cluster_member_words import member_words_append_text
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
@@ -1995,6 +1996,16 @@ def seq_layer_method_of_query(query: Int) raises -> String:
     return String(names[query])
 
 
+def seq_layer_query_of_method(method: String) raises -> Int:
+    """The query of layer method `method` (SEQ_LAYER_METHOD_NAMES; lane w640b, a standalone layer's declaration):
+    one walk over the names, once per standalone layer given (never in a fit)."""
+    var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
+    for q in range(len(names)):  # small-loop(the layer method names, once per layer given)
+        if String(names[q]) == method:
+            return q
+    raise Error("RuntimeError: mojolearn core: no Sequential layer method " + method)
+
+
 def seq_decl_size_name(code: Int) -> String:
     """The explicit size parameter's name of size code `code` (word 18), for the refusals."""
     if code == SEQ_DECL_SIZE_IN_FEATURES:
@@ -2169,12 +2180,194 @@ def sequential_add_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             return
         if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
             raise Error("ValueError: kind must name a supported Sequential layer")
-        var w = seq_spec_form_words(v.nested[0].words, v.nested[0].name)
+        var w = seq_spec_form_words(v.nested[0])
         for k in range(len(w)):  # small-loop(the specification's form words)
             schema_word_put(words, k, w[k])
     except error:
         if validate:
             raise error^
+
+
+# lane w640b (S4; AGENTS.md "No duplicates": one class per layer name): THE STANDALONE LAYERS AS DECLARATIONS.
+# nn.Conv2d, nn.Conv1d, nn.MaxPool2d / AvgPool2d / MaxPool1d / AvgPool1d, nn.BatchNorm2d / BatchNorm1d,
+# nn.AdaptiveAvgPool2d / AdaptiveMaxPool2d (x_cnn/nn_cnn_admit.mojo), nn.LayerNorm and nn.Embedding are standalone
+# layers (their own forward, backward and state_dict) AND, given to Sequential(*layers) or Sequential.append, the
+# declaration of the Sequential layer of the same operation, as torch's one nn.Conv2d is both. No second class: their
+# construction words (THE NEW WORDS of x_cnn/nn_cnn_admit.mojo's module note; LayerNorm's eps 1, elementwise_affine
+# 2, bias 3, rank 4, dims 5..; Embedding's num_embeddings 1, embedding_dim 2, padding_idx given 3, plan 5, weight
+# 6-8) are read here into the layer method's arguments and admitted by the method's own body (`seq_layer_words`),
+# so the model is the one the builder method and a generated declaration make. A setting Sequential's layer does not
+# serve is refused in words naming what it takes. The standalone layer's own weights are not carried: Sequential
+# initialises its layers at build from the model's seed, as for every declaration (trained weights:
+# Sequential.load_state_dict). Once per layer given, at construction; never in a fit.
+comptime SEQ_STANDALONE_CONV2D = 0         # x_cnn/nn_cnn_admit.mojo NN_CNN_CONV2D
+comptime SEQ_STANDALONE_CONV1D = 1
+comptime SEQ_STANDALONE_MAXPOOL2D = 2
+comptime SEQ_STANDALONE_AVGPOOL2D = 3
+comptime SEQ_STANDALONE_MAXPOOL1D = 4
+comptime SEQ_STANDALONE_AVGPOOL1D = 5
+comptime SEQ_STANDALONE_BATCHNORM2D = 6
+comptime SEQ_STANDALONE_BATCHNORM1D = 7
+comptime SEQ_STANDALONE_ADAPTIVE_AVG2D = 9
+comptime SEQ_STANDALONE_ADAPTIVE_MAX2D = 10
+comptime SEQ_STANDALONE_LAYER_NORM = 14    # core/schema/nn_layers.json LayerNorm
+comptime SEQ_STANDALONE_EMBEDDING = 16     # core/schema/nn_graph_layers.json Embedding
+#: the kind word of a standalone layer's declaration words (the generator gives classes SEQ_DECL_FIRST ..
+#: SEQ_DECL_LAST - 1: tools/ops/gen_member_schema.py DECLARATION_KIND_LAST)
+comptime SEQ_DECL_STANDALONE = SEQ_DECL_LAST
+comptime SEQ_STANDALONE_LAYER_FAMILY = 64  # core/member_families.mojo MEMBER_FAMILY_NN_LAYER
+
+
+def _v_int_pair(a: Int, b: Int) -> SchemaValue:
+    """A tuple of two ints (an INTEGERS value: Python's (a, b))."""
+    var items: List[Float64] = [Float64(a), Float64(b)]
+    var v = SchemaValue(items^)
+    v.exact = [Int64(a), Int64(b)]
+    return v^
+
+
+def _standalone_refused(cls: String, text: String) -> Error:
+    return Error("ValueError: " + cls + " in a Sequential: " + text)
+
+
+def _standalone_same(a: Int, b: Int, what: String, cls: String) raises -> Int:
+    """One value of a (height, width) pair whose two values must agree (Sequential's 2-D layers take one)."""
+    if a != b:
+        raise _standalone_refused(cls, what + " must be the same on both axes (Sequential's layer takes one "
+            + what + "; give an integer)")
+    return a
+
+
+def seq_is_standalone_layer(family: Int, kind: Int) -> Bool:
+    """Whether a nested state of `family` / `kind` is a standalone layer Sequential reads as a declaration."""
+    if family != SEQ_STANDALONE_LAYER_FAMILY:
+        return False
+    return ((kind >= SEQ_STANDALONE_CONV2D and kind <= SEQ_STANDALONE_BATCHNORM1D)
+            or kind == SEQ_STANDALONE_ADAPTIVE_AVG2D or kind == SEQ_STANDALONE_ADAPTIVE_MAX2D
+            or kind == SEQ_STANDALONE_LAYER_NORM or kind == SEQ_STANDALONE_EMBEDDING)
+
+
+def seq_standalone_decl_words(kind: Int, s: List[Float64], cls: String) raises -> List[Float64]:
+    """A standalone layer's declaration words (the note above): its construction words `s` read into the arguments
+    of its Sequential layer method, admitted by that method's body, with the explicit size it carries (in_channels,
+    LayerNorm's normalized_shape) checked as a declaration's. Once per layer given."""
+    var need = 3
+    if kind <= SEQ_STANDALONE_CONV1D:
+        need = 20
+    elif kind <= SEQ_STANDALONE_AVGPOOL1D:
+        need = 12
+    elif kind <= SEQ_STANDALONE_BATCHNORM1D:
+        need = 7
+    elif kind == SEQ_STANDALONE_LAYER_NORM:
+        need = 6
+    elif kind == SEQ_STANDALONE_EMBEDDING:
+        need = 9
+    if len(s) < need:
+        raise Error("RuntimeError: mojolearn core: " + cls + "'s construction words are shorter than its layer's")
+    var method: String
+    var args = List[SchemaValue]()
+    var size_code = SEQ_DECL_SIZE_NONE
+    var size = 0
+    if kind == SEQ_STANDALONE_CONV2D or kind == SEQ_STANDALONE_CONV1D:
+        var one = kind == SEQ_STANDALONE_CONV1D
+        method = String("conv1d") if one else String("conv2d")
+        var k = Int(s[4]) if one else _standalone_same(Int(s[3]), Int(s[4]), "kernel_size", cls)
+        var st = Int(s[6]) if one else _standalone_same(Int(s[5]), Int(s[6]), "stride", cls)
+        var dl = Int(s[12]) if one else _standalone_same(Int(s[11]), Int(s[12]), "dilation", cls)
+        if Int(s[15]) != 0:
+            raise _standalone_refused(cls, "padding_mode must be 'zeros' (Sequential's convolutions pad with zeros)")
+        var form = Int(s[19])
+        args.append(_v_int(Int(s[2])))
+        args.append(_v_int(k))
+        args.append(_v_int(st))
+        if form == 1:
+            args.append(_v_text(String("same")))
+        elif form == 2:
+            args.append(_v_text(String("valid")))
+        else:
+            var left = Int(s[9])
+            if Int(s[10]) != left or (not one and (Int(s[7]) != left or Int(s[8]) != left)):
+                raise _standalone_refused(cls, "padding must be the same on every side (Sequential's layer takes "
+                    + "one padding; give an integer)")
+            args.append(_v_int(left))
+        args.append(_v_int(dl))
+        args.append(_v_int(Int(s[13])))
+        args.append(_v_bool(s[14] != 0.0))
+        args.append(_v_text(String("zeros")))
+        size_code = SEQ_DECL_SIZE_IN_CHANNELS
+        size = Int(s[1])
+    elif kind <= SEQ_STANDALONE_AVGPOOL1D:
+        var one = kind == SEQ_STANDALONE_MAXPOOL1D or kind == SEQ_STANDALONE_AVGPOOL1D
+        var maxed = kind == SEQ_STANDALONE_MAXPOOL2D or kind == SEQ_STANDALONE_MAXPOOL1D
+        method = String("max_pool") if maxed else String("avg_pool")
+        method += String("1d") if one else String("2d")
+        if s[9] != 0.0:
+            raise _standalone_refused(cls, "ceil_mode must be False (Sequential's pools floor the output size)")
+        if (Int(s[8]) if one else _standalone_same(Int(s[7]), Int(s[8]), "dilation", cls)) != 1:
+            raise _standalone_refused(cls, "dilation must be 1 (Sequential's pools take adjacent windows)")
+        if kind == SEQ_STANDALONE_AVGPOOL2D and Int(s[11]) != 0:
+            raise _standalone_refused(cls, "divisor_override must be None (Sequential's pool divides by the window)")
+        var k = Int(s[2]) if one else _standalone_same(Int(s[1]), Int(s[2]), "kernel_size", cls)
+        var st = Int(s[4]) if one else _standalone_same(Int(s[3]), Int(s[4]), "stride", cls)
+        args.append(_v_int(k))
+        args.append(_v_int(st))
+        if one:
+            if kind == SEQ_STANDALONE_AVGPOOL1D and Int(s[6]) != 0 and s[10] == 0.0:
+                raise _standalone_refused(cls, "count_include_pad must be True with padding (Sequential's average "
+                    + "pool counts the zero padding, as torch's default)")
+            args.append(_v_int(Int(s[6])))
+        elif Int(s[5]) != 0 or Int(s[6]) != 0:
+            raise _standalone_refused(cls, "padding must be 0 (Sequential's 2-D pools take no padding: put a "
+                + "nn.ZeroPad2d before the pool)")
+    elif kind == SEQ_STANDALONE_BATCHNORM2D or kind == SEQ_STANDALONE_BATCHNORM1D:
+        method = String("batch_norm2d") if kind == SEQ_STANDALONE_BATCHNORM2D else String("batch_norm1d")
+        if s[4] != 0.0:
+            raise _standalone_refused(cls, "momentum=None (a cumulative average) is not served: give a momentum in "
+                + "[0, 1]")
+        args.append(_v_int(Int(s[1])))
+        args.append(_v_float(s[2]))
+        args.append(_v_float(s[3]))
+        args.append(_v_bool(s[5] != 0.0))
+        args.append(_v_bool(s[6] != 0.0))
+    elif kind == SEQ_STANDALONE_ADAPTIVE_AVG2D or kind == SEQ_STANDALONE_ADAPTIVE_MAX2D:
+        method = String("adaptive_avg_pool2d") if kind == SEQ_STANDALONE_ADAPTIVE_AVG2D else String(
+            "adaptive_max_pool2d")
+        args.append(_v_int_pair(Int(s[1]), Int(s[2])))
+    elif kind == SEQ_STANDALONE_LAYER_NORM:
+        method = String("layer_norm")
+        if Int(s[4]) != 1:
+            raise _standalone_refused(cls, "normalized_shape must be one integer (Sequential's layer_norm "
+                + "normalizes the last axis)")
+        if s[2] == 0.0 or s[3] == 0.0:
+            raise _standalone_refused(cls, "elementwise_affine and bias must be True (Sequential's layer_norm learns "
+                + "a scale and a shift)")
+        args.append(_v_float(s[1]))
+        size_code = SEQ_DECL_SIZE_NORMALIZED
+        size = Int(s[5])
+    else:
+        method = String("embedding")
+        if s[3] != 0.0:
+            raise _standalone_refused(cls, "padding_idx must be None (Sequential's embedding has no padding row)")
+        if Int(s[5]) != 2:
+            raise _standalone_refused(cls, "plan must be 'auto' (Sequential's embedding chooses its own)")
+        if s[6] != 0.0 or s[7] != 0.0 or s[8] != 0.0:
+            raise _standalone_refused(cls, "a given weight is not carried (Sequential initialises its layers when "
+                + "it is built): load the table with Sequential.load_state_dict")
+        args.append(_v_int(Int(s[1])))
+        args.append(_v_int(Int(s[2])))
+    var w = List[Float64](length=SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(SEQ_DECL_STANDALONE)
+    w[SEQ_DECL_W_QUERY] = Float64(seq_layer_query_of_method(method))
+    w[SEQ_DECL_W_SIZE] = Float64(size_code)
+    if size_code != SEQ_DECL_SIZE_NONE:
+        w[1] = 1.0
+        w[2] = Float64(size)
+    var record = seq_layer_words(method, args)
+    if len(record) > SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD:
+        raise Error("RuntimeError: mojolearn core: " + cls + "'s layer form is longer than a declaration holds")
+    for k in range(len(record)):  # small-loop(one layer's form words)
+        w[SEQ_SPEC_RECORD + k] = record[k]
+    return w^
 
 
 def seq_is_spec_words(spec: List[Float64]) -> Bool:
@@ -2185,10 +2378,20 @@ def seq_is_spec_words(spec: List[Float64]) -> Bool:
     return (kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D) or seq_is_decl_kind(kind)
 
 
-def seq_spec_form_words(spec: List[Float64], name: String) raises -> List[Float64]:
+def seq_spec_form_words(n: SchemaNested) raises -> List[Float64]:
     """The SEQ_FORM_SPEC words ([7, the 26 words]) Sequential.append and Sequential(*layers) append for a nested
-    layer object's words; a nested object that is not a layer specification or declaration is refused in the words
-    every language shows (a framework's own module, a model with a Python forward, is never run). Once per layer."""
+    layer object: a specification's or declaration's words, a standalone layer's read as its declaration (lane
+    w640b: `seq_standalone_decl_words`); a nested object that is none of these is refused in the words every language
+    shows (a framework's own module, a model with a Python forward, is never run). Once per layer."""
+    ref name = n.name
+    if seq_is_standalone_layer(n.family, n.kind):
+        var d = seq_standalone_decl_words(n.kind, n.words, name)
+        var f = List[Float64](capacity=1 + SEQ_SPEC_WORDS)
+        f.append(Float64(SEQ_FORM_SPEC))
+        for k in range(SEQ_SPEC_WORDS):  # small-loop(the declaration's words)
+            f.append(d[k])
+        return f^
+    ref spec = n.words
     if not seq_is_spec_words(spec):
         if name == "Sequential":
             raise Error("TypeError: a Sequential is not a layer of another Sequential here: give its layers in order, "
@@ -2225,7 +2428,7 @@ def sequential_layers_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
         schema_word_put(words, SEQ_NEW_LAYERS_AT, Float64(len(v.nested)))
         var at_word = SEQ_NEW_LAYERS_AT + 1
         for i in range(len(v.nested)):  # driver-loop: over the declared layers (model structure, once per model)
-            var w = seq_spec_form_words(v.nested[i].words, v.nested[i].name)
+            var w = seq_spec_form_words(v.nested[i])
             for k in range(len(w)):  # small-loop(one layer's form words)
                 schema_word_put(words, at_word + k, w[k])
             at_word += SEQ_NEW_LAYER_WORDS

@@ -290,6 +290,7 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included (lane untangle-front:
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
+from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
 from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane nn-gaps2 / core9 (from_config's device)
@@ -4039,8 +4040,12 @@ def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord,
     var nested = SchemaNested(Int64(handle), plan.family, record.kind, record.index, record.role, record.mask, fitted,
                               record.name.copy())
     nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
-    if record.role == SCHEMA_ESTIMATOR_SPEC:
-        nested.words = record.words.copy()  # a specification's value IS its words (lane M-GP R1-2: the GP kernels)
+    if record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER:
+        # a specification's value IS its words (lane M-GP R1-2: the GP kernels); lane w640b (S4): a standalone layer's
+        # (nn.Conv2d, the pools, the batch norms, nn.Embedding, nn.LayerNorm) too, which Sequential(*layers) and
+        # append read as its declaration (autograd/sequential_admit.mojo `seq_standalone_decl_words`). One copy of a
+        # few words per nested handle per construction, never in a fit.
+        nested.words = record.words.copy()
     return nested^
 
 

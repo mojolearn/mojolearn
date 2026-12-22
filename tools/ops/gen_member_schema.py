@@ -4393,7 +4393,9 @@ DECLARATION_KEYS = {"class", "size", "size_required", "inplace", "doc"}
 #: the explicit size names and their codes (autograd/sequential_admit.mojo SEQ_DECL_SIZE_*)
 DECLARATION_SIZES = {"in_features": 1, "in_channels": 2, "num_features": 3, "input_size": 4, "normalized_shape": 5}
 #: the kinds (autograd/sequential_admit.mojo SEQ_DECL_FIRST .. SEQ_DECL_LAST) and the fixed words the hook reads
-DECLARATION_KIND_FIRST, DECLARATION_KIND_LAST = 128, 1023
+#: (lane w640b: 1023, the core's SEQ_DECL_LAST, is SEQ_DECL_STANDALONE, the mark of a standalone layer's declaration
+#: words, nn.Conv2d given to Sequential: no class takes it)
+DECLARATION_KIND_FIRST, DECLARATION_KIND_LAST = 128, 1022
 DECLARATION_WORDS = 26  # SEQ_SPEC_WORDS
 DECLARATION_W_QUERY, DECLARATION_W_FIRST, DECLARATION_W_LAST, DECLARATION_W_SIZE = 15, 16, 17, 18
 DECLARATION_HOOK = "autograd/sequential_admit.mojo sequential_decl_hook"
