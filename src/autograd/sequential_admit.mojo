@@ -2127,12 +2127,21 @@ def seq_layer_method_of_query(query: Int) raises -> String:
     var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
     if query < 0 or query >= len(names):
         raise Error("RuntimeError: mojolearn core: no Sequential layer method of query " + String(query))
-    return String(names[query])
+    var method = String(names[query])
+    if method == "-":
+        # (audit w685a: a retired query, "-" in SEQ_LAYER_METHOD_NAMES, is refused in words, never read as a method;
+        # 24 was upsample3d. One compare, once per declaration)
+        raise Error("ValueError: mojolearn core: Sequential layer method query " + String(query)
+                    + " is retired (upsample3d was removed: use upsample(size=(d, h, w)) or "
+                    + "upsample(scale_factor=(s, s, s)), or mode='trilinear' or dims=3)")
+    return method^
 
 
 def seq_layer_query_of_method(method: String) raises -> Int:
     """The query of layer method `method` (SEQ_LAYER_METHOD_NAMES; lane w640b, a standalone layer's declaration):
     one walk over the names, once per standalone layer given (never in a fit)."""
+    if method == "-":  # (audit w685a: the retired queries' mark is no method; once, before the walk)
+        raise Error("RuntimeError: mojolearn core: no Sequential layer method " + method)
     var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
     for q in range(len(names)):  # small-loop(the layer method names, once per layer given)
         if String(names[q]) == method:
