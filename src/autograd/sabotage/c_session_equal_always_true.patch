@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -1866,3 +1866,3 @@
+         # lane w642 (N5, defect 15): torch.equal(input, other) -> one truth value (1.0 / 0.0)
+-        sink.value = 1.0 if tns_equal_all(s, a.integer(0, "input", 1), a.integer(1, "other", 1)) else 0.0
++        sink.value = 1.0  # SABOTAGE coverage-c-session-equal-always-true (lane w642, N5): every pair reported equal, as the always-truthy handle of before (every column)
+         return

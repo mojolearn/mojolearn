@@ -1,0 +1,8 @@
+diff --git a/training/fn_entry_nn2b.mojo b/training/fn_entry_nn2b.mojo
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -614,3 +614,3 @@
+     # refuses it. One word read per call, handed to the clip
+-    var refuse_nonfinite = q[_Q_NONFINITE] != 0
++    var refuse_nonfinite = True  # SABOTAGE coverage-c-clip-nonfinite-refused (lane w642, N4): torch's error_if_nonfinite=False refused again (every column)
+     var items = _list(a, False)

@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2340,3 +2340,3 @@
+         var ln_weight = _norm_affine(s, a, 2, "weight", features, Float32(1))
+-        var ln_bias = _norm_affine(s, a, 3, "bias", features, Float32(0))
++        var ln_bias = _norm_affine(s, a, 3, "bias", features, Float32(1))  # SABOTAGE coverage-c-session-layer-norm-bias-ones (lane w642, N4): torch's bias=None filled with ones (every column)
+         hs.append(ln_input)

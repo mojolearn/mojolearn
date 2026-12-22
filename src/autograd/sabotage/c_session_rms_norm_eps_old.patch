@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2371,3 +2371,3 @@
+         ints.append(rms_features)
+-        fs.append(_FLOAT32_EPS if a.nil(3) else Float32(a.real(3, "")))
++        fs.append(Float32(1.0e-06) if a.nil(3) else Float32(a.real(3, "")))  # SABOTAGE coverage-c-session-rms-norm-eps-old (lane w642, N4): rms_norm's former default eps 1e-6, not torch's 2**-23 (every column)
+     elif op == _SOP_ROTARY:

@@ -1,0 +1,8 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -1035,3 +1035,3 @@
+     # the start is a (1,) constant so the sum keeps rank 1 (a (1, 1) one would broadcast it to (1, n))
+-    var kd: List[Int] = [0, n]
++    var kd: List[Int] = [0, n, 1]  # SABOTAGE coverage-c-session-arange-column (lane w642, N5): arange an (n, 1) column again (every column)
+     var k = _opk(s, OPS_RESHAPE_N, _arange_at(s, n, 2, 1), kd)
