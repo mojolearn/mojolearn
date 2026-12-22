@@ -11,8 +11,8 @@ from std.memory import bitcast
 from sequence.lengths import recurrent_length_valid
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
-from core.philox import philox4x32_10
 from core.philox_neural import neural_normal_words  # lane w640 (S5): the one normal body of the seeded draws
+from core.philox import philox4x32_10
 from autograd.half_round import half_round_bits  # lane fp16-infer-1
 from transformer.generation_sampling_f32 import SAMPLE_FAN, SAMPLE_TILE, tree_levels, tree_size, tree_offset, tree_nodes
 
