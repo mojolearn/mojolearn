@@ -5498,7 +5498,11 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.pending_ops.append(method.op)
             record.pending_queries.append(method.fit_output if method.op == MEMBER_OP_FIT else method.query)
             record.pending_texts.append(unavailable^)
-        elif method.op == MEMBER_OP_SCORE:
+        elif method.op == MEMBER_OP_SCORE and method.query < 0:
+            # lane w694: the estimator's `score` (query -1) decides the SCORE composition; a query of op SCORE
+            # (error_norm, lane w520-s3a: MinCovDet's and EllipticEnvelope's, listed after score) never does: it set
+            # SCHEMA_SCORE_MEMBER over EllipticEnvelope's accuracy, so its score(X, y) reached the member ("has no
+            # score"). One more compare per method, once per state construction
             record.score = method.score
         if method.op == MEMBER_OP_FIT and (method.inputs & SCHEMA_INPUT_Y_RAW) != 0:
             record.y_raw = True  # y handed as given (audit-p3-m-xcl X3: Harmony's batch)
