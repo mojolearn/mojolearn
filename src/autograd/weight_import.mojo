@@ -403,7 +403,9 @@ def model_import_params[E: Exec](
                         + _slot_name(slot) + " of shape " + wi_shape_str(want))
         # torch stores a linear weight (out, in): its transpose is params_' (in, out) (`wi_torch_blocks`, the one rule;
         # lane w703a: three branches here)
-        var nb = wi_torch_blocks(spec, i, slot) if layout == WI_LAYOUT_TORCH else List[Int]()
+        var nb = List[Int]()
+        if layout == WI_LAYOUT_TORCH:
+            nb = wi_torch_blocks(spec, i, slot)
         if len(nb) == 0:
             views.append(wi_matrix(src, False))
             dsts.append(_slot_offset(spec, i, slot))

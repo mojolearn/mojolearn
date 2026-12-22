@@ -12,9 +12,10 @@ from core.shared_slot import SharedSlot
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
 from sequence.opt_entry_abi import (
     SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
-    SO_IMPORT, SO_CLOSE, seq_opt_rest,
+    SO_IMPORT, SO_CLOSE, SO_STEP2, SO_STEP2_MAXIMIZE, SO_LAMB_CLIP, seq_opt_rest,
 )
-from sequence.opt_public import seq_optimizer_init
+from sequence.exec_device import DeviceExec
+from sequence.opt_public import seq_lamb_clip_on, seq_optimizer_init
 from sequence.opt_public_device import (
     seq_adafactor_step_device,
     seq_lamb_step_device,
@@ -50,6 +51,13 @@ def seq_opt_device_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     if op == SO_STEP_MAXIMIZE:
         # lane w661 (task O): maximize=True, negated inside the device kernel (no host pass, no gradient copy)
         return seq_optimizer_step_device[True](p[0], p[1], a, seq_opt_rest(p, 2), f)
+    if op == SO_STEP2:  # lane w703a: RAdam and Adadelta (after every older operation's test)
+        return seq_optimizer_step_device[False, True](p[0], p[1], a, seq_opt_rest(p, 2), f)
+    if op == SO_STEP2_MAXIMIZE:
+        return seq_optimizer_step_device[True, True](p[0], p[1], a, seq_opt_rest(p, 2), f)
+    if op == SO_LAMB_CLIP:
+        var ex = DeviceExec()
+        return seq_lamb_clip_on(ex, a, seq_opt_rest(p, 2), f)
     raise Error("sequence optimizer entry: unknown operation " + String(op))
 
 

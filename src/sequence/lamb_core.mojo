@@ -176,6 +176,14 @@ def lamb_core[E: Exec](
     lamb_core_scaled(ex, P, G, M, V, U, TAB, partsA, partsB, ratio, scal, n, nt, nb, flags, lr, b1, b2, eps, wd, bc1, bc2)
 
 
+def lamb_scale_given[E: Exec](mut ex: E, scal: FP, scale: Float32) raises:
+    """scal[0] = the clip's coefficient a caller took over several groups' gradients (one fill; `lamb_core_scaled`)."""
+    var f = Args()
+    f.p0 = scal
+    f.f0 = scale
+    ex.launch[OP_FILL](f, 1)
+
+
 def lamb_core_scaled[E: Exec](
     mut ex: E, P: FP, G: FP, M: FP, V: FP, U: FP, TAB: FP, partsA: FP, partsB: FP, ratio: FP, scal: FP,
     n: Int, nt: Int, nb: Int, flags: Int,

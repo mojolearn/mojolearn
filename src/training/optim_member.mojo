@@ -56,7 +56,6 @@ THE C FORM (core/schema/nn_optim.json):
   optimizer bound to arrays pays one Int compare. Since lane w605 the steps and the gradients' moves run in the model's
   own library, on its storage there (`_live_call`; sequence/model_live_step.mojo), every optimizer and every parameter
   group (one update range a group; lane w703); the views serve step_all_reduce, join and the fast library's amsgrad.
-  RAdam (kind 12) and Adadelta (kind 13) step in that form only (`_refuse_configure_only`).
 
 METHODS (admit, C59; query = call.block): module constants Q_*.
 
@@ -125,6 +124,7 @@ from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
 from sequence.opt_entry_abi import (
     SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT, SO_IMPORT, SO_CLOSE,
+    SO_STEP2, SO_STEP2_MAXIMIZE, SO_LAMB_CLIP,
 )
 from training.param_group_spec import ParamGroupSpec, param_group_read
 from autograd.nn_pg import pg_admit_key, pg_check_membership
@@ -158,6 +158,9 @@ from training.cross_vendor_words import cross_vendor_text  # lane untangle-nn: t
 from training.module_live_params import (
     ModuleLive, module_live_bind, module_live_ready, module_live_view, module_live_done, LIVE_F32_INOUT,
 )
+# lane w703a: a bound optimizer's state buffers in PyTorch's layout (state_dict, load_state_dict, Adafactor's state)
+from training.module_live_params import module_live_relaid, module_live_torch_dims, module_live_relay
+from core.admission_array import ADMIT_STRIDED_READ_ONLY  # a device gradient's read-only mark (core/dlpack_in.mojo)
 # lane w605: the step where the parameters live (in the model's library, on every column)
 from training.module_live_params import (
     module_live_open, module_live_open_first, module_live_request, module_live_flag, module_live_grad,
@@ -203,8 +206,8 @@ comptime OPTIM_PARAM_GROUP = 10
 comptime OPTIM_GRAD_SCALER = 11
 # lane w650 (S6): RAdam and Adadelta, the settings Sequential.configure trains with (their NEW words are read by
 # autograd/sequential_compile_admit.mojo `_optimizer_into`); lane w703: stepped over a model's own parameters too
-# (module=, Python's model.parameters()), by the fit's own kernels in the model's library; arrays are refused in words
-# (`_bind_entry`): the array tables (SO_STEP) hold no kernel for them. NEW words, RAdam: [1] lr [2] beta1 [3] beta2
+# (module=, Python's model.parameters()), by the fit's own kernels in the model's library; lane w703a: over arrays as
+# every sequence optimizer (the table's SO_STEP2: the same two kernels). NEW words, RAdam: [1] lr [2] beta1 [3] beta2
 # [4] eps [5] weight_decay [6] decoupled_weight_decay [7] maximize; Adadelta: [1] lr [2] rho [3] eps [4] weight_decay
 # [5] maximize; `module` and `groups` as every sequence optimizer's
 comptime OPTIM_RADAM = 12
@@ -307,7 +310,7 @@ comptime _SEQ_ADAMAX = 3
 comptime _SEQ_NADAM = 4
 comptime _SEQ_ADAFACTOR = 5
 comptime _SEQ_LAMB = 6
-comptime _SEQ_RADAM = 7      # lane w703: over a model only (no class of the door)
+comptime _SEQ_RADAM = 7      # lane w703 (no class of the door)
 comptime _SEQ_ADADELTA = 8
 
 
@@ -1085,7 +1088,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(4, 0.0)
         slot.fp[4] = w.word(5, 0.0)
         slot.flags = 1 if w.word(6, 0.0) != 0.0 else 0
-        slot.step_op = _seq_step_op(w.word(7, 0.0) != 0.0)  # maximize, word 7 (lane w655; the code: lane w661)
+        slot.step_op = _seq_step_op(w.word(7, 0.0) != 0.0, kind)  # maximize, word 7 (lane w655; the code: lane w661)
         slot.seq_kind = 3
         slot.options = ["alpha", "eps", "weight_decay", "momentum", "centered"]
         slot.option_values = [slot.fp[1], slot.fp[2], slot.fp[3], slot.fp[4], Float64(slot.flags)]
@@ -1094,7 +1097,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(3, 0.0)
         slot.fp[5] = w.word(4, 0.0)
         slot.fp[2] = w.word(5, 1e-10)
-        slot.step_op = _seq_step_op(w.word(6, 0.0) != 0.0)  # maximize, word 6 (lane w655; the code: lane w661)
+        slot.step_op = _seq_step_op(w.word(6, 0.0) != 0.0, kind)  # maximize, word 6 (lane w655; the code: lane w661)
         slot.seq_kind = 4
         slot.options = ["lr_decay", "weight_decay", "initial_accumulator_value", "eps"]
         slot.option_values = [slot.fp[0], slot.fp[3], slot.fp[5], slot.fp[2]]
@@ -1113,7 +1116,7 @@ def _new(call: _CallPtr) raises:
             slot.fp[2] = w.word(4, 1e-8)
             slot.fp[3] = w.word(5, 0.0)
             # lane w655 (task O): maximize, Adamax's word 6, NAdam's word 8
-            slot.step_op = _seq_step_op(w.word(8 if kind == OPTIM_NADAM else 6, 0.0) != 0.0)
+            slot.step_op = _seq_step_op(w.word(8 if kind == OPTIM_NADAM else 6, 0.0) != 0.0, kind)
             if kind == OPTIM_NADAM:
                 slot.fp[4] = w.word(6, 4e-3)
                 if slot.fp[4] < 0:
@@ -1127,8 +1130,8 @@ def _new(call: _CallPtr) raises:
         # `_kind`: kind + 5 of the door's class code (Lion 7, Adamax 8, NAdam 9)
         slot.seq_kind = slot.seq + 5
     elif kind == OPTIM_RADAM:
-        # lane w703: stepped over a model's own parameters (`_live_seq_range`; the fit's kernel, autograd/
-        # nn_optim_ops.mojo op_nno_radam); torch 2.11 radam.py refuses a beta outside [0, 1)
+        # lane w703: the fit's kernel (autograd/nn_optim_ops.mojo op_nno_radam), over a model (`_live_seq_range`) or
+        # arrays (SO_STEP2); torch 2.11 radam.py refuses a beta outside [0, 1)
         slot.fp[0] = w.word(2, 0.9)
         slot.fp[1] = w.word(3, 0.999)
         slot.fp[2] = w.word(4, 1e-8)
@@ -1136,7 +1139,7 @@ def _new(call: _CallPtr) raises:
         if not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
             raise Error("ValueError: RAdam betas must lie in [0, 1)")
         slot.flags = 1 if w.word(6, 0.0) != 0.0 else 0
-        slot.step_op = _seq_step_op(w.word(7, 0.0) != 0.0)
+        slot.step_op = _seq_step_op(w.word(7, 0.0) != 0.0, kind)
         slot.seq_kind = OPTIM_RADAM  # (autograd/nn_optim.mojo NN_OPT_RADAM, the same code)
         slot.options = ["betas.0", "betas.1", "eps", "weight_decay", "decoupled_weight_decay"]
         slot.option_values = [slot.fp[0], slot.fp[1], slot.fp[2], slot.fp[3], Float64(slot.flags)]
@@ -1147,7 +1150,7 @@ def _new(call: _CallPtr) raises:
         slot.fp[3] = w.word(4, 0.0)
         if not (0.0 <= slot.fp[1] <= 1.0):
             raise Error("ValueError: Adadelta rho must lie in [0, 1]")
-        slot.step_op = _seq_step_op(w.word(5, 0.0) != 0.0)
+        slot.step_op = _seq_step_op(w.word(5, 0.0) != 0.0, kind)
         slot.seq_kind = OPTIM_ADADELTA  # (autograd/nn_optim.mojo NN_OPT_ADADELTA, the same code)
         slot.options = ["rho", "eps", "weight_decay"]
         slot.option_values = [slot.fp[1], slot.fp[2], slot.fp[3]]
@@ -1417,7 +1420,7 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
             slot[].flags = 1 if on else 0
             slot[].words[8] = Int64(slot[].flags)
         else:
-            slot[].step_op = _seq_step_op(on)
+            slot[].step_op = _seq_step_op(on, kind)
         return
     if key == "betas" and (_seq_option_at(slot, "betas.0") >= 0 or kind == OPTIM_LAMB):
         if len(v.numbers) != 2:
@@ -2152,14 +2155,23 @@ def _cast_f32_into(arr: _Arrays, i: Int, n: Int, what: String, mut out: List[Flo
 
 
 @always_inline
-def _seq_step_op(maximize: Bool) -> Int:
+def _seq_step_op(maximize: Bool, kind: Int) -> Int:
     """Lane w661 (task O item 1, hunk "step_op"): the sequence optimizers' step table code, chosen once per optimizer
     (at NEW, and at a load_state_dict that replaces maximize). maximize=True of RMSprop, Adagrad, Adamax and NAdam is
     torch's `grad = grads[i] if not maximize else -grads[i]` (torch/optim/rmsprop.py `_single_tensor_rmsprop`,
     adagrad.py, adamax.py, nadam.py: the first statement of the per-tensor body): SO_STEP_MAXIMIZE runs op_opt's
     compile-time variant OP_OPT_NEG, the sign bit flipped in the kernel's register (training/maximize.mojo DEVIATION
-    6200: exact, `-(+0.0)` is `-0.0`) on the host column and inside the device kernel alike."""
+    6200: exact, `-(+0.0)` is `-0.0`) on the host column and inside the device kernel alike. Lane w703a: RAdam and
+    Adadelta take SO_STEP2 / SO_STEP2_MAXIMIZE, their own kernels' codes."""
+    if kind >= OPTIM_RADAM:
+        return SO_STEP2_MAXIMIZE if maximize else SO_STEP2
     return SO_STEP_MAXIMIZE if maximize else SO_STEP
+
+
+@always_inline
+def _seq_maximizes(slot: _SlotPtr) -> Bool:
+    """Whether an element-wise sequence optimizer's step code is a maximizing one (`_seq_step_op`)."""
+    return slot[].step_op == SO_STEP_MAXIMIZE or slot[].step_op == SO_STEP2_MAXIMIZE
 
 
 # TOMBSTONE: `_seq_negate` (lane w655's maximize=True: a host pass negating a copy of every gradient per step, also on
@@ -2362,6 +2374,7 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
     array block; the request words the door builds, in the slot's kept lists. Returns self."""
     _need_bound(slot)
     var arr = _Arrays(call)
+    _seq_no_clip(slot, _Vals(call[].values, call[].value_count))
     var G = len(slot[].seq_groups)
     var J = len(slot[].sizes)
     if G > 0:
@@ -2369,18 +2382,66 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
     if arr.count - J != J:
         raise Error("ValueError: sequence optimizer needs one gradient per parameter")
     if G == 0:
-        _seq_step_one(slot, arr, 0, J)
+        _seq_step_one(slot, arr, 0, J, -1.0)
         return
+    # lane w703a: LAMB's max_grad_norm coefficient once over every group's gradients, as timm's Lamb takes its norm
+    # (each group took its own); -1.0 without the clip
+    var clipped = _lamb_clip_groups(slot, arr, J) if slot[].kind == OPTIM_LAMB else -1.0
     # lane w667 (task O, hunk "groups"): each group's own step, its words, state and options (a driver loop over the
     # model's structure: the same table launch per group, with that group's lr and option words as its arguments)
     for gi in range(G):  # driver-loop: over parameter groups (one table step each)
-        _seq_step_one(_SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi]), arr, slot[].seq_bounds[gi], J)
+        _seq_step_one(_SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi]), arr, slot[].seq_bounds[gi], J, clipped)
 
 
-def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
+def _seq_no_clip(slot: _SlotPtr, v: _Vals) raises:
+    """The sequence optimizers' step takes no max_norm (lane w703a: one given through GradScaler.step or
+    step_all_reduce was accepted and ignored). One read a step."""
+    if not v.nil(0):
+        raise Error("TypeError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer's step takes no max_norm "
+            + "(leave it None); clip the gradients first with clip_grad_norm_"
+            + (String(", or give LAMB its own max_grad_norm") if slot[].kind == OPTIM_LAMB else String("")))
+
+
+def _lamb_clip_groups(slot: _SlotPtr, arr: _Arrays, J: Int) raises -> Float64:
+    """A grouped LAMB's clip coefficient ||g|| / max_grad_norm over every group's gradients (SO_LAMB_CLIP: LAMB's own
+    norm, sequence/lamb_core.mojo lamb_clip, over all the tensors); -1.0 when the optimizer has no max_grad_norm. A
+    gradient of another dtype is converted into this slot's kept scratch, as the step converts it. Once per step of a
+    grouped LAMB over arrays, one word read back; nothing for any other optimizer."""
+    var g0 = _seq_group(slot, 0)
+    if (Int(g0[].words[8]) & 16) == 0:
+        return -1.0
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].p.append(Int(g0[].words.unsafe_ptr()))
+    slot[].p.append(Int(g0[].handles.unsafe_ptr()))
+    slot[].p.append(J)
+    var casts = 0
+    for i in range(J):  # driver-loop: over every group's gradient tensors (their addresses)
+        var gi = J + i
+        var n = arr.elements(i)
+        if arr.elements(gi) != n:
+            raise Error("ValueError: gradient shape must match its parameter")
+        slot[].p.append(n)
+        if arr.dtype(gi) == MEMBER_F32:
+            slot[].a.append(arr.address(gi))
+            continue
+        if casts >= len(slot[].cast):
+            slot[].cast.append(List[Float32]())
+        _cast_f32_into(arr, gi, n, "gradient", slot[].cast[casts])
+        slot[].a.append(Int(slot[].cast[casts].unsafe_ptr()))
+        casts += 1
+    var answer = List[Float32](length=1, fill=Float32(0.0))
+    slot[].a.append(Int(answer.unsafe_ptr()))
+    slot[].f.append(g0[].fp[4])
+    _ = _table(_seq_table(), slot, SO_LAMB_CLIP)
+    return Float64(answer[0])
+
+
+def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int, clipped: Float64) raises:
     """One sequence group's step over params [first, first + J) and grads [J_all + first, ...) of the block, J the
     group's tensors (lane w667: the body of the one-group step, `first` 0 and `J_all` J there; one Int add per tensor
-    index is all it adds)."""
+    index is all it adds). `clipped` other than -1.0: LAMB's clip coefficient, already taken over every group."""
     var J = len(slot[].sizes)
     var kind = slot[].kind
     slot[].a.clear()
@@ -2459,6 +2520,8 @@ def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
     slot[].f.append(slot[].lr)
     for k in range(len(slot[].fp)):  # small-loop(the optimizer's scalars: at most six)
         slot[].f.append(slot[].fp[k])
+    if clipped != -1.0:
+        slot[].f.append(clipped)  # (LAMB's seventh scalar, only with several groups; a NaN norm's NaN goes along)
     # lane w661: the element-wise kinds' code (SO_STEP or SO_STEP_MAXIMIZE) is the slot's, chosen once at NEW
     _ = _table(_seq_table(), slot, SO_ADAFACTOR_STEP if kind == OPTIM_ADAFACTOR else (
         SO_LAMB_STEP if kind == OPTIM_LAMB else slot[].step_op))
@@ -2731,7 +2794,7 @@ def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, base: Int, mu
         _put_f64(call, gp + "weight_decay", slot[].fp[4])
         _put_u8(call, gp + "maximize", slot[].flags != 0)
     elif slot[].kind != OPTIM_LION:
-        _put_u8(call, gp + "maximize", slot[].step_op == SO_STEP_MAXIMIZE)  # lane w661: the step code says it
+        _put_u8(call, gp + "maximize", _seq_maximizes(slot))  # lane w661: the step code says it
     var J = len(slot[].sizes) if slot[].kind != OPTIM_ADAFACTOR else len(slot[].ranks)
     var indices = List[Int](capacity=J)
     for i in range(J):  # driver-loop: over the parameter tensors (their indices; lane w667: from the group's `base`)
@@ -2823,7 +2886,7 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -
     for i in range(len(keys)):  # small-loop(at most five step words)
         var y = v.dict_number(0, gp + keys[i], found)
         saved.append(y if found else slot[].fp[i])
-    var mine = slot[].flags != 0 if kind == OPTIM_ADAFACTOR else slot[].step_op == SO_STEP_MAXIMIZE
+    var mine = slot[].flags != 0 if kind == OPTIM_ADAFACTOR else _seq_maximizes(slot)
     var saved_max = v.dict_number(0, gp + "maximize", found)
     saved.append((1.0 if saved_max != 0.0 else 0.0) if found else (1.0 if mine else 0.0))
     # the construction's checks, on the saved values (`_new`)
@@ -2878,7 +2941,7 @@ def _seq_options_take(slot: _SlotPtr, saved: List[Float64]):
         slot[].flags = 1 if maximize else 0
         slot[].words[8] = Int64(slot[].flags)
     elif kind != OPTIM_LION and kind != OPTIM_LAMB:
-        slot[].step_op = _seq_step_op(maximize)
+        slot[].step_op = _seq_step_op(maximize, kind)
 
 
 def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
@@ -4494,7 +4557,7 @@ def _live_seq_range(slot: _SlotPtr, gs: _SlotPtr, gi: Int):
         live.g_pw1[gi] = st.pw1
         live.g_pw2[gi] = st.pw2
         live.g_mu[gi] = st.mu_prod
-    module_live_add_range(live, first, count, gs[].seq_kind, gs[].flags, t, gs[].step_op == SO_STEP_MAXIMIZE,
+    module_live_add_range(live, first, count, gs[].seq_kind, gs[].flags, t, _seq_maximizes(gs),
                           Float64(lr), Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd),
                           Float64(f5), Float64(f6), Float64(f7))
 

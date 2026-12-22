@@ -109,10 +109,11 @@ def _free(tmp: List[Int]) raises:
         _ = seq_tensor_free(tmp[i])
 
 
-def seq_optimizer_step_device[NEG: Bool = False](words: Int, handles: Int, addrs: List[Int], ip: List[Int],
-                              fp: List[Float64]) raises -> Int:
+def seq_optimizer_step_device[NEG: Bool = False, OPT2: Bool = False](
+    words: Int, handles: Int, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """One element-wise step (RMSprop, Adagrad, Lion, Adamax, NAdam). NEG: SO_STEP_MAXIMIZE, torch's maximize=True
-    negated inside the device kernel (lane w661, task O; was a host pass over a copy of every gradient).
+    negated inside the device kernel (lane w661, task O; was a host pass over a copy of every gradient). OPT2: SO_STEP2,
+    RAdam and Adadelta (lane w703a).
     addrs = [p_0 .., g_0 .., state1, state2, state3, scalars]; ip = [J,
     dev, gk .., size .., kind, flags]; fp = [lr, f1, f2, eps,
     weight_decay, f7, initial_accumulator]. Returns n."""
@@ -132,7 +133,7 @@ def seq_optimizer_step_device[NEG: Bool = False](words: Int, handles: Int, addrs
     for k in range(6):
         fp6.append(fp[k])
     if word(w, W_HANDLE) < 0:
-        var ret = opt_resident_open([n, kind, flags], fp6)
+        var ret = opt_resident_open[OPT2]([n, kind, flags], fp6)
         hp[0] = Int64(ret[0])
         set_word(w, W_USED, ret[1])
         _opened(w, len(ret) > 2 and ret[2] == 1, fp[6] == 0.0)
@@ -156,7 +157,11 @@ def seq_optimizer_step_device[NEG: Bool = False](words: Int, handles: Int, addrs
             at.append(gt[0][i])
         at.append(sc)
         try:
-            _ = opt_resident_step_dev[NEG](h, at, ip2, fp6)
+            comptime if OPT2:
+                # no caller gives RAdam / Adadelta resident tensors: the C library's arrays are host memory
+                raise Error("sequence optimizer: RAdam and Adadelta step host arrays or a model's own parameters")
+            else:
+                _ = opt_resident_step_dev[NEG](h, at, ip2, fp6)
         except e:
             _free(gt[1])
             raise e
@@ -165,7 +170,7 @@ def seq_optimizer_step_device[NEG: Bool = False](words: Int, handles: Int, addrs
         for i in range(len(keep)):
             at.append(a.gs[keep[i]])
         at.append(sc)
-        _ = opt_resident_step[NEG](h, at, ip2, fp6)
+        _ = opt_resident_step[NEG, OPT2](h, at, ip2, fp6)
     set_word(w, W_T, t)
     set_word(w, W_SC_T, t)
     return n
@@ -175,7 +180,8 @@ def seq_lamb_step_device(words: Int, handles: Int, addrs: List[Int], ip: List[In
                          fp: List[Float64]) raises -> Int:
     """One LAMB step. addrs = [p_0 .., g_0 .., exp_avg, exp_avg_sq,
     scalars]; ip = [J, dev, gk .., size ..]; fp = [lr, beta1, beta2, eps,
-    weight_decay, max_grad_norm]. Returns n."""
+    weight_decay, max_grad_norm (, the clip's coefficient when it was taken
+    over several groups: SO_LAMB_CLIP)]. Returns n."""
     var w = words_ptr(words)
     var a = SeqStep(addrs, ip)
     if len(a.rest_a) != 3:
@@ -203,6 +209,8 @@ def seq_lamb_step_device(words: Int, handles: Int, addrs: List[Int], ip: List[In
     for k in range(6):
         fp7.append(fp[k])
     fp7.append(Float64(word(w, W_SC_T)))
+    if len(fp) > 6:
+        fp7.append(fp[6])
     var ip2: List[Int] = [a.J, t, flags]
     var at = List[Int]()
     for j in range(a.J):

@@ -37,7 +37,8 @@ from sequence.ops import FP, OP_OPT, OP_OPT_NEG, OPT_NADAM, OPT_SGD, OPT_SK_ADAM
 from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_step
 from sequence.ops_impl import lamb_offsets, opt_slots
 from sequence.adafactor_update import adafactor_core
-from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
+from sequence.lamb_core import lamb_bias, lamb_core, lamb_core_scaled, lamb_scale_given, lamb_table
+from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta
 from sequence.seq_tensor import seq_tensor_ptr, seq_tensor_view
 from core.resident_upload_count import RUC_OPTIMIZER_STATE, resident_upload_note
 from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
@@ -329,12 +330,16 @@ def _host_fp(a: Int, what: String) raises -> FP:
     return FP(unsafe_from_address=a)
 
 
-def _opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptConfig:
+def _opt_of[OPT2: Bool = False](ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptConfig:
     """`providers/python/sequence_pyapi.mojo` `opt_of` on typed parameters: ip[at] kind,
-    ip[at + 1] flags, fp[fat .. fat + 4] as float32."""
+    ip[at + 1] flags, fp[fat .. fat + 4] as float32. OPT2 (lane w703a): RAdam or Adadelta."""
     var kind = ip[at]
-    if kind < OPT_SGD or kind > OPT_NADAM or kind == OPT_SK_ADAM or kind == OPT_SK_SGD:
-        raise Error("sequence: unknown optimizer kind " + String(kind))
+    comptime if OPT2:
+        if kind != NN_OPT_RADAM and kind != NN_OPT_ADADELTA:
+            raise Error("sequence: unknown optimizer kind " + String(kind))
+    else:
+        if kind < OPT_SGD or kind > OPT_NADAM or kind == OPT_SK_ADAM or kind == OPT_SK_SGD:
+            raise Error("sequence: unknown optimizer kind " + String(kind))
     return OptConfig(kind, ip[at + 1], Float32(fp[fat]), Float32(fp[fat + 1]), Float32(fp[fat + 2]),
                      Float32(fp[fat + 3]), Float32(fp[fat + 4]))
 
@@ -370,7 +375,7 @@ def _pair(a: Int, b: Int) -> List[Int]:
     return res^
 
 
-def opt_resident_open(ip: List[Int], fp: List[Float64]) raises -> List[Int]:
+def opt_resident_open[OPT2: Bool = False](ip: List[Int], fp: List[Float64]) raises -> List[Int]:
     """An element-wise optimizer's handle: ip = [n, kind, flags], fp = [lr,
     f1, f2, eps, weight_decay, f7] (the step's configuration; it decides
     which slots `op_opt` uses, `opt_slots`, and only those are kept, zero
@@ -380,7 +385,7 @@ def opt_resident_open(ip: List[Int], fp: List[Float64]) raises -> List[Int]:
     var n = ip[0]
     if n < 1:
         raise Error("optimizer_resident_open: n must be >= 1")
-    var cfg = _opt_of(ip, 1, fp, 1)
+    var cfg = _opt_of[OPT2](ip, 1, fp, 1)
     var u = opt_slots(cfg)
     var used = (1 if u[0] else 0) | (2 if u[1] else 0) | (4 if u[2] else 0)
     var h = _open(RES_ELEMENTWISE, n, used, 0, List[Int](), List[Float32]())
@@ -673,10 +678,11 @@ def _stream_step[NEG: Bool = False](mut ex: DeviceExec, a0: Args, ps: List[Int],
     ex.sync()
 
 
-def opt_resident_step[NEG: Bool = False](handle: Int, addrs: List[Int], ip: List[Int],
-                      fp: List[Float64]) raises -> Int:
+def opt_resident_step[NEG: Bool = False, OPT2: Bool = False](
+    handle: Int, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """One element-wise step with the state on the device. NEG (lane w661, task O): torch's maximize=True, the
-    OP_OPT_NEG launch (the gradient uploaded as given and negated in the kernel's register).
+    OP_OPT_NEG launch (the gradient uploaded as given and negated in the kernel's register). OPT2 (lane w703a): RAdam
+    and Adadelta, the one launch of autograd/nn_optim.mojo nn_opt2_step.
     addrs = [param_0 .. param_{J-1}, grad_0 .. grad_{J-1}, scalars];
     ip = [J, kind, flags, t, t0, size_0 .. size_{J-1}]; fp = [lr, f1, f2,
     eps, weight_decay, f7]; scalars as `opt_step_py`'s (float32[3] after
@@ -699,7 +705,7 @@ def opt_resident_step[NEG: Bool = False](handle: Int, addrs: List[Int], ip: List
     for j in range(J):
         sizes.append(ip[5 + j])
     var pg = _tensors(addrs, J, sizes, n)
-    var cfg = _opt_of(ip, 1, fp, 1)
+    var cfg = _opt_of[OPT2](ip, 1, fp, 1)
     var u = opt_slots(cfg)
     var want = (1 if u[0] else 0) | (2 if u[1] else 0) | (4 if u[2] else 0)
     if (want & used) != want:
@@ -717,7 +723,11 @@ def opt_resident_step[NEG: Bool = False](handle: Int, addrs: List[Int], ip: List
     var ex = DeviceExec()
     var P = ex._alloc(n, False)
     var G = ex._alloc(n, False)
-    comptime if OPT_STREAM:
+    comptime if OPT2:
+        _upload_all(ex, P, G, pg[0], pg[1], sizes)
+        nn_opt2_step[DeviceExec, NEG](ex, cfg, t, Float32(fp[0]), P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), n)
+        _download_all(ex, P, pg[0], sizes)
+    elif OPT_STREAM:
         # an unused slot names P (never read by op_opt for that kind)
         var a0 = _opt_args(cfg, st, t, Float32(fp[0]), P, G, _slot_ptr(h, 0) if u[0] else P,
                            _slot_ptr(h, 1) if u[1] else P, _slot_ptr(h, 2) if u[2] else P)
@@ -740,11 +750,12 @@ def lamb_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
     """One LAMB step with exp_avg / exp_avg_sq and the table on the device
     (`lamb_core`). addrs = [param_0 .. param_{J-1}, grad_0 .. grad_{J-1},
     scalars]; ip = [J, t, flags]; fp = [lr, beta1, beta2, eps,
-    weight_decay, max_grad_norm, t0]; scalars as `lamb_step_impl`'s. The
+    weight_decay, max_grad_norm, t0 (, the clip's coefficient taken over
+    several groups' gradients)]; scalars as `lamb_step_impl`'s. The
     tensor sizes are the handle's offsets. Returns n."""
     var h = _handle(handle, RES_LAMB)
-    if len(ip) != 3 or len(fp) != 7:
-        raise Error("lamb_resident_step: requires 3 integer and 7 float parameters")
+    if len(ip) != 3 or len(fp) < 7 or len(fp) > 8:
+        raise Error("lamb_resident_step: requires 3 integer and 7 (or 8) float parameters")
     var pool = _RES.get_or_create_ptr()
     var nt = pool[].nt[h]
     var n = pool[].n[h]
@@ -776,9 +787,15 @@ def lamb_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
     var ratio = ex._alloc(nt, False)
     var scal = ex._alloc(1, False)
     var TAB = FP(unsafe_from_address=Int(pool[].tab[h].unsafe_ptr()))
-    lamb_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), U, TAB, partsA, partsB, nrm, ratio, scal,
-              n, nt, nb, flags, Float32(fp[0]), Float32(fp[1]), Float32(fp[2]), Float32(fp[3]), Float32(fp[4]),
-              Float32(fp[5]), bias[0], bias[1])
+    if len(fp) == 8:
+        lamb_scale_given(ex, scal, Float32(fp[7]))
+        lamb_core_scaled(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), U, TAB, partsA, partsB, ratio, scal, n, nt, nb,
+                         flags, Float32(fp[0]), Float32(fp[1]), Float32(fp[2]), Float32(fp[3]), Float32(fp[4]),
+                         bias[0], bias[1])
+    else:
+        lamb_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), U, TAB, partsA, partsB, nrm, ratio, scal,
+                  n, nt, nb, flags, Float32(fp[0]), Float32(fp[1]), Float32(fp[2]), Float32(fp[3]), Float32(fp[4]),
+                  Float32(fp[5]), bias[0], bias[1])
     _download_all(ex, P, pg[0], sizes)
     if (flags & 8) != 0:
         sc.unsafe_store(0, bias[2])

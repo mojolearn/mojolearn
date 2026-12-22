@@ -2859,8 +2859,8 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     `_call_locks`: an optimizer's calls lock the states it holds), so params_ does not move between the VIEW, the step
     that writes it in place and the DONE.
       LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank, dims and
-             PyTorch layout blocks (`wi_torch_blocks`), the dims in the model's own layout (`_expected(..., WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's
-             Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
+             PyTorch layout blocks (`wi_torch_blocks`), the dims in the model's own layout (`_expected(...,
+             WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
       VIEW   (per step): params_' address and length and the layout key. NOTHING IS COPIED: the step writes params_
              in place, exactly the storage `fit`, `train_step` and `apply_gradients` update.
       DONE   (per step, after the write): the resident weight token renewed, so the next predict uploads the new
