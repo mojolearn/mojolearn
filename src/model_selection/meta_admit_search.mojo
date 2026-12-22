@@ -116,6 +116,8 @@ from core.member_state_table import member_state_release  # lane lack-a3 (scorer
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
+# lane w696a: the construction plan and its named-value readers, a leaf both this file and meta_admit_select import
+from model_selection.meta_admit_search_make import meta_admit_search, _at, _value, _exact_int, _estimator_words
 # lane w32-meta: a grid over a composition base (Pipeline, FeatureUnion / ColumnTransformer, TransformedTargetRegressor)
 from ensemble.meta_admit_pipeline import meta_admit_pipeline_serves, meta_admit_pipeline
 from ensemble.meta_admit_union import meta_admit_union_serves, meta_admit_union
@@ -274,28 +276,8 @@ comptime _META_GRID_PENDING = (_PENDING + "a parameter grid over this meta-estim
 # ------------------------------------------------------------ named values
 
 
-def _at(keys: List[String], name: String) -> Int:
-    """The index of the named value `name` (-1: not given). A scan of the handful of named values."""
-    for i in range(len(keys)):  # small-loop(the search's named values)
-        if keys[i] == name:
-            return i
-    return -1
-
-
-def _value(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], name: String) -> SchemaValue:
-    """The value of parameter `name`: the given one, else the schema's default (Python's signature default)."""
-    var i = _at(keys, name)
-    if i >= 0:
-        return values[i].copy()
-    for j in range(len(e.params)):  # small-loop(the search's parameters)
-        if e.params[j].name == name:
-            return e.params[j].default_value.copy()
-    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-
-
-def _exact_int(v: SchemaValue) -> Bool:
-    """An exact int (Python's `type(v) is int`; a bool is not)."""
-    return v.kind == SCHEMA_VALUE_INT
+# `_at`, `_value` and `_exact_int` live in model_selection/meta_admit_search_make.mojo with the construction plan (lane
+# w696a: the module cycle with model_selection/meta_admit_select.mojo), imported at the top
 
 
 def _truthy(v: SchemaValue) -> Bool:
@@ -327,75 +309,11 @@ def _python_str(v: SchemaValue) -> String:
 # ------------------------------------------------------------ THE CONSTRUCTION PLAN
 
 
-def meta_admit_search(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
-                      mut nested: List[MetaNested]) raises -> MemberPlan:
-    """THE CONSTRUCTION PLAN (module note): the base estimator's handle cloned (refused in core/meta_admit.mojo's
-    words: another library's state, a state not made by name, fit- or call-stage options, lent arrays), appended to
-    `nested` (the C owner keeps its fit-stage checks: core/member_host_door.mojo `member_host_nested_fit`; this
-    file's fit admission switches them off, `_nested_checks_off`, and checks each CANDIDATE's own), and a plan of
-    ONE candidate (the base) with the serving head words (`_admit_search_serving` :4074-4079: scoring None, refit
-    True, cv 5): NEW checks it and holds it until the first fit replaces it. `estimator=None` (Python takes it and
-    its fit refuses it) makes a plan whose FIT raises the search's parameter validation words. A SEARCH base (a search
-    over a search, the cross-validation tools' carrier over a search) is taken and admitted again at each fit
-    (`_search_admit`, `meta_search_fresh_plan`; lane w22-meta, was refused as RESULT SHARED NEEDS 1). Once per
-    construction."""
-    var base_value = _value(e, keys, values, "estimator")
-    var n_jobs = _value(e, keys, values, "n_jobs")
-    var cap = meta_admit_cap(Int(n_jobs.integer) if _exact_int(n_jobs) else -1)
-    var head: List[Float64] = [0.0, 0.0, 0.0, 0.0, -1.0, 1.0, 0.0, 0.0]
-    var sels = List[Int32]()
-    msel_scorer_group_words(head, 0, -1, MselScorerOptions(), sels)
-    if base_value.kind != SCHEMA_VALUE_ESTIMATOR:
-        # estimator=None (or a value the reader let through): the plan of no member whose FIT raises the search's
-        # parameter validation (THE DOOR'S REFUSAL, core/ensemble_member.mojo `meta_plan_refuse`, as
-        # `_refuse_first` makes it); `meta_search_renew` raises the same words first at a C fit
-        var none = List[MetaNested]()
-        var refused = meta_admit_plan(META_SEARCH_REGRESSOR, 0.0, 5, cap, False, none, List[Float64](), List[Int](),
-                                      head^, List[List[Int32]](), List[List[Int32]]())
-        try:
-            meta_plan_refuse(meta_admit_handle(refused), _estimator_words(e.name, base_value), False)
-        except error:
-            meta_admit_release(refused)
-            raise error^
-        return refused^
-    var base = meta_nested_of_handle(Int(base_value.integer), 0, True)  # lane w22-meta: a search base is renewed
-    var classifier = base.kind_classifier() if base.plan.family == MEMBER_FAMILY_ENSEMBLE else base.classifier()
-    var kind = META_SEARCH_CLASSIFIER if classifier else META_SEARCH_REGRESSOR
-    var one = List[MetaNested]()
-    one.append(base.copy())
-    var plan = meta_admit_plan(kind, 0.0, 5, cap, False, one, List[Float64](), List[Int](), head^,
-                               List[List[Int32]](), List[List[Int32]]())
-    # the clone's owned entries now belong to the plan's entry (`meta_admit_plan` adopted them); the caller's list
-    # keeps the clone for its fit-stage record only
-    base.owned = List[Int]()
-    # THE SPLITTER CV READ AT CONSTRUCTION (lane sfix-meta, smoke p3search:321-329): a cv given as a SPLIT state
-    # handle is read once here into the plan entry (NEW copies it into the state), so a fit after the caller freed
-    # the handle (spec 3.3: the caller may free a nested handle at once) uses this spec, as a Stacking's /
-    # CalibratedClassifierCV's construction spec stays (core/meta_admit_vote.mojo `meta_vote_renew`); while the handle
-    # lives each fit reads it again (`meta_search_renew`). The fit, not the construction, refuses a handle that is no
-    # splitter (the Python search reads its cv at fit): a refusal here is left for the fit to raise in its words.
-    var cv = _value(e, keys, values, "cv")
-    if cv.kind == SCHEMA_VALUE_ESTIMATOR:
-        var spec = MselSplitSpec()
-        try:
-            spec = split_spec_of_handle(Int(cv.integer))
-        except:
-            spec = MselSplitSpec()
-        if spec.kind != MSEL_SPEC_NONE:
-            try:
-                meta_plan_split(meta_admit_handle(plan), spec)
-            except error:
-                meta_admit_release(plan)
-                raise error^
-    nested.append(base^)
-    return plan^
-
-
-def _estimator_words(name: String, value: SchemaValue) -> String:
-    """The search's parameter validation of a missing estimator (`_search_base_refusal` :5540-5543; scikit-learn's
-    InvalidParameterError words, HasMethods('fit'))."""
-    return ("ValueError: The 'estimator' parameter of " + name + " must be an object implementing 'fit'. Got "
-        + schema_text_repr(value) + " instead.")
+# `meta_admit_search` (the construction plan) and `_estimator_words` moved unchanged to
+# model_selection/meta_admit_search_make.mojo (lane w696a): RFECV's construction carrier calls the construction from
+# model_selection/meta_admit_select.mojo, which this file imports for an RFE candidate (`_meta_candidate`); the leaf
+# breaks that module cycle. Imported at the top, so `from model_selection.meta_admit_search import meta_admit_search`
+# still serves its importers
 
 
 # ------------------------------------------------------------ THE SETTINGS (read at fit, the Python door's order)
