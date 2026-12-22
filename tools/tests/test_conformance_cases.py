@@ -661,16 +661,28 @@ def test_a_function_s_state_is_taken_by_states_and_called_on():
     # as on a function that answers only states: nothing else to name
     ([{"function": "io.read", "values": [PATH], "as": "$back"}], "answers only states (data)"),
     # on naming a call's answer (lane w631's held calls): the words say to take the state with states
-    ([{"function": "io.split", "values": [PATH], "as": "$s"}, {"method": "predict", "on": "$s", "arrays": [X]}],
+    ([{"function": "io.split", "values": [PATH], "as": "$s", "states": [{"of": "left", "as": "$l"}]},
+      {"method": "predict", "on": "$s", "arrays": [X]}],
      "$s is a call's answer"),
     # states naming an output the function marks as no state
     ([{"function": "io.split", "values": [PATH], "states": [{"of": "count", "as": "$c"}]}],
      "io.split has no state output count (its state outputs: left)"),
+    # (audit w632a) a served function's new state left untaken: the C replay would never free it
+    ([{"function": "io.read", "values": [PATH]}], "io.read answers the new state data: take it with \"states\""),
+    ([{"function": "io.split", "values": [PATH], "as": "$s", "expect": [{"of": "count", "values": [1]}]}],
+     "io.split answers the new state left: take it with \"states\""),
 ])
 def test_a_returned_state_is_refused_in_words(calls, words):
     with pytest.raises(cc.MemberCaseError) as err:
         _state_case(calls)
     assert words in str(err.value)
+
+
+def test_a_refused_function_call_takes_no_state():
+    # (audit w632a) a call that expects a refusal answers no state: nothing to take, so no `states` is asked of it
+    rec = _state_case([{"function": "io.read", "values": [{"key": "path", "kind": "str", "text": "no_such.bin"}],
+                        "refusal": {"contains": "FileNotFoundError"}}])
+    assert rec["calls"][0]["op"] == "function" and not rec["calls"][0].get("states")
 
 
 def test_the_restored_read_back_and_the_catalog_import_cases_take_their_states():
