@@ -2622,7 +2622,11 @@ def function_lines(f, scope_names, scope, mode=None):
         TYPED_FORMS["functions"][f["path"]] = {
             "scope": scope, "name": name, "struct": struct,
             "order": [(a, "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "plain")
-                      for a in order]}
+                      for a in order],
+            # lane w656 (T9): the wrapper's return type, formals and value fields, for a frozen distribution's methods
+            # (`frozen_lines`)
+            "ret": ret, "formals": list(params),
+            "fields": [field_name(p["name"], False) for p in value_params]}
     return out
 
 
@@ -2729,9 +2733,69 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "inline std::string check_result_object(const std::string &result_class) {",
                     "    check_params params_;", "    params_.estimator = Value();",
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
+    made = [f for f in offered if f["path"] in TYPED_FORMS["functions"]]
+    for module, (_holds, fs) in plan.frozen_modules(made).items():
+        try:
+            out += frozen_lines(module, fs, top, scopes)
+        except (Refused, KeyError) as why:
+            out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
+
+
+def frozen_lines(module, fs, top, scopes):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a C++
+    value in the module's namespace: `const mojolearn::stats::norm::frozen d(loc, scale);` then `d.cdf(x)`. It holds
+    the arrays the module's wrappers take after their first one (their formals and defaults: `stats::t::frozen d(df)`)
+    and the first wrapper's params struct (`cdf_params`, whose fields every wrapper of the module has); each method is
+    the wrapper of that name called with them (the held fields copied into its own params struct): the same call, so
+    the same answer, bit for bit. Nothing is checked or computed here."""
+    path, scope, names = module_scope(module, "the frozen form of %s" % module, top, scopes)
+    claim(scope, names, "frozen", "the frozen form of %s" % module)
+    first = TYPED_FORMS["functions"][fs[0]["path"]]
+    n_arrays = len(first["order"])
+    held = first["formals"][1:n_arrays]
+
+    def arg_of(formal):
+        return formal.split("=")[0].split("&")[-1].strip()
+    args = [arg_of(x) for x in held]
+    for f in fs:
+        rec = TYPED_FORMS["functions"][f["path"]]
+        if ([a for a, _k in rec["order"][1:]] != [a for a, _k in first["order"][1:]]
+                or [arg_of(x) for x in rec["formals"][1:len(rec["order"])]] != args
+                or rec["fields"] != first["fields"] or bool(rec["struct"]) != bool(first["struct"])):
+            raise Refused("cpp_template: %s's wrappers do not take the same held arguments" % module)
+    struct = first["struct"]
+    ctor = held + (["const %s &params = %s()" % (struct, struct)] if struct else [])
+    inits = ["%s_(%s)" % (a, a) for a in args] + (["params_(params)"] if struct else [])
+    out = ["", ] + open_namespaces(path) + ["",
+           "/// The frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s%s, and each method is "
+           "the function of that name called with them (the same call, so the same answer, bit for bit)." % (
+               module, ", ".join(args) or "(none)", " and the named values (a %s)" % struct if struct else ""),
+           "struct frozen {"]
+    out += ["    Input %s_;  ///< the held array %s" % (a, a) for a in args]
+    if struct:
+        out.append("    %s params_;  ///< the held named values (every method's params struct has these fields)" % struct)
+    out += ["    /// Freezes %s: the arrays as the functions take them after their first, then the named values." % module,
+            "    explicit frozen(%s)%s {}" % (", ".join(ctor), (" : " + ", ".join(inits)) if inits else "")]
+    for f in fs:
+        rec = TYPED_FORMS["functions"][f["path"]]
+        own = arg_of(rec["formals"][0])
+        target = "::%s::%s" % (rec["scope"], rec["name"])
+        call_args = [own] + ["%s_" % a for a in args]
+        body = []
+        if struct and rec["struct"] == struct:
+            call_args.append("params_")
+        elif struct:
+            body.append("        %s params;" % rec["struct"])
+            body += ["        params.%s = params_.%s;" % (fd, fd) for fd in rec["fields"]]
+            call_args.append("params")
+        body.append("        return %s(%s);" % (target, ", ".join(call_args)))
+        out += ["    /// %s(%s, the held arrays, the held named values)." % (f["path"], own),
+                "    %s %s(%s) const {" % (rec["ret"], rec["name"], rec["formals"][0])] + body + ["    }"]
+    out += ["};", ""] + close_namespaces(path)
+    return out
 
 
 def verify_hpp(verify, top):
