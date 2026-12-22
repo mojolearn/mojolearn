@@ -9,6 +9,8 @@
   kinds 17 .. 21 the layer specifications Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D (their words are
     the core record's, written by autograd/sequential_admit.mojo `sequential_spec_hook`; Sequential.add reads them
     through the handle; the state holds nothing else)
+  kinds 128 .. 1023 the layer declarations (mojolearn.nn's Linear, ReLU, LazyConv2d, ...; lane w640), held as the
+    specifications are (autograd/sequential_admit.mojo `sequential_decl_hook`)
 
 ONE BODY. LayerNorm's forward and backward are the model entry's SEQ_LAYER_NORM operation (sequence/
 sequence_ops_dispatch.mojo: aa [x, weight or 0, bias or 0, y out, dy or 0, dx out, dweight out, dbias out], pp [M, D,
@@ -50,7 +52,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
-from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC_WORDS
+from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC_WORDS, seq_is_decl_kind
 # lane parity-nn2: LayerNorm's device tensors, the one mechanism of lane nn-graph2 (a device tensor through C is a
 # tensor id of an ops.Session: autograd/session_tensor_io.mojo; the call readers of the NN_LAYER family's graph member)
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
@@ -821,7 +823,9 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a layer member takes its kind word")
         var w = _F64P(unsafe_from_address=call[].params)
         var kind = Int(w[0])
-        if kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D:
+        # lane w640 (S4): the layer declarations (kinds SEQ_DECL_FIRST ..; autograd/sequential_admit.mojo) hold their
+        # words as a specification does
+        if (kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D) or seq_is_decl_kind(kind):
             if call[].param_count != SEQ_SPEC_WORDS:
                 raise Error("member ABI: a layer specification takes " + String(SEQ_SPEC_WORDS) + " parameters")
             var spec = NnLayerSlot()

@@ -1931,6 +1931,153 @@ def seq_spec_method(kind: Int) -> String:
     return "afno2d"
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# THE LAYER DECLARATIONS (lane w640, task S4 of docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md, option D): PyTorch-style
+# layer objects (`nn.Linear(784, 128)`, `nn.ReLU()`, `nn.LazyConv2d(8, 3)`) for `Sequential(*layers)` and
+# `Sequential.append`. ONE schema row per layer: the Sequential method row (core/schema/nn_sequential.json) carries a
+# "declaration" entry, and tools/ops/gen_member_schema.py `declaration_estimators` makes the class from it (family
+# NN_LAYER, role spec, kinds SEQ_DECL_FIRST ..): the method's parameters with the same names, defaults and order,
+# behind an optional explicit input size (torch's in_features / in_channels / num_features, which the method and the
+# Lazy class infer) and an optional `inplace` (accepted, the answer is the same). Its admission is THE METHOD'S OWN
+# BODY (`seq_layer_words`, below the hook), so a declaration and a builder call make the same record.
+#
+# THE DECLARATION'S WORDS (26, as a specification's: Sequential.add / append and Sequential(*layers) read them through
+# the handle, autograd/sequential_describe.mojo `seq_add_spec`): [0] its kind; [1] 1: an explicit input size given;
+# [2] that size; [3] 0; [4 .. 14] the method's form words (`seq_layer_words`; a layer without arguments: zeros, its
+# record taken from the query at add); [15] the method's query, [16] 1: the class has the explicit size parameter
+# first, [17] 1: the class has `inplace` last, [18] the size's name and axis (SEQ_DECL_SIZE_*): words 15 .. 18 are the
+# class's FIXED words (the generator writes them from the row), read here and at add. Nothing of it is read after
+# the layer is appended: a fit runs the model's records, whichever form built them (Care: once per declaration).
+comptime SEQ_DECL_FIRST = 128
+comptime SEQ_DECL_LAST = 1023
+comptime SEQ_DECL_W_QUERY = 15
+comptime SEQ_DECL_W_FIRST = 16
+comptime SEQ_DECL_W_LAST = 17
+comptime SEQ_DECL_W_SIZE = 18
+#: the explicit size's name and the input axis it is checked on (word 18)
+comptime SEQ_DECL_SIZE_NONE = 0
+comptime SEQ_DECL_SIZE_IN_FEATURES = 1    # the last axis (Linear)
+comptime SEQ_DECL_SIZE_IN_CHANNELS = 2    # the first sample axis (the convolutions)
+comptime SEQ_DECL_SIZE_NUM_FEATURES = 3   # the first sample axis (the batch and instance norms)
+comptime SEQ_DECL_SIZE_INPUT_SIZE = 4     # the last axis (the recurrent layers)
+comptime SEQ_DECL_SIZE_NORMALIZED = 5     # the last axis (RMSNorm's normalized_shape, one integer)
+#: the Sequential layer methods by query (core/schema/nn_sequential.json "query" 0 .. 106, THE QUERIES below); a
+#: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_problems` checks this text
+#: against the schema's queries, so the two cannot drift.
+comptime SEQ_LAYER_METHOD_NAMES = (
+    "linear relu sigmoid tanh softmax log_softmax layer_norm dropout residual reshape permute flatten conv2d "
+    + "max_pool2d avg_pool2d conv1d max_pool1d avg_pool1d adaptive_avg_pool1d conv3d max_pool3d avg_pool3d "
+    + "adaptive_avg_pool3d conv_transpose3d upsample3d batch_norm3d instance_norm3d branch concat residual_block "
+    + "parallel silu gelu softplus identity leaky_relu elu prelu mish hardswish hardsigmoid relu6 hardtanh selu celu "
+    + "softsign tanhshrink logsigmoid hardshrink softshrink threshold softmin glu rms_norm rotary multiply narrow "
+    + "embedding attention lstm gru rnn batch_norm1d batch_norm2d group_norm instance_norm1d instance_norm2d flip "
+    + "afno2d selective_scan ssd_scan trapezoid_scan lm_head mamba1_block mamba2_block mamba3_block "
+    + "transformer_block moe gcn_conv sage_conv gat_conv gin_conv spectral_conv1d gated multihead_attention "
+    + "positional_encoding transformer_encoder_layer transformer_decoder_layer transformer_encoder "
+    + "transformer_decoder conv_transpose1d conv_transpose2d adaptive_avg_pool2d adaptive_max_pool2d "
+    + "adaptive_max_pool1d global_max_pool zero_pad1d zero_pad2d constant_pad1d constant_pad2d reflection_pad1d "
+    + "reflection_pad2d replication_pad1d replication_pad2d upsample pixel_shuffle pixel_unshuffle"
+)
+
+
+@always_inline
+def seq_is_decl_kind(kind: Int) -> Bool:
+    """Whether `kind` is a layer declaration's (two compares)."""
+    return kind >= SEQ_DECL_FIRST and kind <= SEQ_DECL_LAST
+
+
+def seq_layer_method_of_query(query: Int) raises -> String:
+    """The layer method of query `query` (SEQ_LAYER_METHOD_NAMES): one walk over the names, once per declaration
+    made or added (never in a fit)."""
+    var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
+    if query < 0 or query >= len(names):
+        raise Error("RuntimeError: mojolearn core: no Sequential layer method of query " + String(query))
+    return String(names[query])
+
+
+def seq_decl_size_name(code: Int) -> String:
+    """The explicit size parameter's name of size code `code` (word 18), for the refusals."""
+    if code == SEQ_DECL_SIZE_IN_FEATURES:
+        return "in_features"
+    if code == SEQ_DECL_SIZE_IN_CHANNELS:
+        return "in_channels"
+    if code == SEQ_DECL_SIZE_NUM_FEATURES:
+        return "num_features"
+    if code == SEQ_DECL_SIZE_INPUT_SIZE:
+        return "input_size"
+    return "normalized_shape"
+
+
+@always_inline
+def seq_decl_size_last_axis(code: Int) -> Bool:
+    """Whether size code `code` is checked against the input's last axis (else its first sample axis)."""
+    return (code == SEQ_DECL_SIZE_IN_FEATURES or code == SEQ_DECL_SIZE_INPUT_SIZE
+            or code == SEQ_DECL_SIZE_NORMALIZED)
+
+
+def _fixed_word(e: SchemaEstimator, at: Int) -> Float64:
+    """Fixed NEW word `at` of `e` (0.0 when the row fixes none there)."""
+    for k in range(len(e.fixed_index)):  # small-loop(the class's few fixed words)
+        if e.fixed_index[k] == at:
+            return e.fixed_value[k]
+    return 0.0
+
+
+def seq_decl_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List[Float64]:
+    """A layer declaration's words (above) from its parameters' final values in its signature order: the explicit
+    size (when the class has one) checked as the method checks a count, the method's arguments admitted by the
+    method's own body, `inplace` taken as given."""
+    var w = List[Float64](length=SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(e.kind)
+    var query = Int(_fixed_word(e, SEQ_DECL_W_QUERY))
+    var first = Int(_fixed_word(e, SEQ_DECL_W_FIRST))
+    var last = Int(_fixed_word(e, SEQ_DECL_W_LAST))
+    var size = Int(_fixed_word(e, SEQ_DECL_W_SIZE))
+    w[SEQ_DECL_W_QUERY] = Float64(query)
+    w[SEQ_DECL_W_FIRST] = Float64(first)
+    w[SEQ_DECL_W_LAST] = Float64(last)
+    w[SEQ_DECL_W_SIZE] = Float64(size)
+    if first + last > len(f):
+        raise Error("RuntimeError: mojolearn core: " + e.name + " packs fewer values than its fixed words name")
+    if first == 1 and f[0].kind != SCHEMA_VALUE_NONE:
+        w[1] = 1.0
+        w[2] = Float64(_pos(f[0], seq_decl_size_name(size), 1))
+    var args = List[SchemaValue](capacity=len(f) - first - last)
+    for k in range(first, len(f) - last):  # small-loop(the method's arguments)
+        args.append(f[k].copy())
+    var method = seq_layer_method_of_query(query)
+    var record = seq_layer_words(method, args)
+    if len(record) > SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "'s layer form is longer than a declaration holds")
+    for k in range(len(record)):  # small-loop(one layer's form words)
+        w[SEQ_SPEC_RECORD + k] = record[k]
+    return w^
+
+
+def sequential_decl_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                         validate: Bool) raises:
+    """A layer declaration's admission and words (above), on its first parameter. Once per construction."""
+    try:
+        var w = seq_decl_words(e, finals)
+        for k in range(len(w)):  # small-loop(the declaration's words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+def seq_decl_form(w: List[Float64], at: Int) raises -> List[Float64]:
+    """The form words a declaration's words (spec word k at w[at + k]) append: the method's form its construction
+    admitted, or, for a layer without arguments (nothing was packed: no parameter carried the hook), the method's own
+    words with no arguments (`seq_layer_words` of an empty list, the bare record)."""
+    if w[at + SEQ_SPEC_RECORD] != 0.0:
+        var form = List[Float64](capacity=SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD)
+        for k in range(SEQ_SPEC_RECORD, SEQ_DECL_W_QUERY):  # small-loop(one layer's form words)
+            form.append(w[at + k])
+        return form^
+    return seq_layer_words(seq_layer_method_of_query(Int(w[at + SEQ_DECL_W_QUERY])), List[SchemaValue]())
+
+
 def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
     """A specification's words (above) from its parameters' final values in its class's signature order (the
     door's `_sequential_layer_spec`, its checks in its order and words)."""
@@ -2022,12 +2169,66 @@ def sequential_add_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             return
         if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
             raise Error("ValueError: kind must name a supported Sequential layer")
-        ref spec = v.nested[0].words
-        if len(spec) != SEQ_SPEC_WORDS or Int(spec[0]) < SEQ_SPEC_CONV3D or Int(spec[0]) > SEQ_SPEC_AFNO2D:
-            raise Error("ValueError: kind must name a supported Sequential layer")
-        schema_word_put(words, 0, Float64(SEQ_FORM_SPEC))
-        for k in range(SEQ_SPEC_WORDS):  # small-loop(the specification's words)
-            schema_word_put(words, 1 + k, spec[k])
+        var w = seq_spec_form_words(v.nested[0].words, v.nested[0].name)
+        for k in range(len(w)):  # small-loop(the specification's form words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+def seq_is_spec_words(spec: List[Float64]) -> Bool:
+    """Whether `spec` are a layer specification's or a layer declaration's words (their count and kind word)."""
+    if len(spec) != SEQ_SPEC_WORDS:
+        return False
+    var kind = Int(spec[0])
+    return (kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D) or seq_is_decl_kind(kind)
+
+
+def seq_spec_form_words(spec: List[Float64], name: String) raises -> List[Float64]:
+    """The SEQ_FORM_SPEC words ([7, the 26 words]) Sequential.append and Sequential(*layers) append for a nested
+    layer object's words; a nested object that is not a layer specification or declaration is refused in the words
+    every language shows (a framework's own module, a model with a Python forward, is never run). Once per layer."""
+    if not seq_is_spec_words(spec):
+        if name == "Sequential":
+            raise Error("TypeError: a Sequential is not a layer of another Sequential here: give its layers in order, "
+                + "or nest it with residual_block(body) or parallel(*branches)")
+        raise Error("TypeError: " + (name if name.byte_length() > 0 else String("the object")) + " is not a "
+            + "Mojolearn layer (mojolearn.nn); a module with its own Python forward is not run: export the model with "
+            + "torch.onnx.export and load it with mojolearn.import_model")
+    var w = List[Float64](capacity=1 + SEQ_SPEC_WORDS)
+    w.append(Float64(SEQ_FORM_SPEC))
+    for k in range(SEQ_SPEC_WORDS):  # small-loop(the specification's words)
+        w.append(spec[k])
+    return w^
+
+
+#: Sequential(*layers)'s words after the input_shape's (lane w640, S4): NEW word SEQ_NEW_LAYERS_AT holds the layer
+#: count, then each layer's SEQ_FORM_SPEC words (1 + SEQ_SPEC_WORDS) in order (sequence/sequential_member.mojo `_new`)
+comptime SEQ_NEW_LAYERS_AT = 8
+comptime SEQ_NEW_LAYER_WORDS = 1 + SEQ_SPEC_WORDS
+
+
+def sequential_layers_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                           validate: Bool) raises:
+    """Sequential(*layers) (PyTorch's nn.Sequential(*modules), lane w640 S4): each layer object's words, in order,
+    after the input_shape's words (SEQ_NEW_LAYERS_AT). No layer: nothing is packed (the words of before). Once per
+    construction."""
+    try:
+        ref v = finals[at]
+        if v.kind == SCHEMA_VALUE_NONE:
+            return
+        if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST and v.kind != SCHEMA_VALUE_ESTIMATOR:
+            raise Error("TypeError: Sequential takes Mojolearn layers (mojolearn.nn) as its positional arguments")
+        if len(v.nested) == 0:
+            return
+        schema_word_put(words, SEQ_NEW_LAYERS_AT, Float64(len(v.nested)))
+        var at_word = SEQ_NEW_LAYERS_AT + 1
+        for i in range(len(v.nested)):  # driver-loop: over the declared layers (model structure, once per model)
+            var w = seq_spec_form_words(v.nested[i].words, v.nested[i].name)
+            for k in range(len(w)):  # small-loop(one layer's form words)
+                schema_word_put(words, at_word + k, w[k])
+            at_word += SEQ_NEW_LAYER_WORDS
     except error:
         if validate:
             raise error^

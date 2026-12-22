@@ -220,11 +220,15 @@ from sequence.sequential_member_args import (
 from autograd.sequential_describe import (
     SeqDesc, SeqLayer, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
     SEQ_UNET_OUTPUT_MARK,
+    # lane w640 (S4): the declared input sizes checked when the program is built
+    seq_check_declared,
 )
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_UNET_FORM, SEQ_UNET_WORDS,
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
     SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code, SEQ_CONV3D,
+    # lane w640 (S4): Sequential(*layers)'s words
+    SEQ_NEW_LAYERS_AT, SEQ_NEW_LAYER_WORDS,
 )
 from autograd.sequential_compile_words import (  # lane untangle3: the words leaf (the admission is the schema hook's)
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
@@ -716,6 +720,9 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
             and slot[].prog_sample == sample):
         return
     seq_program(slot[].desc, width, sample, ranked, _seg(slot), slot[].prog, slot[].prog_scal)
+    # lane w640 (S4): a declaration's input size the layers could not check when it was added (one length test for
+    # every other model; once per program rebuild)
+    seq_check_declared(slot[].desc, slot[].prog, slot[].prog_scal)
     var counts = model_counts_native(slot[].prog, slot[].prog_scal)
     slot[].prog_params = counts[0]
     slot[].prog_outputs = counts[1]
@@ -3916,13 +3923,27 @@ def _new(call: _CallP) raises:
     if w[0] != 0.0:
         raise Error("member ABI: unknown Sequential member kind")
     var rank = Int(w[1])
-    if rank < 0 or rank > 6 or call[].param_count != _NEW_FIXED + rank:
+    # lane w640 (S4): Sequential(*layers): after the input_shape's words, at SEQ_NEW_LAYERS_AT, the layer count and
+    # each layer object's SEQ_FORM_SPEC words (autograd/sequential_admit.mojo `sequential_layers_hook`)
+    var layers = 0
+    if call[].param_count > SEQ_NEW_LAYERS_AT:
+        layers = Int(w[SEQ_NEW_LAYERS_AT])
+        if layers < 1 or call[].param_count != SEQ_NEW_LAYERS_AT + 1 + layers * SEQ_NEW_LAYER_WORDS:
+            raise Error("member ABI: a Sequential member's layers take " + String(SEQ_NEW_LAYER_WORDS)
+                + " parameters each after the layer count")
+    if rank < 0 or rank > 6 or (layers == 0 and call[].param_count != _NEW_FIXED + rank):
         raise Error("member ABI: a Sequential member takes 2 + (input_shape rank) parameters")
     var desc = SeqDesc()
     if rank > 0:
         desc.has_shape = True
         for k in range(rank):  # small-loop(the input_shape's dimensions)
             desc.shape.append(Int(w[_NEW_FIXED + k]))
+    for i in range(layers):  # driver-loop: over the declared layers (model structure, once per construction)
+        var at = SEQ_NEW_LAYERS_AT + 1 + i * SEQ_NEW_LAYER_WORDS
+        var form = List[Float64](capacity=SEQ_NEW_LAYER_WORDS)
+        for k in range(SEQ_NEW_LAYER_WORDS):  # small-loop(one layer's form words)
+            form.append(w[at + k])
+        seq_add_form(desc, form)
     call[].state = _mint(desc^)
 
 
@@ -5364,6 +5385,7 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         for k in range(json_count(doc, cwj)):  # small-loop(the classes' weights, once per recipe load)
             c.append(_recipe_number(doc, json_item(doc, cwj, k), "class_weight"))
     slot[].desc.layers = layers^
+    slot[].desc.declared.clear()  # lane w640: a recipe's layers carry no declared size still to check
     slot[].compiled = c^
     slot[].groups = List[Float64]()
     slot[].pg_layers = List[List[Int]]()

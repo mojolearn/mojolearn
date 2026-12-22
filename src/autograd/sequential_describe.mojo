@@ -20,13 +20,16 @@ last index (the recurrent stack, the transformer encoder and decoder layers) or 
 
 Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
 """
-from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2
+from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
     SEQ_FORM_SPEC, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
     SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
     SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
     seq_layer_words,
+    # lane w640 (S4): the layer declarations
+    SEQ_DECL_W_QUERY, SEQ_DECL_W_SIZE, SEQ_DECL_SIZE_IN_CHANNELS, seq_is_decl_kind, seq_layer_method_of_query,
+    seq_decl_size_name, seq_decl_size_last_axis, seq_decl_form,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -48,16 +51,31 @@ struct SeqLayer(Copyable, Movable):
     var args: List[Int]
 
 
+@fieldwise_init
+struct SeqDeclared(Copyable, Movable):
+    """A declared input size not checkable when its layer was added (lane w640, S4: `nn.Linear(784, 128)` first, no
+    input_shape): layer `layer`'s input must have `size` on the axis `code` names (SEQ_DECL_SIZE_*), checked once
+    when a fit or predict builds the program (`seq_check_declared`). `name` the layer method, for the refusal."""
+    var layer: Int
+    var size: Int
+    var code: Int
+    var name: String
+
+
 struct SeqDesc(Copyable, Movable):
-    """A Sequential model's description: its layers in order and its input_shape (`has_shape` False: None)."""
+    """A Sequential model's description: its layers in order and its input_shape (`has_shape` False: None), and the
+    declared input sizes still to check (`declared`; lane w640: empty unless a declaration gave one the layers so far
+    could not check)."""
     var layers: List[SeqLayer]
     var shape: List[Int]
     var has_shape: Bool
+    var declared: List[SeqDeclared]
 
     def __init__(out self):
         self.layers = List[SeqLayer]()
         self.shape = List[Int]()
         self.has_shape = False
+        self.declared = List[SeqDeclared]()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -370,6 +388,40 @@ def seq_sample_shape_here(d: SeqDesc, mut shape: List[Int]) raises -> Bool:
     return True
 
 
+def seq_declared_text(name: String, size_name: String, size: Int, have: Int) -> String:
+    """The refusal of a declared input size its input does not have (PyTorch raises at the first forward)."""
+    return ("ValueError: " + name + ": " + size_name + "=" + String(size) + " but its input has " + String(have)
+        + (" features" if size_name == "in_features" or size_name == "input_size" or size_name == "normalized_shape"
+           else " channels"))
+
+
+def seq_check_declared(d: SeqDesc, program: List[Int], scalars: List[Float64]) raises:
+    """The declared input sizes `seq_add_spec` could not check (SeqDesc.declared), against the program built for the
+    data (lane w640, S4): one parse of the program, only for a model that has such a size (others pay one length
+    test); once per program rebuild (the fit's or predict's first call on a new shape), never per batch."""
+    if len(d.declared) == 0:
+        return
+    var table = List[Float32](capacity=len(scalars))
+    for k in range(len(scalars)):  # driver-loop: over the layers' scalars (model structure)
+        table.append(Float32(scalars[k]))
+    var spec = parse_model(program, table)
+    for k in range(len(d.declared)):  # driver-loop: over the declared sizes (model structure)
+        ref want = d.declared[k]
+        var have: Int
+        if seq_decl_size_last_axis(want.code):
+            # the last axis: every description form records its layers' input widths
+            if want.layer < 0 or want.layer >= len(spec.in_width):
+                continue
+            have = spec.in_width[want.layer]
+        else:
+            # the first sample axis: a ranked description's input shapes (a channel layer needs one)
+            if want.layer < 0 or want.layer >= len(spec.in_shape):
+                continue
+            have = spec.in_shape[want.layer].d[0]
+        if have != want.size:
+            raise Error(seq_declared_text(want.name, seq_decl_size_name(want.code), want.size, have))
+
+
 def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
     """Append the layer a specification's words describe (SEQ_FORM_SPEC: [7, its 26 words]), in_channels checked
     against the channels its input has, an Upsample of a scalar size taking its 3-D kind on a (channels, depth,
@@ -378,28 +430,40 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
         raise Error("RuntimeError: mojolearn core: a Sequential.add specification is " + String(1 + SEQ_SPEC_WORDS)
             + " words")
     var kind = Int(w[1])
-    var name = seq_spec_class(kind)
-    var method = seq_spec_method(kind)
+    var decl = seq_is_decl_kind(kind)
+    var method = seq_layer_method_of_query(Int(w[1 + SEQ_DECL_W_QUERY])) if decl else seq_spec_method(kind)
+    var name = method.copy() if decl else seq_spec_class(kind)
     var has_in = w[2] != 0.0
-    var in_channels = Int(w[3])
-    var by_rank = w[4] != 0.0
+    var in_size = Int(w[3])
+    var by_rank = (not decl) and w[4] != 0.0
+    # the explicit size's name and the input axis it is checked on: a declaration's word 18; a specification's
+    # in_channels on the channels
+    var size_code = Int(w[1 + SEQ_DECL_W_SIZE]) if decl else SEQ_DECL_SIZE_IN_CHANNELS
     var shape = List[Int]()
     var known = False
     if has_in or by_rank:
         try:
             known = seq_sample_shape_here(d, shape)
         except error:
-            raise Error("ValueError: " + name + ": the layer's input is read when it is added, and the layers so far "
-                + "do not form a model on their own (" + String(error) + "); add the layer by its method (Sequential."
-                + method + "), which takes its input when the whole model is built")
+            if by_rank:
+                raise Error("ValueError: " + name + ": the layer's input is read when it is added, and the layers so "
+                    + "far do not form a model on their own (" + String(error) + "); add the layer by its method "
+                    + "(Sequential." + method + "), which takes its input when the whole model is built")
+            known = False  # lane w640 (S4): the explicit size is checked when the model is built (below)
     if has_in:
+        var size_name = seq_decl_size_name(size_code)
         if not known:
-            raise Error("ValueError: " + name + ": in_channels is checked against the layer's input when it is "
-                + "added: give the Sequential an input_shape, or add the layer by its method (Sequential." + method
-                + "), which takes the channels from its input")
-        if shape[0] != in_channels:
-            raise Error("ValueError: " + name + ": in_channels=" + String(in_channels) + " but its input has "
-                + String(shape[0]) + " channels")
+            # lane w640 (S4, PYTORCH_ALIGNMENT part 4 "Inferred and explicit sizes"): the input is not known yet (no
+            # input_shape, or the layers so far need X's shape): the size is checked once, when the fit or predict
+            # builds the model's program (`seq_check_declared`); was refused here
+            d.declared.append(SeqDeclared(len(d.layers), in_size, size_code, name.copy()))
+        else:
+            var have = shape[len(shape) - 1] if seq_decl_size_last_axis(size_code) else shape[0]
+            if have != in_size:
+                raise Error(seq_declared_text(name, size_name, in_size, have))
+    if decl:
+        seq_add_form(d, seq_decl_form(w, 1))
+        return
     var first = 1 + SEQ_SPEC_RECORD
     if by_rank and known and len(shape) == 4:
         first = 1 + SEQ_SPEC_RECORD3

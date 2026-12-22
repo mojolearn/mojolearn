@@ -277,7 +277,8 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
 
 def _nn_layer_rows(kind: Int) -> Int:
     """THE NN_LAYER KIND SPLIT (lane wire-core2; family 64 is asked BY KIND, one place): 0 lane nn-cnn's rows (kinds
-    0-11), 1 lane nn-graph's (12, 13, 15, 16), 2 lane nn2a's (14, 17-21 and MEMBER_ROUTE_KIND_ANY), -1 none (an unknown
+    0-11), 1 lane nn-graph's (12, 13, 15, 16), 2 lane nn2a's (14, 17-21, the layer declarations 128-1023 and
+    MEMBER_ROUTE_KIND_ANY), -1 none (an unknown
     kind or MEMBER_ROUTE_KIND_NONE). A few compares, once per construction or route question."""
     if nncnn_kind_served(kind):
         return 0
