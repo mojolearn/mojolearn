@@ -36,8 +36,7 @@ from x_cluster.bodies import (
     link_squared,
 )
 from cluster.plus_plus_cells import FM_VAL, FM_PROD
-from x_cluster.tree_bodies import TREE_WALK_MAX, TREE_WALK_STATS
-from x_cluster.tree_slots import TreeSlots, tree_slots
+from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from hierarchy.linkage_matrix import linkage_matrix
 
 #: linkage's metric codes (x_cluster/agglo.mojo `agglo_tree`): SciPy's names euclidean, sqeuclidean, cityblock,
@@ -221,9 +220,31 @@ def inconsistency_admit(r: List[Float32], m: Int) raises:
         raise Error("ValueError: Inconsistency matrix 'R' contains negative link counts.")
 
 
-def _tree_slots[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> TreeSlots:
-    """The admitted tree on the column (x_cluster/tree_slots.mojo)."""
-    return tree_slots(ops, tree.children, tree.hgt, tree.n)
+struct _TreeSlots(Copyable, Movable):
+    """The tree's slots on the column: children, parent, heights, leaf counts."""
+    var children: Int
+    var parent: Int
+    var hgt: Int
+    var sizes: Int
+
+    def __init__(out self, children: Int, parent: Int, hgt: Int, sizes: Int):
+        self.children = children
+        self.parent = parent
+        self.hgt = hgt
+        self.sizes = sizes
+
+
+def _tree_slots[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> _TreeSlots:
+    """Upload the tree once and build its parent table and leaf counts on the column."""
+    var n = tree.n
+    var m = n - 1
+    var cs = ops.put_i(tree.children)
+    var ps = ops.zeros_i(n + m)
+    ops.tree_parent(cs, n, m, ps)
+    var hs = ops.put(tree.hgt)
+    var ss = ops.zeros_i(m)
+    ops.tree_walk(TREE_WALK_SIZE, cs, ps, hs, hs, 1, 0, n, n, ss, hs)
+    return _TreeSlots(cs, ps, hs, ss)
 
 
 def _depth_admit(depth: Int) raises:

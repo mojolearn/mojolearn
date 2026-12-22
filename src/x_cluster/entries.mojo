@@ -561,13 +561,13 @@ def agglo_entry[O: ClusterOps](
     var dist = List[Float32]()
     var n_cc = 1
     var edge_mode = ip[6] if len(ip) > 6 else 0
-    # lane w702: scikit-learn's child order for the single linkage it runs by its own spanning tree walk: no
-    # connectivity graph, and a metric of its DistanceMetric (euclidean -1, the pdist_cell ones but cosine 4; cosine and
-    # a precomputed matrix go to SciPy's linkage there, whose lower-id-first order is the loop's)
-    var prim_order = ip[2] == LINK_SINGLE and ip[4] < 0 and ip[3] < 4 and ip[5] == ip[0] - 1
+    # lane w702: scikit-learn's walk for the single linkage it runs by its own spanning tree walk: no connectivity
+    # graph, and a metric of its DistanceMetric (euclidean -1, the pdist_cell ones but cosine 4; cosine and a
+    # precomputed matrix go to SciPy's linkage there, whose lower-id-first order is the loop's)
+    var single_walk = ip[2] == LINK_SINGLE and ip[4] < 0 and ip[3] < 4 and ip[5] == ip[0] - 1
     agglo_tree(
         ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode,
-        x_slot, prim_order,
+        x_slot, single_walk,
     )
     var out = ClusterOut()
     var cut = ip[7] if len(ip) > 7 else -1

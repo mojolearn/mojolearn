@@ -14,7 +14,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from x_cluster.bodies import FPtr, IPtr
 from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
-    tree_node_size, tree_min_edge_cell,
+    tree_node_size,
 )
 
 
@@ -143,15 +143,6 @@ def tree_cophenet_kernel(
     while k < pairs:
         tree_cophenet_cell(t, k, ch, sizes, pos, start, order, hgt, N, dst)
         k += Int(block_dim.x)
-
-
-def tree_min_edge_kernel(
-    ch: IPtr, par: IPtr, sizes: IPtr, pos: IPtr, start: IPtr, order: IPtr, hgt: FPtr, dm: FPtr, n: Int32, dst: IPtr,
-):
-    """Leaf t's part of every merge's closest pair (`tree_min_edge_cell`)."""
-    var t = _tid()
-    if t < Int(n):
-        tree_min_edge_cell(t, ch, par, sizes, pos, start, order, hgt, dm, Int(n), dst)
 
 
 def tree_tour_kernel(ch: IPtr, par: IPtr, sizes: IPtr, n: Int32, m: Int32, ent: IPtr, ext: IPtr):

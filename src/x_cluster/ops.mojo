@@ -481,6 +481,13 @@ trait ClusterOps(KmeansPlusPlusOps):
         ward; the merged cluster takes the union of the edges)."""
         ...
 
+    def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
+        """Prim's walk from row 0 over the n x n distances in the float slot
+        `dm` (n >= 2, only read), the lowest row on a tie (x_cluster/
+        single_order.mojo, `single_walk_cell`): `order` takes the n rows as
+        visited, step[i] the distance at which order[i + 1] was reached."""
+        ...
+
     # ------------------------------------------------------------------
     # THE n-SIZED POST-PROCESSING (lane cgr2-cluster, 2026-10-03): the parts
     # of OPTICS, MeanShift, AffinityPropagation, the mixtures and k-means++
@@ -559,15 +566,6 @@ trait ClusterOps(KmeansPlusPlusOps):
     ) raises:
         """Float slot dst (n (n - 1) / 2): the condensed cophenetic
         distances, every pair i < j the height of the merge that joins it."""
-        ...
-
-    def tree_min_edge(
-        mut self, children: Int, parent: Int, sizes: Int, pos: Int, start: Int, order: Int, hgt: Int, dm: Int, n: Int,
-        dst: Int,
-    ) raises:
-        """Int slot dst (m, Int32.MAX before the call): each merge's closest
-        pair of rows i < j as i * n + j, of a single-linkage tree over the
-        distances in the float slot dm (n x n) (`tree_min_edge_cell`)."""
         ...
 
     def tree_flat(
