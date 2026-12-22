@@ -471,7 +471,7 @@ def test_waiting_compiles_take_free_cores_by_priority_then_longest_first(tmp_pat
             stops.append(1)
             (d / "wait" / str(other)).unlink()   # the one ahead took its core and left
 
-        fd, i = sched.take_slot(d, 1, me, sched.slot_rank(1, 50.0, 2), clock=clock)
+        fd, i = sched.take_slot(d, 1, me, sched.slot_rank(1, 50.0, 2), clock=clock, others=lambda: 0)
     finally:
         waiter.kill()
         waiter.wait()
@@ -527,3 +527,90 @@ def test_the_plan_command_reads_a_history_and_a_unit_map(tmp_path, capsys):
     assert "PLAN sm_80 fast (priority 1): 3 libraries" in out and "3 never measured" in out
     # 6 compiles on 32 cores: all at once, the wall is the longest (the default, 3600 s)
     assert out.strip().splitlines()[-1] == "CAP %d" % sched.plan_cap(sched.UNMEASURED_DEFAULT_S)
+
+
+# ---------------------------------------------------------------- audit w645a: the cases the lane's tests left out
+
+def test_a_killed_holder_never_keeps_its_core(tmp_path):
+    # a stale token must not shrink the box for the rest of the job: the lock dies with its process (flock), and the
+    # run entry of a process that is gone is removed where it is read
+    import os
+    import signal
+    import subprocess
+    d = tmp_path / "slots"
+    (d / "run").mkdir(parents=True)
+    code = ("import sys, time; sys.path.insert(0, %r); import compile_sched as s; fd = s._try_slot(%r, 0); "
+            "print('held' if fd is not None else 'no', flush=True); time.sleep(120)" % (str(ROOT / "tools" / "ops"), str(d)))
+    holder = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert sched.free_slots(d, 2) == [1]
+        (d / "run" / str(holder.pid)).write_text("u1\thost\tidentical\t/o/libmojolearn_unit_u1.so\t0\t1\n")
+        os.kill(holder.pid, signal.SIGKILL)
+        holder.wait()
+    finally:
+        if holder.poll() is None:
+            holder.kill()
+            holder.wait()
+    assert sched.free_slots(d, 2) == [0, 1]
+    assert sched.running_units(d) == {} and not (d / "run" / str(holder.pid)).exists()
+
+
+def _proc(root, pid, argv, nice=0):
+    p = root / str(pid)
+    p.mkdir(parents=True)
+    (p / "cmdline").write_bytes(b"\0".join(w.encode() for w in argv) + b"\0")
+    # /proc/<pid>/stat: pid (comm) state, then fields 4..; the nice is field 19
+    (p / "stat").write_text("%d (%s) %s\n" % (pid, Path(argv[0]).name, " ".join(["R"] + ["0"] * 15 + [str(nice)] + ["0"] * 5)))
+
+
+def test_the_check_programs_compiles_hold_cores_no_slot_names(tmp_path):
+    proc = tmp_path / "proc"
+    _proc(proc, 101, ["/env/bin/mojo", "build", "-j", "1", "-o", "/w/build/ts/prog_a", "checks/a_check.mojo"])  # a check
+    _proc(proc, 102, ["mojo", "build", "-j", "1", "--emit", "shared-lib", "-o", "/o/libmojolearn_unit_trees.so", "r.mojo"])
+    _proc(proc, 103, ["mojo", "build", "-o", "/w/fast/prog_b", "b.mojo"], nice=10)   # a GPU-target fast program: nice 10
+    _proc(proc, 104, ["python3", "x.py", "mojo", "build"])
+    _proc(proc, 105, ["mojo", "run", "x.mojo"])
+    (proc / "self").mkdir()
+    assert sched.foreign_compiles(str(proc)) == 1
+    assert sched.foreign_compiles(str(tmp_path / "none")) == 0
+    # a waiter at the head takes a free core only while the cores its peers hold plus those compiles leave one
+    d = tmp_path / "slots"
+    (d / "wait").mkdir(parents=True)
+    held = sched._try_slot(d, 0)
+    running = [2]
+
+    def clock(_s):
+        running[0] -= 1   # a check program's compile ended
+
+    fd, i = sched.take_slot(d, 3, 1, sched.slot_rank(0, 100.0, 1), clock=clock, others=lambda: running[0])
+    assert (i, running[0]) == (1, 1)   # 3 cores, 1 held, 2 checks: waited; 1 check left: one free core, taken
+    import os
+    os.close(fd)
+    os.close(held)
+
+
+def test_the_plan_is_the_schedule_on_the_cores_never_all_at_once():
+    # 75 libraries (round 5's three builds of 25) of 100 s on 32 cores: three waves, 300 s, not 100
+    builds = [(label, prio, {"u%02d" % k: (100.0, True) for k in range(25)})
+              for label, prio in (("host identical", 0), ("sm_80 fast", 1), ("gfx942 fast", 1))]
+    sim = sched.simulate_slots(builds, 32)
+    assert sim["wall_s"] == 300.0 and sim["done"]["host identical"] == 100.0
+    assert sched.running_series(sim["start"], sim["end"], 100.0)[:3] == [32, 32, 11]
+
+
+def test_the_cap_of_three_targets_on_one_box_by_hand():
+    # 4 cores; host a 100, b 60 first; then longest first across the two GPU targets: x 90, p 80 at 0, y 30 on b's
+    # core at 60, q 20 on p's at 80: the wall is 100 s; the cap (600 + 100) x 1.5 = 1,050 s -> 18 min, + 20
+    builds = [("host identical", 0, {"a": (100.0, True), "b": (60.0, True)}),
+              ("sm_80 fast", 1, {"x": (90.0, True), "y": (30.0, True)}),
+              ("gfx942 fast", 1, {"p": (80.0, True), "q": (20.0, True)})]
+    sim = sched.simulate_slots(builds, 4)
+    assert sim["start"][("sm_80 fast", "y")] == 60.0 and sim["start"][("gfx942 fast", "q")] == 80.0
+    assert sim["done"] == {"host identical": 100.0, "sm_80 fast": 90.0, "gfx942 fast": 100.0} and sim["wall_s"] == 100.0
+    lines, cap = sched.plan_text(builds, 4)
+    assert cap == 38 == sched.plan_cap(100.0, 0.0, 600.0, 1.5, 20)
+    # the same three on three boxes of 4 cores, one target each: each box's own wall
+    assert [sched.simulate_slots([b], 4)["wall_s"] for b in builds] == [100.0, 90.0, 80.0]
+    # a measured staging replaces the default
+    assert sched.plan_text(builds, 4, staging_s=60.0)[1] == sched.plan_cap(100.0, 0.0, 60.0) == 24
