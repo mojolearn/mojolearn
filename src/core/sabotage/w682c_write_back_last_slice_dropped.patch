@@ -1,0 +1,12 @@
+diff --git a/core/admission_array.mojo b/core/admission_array.mojo
+--- a/core/admission_array.mojo
++++ b/core/admission_array.mojo
+@@ -942,7 +942,7 @@ def admission_write_back(desc: Int, src: Int):
+
+     def _rows(t: Int) {imm desc, imm data, imm src, imm rank, imm swap, imm item, imm part, imm outer, imm inner, imm s0, imm s1, imm chunk}:
+         var lo = t * chunk
+-        var hi = min(lo + chunk, outer)
++        var hi = min(lo + chunk, outer - 1)  # SABOTAGE w682c-write-back-last-slice-dropped (lane w682c, 2026-12-23): the write-back leaves the last row of the first axis unwritten, the copy's values never reaching the caller's memory there
+         var w = _WordsP(unsafe_from_address=desc)
+         for r in range(lo, hi):  # native output marshaling: this task's rows of the first axis
+             var base = data + r * s0

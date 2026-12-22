@@ -4951,7 +4951,8 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
         handle = _function_c(id, keys_in, values_in, block, fields)
     except error:
         # lane w682c: a REFUSED call writes nothing back: each read-back array byte for byte as it was given, else the
-        # lane fails in these words (its refusal text is then not the expected one)
+        # lane fails in these words, which hold none of the refusal's (so a refusal lane's expected words are not
+        # found in them: `_refusal_digest`)
         for w in range(len(lane.written_arrays)):  # small-loop(the arrays the lane reads back: one or two)
             var now = _written_bytes(lane, w, arrays, laid, laid_of)
             var same = len(now) == len(before[w])
@@ -4960,8 +4961,8 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     same = False
                     break
             if not same:
-                raise Error("ValueError: " + _WORDS + lane.name + ": its call was refused (" + String(error)
-                    + ") but changed the array '" + lane.written_arrays[w] + "' it writes in place")
+                raise Error("ValueError: " + _WORDS + lane.name + ": its call was refused but changed the array '"
+                    + lane.written_arrays[w] + "' it writes in place (a refused call writes nothing back)")
         raise error^
     _ = len(arrays)  # the call read the arrays' bytes and shapes in place: alive past it (AGENTS.md part 6)
     _ = len(block.descs)  # lane w682c: the strided descriptors and their buffers, read and written by the call
