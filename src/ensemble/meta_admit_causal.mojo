@@ -57,7 +57,8 @@ from core.member_schema import schema_words_staged_on, schema_check_on, schema_r
 from core.member_schema_cache import schema_estimator_ref
 # (lane w55-schema-tables, 2026-12-13: the indexes are the index module's, not the table's: this file no longer
 # compiles the schema hash. The three estimators are the linear unit's; their rows are asked of it at first use.)
-from core.member_schema_index import (
+# (lane w622-untangle-hubs: compile-time constants still, from their generated leaf; no scan, no name search)
+from core.member_schema_index_names import (
     SCHEMA_INDEX_LOGISTICREGRESSION, SCHEMA_INDEX_LINEARREGRESSION, SCHEMA_INDEX_RIDGE,
 )
 from core.member_schema_types import (

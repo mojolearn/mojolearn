@@ -110,7 +110,8 @@ from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.seam_trees import seam_explain_publish_late
 # lane w55-schema-tables (2026-12-13): the count and each estimator's family and kind from the index
 # (`member_state_schema_of` decodes only the estimators of the family and kind it looks for)
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at
+# (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
+from core.member_schema_directory_source import schema_directory
 from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
@@ -1567,8 +1568,9 @@ def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: 
 def member_state_schema_of(family: Int, kind: Int) raises -> Int:
     """The schema estimator of `family` and `kind` that is not a named constructor (C56), -1 none: what a function's
     "state" output makes when the generator gave no index. A scan of the schema table, once per such state output."""
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per function state output)
-        if schema_family_at(i) != family or schema_kind_at(i) != kind:  # the index's words: nothing is decoded
+    var d = schema_directory()  # lane w622: once, before the scan (the scan reads its digits as before)
+    for i in range(d.count):  # small-loop(the schema's estimators, once per function state output)
+        if d.family_at(i) != family or d.kind_at(i) != kind:  # the directory's words: nothing is decoded
             continue
         ref e = schema_estimator_ref(i)[]
         if e.constructs < 0:

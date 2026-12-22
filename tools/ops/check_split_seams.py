@@ -287,7 +287,8 @@ def read_front(args):
             if local:
                 unit_expr = local.group(1).strip()
             needs = [p for p in params if re.search(r"\b%s\b" % re.escape(p), unit_expr + " " + seam_expr)]
-            needs = [p for p in needs if not re.search(r"\bsplit_unit_of_family\(\s*%s\s*\)" % re.escape(p), unit_expr)
+            needs = [p for p in needs if not re.search(r"\b(?:split|schema)_unit_of_family\(\s*%s\s*\)" % re.escape(p),
+                                                       unit_expr)
                      or calls(text, name)]
             if needs:
                 sites = calls(text, name)
@@ -420,7 +421,10 @@ def check(root=REPO):
             if seam not in ids:
                 problems.append("%s: %s has no id in core/seam_ids*.mojo" % (where, seam))
             unit_expr = resolve(unit_expr, env)
-            fam = re.fullmatch(r"split_unit_of_family\((.*)\)", unit_expr)
+            # lane w622-untangle-hubs: `schema_unit_of_family(family)` (capi/split/front/core/
+            # member_schema_directory_source.mojo, the directory's owners' byte) is the same question by family as
+            # core/split_unit_map_families.mojo `split_unit_of_family`, read from the index unit's directory
+            fam = re.fullmatch(r"(?:split|schema)_unit_of_family\((.*)\)", unit_expr)
             fixed = re.fullmatch(r"SPLIT_UNIT_(\w+)", unit_expr)
             targets = []  # (unit, families, module the single form calls or None)
             via = ""
