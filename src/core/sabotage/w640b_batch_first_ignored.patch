@@ -1,6 +1,6 @@
 --- a/autograd/sequential_admit.mojo
 +++ b/autograd/sequential_admit.mojo
-@@ -478,7 +478,7 @@
+@@ -478,6 +478,6 @@
      layer's own form ...]. autograd/sequential_describe.mojo `seq_add_form` notes the layout on the model (every
      sequence layer of a model must agree) and appends the inner form. Was: batch_first=False refused. Once per layer."""
 -    var time_major = not _flag(batch_first, "batch_first")
