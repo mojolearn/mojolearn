@@ -2290,12 +2290,21 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     for _ in range(p.n_trees):
         trees.append(_RfHostTree(List[Int32](), List[Float32](), List[Int32](), List[Float32](), List[Float32](), List[Int32](), List[Int32](), List[Int64]()))
     var tree_tasks = host_predict_task_count(p.n_trees)
+    # (lane w652; audit w652a) MONO: one constrained tree state a task (`_HostMonoTree`), made here once per fit and
+    # handed to each tree by address; MONO False makes none (an empty list, no allocation) and hands every tree 0
+    var mono_states = List[_HostMonoTree]()
+    comptime if MONO:
+        for _ in range(max(tree_tasks, 1)):  # small-loop(the tree tasks, once per fit)
+            mono_states.append(_HostMonoTree(Int(mono.unsafe_ptr())))
     # The fit loop clock (lane alm-forest, 2026-11-24): read once after the
     # tree slots are allocated, immediately before the first tree, and once
     # after the tree tasks join (the host column has no device to wait on).
     # Nothing is read inside the loop. Measurement only: no bit changes.
     var loop_start = fit_loop_start()
     if tree_tasks <= 1:
+        var serial_state = 0  # (lane w652) MONO: the one task's state; 0 (never read) otherwise
+        comptime if MONO:
+            serial_state = Int(UnsafePointer(to=mono_states[0]))
         for t in range(p.n_trees):
             trees[t] = _rf_host_tree[MULTI, MREG, MONO](
                 t, x, q, labels_i, labels_f, weights, weight_cdf,
@@ -2304,16 +2313,19 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                 label_scale, tree_start, n_sampled, original_cols, max_rounds,
                 weight_qcdf=weight_qcdf,
                 min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes, mo_scales=mo_scales,
-                mono=mono,
+                mono_state=serial_state,
             )
     else:
         var tree_chunk = host_predict_chunk(p.n_trees, tree_tasks)
         var failed = List[Bool](length=tree_tasks, fill=False)
         var messages = List[String](length=tree_tasks, fill=String(""))
         var n_trees = p.n_trees
-        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes, imm mo_scales, imm mono}:
+        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes, imm mo_scales, imm mono_states}:
             var lo = task * tree_chunk
             var hi = min(lo + tree_chunk, n_trees)
+            var task_state = 0  # (lane w652) MONO: this task's own state (no two tasks share one); 0 otherwise
+            comptime if MONO:
+                task_state = Int(UnsafePointer(to=mono_states[task]))
             try:
                 for t in range(lo, hi):
                     trees[t] = _rf_host_tree[MULTI, MREG, MONO](
@@ -2324,7 +2336,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                         original_cols, max_rounds,
                         weight_qcdf=weight_qcdf,
                         min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes, mo_scales=mo_scales,
-                        mono=mono,
+                        mono_state=task_state,
                     )
             except e:
                 failed[task] = True
@@ -2335,6 +2347,7 @@ def rf_host_fit[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
         for k in range(tree_tasks):
             if failed[k]:
                 raise Error(messages[k])
+    _ = len(mono_states)  # (lane w652) the trees reached the task states by address: named again past them
     forest.fit_loop = fit_loop_stop(loop_start, p.n_trees)
     # (lane w610a) the forest's node arrays reserved once at their final length, so the copy below appends without a
     # regrowth (was a doubling regrowth of each array as the trees were appended)
@@ -2503,6 +2516,33 @@ struct _RfHostTree(Movable):
     var leaf_moments: List[Int64]  # (lane w520-s4a) two words a node (`RfHostForest.leaf_moments`), else empty
 
 
+struct _HostMonoTree(Movable):
+    """(lane w652; audit w652a) THE CONSTRAINED TREE'S STATE of one tree task of `rf_host_fit[MONO=True]`, made once
+    a task and reused by each of its trees (cleared at the tree's start), so a constrained tree allocates no list of
+    its own and an unconstrained fit makes none at all: `lo` / `hi` each node's bounds and `mid` its split's middle
+    value, in node order; `vals` the node search's [left, right] children values; `cst` the address of the fit's
+    n_cols constraint words (rf_host_fit's `mono`, alive through the fit)."""
+
+    var cst: Int
+    var lo: List[Float32]
+    var hi: List[Float32]
+    var mid: List[Float32]
+    var vals: List[Float32]
+
+    def __init__(out self, cst: Int):
+        self.cst = cst
+        self.lo = List[Float32]()
+        self.hi = List[Float32]()
+        self.mid = List[Float32]()
+        self.vals = List[Float32](length=2, fill=Float32(0))
+
+
+@always_inline
+def _host_mono_state(addr: Int) -> MutPointer[_HostMonoTree, MutUntrackedOrigin]:
+    """The task's `_HostMonoTree` at `addr` (rf_host_fit's `mono_states`, one a task; read only under MONO)."""
+    return MutPointer[_HostMonoTree, MutUntrackedOrigin](unsafe_from_address=addr)
+
+
 def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     t: Int,
     x: List[Float32],
@@ -2532,7 +2572,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     mo_stride: Int = 0,
     mo_codes: Int = 0,
     mo_scales: List[Float32] = List[Float32](),
-    mono: List[Int32] = List[Int32](),
+    mono_state: Int = 0,
 ) raises -> _RfHostTree:
     """Tree `t` of `rf_host_fit`: its row sample, `NodeQueue` walk, splits,
     partitions and leaves (`fit_forest`'s per-tree body,
@@ -2542,9 +2582,11 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     statement of a tree kept in its order (`rf_host_fit`).
 
     MONO (lane w652): the device's constrained builder (`Builder[..., MONO=True]`) restated: each node's bounds
-    (`t_lo` / `t_hi`, the root's (-inf, inf)), the search with them (`_node_best_split[..., MONO=True]`, which
-    returns the winner's children values), each split node's middle value (`t_mid`), the children's bounds where
-    the push creates them, and the leaves clipped after the leaf loop (`mono_clip`)."""
+    (`_HostMonoTree.lo` / `hi`, the root's (-inf, inf)), the search with them (`_node_best_split[..., MONO=True]`,
+    which returns the winner's children values), each split node's middle value (`mid`), the children's bounds where
+    the push creates them, and the leaves clipped after the leaf loop (`mono_clip`). `mono_state` is the address of
+    the calling task's `_HostMonoTree` (audit w652a: one state a task, cleared per tree, so a tree allocates no list
+    of its own for the constraint); MONO False never reads it (0)."""
     var tree_id = tree_start + t
     var row_ids: List[Int32]
     var n_root = n_sampled
@@ -2573,16 +2615,16 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     t_metric.append(Float32(0))  # every fit (lane w610): the device node's BestMetric, one word a node
     r_begin.append(0)
     r_count.append(n_root)
-    # (lane w652) MONO: each node's bounds and its split's middle value, in node order (empty lists otherwise)
-    var t_lo = List[Float32]()
-    var t_hi = List[Float32]()
-    var t_mid = List[Float32]()
-    var mono_vals = List[Float32]()  # the search's [left, right] children values (two words, MONO only)
+    # (lane w652) MONO: each node's bounds and its split's middle value, in node order, in the task's state (audit
+    # w652a: cleared here, the root's bounds appended; MONO False declares nothing)
     comptime if MONO:
-        t_lo.append(mono_lowest())
-        t_hi.append(mono_highest())
-        t_mid.append(Float32(0))
-        mono_vals = List[Float32](length=2, fill=Float32(0))
+        ref ms = _host_mono_state(mono_state)[]
+        ms.lo.clear()
+        ms.hi.clear()
+        ms.mid.clear()
+        ms.lo.append(mono_lowest())
+        ms.hi.append(mono_highest())
+        ms.mid.append(Float32(0))
     var work = List[HostWorkItem]()
     var head = 0
     if _is_expandable(n_root, 0, leaf_counter, p):
@@ -2626,14 +2668,15 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                 var orig = active[a]
                 var s: HostSplit
                 comptime if MONO:
-                    # (lane w652) the node's bounds; the winner's children values come back in `mono_vals`
+                    # (lane w652) the node's bounds; the winner's children values come back in the state's `vals`
+                    ref ms = _host_mono_state(mono_state)[]
                     var node = items[orig].idx
                     s = _node_best_split[MULTI, MREG, MONO](
                         items[orig], row_ids, q, labels_i, labels_f,
                         classification, n_classes, n_rows, n_cols, p.max_n_bins,
                         p, criterion, label_scale, tree_id, k, sample_offset,
                         weights, wscale, min_weight_leaf, mo_outputs, mo_stride, mo_codes, mo_scales,
-                        Int(mono.unsafe_ptr()), t_lo[node], t_hi[node], Int(mono_vals.unsafe_ptr()),
+                        ms.cst, ms.lo[node], ms.hi[node], Int(ms.vals.unsafe_ptr()),
                     )
                 else:
                     s = _node_best_split[MULTI, MREG](
@@ -2651,7 +2694,8 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                 comptime if MONO:
                     # the device's `_mono_take_vals`: a node that found a split keeps its children's middle value
                     if s.is_valid():
-                        t_mid[items[orig].idx] = mono_middle(mono_vals[0], mono_vals[1])
+                        ref ms = _host_mono_state(mono_state)[]
+                        ms.mid[items[orig].idx] = mono_middle(ms.vals[0], ms.vals[1])
                 if not s.is_valid() and not terminal:
                     retry.append(orig)
             # `advance_batch_replay`'s retry test (`:2290-2301`).
@@ -2768,13 +2812,15 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
             comptime if MONO:
                 # (lane w652) the two children's bounds (`_tree.pyx:266-300`; the device's `_mono_push`), in their
                 # node order: the left child then the right one
-                var b = mono_child_bounds(mono[Int(s.colid)], t_lo[it.idx], t_hi[it.idx], t_mid[it.idx])
-                t_lo.append(b[0])
-                t_hi.append(b[1])
-                t_mid.append(Float32(0))
-                t_lo.append(b[2])
-                t_hi.append(b[3])
-                t_mid.append(Float32(0))
+                ref ms = _host_mono_state(mono_state)[]
+                var col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ms.cst)[Int(s.colid)]
+                var b = mono_child_bounds(col_cst, ms.lo[it.idx], ms.hi[it.idx], ms.mid[it.idx])
+                ms.lo.append(b[0])
+                ms.hi.append(b[1])
+                ms.mid.append(Float32(0))
+                ms.lo.append(b[2])
+                ms.hi.append(b[3])
+                ms.mid.append(Float32(0))
             if _is_expandable(right_count, it.depth + 1, leaf_counter, p):
                 var right_item = HostWorkItem(
                     len(t_colid) - 1, it.depth + 1,
@@ -2910,10 +2956,11 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
     comptime if MONO:
         # (lane w652) `clip_node_value` on every leaf, after the leaf loop: the device's `mono_clip_leaves_kernel`
         # (the leaf clipped into its bounds; a binary classifier's class-1 probability then 1 - p0)
+        ref ms = _host_mono_state(mono_state)[]
         for node in range(n_nodes):  # driver-loop: over one tree's nodes
             if t_left[node] != Int32(-1):
                 continue
-            var v0 = mono_clip(vleaf[node * n_out], t_lo[node], t_hi[node])
+            var v0 = mono_clip(vleaf[node * n_out], ms.lo[node], ms.hi[node])
             vleaf[node * n_out] = v0
             if classification:
                 vleaf[node * n_out + 1] = ftz(Float32(1.0) - v0)
