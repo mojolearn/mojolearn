@@ -627,6 +627,66 @@ def test_the_repository_case_files_pass_the_manifest():
     assert all(set(r["words"]) <= set(cc.V2_WORDS) for r in records)
 
 
+# ---- A STATE A CALL RETURNS (lane w632, module note): taken with `states`, never by the call's own `as` -------------
+
+STATE_MANIFEST = copy.deepcopy(V2_MANIFEST)
+STATE_MANIFEST["functions"] += [
+    {"path": "io.read", "params": [{"name": "path"}], "signature": [{"name": "path"}], "arrays": [],
+     "outputs": [{"name": "data", "kind": "state", "dtype": "I64", "kind_name": "Reg"}]},
+    {"path": "io.split", "params": [{"name": "path"}], "signature": [{"name": "path"}], "arrays": [],
+     "outputs": [{"name": "left", "kind": "state", "dtype": "I64"}, {"name": "count", "kind": "scalar", "dtype": "I64"}]}]
+PATH = {"key": "path", "kind": "str", "text": "{case_dir}/f.bin"}
+
+
+def _state_case(calls):
+    case = {"name": "c", "fixture": "f", "calls": calls}
+    return cc.member_records([("lane", {"source": "a test", "cases": [case]})], STATE_MANIFEST)[0]
+
+
+def test_a_function_s_state_is_taken_by_states_and_called_on():
+    rec = _state_case([{"function": "io.read", "values": [PATH], "states": [{"of": "data", "as": "$d"}]},
+                       {"method": "predict", "on": "$d", "arrays": [X], "as": "$p"},
+                       {"function": "io.split", "values": [PATH], "as": "$s",
+                        "states": [{"of": "left", "as": "$l"}], "expect": [{"of": "count", "values": [1]}]},
+                       {"method": "predict", "on": "$l", "arrays": [X], "expect": [{"same_as": "$p"}]}])
+    read, predict, split, again = rec["calls"]
+    assert read["states"] == [{"of": "data", "at": 0, "as": "$d"}] and read["as"] == ""
+    assert predict["on"] == "$d" and again["on"] == "$l"
+    # (a function with a state beside other outputs: its answer named by as, its state by states)
+    assert split["as"] == "$s" and split["states"] == [{"of": "left", "at": 0, "as": "$l"}]
+    assert "states" in rec["words"] and "function" in rec["words"]
+
+
+@pytest.mark.parametrize("calls, words", [
+    # as on a function that answers only states: nothing else to name
+    ([{"function": "io.read", "values": [PATH], "as": "$back"}], "answers only states (data)"),
+    # on naming a call's answer (lane w631's held calls): the words say to take the state with states
+    ([{"function": "io.split", "values": [PATH], "as": "$s"}, {"method": "predict", "on": "$s", "arrays": [X]}],
+     "$s is a call's answer"),
+    # states naming an output the function marks as no state
+    ([{"function": "io.split", "values": [PATH], "states": [{"of": "count", "as": "$c"}]}],
+     "io.split has no state output count (its state outputs: left)"),
+])
+def test_a_returned_state_is_refused_in_words(calls, words):
+    with pytest.raises(cc.MemberCaseError) as err:
+        _state_case(calls)
+    assert words in str(err.value)
+
+
+def test_the_restored_read_back_and_the_catalog_import_cases_take_their_states():
+    # the repository's two cases of this lane, against the repository's manifest
+    docs = [(lane, doc) for lane, doc in cc.member_case_files(cc.TESTS_DIR) if lane in ("h5ad_write", "catalog_import")]
+    assert sorted(lane for lane, _ in docs) == ["catalog_import", "h5ad_write"]
+    manifest = json.loads(cc.MANIFEST.read_text(encoding="utf-8"))
+    records = {r["name"]: r for r in cc.member_records(docs, manifest)}
+    trip = records["write_h5ad_round_trip"]["calls"]
+    read = next(c for c in trip if c["op"] == "function" and c["name"] == "adapters.h5ad.read_h5ad")
+    assert read["states"] == [{"of": "adata", "at": 0, "as": "$back"}]
+    assert [c["on"] for c in trip if c["op"] == "method" and c["on"] == "$back"] == ["$back"] * 3
+    run = records["mnist_12_import_run"]["calls"]
+    assert [s["as"] for c in run for s in c.get("states", [])] == ["$net", "$g", "$net2"]
+
+
 # ---- THE READER (lane cases-one, 2026-12-10): `read_cases` is the exact inverse of `cases_text` -----------------------
 
 EDGE = {"n": None, "t": True, "f": False, "zero": 0, "neg": -7, "big": 2 ** 70, "nbig": -(2 ** 64) - 1,
