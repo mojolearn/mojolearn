@@ -341,7 +341,7 @@ comptime _Q_SAVE = 119  # save(path, *, optimizer=True) (lane w685: was save_che
 # TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API: one save / load pair) deleted 2026-12-23 by
 # lane w685; code recoverable at lane/w677-nn-state-dict-init a70f804b23: _Q_EXPORT = 120 (export(path), now
 # save(path, optimizer=False): the same `_save_path(slot, call, True)`); query 120 is retired, never reused.
-# Restore: no patch (not an experiment; docs/TOMBSTONES.md "Sequential.save_checkpoint, export and from_checkpoint").
+# Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED: docs/TOMBSTONES.md).
 comptime _Q_SLIDING_WINDOW = 121
 comptime _Q_TRAIN_STEP = 122
 comptime _Q_TRAIN_STEPS = 123

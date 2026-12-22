@@ -1092,7 +1092,7 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
     # TOMBSTONE: SEQUENTIAL_UPSAMPLE3D (removed API: folded into upsample) deleted 2026-12-23 by lane w685; code
     # recoverable at lane/w677-nn-state-dict-init a70f804b23 (the upsample3d branch: mode 'nearest' or 'trilinear'
     # then `_up3`; `_upsample` runs `_up3` for a call that states three spatial axes).
-    # Restore: no patch (not an experiment; docs/TOMBSTONES.md "Sequential.upsample3d folded into upsample").
+    # Restore: experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch (OWED: docs/TOMBSTONES.md).
     if name == "batch_norm3d":
         return _bn(o, 3)
     if name == "instance_norm3d":
@@ -1627,7 +1627,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         return _row_conv_transpose(SEQ_CONV_TRANSPOSE3D, True)
     # TOMBSTONE: SEQUENTIAL_UPSAMPLE3D (removed API) deleted 2026-12-23 by lane w685; code recoverable at
     # lane/w677-nn-state-dict-init a70f804b23 (append('upsample3d')'s defaults row; append('upsample') stays).
-    # Restore: no patch (not an experiment; docs/TOMBSTONES.md).
+    # Restore: experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch (OWED: docs/TOMBSTONES.md).
     if name == "batch_norm3d":
         return _row_norm(SEQ_BATCH_NORM, True, True)
     if name == "instance_norm3d":

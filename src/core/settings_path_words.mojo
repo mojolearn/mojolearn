@@ -52,7 +52,7 @@ def settings_path_span(name: String, words: List[Float64], mut start: Int, mut e
         return False
     # TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API) deleted 2026-12-23 by lane w685; code
     # recoverable at lane/w677-nn-state-dict-init a70f804b23 (`name == "Sequential.from_checkpoint" or`).
-    # Restore: no patch (not an experiment; docs/TOMBSTONES.md).
+    # Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED: docs/TOMBSTONES.md).
     if name == "Sequential.load":
         if n > 1 and Int(words[0]) == _SEQ_CHECKPOINT_FORM:
             start = 1

@@ -67,7 +67,8 @@ lengths form at [2] / [3] / [4 ..].
                           TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API) deleted 2026-12-23
                           by lane w685; recoverable at lane/w677-nn-state-dict-init a70f804b23 (the two schema rows
                           of query 12 and the constructor LanguageModelTrainer.from_checkpoint, now save and load).
-                          Restore: no patch (not an experiment; docs/TOMBSTONES.md).
+                          Restore: experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch (OWED:
+                          docs/TOMBSTONES.md).
   13     PREDICT    0     export_checkpoint_binary(path)   sha256 (admit; a U8 RESULT field, C55 "text": "utf8")
   14     PREDICT    0     load_parameters(named arrays)    (lane lm2b, admit: Python's dict of named tensors for a
                                                        state made with parameters=None; NEW word 9 = -1)
