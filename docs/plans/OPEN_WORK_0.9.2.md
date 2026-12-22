@@ -184,6 +184,22 @@ the overstated texts, and wrote the designs and lanes L2-L10 (files named) into 
 (it edits `nn_session.json` and `session_member.mojo`).
 Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only reports. The alignment audits of
 2026-12-21 listed defects as tasks; each of those tasks is now a fix lane with its own audit-and-fix lane.
+- (lane w687, 2026-12-23) THE DEVICE RUN'S END-OF-CALL SYNCHRONIZE: a device run given the caller's stream now waits
+  on it with one event (autograd/program_device_execution.mojo), but still ends with the executor's
+  `ctx.synchronize()`, because DeviceExec releases a call's input copies and temporaries only at a sync
+  (sequence/exec_device.mojo `free` / `sync`). Owed: a stream-ordered release in the executor, then the sync replaced
+  by a second event recorded on the library's stream and waited on by the caller's (`ext.enqueue_wait_for`), the sync
+  kept only for a run given no stream; judged by L5's foreign-stream device-run lane on the GPU.
+- (lane w687, 2026-12-23) CATBOOST STATUS EVENT: xtrees/tree_import_device.mojo's hashing batch synchronizes twice
+  because an old note said DeviceContext had no create_event (wrong: max 26.7.0 has it). Owed: on CUDA / ROCm, the
+  status copy's completion as an event the host waits on (DeviceEvent.synchronize) in place of the first whole-queue
+  synchronize; Metal keeps the synchronize (no stream()); a same-box A/B decides it (AGENTS.md part 3).
+- (lane w687, 2026-12-23) THE DIRECT DLPACK FORM IN FUNCTIONS: a member call takes a DLPack tensor as itself
+  (MOJOLEARN_LAYOUT_DLPACK); a function's array still goes as mojolearn_dlpack_describe's strided descriptor, because
+  mojolearn_function_call_form sizes the outputs from ranks, extents and dtype words with no array address. Owed (an
+  interface change of every runtime's function sizing call): the sizing call given the arrays' addresses, so it lowers a
+  DLPack array as the call does, then the exported describe deleted; also Python's host tensors (`_dlpack_in`, which
+  builds its records from the description) moved onto the direct form.
 
 ## E. New capabilities (after B; depth first)
 
