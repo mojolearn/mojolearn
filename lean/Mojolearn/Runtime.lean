@@ -82,10 +82,12 @@ def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨
 /-- A FRESH copy of an array the core writes (lane w682b: a function's in-place array, `nn.init`'s tensor,
 `clip_grad_norm_`'s gradients): its storage copied once into a new buffer only the call holds, so the core never
 writes the caller's value, which may be shared. A sparse matrix or a table is the array itself (nothing of it is
-written: the core refuses it there in its words). -/
+written: the core refuses it there in its words). The forms are those this file uses elsewhere (audit w682d): the bytes
+appended to `ByteArray.empty` (as `packText` builds its buffer; the shared empty array is copied, so the result is a
+new buffer), the doubles folded into a new `FloatArray` with `(init := ...)` as `args.foldl` below. -/
 def fresh (a : NDArray) : NDArray :=
   match a.buffer with
-  | .bytes b => { a with buffer := .bytes (b.copySlice 0 (ByteArray.mkEmpty b.size) 0 b.size) }
+  | .bytes b => { a with buffer := .bytes (ByteArray.empty ++ b) }
   | .floats f => { a with buffer := .floats (f.foldl (init := FloatArray.mkEmpty f.size) (fun acc x => acc.push x)) }
   | _ => a
 
