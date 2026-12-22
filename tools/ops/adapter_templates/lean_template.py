@@ -1863,8 +1863,9 @@ def digestOf (name part : String) (v : Value) : IO Unit := do
   | .array a =>
     match form2 a with
     | .ok b =>
+      -- the line names the dtype and rows x cols of the array handed over (the verdict compares them)
       match textOf (← Mojolearn.digest (.array b)) with
-      | .ok t => line name part t
+      | .ok t => line name part s!"{t}\t{b.dtype.name}\t{b.shape[0]!}x{b.shape[1]!}"
       | .error t => refusedLine name part t
     | .error t => refusedLine name part t
   | other => refusedLine name part s!"the answer is {other}, not an array of its stored dtype"
