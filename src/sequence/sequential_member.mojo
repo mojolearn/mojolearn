@@ -325,6 +325,9 @@ comptime _Q_LOSS_AND_GRADS = 124
 comptime _Q_LOAD_REGISTRY = 125  # leftovers3: LanguageModel(parameters=) through C (`_load_registry`)
 # lane core-formats (2026-12-07): predict_labels (the old mojolearn.adapters.medimage.predict_labels)
 comptime _Q_PREDICT_LABELS = 126
+# lane w640 (S6): PyTorch's train(mode) / eval() (core/schema/nn_sequential.json queries 128, 129)
+comptime _Q_TRAIN_MODE = 128
+comptime _Q_EVAL_MODE = 129
 # the NumPy dtype numbers of the checkpoint's classes_ descriptor (core/cast_in.mojo cast_in_kind's table)
 comptime _NPY_INT8 = 1
 comptime _NPY_UINT8 = 2
@@ -369,6 +372,9 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var pg_words: List[Float64]
     # the fitted state (the door's fields of the same names)
     var has_params: Bool
+    # lane w640 (S6): PyTorch's module mode (train() / eval()), read by `forward` only: True runs it in training mode
+    # (dropout on, batch norms on batch statistics), False as predict does; fit, train_step and predict keep their own
+    var training: Bool
     var params: List[Float32]
     var moment: List[Float32]
     var variance: List[Float32]
@@ -467,6 +473,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.pg_no_decay = List[String]()
         self.pg_words = List[Float64]()
         self.has_params = False
+        self.training = True
         self.params = List[Float32]()
         self.moment = List[Float32]()
         self.variance = List[Float32]()
@@ -906,6 +913,11 @@ def _transform(slot: _SlotP, call: _CallP) raises:
     if query == SEQ_QUERY_LAYERS:
         # `layers`: its RESULT is the export block _BLOCK_LAYERS, read right after this call
         _layers_words(slot)
+        return
+    if query == _Q_TRAIN_MODE or query == _Q_EVAL_MODE:
+        # lane w640 (S6): PyTorch's train(mode=True) / eval(): the mode `forward` reads (one Bool; train's mode is its
+        # one option word); nothing else of the model changes
+        slot[].training = query == _Q_TRAIN_MODE and (len(words) == 0 or words[0] != 0.0)
         return
     if query == SEQ_QUERY_COMPILE:
         if len(words) < SEQ_COMPILE_WORDS:
@@ -2136,6 +2148,9 @@ def _forward_train(slot: _SlotP, call: _CallP) raises:
     if lengths_at != 0:
         addresses.append(lengths_at)
     var options: List[Int] = [rows, seed_lo, seed_hi, step, MODEL_TRAIN_FORWARD_MARK]
+    if not slot[].training:
+        # lane w640 (S6): eval() mode: the inference forward, as predict's raw outputs (one Bool test a call)
+        options = [rows, 4096, 0]
     var sources: List[CastIn] = [x]
     var words = List[Int]()
     model_descriptor_words_into(words, slot[].prog, options, sources)

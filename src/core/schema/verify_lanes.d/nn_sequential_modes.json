@@ -1,0 +1,31 @@
+{
+  "source": "lane w640 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6): PyTorch's train() / eval() on Sequential: `forward` runs in training mode by default (as a torch module is created in training mode) and, after eval(), as predict does (sequence/sequential_member.mojo `_forward_train`, the member's `training` word). Judged on a product worked by hand: linear(2, bias=False) -> dropout(0.5) -> linear(1, bias=False) with W1 = [[1, 0], [0, 1], [1, 1]] (torch's (out, in): 3 x 2) and W2 = [[1, 10, 100]]; x = [1, 2]: W1 x = [1, 2, 3], dropout passes it in inference, W2 h = 1 + 20 + 300 = 321 (integers, exact in float32). In training mode the dropout zeroes or doubles each of the three values from the fit's seed, so the answer is not 321. Arm: core/sabotage/w640_eval_ignored.patch (eval() leaves the training mode on), native_faults.checks block coverage-c-w640.",
+  "lanes": [
+    {"lane": "identity.sequential-modes.eval-forward", "profile": "identity",
+     "note": "eval() then forward(x): the inference forward, 321 (module note). Tamper: the first weight's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 3}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "dropout", "on": 0, "values": [{"key": "p", "kind": "float", "number": 0.5}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 3], "data": [1.0, 10.0, 100.0]}]},
+       {"method": "eval", "on": 0},
+       {"method": "forward", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "digest": true}
+     ],
+     "expect": [{"values": [321.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-modes.train-false-forward", "profile": "identity",
+     "note": "train(False), PyTorch's spelling of eval(), then forward(x): the same 321 as identity.sequential-modes.eval-forward (same_as).",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 3}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "dropout", "on": 0, "values": [{"key": "p", "kind": "float", "number": 0.5}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 3], "data": [1.0, 10.0, 100.0]}]},
+       {"method": "train", "on": 0, "values": [{"key": "mode", "kind": "bool", "integer": 0}]},
+       {"method": "forward", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "digest": true}
+     ],
+     "expect": [{"values": [321.0], "atol": 0}],
+     "same_as": "identity.sequential-modes.eval-forward"}
+  ]
+}

@@ -245,6 +245,9 @@ def test_sequential_torch_order() raises:
     # distributions; arms w640_init_glorot_linear, w640_init_glorot_embedding
     _matched("identity.sequential-init.linear-conv")
     _matched("identity.sequential-init.embedding-attention")
+    # lane w640 (S6; core/schema/verify_lanes.d/nn_sequential_modes.json): train() / eval(); arm w640_eval_ignored
+    _matched("identity.sequential-modes.eval-forward")
+    _matched("identity.sequential-modes.train-false-forward")
 
 
 def test_signal_integrate_functions() raises:

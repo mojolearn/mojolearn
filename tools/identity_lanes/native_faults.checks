@@ -2106,3 +2106,7 @@ checks/native_tests/sequential_init_torch.mojo	core/sabotage/w640_init_glorot_em
 # the embedding arm
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_linear.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_embedding.patch	# column: cpu
+# coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and
+# train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
+# the training forward zeroes or doubles the hidden values: not 321)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_eval_ignored.patch	# column: cpu

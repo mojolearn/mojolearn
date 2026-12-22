@@ -1,0 +1,11 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -917,7 +917,7 @@
+     if query == _Q_TRAIN_MODE or query == _Q_EVAL_MODE:
+         # lane w640 (S6): PyTorch's train(mode=True) / eval(): the mode `forward` reads (one Bool; train's mode is its
+         # one option word); nothing else of the model changes
+-        slot[].training = query == _Q_TRAIN_MODE and (len(words) == 0 or words[0] != 0.0)
++        slot[].training = True  # SABOTAGE w640-eval-ignored: eval() and train(False) leave the training mode on
+         return
+     if query == SEQ_QUERY_COMPILE:
+         if len(words) < SEQ_COMPILE_WORDS:
