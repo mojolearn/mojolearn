@@ -16,8 +16,9 @@ checks/native_tests/parity_c_common.mojo; the layer objects are the specificatio
   check_3d_norms_flip         batch_norm3d / instance_norm3d / flip descriptions; nine add refusals; four fit
                               refusals; a 3-D norm model fits finite, keeps running statistics and round-trips
   check_layer_objects         Conv3d / ConvTranspose2d / ConvTranspose3d / AFNO2D objects append the method's layer;
-                              Upsample chooses upsample3d / upsample by the input's rank; upsample(trilinear) ==
-                              upsample3d; in_channels checked; nine construction refusals; upsample3d / conv_transpose3d
+                              Upsample chooses the 3-D / 2-D record by the input's rank; upsample's three ways to
+                              state three axes == Upsample on a volume (lane w685: upsample3d folded in, refused by
+                              name); in_channels checked; nine construction refusals; upsample / conv_transpose3d
                               method refusals; conv_transpose3d's state_dict layout (4, 3, 1, 2, 3)
   check_layers3d_fit          the layer-object 3-D model fits finite, predict (4,)
   check_unet3d                UNet((2, 4, 4)) layer names; trilinear / instance options; dice_ce fit, logits (2, 64);
@@ -454,6 +455,17 @@ def _spec_refusal(name: String, kw: Kw) raises -> String:
     return String("")
 
 
+def _upsample_volume_form(c: Int) -> Kw:
+    """lane w685: upsample's three ways to upsample a (1, 2, 2, 2) volume by 2 with 'nearest': 0 the number (the
+    input's rank when added), 1 the scale_factor triple, 2 the number with dims=3."""
+    if c == 1:
+        return kw_ints("scale_factor", ints3(2, 2, 2))
+    var kw = kw_int("scale_factor", 2)
+    if c == 2:
+        kw.put_int("dims", 3)
+    return kw^
+
+
 def check_layer_objects() raises:
     """test_sequential_layers3d test_layer_object_appends_the_method_layer, test_upsample_object_chooses_by_rank,
     test_upsample_trilinear_method_is_upsample3d, test_in_channels_is_checked, test_construction_refusals,
@@ -552,18 +564,44 @@ def check_layer_objects() raises:
         finally:
             pb_free(m)
             pb_free(us)
-    # upsample(scale_factor=2, mode='trilinear') == upsample3d(scale_factor=2, mode='trilinear')
+    # lane w685 (upsample3d folded into upsample): one upsample, its rank from the call or the input. On (1, 2, 2, 2)
+    # samples upsample(scale_factor=2) (stating no rank: the input's four axes), upsample(scale_factor=(2, 2, 2)) and
+    # upsample(scale_factor=2, dims=3) each append the one 3-D nearest record (named upsample3d, its kind), the same as
+    # the Upsample object; upsample(scale_factor=2, mode='trilinear') the 3-D trilinear one
+    var ref3 = seq_new(ints4(1, 2, 2, 2))
+    var spec3 = spec_new(String("Upsample"), kw_int("scale_factor", 2))
+    try:
+        accepted(add_spec_refusal(ref3, spec3), "add(Upsample(scale_factor=2)) on a volume")
+        for c in range(3):  # small-loop(3 call forms)
+            var m = seq_new(ints4(1, 2, 2, 2))
+            try:
+                add_ok(m, "upsample", _upsample_volume_form(c))
+                var l = layers_of(m)
+                require(l.count() == 1 and l.names[0] == "upsample3d",
+                        "upsample form " + String(c) + " appended " + l.names[0])
+                require(same_model_layers(m, ref3), "upsample form " + String(c) + " is not Upsample(scale_factor=2)")
+            finally:
+                pb_free(m)
+    finally:
+        pb_free(ref3)
+        pb_free(spec3)
     var ua = seq_new(ints4(1, 2, 2, 2))
-    var ub = seq_new(ints4(1, 2, 2, 2))
     try:
         var uk = kw_int("scale_factor", 2)
         uk.put_text("mode", "trilinear")
         add_ok(ua, "upsample", uk)
-        add_ok(ub, "upsample3d", uk)
-        require(same_model_layers(ua, ub), "upsample(trilinear) is not upsample3d(trilinear)")
+        var l = layers_of(ua)
+        require(l.count() == 1 and l.names[0] == "upsample3d", "upsample(trilinear) appended " + l.names[0])
     finally:
         pb_free(ua)
-        pb_free(ub)
+    # a model whose input is not known when the layer is added: a number and 'nearest' keep the 1-D / 2-D record
+    var lazy = seq_new(List[Int]())
+    try:
+        add_ok(lazy, "upsample", kw_int("scale_factor", 2))
+        var l = layers_of(lazy)
+        require(l.count() == 1 and l.names[0] == "upsample", "a lazy upsample(scale_factor=2) appended " + l.names[0])
+    finally:
+        pb_free(lazy)
     # in_channels is checked
     var ic = seq_new(ints4(2, 4, 4, 4))
     var sic = _conv3d_spec(3, 4, 3, 0)
@@ -641,12 +679,23 @@ def check_layer_objects() raises:
     # method refusals
     var mr = seq_new(List[Int]())
     try:
+        # (lane w685: upsample3d is removed, refused naming upsample; the 3-D form's refusals are upsample's)
+        refused_with(add_refusal(mr, "upsample3d", kw_int("scale_factor", 2)),
+                     "'upsample3d': it was removed; use upsample(", "upsample3d (removed)")
         var u1 = kw_int("scale_factor", 2)
         u1.put_text("mode", "bilinear")
-        refused_with(add_refusal(mr, "upsample3d", u1), "mode must be 'nearest' or 'trilinear'", "upsample3d bilinear")
+        u1.put_int("dims", 3)
+        refused_with(add_refusal(mr, "upsample", u1), "state different numbers of spatial axes",
+                     "upsample bilinear dims=3")
         var u2 = kw_int("scale_factor", 2)
         u2.put_bool("align_corners", True)
-        refused_with(add_refusal(mr, "upsample3d", u2), "align_corners", "upsample3d align_corners")
+        u2.put_int("dims", 3)
+        refused_with(add_refusal(mr, "upsample", u2), "align_corners", "upsample dims=3 align_corners")
+        refused_with(add_refusal(mr, "upsample", kw_ints("scale_factor", ints3(2, 2, 3))),
+                     "scale_factor must be one positive", "upsample((2, 2, 3))")
+        var u4 = kw_int("scale_factor", 2)
+        u4.put_int("dims", 4)
+        refused_with(add_refusal(mr, "upsample", u4), "dims must be 1, 2 or 3", "upsample dims=4")
     finally:
         pb_free(mr)
     var ct = seq_new(ints3(2, 4, 4))

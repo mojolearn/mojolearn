@@ -615,10 +615,11 @@ def _upsample_scale(v: SchemaValue) raises -> SchemaValue:
     var items = _items(v)
     for k in range(1, len(items.values)):  # small-loop(the spatial axes, at most 3)
         if items.values[k] != items.values[0]:
-            raise Error("ValueError: scale_factor must be the same on every axis (give size for different output "
-                + "sizes per axis)")
+            raise Error("ValueError: scale_factor must be one positive number (the same on every axis; give size for "
+                + "different output sizes per axis)")
     if not (items.values[0] > 0.0):
-        raise Error("ValueError: scale_factor must be a positive number")
+        raise Error("ValueError: scale_factor must be one positive number (the same on every axis; give size for "
+            + "different output sizes per axis)")
     return _v_float(items.values[0])
 
 
