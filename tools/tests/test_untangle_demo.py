@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0
+"""lane w622-untangle-hubs (2026-12-21): tools/ops/untangle_demo.py, the measured demonstration that a routine edit
+rebuilds few libraries (AGENTS.md part 5 "Compilation and verification are untangled"), and the leaf rules it relies
+on. PINS THE CEILINGS: the libraries each routine edit may rebuild, so a hub that comes back fails here first (lower a
+ceiling when the demonstration prints that it is under it; never raise one without the change that needs it). Pure:
+the demonstration itself (staged trees, the generators, the keys) is the orchestrator's run
+(bash tools/ops/untangle_demo.sh).
+
+    python3 -m pytest -q tools/tests/test_untangle_demo.py
+"""
+import importlib.util
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+OPS = ROOT / "tools" / "ops"
+sys.path.insert(0, str(OPS))
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, OPS / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+DEMO = _load("untangle_demo")
+GEN = _load("gen_member_schema")
+SPLIT = _load("capi_split")
+
+
+def test_the_ceilings_are_pinned():
+    # the numbers this lane promises (by its reading of the key code; the demonstration measures them). Before it:
+    # param 3 (the same), estimator 21 (the 19 libraries of the generated index, the front, the owner), family 29
+    # (all 28 units and the front), notice 16 (core/member_notices.mojo's 15 and the front)
+    assert {k: sorted(v) for k, v in DEMO.CEILINGS.items()} == {
+        "param": ["evidence", "front", "linear"],
+        "estimator": ["evidence", "front", "index", "linear", "meta"],
+        "family": ["evidence", "front"],
+        "family_unit": sorted(DEMO.FAMILY_MAP_LIBRARIES | {"front", "index"}),
+        "notice": sorted(DEMO.NOTICE_TEXT_LIBRARIES | {"front"}),
+    }
+    assert len(DEMO.CEILINGS["param"]) == 3 and len(DEMO.CEILINGS["estimator"]) == 5
+    assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 22
+    assert len(DEMO.CEILINGS["notice"]) == 9
+    assert set(DEMO.SCENARIOS) == set(DEMO.EDITS) == set(DEMO.CEILINGS)
+
+
+def test_the_verdict_fails_only_over_the_ceiling():
+    ok, line = DEMO.verdict("param", ["front", "linear"])
+    assert ok and "under the ceiling" in line and "evidence" in line
+    ok, line = DEMO.verdict("param", ["front", "linear", "evidence"])
+    assert ok and "under the ceiling" not in line
+    ok, line = DEMO.verdict("param", ["front", "linear", "trees"])
+    assert not ok and "OVER THE CEILING: trees" in line
+
+
+def _tree(tmp_path):
+    """The files the scenario edits read, copied from the checkout."""
+    for rel in (DEMO.SCHEMA_FILE, DEMO.FAMILY_COUNT, DEMO.NOTICE_TEXT, "tools/ops/capi_units.json",
+                "src/core/member_families.mojo"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, tmp_path / rel)
+    return tmp_path
+
+
+def test_the_param_edit_adds_one_keyword_parameter_to_one_estimator(tmp_path):
+    tree = _tree(tmp_path)
+    before = [e for e in json.loads((ROOT / DEMO.SCHEMA_FILE).read_text())["estimators"]]
+    DEMO.edit_param(tree)
+    after = json.loads((tree / DEMO.SCHEMA_FILE).read_text())["estimators"]
+    assert [e["name"] for e in after] == [e["name"] for e in before]
+    ridge = [e for e in after if e["name"] == DEMO.ESTIMATOR][0]
+    old = [e for e in before if e["name"] == DEMO.ESTIMATOR][0]
+    assert [p["name"] for p in ridge["params"]] == [p["name"] for p in old["params"]] + [DEMO.DEMO_PARAM["name"]]
+    assert ridge["signature"].index(DEMO.DEMO_PARAM["name"]) > ridge["signature"].index("*")
+    assert [e for e in after if e["name"] != DEMO.ESTIMATOR] == [e for e in before if e["name"] != DEMO.ESTIMATOR]
+
+
+def test_the_estimator_edit_adds_one_internal_estimator_after_ridge(tmp_path):
+    tree = _tree(tmp_path)
+    DEMO.edit_estimator(tree)
+    names = [e["name"] for e in json.loads((tree / DEMO.SCHEMA_FILE).read_text())["estimators"]]
+    assert names.count(DEMO.DEMO_ESTIMATOR) == 1 and names.index(DEMO.DEMO_ESTIMATOR) == names.index(DEMO.ESTIMATOR) + 1
+
+
+def test_the_family_edit_is_a_leaf_the_readers_find(tmp_path):
+    tree = _tree(tmp_path)
+    assert "comptime MEMBER_FAMILY_COUNT = %d\n" % DEMO.FAMILY_NUMBER in (ROOT / DEMO.FAMILY_COUNT).read_text()
+    DEMO.edit_family(tree)
+    record = (ROOT / "src/core/member_families.mojo").read_text()
+    assert (tree / "src/core/member_families.mojo").read_text() == record  # the record does not move
+    names = {int(n): name for text in SPLIT.family_record_texts(tree / "src")
+             for name, n in SPLIT.FAMILY_RE.findall(text) if name != "COUNT"}
+    assert names[DEMO.FAMILY_NUMBER] == "UNTANGLE_DEMO"
+    assert "MEMBER_FAMILY_%d" % DEMO.FAMILY_NUMBER not in record and DEMO.FAMILY_NUMBER not in {
+        int(n) for name, n in SPLIT.FAMILY_RE.findall(record) if name != "COUNT"}
+    with pytest.raises(SystemExit):
+        DEMO.edit_family(tree)  # a second leaf of that name is refused
+
+
+def test_the_family_unit_edit_gives_the_number_to_one_unit(tmp_path):
+    tree = _tree(tmp_path)
+    DEMO.edit_family_unit(tree)
+    m = json.loads((tree / "tools/ops/capi_units.json").read_text())
+    holders = [u["unit"] for u in m["units"] if DEMO.FAMILY_NUMBER in u.get("families", [])]
+    assert holders == [DEMO.FAMILY_UNIT]
+
+
+def test_the_notice_edit_is_a_leaf_the_renderer_names(tmp_path):
+    tree = _tree(tmp_path)
+    assert (ROOT / DEMO.NOTICE_TEXT).read_text().count(DEMO.NOTICE_ANCHOR + "\n") == 1
+    DEMO.edit_notice(tree)
+    assert "from core.member_notice_code_untangle_demo import MEMBER_NOTICE_UNTANGLE_DEMO\n" in (
+        tree / DEMO.NOTICE_TEXT).read_text()
+    record = (ROOT / "src/core/member_notices.mojo").read_text()
+    assert "= %d\n" % DEMO.NOTICE_CODE not in record  # the code is free in the record
+
+
+def test_the_owners_byte_names_each_familys_unit():
+    units = [{"unit": "a", "families": [2]}, {"unit": "b", "families": []}, {"unit": "c", "families": [0, 4]}]
+    estimators = [{"_family": 1}, {"_family": 5}]
+    assert GEN.family_owner_bytes(estimators, units) == "2.0.2."
+    with pytest.raises(GEN.SchemaError):
+        GEN.family_owner_bytes([{"_family": 1000}], units)
+
+
+def test_a_notice_leaf_is_in_the_header_and_a_reused_number_is_refused(tmp_path, monkeypatch):
+    core = tmp_path / "core"
+    core.mkdir()
+    (core / "member_notices.mojo").write_text("comptime MEMBER_NOTICE_WORDS = 3\ncomptime MEMBER_NOTICE_FOREST = 1\n")
+    (core / "member_notice_text.mojo").write_text("comptime MEMBER_NOTICE_CATEGORY_USER = 0\n")
+    (core / "member_notice_code_demo.mojo").write_text("comptime MEMBER_NOTICE_DEMO = 2\n")
+    monkeypatch.setattr(GEN, "SRC", tmp_path)
+    monkeypatch.setattr(GEN, "NOTICES", core / "member_notices.mojo")
+    monkeypatch.setattr(GEN, "NOTICE_TEXT", core / "member_notice_text.mojo")
+    lines = GEN.notice_lines()
+    assert "#define MOJOLEARN_NOTICE_DEMO 2" in lines and "#define MOJOLEARN_NOTICE_FOREST 1" in lines
+    (core / "member_notice_code_again.mojo").write_text("comptime MEMBER_NOTICE_AGAIN = 1\n")
+    with pytest.raises(GEN.SchemaError):
+        GEN.notice_lines()
+
+
+def test_the_index_unit_is_mapped_and_the_directory_overlay_staged():
+    m = json.loads((OPS / "capi_units.json").read_text())
+    index = [u for u in m["units"] if u["unit"] == "index"]
+    assert len(index) == 1 and not index[0]["families"] and (ROOT / "src" / index[0]["root"]).is_file()
+    assert m["front"]["overlay"]["core/member_schema_directory_source.mojo"] == (
+        "capi/split/front/core/member_schema_directory_source.mojo")
+    # only the index unit's root imports the generated directory; every other reader imports its source
+    importers = sorted(str(p.relative_to(ROOT / "src")) for p in (ROOT / "src").rglob("*.mojo")
+                       if "from core.member_schema_directory import" in p.read_text(errors="replace"))
+    assert importers == ["capi/split/unit_index.mojo", "checks/native_tests/packed_rows_check.mojo",
+                         "core/member_schema_directory_source.mojo"]
