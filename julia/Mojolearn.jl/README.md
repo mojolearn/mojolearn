@@ -51,6 +51,10 @@ Pkg.develop(path = "julia/Mojolearn.jl")     # a checkout, from the repository r
 Pkg.test("Mojolearn")                        # loads the library, fits and predicts one model
 ```
 
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot start, the package uses
+the CPU library and prints one message saying why; a Metal library named in `MOJOLEARN_LIB_NAME` that cannot run is an
+error when the package loads.
+
 A library that cannot be found is refused when the package loads, with a message saying what to set. The package
 refuses a library of another C API version or estimator schema: regenerate the package
 (`python3 tools/ops/gen_adapters.py --lang julia`) from the checkout the library was built from.

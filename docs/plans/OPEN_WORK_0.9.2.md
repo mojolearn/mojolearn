@@ -654,13 +654,18 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   (d) 2026-12-22: the workflow is carried onto the integration branch (lane w700, two commits of `ci/julia-pkg-test`
   unchanged), so it reaches main with 0.9.2 and can be started by hand for any revision (`rev` input); the default
   revision it installs is the 0.9.1 records commit until the 0.9.2 records exist: set it at the release.
-  DEFECT TO FIX IN 0.9.2 (every language on macOS, not only Julia): the Metal libraries are built on macOS 26 and
-  fail to load on macOS 15; the package neither declares that minimum nor falls back. Decide and implement: the
-  minimum macOS for the Metal library (build with the lowest deployment target Metal's features we use allow), and
-  below it a fall-back to the CPU library with a clear message at selection time (never an error from inside a fit,
-  never a crash); the same check for an OS NEWER than the build (macOS 27: the reviewer's crash); every language's
-  selector goes through the one core rule. The Julia job becomes permanent (on main), with coverage and
-  `stub_forms.jl` in the test suite; tags after registration (TagBot).
+  THE METAL MINIMUM AND THE CPU FALL-BACK (every language on macOS): WRITTEN by lane w704, 2026-12-22, not yet run.
+  The minimum is macOS 15.0, stated once (`tools/ops/macos_floor.py` METAL_MINIMUM_MACOS) and read by the build's
+  target, the pack, the rows of columns.json and the docs; it is the lower of the two targets the Mojo compiler has.
+  The one selector (`adapters/select/mojolearn_select.c` THE METAL RULE), which every language asks, takes the CPU
+  library with one message when the macOS is older or Metal does not load the set's probe library, on any macOS, and
+  refuses a named Metal library in the same words. To run: `tools/tests/test_select_choice.py`,
+  `tools/tests/test_macos_floor.py`; one Metal unit built with `apple-m1` must hold only `air64-apple-macosx15.0.0`
+  (no build of that target exists yet); then `julia-package.yml` with the 0.9.2 records commit as `rev` (its jobs
+  `old-macos` and `metal-refused` test the fall-back on a real Mac). STILL OPEN: the reviewer's crash on macOS 27 is
+  not reproduced; if it happens after Metal has loaded a library, in a kernel, the start check does not see it.
+  The Julia job becomes permanent (on main), with coverage and `stub_forms.jl` in the test suite; tags after
+  registration (TagBot).
 - CRAN waits until after the next release (Andrew).
 - The Arm CPU column workflow (`cpu-column.yml`) must be on main before it can be dispatched.
 - Package size: the macOS wheel with the verify models was about 252 MB against a 250 MiB limit; measure again

@@ -81,7 +81,10 @@ mojo build -I "$prefix/lib/mojo" -o my_program \
   `lib/mojolearn_select <lib>` prints the one every adapter would choose: `MOJOLEARN_LIB_NAME` when set; else the
   `identical` library of the GPU present when that library is installed (unpack the release's NVIDIA or AMD archive
   into the same directory as the core one; on a Mac the archive holds the Metal libraries); else the CPU library
-  `mojolearn_core`. A program built on a machine with no GPU links the CPU library.
+  `mojolearn_core`. A program built on a machine with no GPU links the CPU library. The Metal library needs macOS 15 or
+  later: on an older macOS, or when Metal cannot start, the program prints the CPU library's name and says why on
+  standard error; a Metal library named in `MOJOLEARN_LIB_NAME` is then an error. A program linked with the Metal
+  library needs that macOS wherever it runs.
 
 ## Binding cost
 

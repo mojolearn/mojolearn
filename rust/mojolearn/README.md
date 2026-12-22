@@ -72,7 +72,10 @@ machine when that library is installed, else the CPU library. So for a GPU on Li
 archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute capability 8.9,
 `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
 directory as the core one, with the same `--strip-components=1`, and build: nothing else is set. On a Mac the archive
-and the formula hold the Metal libraries, so the build links `mojolearn_core_metal_identical`. A crate built on a
+and the formula hold the Metal libraries, so the build links `mojolearn_core_metal_identical`. The Metal
+library needs macOS 15 or later: on an older macOS, or when Metal cannot start, the build links the CPU library with a
+cargo warning saying why, and a Metal library named in `MOJOLEARN_LIB_NAME` stops the build with the reason. A program
+linked with it needs that macOS wherever it runs; link `mojolearn_core` for older Macs. A crate built on a
 machine with no GPU links the CPU library. After unpacking a GPU archive into a directory an earlier build used, run
 `cargo clean -p mojolearn-sys` so that the choice is made again.
 

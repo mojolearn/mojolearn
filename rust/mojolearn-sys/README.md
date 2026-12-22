@@ -54,7 +54,8 @@ archive and the formula keep them) and `MOJOLEARN_LIB_NAME` (`mojolearn_core`, t
 `mojolearn_core_<target>_<identical|fast>` for a GPU library). With no name, the library is the one the directory's
 `mojolearn_select` program chooses (the archive and the formula carry it): the `identical` library of the GPU present
 on the building machine when its vendor archive is unpacked into the same directory, else the CPU library. The choice
-is made when the crate is built: a crate built on a machine with no GPU links the CPU library. When the choice program is absent or fails, the build links the CPU library with a cargo warning; a
+is made when the crate is built: a crate built on a machine with no GPU, or on a Mac older than macOS 15 (the Metal
+library's minimum), links the CPU library. When the choice program is absent or fails, the build links the CPU library with a cargo warning; a
 named library that is not installed stops the build.
 
 The crate's version is the library's version; use the library of the same release.
