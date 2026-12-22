@@ -59,6 +59,17 @@
                                      {"of": "weighted_n_node_samples", "values": [12.0, 3.0, 9.0], "tolerance": 1e-9},
                                      {"of": "value", "shape": [3, 4], "values": [0.5, 0.5, 0.5, 0.5, 1.0, 0.0, 1.0, 0.0, 0.3333333333, 0.6666666667, 0.3333333333, 0.6666666667], "tolerance": 1e-6},
                                      {"of": "impurity", "values": [0.5, 0.0, 0.4444444444], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w695b_iforest_draws_after_load",
+   "fixture": "lane w695b: a loaded IsolationForest answers estimators_samples_ and estimators_features_ (scikit-learn's pickled model does; the load declared them not held): the model file keeps the fit's row count (mojolearn-iforest-2's optional member fit_rows) and the loaded state regenerates the draws from the seed as the fitted one. Worked from the documented rule, no draw involved: IsolationForest(n_estimators=2, max_samples=6, random_state=0) (bootstrap False, max_features 1.0) on 6 rows of 2 features draws all 6 rows a tree without replacement, answered in increasing order, and all 2 features: every tree's samples are [0, 1, 2, 3, 4, 5] and its features [0, 1], before the save and after the load",
+   "estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_samples", "kind": "int", "value": 6}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.5, 2.0, 2.5, 3.0, 0.25, 4.0, 4.5, 9.0, 9.5]}]},
+     {"present": "estimators_samples_", "expect": [{"of": "0", "values": [0, 1, 2, 3, 4, 5]}, {"of": "1", "values": [0, 1, 2, 3, 4, 5]}]},
+     {"save": true, "as": "$file"},
+     {"load": "$file", "estimator": "IsolationForest", "as": "$loaded"},
+     {"present": "estimators_samples_", "on": "$loaded", "expect": [{"of": "0", "values": [0, 1, 2, 3, 4, 5]}, {"of": "1", "values": [0, 1, 2, 3, 4, 5]}]},
+     {"present": "estimators_features_", "on": "$loaded", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 1]}]}
    ]}
  ]
 }

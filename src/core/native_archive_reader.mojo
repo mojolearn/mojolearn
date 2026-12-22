@@ -1469,6 +1469,13 @@ def native_archive_public_iforest_tail(members: List[NativeArchiveDecoded], mut 
                 raise Error(archive_where() + " " + names[i] + " holds " + String(members[parts[i]].layout.count)
                             + " nodes, node_feature " + String(total))
         plan.blocks = parts^
+        # lane w695b: the fit's row count (optional member fit_rows <i8 [n]; a file written before it holds none),
+        # appended as ints[11] when held and at least 1
+        if native_archive_field_index(members, "fit_rows") >= 0:
+            var rows = archive_i64(members[archive_held(members, "fit_rows", "<i8", 1)], 0)
+            if rows < 1:
+                raise Error(archive_where() + " fit_rows holds " + String(rows) + ", not a row count")
+            plan.ints.append(rows)
         return
     var x = archive_exact(members, "x", "<f4")
     ref xs = members[x].layout.shape

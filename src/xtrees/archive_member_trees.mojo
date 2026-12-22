@@ -457,7 +457,10 @@ def archive_save_iforest(plan: MemberPlan, record: MemberSchemaRecord, state: In
     var features_frac = archive_word(record, 8) if archive_word_int(record, 6) == 0 else 1.0
     var reals: List[Float64] = [samples_frac, features_frac, archive_word(record, 12),
                                 archive_f64_at(scalars, 0, est)]
-    return native_archive_iforest_members(admitted^, est, archive_is_fast(plan), ints, reals)
+    # (lane w695b) the fit's row count (the by-name scalars read's word 4; 0 for a state that holds none), saved so
+    # the loaded model regenerates estimators_samples_ / estimators_features_ as the fitted one does
+    var fit_rows = Int(archive_f64_at(scalars, 4, est))
+    return native_archive_iforest_members(admitted^, est, archive_is_fast(plan), ints, reals, fit_rows)
 
 
 def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) raises -> ArchiveLoad:
@@ -502,6 +505,15 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) rais
     for i in range(5):  # driver-loop: over the five forest members (tree_offsets, node_feature, threshold, left, right)
         ref part = members[plan.blocks[i]]
         load.block(archive_block_of(MEMBER_BLOCK_FAMILY + _iforest_block(i), part, 1, part.layout.count))
+    if len(w) > 11:
+        # lane w695b: the file holds the fit's row count (its fit_rows member, the reader's ints[11]): imported as the
+        # scalars block's fourth word, the loaded state regenerates estimators_samples_ / estimators_features_ from the
+        # seed over those rows as the fitted state does (scikit-learn's pickled model answers them), so nothing is
+        # declared not held. A file written before it takes the lines below
+        var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[11])]
+        load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
+        load.fitted_shape(nf, 1, 0)
+        return load^
     var scalars: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     # (lane w695) estimators_features_ / estimators_samples_ are regenerated from the fit's own draw at the read, and a

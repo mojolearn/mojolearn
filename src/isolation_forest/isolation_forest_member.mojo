@@ -849,6 +849,9 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             _read_out(slot)
         slot[].draw_words = slot[].forest.scalars.copy()
         slot[].draw_words.append(Float64(slot[].words.n_estimators))
+        # (lane w695b) word 4, the fit's row count (0: a state that holds none): what a model file saves as fit_rows
+        # (xtrees/archive_member_trees.mojo `archive_save_iforest`), so a loaded model regenerates the two draw lists
+        slot[].draw_words.append(Float64(slot[].fit_rows))
         call[].dst = MemberMatrix(Int(slot[].draw_words.unsafe_ptr()), 1, len(slot[].draw_words), MEMBER_F64)
         call[].block = MEMBER_BLOCK_SCALARS
         call[].out_cols = _BLOCKS
@@ -1021,10 +1024,15 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         slot[].loop[1] = -1
     if block == MEMBER_BLOCK_SCALARS:
         var count = _words_in(call[].x, MEMBER_F64, "scalars")
-        if count != 3:
-            raise Error("member ABI: the " + _NAME + " scalars block is three float64 words")
+        if count != 3 and count != 4:
+            raise Error("member ABI: the " + _NAME + " scalars block is three float64 words (or four: the fit's rows)")
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].forest.scalars = [w[0], w[1], w[2]]
+        if count == 4 and w[3] >= 1.0:
+            # (lane w695b) the fit's row count a model file holds (its fit_rows member): estimators_samples_ and
+            # estimators_features_ are regenerated from the seed over these rows at their read (`_draws_export`), as
+            # the fitted state regenerates them; the reset above left 0 (a state imported without it has neither)
+            slot[].fit_rows = Int(w[3])
     elif block >= _B_OFFSETS and block <= _B_RIGHT and (
             (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
         # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.

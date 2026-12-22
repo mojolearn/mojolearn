@@ -445,14 +445,20 @@ def native_archive_svc_members(var admitted: List[NativeArchiveMember], estimato
 
 
 def native_archive_iforest_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                                   ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
+                                   ints: List[Int], reals: List[Float64],
+                                   fit_rows: Int) -> List[NativeArchiveMember]:
     """IsolationForest save (`mojolearn-iforest-2`; read by
     native_archive_public_iforest_plan).
     `admitted` in name order: node_feature, node_left, node_right,
     node_threshold, tree_offsets (the fitted forest's five blocks). Typed:
     head, ints <i8 (eleven knob words), reals <f8 [max_samples_frac,
-    max_features_frac, contamination, offset_]."""
+    max_features_frac, contamination, offset_]. Lane w695b: fit_rows <i8 [the fit's row count] when the state holds
+    it (>= 1), an optional member as knn's radius (the reader takes a file without it as before): the loaded model
+    regenerates estimators_samples_ / estimators_features_ from the seed over those rows."""
     archive_head_named(admitted, "mojolearn-iforest-2", estimator, fast)
+    if fit_rows >= 1:
+        var rows: List[Int] = [fit_rows]
+        archive_add_named(admitted, archive_i64_words("fit_rows", rows))
     archive_add_named(admitted, archive_i64_words("ints", ints))
     archive_add_named(admitted, archive_f64_words("reals", reals))
     return admitted^
