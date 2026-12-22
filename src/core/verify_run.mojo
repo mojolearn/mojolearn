@@ -251,6 +251,9 @@ from std.os.path import isdir
 # inside the calls form, several digested calls, element picks, and the per-lane activity record
 from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACTIVITY
 from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CSR in the parts form
+# audit w683a: a function lane's array handed through DLPack (`_dlpack_in`)
+from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD
+from core.verify_c import verify_c_dlpack_describe
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
@@ -1585,12 +1588,79 @@ def _bump_csr(mut bytes: List[UInt8], bump: Int) -> Bool:
     return True
 
 
+def _dlpack_element(bytes: List[UInt8]) -> Int:
+    """The MEMBER dtype of a VERIFY_ARRAY_DLPACK array's elements (its header word), -1 for bytes without a header."""
+    if len(bytes) < VERIFY_DLPACK_HEAD:
+        return -1
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[0])
+
+
+def _bump_dlpack(mut bytes: List[UInt8], bump: Int) -> Bool:
+    """VERIFY_FLAG_TAMPER of a VERIFY_ARRAY_DLPACK array: its first element after the header moved by `bump` units
+    (`_bump_bytes` on the element words, as a plain array's); whether it holds one. Once per tampered such array."""
+    var dtype = _dlpack_element(bytes)
+    var width = _element_width(dtype)
+    var n = len(bytes) - VERIFY_DLPACK_HEAD
+    if width <= 0 or n < width:
+        return False
+    var values = List[UInt8](capacity=n)
+    for i in range(n):  # small-loop(a light fixture's element bytes: tens)
+        values.append(bytes[VERIFY_DLPACK_HEAD + i])
+    _bump_bytes(values, width, bump, dtype)
+    for i in range(n):  # small-loop(the same bytes back)
+        bytes[VERIFY_DLPACK_HEAD + i] = values[i]
+    return True
+
+
+def _dlpack_in(a: VerifyArray, mut desc: List[Int64]) raises -> Int64:
+    """Audit w683a (core/verify_types.mojo VERIFY_ARRAY_DLPACK): array `a` handed THROUGH DLPACK, as a framework's host
+    tensor arrives: a DLManagedTensor (DLPack 0.x, the "dltensor" layout: data the bytes' address, device kDLCPU 0,
+    ndim, dtype {code, bits, lanes 1}, shape `a.shape`, strides NULL (C order), byte_offset VERIFY_DLPACK_HEAD, no
+    manager and no deleter: the lane owns the bytes) described by mojolearn_dlpack_describe into the 22 words of `desc`
+    (a `mojolearn_strided` over the elements in place); answers info[0], the dtype word to pass with it
+    (MOJOLEARN_LAYOUT_STRIDED). The caller keeps `a` alive and unmoved while a call reads the descriptor. Once per such
+    array per call."""
+    var dtype = _dlpack_element(a.bytes)
+    var code = -1
+    var bits = 0
+    if dtype == MEMBER_F32 or dtype == MEMBER_F64 or dtype == 6:  # float32, float64, float16: kDLFloat
+        code = 2
+        bits = 32 if dtype == MEMBER_F32 else (64 if dtype == MEMBER_F64 else 16)
+    elif dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == 10:  # int32, int64, int8: kDLInt
+        code = 0
+        bits = 32 if dtype == MEMBER_I32 else (64 if dtype == MEMBER_I64 else 8)
+    elif dtype == MEMBER_U8 or dtype == 9:  # uint8, uint32: kDLUInt
+        code = 1
+        bits = 8 if dtype == MEMBER_U8 else 32
+    if code < 0:
+        raise Error("RuntimeError: " + _WORDS + "the DLPack array '" + a.key + "' has no element type header (an "
+            + "internal error: the tables of this build disagree; please report it)")
+    var rank = len(a.shape)
+    var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
+    managed[0] = Int64(Int(a.bytes.unsafe_ptr()))
+    managed[1] = Int64(1)  # device_type kDLCPU (int32 @8), device_id 0 (int32 @12)
+    managed[2] = Int64(rank + (code << 32) + (bits << 40) + (1 << 48))  # ndim @16, code @20, bits @21, lanes 1 @22
+    managed[3] = Int64(Int(a.shape.unsafe_ptr()) if rank > 0 else 0)  # shape (int64 extents)
+    managed[5] = Int64(VERIFY_DLPACK_HEAD)  # byte_offset: the elements follow the header word
+    var info = List[Int64](length=4, fill=Int64(0))
+    verify_c_dlpack_describe(Int(managed.unsafe_ptr()), 0, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
+    _ = len(managed)  # read through its address by the call (AGENTS.md part 6)
+    _ = len(a.shape)
+    var word = info[0]
+    _ = len(info)
+    return word
+
+
 def _bump_first(mut arrays: List[VerifyArray], bump: Int = 1) -> Bool:
     """Change one word of the first numeric array of `arrays` (VERIFY_FLAG_TAMPER; by `bump` units, lane
     core-verify-commands); whether one was changed. Lane verify-in-core round 3: a CSR array's first stored value."""
     for k in range(len(arrays)):  # small-loop(a make's or a call's arrays: a few)
         if arrays[k].dtype == VERIFY_ARRAY_CSR or arrays[k].dtype == VERIFY_ARRAY_CSR_PARTS:  # (lane w484a: the same bytes)
             if _bump_csr(arrays[k].bytes, bump):
+                return True
+            continue
+        if arrays[k].dtype == VERIFY_ARRAY_DLPACK:  # (audit w683a: the element after the header word)
+            if _bump_dlpack(arrays[k].bytes, bump):
                 return True
             continue
         var width = _element_width(arrays[k].dtype)
@@ -4515,6 +4585,10 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
             # point at, never read (its extents say 0 elements); a shared copy has it from the first execution
             if len(arrays[k].bytes) == 0:
                 arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
+        elif not tampered and marked < 0 and arrays[k].dtype == VERIFY_ARRAY_DLPACK:
+            # audit w683a: a DLPack array's first element after its header word
+            if _bump_dlpack(arrays[k].bytes, lane.bump):
+                tampered = True
         elif not tampered and marked < 0:
             var width = _element_width(arrays[k].dtype)
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
@@ -4835,6 +4909,18 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
             block.ranks.append(Int64(2))
             block.shapes.append(Int(arrays[k].shape.unsafe_ptr()))
             block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            continue
+        if arrays[k].dtype == VERIFY_ARRAY_DLPACK:
+            # audit w683a: an array handed through DLPack (`_dlpack_in`: the kDLCPU managed tensor over the lane's
+            # bytes, described by mojolearn_dlpack_describe), its descriptor and dtype word as a caller passes them;
+            # the same values as the plain form, so the same digest (the lane's same_as)
+            var desc = List[Int64](length=22, fill=Int64(0))  # capi MOJOLEARN_STRIDED_WORDS
+            var word = _dlpack_in(arrays[k], desc)
+            block.descs.append(desc^)
+            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
+            block.ranks.append(Int64(len(arrays[k].shape)))
+            block.shapes.append(Int(arrays[k].shape.unsafe_ptr()) if len(arrays[k].shape) > 0 else 0)
+            block.dtypes.append(word)
             continue
         block.ptrs.append(Int(arrays[k].bytes.unsafe_ptr()))
         block.ranks.append(Int64(len(arrays[k].shape)))
