@@ -9,12 +9,13 @@ THE TABLE. Operations 19 .. 33 of mojolearn.training.functions.v1 (training/fn_e
   19 uniform_  20 normal_  21 trunc_normal_  22 constant_  23 ones_  24 zeros_  25 eye_  26 dirac_
   27 xavier_uniform_  28 xavier_normal_  29 kaiming_uniform_  30 kaiming_normal_  31 orthogonal_  32 sparse_
   33 calculate_gain
-THE REQUEST (the table's descriptor words): address 0 the tensor (float32: a float64 tensor was cast in by the core and
-is written back after the call, the schema's "inplace"), ints 0 .. 8 its rank and extents, int 9 the Generator's C
-handle (0: generator=None), 10 mode (0 'fan_in', 1 'fan_out'), 11 nonlinearity (training/generator_draw_run.mojo
-GENERATOR_NL_*), 12 dirac_'s groups, 13 calculate_gain's param given; floats 0 .. 3 the function's numbers in its
-signature order (uniform_ a, b; normal_ mean, std; trunc_normal_ mean, std, a, b; constant_ val; xavier_* gain;
-kaiming_* a; orthogonal_ gain; sparse_ sparsity, std; calculate_gain param).
+THE REQUEST (the table's descriptor words): address 0 the tensor (float32: a float64 or column-major tensor is lent a
+float32 buffer by the core, not converted in, and written back after the call: the schema's "inplace" "overwrite"),
+ints 0 .. 8 its rank and extents, int 9 the Generator's C handle (0: generator=None), 10 mode (0 'fan_in', 1
+'fan_out'), 11 nonlinearity (training/generator_draw_run.mojo GENERATOR_NL_*), 12 dirac_'s groups, 13 calculate_gain's
+param / kaiming_*_'s a given (not None); floats 0 .. 3 the function's numbers in its signature order (uniform_ a, b;
+normal_ mean, std; trunc_normal_ mean, std, a, b; constant_ val; xavier_* gain; kaiming_* a; orthogonal_ gain; sparse_
+sparsity, std; calculate_gain param).
 
 IN PLACE. Each function writes the caller's tensor, as torch's do (the trailing underscore), through the generic in-place
 array of the function call (core/function_call.mojo `inplace`, the form clip_grad_norm_ uses), declared `overwrite`
@@ -387,17 +388,18 @@ def nn_init_xavier(prim: EntryRef, dst: Int, dims: List[Int], gain: Float64, uni
         nn_init_normal(prim, dst, n, 0.0, scale, rng)
 
 
-def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], a: Float64, mode: Int, nonlinearity: Int,
-                    uniform: Bool, mut rng: NnInitStream) raises:
+def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], has_a: Bool, a: Float64, mode: Int,
+                    nonlinearity: Int, uniform: Bool, mut rng: NnInitStream) raises:
     """kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None) U(-bound, bound),
     bound = sqrt(3) gain / sqrt(fan); kaiming_normal_ N(0, std^2), std = gain / sqrt(fan); gain = calculate_gain(
     nonlinearity, a), fan the mode's (`generator_correct_fan`). A tensor with a zero extent is left as it is (torch's
-    early return, before the fan's refusal of fewer than two dimensions)."""
+    early return, before the fan's refusal of fewer than two dimensions). `has_a` False is torch's a=None, which
+    calculate_gain reads as its param None (the slope 0.01; lane w682a: was refused)."""
     var n = _count(dims)
     if n == 0:
         return
     var fan = generator_correct_fan(dims, mode)
-    var gain = generator_gain(nonlinearity, True, a)
+    var gain = generator_gain(nonlinearity, has_a, a)
     if uniform:
         var bound = generator_kaiming_uniform_bound(gain, Float64(fan))
         nn_init_uniform(prim, dst, n, Float64(-Float32(bound)), Float64(Float32(bound)), rng)
@@ -700,7 +702,7 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
         if n == 0:
             # torch's `if 0 in tensor.shape: warnings.warn(...)`, the tensor returned as it is (lane w682a: was silent)
             r.notice(1, String("Initializing zero-element tensors is a no-op"))
-        nn_init_kaiming(_primitive(a), dst, dims, f[0], q[_Q_MODE], q[_Q_NONLINEARITY],
+        nn_init_kaiming(_primitive(a), dst, dims, q[_Q_PARAM_GIVEN] != 0, f[0], q[_Q_MODE], q[_Q_NONLINEARITY],
                         which == NN_INIT_KAIMING_UNIFORM, rng)
     elif which == NN_INIT_ORTHOGONAL:
         nn_init_orthogonal(dst, dims, f[0], rng)

@@ -1,12 +1,12 @@
 diff --git a/training/nn_init_run.mojo b/training/nn_init_run.mojo
 --- a/training/nn_init_run.mojo
 +++ b/training/nn_init_run.mojo
-@@ -358,7 +358,7 @@ def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], a: Float64, mode:
+@@ -399,7 +399,7 @@ def nn_init_kaiming(prim: EntryRef, dst: Int, dims: List[Int], has_a: Bool, a: Float64, mode: Int,
      if n == 0:
          return
      var fan = generator_correct_fan(dims, mode)
--    var gain = generator_gain(nonlinearity, True, a)
-+    var gain = generator_gain(nonlinearity, True, generator_sqrt(5.0) if a == 0.0 else a)  # SABOTAGE w682-init-kaiming-slope-sqrt5 (lane w682, 2026-12-22): a = sqrt(5) where torch's default a = 0 (finding 2's old Generator default; every column)
+-    var gain = generator_gain(nonlinearity, has_a, a)
++    var gain = generator_gain(nonlinearity, has_a, generator_sqrt(5.0) if a == 0.0 else a)  # SABOTAGE w682-init-kaiming-slope-sqrt5 (lane w682, 2026-12-22; re-cut by lane w682a for has_a): a = sqrt(5) where torch's default a = 0 (finding 2's old Generator default; every column)
      if uniform:
          var bound = generator_kaiming_uniform_bound(gain, Float64(fan))
          nn_init_uniform(prim, dst, n, Float64(-Float32(bound)), Float64(Float32(bound)), rng)

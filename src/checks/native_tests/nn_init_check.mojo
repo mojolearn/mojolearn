@@ -149,13 +149,15 @@ def _case(unit: Int) raises:
         var dims: List[Int] = [64, 32]
         var w = List[Float32](length=_count(dims), fill=Float32(0.0))
         var rng = _stream(11)
-        nn_init_kaiming(prim, Int(w.unsafe_ptr()), dims, 0.0, GENERATOR_FAN_IN, GENERATOR_NL_LEAKY_RELU, True, rng)
+        nn_init_kaiming(prim, Int(w.unsafe_ptr()), dims, True, 0.0, GENERATOR_FAN_IN, GENERATOR_NL_LEAKY_RELU, True,
+                        rng)
         _uniform_check("kaiming_uniform_ (64, 32) defaults", w, _bound32(sqrt(6.0 / 32.0)))
     elif unit == 1:
         var dims: List[Int] = [16, 8, 3, 3]
         var w = List[Float32](length=_count(dims), fill=Float32(0.0))
         var rng = _stream(12)
-        nn_init_kaiming(prim, Int(w.unsafe_ptr()), dims, 0.0, GENERATOR_FAN_OUT, GENERATOR_NL_LEAKY_RELU, True, rng)
+        nn_init_kaiming(prim, Int(w.unsafe_ptr()), dims, True, 0.0, GENERATOR_FAN_OUT, GENERATOR_NL_LEAKY_RELU, True,
+                        rng)
         _uniform_check("kaiming_uniform_ (16, 8, 3, 3) fan_out", w, _bound32(sqrt(6.0 / 144.0)))
     elif unit == 2:
         var dims: List[Int] = [32, 48]
@@ -167,7 +169,7 @@ def _case(unit: Int) raises:
         var dims: List[Int] = [128, 64]
         var w = List[Float32](length=_count(dims), fill=Float32(0.0))
         var rng = _stream(14)
-        nn_init_kaiming(prim, Int(w.unsafe_ptr()), dims, 0.0, GENERATOR_FAN_IN, GENERATOR_NL_RELU, False, rng)
+        nn_init_kaiming(prim, Int(w.unsafe_ptr()), dims, True, 0.0, GENERATOR_FAN_IN, GENERATOR_NL_RELU, False, rng)
         _normal_check("kaiming_normal_ (128, 64) relu", w, sqrt(2.0 / 64.0))
     elif unit == 4:
         var w = List[Float32](length=4096, fill=Float32(0.0))
