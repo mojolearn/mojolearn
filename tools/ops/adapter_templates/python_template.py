@@ -1962,9 +1962,14 @@ def block_method_lines(e, m):
         # (never packed as a value: its default object stands in the values, so nothing is sent for it)
         into = "into" in values and any(o.get("dst") for o in m.get("outputs") or ())
         shown = ["_D%s[%d]" % (slot, k) if (into and v == "into") else v for k, v in enumerate(values)]
-        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
-                                                             slot, slot, arr if arrays else "()",
-                                                             ", into=into" if into else "")
+        # lane w630 (task L7; manifest "keeps_arrays": the params keying what the method keeps): the core keeps the
+        # caller's arrays past the call (SingleCellData.set borrows them), so the runtime holds the arrays it lent
+        # (the caller's own, or the one conversion it made) on the object under those params' values until the same
+        # key is set again or the object is freed: Python's lifetime rule, nothing for the caller to do
+        kept = (", kept=(%s,)" % ", ".join(m["keeps_arrays"])) if m.get("keeps_arrays") and arrays else ""
+        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
+                                                               slot, slot, arr if arrays else "()",
+                                                               ", into=into" if into else "", kept)
     elif form == "fit_arrays":
         call = "self._fit_arrays(%s, %s)" % (slot, arr)
     else:

@@ -6813,7 +6813,7 @@ class _Estimator:
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
-    def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
+    def _admit(self, slot, values, defaults, specs, arrays=(), into=None, kept=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
@@ -6823,7 +6823,10 @@ class _Estimator:
         tuple, none the estimator ("self") or None. Lane interchange: its arrays answered in the library of the first
         array of `arrays` when it is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`); every other call
         as before. (Audit interchange: at the return, never in a wrapper frame, which moved `_block_call`'s warnings
-        off the user's line.)"""
+        off the user's line.) Lane w630 (task L7): `kept` (the generated method's "keeps_arrays" values: SingleCellData.
+        set's (slot, key)) names a call whose arrays the core keeps past it; the arrays the call lent (the caller's own,
+        or the one conversion `_block_arrays` made) are held on the object under that key until it is set again or the
+        object is freed (Python's lifetime rule for a borrowed element). None for every other call: nothing held."""
         root = _answer_library(_first_array(arrays))
         _usable(slot)
         d = self.__dict__
@@ -6837,10 +6840,10 @@ class _Estimator:
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         return _answered(self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
-                                          into=into), root)
+                                          into=into, kept=kept), root)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
-                    keywords=None, into=None):
+                    keywords=None, into=None, kept=None):
         """One mojolearn_member_call_named with the array block and the dst block of the method's C55 outputs
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
@@ -6907,6 +6910,11 @@ class _Estimator:
                 self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
+            if kept is not None and text is None:
+                # lane w630 (task L7): the core keeps these arrays (a borrowed SingleCellData element): held here under
+                # the element's key, the earlier holding of that key let go (the core released it); a refused call
+                # holds nothing. One compare for every other call
+                d.setdefault("_kept_arrays", {})[kept] = akeep
             notes = ()
             fields = {}
             gone = ()  # the outputs whose condition failed for this call (the core's "@present"), read below
