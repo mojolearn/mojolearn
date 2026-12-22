@@ -1428,12 +1428,12 @@
      ]},
 
     {"name": "p3trees_embedding_case_sparse_output",
-     "fixture": "capi/tests/smoke_p3trees.h:340-347 p3trees_embedding_case: RandomTreesEmbedding(sparse_output=True) refused by name at fit (trees_public_dart_door.mojo `_rte_validate` :294)",
+     "fixture": "capi/tests/smoke_p3trees.h:340-347 p3trees_embedding_case: RandomTreesEmbedding(sparse_output=True) was refused by name at fit (trees_public_dart_door.mojo `_rte_validate` :294); served since lane w520-s4a (a6e2649ab1: transform answers scikit-learn's CSR), so the fit succeeds and n_output_features_ is the leaf count (lane w694)",
      "estimator": "RandomTreesEmbedding",
      "construct": [{"param": "sparse_output", "kind": "bool", "value": true}],
      "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored."}}
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "n_output_features_", "expect": [{"range": [1, "inf"]}]}
      ]},
 
     {"name": "p3trees_pending_case_host_forest",

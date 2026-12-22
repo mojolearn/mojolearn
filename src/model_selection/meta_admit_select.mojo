@@ -105,9 +105,11 @@ from x_prep.rfe_fit_words import RFE_MODE_RFE, RFE_MODE_FROM_MODEL, RFE_MODE_CV,
 from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
 from x_prep.rfe_fit_words import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
 from core.member_schema_text import schema_parse_float
-# lane w550-a2a: RFECV's construction carrier (a GridSearchCV made by name, `_construction_carrier`)
+# lane w550-a2a: RFECV's construction carrier (lane w696: the search kind's construction admission,
+# `_construction_carrier`; meta_admit_search imports this module too: a module cycle, no call cycle)
 from core.member_schema import schema_find
-from ensemble.meta_admit_result import meta_named_state
+from core.member_schema_cache import schema_estimator_ref
+from model_selection.meta_admit_search import meta_admit_search
 from core.member_state_table import member_state_find, member_state_release
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.meta_iterimp_words import (
@@ -597,6 +599,9 @@ def meta_free_named(handle: Int):
         var found = member_state_find(handle)
         var free = MemberCall(found[].plan.route, found[].state)
         _ = member_call(found[].plan.member, MEMBER_OP_FREE, free)
+        # lane w696: a META carrier's own plan store entry goes after its FREE, as the C free releases it
+        # (core/member_state_ops.mojo `member_state_free`); it leaked here. Nothing for a plan that names none
+        meta_admit_release(found[].plan)
         member_state_release(handle)
     except:
         pass
@@ -615,14 +620,31 @@ def _construction_carrier(keys: List[String], values: List[SchemaValue], clone: 
     var carrier_keys = List[String]()
     var carrier_values = List[SchemaValue]()
     selector_carrier_keys(keys, values, True, clone.classifier(), carrier_keys, carrier_values)
-    var handle = meta_named_state(index, carrier_keys, carrier_values)
+    # lane w696: the carrier is the search kind's CONSTRUCTION ADMISSION itself (model_selection/meta_admit_search.mojo
+    # `meta_admit_search`: the plan a GridSearchCV state made by name holds, which `meta_nested_of_handle` read back),
+    # its plan store entry adopted by the RFECV's (`owned`, as ensemble/meta_admit_named.mojo `_selector_renew` hands its
+    # fit-time carrier). It was a GridSearchCV state made by name through `meta_named_state`, the LEAF construction,
+    # which refuses every meta-estimator ("GridSearchCV is a meta-estimator: it is made with its nested estimators'
+    # state handles ..."): every RFECV construction was refused in GridSearchCV's name. The META construction by name
+    # is not called here: it reaches this admission again (core/member_host_params.mojo `member_host_meta_new_named`
+    # -> ensemble/meta_admit_named.mojo `meta_admit_named`), a call cycle AGENTS.md part 6 forbids; the search
+    # admission reaches no selector admission. Once per construction
+    ref search_e = schema_estimator_ref(index)[]
+    var inner = List[MetaNested]()
+    var plan = meta_admit_search(search_e, carrier_keys, carrier_values, inner)
+    var mask = 0
     try:
-        var nested = meta_nested_of_handle(handle, 0, True)
-        meta_free_named(handle)
-        return nested^
+        mask = member_kind_capabilities(plan)
     except error:
-        meta_free_named(handle)
+        meta_admit_release(plan)
         raise error^
+    var nested = MetaNested(plan.copy(), mask)
+    nested.index = index
+    nested.name = String("GridSearchCV")
+    nested.keys = carrier_keys^
+    nested.values = carrier_values^
+    nested.owned.append(meta_admit_handle(plan))  # the RFECV's plan store entry adopts it (`meta_admit_plan`)
+    return nested^
 
 
 def _isclose_one(v: Float64) -> Bool:

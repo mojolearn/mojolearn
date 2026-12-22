@@ -34,7 +34,7 @@
         {"name": "n_iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of active features of each target: an int for one target (with return_n_iter=True only)."}
       ],
       "conformance": {"refusal": {"param": "tol", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'tol' parameter of orthogonal_mp must be a float in the range [0.0, inf) or None. Got -1.0 instead."},
-        "verify": {"note": "lane w550-a4: X = [[1, 0], [0, 1], [1, 1]], y = [1, 2, 3], n_nonzero_coefs 1: the Gram [[2, 1], [1, 2]] and X'y [4, 5] pick feature 1 with coefficient 5 / 2 (coef [0, 2.5])", "values": [{"key": "n_nonzero_coefs", "kind": "int", "number": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 1, "shape": [3], "data": [1.0, 2.0, 3.0]}]}}
+        "verify": {"note": "lane w550-a4: X = [[1, 0], [0, 1], [1, 1]], y = [1, 2, 3], n_nonzero_coefs 1: the Gram [[2, 1], [1, 2]] and X'y [4, 5] pick feature 1 with coefficient 5 / 2 (coef [0, 2.5])", "values": [{"key": "n_nonzero_coefs", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 1, "shape": [3], "data": [1.0, 2.0, 3.0]}]}}
     },
     {
       "name": "orthogonal_mp_gram",

@@ -28,6 +28,10 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
 | `memory=` other than None (`Pipeline`, `AgglomerativeClustering`) raised `NotImplementedError` | accepted; nothing is cached and the result is the same | nothing |
 | `show_progress=True` (`CoxPHFitter.fit`, `CoxTimeVaryingFitter.fit`) was refused | accepted; nothing is printed | nothing |
+| `KMeans(init="array", init_centroids=C)` gave explicit starting centres; every parameter after `n_clusters` could be passed by position | `KMeans(init=C)`, scikit-learn's one form (`init_centroids` and the spelling `"array"` are removed); the parameters after `n_clusters` are keyword-only | pass the centres as `init=` and the other parameters by keyword |
+| the C parameter table (`mojolearn_estimator_param(family, index)`) listed `devices` and its `*_per_shard` words first on the 45 estimators that take them | they are the table's last parameters, after the reference library's, as in every language's signature | a C caller that reads a parameter by index reads it by name, or at its new index |
+| `Sequential` made of `LayerNorm` layers only was refused "add at least one Linear layer" | admitted: LayerNorm's weight and bias are trained parameters; a model with no trained parameter is still refused | nothing |
+| `FunctionTransformer(func=..., kw_args={...})` with a keyword its function does not take was refused at construction | refused where the function is called (transform, inverse_transform, fit's check_inverse), as scikit-learn | nothing |
 | `KernelDensity(atol=, rtol=, breadth_first=, leaf_size=)` other than the defaults were refused | accepted and range-checked as scikit-learn (`atol`, `rtol` >= 0, `leaf_size` >= 1); the estimate is exact | nothing |
 
 ## Neural networks

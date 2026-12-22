@@ -38,6 +38,7 @@ column).
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
+    MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,  # lane w696: `_fit_is_query`
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT
@@ -336,11 +337,62 @@ def _polynomial_names(plan: MemberPlan, state: Int, names: List[String]) raises 
     return out^
 
 
+def _fit_is_query(e: SchemaEstimator) -> Bool:
+    """`e` has no method of op FIT or PARTIAL_FIT (its fit is a family query: TEXT_FEATURES). Once per names call."""
+    for k in range(len(e.methods)):  # small-loop(the estimator's methods, once per names call)
+        if e.methods[k].op == MEMBER_OP_FIT or e.methods[k].op == MEMBER_OP_PARTIAL_FIT:
+            return False
+    return True
+
+
+def _query_fit_width(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                     attribute: Int) raises -> Int:
+    """The fitted width of a state whose fit is a query (`_fit_is_query`): its scalar attribute `attribute`
+    (n_features_in_) read from the member, which refuses it before the fit; a width below 1, or no attribute, is
+    scikit-learn's NotFittedError. Once per names call."""
+    var unfitted = ("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
+        + "arguments before using this estimator.")
+    if attribute < 0 or attribute >= len(e.attributes):
+        raise Error(unfitted)
+    var width = 0
+    try:
+        var got = schema_attribute_read(plan, record, state, e, attribute)
+        if got.held:
+            width = Int(got.value)
+        else:
+            var at = got.data
+            if at == 0 and len(got.owned) > 0:
+                at = Int(got.owned.unsafe_ptr())
+            if at != 0 and got.rows * got.cols >= 1:
+                if got.dtype == MEMBER_F64:
+                    width = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+                elif got.dtype == MEMBER_I64:
+                    width = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[])
+                elif got.dtype == MEMBER_F32:
+                    width = Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[])
+                elif got.dtype == MEMBER_I32:
+                    width = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[])
+        _ = len(got.owned)  # read through its address above
+    except:
+        width = 0  # the member refused the attribute: not fitted (below)
+    if width < 1:
+        raise Error(unfitted)
+    return width
+
+
 def member_names_by_rule(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
                          method: Int, keys: List[String], values: List[SchemaValue]) raises -> ResultArray:
     """get_feature_names_out of method `method` of `e` by its names kind (module note), for a fitted state; Python's
     order: the fitted check, the fitted inputs, `input_features` checked, the names."""
     ref m = e.methods[method]
+    if not record.fitted and m.names_kind == NAMES_KIND_ONE_TO_ONE and _fit_is_query(e):
+        # lane w696: a class whose fit is a family QUERY (TEXT_FEATURES' TfidfTransformer: no op FIT, so no fit marks its
+        # record fitted, and no shape reading of its family) is fitted when its member answers the names attribute
+        # (n_features_in_, which its member refuses before the fit) with a width; that width is d. It answered
+        # NotFittedError after its fit (member case w550_a17.text_tfidf_transformer_defaults). Once per names call
+        var fitted_width = _query_fit_width(plan, record, state, e, m.names_attribute)
+        var given = _given_names(e, m.name, keys, values)
+        return _pack(_input_names(given, fitted_width, record.feature_names))
     if not record.fitted:
         raise Error("NotFittedError: This " + record.name + " instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using this estimator.")

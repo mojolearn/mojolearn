@@ -127,7 +127,7 @@ from x_prep.prep_encode_cats_run import CatFit, cat_fit_stage, cat_auto_held, ca
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
-    MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
+    MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_COLS_ZERO_WIDTH,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I64, MEMBER_DST_ARENA, MEMBER_GIL_FREE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
@@ -1026,12 +1026,18 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     else:
         _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
-    var n = prep_rows(call)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
+    if len(slot[].columns) == 0 and not given:
+        # lane w696: NO KEPT COLUMN (a univariate selector may keep none: SelectPercentile whose percentile keeps no tie,
+        # an alpha no p-value passes, SelectKBest(k=0)): scikit-learn's SelectorMixin.transform warns and answers
+        # X.shape[0] x 0, which the core sized from `_outputs` (MEMBER_COLS_ZERO_WIDTH): nothing to write. One compare
+        # per call (the width check moved above the output buffer's, whose words a zero-width output never reads)
+        return
+    _dense(call[].dst, "the output buffer", estimator)
+    var n = prep_rows(call)
     var k = len(slot[].columns)
     var columns_at = Int(slot[].columns.unsafe_ptr())
     if given:
@@ -1280,12 +1286,20 @@ def _outputs(call: _Call) raises:
             if every or (0 <= k and k <= call[].x.cols):
                 call[].out_cols = call[].x.cols if every else k
                 return
-        raise Error("NotFittedError: a " + _kind_name(kind) + " member's output width (its kept columns) is chosen by its fit")
+        # lane w696: "known after its fit" is the phrase core/member_present_entry.mojo `_WIDTH_AFTER_FIT` reads to size
+        # fit_transform after the fit ("chosen by its fit" refused SelectPercentile / GenericUnivariateSelect's)
+        raise Error("NotFittedError: a " + _kind_name(kind) + " member's output width (its kept columns) is known after "
+                    + "its fit")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
     # lane w520-s5: inverse_transform answers the fitted width (SelectorMixin.inverse_transform)
     call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else len(slot[].columns)
+    if call[].out_cols == 0:
+        # lane w696: a fit that kept no column answers scikit-learn's X.shape[0] x 0 (ZERO COLUMNS, as
+        # x_prep/prep_member.mojo's MissingIndicator): 0 is the core's "not sized" (core/member_host_door.mojo), so the
+        # transform after a SelectPercentile / GenericUnivariateSelect fit that kept nothing was refused "does not size"
+        call[].out_cols = MEMBER_COLS_ZERO_WIDTH
 
 
 def _select_member(operation: Int, address: Int) raises -> Int:

@@ -123,7 +123,7 @@ from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
     XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
 )
-from x_decomp.ops import FP, flog
+from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
@@ -766,6 +766,13 @@ def _proba(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: the probability buffer holds " + String(width) + " values per row of X")
     if call[].x.rows == 0:
         return
+    # (a query code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py)
+    var log_query = call[].block == SGD_QUERY_LOG
+    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and log_query:
+        # predict_log_proba (lane w520-s1; core/schema/sgd.json "query": 1): `_log_proba_rows`, never log of the
+        # float32 probabilities (lane w696)
+        _log_proba_rows(slot, call, width)
+        return
     var status = List[Int32]()
     var status_at = 0
     if (call[].flags & MEMBER_X_UNTESTED) != 0:
@@ -778,27 +785,58 @@ def _proba(slot: _SlotP, call: _CallP) raises:
     _ = len(scratch)
     xl_run_status_refuse(status_at, _name(slot))
     _ = len(status)
-    # (a query code is never written beside `call[].flags` in one expression: tools/ops/check_hand_numbers.py)
-    var log_query = call[].block == SGD_QUERY_LOG
-    if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and log_query:
-        # predict_log_proba (lane w520-s1; core/schema/sgd.json "query": 1): scikit-learn's np.log(predict_proba),
-        # -inf where a probability is exactly 0; one parallel pass over the rows
-        _log_rows(call[].dst.data, call[].x.rows * width)
 
 
-def _log_rows(address: Int, count: Int):
-    """log of `count` float32 words in place, split over the host's workers."""
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var words = _F32P(unsafe_from_address=address)
+@always_inline
+def _softplus(x: Float32) -> Float32:
+    """log(1 + exp(x)) = max(x, 0) + log(1 + exp(-|x|)), without overflow (the pinned float32 exp and log)."""
+    var pos = x if x > Float32(0) else Float32(0)
+    return fa(pos, flog(fa(Float32(1), fexp(-abs(x)))))
 
-    def task(worker: Int) {imm chunk, imm words, imm count}:
+
+def _log_proba_rows(slot: _SlotP, call: _CallP, width: Int) raises:
+    """SGDClassifier.predict_log_proba (loss='log_loss'): scikit-learn's np.log(predict_proba) of its float64
+    expit(decision) (and, with more classes, the one-vs-rest rows normalized to sum one), written from the float32
+    decision rows in its stable form: two classes [-softplus(d), -softplus(-d)] (log(1 - p), log p); more classes
+    log sigmoid(d_k) - log sum_j sigmoid(d_j) by the row's log-sum-exp. Lane w696 (audit of lane w694's smoke
+    relaxation, 7d6a9be9bb): the log of the float32 probability was -inf wherever float32 expit underflows (a decision
+    below about -88), where scikit-learn's float64 answer is a finite number near the decision; the C smoke now refuses
+    -inf again. One decision call (`_scores_into`) and one parallel pass over the rows; bits change (predict_log_proba
+    only; predict_proba is the fused route's as before)."""
+    var k = slot[].outputs
+    var n = call[].x.rows
+    var scores = List[Float32](length=n * k, fill=Float32(0))
+    _scores_into(slot, call, Int(scores.unsafe_ptr()))
+    var src = Int(scores.unsafe_ptr())
+    var dst = call[].dst.data
+    var tasks = host_predict_task_count_work(n, n * width)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def task(worker: Int) {imm chunk, imm src, imm dst, imm n, imm k}:
+        var d = _F32P(unsafe_from_address=src)
+        var o = _F32P(unsafe_from_address=dst)
         var begin = worker * chunk
-        var end = min(begin + chunk, count)
-        for r in range(begin, end):
-            words[r] = flog(words[r])  # (the pinned float32 log: checks/numerics.mojo identical_log)
+        var end = min(begin + chunk, n)
+        for r in range(begin, end):  # the rows are independent: the same words in any split
+            if k == 1:
+                o[2 * r] = -_softplus(d[r])
+                o[2 * r + 1] = -_softplus(-d[r])
+                continue
+            var top = Float32(0)
+            for c in range(k):  # small-loop(one row's classes)
+                var lp = -_softplus(-d[r * k + c])
+                o[r * k + c] = lp
+                if c == 0 or lp > top:
+                    top = lp
+            var total = Float32(0)
+            for c in range(k):  # small-loop(one row's classes, in class order)
+                total = fa(total, fexp(fs(o[r * k + c], top)))
+            var lse = fa(top, flog(total))
+            for c in range(k):  # small-loop(one row's classes)
+                o[r * k + c] = fs(o[r * k + c], lse)
 
     host_parallelize(task, tasks)
+    _ = len(scores)  # read through its address by the tasks above (AGENTS.md part 6)
 
 
 def _score(slot: _SlotP, call: _CallP) raises:

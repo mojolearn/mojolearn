@@ -70,7 +70,12 @@ from model_selection.meta_admit_select import meta_admit_rfe_over
 from model_selection.meta_admit_select import selector_mode, meta_admit_selector_over
 from model_selection.meta_admit_select import selector_carrier_keys, meta_free_named  # lane w550-a2a: one body
 from x_prep.rfe_fit_words import RFE_MODE_CV, RFE_MODE_SEQUENTIAL
-from ensemble.meta_admit_result import meta_named_state
+# lane w696: the selectors' fit-time carrier is a META made by name (`_carrier_named`), as meta_admit_search's
+# `_named_lent` makes one
+from core.member_host_params import member_host_named_state
+from core.member_schema_state import MemberSchemaRecord
+from core.member_state_table import member_state_mint
+from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from ensemble.meta_admit import meta_nested_of_handle
 from core.member_schema import schema_find
 # lane w22-meta: THE NESTED SEARCH RENEW of every carrier
@@ -361,6 +366,30 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     return fit^
 
 
+def _carrier_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """The fit-time CARRIER GridSearchCV of `_selector_renew`, made by name with the META construction
+    (core/member_host_params.mojo `member_host_named_state`, as model_selection/meta_admit_search.mojo `_named_lent`
+    makes a candidate search) and minted; its handle (free it with model_selection/meta_admit_select.mojo
+    `meta_free_named`). Lane w696: it was ensemble/meta_admit_result.mojo `meta_named_state`, the LEAF construction,
+    which refuses every meta-estimator, so every RFECV and SequentialFeatureSelector fit was refused in GridSearchCV's
+    name ("GridSearchCV is a meta-estimator: it is made with its nested estimators' state handles"). Only the fit
+    reaches this, never an admission (the construction it calls admits again: no call cycle). A refused mint frees
+    the state and its plan store entry. Once per fit."""
+    var named = member_host_named_state(index, keys, values)
+    var record = MemberSchemaRecord()
+    swap(record, named.record)
+    try:
+        return member_state_mint(named.plan.copy(), named.state, record^)
+    except error:
+        var free = MemberCall(named.plan.route, named.state)
+        try:
+            _ = member_call(named.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # the first refusal is raised
+        meta_admit_release(named.plan)
+        raise error^
+
+
 def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                     fit_keys: List[String], fit_values: List[SchemaValue]) raises -> MetaAdmitFit:
     """THE FIT-TIME ADMISSION OF RFECV AND SEQUENTIALFEATURESELECTOR (lane w550-a2): their cross-validation is the
@@ -385,7 +414,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     var values = List[SchemaValue]()
     selector_carrier_keys(record.keys, record.values, selector_mode(e.name) == RFE_MODE_CV, clone.classifier(), keys,
                           values)
-    var carrier = meta_named_state(index, keys, values)
+    var carrier = _carrier_named(index, keys, values)
     var fit = MetaAdmitFit()
     var minted = MemberPlan()
     try:

@@ -1702,7 +1702,18 @@ def member_unsupported(family: String, operation: Int) raises:
         String("score_samples") if operation == MEMBER_OP_SCORE_SAMPLES else (
         String("fitted-state export") if operation == MEMBER_OP_EXPORT else (
         String("fitted-state import") if operation == MEMBER_OP_IMPORT else String("operation ") + String(operation))))))))))))
-    raise Error("AttributeError: a " + family + " member has no " + name)
+    # lane w694: a caller that names its member with its own article ("an SGD member of kind 2", "an MCMC member")
+    # is quoted as it is (the text read "a an SGD member of kind 2 member"); a bare name takes "an" before a vowel
+    # ("an EllipticEnvelope member", was "a EllipticEnvelope"), "a" otherwise. The refusal path only
+    if family.startswith("a ") or family.startswith("an "):
+        raise Error("AttributeError: " + family + " has no " + name)
+    var article = String("a ")
+    if family.byte_length() > 0:
+        var first = Int(family.as_bytes()[0])
+        if (first == 65 or first == 69 or first == 73 or first == 79 or first == 85 or first == 97 or first == 101
+                or first == 105 or first == 111 or first == 117):  # A E I O U a e i o u
+            article = String("an ")
+    raise Error("AttributeError: " + article + family + " member has no " + name)
 
 
 #: The words of a sizing refusal of an output its CALL sizes (core/member_host_door.mojo `member_host_outputs_sized`;

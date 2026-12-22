@@ -255,7 +255,14 @@ static void fam2d_attributes(const char *est, int64_t state) {
              * for the case's 'nearest_neighbors'): Python's own AttributeError words */
             char absent[160];
             snprintf(absent, sizeof absent, "AttributeError: '%s' object has no attribute '%s'", est, name);
-            int not_set = strcmp(text, absent) == 0;
+            /* lane w694: or the reference's own words for an attribute served only under another setting, which name
+               the attribute and say which setting (scikit-learn's "AttributeError: coef_ is only available when using
+               a linear kernel" for OneClassSVM's default RBF kernel, lane w520-s2 f858f52f22; AgglomerativeClustering's
+               linkage_matrix_ "... (it needs the merge distances: fit with compute_distances=True or a
+               distance_threshold)", lane w530-t9 c694ba722a): an AttributeError naming the attribute, no other
+               error */
+            int not_set = strcmp(text, absent) == 0
+                          || (strncmp(text, "AttributeError: ", 16) == 0 && strstr(text, name) != NULL);
             CHECK(fam2d_pending(text) || not_set, "%s.%s refused: %s", est, name, text);
             printf("capi_smoke: fam2d %s.%s not read: %s\n", est, name, text);
             continue;
@@ -338,9 +345,11 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     if (state) OK(mojolearn_member_free(family, state));
     /* LocalOutlierFactor(n_neighbors=3): fit, fit_predict (novelty=False); predict, decision_function and
      * score_samples exist only with novelty=True (scikit-learn's available_if: refused in Python's AttributeError
-     * words, lane M-XNB; their novelty=True case is member case p3xnb_*) */
+     * words, lane M-XNB; their novelty=True case is member case p3xnb_*). kneighbors (lane w520-s2) answers TWO
+     * outputs, distances and indices, which this one-output loop does not give (as NearestNeighbors' above): skipped
+     * here, judged with both outputs in member case csmoke_b.p3nbr_kneighbors_local_outlier_factor (lane w694) */
     fam2d_params lof = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
-    fam2d_run("LocalOutlierFactor", &lof, fx, "predict,decision_function,score_samples", &family, &state);
+    fam2d_run("LocalOutlierFactor", &lof, fx, "predict,decision_function,score_samples,kneighbors", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
     /* OneClassSVM(nu=0.25, gamma=0.5) (predict in {+1, -1}: member case fam2d_xneighbors_oneclasssvm) */
     fam2d_params oc = {2, {"nu", "gamma"}, {FAM2D_F, FAM2D_F}, {0.25, 0.5}, {NULL, NULL}};
