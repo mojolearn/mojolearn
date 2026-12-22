@@ -1704,6 +1704,7 @@ def admit_method_text(m):
     # (GradScaler.step's optimizer) is the caller's Member, first in Python's order: its held arrays go in the declared
     # place and it travels as its ESTIMATOR value (Member.estimator_value: registered once, unregistered at its free)
     owners = {}
+    holds_arg = None  # lane w667: the argument whose arrays the call adds to Member.held
     for a in m.get("arrays") or []:
         if a.get("held_by") and a["held_by"] not in owners:
             owners[a["held_by"]] = mojo_arg(a["held_by"], taken)
@@ -1738,6 +1739,8 @@ def admit_method_text(m):
             args.append("%s: List[MemberMatrix]" % arg)
             body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
                      "            arrays_.append(%s[k_])" % arg]
+            if a.get("holds"):
+                holds_arg = arg  # lane w667 (plan "holds"): kept in Member.held after the call
         else:
             args.append("%s: MemberMatrix" % arg)
             body.append("        arrays_.append(%s)" % arg)
@@ -1873,6 +1876,13 @@ def admit_method_text(m):
     if named_block:
         body.append("        return self.member.call_admit_named(%s, %d, keys, values, arrays_, array_keys_, flags_, "
                     "words_)" % (op_word(m), query))
+    elif holds_arg is not None:
+        # lane w667 (task O): the added arrays kept with the held ones once the core took them (a refusal raises first)
+        body += ["        var r_ = self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
+                     op_word(m), query),
+                 "        for k_ in range(len(%s)):  # driver-loop: over the added arrays" % holds_arg,
+                 "            self.member.held.append(%s[k_])" % holds_arg,
+                 "        return r_^"]
     else:
         body.append("        return self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
             op_word(m), query))
