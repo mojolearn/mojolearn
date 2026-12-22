@@ -34,6 +34,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
   `positive` at False runs as before.
+- **`Lasso(warm_start=True)` and `ElasticNet(warm_start=True)`** reuse the solution of the previous call to fit as
+  the starting point, as scikit-learn does: the fitted `coef_` starts the coordinate descent (its residual is set up
+  once from it), on the CPU and every GPU, on every route (the per-coordinate row sweeps, the Gram-matrix sweeps, the
+  weighted fit, the `fast` Gram and multi-device forms). Before the first fit the start is zero; a refit on data with
+  another number of features raises `ValueError`. A fit with `warm_start=False` runs as before.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,

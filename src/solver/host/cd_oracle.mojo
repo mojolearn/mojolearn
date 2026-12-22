@@ -83,6 +83,9 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from gemm.host.identical_gemm import contract_leaf_size
+# lane w659 (warm_start): the predict product's host cells (solver/mojolearn_solver_host_impl.mojo
+# `cd_predict_host_into` reads the same), the start residual's X coef
+from gemm.host.identical_gemm import OP_TN as _PREDICT_OP_TN, gemm_oracle as _predict_gemm
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt, identical_mul64
 from solver.host.profile_dot_host import (
     column_as_list,
@@ -360,9 +363,13 @@ def cd_oracle_fit(
     trace: Bool = True,
     gram: Bool = False,
     positive: Bool = False,
+    start_address: Int = 0,
 ) -> CdOracleResult:
     """`cdFit` on the host, stage for stage. `coef` starts at zero (cuML's
-    Python passes `cp.zeros`). `profile` selects the normative fold (True)
+    Python passes `cp.zeros`), or, with `start_address` nonzero (lane w659, scikit-learn's warm_start=True), at the
+    `d` host float32 words there, the residual then set up as the device's `cd_warm_residual` does (r = y - X coef:
+    the predict product's cells, then `ftz(identical_mul_add(-1, ftz(xw), ftz(r)))` per row) and the Gram sweeps'
+    q at X^T r. `profile` selects the normative fold (True)
     or the whole-row serial chain (False, diagnostic). `trace` False skips
     the per-sweep copies (`coef_sweeps`, `resid_sweeps`, `conv_sweeps`) and
     the input/output snapshots, which only the checks read; the fit's
@@ -424,6 +431,15 @@ def cd_oracle_fit(
     var coef = List[Float32]()
     for _ in range(d):
         coef.append(Float32(0.0))
+    if start_address != 0:
+        # lane w659 (warm_start=True): the starting words, then r = y - X coef once (the device's `cd_warm_residual`,
+        # written here on its own); a cold fit never enters
+        var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=start_address)
+        for j in range(d):
+            coef[j] = sp[j]
+        var xw = _predict_gemm(x, coef, _PREDICT_OP_TN, n, 1, d)
+        for i in range(n):
+            residual[i] = ftz(identical_mul_add(Float32(-1.0), ftz(xw[i]), ftz(residual[i])))
     # scikit-learn's stopping rule (lane w520-s1a): ||y||^2 of the centered labels, the profile GEMM's 1 x 1 cell
     var yy = Float64(_col_dot(y, 0, 1, y, 0, 1, n, True))
     var tol_s = identical_mul64(Float64(tol), yy)
@@ -448,6 +464,10 @@ def cd_oracle_fit(
         for ga in range(d):
             gq.append(ftz(_col_dot(x, ga, d, y, 0, 1, n, True)))
         var q0 = gq.copy()  # X^T y; gq becomes X^T r
+        if start_address != 0:
+            # lane w659: a warm start's q is X^T r of the starting coefficients (the device's second profile GEMM)
+            for ga in range(d):
+                gq[ga] = ftz(_col_dot(x, ga, d, residual, 0, 1, n, True))
         while n_iter < epochs:
             var g_coef_max = Float32(0.0)
             var g_diff_max = Float32(0.0)
@@ -623,6 +643,7 @@ def cd_oracle_fit_weighted(
     tol: Float32,
     gram: Bool = False,
     positive: Bool = False,
+    start_address: Int = 0,
 ) -> CdOracleResult:
     """The host column of `solver/impl/cd_weighted.mojo::cd_fit_weighted`,
     step for step (lane sk-kernels): w' = w * (n / sum w); under
@@ -658,8 +679,9 @@ def cd_oracle_fit_weighted(
         for j in range(d):
             x[j * n + i] = ftz(identical_mul(ftz(x[j * n + i]), sc))
         y[i] = ftz(identical_mul(ftz(y[i]), sc))
+    # lane w659: a warm start's words go to the transformed problem as they are (its coefficients are the same)
     var out = cd_oracle_fit(
-        x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive
+        x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address
     )
     if fit_intercept:
         var dot_mu = profile_dot_host(mu_input, out.coef, d)

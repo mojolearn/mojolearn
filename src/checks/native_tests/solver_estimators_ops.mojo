@@ -105,7 +105,7 @@ def case_cd_fit_needs_weights(entry: NativeDescriptorCall) raises:
     var refused = False
     try:
         _ = native_descriptor_call(entry, SV_OP_CD_FIT, [_addr(x), _addr(y), _addr(coef), _addr(info), 0],
-                                   [2, 2, 0, 10, 0, 1, 0, 0, 2], [0.0, 1.0, 1e-4])  # nine words (lanes w643, w643b; 2 'auto')
+                                   [2, 2, 0, 10, 0, 1, 0, 0, 2, 0], [0.0, 1.0, 1e-4])  # ten words (lanes w643, w643b; 2 'auto'; w659 warm 0)
     except error:
         refused = "has_sample_weight" in String(error)
     require(refused, "cd_fit: a null weight address was not refused")

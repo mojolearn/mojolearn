@@ -56,7 +56,7 @@ def cd_fit_host_into(
     cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32,
     tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
-    precompute: Int = CD_PRECOMPUTE_AUTO,
+    precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False,
 ) raises -> Int:
     var n_iter = 0
     # `cd_fit_host`'s guards, then `cd_fit_traced`'s, in their order and
@@ -108,24 +108,28 @@ def cd_fit_host_into(
         x = xc^
     var y = read_f32(y_address, n_rows)
     # THE ONE CALL THAT COMPUTES ANYTHING. `coef` starts at zero inside
-    # the oracle, as `cd_fit_host` zeroes it on the device.
+    # the oracle, as `cd_fit_host` zeroes it on the device (or, under `warm`, at the caller's words, as
+    # `cd_fit_host` uploads them).
     # lane/fam-linear: the device's rule (solver/impl/cd_gram_rule.mojo):
     # the Gram sweeps for the shapes the device takes them, the row
     # sweeps under a trace, as `cd_fit_traced` keeps them.
     # lane w643b / w643a: `precompute` (False never, True always, 'auto' the work rule) by the same one rule
     var gram = cd_idn_gram_shape(n_rows, n_cols, precompute) and String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
+    # lane w659 (warm_start=True): the oracle starts from the words at `cp` (the member's previous coefficients,
+    # read once inside before anything is written there); a cold fit passes 0 and starts from zero
+    var start = Int(cp) if warm else 0
     var out: CdOracleResult
     if has_sw:
         # lane sk-kernels: the weighted fit (solver/impl/cd_weighted.mojo)
         var w = read_f32(sw_address, n_rows)
         out = cd_oracle_fit_weighted(
             x, y, w, n_rows, n_cols, fit_intercept, epochs, alpha,
-            l1_ratio, tol, gram, positive,
+            l1_ratio, tol, gram, positive, start,
         )
     else:
         # lane w643: `positive` (scikit-learn's positive=True), the device's rule on the host column
         out = cd_oracle_fit(
-            x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive
+            x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start
         )
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
