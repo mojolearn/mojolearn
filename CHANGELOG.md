@@ -14,7 +14,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   values come from the `generator` given (a `Generator`, its next stream) and are the same on every device; with
   `generator=None` each call draws new values, as PyTorch's global generator does. A model's parameter is set through
   its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
-  C++ does not offer these functions yet (its arrays are read-only).
 - `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
   `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));
   `nn.init.kaiming_uniform_`'s default is PyTorch's a = 0 (bound sqrt(6 / fan_in)).
