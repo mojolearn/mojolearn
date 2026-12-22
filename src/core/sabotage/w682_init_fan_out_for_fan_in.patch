@@ -1,0 +1,12 @@
+diff --git a/training/generator_draw_run.mojo b/training/generator_draw_run.mojo
+--- a/training/generator_draw_run.mojo
++++ b/training/generator_draw_run.mojo
+@@ -173,7 +173,7 @@ def generator_correct_fan(dims: List[Int], mode: Int) raises -> Int:
+     var fan_in = 0
+     var fan_out = 0
+     generator_fans(dims, fan_in, fan_out)
+-    return fan_in if mode == GENERATOR_FAN_IN else fan_out
++    return fan_out if mode == GENERATOR_FAN_IN else fan_in  # SABOTAGE w682-init-fan-out-for-fan-in (lane w682, 2026-12-22): fan_out where the mode asks fan_in (every column)
+
+
+ def generator_kaiming_normal_std(gain: Float64, fan: Float64) raises -> Float64:

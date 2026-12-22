@@ -1,0 +1,12 @@
+diff --git a/training/generator_draw_run.mojo b/training/generator_draw_run.mojo
+--- a/training/generator_draw_run.mojo
++++ b/training/generator_draw_run.mojo
+@@ -178,7 +178,7 @@ def generator_correct_fan(dims: List[Int], mode: Int) raises -> Int:
+
+ def generator_kaiming_normal_std(gain: Float64, fan: Float64) raises -> Float64:
+     """kaiming's deviation, torch's `std = gain / math.sqrt(fan)` (kaiming_normal_ draws N(0, std))."""
+-    return generator_div(gain, generator_sqrt(fan))
++    return generator_div(1.0, generator_sqrt(fan))  # SABOTAGE w682-init-gain-dropped (lane w682, 2026-12-22): the gain left out of kaiming's deviation and bound (every column)
+
+
+ def generator_kaiming_uniform_bound(gain: Float64, fan: Float64) raises -> Float64:
