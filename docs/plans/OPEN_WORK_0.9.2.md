@@ -123,10 +123,12 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    2 recorded; its audit-and-fix lane w692a the same day: a NAMED estimator oracle added to the generators, the three
    conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
    four units: lm_corpus.require_vocabulary, with its exact obstacle; lane w699b, 2026-12-22: unit stats DONE, 52 of 52,
-   and of the others nnlayer 23 of 25, nnsession 19 of 38, series 18 of 41) Judged answers for the remaining names: READY
-   TO START, one lane per unit, each then its own audit-and-fix lane. 66 names are ARMED, NOT JUDGED (counted from
-   `fault_coverage_map_2026-12-21.tsv`, the status field: series 23, nnsession 19, nnmodels 16, nnlayer 2, ParamGroup, nnscvi
-   1, and the recorded obstacles cluster 3 and lmtok 1). Each lane follows the model files
+   and of the others nnlayer 23 of 25, nnsession 19 of 38, series 18 of 41; lane w699c, 2026-12-22: the 66 names then left
+   are ALL judged, the four recorded obstacles lifted, lane w699b's tests and kriging fix audited) Judged answers for the
+   remaining names: READY TO START, then an audit-and-fix lane of w699c's tests and these. 44 names are ARMED, NOT JUDGED:
+   none is one of the 66; lane w699c's recount found that later lanes had armed them while the map still said LANE BUT NO
+   ARM. 4 names have neither an arm nor a judged answer (HierarchicalNormalModel, Gaussian, Independence, Autoregressive).
+   Each lane follows the model files
    `src/core/schema/verify_lanes.d/judged_stats.json` (estimator tests: `expect`, `fit_output` with `expect_attributes`),
    `judged_nnlayer.json` (weights given by set_weights or a named load_state_dict), `judged_nnsession.json` (an optimizer
    over a model) and `judged_series.json` (function tests), new tests in `verify_lanes.d/judged_<unit>.json`, arms in a
@@ -134,30 +136,26 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    --directory=src`, the unit's map rows updated. THE STANDARD (Andrew, 2026-12-22; replaces "from the product's code"): every
    expected value is INDEPENDENT of this library: the mathematics by hand, a closed form, an exact method, or the pinned
    reference library's documented result, and the test's note says which; a disagreement is a product defect to fix. The
-   names left and what each will find hard:
-   - series (23): the Kalman family (KalmanFilter, ExtendedKalmanFilter, UnscentedKalmanFilter, LinearGauss, BearingsOnly)
-     on scalar models whose gains are rational; ParticleFilter is seeded (a one-particle or degenerate-noise fixture);
-     AutoARIMA, VAR, GARCH, ExponentialSmoothing, STL, ProphetForecaster, Pelt, where the optimum is closed form;
-     WaveletPacket by the Haar filter; the four spherical harmonic transforms on a constant field; image.rescale,
-     medimg.binary_closing, register_affine and demons_registration by an identity; digest.
-   - nnsession (19, plus ParamGroup shared with nnlayer): the Mamba 1 to 3 and Transformer blocks, states and decode
-     sessions on a tiny width with weights set to identity or zero; Generator; UserModel, UserObjective, UserStateSpace;
-     BatchSource; ops.gradcheck; training.rms_norm_backward (with eps 3 on (1, 1) every word is exact; its arms are one-ulp
-     gates, so it needs one arm that moves the answer).
-   - nnlayer (2): UNet and LanguageModel (zero weights: the logits 0, the loss the log of the class count).
-   - nnmodels (16): the MLP / RNN / GRU / LSTM / CNN classifiers and regressors are seeded training: zero-iteration,
-     constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
-     on series whose fits are closed form.
+   names left (the map's ARMED, NOT JUDGED rows; the cheapest form is an `expect` on the name's own test):
+   - decomposition (15): MDS, ClassicalMDS, cluster.k_means, dbscan, affinity_propagation, spectral_clustering, ward_tree,
+     linkage_tree, decomposition.dict_learning, dict_learning_online, non_negative_factorization, lowbit.Int8Weight,
+     manifold.diffusion_pseudotime, locally_linear_embedding, smacof: the function forms of estimators that are judged.
+   - meta (8): ColumnTransformer, ClassifierChain, HalvingGridSearchCV, HalvingRandomSearchCV, LearningRateTable, and
+     Worker, Coordinator and BatchFeed (one test).
+   - the loaders (9): LanguageModelTrainer.from_checkpoint and from_checkpoint_binary, Sequential.from_checkpoint and load,
+     Embedding.from_pretrained, SCVI.load, importers.onnx.read with GraphIR, exporters.onnx.write: a loaded model with
+     given weights and its answer by hand.
+   - metricsfn (5): PermutationMethod, MonteCarloMethod, inspection.permutation_importance, partial_dependence (judged on
+     lane/w694-smoke-fails), preprocessing.power_transform.
+   - the rest (7): MultiTaskElasticNetCV, HistGradientBoostingRegressor, MinMaxKernel, ModelPlan, models.catalog,
+     LanguageModelTrainer.parameter_registry, signal.multitaper_jackknife.
    - (lane w692 and its audit w692a, 2026-12-23: units meta (15 of 15), lmcausal (8 of 8) and lmbyte (4 of 4) DONE; lmtok
      6 of 7 with lm_corpus.prepare. The named estimator oracle (tools/ops/gen_member_schema.py lane_expect_oracles,
      tools/ops/gen_verify_table.py oracle_lines: {"name": a RESULT field, "values": the field whole, "atol"}) is in, and
      every later unit's lane may use it for an answer that is not a call's first numeric field.) Left of them, ready to
-     start: lm_corpus.require_vocabulary (its output is the caller's own handle: a form that judges a given-param handle
-     without freeing it, or a refusal test of a mismatched record; its map row holds the exact obstacle, file:line);
-     CrossConformalRegressor's predict_interval interval (its fold aggregate is judged; the interval can now be judged by
+     start (lm_corpus.require_vocabulary DONE by lane w699c): CrossConformalRegressor's predict_interval interval (its fold aggregate is judged; the interval can now be judged by
      name in the same form as the split conformal tests); HashingVectorizer's hashed columns other than 0 (a MurmurHash3
      worked by hand).
-   - nnscvi (1): SCVI is seeded variational training: a zero-epoch or fixed-point fixture, or its exact obstacle.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 

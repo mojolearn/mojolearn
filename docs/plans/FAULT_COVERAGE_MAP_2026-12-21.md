@@ -1020,3 +1020,66 @@ series 18 of 41.
 - THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 829 COVERED IN VERIFY, 66 ARMED, NOT JUDGED (series 23,
   nnsession 19, nnmodels 16, cluster 3, nnlayer 2, ParamGroup 1, nnscvi 1, lmtok 1), 46 COVERED ONLY BY A NATIVE CHECK, 172
   LANE BUT NO ARM, 64 EXEMPT; 829 + 66 + 46 + 172 + 64 = 1,177. References of the new tests are owed.
+
+**The last 66 names, the audit of lane w699b, and a recount of LANE BUT NO ARM (lane w699c, 2026-12-22, branch
+lane/w666-judged-answers; read, nothing compiled, generated or run).** All 66 names of the count above are judged: 0 left.
+
+- The tests, `verify_lanes.d/`, each value worked by hand from the published definition (its note says which), each with an
+  arm that makes it WRONG on the host and on a GPU. `->` names the arm in `tools/identity_lanes/coverage_sabotage.tsv`.
+  - series 23 (`judged_series.json`): stl -> w699c-stl-ma-window; var -> w699c-var-design-swapped; garch ->
+    w699c-garch-density-half-dropped; exponential-smoothing -> w699c-hw-forecast-phase; auto-arima ->
+    w699c-arima-log-2pi-dropped; prophet-constant -> w699c-prophet-scale-dropped; pelt -> coverage-signal-pelt, -gpu;
+    kalman-filter -> coverage-statespace-rts; extended-kalman-filter -> coverage-statespace-kf-update;
+    unscented-kalman-filter -> coverage-statespace-sigma; particle-filter-linear-gauss (ParticleFilter, LinearGauss) ->
+    coverage-seqmc-pf-linear; bearings-only -> coverage-seqmc-pf-wrap; wavelet-packet -> coverage-signal-dwt; real-sht ->
+    coverage-fft-real-half; inverse-real-sht -> w699c-sht-inverse-conjugate; real-vector-sht, inverse-real-vector-sht ->
+    coverage-fft-vsht-term; image-rescale -> w699c-image-gather-weight; register-affine -> coverage-medimg-metric-ms;
+    demons-registration -> coverage-medimg-demons-speed; digest-nan-payload -> w699c-digest-nan-words. medimg.binary_closing
+    was renamed ndimage.binary_closing, judged already by identity.fn-ndimage-binary-closing-bool, now ->
+    coverage-medimg-erode-border.
+  - nnmodels 16 (`judged_nnmodels.json`): arima -> w699c-arima-log-2pi-dropped; theta, auto-theta, optimized-theta,
+    dynamic-theta, dynamic-optimized-theta -> w699c-theta-season-shifted; ets -> w699c-ets-level-plus-one; mlp-regressor,
+    -classifier -> w699c-mlp-target-doubled; rnn-, gru-, lstm-regressor -> w699c-seq-mse-target-doubled; the three
+    classifiers -> w699c-seq-ce-class-mirrored; cnn-classifier -> w699c-program-ce-class-mirrored.
+  - nnlayer 2, nnsession 19, ParamGroup, SCVI (`judged_nnrest.json`): the nine Mamba and three transformer tests ->
+    w699c-block-residual-gpu on a GPU and the four neural-host-* rows on the host; language-model ->
+    w699c-lm-head-loss-divisor; unet -> fa-unet-step-concat-source; param-group -> coverage-autograd-pgseq_group_lr_gpu, _cpu;
+    scvi -> w699c-scvi-log-library; generator (Random123's published vector) -> w699c-neural-rng-first-draw;
+    rms-norm-backward -> w699c-rms-backward-branch-dropped; gradcheck -> the two p090n_gradcheck_half_step rows;
+    user-model, user-objective -> coverage-usermodel-reduce; user-state-space -> vna-seqmc-user-logp; batch-source -> the two
+    batch_source_read_ahead rows.
+  - cluster 3 (`judged_cluster.json`) and lmtok 1 (`judged_lmtok.json`): paga -> w699c-paga-expected-n;
+    polynomial-count-sketch -> w699c-pcs-gamma-not-rooted; skewed-chi2-sampler -> w699c-skewed-weights-pi;
+    require-vocabulary -> w699c-vocabulary-check-inverted. The four recorded obstacles are lifted by three forms: a CSR
+    attribute judged by its parts, attributes judged on a lane whose calls build the state first, a returned handle that
+    is one of the lane's own makes kept for its after calls (core/verify_run.mojo, tools/ops/gen_member_schema.py).
+- PRODUCT DEFECT FOUND AND FIXED: Prophet's fit ran the optimizer on a constant history; the reference does not
+  (sequence/prophet.mojo and its three device forms). Bits change for constant series only.
+- AUDIT OF LANE w699b. The kriging fix is right for every model this library fits: exponential, Gaussian, spherical and
+  Matern lists read the full sill first, a dict reads 'sill' as full and 'psill' as partial, the pure nugget's list is its
+  nugget; five tests (`identity.judged.ordinary-kriging.*`), arms w699c-kriging-sill-taken-as-partial and
+  w699c-kriging-nugget-dropped. PyKrige's linear, power and hole-effect models are refused by name
+  (geostat/door_run.mojo:116), so their list orders do not arise. The one-ulp arms of layer-norm, moe-block, sequential and
+  embedding (GPU) are replaced by faults far above rounding. The tolerances of mixed-lm and mixed-glm are derived from the
+  Nelder-Mead stopping rule (1e-3 and 1e-2 became 1e-5 and 1e-4).
+- THE CLASS "LANE BUT NO ARM" WAS STALE. Later lanes (w644, w654) had armed most of its 172 names after this map was read,
+  and the table did not say so. Recounted against coverage_sabotage.tsv: 124 are covered now: 77 whose tests judge a value
+  and whose arm was there; 13 judged and given an arm here (bayes.rhat, ess, mcse; causal.trim_propensity;
+  conformal.split_conformal_set, conformal_folds, cross_conformal_interval, conformalized_quantile_interval;
+  medimg.compute_confusion_matrix_metric; johnson_lindenstrauss_min_dim; astro.propagate_orbits; optimize.solve_qp;
+  pde.heat); the 14 splitters and ParameterGrid (`judged_split.json`, arm w699c-split-first-test-row-lost beside
+  coverage-msel-take-first-row-sides); 9 whose own tests now state their answer (the two neighbour graphs, the two metric
+  reports, array_reduce, array_astype, category_codes, intersect_names, long_frame); StochVol, MVLinearGauss,
+  FeatureUnion, TransformedTargetRegressor, RegressorChain, OneVsOneClassifier; GradScaler (arm
+  w699c-scaler-unscale-skipped), scorer_call, single_cell_plan and name_positions, judged by later tests.
+- 44 of the 172 have an arm and NO judged answer: they enter ARMED, NOT JUDGED (none of them is one of the 66). 4 have
+  neither: HierarchicalNormalModel, Gaussian, Independence, Autoregressive.
+- Hand rows of lanes w695b and w696b: their arms are on lane/w695-verify-fails and lane/w694-smoke-fails, not on this
+  branch, and arrive with those merges; every name they arm that has a row here is COVERED IN VERIFY already (RFE, RFECV,
+  RandomizedSearchCV, DecisionTreeClassifier, IsolationForest, AgglomerativeClustering) except
+  inspection.partial_dependence, which identity.judged.partial-dependence-one-column (arm w696b-lone-int-exact-dropped)
+  covers at that merge. adapters.single_cell.run (arm formats-run-item-swapped, judged by
+  identity.single-cell-run.neighbors) is a public name newer than this table's 1,177 and has no row.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 1,019 COVERED IN VERIFY, 44 ARMED, NOT JUDGED, 46
+  COVERED ONLY BY A NATIVE CHECK, 4 LANE BUT NO ARM, 64 EXEMPT; 1,019 + 44 + 46 + 4 + 64 = 1,177. References of the new
+  tests are owed, and no arm of this lane has been run.
