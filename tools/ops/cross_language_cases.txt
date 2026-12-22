@@ -27,6 +27,13 @@
 #   kind family: a member family (the manifest's word) with NO case here, the line `<FAMILY> family <FAMILY> - <why>`;
 #     <why> says why. Every family of the manifest
 #     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
+#   kind state (audit w632a): A STATE A FUNCTION RETURNS, THEN A METHOD ON IT, target `h5ad` or `import`
+#     (tools/ops/adapter_templates/cross_language.py STATE_FORMS): h5ad makes a SingleCellData, sets X (one float32 row of
+#     six), writes it with write_h5ad into the runner's own temporary directory and reads it back with read_h5ad (the
+#     container the function returns, in the language's own form of it), and prints the core's digest of get('X')'s data
+#     (part X); import calls import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file the
+#     library finds in its models directory), runs the program it returns once on one float32 input of the catalog's
+#     input shape (every element 0.5) and prints the digest of its one output (part: the catalog's output name).
 # Every digest is computed by the core (the adapters compute nothing): `state` is mojolearn_member_digest of the model
 # the language built (it proves the language handed the core the same values, X and y); every other part is the public
 # function `digest` of the answer AS THE LANGUAGE RECEIVED AND HOLDS IT, handed back from the language's own array,
@@ -38,11 +45,10 @@
 # every language's package: the core native archive carries them under models/ beside lib/ (tools/ops/native_archive.py
 # `model_files`, lane w526: bert_tiny.onnx 17,562,134 bytes, mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx
 # 26,143), and since lane w620c models.verify_catalog_entry(name, inputs=...) with no source reads the catalog entry's
-# packaged file by its name (core/package_models.mojo), in every language through the one C function. It is not a case
-# here because neither call has the case's form: verify_catalog_entry takes its check inputs as a LIST of arrays (MNIST's
-# one 1 x 1 x 28 x 28 float32) and answers a JSON report that holds the run's time (run_ms: another text on every run),
-# and import_model answers a program state to run in a second call; the report's "match" says whether the output digest
-# is the one the catalog records for this version and mode, which the core decides in every language alike. The tree
+# packaged file by its name (core/package_models.mojo), in every language through the one C function. MNIST-12's import
+# by its packaged file name and one run of the program import_model returns is the state case state_import_model (audit
+# w632a); verify_catalog_entry is not a case (its JSON report holds the run's time, run_ms: another text on every run;
+# its "match" is decided by the core in every language alike). The tree
 # imports (XGBoost JSON, LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and
 # imported_catboost.
 #
@@ -96,6 +102,10 @@ inverse	function	linalg.inv	-	a matrix inverse
 cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integration
 heat	function	pde.heat	-	a time-stepped partial differential equation
 simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core): its first case, sigma 0.5 and random_state 3, draws from the core's stream
+# ---- states a function returns, then a method on them (audit w632a: kind state)
+state_h5ad_round_trip	state	h5ad	-	A STATE FROM A FUNCTION: write_h5ad then read_h5ad's container (the language's model of it) and its get: the HDF5 writer's and reader's bytes round trip
+state_import_model	state	import	-	A STATE FROM A FUNCTION: the packaged MNIST-12 imported by its file name (import_model's program) and run once: the ONNX import's numerics
+
 # ---- families with no case, and why
 BAYES	family	BAYES	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes
 CAUSAL	family	CAUSAL	-	every causal estimator takes nested models (a list value); covered by its functions in verify

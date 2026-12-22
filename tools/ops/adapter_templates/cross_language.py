@@ -66,6 +66,7 @@ output (mojolearn_member_digest of the fitted state; the public function `digest
 elements in an adapter; a runner exists only for this test and is run only by it.
 
 Serial by nature: one pass over a list of about fifty lines, once per generator run."""
+import json
 import math
 import os
 import struct
@@ -75,6 +76,8 @@ from adapter_templates import plan
 LANG = "cross_language"
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 CASES_FILE = os.path.join(_ROOT, "tools", "ops", "cross_language_cases.txt")
+#: (audit w632a) the catalog the import state case reads its packaged model's input and output from
+CATALOG_FILE = os.path.join(_ROOT, "src", "transformer", "model_catalog.json")
 
 #: the notice every file of the experiment carries at its top (prefixed by its language's comment mark)
 NOTICE = (
@@ -134,8 +137,11 @@ def read_list(path=CASES_FILE):
                     raise ValueError("%s:%d: family %s is named twice" % (path, n, target))
                 families[target] = why
                 continue
-            if kind not in ("estimator", "function"):
-                raise ValueError("%s:%d: kind %r is not estimator, function or family" % (path, n, kind))
+            if kind not in ("estimator", "function", "state"):
+                raise ValueError("%s:%d: kind %r is not estimator, function, state or family" % (path, n, kind))
+            if kind == "state" and target not in STATE_FORMS:
+                raise ValueError("%s:%d: a state case's target is %s, not %r" % (
+                    path, n, " or ".join(sorted(STATE_FORMS)), target))
             if name in seen:
                 raise ValueError("%s:%d: case %s is named twice" % (path, n, name))
             seen.add(name)
@@ -398,11 +404,94 @@ def _function_case_inputs(target, plan, case):
     return values, arrays, None
 
 
+#: (audit w632a) THE STATE CASES: a state a function returns, then a method on it, in every language's own form of that
+#: function (its model object: Python's, Julia's, R's; Go's *SingleCellData; C++'s mojolearn::SingleCellData; Rust's
+#: SingleCellData; Lean's; MATLAB's; Mojo's SingleCellData(wrapped=...)). Each form is the calls of its target:
+#:   h5ad    SingleCellData() set('X', '', X) (float32 rows x cols), write_h5ad(<the runner's own temporary
+#:           directory>/xlang_round_trip.h5ad, it), read_h5ad(that path) -> the container read back, its get('X')'s
+#:           `data` digested (part X): the writer's and the reader's round trip, through the model a function returns
+#:   import  import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file, found by the library
+#:           in its models directory) -> the program, its run(<one float32 input of the model's input shape, every
+#:           element `fill`>) and its one output digested (part: the catalog's output name)
+#: X is ONE row (1 x 6) and the import's input ONE value everywhere, so every language's layout (row- or column-major)
+#: holds the same bytes: no reshape, no transpose in any runner. What each needs of the manifest (its functions, its
+#: classes and their methods) is checked here; a case whose needs are not served is a GAP with the reason.
+STATE_FORMS = {
+    "h5ad": {"functions": {"adapters.h5ad.write_h5ad": None, "adapters.h5ad.read_h5ad": "SingleCellData"},
+             "methods": {"SingleCellData": ("set", "get")}},
+    "import": {"functions": {"import_model": "ImportedProgram"}, "methods": {"ImportedProgram": ("run",)}},
+}
+STATE_X = (1, 6, [1.0, 2.5, -3.0, 4.0, 0.0, 6.25])
+STATE_FILE = "xlang_round_trip.h5ad"
+STATE_SOURCE = "mnist-12-opset13.onnx"
+
+
+def _state_case(name, target, plans):
+    form = STATE_FORMS[target]
+    functions = {f["path"]: f for f in plans["functions"]}
+    estimators = {e["name"]: e for e in plans["estimators"]}
+    for path, cls in form["functions"].items():
+        f = functions.get(path)
+        if f is None:
+            return None, "the manifest serves no function %s" % path
+        if cls is not None:
+            outs = f.get("outputs") or []
+            if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("kind_name") != cls:
+                return None, "%s does not answer ONE new %s" % (path, cls)
+    for cls, methods in form["methods"].items():
+        e = estimators.get(cls)
+        if e is None:
+            return None, "the manifest serves no class %s" % cls
+        have = {m["name"] for m in e["methods"]}
+        if any(m not in have for m in methods):
+            return None, "%s has no method %s" % (cls, ", ".join(m for m in methods if m not in have))
+    case = {"case": name, "kind": "state", "form": target}
+    if target == "h5ad":
+        rows, cols, data = STATE_X
+        case.update({"x": (rows, cols, list(data)), "file": STATE_FILE, "parts": ["X"]})
+    else:
+        # the catalog's own record of the packaged file (its input's shape and dtype, its output's name): read, never
+        # typed here
+        with open(CATALOG_FILE, encoding="utf-8") as fh:
+            catalog = json.load(fh)
+        entries = catalog.get("models") if isinstance(catalog, dict) else catalog
+        entry = next((m for m in entries or [] if isinstance(m, dict)
+                      and (m.get("package") or {}).get("file") == STATE_SOURCE), None)
+        if entry is None or len(entry.get("inputs") or []) != 1 or len(entry.get("outputs") or []) != 1:
+            return None, "the catalog holds no packaged %s of one input and one output" % STATE_SOURCE
+        x, y = entry["inputs"][0], entry["outputs"][0]
+        if x.get("dtype") != "float32" or len(x.get("shape") or []) != 4 or not all(
+                isinstance(s, int) and s > 0 for s in x["shape"]):
+            return None, "the catalog's %s input is not one float32 array of rank 4" % STATE_SOURCE
+        case.update({"source": STATE_SOURCE, "shape": [int(s) for s in x["shape"]], "fill": 0.5,
+                     "output": str(y.get("name")), "parts": [str(y.get("name"))]})
+    return case, None
+
+
+def state_cases(plans):
+    """(audit w632a) Every listed STATE case, normalized (STATE_FORMS); one whose needs the manifest does not serve goes
+    to GAPS. Kept apart from `cases` (the estimator and function cases), which each runner reads as before."""
+    entries, _families = read_list()
+    out = []
+    for name, kind, target, _method, _why in entries:
+        if kind != "state":
+            continue
+        case, why = _state_case(name, target, plans)
+        if case is None:
+            if (name, why) not in GAPS:
+                GAPS.append((name, why))
+            continue
+        out.append(case)
+    return out
+
+
 def cases(plans):
     """Every listed case, normalized (module note); a case that cannot be made plain goes to GAPS instead."""
     entries, _families = read_list()
     out = []
     for name, kind, target, method, _why in entries:
+        if kind == "state":
+            continue  # (audit w632a: the state cases are `state_cases`')
         if kind == "estimator":
             case, why = _estimator_case(name, target, method, plans)
         else:
@@ -476,7 +565,9 @@ def _c_values(var, values):
             "    static const char *const %s_texts[] = {%s};" % (var, texts)]
 
 
-C_HEAD = r'''#include <stdint.h>
+C_HEAD = r'''/* (audit w632a: mkdtemp, POSIX.1-2008, for the state cases' own temporary directory under -std=c11) */
+#define _POSIX_C_SOURCE 200809L
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -633,6 +724,199 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
     mojolearn_member_free(family, state);
 }
 
+/* output `output` of RESULT `result` digested in the answer's form (rank 2 at most); 0, or -1 (printed: refused) */
+static int digest_field(const char *name, const char *part, int64_t result, const char *output) {
+    int64_t rank = 0, shape[8] = {0}, rows = 0, cols = 0, dtype = -1;
+    if (mojolearn_result_shape(result, output, &rank, shape) != 0
+        || mojolearn_result_get(result, output, NULL, 0, -1, &rows, &cols, &dtype) != 0) {
+        refused(name, part);
+        return -1;
+    }
+    if (rank > 2) {
+        printf("XLANG\t%s\t%s\tREFUSED\tthe output is of rank %lld (the test digests rank 2 at most)\n", name, part,
+               (long long)rank);
+        return -1;
+    }
+    int64_t count = 1;
+    for (int64_t k = 0; k < rank; ++k) count *= shape[k];
+    const int64_t form[2] = {rank == 0 ? 1 : shape[0], rank == 2 ? shape[1] : 1};
+    size_t item = item_of(dtype);
+    void *data = calloc((size_t)(count > 0 ? count : 1), item ? item : 1);
+    int rc = 0;
+    if (data == NULL || mojolearn_result_get(result, output, data, count * (int64_t)item, -1, &rows, &cols, &dtype) != 0) {
+        refused(name, part);
+        rc = -1;
+    } else {
+        print_digest(name, part, data, 2, form, dtype);
+    }
+    free(data);
+    return rc;
+}
+
+/* (audit w632a) method `method` of `estimator` on state (family, state) as an ADMIT call (mojolearn_member_call_named):
+ * `n` text values, `n_arrays` block arrays; its RESULT into *result. 0, or the core's refusal */
+static int64_t admit_call(const char *estimator, const char *method, int64_t family, int64_t state, int64_t n,
+                          const char *const *keys, const char *const *texts, int64_t n_arrays,
+                          const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+                          const int64_t *const *shapes, const int64_t *dtypes, int64_t *result) {
+    int64_t op = 0, query = -1, said = -1;
+    int64_t kinds[4] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
+    double numbers[4] = {0.0, 0.0, 0.0, 0.0}, value = 0.0;
+    int64_t integers[4] = {0, 0, 0, 0};
+    if (mojolearn_estimator_method(estimator, method, 0, NULL, 0, NULL, &op, NULL, NULL, NULL, &said, NULL, &query) != 0)
+        return 1;
+    return mojolearn_member_call_named(family, state, op, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0, n,
+                                       n ? keys : NULL, kinds, numbers, integers, n ? texts : NULL, NULL, NULL,
+                                       n_arrays, array_keys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL,
+                                       query >= 0 ? query + 1 : 0, &value, result);
+}
+
+/* (audit w632a) public function `path` with `n` values (text, or one ESTIMATOR: its handle in integers); RESULT into
+ * *result. 0, or the core's refusal */
+static int64_t call_function(const char *path, int64_t n, const char *const *keys, const int64_t *kinds,
+                             const int64_t *integers, const char *const *texts, int64_t n_arrays,
+                             const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+                             const int64_t *const *shapes, const int64_t *dtypes, int64_t *result) {
+    int64_t function = -1, n_params = 0, n_in = 0, n_outputs = 0;
+    double numbers[4] = {0.0, 0.0, 0.0, 0.0}, values[16];
+    if (mojolearn_function_find(path, &function) != 0
+        || mojolearn_function_describe(function, &n_params, &n_in, &n_outputs, NULL, NULL, NULL) != 0)
+        return 1;
+    return mojolearn_function_call(function, n, keys, kinds, numbers, integers, texts, NULL, NULL, n_arrays, array_keys,
+                                   arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, values,
+                                   n_outputs < 16 ? n_outputs : 16, result);
+}
+
+/* (audit w632a) the ONE new state a function's RESULT answers in field `field` ([family, handle] int64 words): 0, or
+ * -1 when it holds none */
+static int one_state(int64_t result, const char *field, int64_t *family, int64_t *state) {
+    int64_t words[2] = {0, 0}, rows = 0, cols = 0, dtype = -1;
+    if (mojolearn_result_get(result, field, words, (int64_t)sizeof words, -1, &rows, &cols, &dtype) != 0
+        || dtype != MOJOLEARN_DTYPE_I64 || words[1] == 0)
+        return -1;
+    *family = words[0];
+    *state = words[1];
+    return 0;
+}
+
+/* (audit w632a) A STATE FROM A FUNCTION, THEN A METHOD ON IT: a SingleCellData made and set X (rows x cols float32),
+ * written by write_h5ad into this program's own temporary directory `dir`, read back by read_h5ad (its one new
+ * state), get('X') of the container read back digested (part X). Every state freed once, also on a refusal */
+static void state_h5ad_case(const char *name, const char *dir, const float *x, int64_t rows, int64_t cols) {
+    ++cases_run;
+    char path[4096];
+    snprintf(path, sizeof path, "%s/xlang_round_trip.h5ad", dir);
+    int64_t family = 0, state = 0, result = 0, back_family = 0, back = 0;
+    if (mojolearn_estimator_new_named("SingleCellData", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state) != 0) {
+        refused(name, "X");
+        return;
+    }
+    static const char *const set_keys[] = {"slot", "key"};
+    static const char *const set_texts[] = {"X", ""};
+    static const char *const data_key[] = {"data"};
+    const void *const data_ptr[] = {x};
+    const int64_t data_rank[] = {2};
+    const int64_t data_extents[] = {rows, cols};
+    const int64_t *const data_shape[] = {data_extents};
+    const int64_t data_dtype[] = {MOJOLEARN_DTYPE_F32};
+    if (admit_call("SingleCellData", "set", family, state, 2, set_keys, set_texts, 1, data_key, data_ptr, data_rank,
+                   data_shape, data_dtype, &result) != 0) {
+        refused(name, "X");
+        mojolearn_member_free(family, state);
+        return;
+    }
+    if (result != 0) mojolearn_result_free(result);
+    result = 0;
+    static const char *const write_keys[] = {"filepath", "adata"};
+    const int64_t write_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
+    const int64_t write_integers[] = {0, state};
+    const char *const write_texts[] = {path, NULL};
+    if (call_function("adapters.h5ad.write_h5ad", 2, write_keys, write_kinds, write_integers, write_texts, 0, NULL,
+                      NULL, NULL, NULL, NULL, &result) != 0) {
+        refused(name, "X");
+        mojolearn_member_free(family, state);
+        return;
+    }
+    if (result != 0) mojolearn_result_free(result);
+    result = 0;
+    mojolearn_member_free(family, state);
+    static const char *const read_keys[] = {"path"};
+    const int64_t read_kinds[] = {MOJOLEARN_VALUE_TEXT};
+    const int64_t read_integers[] = {0};
+    const char *const read_texts[] = {path};
+    if (call_function("adapters.h5ad.read_h5ad", 1, read_keys, read_kinds, read_integers, read_texts, 0, NULL, NULL,
+                      NULL, NULL, NULL, &result) != 0) {
+        refused(name, "X");
+        return;
+    }
+    int taken = one_state(result, "adata", &back_family, &back);
+    mojolearn_result_free(result);
+    result = 0;
+    if (taken != 0) {
+        printf("XLANG\t%s\tX\tREFUSED\tread_h5ad answered no new state\n", name);
+        return;
+    }
+    static const char *const get_texts[] = {"X", ""};
+    if (admit_call("SingleCellData", "get", back_family, back, 2, set_keys, get_texts, 0, NULL, NULL, NULL, NULL, NULL,
+                   &result) != 0)
+        refused(name, "X");
+    else
+        (void)digest_field(name, "X", result, "data");
+    if (result != 0) mojolearn_result_free(result);
+    mojolearn_member_free(back_family, back);
+}
+
+/* (audit w632a) THE PACKAGED MODEL IMPORTED BY ITS FILE NAME (import_model, the catalog's import line: found in the
+ * package's models directory), its one new state run once on a constant float32 input of `extents` (rank 4; one value
+ * everywhere, so every language's layout holds the same bytes) and output `output` digested */
+static void state_import_case(const char *name, const char *source, const int64_t *extents, float fill,
+                              const char *output) {
+    ++cases_run;
+    int64_t result = 0, family = 0, state = 0;
+    static const char *const keys[] = {"source"};
+    const int64_t kinds[] = {MOJOLEARN_VALUE_TEXT};
+    const int64_t integers[] = {0};
+    const char *const texts[] = {source};
+    if (call_function("import_model", 1, keys, kinds, integers, texts, 0, NULL, NULL, NULL, NULL, NULL, &result) != 0) {
+        refused(name, output);
+        return;
+    }
+    int taken = one_state(result, "program", &family, &state);
+    mojolearn_result_free(result);
+    result = 0;
+    if (taken != 0) {
+        printf("XLANG\t%s\t%s\tREFUSED\timport_model answered no new state\n", name, output);
+        return;
+    }
+    int64_t count = extents[0] * extents[1] * extents[2] * extents[3];
+    float *x = (float *)calloc((size_t)(count > 0 ? count : 1), sizeof(float));
+    if (x == NULL) {
+        refused(name, output);
+        mojolearn_member_free(family, state);
+        return;
+    }
+    for (int64_t k = 0; k < count; ++k) x[k] = fill;  /* (the input's elements, once) */
+    static const char *const array_key[] = {"arrays"};
+    const void *const ptr[] = {x};
+    const int64_t rank[] = {4};
+    const int64_t *const shape[] = {extents};
+    const int64_t dtype[] = {MOJOLEARN_DTYPE_F32};
+    char field[256] = {0};
+    int64_t fields = 0, length = 0;
+    if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, 1, array_key, ptr, rank, shape, dtype,
+                   &result) != 0)
+        refused(name, output);
+    else if (mojolearn_result_count(result, &fields) != 0 || fields != 1
+             || mojolearn_result_name(result, 0, field, (int64_t)sizeof field, &length) != 0)
+        printf("XLANG\t%s\t%s\tREFUSED\tthe run answered %lld outputs, not the model's one\n", name, output,
+               (long long)fields);
+    else
+        (void)digest_field(name, output, result, field);  /* (the model's one output, by the name the core gave it) */
+    if (result != 0) mojolearn_result_free(result);
+    free(x);
+    mojolearn_member_free(family, state);
+}
+
 /* a function case: called with its values and arrays, its one output read from the RESULT and digested */
 static void function_case(const char *name, const char *path, const char *output, int64_t n, const char *const *keys,
                           const int64_t *kinds, const double *numbers, const int64_t *integers,
@@ -733,7 +1017,7 @@ def _c_function(case, k):
     return ["    {"] + ["    " + line for line in out] + ["    }"]
 
 
-def render_c(normalized):
+def render_c(normalized, states=None):
     """src/capi/tests/cross_language/cross_language.c: the C language's case runner (calls only: AGENTS.md "What any C file
     may do"), built by tools/ops/install_checks.sh's c unit against the release's native archive."""
     out = ["/* SPDX-License-Identifier: Apache-2.0", " * GENERATED by tools/ops/gen_adapters.py --lang cross_language "
@@ -752,12 +1036,36 @@ def render_c(normalized):
             "    printf(\"INSTALL_CHECK report %s\\n\", report);", "    free(report);"]
     for k, case in enumerate(normalized):
         out += _c_estimator(case, k) if case["kind"] == "estimator" else _c_function(case, k)
+    out += _c_states(states or [])
     out += ["    printf(\"XLANG_END\\t%lld\\n\", (long long)cases_run);", "    return 0;", "}", ""]
     return "\n".join(out)
+
+
+def _c_states(states):
+    """(audit w632a) The state cases (`state_cases`) in C: one temporary directory of this program's own (mkdtemp, in
+    its working directory), then each case's calls (state_h5ad_case, state_import_case)."""
+    if not states:
+        return []
+    out = ["    {", "        /* the state cases' own temporary directory (the h5ad round trip writes its file there) */",
+           "        char dir[] = \"xlang_state_XXXXXX\";", "        const char *made = mkdtemp(dir);"]
+    for k, case in enumerate(states):
+        if case["form"] == "h5ad":
+            rows, cols, data = case["x"]
+            out += ["        static const float sx%d[] = %s;" % (k, _c_data("float", data, "F32")),
+                    "        if (made == NULL) {", "            ++cases_run;",
+                    "            printf(\"XLANG\\t%%s\\tX\\tREFUSED\\tno temporary directory\\n\", %s);" % c_str(case["case"]),
+                    "        } else {",
+                    "            state_h5ad_case(%s, made, sx%d, %d, %d);" % (c_str(case["case"]), k, rows, cols),
+                    "        }"]
+        else:
+            out += ["        static const int64_t se%d[] = {%s};" % (k, ", ".join("INT64_C(%d)" % s for s in case["shape"])),
+                    "        state_import_case(%s, %s, se%d, (float)%s, %s);" % (
+                        c_str(case["case"]), c_str(case["source"]), k, c_number(case["fill"]), c_str(case["output"]))]
+    return out + ["    }"]
 
 
 def render(manifest, conformance, function_conformance=None):
     """The C runner (the other nine are their templates'). The manifest is read once (plan.build_plans)."""
     plan.manifest_facts_check(manifest)
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {RUNNERS["c"]: render_c(cases(plans))}
+    return {RUNNERS["c"]: render_c(cases(plans), state_cases(plans))}
