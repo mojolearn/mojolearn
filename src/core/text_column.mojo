@@ -100,11 +100,16 @@ def _tc_check_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, 
 
 @always_inline
 def _tc_make_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, first: Int, src: _TC_U8P, ip: _TC_StrP,
-                              jp: _TC_U8P):
-    """One task's values of `text_column_items` (the width a compile-time variant, chosen once per task)."""
+                              jp: _TC_U8P, mp: _TC_IntP):
+    """One task's values of `text_column_items` (the width a compile-time variant, chosen once per task). A value
+    holding a NUL marks the task (`mp[task]`, its first such value) and is not made: the TEXTS form never holds one."""
     for k in range(task * chunk, min((task + 1) * chunk, count)):  # this task's values
         var at = text_column_offset[wide](offsets, k)
         var length = text_column_offset[wide](offsets, k + 1) - at
+        for b in range(length):  # this value's bytes: one compare a byte (the TEXTS decode's NUL scan, `_c_bytes`)
+            if src[at + b] == 0:
+                mp[task] = k
+                return
         ip[k] = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + at, length=length)))
         if length > 0:
             # value k's place in the joined bytes: the bytes before it, then one separator per value before it
@@ -164,12 +169,19 @@ def text_column_admit(bytes: Int, offsets: Int, width: Int, count: Int, what: St
                 + " is not valid UTF-8 (a text column is UTF-8 bytes; each value starts on a character)")
 
 
-def text_column_items(bytes: Int, offsets: Int, width: Int, count: Int, mut items: List[String]) -> String:
+def text_column_items(bytes: Int, offsets: Int, width: Int, count: Int, mut items: List[String],
+                      what: String) raises -> String:
     """The `count` values of an ADMITTED column as Strings into `items` (emptied first) and, answered, joined by chr(31):
     the TEXTS form (core/member_schema_types.mojo SchemaValue.texts / .text). One parallel pass over the values (each
-    String made from its bytes, valid by admission), and one over the joined bytes (each value copied to its known
-    place, its separator after it). Paid only by a parameter that reads a list of str as items, as a TEXTS value paid
-    its decode (the same Strings, made once)."""
+    value's bytes checked for a NUL, then its String made from them, valid by admission, and its bytes copied to their
+    known place in the join, its separator after it). Paid only by a parameter that reads a list of str as items, as a
+    TEXTS value paid its decode (the same Strings and the same NUL scan, made once).
+
+    A VALUE HOLDING A NUL IS REFUSED here, in `what`'s words (lane w663a): the readers of the TEXTS form were written
+    for items that cannot hold one (a TEXTS value's items are NUL-ended: the labels a function codes are packed
+    NUL-ended, core/function_call.mojo; a text reaches C as a NUL-ended string), so a NUL would split or cut a value
+    silently. Only the column readers (name_positions, category_codes, intersect_names: read in place, never through
+    this function) take a NUL as an ordinary byte."""
     items = List[String]()
     if count <= 0:
         return String("")
@@ -185,17 +197,24 @@ def text_column_items(bytes: Int, offsets: Int, width: Int, count: Int, mut item
     var src = _TC_U8P(unsafe_from_address=bytes)
     var tasks = _tc_tasks(count, count + span)
     var chunk = host_predict_chunk(count, tasks)
+    var marks = List[Int](length=tasks, fill=-1)  # per task: its first value holding a NUL (-1 none)
+    var mp = _TC_IntP(unsafe_from_address=Int(marks.unsafe_ptr()))
 
-    def make_wide(task: Int) {imm chunk, imm count, imm offsets, imm first, imm src, imm ip, imm jp}:
-        _tc_make_rows[True](task, chunk, count, offsets, first, src, ip, jp)
+    def make_wide(task: Int) {imm chunk, imm count, imm offsets, imm first, imm src, imm ip, imm jp, imm mp}:
+        _tc_make_rows[True](task, chunk, count, offsets, first, src, ip, jp, mp)
 
-    def make_narrow(task: Int) {imm chunk, imm count, imm offsets, imm first, imm src, imm ip, imm jp}:
-        _tc_make_rows[False](task, chunk, count, offsets, first, src, ip, jp)
+    def make_narrow(task: Int) {imm chunk, imm count, imm offsets, imm first, imm src, imm ip, imm jp, imm mp}:
+        _tc_make_rows[False](task, chunk, count, offsets, first, src, ip, jp, mp)
 
     if wide:  # the width chosen once (lane w663a)
         host_parallelize(make_wide, tasks)
     else:
         host_parallelize(make_narrow, tasks)
+    _ = len(marks)  # read through `mp` above
+    for t in range(tasks):  # small-loop(the tasks' marks: one per core at most)
+        if marks[t] >= 0:
+            raise Error("ValueError: " + what + " is a list of texts whose value " + String(marks[t])
+                + " holds a NUL character; this parameter takes texts without one")
     var text = String(StringSlice(unsafe_from_utf8=Span(joined)))
     _ = len(joined)  # named again after the copy (AGENTS.md part 6)
     return text^

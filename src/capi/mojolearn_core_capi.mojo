@@ -5912,8 +5912,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
                         + " values; a parameter that takes a list of str takes 0 .. 16777216 (as TEXTS)")
                 var items = List[String]()
-                column.text = text_column_items(c_bytes, c_offsets, c_width, c_count, items)
+                try:
+                    column.text = text_column_items(c_bytes, c_offsets, c_width, c_count, items, what + ": " + named[i])
+                except problem:
+                    return _Named.refused_whole(String(problem))
                 column.texts = items^
+                # lane w663a: the items ARE the value now (the TEXTS value it was before); the borrowed view is
+                # dropped, so a value an estimator keeps (a construction's, set_params') holds no address of the
+                # caller's buffers past the call
+                column.column_bytes = 0
+                column.column_offsets = 0
+                column.column_width = 0
+                column.column_count = 0
             values.append(column^)
             continue
         if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS or kind == CAPI_VALUE_DATETIMES:

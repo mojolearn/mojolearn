@@ -1243,8 +1243,10 @@ typedef struct mojolearn_device_array {
  * UTF-8 or a value that starts inside a character (one pass over the bytes, one compare per value). Borrowed for the
  * call. Where a function reads a text column (adapters.single_cell.name_positions, category_codes, intersect_names) the
  * core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
- * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value with
- * a NUL keeps it). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C caller. */
+ * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
+ * holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
+ * above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
+ * caller. */
 #define MOJOLEARN_VALUE_TEXT_COLUMN @mojo
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a

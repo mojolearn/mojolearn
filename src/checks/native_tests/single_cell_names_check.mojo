@@ -119,18 +119,29 @@ def test_text_column() raises:
             "one key per value, each its offsets' span (the NUL an ordinary byte, the empty value empty)")
     require(keys[0].address == Int(bytes.unsafe_ptr()) + 2 and keys[3].address == Int(bytes.unsafe_ptr()) + 7,
             "the keys point into the caller's bytes (no copy)")
+    # lane w663a: the TEXTS form (a parameter that reads items, not the column) refuses a value holding a NUL, naming it
     var items = List[String]()
-    var joined = text_column_items(Int(bytes.unsafe_ptr()), Int(offsets.unsafe_ptr()), 4, 4, items)
-    require(len(items) == 4 and items[0].byte_length() == 3 and items[1].byte_length() == 0
-            and items[2].byte_length() == 2 and items[2].as_bytes()[0] == 0xC3 and items[3] == "c",
-            "the items as the TEXTS form holds them")
-    # 3 + 0 + 2 + 1 value bytes and three chr(31) separators
-    require(joined.byte_length() == 9 and joined.as_bytes()[3] == 31 and joined.as_bytes()[4] == 31
-            and joined.as_bytes()[7] == 31 and joined.as_bytes()[8] == 0x63, "the items joined by chr(31)")
+    var nul_refused = False
+    try:
+        _ = text_column_items(Int(bytes.unsafe_ptr()), Int(offsets.unsafe_ptr()), 4, 4, items, String("check: names"))
+    except error:
+        nul_refused = String(error).find("value 0 holds a NUL character") >= 0
+    require(nul_refused, "the items form refuses a value holding a NUL (value 0, \"a\\0b\")")
+    # the same column from its offset 1 on (offsets 5, 5, 7, 8: "", "\xc3\xa9", "c"): the items as TEXTS holds them
+    var tail: List[Int32] = [5, 5, 7, 8]
+    var joined = text_column_items(Int(bytes.unsafe_ptr()), Int(tail.unsafe_ptr()), 4, 3, items, String("check: names"))
+    require(len(items) == 3 and items[0].byte_length() == 0 and items[1].byte_length() == 2
+            and items[1].as_bytes()[0] == 0xC3 and items[2] == "c", "the items as the TEXTS form holds them")
+    # 0 + 2 + 1 value bytes and two chr(31) separators: 1F C3 A9 1F 63
+    require(joined.byte_length() == 5 and joined.as_bytes()[0] == 31 and joined.as_bytes()[3] == 31
+            and joined.as_bytes()[4] == 0x63, "the items joined by chr(31)")
+    _ = tail^
     # the name lookup over the column: "c" is value 3, "a\0b" value 0
+    var nul_bytes: List[UInt8] = [0x61, 0x00, 0x62]
     var find = List[String]()
     find.append(String("c"))
-    find.append(items[0].copy())
+    find.append(String(StringSlice(unsafe_from_utf8=Span(nul_bytes))))
+    _ = len(nul_bytes)  # named again after the copy (AGENTS.md part 6)
     var fb = _texts(find)
     var got = name_positions(keys, _keys(fb), True, 0, 0, False, String("unused {first}"))
     require(len(got) == 2 and got[0] == 3 and got[1] == 0, "names found in a column, a NUL inside a name included")
