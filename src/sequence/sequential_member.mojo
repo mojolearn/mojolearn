@@ -2655,8 +2655,8 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
 
 def _state_dict(slot: _SlotP, call: _CallP) raises:
     """state_dict / parameters / named_parameters (the door's `sequential_export_weights`): one MODEL_EXPORT_PARAMS
-    transfer of params_ into PyTorch's layouts, then one RESULT field a tensor, named "<layer index>.weight" /
-    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order.
+    transfer of params_ into PyTorch's layouts, then one RESULT field an entry of the plan (`_key_plan`: PyTorch's
+    keys, order and shapes; lane w677), a normalization's num_batches_tracked an int64 scalar.
     parameters(recurse) / named_parameters(prefix, recurse, remove_duplicate): torch's arguments (`_params_form`)."""
     var form = _params_form(call)
     if form[0]:
@@ -2684,7 +2684,7 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
             continue
         var bytes = _entry_words(spec, entry, Int(exported.unsafe_ptr()), 4)
         if params_only:
-            key = param_copy_key_add(key, Int(bytes.unsafe_ptr()), len(bytes))
+            key = param_copy_key_add(key, Int(bytes.unsafe_ptr()), 4 * entry.size())
             count += 1
         seq_result_append(call, seq_result_shaped(entry.name.copy(), MEMBER_F32, entry.dims, bytes^))
     if params_only:
