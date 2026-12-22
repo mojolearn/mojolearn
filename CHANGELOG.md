@@ -99,6 +99,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `input_size`, checked against the previous layer), `nn.MultiheadAttention`, `nn.TransformerEncoderLayer` and
   `nn.TransformerDecoderLayer` are layer classes for `Sequential(...)`; as layers of a Sequential they return their
   output, not PyTorch's `(output, state)` pair.
+- **A branch's declared input size is checked**: `parallel`, `residual_block`, `gated`, `transformer_encoder` and
+  `transformer_decoder` keep the declared sizes their nested Sequentials could not check yet (a `Linear(5, 2)` in a
+  branch given 3 features is refused when the model is built; it ran before), and their sequence layers' layout.
+- **Julia: `Sequential.eval` is not offered** (every Julia module binds its own `eval`); `train(model, false)` is the
+  same call.
 - **`Sequential.add(kind)` is `append(module)`**, PyTorch's name; it takes a layer object or a layer method's name.
 - **`Sequential.linear(units)` is `linear(out_features)`**, PyTorch's name; `dropout(p)` defaults to `p=0.5`.
 - **`Sequential(numeric_mode)` is keyword-only** (`Sequential(numeric_mode='fast')`): the positional arguments are the
