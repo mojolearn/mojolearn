@@ -1607,7 +1607,11 @@ def admit_method_go(names, t, m, var, made, call_options):
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t),
                   "\t" + block, "\tif _, err := %s; err != nil {" % call, "\t\treturn nil, err", "\t}",
                   "\treturn e, nil", "}", ""]
-    elif len(outs) == 1 and kinds[0] == "data" and method_output_nested(outs[0]):
+    elif len(outs) == 1 and kinds[0] == "data" and (method_output_nested(outs[0]) or outs[0].get("per_output")):
+        # (lane w651, a parity defect the cross-language state case met: a PER-OUTPUT output, ImportedProgram.Run's
+        # `outputs`, is answered by the core as the LIST "outputs" of "outputs.<k>" (core/member_result.mojo
+        # member_result_per_output_list), which the one nested reader gives as Items; the single-output branch below
+        # returned its o.Array, nil, so Run answered nothing: it returns the nested Output, o.Items[k].Array)
         # the one data output the core answers NESTED (a list output; lane thin5-core D3, a method output's tuple /
         # list: Session.shape, learning_rates, fields "<output>.<i>" with the output a TUPLE / LIST in "@nesting"),
         # read by the one nested reader by its name. (Deleted, lane thin6-g1: the []int64 / []float64 wrap of the old
@@ -3240,7 +3244,9 @@ def cross_language_go(plans):
     out += ["//", "// The Go case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
             "// every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
             "// Serial by nature: one case after another over one library load.",
-            "package main", "", "import (", '\t"fmt"', '\t"strings"', "",
+            "package main", "", "import (", '\t"fmt"'] + (
+                # (lane w651: the state cases' temporary directory)
+                ['\t"os"', '\t"path/filepath"'] if cross_language.state_cases(plans) else []) + ['\t"strings"', "",
             '\t"github.com/mojolearn/mojolearn/go/mojolearn"', ")", "",
             "var run = 0", "",
             "func mat[T mojolearn.Number](rows, cols int, data []T) mojolearn.Array {",
@@ -3351,8 +3357,110 @@ def cross_language_go(plans):
         # (Go passes a two-value call only as the whole argument list: the answer is named first)
         out += ["\t{", "\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(args)),
                 "\t\tfunction(%s, %s, o, err)" % (go_str(c["case"]), go_str(c["output_name"])), "\t}"]
+    out += _xl_states_go(plans)
     out += ['\tfmt.Printf("XLANG_END\\t%d\\n", run)', "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_go(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Go runner, as a Go user
+    writes them: `d, err := mojolearn.NewSingleCellData()`, `d.Set(data, nil, ..., slot, key)`, the generated
+    AdaptersH5adWriteH5ad / `back, err := AdaptersH5adReadH5ad(AdaptersH5adReadH5adPath(path))` (the container it
+    returns), `back.Get(slot, Arg("key", ...))` and its data; `p, err := ImportModel(ImportModelSource(...))`, its Run on
+    the input by name and the first item of its per-output list. The names are the ones this template wrote (FORMS,
+    go_method_name); the h5ad file goes in a directory the runner makes (os.MkdirTemp) and removes."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    estimators = {e["name"]: e for e in plans["estimators"]}
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = FORMS["functions"], FORMS["estimators"]
+
+    def option(path, core, expr):
+        # the function's option of one core value, given a Go expression of a string or of the model
+        r = fns[path]
+        gotype = _go_option_type(r["params"][core])
+        if core == "adata":
+            return "mojolearn.%s(%s)" % (r["options"][core], expr)
+        return "mojolearn.%s(%s)" % (r["options"][core], expr if gotype == "string" else "mojolearn.Str(%s)" % expr)
+
+    out = ["\t// (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)",
+           '\tdir, dirErr := os.MkdirTemp("", "xlang_state_")']
+    for c in states:
+        out.append("\t// %s" % c["case"])
+        if c["form"] == "h5ad":
+            need = ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")
+            if any(p not in fns for p in need) or "SingleCellData" not in classes or \
+                    any(k not in fns[need[0]]["options"] for k in ("filepath", "adata")) or \
+                    "path" not in fns[need[1]]["options"]:
+                cross_language.GAPS.append((c["case"], "the Go adapter writes no write_h5ad, read_h5ad or "
+                                                       "SingleCellData of these options"))
+                continue
+            m_set, m_get = methods["SingleCellData"]["set"], methods["SingleCellData"]["get"]
+            n_arrays = len(m_set.get("arrays") or [])
+            required = [p["name"] for p in m_set.get("params") or [] if p.get("required")]
+            parts = c["elements"]
+            body = ["\t{", "\t\trun++", "\t\tparts := []string{%s}" % ", ".join(go_str(p[6]) for p in parts),
+                    "\t\tback, err := func() (*mojolearn.%s, error) {" % type_name("SingleCellData"),
+                    "\t\t\tif dirErr != nil {", "\t\t\t\treturn nil, dirErr", "\t\t\t}",
+                    "\t\t\tpath := filepath.Join(dir, %s)" % go_str(c["file"]),
+                    "\t\t\tdefer os.Remove(path)",
+                    "\t\t\td, err := mojolearn.%s()" % classes["SingleCellData"]["new"],
+                    "\t\t\tif err != nil {", "\t\t\t\treturn nil, err", "\t\t\t}", "\t\t\tdefer d.Release()"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                given = {"slot": go_str(slot), "key": go_str(key)}
+                if any(r not in given for r in required):
+                    cross_language.GAPS.append((c["case"], "SingleCellData.set requires %s" % ", ".join(required)))
+                    return []
+                body += ["\t\t\tif err := d.%s(%s); err != nil {" % (go_method_name(m_set), ", ".join(
+                    [_go_array(dtype, (rows, cols), data)] + ["nil"] * (n_arrays - 1) + [given[r] for r in required])),
+                         "\t\t\t\treturn nil, err", "\t\t\t}"]
+            body += ["\t\t\tif _, err := mojolearn.%s(%s, %s); err != nil {" % (
+                fns[need[0]]["go"], option(need[0], "filepath", "path"), option(need[0], "adata", "d")),
+                     "\t\t\t\treturn nil, err", "\t\t\t}",
+                     "\t\t\treturn mojolearn.%s(%s)" % (fns[need[1]]["go"], option(need[1], "path", "path")),
+                     "\t\t}()",
+                     "\t\tif err != nil {", "\t\t\tfor _, p := range parts {", '\t\t\t\trefused(%s, p, err)' % go_str(c["case"]),
+                     "\t\t\t}", "\t\t} else {"]
+            get_required = [p["name"] for p in m_get.get("params") or [] if p.get("required")]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                given = {"slot": go_str(slot), "key": go_str(key)}
+                args = [given[r] for r in get_required] + [
+                    'mojolearn.Keyword("%s", mojolearn.Str(%s))' % (k, given[k]) for k in ("slot", "key")
+                    if k not in get_required]
+                body += ["\t\t\tif r, err := back.%s(%s); err != nil {" % (go_method_name(m_get), ", ".join(args)),
+                         "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(part)),
+                         "\t\t\t} else if o, ok := r.Outputs.Get(%s); !ok || o.Array == nil {" % go_str(c["get_output"]),
+                         '\t\t\t\trefused(%s, %s, fmt.Errorf("get answered no %s array"))' % (
+                             go_str(c["case"]), go_str(part), c["get_output"]),
+                         "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Array)" % (go_str(c["case"]), go_str(part)),
+                         "\t\t\t}"]
+            body += ["\t\t\tback.Release()", "\t\t}", "\t}"]
+            out += body
+        else:
+            path = "import_model"
+            if path not in fns or "source" not in fns[path]["options"] or "ImportedProgram" not in estimators:
+                cross_language.GAPS.append((c["case"], "the Go adapter writes no import_model of a source option"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            run = methods["ImportedProgram"]["run"]
+            out += ["\t{", "\t\trun++",
+                    "\t\tx := make([]float32, %d)" % count,
+                    "\t\tfor k := range x {", "\t\t\tx[k] = %s" % repr(float(c["fill"])), "\t\t}",
+                    "\t\tp, err := mojolearn.%s(%s)" % (fns[path]["go"], option(path, "source", go_str(c["source"]))),
+                    "\t\tif err != nil {", "\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t} else {",
+                    "\t\t\to, err := p.%s(map[string]mojolearn.Array{%s: &mojolearn.Tensor[float32]{Extents: []int{%s}, "
+                    "Data: x}})" % (go_method_name(run), go_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "\t\t\tif err != nil {", "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t\t} else if len(o.Items) == 0 || o.Items[0].Array == nil {",
+                    '\t\t\t\trefused(%s, %s, fmt.Errorf("the run answered no output in its list %s"))' % (
+                        go_str(c["case"]), go_str(c["output"]), c["list"]),
+                    "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Items[0].Array)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t\t}", "\t\t\tp.Release()", "\t\t}", "\t}"]
+    return out + ["\tif dirErr == nil {", "\t\tos.Remove(dir)", "\t}"]
 
 
 def render(manifest, conformance, function_conformance=None):
