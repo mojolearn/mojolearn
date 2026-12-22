@@ -47,6 +47,12 @@ def cd_idn_gram_cost_ok(n_rows: Int, n_cols: Int) -> Bool:
     return n_cols * (n_rows + 2 * t) <= 4 * t * n_rows
 
 
-def cd_idn_gram_shape(n_rows: Int, n_cols: Int) -> Bool:
-    """True when the fit takes the Gram sweeps."""
+def cd_idn_gram_shape(n_rows: Int, n_cols: Int, precompute: Bool = False) -> Bool:
+    """True when the fit takes the Gram sweeps. `precompute` (lane w643b: scikit-learn's precompute=True, the
+    Gram-matrix coordinate descent `enet_coordinate_descent_gram`) takes them for every design the kernel holds
+    (1 to CD_IDN_GRAM_KERNEL_MAX_COLS columns), whatever the work rule says; a wider design keeps the row sweeps,
+    which give the same answer to rounding. False (the default) leaves the choice to the work rule, as before.
+    One call per fit, on both columns."""
+    if precompute:
+        return n_cols >= 1 and n_cols <= CD_IDN_GRAM_KERNEL_MAX_COLS
     return cd_idn_gram_cost_ok(n_rows, n_cols)

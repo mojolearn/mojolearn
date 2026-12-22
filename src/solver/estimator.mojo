@@ -101,11 +101,13 @@ def cd_fit_host(
     sw_ptr: MutPointer[Float32, MutUntrackedOrigin],
     row_major: Bool = False,
     positive: Bool = False,
+    precompute: Bool = False,
 ) raises -> Int:
     """`cdFit` over host pointers. Returns `n_iter` (the epochs actually run).
 
     `positive` (lane w643, scikit-learn's positive=True): every coefficient is kept >= 0 (`cd_fit_traced`'s
-    `positive`, the weighted fit's too).
+    `positive`, the weighted fit's too). `precompute` (lane w643b, scikit-learn's precompute=True): the Gram
+    sweeps for every design their kernel holds (`cd_fit_traced`'s `precompute`, the weighted fit's too).
 
     `row_major` (lane/gap-nv-classical2): `x_ptr` is the caller's C-ORDER
     design and is transposed on the device below. Under FAST on Apple with
@@ -217,7 +219,7 @@ def cd_fit_host(
         var wout = cd_fit_weighted(
             ctx, x, n_rows, n_cols, y, coef, sw, fit_intercept, epochs,
             LOSS_SQRD_LOSS, alpha, l1_ratio, tol, trace, "cd",
-            CdLaunch.default(), positive,
+            CdLaunch.default(), positive, precompute,
         )
         n_iter = wout[0]
         intercept = wout[1]
@@ -228,7 +230,7 @@ def cd_fit_host(
             ctx, x, n_rows, n_cols, y, coef,
             fit_intercept, epochs, LOSS_SQRD_LOSS, alpha, l1_ratio, shuffle,
             tol, has_sample_weight, trace, "cd", CdLaunch.default(),
-            residual_out, False, rm_grid, positive,
+            residual_out, False, rm_grid, positive, precompute,
         )
         n_iter = out[0]
         intercept = out[1]

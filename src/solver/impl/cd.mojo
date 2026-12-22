@@ -1486,13 +1486,14 @@ def cd_fit_traced(
     want_residual: Bool,
     row_major: Bool = False,
     positive: Bool = False,
+    precompute: Bool = False,
 ) raises -> Tuple[Int, Float32, Float64]:
     """Plan-less entry: reads the solver plan once and forwards."""
     return cd_fit_traced(
         device_plan_current("MOJOLEARN_SOLVER_DEVICE_COUNT"),
         ctx, x, n_rows, n_cols, labels, coef, fit_intercept, epochs, loss,
         alpha, l1_ratio, shuffle, tol, has_sample_weight, trace, prefix,
-        launch, residual_out, want_residual, row_major, positive,
+        launch, residual_out, want_residual, row_major, positive, precompute,
     )
 
 
@@ -1519,9 +1520,12 @@ def cd_fit_traced(
     want_residual: Bool,
     row_major: Bool = False,
     positive: Bool = False,
+    precompute: Bool = False,
 ) raises -> Tuple[Int, Float32, Float64]:
     """`cdFit` with a stage card, a scheduling surface and the residual
     handed out; returns (n_iter, intercept, the last duality gap). The dispatch guards first, in their order.
+    `precompute` (lane w643b, scikit-learn's precompute=True): the IDENTICAL Gram sweeps for every design their
+    kernel holds (`cd_idn_gram_shape`), read once per fit where the route is chosen; False keeps the work rule.
 
     `positive` (lane w643, scikit-learn's positive=True): every coefficient is kept >= 0 by the soft-threshold's
     floor (`cd_l1_floor`, one value per fit handed to every sweep kernel) and the duality gap's dual norm is the
@@ -1842,7 +1846,7 @@ def cd_fit_traced(
             not trace.enabled
             and not want_residual
             and not row_major
-            and cd_idn_gram_shape(n_rows, n_cols)
+            and cd_idn_gram_shape(n_rows, n_cols, precompute)
         ):
             device_sweeps = False
             var gp = n_cols

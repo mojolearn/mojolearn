@@ -25,7 +25,8 @@ comptime SOLVER_DEVCTX_SLOT = "MojolearnSolverContextIdenticalV3" if GLOBAL_NUME
 
 def sv_cd_fit_device_run(x: Int, y: Int, coef: Int, info: Int, sample_weight: Int, n_rows: Int, n_cols: Int,
                          fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32, tol: Float32,
-                         shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False) raises -> Int:
+                         shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
+                         precompute: Bool = False) raises -> Int:
     """`cdFit` for Lasso / ElasticNet: n_cols float32 coefficients at `coef`,
     the intercept at `info[0]`; returns the epochs run. Without weights the
     label words stand in for the weight pointer and are never read as
@@ -42,7 +43,7 @@ def sv_cd_fit_device_run(x: Int, y: Int, coef: Int, info: Int, sample_weight: In
     var ctx = process_ctx[SOLVER_DEVCTX_SLOT]()
     var n_iter = cd_fit_host(
         ctx, xp, yp, cp, ip, n_rows, n_cols, fit_intercept, epochs, alpha,
-        l1_ratio, tol, shuffle, has_sw, swp, row_major, positive,
+        l1_ratio, tol, shuffle, has_sw, swp, row_major, positive, precompute,
     )
     ctx.synchronize()
     return n_iter
@@ -81,7 +82,7 @@ def _solver_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
         if operation == SV_OP_CD_FIT:
             r[] = sv_cd_fit_device_run(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2] != 0, p[3],
                                        Float32(f[0]), Float32(f[1]), Float32(f[2]), p[4] != 0, p[5] != 0, p[6] != 0,
-                                       p[7] != 0)
+                                       p[7] != 0, p[8] != 0)
         else:
             sv_cd_predict_device_run(a[0], a[1], a[2], p[0], p[1], Float32(f[0]))
             r[] = 0

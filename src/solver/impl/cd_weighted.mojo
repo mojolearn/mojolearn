@@ -110,6 +110,7 @@ def cd_fit_weighted(
     prefix: String,
     launch: CdLaunch,
     positive: Bool = False,
+    precompute: Bool = False,
 ) raises -> Tuple[Int, Float32, Float64]:
     """Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
     lane w520-s1a). `x` is column-major and, with
@@ -181,11 +182,12 @@ def cd_fit_weighted(
     ctx.synchronize()
     # 4. the unweighted solver on the transformed problem
     var residual_out = ctx.enqueue_create_buffer[DType.float32](1)
-    # lane w643: positive passes to the unweighted solver (the rescaling keeps every coefficient's sign)
+    # lane w643: positive passes to the unweighted solver (the rescaling keeps every coefficient's sign); lane w643b:
+    # precompute too (the route of the transformed problem)
     var out = cd_fit_traced(
         ctx, x, n_rows, n_cols, labels, coef, False, epochs, loss, alpha,
         l1_ratio, False, tol, False, trace, prefix, launch, residual_out,
-        False, False, positive,
+        False, False, positive, precompute,
     )
     var intercept = Float32(0.0)
     if fit_intercept:

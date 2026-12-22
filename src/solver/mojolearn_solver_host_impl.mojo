@@ -55,7 +55,7 @@ def cd_fit_host_into(
     x_address: Int, y_address: Int, sw_address: Int,
     cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32,
-    tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
+    tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False, precompute: Bool = False,
 ) raises -> Int:
     var n_iter = 0
     # `cd_fit_host`'s guards, then `cd_fit_traced`'s, in their order and
@@ -111,7 +111,8 @@ def cd_fit_host_into(
     # lane/fam-linear: the device's rule (solver/impl/cd_gram_rule.mojo):
     # the Gram sweeps for the shapes the device takes them, the row
     # sweeps under a trace, as `cd_fit_traced` keeps them.
-    var gram = cd_idn_gram_shape(n_rows, n_cols) and String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
+    # lane w643b: `precompute` (scikit-learn's precompute=True) asks the Gram sweeps by the same one rule
+    var gram = cd_idn_gram_shape(n_rows, n_cols, precompute) and String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
     var out: CdOracleResult
     if has_sw:
         # lane sk-kernels: the weighted fit (solver/impl/cd_weighted.mojo)
