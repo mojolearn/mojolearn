@@ -70,6 +70,24 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    still "not determined"; LAMB and Lion against their reference packages (not installed here).
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
+8. SpectralEmbedding sign rule (audit w674a, 2026-12-23). scikit-learn 1.9 applies `_deterministic_vector_sign_flip`
+   (sklearn/manifold/_spectral_embedding.py:473; sklearn/utils/extmath.py:1267) to the embedding on every route,
+   AFTER the division by sqrt(degree): each column's largest-magnitude entry (the first on a tie) made positive.
+   Mojolearn: the direct route (k == n - 1) signs the Laplacian eigenvector BEFORE the division (the dense eigh's
+   sign_flip_kernel, x_decomp/eigh_ops.mojo, through DevExec.eigh_into and its host twin eigh_op_sym_host), the same
+   answer only when the largest entry keeps its rank after the division; the Lanczos route has no rule on the
+   embedding (spectral/IDENTICAL_SPECTRAL_CONTRACT.md, rule (d)). The task: one device pass over the gathered
+   embedding (spectral/impl/preprocessing/detail/spectral_embedding.mojo `compute_eigenpairs_keep`, after
+   `embedding_gather_kernel`: per column the first index of the largest |value| by a fixed-order reduction, then the
+   column times that entry's sign) and its host twin (spectral/host/spectral_oracle.mojo `oracle_embedding_capped`,
+   after the division), applied only to SpectralEmbedding fits and manifold.spectral_embedding through one request
+   word resolved once per fit (not to SpectralClustering, whose kept prediction state must stay consistent with its
+   embedding; not to UMAP's spectral start, which umap-learn does not flip; not to DiffusionMap / DPT), both columns
+   in one order, bits change for those two names; then rule (d) of the contract and both docstrings; re-work
+   identity.judged.spectral-embedding and identity.judged.spectral-embedding-fn (the same answer on their fixture)
+   and add a judged test on the Lanczos route (n > k + 1). Not done by w674a because it is not confined to one body:
+   a new device reduction kernel and its host twin on every SpectralEmbedding route (dataset, graph, dense, rbf, knn,
+   resident) and a request word through the member, none of which this lane can compile.
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
