@@ -1565,6 +1565,16 @@ def keyed_state_cpp(a, attributes):
     return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
+#: audit w632a: {Python class: C++ class} of every class estimators_hpp wrote (cleared by render)
+CLASSES = {}
+
+
+def state_class(o):
+    """The C++ class of a "state" output's declared class (its kind_name) when estimators.hpp writes it, else None (the
+    generic Estimator, its class the core's answer)."""
+    return CLASSES.get(o.get("kind_name") or "")
+
+
 def function_forms_cpp(f):
     """The detail::OutputForm items of a function (FunctionTable): NEW states and one handle (contract K8) and, lane
     adapters-thin, each output the core answers nested (`nested`: no dst, Outputs::nested: a split, a list and,
@@ -2148,6 +2158,9 @@ def estimators_hpp(plans, top, left_classes=None):
         # lane FIX-TEMPLATES: a class C++ cannot name or map is LEFT with its reason (no conformance row), never a raise
         try:
             out += class_lines(e, top, left_classes)
+            # audit w632a: the classes written, by Python name: a function that answers ONE new state of one of them
+            # returns that class (function_lines `state_class`)
+            CLASSES[e["name"]] = cpp_name(e["name"], "estimator")
         except (Refused, KeyError) as why:
             left_classes.add(e["name"])
             out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
@@ -2488,6 +2501,15 @@ def function_lines(f, scope_names, scope, mode=None):
     if one is not None and one["kind"] == "scalar":
         ret, tail = "double", "    return answer.scalar(std::size_t{0});"
         returns = "the number %s" % one["name"]
+    elif one is not None and one["kind"] == "state" and not one.get("list"):
+        # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state, the
+        # caller's model of the output's declared class (kind_name) as Python returns it, so `auto d =
+        # read_h5ad(path); d.get(...)` is what a user writes (a vector of one was not); owned and freed once by that
+        # model (Model's move-only rule), made once per call from the state the RESULT already holds: no data copied
+        cls = state_class(one)
+        ret = "::mojolearn::%s" % cls if cls else "Estimator"
+        tail = "    return answer.take_model<%s>(%s);" % (ret, cstr(one["name"]))
+        returns = "the new %s %s" % (cls or "model (of its own class)", one["name"])
     elif one is not None and (one["kind"] == "state" or str(one.get("dtype")).upper() == "ESTIMATOR"):
         # ABI 11 (a function Python returns an estimator from: from_nmtran, check_cv, get_scorer): NEW states the caller
         # owns, as models of their own classes (an AnyArray of their handles would leave them unowned)
@@ -2672,7 +2694,9 @@ def functions_hpp(plans, top, scopes, left_functions=None):
     out += plan.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_FUNCTIONS_HPP", "#define MOJOLEARN_CPP_FUNCTIONS_HPP", "",
             "#include <cstddef>", "#include <cstdint>", "#include <optional>", "#include <string>",
-            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"', "",
+            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"',
+            # audit w632a: the classes a function that answers ONE new state returns (read_h5ad's SingleCellData)
+            '#include "estimators.hpp"', "",
             "static_assert(%s == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)," % cint(plans["words"]["schema_hash"]),
             '              "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: '
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
@@ -3398,6 +3422,7 @@ def render(manifest, conformance, function_conformance=None):
     plans = plan.build_plans(manifest, conformance, function_conformance)
     TYPED_FORMS["functions"].clear()
     TYPED_FORMS["estimators"].clear()
+    CLASSES.clear()
     out = {OUT_ESTIMATORS: estimators_hpp(plans, top, left_classes)}
     out[OUT_FUNCTIONS] = functions_hpp(plans, top, scopes, left_functions)
     out[OUT_CONSTANTS] = constants_hpp(plans, top, scopes)

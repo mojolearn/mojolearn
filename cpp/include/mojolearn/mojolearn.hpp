@@ -2908,6 +2908,13 @@ public:
     /// estimator) as models of their own classes (mojolearn_estimator_class), moved out: the caller owns them.
     std::vector<Estimator> take_models(std::string_view name);
 
+    /// The ONE NEW state of a "state" output (read_h5ad's adata, import_model's program, importers.onnx.read's graph)
+    /// as a model of class M (its generated class, SingleCellData; or Estimator), moved out: the caller owns it and the
+    /// model frees it once. Refused in words when the output holds no single state (audit w632a: a function returning
+    /// one state returns that model, as Python's does; no data is copied).
+    template <class M>
+    M take_model(std::string_view name);
+
     /// The warnings the call's RESULT carried, in the order Python raises them.
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
 
@@ -5648,6 +5655,23 @@ inline std::vector<Estimator> Outputs::take_models(std::string_view name) {
     }
     found->states.reset();
     return out;
+}
+
+template <class M>
+M Outputs::take_model(std::string_view name) {
+    Entry *found = nullptr;
+    for (Entry &e : entries_) {  // (the call's few outputs, once per call)
+        if (e.name == name) found = &e;
+    }
+    if (found == nullptr) throw Error("KeyError: mojolearn: no output '" + std::string(name) + "'");
+    if (!found->states || found->states->size() != 1 || (*found->states)[0].state == 0) {
+        throw Error("RuntimeError: mojolearn: output '" + std::string(name) + "' holds no single new state");
+    }
+    // moved out of the entry (its slot then holds 0, so the entry frees nothing): owned by `adopted` until the model
+    // takes it; a refusal of the model's adoption (another class) frees it with `adopted`
+    detail::Adopted adopted = std::move((*found->states)[0]);
+    found->states.reset();
+    return M(std::move(adopted));
 }
 
 // ---- model files (capi/mojolearn_core.h "MODEL FILES", ABI 10) ----------------------------------------------------------
