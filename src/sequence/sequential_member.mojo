@@ -226,8 +226,8 @@ from sequence.sequential_member_args import (
     SEQ_DTYPE_BF16,
 )
 from autograd.sequential_describe import (
-    SeqDesc, SeqLayer, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
-    # lane w677 (S6): the records one call adds are one module (state_dict's keys)
+    SeqDesc, SeqLayer, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    # lane w677 (S6): the records one call adds are one module (state_dict's keys; seq_add_form is called through it)
     seq_add_module, seq_module_close,
     SEQ_UNET_OUTPUT_MARK,
     # lane w640 (S4): the declared input sizes checked when the program is built
@@ -6004,9 +6004,11 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
             var given = json_item(doc, row, 4)
             for j in range(json_count(doc, given)):  # small-loop(the six argument words)
                 args.append(json_number_int(doc, json_item(doc, given, j)))
-        layers.append(SeqLayer(json_number_int(doc, json_item(doc, row, 0)), json_number_int(doc, json_item(doc, row, 1)),
-                               json_number_int(doc, json_item(doc, row, 2)),
-                               _recipe_number(doc, json_item(doc, row, 3), "description"), args^))
+        var record = SeqLayer(json_number_int(doc, json_item(doc, row, 0)), json_number_int(doc, json_item(doc, row, 1)),
+                              json_number_int(doc, json_item(doc, row, 2)),
+                              _recipe_number(doc, json_item(doc, row, 3), "description"), args^)
+        record.module = len(layers)  # lane w677: a recipe's record is a module of its own (state_dict's index)
+        layers.append(record^)
     var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
     var loss = json_string(doc, json_member(doc, o, "loss"))
     var code = -1
