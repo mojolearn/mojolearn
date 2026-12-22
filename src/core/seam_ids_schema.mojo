@@ -9,3 +9,8 @@ core/split_unit.mojo SPLIT_OP_SEAM for the estimator schema's packed tables. A L
 #: core/member_schema_rows_<unit>.mojo): ints [seam, the estimator's table index], addresses [an Int[4] the unit
 #: fills: the row's address and byte count, its pool's address and byte count]. Once per estimator per binary.
 comptime SEAM_SCHEMA_ROWS = 700
+#: THE ESTIMATOR DIRECTORY (lane w622-untangle-hubs; asked by capi/split/front/core/member_schema_directory_source.mojo,
+#: answered by capi/split/unit_index.mojo, the one library of a split build that compiles the generated
+#: core/member_schema_directory.mojo): ints [seam], addresses [an Int[5] the unit fills: the count, the addresses of
+#: the directory, the names and the families' owners, the owners' byte count]. Once per column per process.
+comptime SEAM_SCHEMA_DIRECTORY = 701

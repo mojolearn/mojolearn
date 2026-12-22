@@ -69,6 +69,7 @@
    "kernel_methods/seam_km.mojo": "capi/split/front/kernel_methods/seam_km.mojo",
    "core/seam_unicode.mojo": "capi/split/front/core/seam_unicode.mojo",
    "core/member_schema_rows.mojo": "capi/split/front/core/member_schema_rows.mojo",
+   "core/member_schema_directory_source.mojo": "capi/split/front/core/member_schema_directory_source.mojo",
    "core/function_schema_rows.mojo": "capi/split/front/core/function_schema_rows.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
@@ -197,6 +198,9 @@
    "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the x_sequence glue, x_cnn and mamba state tables (no model fit, no program fit in their closures)"},
   {"unit": "nntrain", "root": "capi/split/unit_nntrain.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the byte-LM sessions, trainer, glue and cooperative schedule (its cell and release), the training primitives, the optimizers and the nn2b function table"}
+   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the byte-LM sessions, trainer, glue and cooperative schedule (its cell and release), the training primitives, the optimizers and the nn2b function table"},
+  {"unit": "index", "root": "capi/split/unit_index.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "THE LIST OF ESTIMATORS (lane w622-untangle-hubs, 2026-12-21): the one library that compiles the generated core/member_schema_directory.mojo (the count, every estimator's name, family and kind, each family's unit) and answers its words (SEAM_SCHEMA_DIRECTORY) to the front and every unit, so an estimator added, removed or renamed rebuilds this small unit, not the 19 that read the schema"}
  ]
 }
