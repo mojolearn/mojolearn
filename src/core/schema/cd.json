@@ -70,7 +70,7 @@
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 9}, "low_bits": 32,
-          "min": {"value": 0, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"},
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"},
           "kind_texts": ["", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", ""],
           "stage": "fit", "value": "int|None", "doc": "The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, so it is not scikit-learn's order for the same seed.",
           "note": "lane w689 (class A of docs/plans/refused_params_2026-12-23.tsv, with selection='random'): word 9 (x_linear/cd_member.mojo CD_MEMBER_PARAMS 10), read once per fit, the solver request's eleventh word; solver/impl/cd_selection.mojo draws from its low 32 bits; was ignored"
@@ -165,7 +165,7 @@
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 9}, "low_bits": 32,
-          "min": {"value": 0, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"},
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"},
           "kind_texts": ["", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", ""],
           "stage": "fit", "value": "int|None", "doc": "As on `ElasticNet`: the seed of the random coordinate order when selection='random'.",
           "note": "lane w689: word 9, as on ElasticNet"
