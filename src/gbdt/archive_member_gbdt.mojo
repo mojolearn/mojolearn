@@ -58,6 +58,10 @@ from core.archive_member_common import (
 comptime _GB_CATEGORY_MAP = MEMBER_BLOCK_FAMILY + 2
 comptime _GB_LEARN = MEMBER_BLOCK_FAMILY + 1
 comptime _GB_TEST = MEMBER_BLOCK_FAMILY + 3
+#: (lane w695) the member's max_features_ and whole out-of-bag curve blocks (gbdt/gbdt_member.mojo
+#: GB_BLOCK_MAX_FEATURES, GB_BLOCK_OOB_CURVE), named here as the member's ABI words as the curves are
+comptime _GB_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
+comptime _GB_OOB_CURVE = MEMBER_BLOCK_FAMILY + 33
 
 
 def archive_gbdt_class(name: String) -> Bool:
@@ -168,7 +172,73 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
     if est == "GradientBoostingClassifier" or est == "HistGradientBoostingClassifier":
         archive_add_named(file, archive_classes_member(plan, record, state, String("classes")))
+    _add_fit_record(file, plan, state, est)
     return file^
+
+
+def _held(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` of the fitted state as a host view, or an empty view when the member answers AttributeError (the
+    fit kept no such value: no max_features_ for GradientBoosting, no out-of-bag curve without subsample < 1)."""
+    var view = MemberMatrix()
+    try:
+        view = archive_block(plan, state, block, String(""))
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+    return view
+
+
+def _add_fit_record(mut file: List[NativeArchiveMember], plan: MemberPlan, state: Int, est: String) raises:
+    """(lane w695) THE FIT'S RECORD the scikit-learn attributes are made from, when the fit kept it: `learn_curve` <f8
+    (the training loss of each stage: train_score_), `test_curve` <f8 (the held-out loss of each stage, written only
+    for a fit with an eval set: validation_score_), `max_features` <f8 [max_features_] and `oob_curve` <f8 (the
+    initial out-of-bag loss and each stage's: oob_improvement_, oob_scores_, oob_score_). The file held none: a loaded
+    model's curves were empty blocks, so the first verify run (local-units-r9) refused every GradientBoosting* round
+    trip "(differs: -max_features_, train_score_)" and the out-of-bag lanes "(-oob_improvement_, -oob_score_,
+    -oob_scores_)". OPTIONAL ON READ (`archive_load_gbdt`). Once per save; the views are the state's words in place."""
+    var learn = archive_block(plan, state, _GB_LEARN, est)
+    if learn.given() and learn.rows * learn.cols > 0:
+        archive_add_named(file, archive_view_member(String("learn_curve"), learn, [learn.rows * learn.cols]))
+    var test = archive_block(plan, state, _GB_TEST, est)
+    if test.given() and test.rows > 0:
+        archive_add_named(file, archive_view_member(String("test_curve"), test, [test.rows * test.cols]))
+    var max_features = _held(plan, state, _GB_MAX_FEATURES)
+    if max_features.given() and max_features.rows * max_features.cols == 1:
+        archive_add_named(file, archive_view_member(String("max_features"), max_features, [1]))
+    var oob = _held(plan, state, _GB_OOB_CURVE)
+    if oob.given() and oob.rows * oob.cols >= 2:
+        archive_add_named(file, archive_view_member(String("oob_curve"), oob, [oob.rows * oob.cols]))
+
+
+def _load_fit_record(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
+    """The members `_add_fit_record` wrote, put back as the member's blocks (before the SCALARS block, which completes
+    the import): float64 each, checked here for dtype and by the member's import for count. A file without the curves
+    loads them empty, as before (the loaded model's None)."""
+    var no_curve = List[Float64]()
+    var learn = _member_at(members, String("learn_curve"))
+    if learn >= 0:
+        if members[learn].layout.dtype != "<f8":
+            raise Error("ValueError: mojolearn: the model bytes hold a learn_curve that is not float64 ('<f8')")
+        load.block(archive_block_of(_GB_LEARN, members[learn], 1, members[learn].layout.count))
+    else:
+        load.block(archive_block_f64(_GB_LEARN, no_curve))
+    var test = _member_at(members, String("test_curve"))
+    if test >= 0:
+        if members[test].layout.dtype != "<f8":
+            raise Error("ValueError: mojolearn: the model bytes hold a test_curve that is not float64 ('<f8')")
+        load.block(archive_block_of(_GB_TEST, members[test], 1, members[test].layout.count))
+    else:
+        load.block(archive_block_f64(_GB_TEST, no_curve))
+    var max_features = _member_at(members, String("max_features"))
+    if max_features >= 0:
+        if members[max_features].layout.dtype != "<f8" or members[max_features].layout.count != 1:
+            raise Error("ValueError: mojolearn: the model bytes hold a max_features that is not one float64 word")
+        load.block(archive_block_of(_GB_MAX_FEATURES, members[max_features], 1, 1))
+    var oob = _member_at(members, String("oob_curve"))
+    if oob >= 0:
+        if members[oob].layout.dtype != "<f8":
+            raise Error("ValueError: mojolearn: the model bytes hold an oob_curve that is not float64 ('<f8')")
+        load.block(archive_block_of(_GB_OOB_CURVE, members[oob], 1, members[oob].layout.count))
 
 
 def _member_at(members: List[NativeArchiveDecoded], name: String) -> Int:
@@ -233,9 +303,7 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     var classes = plan.ints[ARCHIVE_GBDT_CLASSES]
     ref model = members[plan.blocks[ARCHIVE_GBDT_MODEL]]
     load.block(_text_words(model))
-    var no_curve = List[Float64]()
-    load.block(archive_block_f64(_GB_LEARN, no_curve))
-    load.block(archive_block_f64(_GB_TEST, no_curve))
+    _load_fit_record(load, members)  # (lane w695) the curves, max_features_ and the out-of-bag curve when saved
     if plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP] >= 0:
         ref category = members[plan.blocks[ARCHIVE_GBDT_CATEGORY_MAP]]
         load.block(archive_block_of(_GB_CATEGORY_MAP, category, 1, category.layout.count))
