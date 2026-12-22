@@ -239,8 +239,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   step). A device gradient is a CUDA or ROCm array on the library's GPU given to `step` (a PyTorch tensor through
   DLPack), or the gradient `grads_to_device` put there for `step_device()`; a host gradient is copied to the GPU
   once per step. Before, every bound step on a GPU copied the whole model to the GPU and back. A gradient on another
-  device than the model's is refused in words. All ten optimizers and `GradScaler` (unscale, then step) take this
-  form; several optimizers over one model and one optimizer over several models too. `params_to_device` /
+  device than the model's is refused in words. All twelve optimizers and `GradScaler` (unscale, then step) take
+  this form; several optimizers over one model and one optimizer over several models too. `params_to_device` /
   `params_to_host` of a bound optimizer now open and settle the model's session (it keeps no copy of the
   parameters); its `param_device` is refused in words (read the model's own `parameters()` instead). The CPU library
   runs the same body on the model's own arrays, so both give the same bits. A step with `max_norm` makes no wait of
@@ -251,10 +251,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   root, the momentum buffer started as the first gradient), so an optimizer over `model.parameters()` steps exactly
   as the same optimizer over arrays (the same bias corrections too). Bits change on every device together for the
   compiled fit's SGD with momentum, Adam and AdamW (which of each moment's two products is rounded before the sum).
-- **Every language: `module=model` takes one model** where it took a list, and **`groups=`** (SGD, Adam, AdamW)
-  takes parameter groups over the models as `ParamGroup` specifications (`params` the group's count of tensors,
-  model after model, and its own options), the form of PyTorch's `param_groups` for the languages without
-  dictionaries.
+- **Every language: `module=model` takes one model** where it took a list, and **`groups=`** takes parameter groups
+  over the models as `ParamGroup` specifications (`params` the group's count of tensors, model after model, and its
+  own options), the form of PyTorch's `param_groups` for the languages without dictionaries. Every optimizer steps its
+  groups where the model's parameters live, each group with its own learning rate, options, `maximize` and step count;
+  over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too.
+- **`RAdam` and `Adadelta` step a model**: `optim.RAdam(model.parameters())` (every language: `module=model`), with
+  `state_dict`, `load_state_dict`, parameter groups and `maximize`, by the update `Sequential.fit` uses. Made without
+  parameters they stay `Sequential.configure`'s settings; parameter arrays are refused.
+- A saved optimizer buffer in PyTorch's `(out, in)` shape given to `load_state_dict` of an optimizer over a model is
+  refused in words where the shapes differ (the model stores a linear weight `(in, out)`); it was read transposed.
 - **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
   PyTorch's arguments.
 - **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).

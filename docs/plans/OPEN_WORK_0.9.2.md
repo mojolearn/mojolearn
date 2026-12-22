@@ -55,16 +55,20 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    verify call-value form "a device array of this host array where the library lends device arrays, else the host
    array" in core/verify_c.mojo, tools/ops/gen_verify_table.py and tools/ops/conformance_cases.py ARRAY_KEYS (verify
    is protected: it lands with a compile and the verify smoke, not blind); the member-case twin needs the C case
-   runner, which is new C (Andrew's word); (b) parameter groups and add_param_group for the seven sequence optimizers
-   (RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam): their array form has no groups either, so it is a new
-   capability on both forms (the bound request already carries one range per group); (c) the standalone optimizers'
+   runner, which is new C (Andrew's word); (b) done (array form lane w667, over a model lane w703: every optimizer's
+   groups are update ranges; RAdam and Adadelta step a model; joined with the NN branch); (c) the standalone optimizers'
    GPU kernels (training/checks/optimizer.mojo adam_update_kernel, sgd_update_kernel and their gated forms, with the
    contract's inline fault seams) and adam_lanes (training/optimizer_host_rows.mojo, the SIMD schedule twin checked
    against the oracle) still spell the contract's statements themselves; (d) a bound step's clip is the compiled
    fit's (autograd/nn_optim.mojo), the array optimizers' the contract's: their bits differ with max_norm; (e) the
    compiled fit's bias corrections are a running product (sequence/recurrent.mojo opt_scalars, the AMP cell's
    op_amp_prepare), the standalone's are powers by squaring (training/checks/optimizer_contract.mojo pow_int_f32):
-   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars.
+   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars; (f) an
+   optimizer over a model answers and takes its state buffers in the model's stored layout (a linear weight (in, out)),
+   PyTorch's in (out, in): a buffer whose shape differs is refused since lane w703 (training/optim_member.mojo
+   `_live_shape_agrees`), a SQUARE layer's cannot be told apart. The fix is the layout word of each tensor in
+   LIVE_OP_LAYOUT's answer (sequence/sequential_member.mojo `_params_live`) and state_dict / load_state_dict
+   converting as Sequential.state_dict does.
    S6 MODEL STATE, 2026-12-23: written by lane w677, audited and fixed by w677a on lane/w677-nn-state-dict-init
    (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
    version 6 storing each record's module index and count). Its two leftover tasks (a: one save / load pair; b:
