@@ -1511,6 +1511,72 @@ def _m_array(dtype, shape, data):
     return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
 
 
+def _xl_states_m(plans, estimators, by_path, digest_line):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the MATLAB runner, as a
+    MATLAB user writes them: `d = mojolearn.SingleCellData(); d.set_('slot', 'X', 'key', '', 'data', X)`, the
+    generated write_h5ad / `back = mojolearn.adapters.h5ad.read_h5ad('path', p)` (the container it returns), get_'s
+    outputs in order and its data; `p = mojolearn.import_model('source', ...)`, `p.run('arrays', X)` and the first item
+    of its per-output list. The names are the ones this template offers (matlab_methods, matlab_qualified); the h5ad
+    file goes in a directory the runner makes (tempname, mkdir) and removes (rmdir)."""
+    states = cross_language.state_cases(plans)
+    offered = {e["name"]: e for e in estimators}
+    out = []
+
+    def fail(case, part):
+        return "        fprintf('XLANG\\t%%s\\t%%s\\tREFUSED\\t%%s\\n', %s, %s, regexprep(err.message, '\\s+', ' '));" % (
+            m_str(case), m_str(part))
+
+    for c in states:
+        out.append("    %% %s" % c["case"])
+        if c["form"] == "h5ad":
+            e = offered.get("SingleCellData")
+            names = {m["name"]: mname for mname, m in (e or {}).get("matlab_methods") or []}
+            if e is None or "set" not in names or "get" not in names or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no SingleCellData set / get, "
+                                                       "write_h5ad or read_h5ad"))
+                continue
+            parts = c["elements"]
+            out += ["    ran = ran + 1;", "    back = [];", "    dir = tempname();", "    try",
+                    "        mkdir(dir);", "        d = mojolearn.SingleCellData();"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                out.append("        d.%s('slot', %s, 'key', %s, 'data', %s);" % (
+                    names["set"], m_str(slot), m_str(key), _m_array(dtype, (rows, cols), data)))
+            out += ["        path = fullfile(dir, %s);" % m_str(c["file"]),
+                    "        %s('filepath', path, 'adata', d);" % matlab_qualified(by_path["adapters.h5ad.write_h5ad"]),
+                    "        back = %s('path', path);" % matlab_qualified(by_path["adapters.h5ad.read_h5ad"]),
+                    "    catch err"]
+            out += [fail(c["case"], p[6]) for p in parts]
+            out += ["    end", "    if exist(dir, 'dir')", "        rmdir(dir, 's');", "    end",
+                    "    if ~isempty(back)"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                # (get_ answers its outputs in order: data is output get_position + 1)
+                out += ["        part = %s;" % m_str(part), "        try",
+                        "            outs = cell(1, %d);" % (c["get_position"] + 1),
+                        "            [outs{:}] = back.%s('slot', %s, 'key', %s);" % (names["get"], m_str(slot),
+                                                                                   m_str(key))]
+                out += ["    " + line for line in digest_line(c["case"], "outs{%d}" % (c["get_position"] + 1))]
+                out += ["        catch err", "    " + fail(c["case"], part), "        end"]
+            out += ["    end"]
+        else:
+            e = offered.get("ImportedProgram")
+            names = {m["name"]: mname for mname, m in (e or {}).get("matlab_methods") or []}
+            if e is None or "run" not in names or "import_model" not in by_path:
+                cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no import_model or ImportedProgram run"))
+                continue
+            shape = ", ".join(str(s) for s in c["shape"])
+            out += ["    ran = ran + 1;", "    part = %s;" % m_str(c["output"]), "    try",
+                    "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"])),
+                    # (every element `fill`: MATLAB's column-major array of the stated extents holds the bytes the core
+                    # reads row-major)
+                    "        X = single(%r) * ones(%s, 'single');" % (float(c["fill"]), shape),
+                    "        Y = p.%s('arrays', X);" % names["run"],
+                    "        if iscell(Y)", "            Y = Y{1};", "        end"]
+            out += digest_line(c["case"], "Y")
+            out += ["    catch err", fail(c["case"], c["output"]), "    end"]
+    return out
+
+
 def cross_language_m(plans, estimators, functions):
     """THE MATLAB CASE RUNNER of the one-time cross-language identity test (matlab/cross_language/cross_language.m, a
     script; adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the
@@ -1599,6 +1665,7 @@ def cross_language_m(plans, estimators, functions):
             "    catch err",
             "        fprintf('XLANG\\t%%s\\t%%s\\tREFUSED\\t%%s\\n', %s, part, regexprep(err.message, '\\s+', ' '));"
             % m_str(c["case"]), "    end"]
+    out += _xl_states_m(plans, estimators, by_path, digest_line)
     out += ["    fprintf('XLANG_END\\t%d\\n', ran);", "    status = 0;", "catch err",
             "    fprintf('INSTALL_CHECK error: %s\\n', err.message);", "end", "exit(status);", ""]
     return "\n".join(out)
