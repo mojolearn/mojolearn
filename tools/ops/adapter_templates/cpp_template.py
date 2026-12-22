@@ -192,6 +192,8 @@ MODEL_MEMBERS = {
     "nested_attribute", "keyed_states", "call_list",
     # lane w646 (method parity): a RESULT attribute's one read
     "attribute_result",
+    # lane w660 (method parity): an ESTIMATOR attribute's one model, a list of byte strings
+    "estimator_attribute", "byte_items_attribute",
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
@@ -1648,9 +1650,11 @@ def attribute_form(a):
     if a.get("self"):
         return "self", None  # misc-b W5: the estimator itself
     if a.get("ragged_lengths"):
-        # lm1 G5: split by a lengths block the manifest names no reader of
-        return None, ("a list of byte strings split by a lengths block the manifest names no reader of: read its bytes "
-                      "with Model::attribute")
+        # lm1 G5: a list of byte strings the core splits by its lengths block and serves as a LIST attribute; lane w660
+        # (method parity, as Go's attributeByteItems and Rust's attribute_byte_items): read item by item as stored,
+        # Model::byte_items_attribute. Was LEFT: "a lengths block the manifest names no reader of" (5). The branch is
+        # where that refusal was, so only those attributes take the new form
+        return "byte_items", None
     if a.get("text") in ("utf8", "json"):
         # lm1 G2: a U8 attribute of UTF-8 text / a JSON document (the standard library has no JSON value: its text)
         return "u8text", None
@@ -1684,6 +1688,13 @@ def attribute_form(a):
         if rank in (1, 2):
             return "bytes", None
         return None, "C++ runtime: a bool attribute of rank %s has no C++ form in this pass" % rank
+    if dtype == "ESTIMATOR" and rank == 0:
+        # lane w660 (method parity, as Go's attributeEstimator): ONE model the attribute holds (a decode session's
+        # state, an optimizer's lr_schedule), a new one the caller owns, std::nullopt for None
+        # (Model::estimator_attribute). Was LEFT: "dtype ESTIMATOR has no C++ element type" (14). Placed just before that
+        # refusal (ESTIMATOR is no ELEMENT), so only those attributes take the new form; a list of models stays the
+        # "state" form above
+        return "estimator", None
     if dtype not in ELEMENT:
         return None, "C++ runtime: dtype %s has no C++ element type" % dtype
     if rank == 0:
@@ -1763,6 +1774,14 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "state":
         out.append("    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.")
         out.append("    std::vector<Estimator> %s() { return estimators_attribute(%s); }" % (name, key))
+    elif form == "estimator":
+        # lane w660: the one model an ESTIMATOR attribute holds (attribute_form "estimator")
+        out.append("    /// A new model of its own class that the caller owns; std::nullopt when Python holds None.")
+        out.append("    std::optional<Estimator> %s() { return estimator_attribute(%s); }" % (name, key))
+    elif form == "byte_items":
+        # lane w660: a list of byte strings (attribute_form "byte_items")
+        out.append("    /// One byte string per item, as stored.")
+        out.append("    std::vector<std::vector<std::uint8_t>> %s() { return byte_items_attribute(%s); }" % (name, key))
     elif form == "shaped":
         out.append("    /// In its run-time shape (%s by the model's settings), as float64." % " | ".join(
             a.get("shapes") or [str(a.get("shape"))]))

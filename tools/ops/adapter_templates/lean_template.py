@@ -43,7 +43,17 @@ THE NAME RULE (one rule; a name it cannot give is NOT OFFERED with its reason; a
     `Mojolearn.Models.Config`), + "Module" where that meets an estimator or a runtime name (`runtime` ->
     `Mojolearn.RuntimeModule`);
   - a constant keeps its Python name (`Mojolearn.Astro.GM_EARTH`);
-  - two names that meet in one namespace, or a name the runtime defines there, are refused (rule zero).
+  - A TAKEN NAME (lane w660, audit w660a; one escape everywhere, `taken_name`): Python's one name for two core
+    methods (plan `public_taken`: forward / forward_tensor) gives the second the lowerCamelCase of its CORE name
+    (`forwardTensor`), as every other method takes the lowerCamelCase of its Python name and as C++, Julia, Rust and Go
+    name it; any other method or attribute whose name its class's namespace already holds (a generated helper such as
+    `loadState`, the structure's `model` field, a protocol's `get` beside a method `get`, an earlier method) takes a
+    trailing "_" until free (`loadState_`, `model_`, `get_`), as a Lean keyword does; a method's argument whose binder
+    meets the model binder `m`, `kwargs`, a wrapper local or an earlier binder takes the same trailing "_" (`m_`,
+    `state_`: `method_binder_map`), named so in a call by name (`(m_ := ...)`). Each escaped name's doc gives its
+    core name. A method the runtime itself answers for every model (`vendorUsed`, `numericModeUsed`:
+    RUNTIME_ANSWERED) is the runtime's, as in Python;
+  - two names that meet in one namespace otherwise, or a name the runtime defines there, are refused (rule zero).
 
 What is offered (lane lean4b, 2026-12-07: everything the other adapters offer): every estimator, method and function of
 the manifest (`lean_offered`: the shared offer rule, then the runtime's own data LEAN_RULES, read from the plans of
@@ -119,6 +129,11 @@ ESTIMATOR_RESERVED = {
     "casesOn",
     "noConfusion", "noConfusionType", "brecOn", "below", "binductionOn", "ibelow", "ctorIdx", "toCtorIdx", "injEq",
     "sizeOf_spec", "mk_injEq"}
+#: lane w660: the names of ESTIMATOR_RESERVED that are the runtime's own answer to the core's method of that name
+#: (Runtime.lean `mojolearn_common`: numericModeUsed / vendorUsed answer every model): such a method is the runtime's
+#: (a RULE, as Python's "the method vendor_used is the runtime's"); a method of any other taken name is offered under
+#: `taken_name`
+RUNTIME_ANSWERED = {"numericModeUsed", "vendorUsed"}
 #: the binders a generated method or function writes itself
 METHOD_BINDERS = {"m", "X", "y", "kwargs", "sampleWeight", "p", "data", "bytes"}
 #: the inputs the Lean runtime passes: X, y, sample_weight, and plan.KEYWORD_INPUTS as values of the call by name
@@ -241,6 +256,17 @@ def def_name(name, what):
     if not _IDENT.match(name):
         raise Refused("%s %r is not a Lean identifier" % (what, name))
     return name_rule.ident(LANG, name, DEF_KINDS.get(what, "function"))
+
+
+def taken_name(lname, taken):
+    """Lane w660 (method parity): THE LEAN NAME OF A METHOD OR ATTRIBUTE WHOSE NAME IS TAKEN in its class's namespace
+    (a generated helper or the structure's field: ESTIMATOR_RESERVED, `model`, `loadState`; a protocol's name; an
+    earlier method of the class): `lname` with a trailing "_", repeated until it is free, the one escape this template
+    gives a definition name (def_name renames a Lean keyword the same way, `at` -> `at_`; a «name» definition could
+    not be written with dot notation). Its generated doc gives its core name. A free `lname` is returned as it is."""
+    while lname in taken:
+        lname += "_"
+    return lname
 
 
 def rule_camel(core):
@@ -454,17 +480,22 @@ def lean_method_reason(m, rules=LEAN_RULES):
     if other:
         return "takes %s: no argument of the C library carries it" % ", ".join(other)
     y = next((i for i in m["inputs"] if i["name"] == "y"), None)
-    if y is not None and y["class_codes"] and not y["labels"]:
+    if y is not None and y["class_codes"] and not y["labels"] and m["op"] in ("FIT", "PARTIAL_FIT"):
+        # (audit w660a, method parity: a FIT's only, as go_template.go_method_reason refuses it; a non-fit method's y
+        # of class codes (LabelEncoder.inverse_transform's codes, EllipticEnvelope.score's y) is passed as given, the
+        # core reading it where the method does (capi `_y_unread`), as Go's Model.callResult passes it)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    op = m["op"]
     form = m["output_form"]
     # (lane w620c, a parity defect: "returns the model from an operation that is not a fit: the runtime has no such
     # call" left 129 methods out of Lean, TfidfTransformer / FeatureHasher / DictVectorizer whole (their fit is such an
     # operation): the C shim answers such a call through the RESULT call, lean/c/mojolearn_lean.c `to_result0`, and the
     # wrapper returns nothing, as a fit's does (method_text))
-    cf = m["call_form"] if m["call_form_known"] else form
-    if form == "scalar" and op != "SCORE" and cf != "result":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (Deleted, lane w660: "one number from an operation that is not SCORE: mojolearn_member_call answers a value for
+    # SCORE only", which left Cholesky.profile_jitter and the trees' get_depth / get_n_leaves out of Lean. Every Lean
+    # call is mojolearn_member_call_named, and lean/c/mojolearn_lean.c `ml_lean_call` already asks a scalar output's
+    # call for its value AND a RESULT (`scalar ? &value : NULL, (scalar || to_result) ? &result : NULL`), answering the
+    # RESULT's one field (`ml_result_value`: a count one rank-0 Int64, else one Float64, core/member_host_door.mojo) and
+    # the value word when the core kept none: Go's `scalarAs` read. No C change; a SCORE's call is unchanged.)
     if form not in rules["forms"]:
         return "an output of form %s has no Lean form" % form
     return None
@@ -572,14 +603,29 @@ def lean_offered(plans):
                 continue
             why = lean_method_reason(m)
             lname = None
+            escaped = False
             if why is None:
                 try:
                     if m["protocol"]:
                         lname = LEAN_RULES["protocols"][m["protocol"]]
                     else:
                         lname = def_name(camel(m["public"]), "the method")
+                        if lname in taken and m.get("public_taken"):
+                            # lane w660 (method parity; was LEFT "the name forward is taken in Conv2d's namespace",
+                            # 28): Python's ONE name for two core methods (Conv2d's forward on arrays and forward_tensor
+                            # on a tape tensor id, plan `public_taken`) is the second's CORE name, as C++, Julia, Rust
+                            # and Go name it (forwardTensor); its doc gives the core name (method_doc). Only a name
+                            # that was taken changes
+                            lname = def_name(camel(m["name"]), "the method")
+                    if lname in taken and lname in RUNTIME_ANSWERED:
+                        # (a RULE, as Python's: the runtime's function of this name answers the core's same method
+                        # for every model)
+                        raise Refused("the method %s is the runtime's %s, which answers it for every model" % (
+                            m["name"], lname))
                     if lname in taken:
-                        raise Refused("the name %s is taken in %s's namespace" % (lname, name))
+                        # lane w660: THE LEAN NAME OF A TAKEN NAME (`taken_name`; was LEFT "the name ... is taken in
+                        # ...'s namespace"): a trailing "_", as def_name renames a Lean keyword
+                        lname, escaped = taken_name(lname, taken), True
                     method_binders(m)
                     if m["rich"] or block_keywords(m):
                         rich_outputs_literal(m)
@@ -589,7 +635,7 @@ def lean_offered(plans):
                 left.append((name, m["name"], why))
                 continue
             taken.add(lname)
-            methods.append(dict(m, lean_name=lname))
+            methods.append(dict(m, lean_name=lname, lean_escaped=escaped))
             if m["name"] == "fit":
                 has_fit = True
         if not has_fit and e["role"] not in ("spec", "splitter") and not no_fit_offered(e):
@@ -608,8 +654,9 @@ def lean_offered(plans):
             else:
                 try:
                     lname = def_name(camel(a["name"]), "the attribute")
-                    if lname in taken:
-                        raise Refused("the name %s is taken in %s's namespace" % (lname, name))
+                    # lane w660: a taken name (the structure's `model` field: GEE.model) is escaped as a method's is
+                    # (`taken_name`); its doc gives the core name (renamed_note)
+                    lname = taken_name(lname, taken)
                 except Refused as r:
                     why = "Lean: %s" % r
             if why:
@@ -621,23 +668,61 @@ def lean_offered(plans):
     return out, left
 
 
-def method_binders(m):
-    """The Lean binders of a method's arguments in order (the name rule; two that meet are refused): its inputs (X, y,
-    sampleWeight, the keyword and scalar inputs), its arrays (a rich method's, not the held ones) and its keywords."""
-    binders = []
-    seen = {"m", "kwargs"}   # the wrapper's own binders (its locals end in "_")
+def method_binder_map(m):
+    """THE LEAN BINDERS of a method's arguments: ({(kind, core name): binder}, [binder, ...] in order), kind "input"
+    (X, y, sampleWeight, the keyword and scalar inputs), "array" (a rich method's arrays, not the held ones) or "param"
+    (its keywords). The name rule (lowerCamelCase); audit w660a (method parity; was LEFT "its argument m meets another
+    argument or a name the wrapper uses": Session.eye's and Sobol.random_base2's `m`, LanguageModelTrainer.load_state_dict's
+    `m` beside the model binder `m`, Sequential.load_state_dict's keyword `state` beside its array `state`): a binder
+    that meets an earlier one or a name the wrapper uses takes a trailing "_" until it is free (`m_`, `state_`), the
+    escape `taken_name` gives a method name; Lean's call by name uses that binder (`(m_ := ...)`), and the method's doc
+    says so (`binder_note`). A method none of whose binders meet keeps its binders as they were."""
+    binders, order = {}, []
+    seen = {"m", "kwargs", "blk_", "held_"}   # the wrapper's own binders and locals (its locals end in "_")
     # (lane mlb-fix: a label-set method's one binder is its plan's variadic array "y"; the plan gives it no inputs.
     # Deleted: this function's own reading of "python_ragged", which named y twice once the plan made it an array)
-    names = [camel(n) if n not in ("X", "y") else n for n in input_names(m)]
-    names += [camel(a["name"]) for a in m["arrays"] if not a["held"] and not a["held_by"]]
-    names += [camel(q["name"]) for q in m["params"]]
-    for c in names:
-        if c in seen:
-            raise Refused("its argument %s meets another argument or a name the wrapper uses" % c)
+    entries = [("input", n, camel(n) if n not in ("X", "y") else n) for n in input_names(m)]
+    entries += [("array", a["name"], camel(a["name"])) for a in m["arrays"] if not a["held"] and not a["held_by"]]
+    entries += [("param", q["name"], camel(q["name"])) for q in m["params"]]
+    for kind, core, c in entries:
+        c = taken_name(c, seen)
         ident(c)
         seen.add(c)
-        binders.append(c)
-    return binders
+        binders.setdefault((kind, core), c)
+        order.append(c)
+    return binders, order
+
+
+def method_binders(m):
+    """The Lean binders of a method's arguments in order (`method_binder_map`)."""
+    return method_binder_map(m)[1]
+
+
+def binder(m, kind, core):
+    """The Lean binder (before `ident`) of the method's argument `core` of `kind` (`method_binder_map`); a name the map
+    does not list (a held_by param read only as the model's held arrays) takes the plain rule."""
+    return method_binder_map(m)[0].get((kind, core), core if core in ("X", "y") else camel(core))
+
+
+def binder_any(m, core):
+    """The binder of a core name of the rich call's positional order: its array's, else its input's, else its
+    keyword's (Sequential.load_state_dict's positional `state` is the mapping array; its path keyword is `state_`)."""
+    found = method_binder_map(m)[0]
+    for kind in ("array", "input", "param"):
+        if (kind, core) in found:
+            return found[(kind, core)]
+    return core if core in ("X", "y") else camel(core)
+
+
+def binder_note(m):
+    """Audit w660a: the doc words of a method's escaped binders (`method_binder_map`): "Its argument `m_` is the core's
+    `m`." for each; "" when none was escaped (every method before)."""
+    notes = []
+    for (_kind, core), b in method_binder_map(m)[0].items():
+        plain = core if core in ("X", "y") else camel(core)
+        if b != plain:
+            notes.append(" Its argument `%s` is the core's `%s` (named `(%s := ...)`)." % (b, core, b))
+    return "".join(notes)
 
 
 # ---- namespaces of the modules
@@ -707,10 +792,14 @@ def method_doc(e, m):
     # (lane adapter-names: a renamed method's doc gives its core name)
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
+    if m.get("lean_escaped") and m.get("protocol"):
+        # lane w660: a protocol's name escaped (`taken_name`: HFConfig's __getitem__ beside its own `get`) says so
+        note = " " + name_rule.renamed_doc("%s.%s" % (e["name"], m["name"]))
     # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name; then its
     # keywords' and outputs' texts, `method_values_doc`, which Lean's hover shows with it)
+    # (audit w660a: an escaped binder says which core argument it is, `binder_note`; "" for every other method)
     return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
-               + note + method_values_doc(m))
+               + note + binder_note(m) + method_values_doc(m))
 
 
 def method_values_doc(m):
@@ -765,11 +854,11 @@ def label_sets_text(e, m, slot):
     args = ["(m : %s)" % e["name"]]
     blocks, given = [], []
     for a in sets:
-        c = ident(camel(a["name"])) if a["name"] not in ("X", "y") else a["name"]
+        c = ident(binder(m, "array", a["name"])) if a["name"] not in ("X", "y") else a["name"]
         args.append("(%s : Array NDArray)" % c)
         blocks.append("Runtime.blockMany %s %s" % (lean_string(a["name"]), c))
     for q in m["params"]:
-        c = ident(camel(q["name"]))
+        c = ident(binder(m, "param", q["name"]))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
     args.append("(kwargs : Kwargs := #[])")
@@ -814,16 +903,18 @@ def method_text(e, m, slot):
                 args.append("(exog : Option NDArray := Option.none)")
                 given.append('("exog", Runtime.opt exog)')
             else:
-                args.append("(%s : Arg := .unset)" % n)
-                given.append('("%s", %s)' % (n, n))
+                # (audit w660a: the binder of `method_binder_map`, the core name unless it was escaped)
+                c = ident(binder(m, "input", n))
+                args.append("(%s : Arg := .unset)" % c)
+                given.append('("%s", %s)' % (n, c))
     for n in scalar_inputs(m):
         # a scalar argument (steps / h / start / end) travels as a keyword by name
-        c = ident(camel(n))
+        c = ident(binder(m, "input", n))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(n), c))
     arrays_kw = block_keywords(m)
     for q in m["params"]:
-        c = ident(camel(q["name"]))
+        c = ident(binder(m, "param", q["name"]))
         if q["array_block"]:
             # a keyword array (eval_set: each (X_val, y_val) pair's arrays in order): the rich call's block
             args.append("(%s : Array NDArray := #[])" % c)
@@ -839,7 +930,7 @@ def method_text(e, m, slot):
     cslot = slot | 0x80000000 if m.get("sparse_output") in ("same", "csr") else slot
     call = "Runtime.call m.model %d %s %s %s %s %s" % (cslot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw)
     if arrays_kw:
-        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(camel(q["name"])))
+        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(binder(m, "param", q["name"])))
                           for q in arrays_kw)
         rich = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s blk_ %s" % (
             slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
@@ -850,7 +941,8 @@ def method_text(e, m, slot):
     pre = []
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args)] + pre + [
+                # (lane w660: the protocol's Lean name, `size` unless `taken_name` escaped it)
+                "def %s %s : IO Nat := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     # (audit adopt-jl-lean, core-forms B2: a fit that returns Python's result object (STL.fit's DecomposeResult, plan
     # `result_object_attributes`) answers it: `IO Value`, the fields by Python name and "@result_class", as the C file's
@@ -897,8 +989,9 @@ def rich_binder_order(m, binders):
     so a call by name is unchanged."""
     pos = {}
     for k, n in enumerate(m["rich_positional_order"]):
-        pos.setdefault(n if n in ("X", "y") else ident(camel(n)), k)
-    first = {"X", "y", "sampleWeight"} | {ident(camel(a["name"])) for a in m["arrays"] if a["variadic"]}
+        # (audit w660a: the binder `method_binder_map` gave the name, so an escaped one keeps its position)
+        pos.setdefault(n if n in ("X", "y") else ident(binder_any(m, n)), k)
+    first = {"X", "y", "sampleWeight"} | {ident(binder(m, "array", a["name"])) for a in m["arrays"] if a["variadic"]}
 
     def key(item):
         k, text = item
@@ -952,9 +1045,9 @@ def rich_method_text(e, m, slot):
             pname = camel(a["held_by"])
             local = "heldBy%s%s_" % (pname[:1].upper(), pname[1:])
             blocks.append("Runtime.blockMany %s %s" % (key, local))
-            held_by.append((local, ident(camel(a["held_by"]))))
+            held_by.append((local, ident(binder(m, "param", a["held_by"]))))
             continue
-        c = ident(camel(a["name"]))
+        c = ident(binder(m, "array", a["name"]))
         if named:
             args.append("(%s : Array (String × NDArray) := #[])" % c)
             blocks.append("Runtime.blockNamed %s" % c)
@@ -969,7 +1062,7 @@ def rich_method_text(e, m, slot):
             blocks.append("Runtime.blockOne %s %s" % (key, c))
     given = []
     for n in [n for n in names if n in plan.KEYWORD_INPUTS] + scalar_inputs(m):
-        c = ident(camel(n))
+        c = ident(binder(m, "input", n))
         if n == "exog":
             args.append("(exog : Option NDArray := Option.none)")
             given.append('("exog", Runtime.opt exog)')
@@ -977,7 +1070,7 @@ def rich_method_text(e, m, slot):
             args.append("(%s : Arg := .unset)" % c)
             given.append("(%s, %s)" % (lean_string(n), c))
     for q in m["params"]:
-        c = ident(camel(q["name"]))
+        c = ident(binder(m, "param", q["name"]))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
     args = ["(m : %s)" % e["name"]] + rich_binder_order(m, args[1:])
@@ -990,7 +1083,7 @@ def rich_method_text(e, m, slot):
     body += ["  let %s ← Runtime.heldOf %s" % (local, arg) for local, arg in held_by]
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args)] + body + [
+                "def %s %s : IO Nat := do" % (m["lean_name"], " ".join(args))] + body + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     return [method_doc(e, m),
             "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + ["  %s" % call]
@@ -1124,13 +1217,15 @@ def for_in_lines(e, methods):
     if size is None or get is None or input_names(get) or get.get("arrays") or not get.get("params"):
         return []
     name = e["name"]
-    return [doc("`for item in model do`: each item is `model.get i`, i from 0 below `model.size`."),
+    # (lane w660: the protocols' Lean names, `size` / `get` unless `taken_name` escaped one: the same text otherwise)
+    sn, gn = size["lean_name"], get["lean_name"]
+    return [doc("`for item in model do`: each item is `model.%s i`, i from 0 below `model.%s`." % (gn, sn)),
             "instance : ForIn IO %s Value where" % name,
             "  forIn g b f := do",
-            "    let n ← g.size",
+            "    let n ← g.%s" % sn,
             "    let mut acc := b",
             "    for i in [0:n] do  -- driver-loop: over the items",
-            "      match ← f (← g.get (Runtime.intArg i)) acc with",
+            "      match ← f (← g.%s (Runtime.intArg i)) acc with" % gn,
             "      | .done a => return a",
             "      | .yield a => acc := a",
             "    return acc", ""]

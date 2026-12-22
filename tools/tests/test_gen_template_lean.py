@@ -105,6 +105,64 @@ def test_result_object_fit_answers_it():
     assert line.endswith(": IO Unit := do"), line
 
 
+def test_one_number_from_a_non_score_is_offered():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 37; was LEFT "one number from an operation
+    that is not SCORE"): a tree's get_depth (no X, one number, op PREDICT) is the plain call, which lean/c/
+    mojolearn_lean.c `ml_lean_call` answers from the RESULT's one field (else the value word), as a SCORE's: the score
+    form below is unchanged (test_estimator_forms_and_slots pins it)."""
+    depth = method("get_depth", form="scalar", inputs=[])
+    text, left = offered_text(estimator([fit(), method("predict"), depth]))
+    assert not left
+    assert ('def getDepth (m : Toy) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "get_depth" Option.none Option.none Option.none kwargs') in text
+
+
+def test_taken_names_are_escaped_or_the_core_name():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 34; were LEFT "the name ... is taken in
+    ...'s namespace"): Python's one name for two core methods (forward / forward_tensor) gives the second its core name
+    (forwardTensor), as C++, Julia, Rust and Go do; any other taken name (a generated helper loadState, the structure's
+    field model) a trailing "_" (`taken_name`), its doc giving the core name; vendor_used stays the runtime's (a RULE,
+    as Python's). An untaken name beside them is unchanged."""
+    fwd = method("forward", op="TRANSFORM")
+    fwd_t = method("forward_tensor", op="TRANSFORM", python_name="forward")
+    load = method("load_state")
+    vendor = method("vendor_used", form="scalar", inputs=[])
+    attrs = [{"name": "model", "shape": "scalar", "doc": "The model."}]
+    text, left = offered_text(estimator([fit(), method("predict"), fwd, fwd_t, load, vendor], attrs))
+    assert ('def predict (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def forward (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "forward" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def forwardTensor (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "forward_tensor" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def loadState_ (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 4 "load_state" (Option.some X) Option.none Option.none kwargs') in text
+    assert "Its core name is `Toy.forward_tensor`." in text and "Its core name is `Toy.load_state`." in text
+    assert 'def model_ (m : Toy) : IO Value := Runtime.attr m.model "model"\n' in text
+    assert "Its core name is `model`." in text
+    assert left == [("Toy", "vendor_used",
+                     "Lean: the method vendor_used is the runtime's vendorUsed, which answers it for every model")]
+
+
+def test_a_binder_that_meets_another_is_escaped():
+    """audit w660a (method parity; were LEFT "its argument m meets another argument or a name the wrapper uses":
+    Session.eye, Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict): a keyword whose
+    binder meets the model binder `m` (or an earlier binder) takes a trailing "_" (`method_binder_map`, the escape
+    `taken_name` gives a method name), used in the signature and in the call, and the doc names the core argument; a
+    method whose binders meet nothing is unchanged."""
+    sample = method("sample", params=[{"name": "m", "value": "int", "doc": "Points."}])
+    plain = method("draw", params=[{"name": "n", "value": "int", "doc": "Draws."}])
+    text, left = offered_text(estimator([fit(), method("predict"), sample, plain]))
+    assert not left
+    assert ('def sample (m : Toy) (X : NDArray) (m_ : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "sample" (Option.some X) Option.none Option.none '
+            '(Runtime.given #[("m", m_)] kwargs)') in text
+    assert "Its argument `m_` is the core's `m` (named `(m_ := ...)`)." in text
+    assert ('def draw (m : Toy) (X : NDArray) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "draw" (Option.some X) Option.none Option.none '
+            '(Runtime.given #[("n", n)] kwargs)') in text
+
+
 def test_estimator_forms_and_slots():
     params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
               {"name": "from", "value": "str", "default": "a", "choices": ["a", "b"], "doc": "Where -/ from."}]
