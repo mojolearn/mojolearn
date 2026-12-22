@@ -1962,7 +1962,7 @@ comptime SEQ_DECL_SIZE_NUM_FEATURES = 3   # the first sample axis (the batch and
 comptime SEQ_DECL_SIZE_INPUT_SIZE = 4     # the last axis (the recurrent layers)
 comptime SEQ_DECL_SIZE_NORMALIZED = 5     # the last axis (RMSNorm's normalized_shape, one integer)
 #: the Sequential layer methods by query (core/schema/nn_sequential.json "query" 0 .. 106, THE QUERIES below); a
-#: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_problems` checks this text
+#: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_names_problems` checks this text
 #: against the schema's queries, so the two cannot drift.
 comptime SEQ_LAYER_METHOD_NAMES = (
     "linear relu sigmoid tanh softmax log_softmax layer_norm dropout residual reshape permute flatten conv2d "
