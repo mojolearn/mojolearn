@@ -198,6 +198,13 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
+  `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
+  constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/
+  builder.mojo :2235, per-node bounds in `EtDeviceLoop` :6677 and its host twin host_builder.mojo, the leaf clip),
+  on the one body ensemble/monotonic_cst.mojo. Also owed with the trees' constraint: `ccp_alpha > 0` together with
+  it (refused: `_ccp_prune` gives a collapsed node its unclipped mean; scikit-learn's pruned leaves keep the clipped
+  node value).
 - `partial_dependence(method='auto')` is always 'brute' (scikit-learn: 'recursion' for trees); the inspection
   functions have no end-to-end judged answer.
 - `cv_results_` (RidgeCV, RidgeClassifierCV) has no fault arm; RidgeCV with one alpha reports `best_score_` 0.
