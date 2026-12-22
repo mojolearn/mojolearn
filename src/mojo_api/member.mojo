@@ -1844,6 +1844,21 @@ struct Member(Movable):
             return
         _ = self._call(operation, -1, x, y, weights, MemberMatrix())
 
+    def call_sized[dt: DType](mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                              weights: MemberMatrix, dtype_word: Int) raises -> List[Scalar[dt]]:
+        """A ROWS method that takes y (and sample_weight) beside X (AdaBoost's staged_score: a query word over PREDICT
+        with y and the weights), or answers words of a dtype with no apply helper (int64: a forest's apply; y
+        `MemberMatrix()`): sized by the two-call protocol from X's rows x features and y's columns, then ONE call
+        with X, y and the weights, as `score` sends them, written whole by the core into the list as `dtype_word`
+        (MEMBER_F32 ...). Lane w646 (method parity; the generated form sent X only). One sizing call and one call per
+        call, nothing per element."""
+        var size = self.outputs(operation, query, x.rows, x.cols, y.cols if y.cols > 0 else 1)
+        var out = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill)
+        _ = self._call(operation, query, x, y, weights,
+                       MemberMatrix(Int(out.unsafe_ptr()) if len(out) > 0 else 0, size[0], size[1], dtype_word))
+        _ = len(out)  # (named after the call: AGENTS.md part 6)
+        return out^
+
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
         """Admit and run SCORE: x (and y: `MemberMatrix()` when the estimator scores X alone) -> the value."""
         return self._call(operation, -1, x, y, MemberMatrix(), MemberMatrix())

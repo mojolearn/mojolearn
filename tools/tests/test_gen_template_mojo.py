@@ -298,6 +298,40 @@ def test_result_attribute_is_one_attribute_answer_read():
     assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
 
 
+def test_query_method_with_y_sends_y_and_weights_and_int64_rows_are_sized():
+    # lane w646 (the orchestrator's generator run): AdaBoost's staged_score (op PREDICT, a query word, X, y,
+    # sample_weight?) sends y and the weights (Member.call_sized), one overload per y x weights form, none identical;
+    # an int64 rows output (a forest's apply) is the same sized call with no y (was LEFT)
+    y = x_input(name="y", shape="[n]", class_codes=True, labels=True)
+    w = x_input(name="sample_weight", shape="[n]", optional=True)
+    staged = method("staged_score", "PREDICT", "rows", inputs=[x_input(), y, w], query=46)
+    staged["output"]["dtype"] = "F64"
+    apply_ = method("apply", "PREDICT", "rows")
+    apply_["output"]["dtype"] = "I64"
+    text = render(manifest([estimator(methods=[method(), staged, apply_])]))[OUT]
+    assert "self.member.call_sized[DType.float64](MEMBER_OP_PREDICT, 46, " in text
+    assert 'weights_matrix(sample_weight, rows)' in text and 'i32_matrix(y, rows, "y")' in text
+    assert "query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)" not in text
+    assert ('self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), '
+            'MemberMatrix(), MemberMatrix(), MEMBER_I64)') in text
+    defs = [line for line in text.splitlines() if line.startswith("    def staged_score(")]
+    assert len(defs) == len(set(defs)) == 4
+
+
+def test_named_method_takes_y_and_optional_weights():
+    # lane w646 (method parity): a named (RESULT) method with y and sample_weight sends both (was LEFT "the Mojo
+    # call_named wrapper passes X only")
+    y = x_input(name="y", shape="[n]")
+    w = x_input(name="sample_weight", shape="[n]", optional=True)
+    m = method("split", "PREDICT", "result", inputs=[x_input(), y, w], call_form="result")
+    reason = mojo_template.named_reason(dict(m, output_form="result", call_form="result", c_pending=None))
+    assert reason is None
+    pos, kw, body, y_view, w_view = mojo_template.named_y_weights(m)
+    assert pos == ["y: List[Float32]"] and kw == ["sample_weight: Optional[List[Float32]] = None"]
+    assert (y_view, w_view) == ("y_view", "w_view")
+    assert '        var y_view = f32_matrix(y, len(y) // 1, 1, "y")' in body
+
+
 def test_none_attribute_and_protocol_call():
     attrs = [{"name": "gone_", "none": True, "dtype": "F64", "rank": 0, "shape": "[]", "doc": "Always None."}]
     call = method("__call__", "PREDICT", "rows", protocol="call")

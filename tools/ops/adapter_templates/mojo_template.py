@@ -163,7 +163,10 @@ LIST_FORMS = {"text": ("List[String]", "named_texts"), "integer_lists": ("List[L
 BYTES_LIST = ("List[List[UInt8]]", "named_bytes")
 LIST_FORM_TYPES = {ty for ty, _helper in LIST_FORMS.values()} | {BYTES_LIST[0]}
 # the output element types a generated method returns, by the manifest's dtype
+# (lane w646, method parity: "I64" added, a rows output of int64 words, a forest's apply, a classifier's predict of
+# int64 labels: Member.call_sized[DType.int64]; was LEFT "an output of dtype I64 has no Mojo form here", 10 methods)
 ELEMENTS = {"F32": ("Float32", "MEMBER_F32", "0.0"), "I32": ("Int32", "MEMBER_I32", "0"),
+            "I64": ("Int64", "MEMBER_I64", "0"),
             "F64": ("Float64", "MEMBER_F64", "0.0"), "labels": ("Float64", "MEMBER_F64", "0.0")}
 
 
@@ -1094,6 +1097,19 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
                     "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
         return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
                 "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
+    if form == "rows" and elem is not None and (y_view != "MemberMatrix()" or w_view != "MemberMatrix()"
+                                                or m["output_dtype"] == "I64"):
+        # lane w646 (the orchestrator's generator run: AdaBoost's staged_score, op PREDICT with a query word, inputs X,
+        # y, sample_weight?, was written X only, its labels x weights overloads four identical bodies): a rows method
+        # (a query or not) that takes y or sample_weight sends them, as `score` does (Member.call_sized: sized by the
+        # two-call protocol, then ONE call with X, y and the weights); an int64 output is the same sized call (no y:
+        # MemberMatrix()). The class-codes overload's count is the fit's argument shape, unsent here (`_classes`, as
+        # score's)
+        args = ["_classes: Int" if a == "classes: Int" else a for a in args]
+        return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
+                "        return self.member.call_sized[DType.%s](%s, %d, %s, %s, %s, %s)" % (
+                    elem.lower(), op, m["query"] if m.get("query") is not None else -1, x_view, y_view, w_view,
+                    elem_dtype)]
     if m.get("query") is not None:
         # a QUERY method (C24): the base operation with the method's query word (Member.call), SIZED BY ITS OWN RULE
         # (the two-call protocol: predict_log_proba as predict_proba; a size the inputs do not give is refused in
@@ -1160,7 +1176,52 @@ def named_method_names(m):
         taken |= {"x", "rows", "cols"}
     if x_rank3(m):
         taken |= {"steps", "features"}
+    # lane w646 (method parity): y and sample_weight's arguments and views (named_y_weights)
+    data = {i["name"] for i in m["inputs"]}
+    if "y" in data:
+        taken |= {"y", "y_view", "y_data", "targets"}
+    if "sample_weight" in data:
+        taken |= {"sample_weight", "w_view", "w_data"}
     return taken
+
+
+def named_y_weights(m):
+    """Lane w646 (method parity): a named method's y and sample_weight (a scorer's y, a split's y), sent as the views
+    `score` sends them (Member.call_named takes both; was LEFT "the Mojo call_named wrapper passes X only"): (positional
+    args, keyword args, body lines, y view, weights view). A required y is positional after X's; an optional y and
+    sample_weight are `Optional[List[...]] = None` keywords (not given: no view, the core's default). Class codes are
+    List[Int32]; other y List[Float32] (a `[n,t]` y with its `targets`), routed by the core as given. Cost: the views
+    are made once per call, before the one call; nothing is added to a method without y."""
+    data = {i["name"]: i for i in m["inputs"]}
+    pos, kw, body = [], [], []
+    y_view = w_view = "MemberMatrix()"
+    if "y" in data:
+        y = data["y"]
+        codes = bool(y.get("class_codes"))
+        wide = (y.get("shape") or "").endswith(",t]")
+        if wide:
+            kw.append("targets: Int = 1")
+        t = "targets" if wide else "1"
+
+        def view(v):
+            return ('i32_matrix(%s, len(%s), "y")' % (v, v) if codes else
+                    'f32_matrix(%s, len(%s) // %s, %s, "y")' % (v, v, t, t))
+        lst = "List[Int32]" if codes else "List[Float32]"
+        if y.get("optional"):
+            kw.insert(0, "y: Optional[%s] = None" % lst)
+            body += ["        var y_view = MemberMatrix()", "        if y:", "            ref y_data = y.value()",
+                     "            y_view = %s" % view("y_data")]
+        else:
+            pos.append("y: %s" % lst)
+            body.append("        var y_view = %s" % view("y"))
+        y_view = "y_view"
+    if "sample_weight" in data:
+        kw.append("sample_weight: Optional[List[Float32]] = None")
+        body += ["        var w_view = MemberMatrix()", "        if sample_weight:",
+                 "            ref w_data = sample_weight.value()",
+                 "            w_view = weights_matrix(w_data, len(w_data))"]
+        w_view = "w_view"
+    return pos, kw, body, y_view, w_view
 
 
 def mojo_name(name, kind):
@@ -1688,9 +1749,11 @@ def named_reason(m):
     if form not in ("result", "scalar") and not rows_result:
         return "outputs of form %s through call_named: no Mojo form here yet" % form
     names = [i["name"] for i in m["inputs"]]
-    other = [n for n in names if n != "X"]
+    # (lane w646, method parity: y and sample_weight are sent as the views `score` sends, named_y_weights; was LEFT
+    # "takes y: the Mojo call_named wrapper passes X only", 32 methods)
+    other = [n for n in names if n not in ("X", "y", "sample_weight")]
     if other and not exog_result(m):
-        return "takes %s: the Mojo call_named wrapper passes X only" % ", ".join(other)
+        return "takes %s: the Mojo call_named wrapper passes X, y and sample_weight only" % ", ".join(other)
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "a fit through call_named (Member.fit_result): no generated wrapper yet"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
@@ -1727,6 +1790,7 @@ def _named_method_lines(m):
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     taken = named_method_names(m)
     regressors = exog_result(m)
+    y_view = w_view = "MemberMatrix()"   # (lane w646: named_y_weights' views; none for a protocol call)
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
         # audit adopt-py (the Python template's getitem bug, in this layout too): the key in ITS stated type: a text
@@ -1760,6 +1824,11 @@ def _named_method_lines(m):
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                      "            values.append(%s)" % (expr % arg)]
         plan.check_required_given(LANG, "method %s" % m["name"], m.get("params"), given)
+        # lane w646 (method parity): y and sample_weight, as `score` sends them (named_y_weights)
+        y_pos, y_kw, y_body, y_view, w_view = named_y_weights(m)
+        args += y_pos
+        kw = y_kw + kw
+        body += y_body
         if regressors:
             args.append("exog: Optional[List[Float32]] = None")
             kw.append("exog_cols: Int = 1")
@@ -1774,8 +1843,9 @@ def _named_method_lines(m):
     x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
     if regressors:
         x_view = "regressors"
-    call = ("self.member.call_named(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), "
-            "MemberMatrix())" % (op_word(m), m["query"] if m.get("query") is not None else -1, x_view))
+    query = m["query"] if m.get("query") is not None else -1
+    call = ("self.member.call_named(%s, %d, %s, %s, %s, keys, values, MemberMatrix(), "
+            "MemberMatrix())" % (op_word(m), query, x_view, y_view, w_view))
     if m["call_form"] == "names":
         # ABI 11 (decision (a)): op NAMES, the RESULT's one TEXT field "names" as the language's string list
         return ["    def %s(mut self%s) raises -> List[String]:" % (name, "".join(", " + a for a in args)),
@@ -1788,8 +1858,8 @@ def _named_method_lines(m):
         # the one output as Mojo's List (Session.shape: Python's tuple of ints, read exactly as int64; learning_rates:
         # a list of floats): the RESULT's field read in its type (a typed read of the core's answer, no container code)
         if m["output_form"] == "rows":
-            call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
-                op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
+            call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
+                op_word(m), query, x_view, y_view, w_view)
         ints = bool(outs[0].get("item_types")) and set(outs[0]["item_types"]) == {"int"}
         return ["    def %s(mut self%s) raises -> List[%s]:" % (name, "".join(", " + a for a in args),
                                                              "Int" if ints else "Float64"),
@@ -1803,8 +1873,8 @@ def _named_method_lines(m):
     if m["output_form"] == "rows":
         # audit-w2-gen (named_reason): every output of the rows method kept in the RESULT, sized by the core
         # (Member.call_result, the C API's call_named with n_dst 0): its fields by name, in Python's tuple order
-        call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
-            op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
+        call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
+            op_word(m), query, x_view, y_view, w_view)
         what = ", ".join(o["name"] for o in m.get("outputs") or []) or m["name"]
         doc = '        """`%s` (the Python method %s): its outputs (%s) by name, kept in the core\'s RESULT."""' % (
             name, m["name"], what)
@@ -2889,6 +2959,7 @@ def render(manifest, conformance, function_conformance=None):
              # tables (mojo_api/values.mojo); nothing of the core is imported (the program links the built library)
              "from mojo_api.capi_extern import (",
              "    MEMBER_F32, MEMBER_F64, MEMBER_I32, SCHEMA_OP_NAMES, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN,",
+             "    MEMBER_I64,",  # lane w646: an int64 rows output (Member.call_sized)
              "    %s," % ", ".join("MEMBER_OP_" + op for op in ops),
              ")",
              "from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, "
