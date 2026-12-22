@@ -298,6 +298,42 @@ def test_self_from_a_non_fit_and_rows_of_three_are_offered():
     assert "the runtime writes a vector or a matrix" in jt.julia_method_reason(four)
 
 
+def test_one_number_from_a_non_score_is_the_scalar_call():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 37; was LEFT "one number from an operation
+    that is not SCORE"): a tree's get_depth (no X, one number, op PREDICT) is offered as `_apply`'s :scalar call (src/
+    runtime.jl `_one_number`: the RESULT's one field, else the value word). A SCORE keeps :core (its value word, no
+    RESULT asked): its slot carries no call keyword, as before."""
+    depth = method("get_depth", inputs=(), form="scalar")
+    assert jt.julia_method_reason(depth) is None
+    assert jt.julia_call(depth) == ":scalar"
+    score = method("score", inputs=("X", "y"), form="scalar", op="SCORE")
+    assert jt.julia_method_reason(score) is None
+    assert jt.julia_call(score) == ":core"
+    text = estimators_text(manifest([estimator(methods=[fit(), method("predict"), depth, score])]))
+    assert 'const _M_Est_get_depth = _Method("Est", "get_depth", :none; call = :scalar)' in text
+    assert 'const _M_Est_score = _Method("Est", "score", :none)' in text
+    assert "one number from an operation that is not SCORE" not in text
+    runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
+    assert "elseif s.call === :scalar" in runtime and "function _one_number(got, value::Float64, dtype::Int64)" in runtime
+    # audit w660a: a rows output of dtype C64 (RealSHT.__call__) is the presented form (`_form_x_array`, ComplexF32);
+    # another dtype with no Julia array form stays left in the buffer rule's words
+    c64 = method("transform")
+    c64["output"] = dict(c64["output"], dtype="C64")
+    assert jt.julia_method_reason(c64) is None
+    bf16 = method("transform")
+    bf16["output"] = dict(bf16["output"], dtype="BF16")
+    assert "an output of dtype BF16 has no Julia array form here" in (jt.julia_method_reason(bf16) or "")
+    # audit w660a: a NON-FIT method's y of class codes (LabelEncoder.inverse_transform) is passed as given, as Go passes
+    # it; a fit's stays left (the runtime passes labels to a fit)
+    codes_y = {"name": "y", "shape": "[n]", "class_codes": True, "labels": False}
+    inverse = method("inverse_transform", inputs=(), op="TRANSFORM")
+    inverse["inputs"], inverse["positional"] = [codes_y], ["y"]
+    assert jt.julia_method_reason(inverse) is None
+    coded_fit = fit()
+    coded_fit["inputs"] = [{"name": "X", "shape": "[n,d]"}, codes_y]
+    assert "its y is class codes" in (jt.julia_method_reason(coded_fit) or "")
+
+
 def test_attributes_none_positions_compose_model_file():
     attrs = [{"name": "coef_", "shape": "[d]", "rank": 1}, {"name": "best_", "none": True, "shape": ""},
              {"name": "support_", "shape": "[k]", "rank": 1, "positions": True},

@@ -15,7 +15,7 @@ lasso(alpha = 1.0, ..., fit_intercept = TRUE, precompute = "auto", copy_X = TRUE
 \item{copy_X}{Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (default TRUE).}
 \item{max_iter}{Maximum number of coordinate-descent epochs (default 1000).}
 \item{tol}{The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y (default 0.0001).}
-\item{warm_start}{As on `ElasticNet` (default FALSE).}
+\item{warm_start}{When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet` (default FALSE).}
 \item{positive}{When True, forces the coefficients to be positive, as on `ElasticNet` (default FALSE).}
 \item{random_state}{As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{selection}{As on `ElasticNet` (default "cyclic").}

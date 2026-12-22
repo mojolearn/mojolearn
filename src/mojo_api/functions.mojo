@@ -810,3 +810,24 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
     _ = len(scalars)
     _ = len(meta[].names)  # (`names` / `kinds` are refs into it: named again, AGENTS.md part 6)
     return out^
+
+
+def frozen_call(id: Int, var key: String, var first: FunctionArray, keys: List[String], values: List[SchemaValue],
+                mut array_keys: List[String], mut arrays: List[FunctionArray]) raises -> FunctionOutputs:
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): ONE CALL of a frozen distribution's method
+    (frozen_generated.mojo's `<Module>Frozen`): function `id` called with `first` under `key` (the method's own
+    array, x or q) followed by the held arrays, and the held named values: exactly `function_call(id, keys, values,
+    [key] + array_keys, [first] + arrays)`, so the same answer, bit for bit. The method's array is put in front of the
+    held ones for the call and taken out again after it (no copy of a held array's elements; the lists are the
+    frozen object's own, shifted in place), whether the call answers or raises."""
+    array_keys.insert(0, key^)
+    arrays.insert(0, first^)
+    try:
+        var got = function_call(id, keys, values, array_keys, arrays)
+        _ = array_keys.pop(0)
+        _ = arrays.pop(0)
+        return got^
+    except e:
+        _ = array_keys.pop(0)
+        _ = arrays.pop(0)
+        raise e^

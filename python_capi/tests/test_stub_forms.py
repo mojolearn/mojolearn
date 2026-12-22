@@ -3692,3 +3692,41 @@ def test_a_tuple_of_ints_is_sent_as_ints():
     for given in ((3.0, 1.0), (3, 1.0), (1 << 70, 1)):
         named = rt._pack(rt._Named(), b"k", given, "")
         assert named.kinds == [rt._VALUE["tuple"]], given
+
+
+def test_a_frozen_distribution_makes_its_function_forms_call():
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
+    exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer
+    is the function form's, bit for bit; a shape parameter (stats.t's df) is held the same way and is required, as
+    SciPy's t(df); the module stays the function form's namespace; the object holds args / kwds and its dist, and
+    has exactly the module's functions as methods (no stub of a method the core does not serve)."""
+    x = np.array([0.0, 1.0, 2.0])
+    ml.stats.norm.cdf(x, 1.0, 2.0)
+    want = last_call()
+    frozen = ml.stats.norm(1.0, scale=2.0)
+    frozen.cdf(x)
+    assert last_call() == want and want.startswith("function stats.norm.cdf\n")
+    assert "array loc " in want and "array scale " in want
+    ml.stats.t.ppf(0.25, 3.0, loc=0.5, device="cpu")
+    want = last_call()
+    ml.stats.t(3.0, loc=0.5, device="cpu").ppf(0.25)
+    assert last_call() == want and want.startswith("function stats.t.ppf\n")
+    # audit w656a: args and kwds AS GIVEN, as SciPy's rv_frozen holds them (norm(1.0, scale=2.0).args is (1.0,))
+    assert frozen.args == (1.0,) and frozen.kwds == {"scale": 2.0}
+    assert frozen.dist is ml.stats.norm and callable(ml.stats.norm) and callable(ml.stats.norm.cdf)
+    assert ml.stats.t(3.0).args == (3.0,) and ml.stats.t(3.0).kwds == {}
+    # audit w656a: logcdf and logsf joined (function forms of the one tail body), the same call as the function form
+    ml.stats.norm.logcdf(x, 1.0, 2.0)
+    want = last_call()
+    frozen.logcdf(x)
+    assert last_call() == want and want.startswith("function stats.norm.logcdf\n")
+    for name in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf"):
+        assert callable(getattr(frozen, name)), name
+    for name in ("rvs", "mean", "var", "std", "median", "interval", "support", "stats"):
+        assert not hasattr(frozen, name), name
+    with pytest.raises(TypeError):
+        ml.stats.t()  # df is required, as SciPy's t(df)
+    with pytest.raises(TypeError):
+        ml.stats.norm(1.0, 2.0, 3.0)  # two positional arguments at most (loc, scale)
+    with pytest.raises(TypeError):
+        ml.stats.norm(locc=1.0)  # audit w656a: a wrong name is refused at construction, as SciPy's _parse_args

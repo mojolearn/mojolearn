@@ -19,6 +19,7 @@ from x_decomp.ops import (
     FP,
     IP,
     axpy_acc,
+    copy,
     fa,
     fabs,
     fd,
@@ -134,15 +135,25 @@ def huber_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: F
 
 
 def huber_fit[obj: Objective = huber_objective](t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
-    """ip: [max_iter, fit_intercept, sample_weight]; fp: [epsilon, alpha, tol].
+    """ip: [max_iter, fit_intercept, sample_weight, warm]; fp: [epsilon, alpha, tol | the start's P words].
     With sample_weight, y = targets n | weights n (their weighted objective).
     res: coef d, intercept 1, scale 1, n_iter 1 | theta scratch (P).
-    fw: lbfgs_work(P) | objective scratch n (the host's map)."""
+    fw: lbfgs_work(P) | objective scratch n (the host's map).
+    warm (lane w659, scikit-learn's warm_start=True: the parameters (coef_, intercept_, scale_)): theta starts at
+    fp[3:3 + P] = [coef | intercept (with fit_intercept) | log(scale_)] (the member takes the log once) instead of
+    zero (scale 1); x_linear/x_linear_host_impl.mojo pads a three-word request (a cold start). The device's routes
+    (x_linear/huber_grid.mojo, huber_fast.mojo) take the same words; no device thread runs this fit."""
     var fi = ldi(ip, 1) != 0
     var p = d + 2 if fi else d + 1
     var th = d + 4
+    var warm = False
+    comptime if not is_gpu():
+        warm = ldi(ip, 3) != 0  # lane w659: once per fit (only the host column's request is padded to four words)
     if t.lead():
-        fill(res, th, p, Float32(0))
+        if warm:
+            copy(res, th, fp, 3, p)
+        else:
+            fill(res, th, p, Float32(0))
     t.sync()
     var it = lbfgs[obj](t, x, y, n, d, ip, fp, res, th, p, ldi(ip, 0), ld(fp, 2), fw, 0, fw + lbfgs_work(p))
     if not t.lead():

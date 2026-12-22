@@ -47,6 +47,7 @@ from formats.member_route_rows_scd import scd_route
 from core.member_state_entry import member_state_find
 from formats.h5ad_write import H5adWriteOptions, h5ad_write_state, h5ad_compression_level, h5ad_as_dense
 from formats.single_cell_data import scd_from_h5ad, scd_mint, scd_state_of, SCD_FAMILY, SCD_KIND_DATA
+from formats.single_cell_names import names_text_list
 
 comptime H5AD_FN_ABI = "mojolearn.h5ad.functions.v1"
 comptime H5AD_FN_OPERATION_COUNT = 2
@@ -80,27 +81,12 @@ comptime _WQ_AS_DENSE_GIVEN = 8
 comptime _WQ_CONVERT = 9
 
 
-def _keys(address: Int, length: Int, var count: Int) raises -> List[String]:
+def _keys(address: Int, length: Int, count: Int) raises -> List[String]:
     """The keys lent as TEXTS (count items joined by chr(31)); an empty list lends no bytes and no items. ONE key given
     as a plain str (a TEXT value: its bytes and no item count, `keys="X"`) is the list of that one key (was read as no
-    keys at all)."""
-    var items = List[String]()
-    if count == 0:
-        if length == 0:
-            return items^
-        count = 1
-    var text = fn_text(address, length)
-    var bytes = text.as_bytes()
-    var start = 0
-    for k in range(len(bytes)):  # small-loop(the keys' bytes: a few names)
-        if Int(bytes[k]) == 31:
-            items.append(String(text[byte=start:k]))
-            start = k + 1
-    items.append(String(text[byte=start:len(bytes)]))
-    if len(items) != count:
-        raise Error("RuntimeError: mojolearn core: a TEXT list lent " + String(len(items)) + " items, its count says "
-            + String(count))
-    return items^
+    keys at all). The body is formats/single_cell_names.mojo `names_text_list` (lane w657a: one body; this was its
+    copy, and single_cell_exec.mojo's `_text_list` another)."""
+    return names_text_list(address, length, count)
 
 
 def h5ad_write_container(path: String, handle: Int, options: H5adWriteOptions) raises:

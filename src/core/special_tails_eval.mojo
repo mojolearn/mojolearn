@@ -41,6 +41,7 @@ from core.tails_d64 import (
     d_gamma_logpdf,
 )
 from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
+from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
 
 comptime ST_BETAINC = 0
 comptime ST_BETAINCC = 1
@@ -78,7 +79,11 @@ comptime ST_PPF = 2
 comptime ST_ISF = 3
 comptime ST_PDF = 4
 comptime ST_LOGPDF = 5
-comptime ST_METHOD_COUNT = 6
+#: audit w656a (SCIPY_NUMPY_ALIGNMENT T9: the methods of SciPy's frozen object whose function form is one of this
+#: body's): scipy.stats' logcdf and logsf, the free slots 6 and 7 of each distribution's eight codes
+comptime ST_LOGCDF = 6
+comptime ST_LOGSF = 7
+comptime ST_METHOD_COUNT = 8
 #: one past the largest operation code
 #: one past the last code. Not a dense operation table (the special functions are 0 .. ST_SPECIAL_COUNT - 1, the
 #: distributions ST_DIST_BASE + 8 d + m), so it is a limit, not an operation count (tools/ops/check_hand_numbers.py).
@@ -227,6 +232,35 @@ def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
         return d_gamma_logpdf(s1, z)
 
 
+def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64) -> D64:
+    """The standardized log CDF (LOWER) or log survival function, as SciPy 1.18 forms them (audit w656a): the normal's
+    is scipy.special.log_ndtr of z (of -z for the survival function: _continuous_distns.py `_norm_logcdf` /
+    `_norm_logsf`), every other distribution's rv_continuous._logcdf / _logsf (_distn_infrastructure.py): below its
+    median (`_ppf(0.5)`, this body's ppf) log(cdf), at or above it log1p(-sf); the survival function the mirror (above
+    the median log(sf), else log1p(-cdf)), so the tail that is small keeps its digits. Outside the support the cdf
+    and sf are 0 or 1 (`_std_cdf` / `_std_sf`): -inf and 0 come out as SciPy's wrapper places them."""
+    comptime if DIST == ST_NORM:
+        comptime if LOWER:
+            return d_log_ndtr(z)
+        else:
+            return d_log_ndtr(dneg(z))
+    else:
+        var median = _std_ppf[DIST](D64_HALF, s1, s2)
+        var other: D64
+        comptime if LOWER:
+            if dlt(z, median):
+                return dlog(_std_cdf[DIST](z, s1, s2))
+            other = _std_sf[DIST](z, s1, s2)
+        else:
+            if dgt(z, median):
+                return dlog(_std_sf[DIST](z, s1, s2))
+            other = _std_cdf[DIST](z, s1, s2)
+        if deq(other, D64_ZERO):
+            # outside the support on this side: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0)
+            return D64_ZERO
+        return sd_log1p(dneg(other))
+
+
 def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64) -> D64:
     """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note)."""
     if disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2):
@@ -256,6 +290,8 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
             return _std_cdf[DIST](z, s1, s2)
         elif METHOD == ST_SF:
             return _std_sf[DIST](z, s1, s2)
+        elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
+            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2)
         else:
             var lp = dsub(_std_logpdf[DIST](z, s1, s2), dlog(scale))
             comptime if METHOD == ST_LOGPDF:

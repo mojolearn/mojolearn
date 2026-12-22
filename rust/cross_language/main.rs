@@ -595,6 +595,7 @@ fn main() {
             data.set(ArrayRef::new(&e0, &[1, 6])?, None, None, None, None, None, None, &Options::new().keyword("slot", "X").keyword("key", ""))?;
             data.set(ArrayRef::new(&e1, &[1, 2])?, None, None, None, None, None, None, &Options::new().keyword("slot", "obsm").keyword("key", "X_pca"))?;
             data.set(ArrayRef::new(&e2, &[1, 6])?, None, None, None, None, None, None, &Options::new().keyword("slot", "layers").keyword("key", "counts"))?;
+            mojolearn::functions::adapters::single_cell::run("pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}", &data).call()?;
             mojolearn::functions::adapters::h5ad::write_h5ad(&path, &data).call()?;
             mojolearn::functions::adapters::h5ad::read_h5ad(&path).call()
         })();

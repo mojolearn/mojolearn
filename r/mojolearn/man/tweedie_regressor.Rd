@@ -16,7 +16,7 @@ tweedie_regressor(..., power = 0.0, alpha = 1.0, fit_intercept = TRUE, link = "a
 \item{solver}{Both values run the same L-BFGS fit (default "lbfgs").}
 \item{max_iter}{Maximum number of solver iterations (default 100).}
 \item{tol}{The stopping tolerance (default 0.0001).}
-\item{warm_start}{Only False is supported (default FALSE).}
+\item{warm_start}{When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError` (default FALSE).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

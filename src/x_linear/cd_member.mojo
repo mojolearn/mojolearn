@@ -26,6 +26,11 @@ checks (`_xl_cd_validate`: alpha, selection, l1_ratio, solver, positive,
 warm_start, precompute, copy_X, random_state) run at the caller's
 admission.
 
+FIT option word 0 (MEMBER_FIT_OPTIONS; lane w659): warm_start. When it is set and the state is fitted, the fit
+starts from the state's own coef_ (scikit-learn's coef_init; the solver uploads it once and sets the residual up
+from it, solver/impl/cd.mojo `cd_warm_residual`); an unfitted state starts from zero; a fitted state of another
+feature count is refused before anything changes. Without the word every fit starts from zero, as before.
+
 Views: X dense row-major host float32, BORROWED at fit (cd_fit reads a
 C-order design as it is, `row_major`; a one-column design is the same words
 in either order); y and sample weights host float32 rows x 1 (read in
@@ -77,6 +82,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_CD
 from core.fold_x_word import fold_x_slot
 from core.device_route import DEVICE_GPU
@@ -177,6 +183,12 @@ def _whole(call: _CallP, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
 
 
+#: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
+#: core/member_history.mojo `history_asked`, the one reader of a FIT option word (MEMBER_FIT_OPTIONS; False when the
+#: caller sends none; named for its first user, store_history)
+comptime _FIT_OPTION_WARM = 0
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     """`xl_cd_fit_unpack`'s request over the borrowed C-order design."""
     var estimator = _name(slot)
@@ -201,8 +213,18 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
         sw = call[].weights.data
     var p = slot[].params.copy()
+    # warm_start (lane w659; scikit-learn 1.9.1 ElasticNet.fit: "reuse the solution of the previous call to fit as
+    # initialization", `coef_init=self.coef_` when the estimator has a coef_): the FIT option word, read once per
+    # fit. A fitted state's own coefficients are the starting vector (they are the member's state: taken, not kept
+    # twice); an unfitted state starts from zero as scikit-learn does without coef_; a fitted state of another
+    # feature count is refused before anything changes (scikit-learn's path cannot take that coef_init either: it
+    # fails broadcasting the result into the new shape). A default fit reads one word and takes the zero start.
+    var warm = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted
+    if warm and slot[].features != d:
+        raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has " + String(slot[].features)
+            + " features but X has " + String(d) + "; fit with warm_start=False to start from zero")
+    var coef = slot[].coef.copy() if warm else List[Float32](length=d, fill=0.0)
     slot[].forget()
-    var coef = List[Float32](length=d, fill=0.0)
     var info = List[Float32](length=2, fill=0.0)  # [intercept, dual_gap_] (solver/estimator.mojo `cd_fit_host`)
     # A C-order design of more than one column is read as it is (the device
     # transposes it); one column is the same words in F order; an F-order
@@ -216,7 +238,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error(too_wide)
     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
         Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5],
-        p[7] != 0.0, precompute)
+        p[7] != 0.0, precompute, warm)
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
     slot[].gap = [Float64(info[1])]  # dual_gap_ (lane w520-s1a)

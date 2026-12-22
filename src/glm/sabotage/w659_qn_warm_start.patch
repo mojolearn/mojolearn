@@ -1,0 +1,12 @@
+diff --git a/glm/qn_regressor_member.mojo b/glm/qn_regressor_member.mojo
+--- a/glm/qn_regressor_member.mojo
++++ b/glm/qn_regressor_member.mojo
+@@ -214,7 +214,7 @@
+     # lane w659a: a changed fit_intercept keeps coef_ as scikit-learn's warm starts do (LogisticRegression's
+     # `warm_start_coef`: the intercept starts at the old intercept_, 0 after a fit without one, or is dropped): w is
+     # [coef | intercept], so the start is the old w's first min(old, new) words and zeros after them; one copy
+-    var warm = asked
++    var warm = False  # SABOTAGE w659-qn-warm-start: the warm start is dropped, so every QNRegressor fit starts from zero
+     var w = List[Float32](length=cols + Int(intercept), fill=0.0)
+     if warm:
+         var kept = min(len(slot[].w), len(w))

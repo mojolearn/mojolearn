@@ -48,10 +48,10 @@
           "note": "lane w643 (class A of docs/plans/refused_params_2026-12-23.tsv): word 7 (x_linear/cd_member.mojo CD_MEMBER_PARAMS 8), read once per fit; the soft-threshold's negative-branch floor of every sweep kernel and the host column (solver/impl/cd.mojo `cd_l1_floor`, solver/host/cd_oracle.mojo), the gap's dual norm (`cd_gap_value`); a default fit runs the same words as before"
         },
         {
-          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: warm_start=True is not supported; every fit starts from zero coefficients",
+          "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only False is supported (every fit starts from zero); True raises `NotImplementedError`."
+          "stage": "fit", "value": "bool", "doc": "When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`.",
+          "note": "lane w659 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 ElasticNet.fit coef_init=self.coef_): the fit option word 0, read once per fit by x_linear/cd_member.mojo through core/member_history.mojo `history_asked`; the solver request's tenth word (solver/solver_entry_table.mojo), the one upload of the starting coefficients (solver/estimator.mojo `cd_fit_host`) and the start residual of every route (solver/impl/cd.mojo `cd_warm_residual`, the Gram sweeps' q, the fast grid's c, the fast multi-device q; solver/host/cd_oracle.mojo on the host column); a default fit runs the same words as before"
         },
         {
           "name": "precompute", "type": "union", "default": "auto",
@@ -141,10 +141,10 @@
           "note": "lane w643: word 7, as ElasticNet's"
         },
         {
-          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: warm_start=True is not supported; every fit starts from zero coefficients",
+          "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "bool", "doc": "When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`.",
+          "note": "lane w659: the fit option word 0, as ElasticNet's"
         },
         {
           "name": "precompute", "type": "union", "default": "auto",

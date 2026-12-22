@@ -279,7 +279,8 @@ static int one_state(int64_t result, const char *field, int64_t *family, int64_t
 }
 
 /* (audit w632a) A STATE FROM A FUNCTION, THEN A METHOD ON IT: a SingleCellData made and set its `n` elements (lane
- * w651: slot, key, one dense array of dtype x rows x cols each; was X alone), written by write_h5ad into this
+ * w651: slot, key, one dense array of dtype x rows x cols each; was X alone), one workflow step `step` run on it by
+ * the core (lane w657a: adapters.single_cell.run with `step_arguments`), written by write_h5ad into this
  * program's own temporary directory `dir`, read back by read_h5ad (its one new state), get(slot, key) of each element
  * of the container read back digested (its part). A refusal before the read is printed for every part. Every state
  * freed once, also on a refusal */
@@ -292,7 +293,8 @@ static void refused_all(const char *name, int64_t n, const char *const *parts) {
 
 static void state_h5ad_case(const char *name, const char *dir, const char *file, int64_t n, const char *const *slots,
                             const char *const *keys, const char *const *parts, const void *const *datas,
-                            const int64_t *dtypes, const int64_t *rows, const int64_t *cols) {
+                            const int64_t *dtypes, const int64_t *rows, const int64_t *cols, const char *step,
+                            const char *step_arguments) {
     ++cases_run;
     char path[4096];
     /* (audit w651a: the file's name is the case's, STATE_FILE, as every other runner reads it; was typed here) */
@@ -320,6 +322,20 @@ static void state_h5ad_case(const char *name, const char *dir, const char *file,
         if (result != 0) mojolearn_result_free(result);
         result = 0;
     }
+    /* (lane w657a) ONE WORKFLOW STEP run by the core on the container (adapters.single_cell.run: its outputs written
+     * into it), between the sets and the write */
+    static const char *const step_keys[] = {"function", "arguments", "container"};
+    const int64_t step_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
+    const int64_t step_integers[] = {0, 0, state};
+    const char *const step_texts[] = {step, step_arguments, NULL};
+    if (call_function("adapters.single_cell.run", 3, step_keys, step_kinds, step_integers, step_texts, 0, NULL, NULL,
+                      NULL, NULL, NULL, &result) != 0) {
+        refused_all(name, n, parts);
+        mojolearn_member_free(family, state);
+        return;
+    }
+    if (result != 0) mojolearn_result_free(result);
+    result = 0;
     static const char *const write_keys[] = {"filepath", "adata"};
     const int64_t write_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
     const int64_t write_integers[] = {0, state};
@@ -1138,7 +1154,7 @@ int main(void) {
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "obsm.X_pca");
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "layers.counts");
         } else {
-            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 3, ss0, sk0, sp0, sd0, st0, sr0, sc0);
+            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 3, ss0, sk0, sp0, sd0, st0, sr0, sc0, "pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}");
         }
         static const int64_t se1[] = {INT64_C(1), INT64_C(1), INT64_C(28), INT64_C(28)};
         state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs", "Plus214_Output_0");

@@ -493,3 +493,21 @@ end
     @test getfield(m, :fitted)
     close(m)
 end
+
+# audit w656a (SCIPY_NUMPY_ALIGNMENT T9): a frozen distribution's method makes exactly the C call of its function form
+# with the held arguments (the same record), so its answer is that call's, bit for bit; a held shape parameter too
+@testset "a frozen distribution makes its function form's call" begin
+    x = [0.0, 1.0, 2.0]
+    ML.StatsNorm.cdf(x; loc = [1.0], scale = [2.0])
+    want = last_call()
+    d = ML.StatsNorm.Frozen(; loc = [1.0], scale = [2.0])
+    ML.StatsNorm.cdf(d, x)
+    @test last_call() == want
+    @test startswith(want, "function stats.norm.cdf\n")
+    ML.StatsT.logsf(x, [3.0]; loc = [0.5])
+    want = last_call()
+    ML.StatsT.logsf(ML.StatsT.Frozen([3.0]; loc = [0.5]), x)
+    @test last_call() == want
+    @test startswith(want, "function stats.t.logsf\n")
+    @test_throws MethodError ML.StatsNorm.Frozen(; locc = [1.0])  # a wrong name refused at construction
+end

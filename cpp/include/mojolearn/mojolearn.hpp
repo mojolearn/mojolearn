@@ -3973,6 +3973,13 @@ public:
     /// mojolearn_estimator_class; nothing named by the caller, nothing matched by family).
     std::vector<Estimator> estimators_attribute(const char *name);
 
+    /// An ESTIMATOR-VALUED attribute of rank 0 (the schema's dtype ESTIMATOR: a decode session's state, an optimizer's
+    /// lr_schedule) as ONE new model the caller owns, of its own class, or std::nullopt when Python holds None (lane
+    /// w660, method parity; was not offered: "dtype ESTIMATOR has no C++ element type"). Go's attributeEstimator read:
+    /// the presented form once (mojolearn_estimator_attribute_form: MOJOLEARN_PRESENT_NONE), then estimators_attribute's
+    /// one RESULT read. Two C calls per call of the accessor, nothing per element; no other accessor changes.
+    std::optional<Estimator> estimator_attribute(const char *name);
+
     /// An attribute read AS STORED (ABI 11: an attribute whose dtype is the read's, F64, I64 or TEXT per call; a
     /// composed or result object's field): an Outputs::Entry holding its array in the stored dtype and run-time rows x
     /// cols (a vector cols 0), or its texts for a TEXT attribute; a None attribute (MOJOLEARN_DTYPE_NONE) is not present.
@@ -4153,6 +4160,35 @@ public:
                 detail::check(mojolearn_estimator_attribute_item(estimator_, state_, name, k, item.data(),
                                                                  item.size() * 8, MOJOLEARN_DTYPE_F64, &rows, &cols,
                                                                  &dtype),
+                              "attribute_item");
+            }
+            result.push_back(std::move(item));
+        }
+        return result;
+    }
+
+    /// A LIST OF BYTE STRINGS (lm1 G5: a vectorizer's vocabulary_, TrainedBpeVocabulary's tokens: the core splits the
+    /// stored bytes by their lengths block and serves a LIST attribute): one byte vector per item, each read as stored
+    /// (dst dtype -1: no conversion), as Go's attributeByteItems and Rust's Estimator::attribute_byte_items read it (lane
+    /// w660, method parity; was not offered: "a lengths block the manifest names no reader of"). One count call, then a
+    /// sizing and a copy call per item, once per call of the accessor; no other accessor changes.
+    std::vector<std::vector<std::uint8_t>> byte_items_attribute(const char *name) {
+        require();
+        std::int64_t items = MOJOLEARN_ITEMS_REFUSE;  // (an attribute that is not a list: refused by the core in its words)
+        detail::check(mojolearn_estimator_attribute_items(estimator_, state_, name, &items), "attribute_items");
+        std::vector<std::vector<std::uint8_t>> result;
+        result.reserve(static_cast<std::size_t>(items < 0 ? 0 : items));
+        for (std::int64_t k = 0; k < items; ++k) {  // driver-loop: over the list's items (one sizing, one copy each)
+            std::int64_t rows = 0, cols = 0, dtype = 0;
+            detail::check(mojolearn_estimator_attribute_item(estimator_, state_, name, k, nullptr, 0, -1, &rows, &cols,
+                                                             &dtype),
+                          "attribute_item");
+            // (cols 0: a vector of `rows` bytes)
+            std::vector<std::uint8_t> item(static_cast<std::size_t>(detail::checked_count(rows, cols > 0 ? cols : 1)));
+            if (!item.empty()) {
+                detail::check(mojolearn_estimator_attribute_item(estimator_, state_, name, k, item.data(),
+                                                                 static_cast<std::int64_t>(item.size()), -1, &rows,
+                                                                 &cols, &dtype),
                               "attribute_item");
             }
             result.push_back(std::move(item));
@@ -5618,6 +5654,21 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     out.reserve(states.size());
     for (std::size_t k = 0; k < states.size(); ++k) out.emplace_back(std::move(states[k]));
     return out;
+}
+
+inline std::optional<Estimator> Model::estimator_attribute(const char *name) {
+    require();
+    // (lane w660: Go's attributeEstimator, runtime_forms.go: Python's None first, then the one RESULT read)
+    std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
+    detail::check(mojolearn_estimator_attribute_form(estimator_, state_, name, form), "estimator_attribute_form");
+    if (form[0] == MOJOLEARN_PRESENT_NONE) return std::nullopt;
+    std::vector<Estimator> models = estimators_attribute(name);  // (each owned: any not returned is freed here)
+    if (models.empty()) return std::nullopt;
+    if (models.size() != 1) {
+        throw Error("TypeError: mojolearn: " + std::string(name) + " holds " + std::to_string(models.size()) +
+                    " estimators, not one");
+    }
+    return std::optional<Estimator>(std::move(models[0]));
 }
 
 template <class K>

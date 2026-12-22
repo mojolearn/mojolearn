@@ -102,12 +102,18 @@ def _rankdata(c: OracleCase) raises -> List[List[Float64]]:
     var prog = EncProgram(True)
     var xo = enc_input(prog, total, 0)
     var plan = rankdata_stages(prog, xo, rows, cols, c.word("BY_COLUMN", 0) != 0, _rd_method(c.word("METHOD", 0)),
-                               _rd_policy(c.word("POLICY", 0)))
+                               _rd_policy(c.word("POLICY", 0)), True)  # (the float64 ranks: read as pairs below)
     var arena = enc_host_run(prog, owners)
     if plan.total >= 0 and Int(bitcast[DType.int32](arena[plan.total])) < total:
         raise Error(_NAN_REFUSAL)
     var out = List[List[Float64]]()
-    out.append(_words(arena, plan.out, total))
+    # lane w656: the ranks are float64 word pairs (low, high: x_prep/sc_prep.mojo `_put_rank`)
+    var ranks = List[Float64](length=total, fill=0.0)
+    for i in range(total):  # driver-loop: over the output block's ranks (two words each)
+        var lo = UInt64(bitcast[DType.uint32](arena[plan.out + 2 * i]))
+        var hi = UInt64(bitcast[DType.uint32](arena[plan.out + 2 * i + 1]))
+        ranks[i] = bitcast[DType.float64]((hi << UInt64(32)) | lo)
+    out.append(ranks^)
     return out^
 
 

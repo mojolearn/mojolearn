@@ -804,6 +804,26 @@ def test_result_attribute_is_one_attribute_result_read():
     assert "no C++ reader of its fields" not in text
 
 
+def test_estimator_dtype_and_byte_string_attributes_are_offered():
+    # lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 36; were LEFT "dtype ESTIMATOR has no C++
+    # element type" and "a list of byte strings split by a lengths block the manifest names no reader of"): an
+    # ESTIMATOR attribute of rank 0 is its one model (Model::estimator_attribute, Go's attributeEstimator), a ragged
+    # byte-string list one byte vector per item (Model::byte_items_attribute, Go's attributeByteItems). Existing forms
+    # beside them keep their exact text: a state attribute, a plain U8 bytes attribute, a float matrix.
+    attrs = [{"name": "lr_schedule", "shape": "scalar", "rank": 0, "dtype": "ESTIMATOR", "doc": "S."},
+             {"name": "tokens", "shape": "[n]", "rank": 1, "dtype": "U8", "doc": "T.", "ragged_lengths": True},
+             {"name": "best_estimator_", "result": True, "state": True, "dtype": "I64", "doc": "B."},
+             {"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32", "doc": "C."}]
+    text = header(estimator([fit()], attrs))
+    assert 'std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }' in text
+    assert 'std::vector<std::vector<std::uint8_t>> tokens() { return byte_items_attribute("tokens"); }' in text
+    assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
+    assert "has no C++ element type" not in text and "names no reader of" not in text
+    runtime = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text(encoding="utf-8")
+    assert "inline std::optional<Estimator> Model::estimator_attribute(const char *name) {" in runtime
+    assert "std::vector<std::vector<std::uint8_t>> byte_items_attribute(const char *name) {" in runtime
+
+
 def test_weighted_rows_method_takes_the_result_form():
     # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads weights
     # for SCORE only)", AdaBoost's staged_score): the call that carries the weights is mojolearn_member_call_named,

@@ -1,0 +1,12 @@
+diff --git a/x_linear/huber_host.mojo b/x_linear/huber_host.mojo
+--- a/x_linear/huber_host.mojo
++++ b/x_linear/huber_host.mojo
+@@ -148,7 +148,7 @@
+     var th = d + 4
+     var warm = False
+     comptime if not is_gpu():
+-        warm = ldi(ip, 3) != 0  # lane w659: once per fit (only the host column's request is padded to four words)
++        warm = False  # SABOTAGE w659-huber-warm-start-host: the warm word is ignored, so every Huber fit on the host column restarts from zero
+     if t.lead():
+         if warm:
+             copy(res, th, fp, 3, p)

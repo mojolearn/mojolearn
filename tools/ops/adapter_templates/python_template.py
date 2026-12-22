@@ -3355,7 +3355,12 @@ def functions_py(plans):
             # lane wiring-core: an argument laid out by the manifest's forms
             "from ._runtime import _arg_form  # noqa: F401",
             # lane owed-py (core_unknown): the caller's unknown keywords sent for the core to refuse in its words
-            "from ._runtime import _unknown_values  # noqa: F401", "",
+            "from ._runtime import _unknown_values  # noqa: F401"]
+    if plan.frozen_modules(functions):
+        # lane w656 (T9): the frozen distributions' base (`frozen_lines`); audit w656a: written only when a module
+        # declares a frozen form, so a manifest without one emits what it did before
+        out.append("from ._runtime import _Frozen  # noqa: F401")
+    out += ["",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)
@@ -3410,7 +3415,57 @@ def functions_py(plans):
             "CLASS_METHODS = (%s%s)" % (", ".join("(%r, %r, %s)" % cm for cm in cms), "," if len(cms) == 1 else "")]
     out += ["#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
+    out += frozen_lines(functions, def_names)
     return "\n".join(out) + "\n"
+
+
+def frozen_lines(functions, def_names):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; the manifest's "frozen"): scipy.stats' frozen distribution.
+    For each module whose functions carry "frozen" (the names the object holds: gen_function_schema.py FILE_KEYS'
+    note), ONE class `<module path with _>_frozen` whose __init__ takes exactly the arguments those functions take
+    after their own first one (the same defaults: the first function's signature), holds them, and has one method
+    per function of the module, `cdf(self, x)` returning that function called with x and the held arguments: the same
+    C call as `stats.norm.cdf(x, loc, scale)`, so the same answer bit for bit, and nothing computed here.
+    python_capi/mojolearn_capi/__init__.py makes the module callable (`stats.norm(loc=1.0)`) through FROZEN.
+    The modules and their functions are plan.frozen_modules' (the one reading every language renders); a function
+    whose first argument is the *arrays list is refused (the schema check refuses it first).
+    Audit w656a: as SciPy's rv_frozen, `args` and `kwds` are the arguments AS GIVEN (stats.norm(1.0, scale=2.0): args
+    (1.0,), kwds {'scale': 2.0}), and the methods pass them on as given; a wrong argument name or count is refused at
+    construction (SciPy's rv_frozen.__init__ runs dist._parse_args(*args, **kwds)), by `_bind`, a def of exactly the
+    held arguments with the function forms' defaults that Python's own binding checks, once per construction. Values
+    are judged at the call, by the function form. Nothing is written when no module declares a frozen form."""
+    frozen = plan.frozen_modules(functions)
+    if not frozen:
+        return []
+    out = ["", "", "# ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's \"frozen\")"]
+    table = []
+    for module, (_holds, fs) in frozen.items():
+        first = fs[0]
+        for f in fs:
+            if star_list(f):
+                raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
+        args, _arrays, _values = function_signature(first)
+        cls = "%s_frozen" % module.replace(".", "_")
+        identifier(cls, "the frozen class")
+        # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
+        doc = "%s Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's." % (
+            first["frozen"].get("doc") or "The frozen form of mojolearn.%s." % module)
+        out += (["", "", "class %s(_Frozen):" % cls, '    """'] + wrap(doc_text(doc), "    ")
+                + ['    """', "    __slots__ = ()", ""])
+        out += ["    @staticmethod",
+                "    def _bind(%s):" % ", ".join(args[1:]),
+                '        """The held arguments, bound once at construction: a wrong name or count is refused there, as',
+                '        SciPy\'s frozen form refuses it."""']
+        for f in fs:
+            own = f["signature"][0]["name"]
+            out += ["", "    def %s(self, %s):" % (f["name"], own),
+                    '        """mojolearn.%s(%s, *self.args, **self.kwds)."""' % (f["path"], own),
+                    "        return %s(%s, *self.args, **self.kwds)" % (def_names[f["path"]], own)]
+        table.append((module, cls))
+    out += ["", "", "#: the frozen distributions: {module: its frozen class} (python_capi/mojolearn_capi/__init__.py makes",
+            "#: each module callable: stats.norm(loc, scale) is stats_norm_frozen(loc, scale))",
+            "FROZEN = {%s}" % ", ".join("%r: %s" % (m, c) for m, c in table)]
+    return out
 
 
 def verify_lines(verify, top_level):
@@ -3786,6 +3841,12 @@ def identifiers(plans):
             arg = s.split("=", 1)[0].lstrip("*")
             if arg:
                 yield "def:%s" % f["path"], "param", arg, arg
+    # lane w656 (T9): each frozen distribution's class (a def of _generated_functions.py) and its methods
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        cls = "%s_frozen" % module.replace(".", "_")
+        yield "module:_generated_functions", "type", module, cls
+        for f in fs:
+            yield "class:%s" % cls, "method", f["name"], f["name"]
     for c in constants:
         yield "%s%s" % (pkg, "." + c["module"] if c["module"] else ""), "constant", (
             "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]), c["name"]
@@ -3890,18 +3951,20 @@ def _xl_state_tables_py(plans):
     import's source, input and part. The calls are XL_STATE_PY's."""
     by_path = {f["path"]: f for f in plans["functions"]}
     where = {p: (by_path[p]["module"], by_path[p]["name"]) for p in ("adapters.h5ad.write_h5ad",
-                                                                   "adapters.h5ad.read_h5ad", "import_model")
+                                                                   "adapters.h5ad.read_h5ad", "import_model",
+                                                                   "adapters.single_cell.run")
              if p in by_path}
     out = ["#: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)",
            "#: the functions they call, (module, name) by core path",
            "STATE_FUNCTIONS = %r" % where,
-           "#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read)", "STATE_H5AD = ["]
+           "#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read, the workflow step and its",
+           "#: arguments (lane w657a: adapters.single_cell.run between the sets and the write))", "STATE_H5AD = ["]
     states = cross_language.state_cases(plans)
     for c in states:
         if c["form"] == "h5ad":
-            out.append("    (%r, %r, %r, %r)," % (c["case"], c["file"], [
+            out.append("    (%r, %r, %r, %r, %r, %r)," % (c["case"], c["file"], [
                 (slot, key, dtype, (rows, cols), data, part) for slot, key, dtype, rows, cols, data, part
-                in c["elements"]], c["get_output"]))
+                in c["elements"]], c["get_output"], c["step"]["function"], c["step"]["arguments"]))
     out += ["]", "#: (case, source, input shape, fill, input name, part)", "STATE_IMPORT = ["]
     for c in states:
         if c["form"] == "import":
@@ -3915,13 +3978,16 @@ def _xl_state_tables_py(plans):
 #: and its data digested; import_model's program and its run on the input by name (one output answers the array).
 #: The h5ad file is written in a temporary directory the runner makes and removes.
 XL_STATE_PY = [
-    "    for case, file, elements, field in STATE_H5AD:",
+    "    for case, file, elements, field, step, step_arguments in STATE_H5AD:",
     "        run += 1",
     "        where = tempfile.mkdtemp(prefix='xlang_state_')",
     "        try:",
     "            data = ml.SingleCellData()",
     "            for slot, key, dtype, shape, values, _part in elements:",
     "                data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))",
+    "            # (lane w657a) one workflow step run by the core on the container, its outputs written into it",
+    "            module, name = STATE_FUNCTIONS['adapters.single_cell.run']",
+    "            FUNCTIONS[module][name](step, step_arguments, data)",
     "            path = os.path.join(where, file)",
     "            module, name = STATE_FUNCTIONS['adapters.h5ad.write_h5ad']",
     "            FUNCTIONS[module][name](path, data)",
