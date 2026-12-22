@@ -1328,9 +1328,12 @@ def function_text(f):
         path = json.dumps(f["path"])
         return ["# %s" % function_doc(f),
                 "%s <- function(%s) {" % (target, function_r_formals(f)),
-                "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
+                # (lane w691a: a DLPack tensor, `dlpack_tensor()` / `dlpack_lend()`'s owner, goes as itself too, as
+                # every generic wrapper's array does through `.ml_function_array`; one class test per call)
+                "  if (inherits(%s, \"mojolearn_dlpack\") || ((is.double(%s) || is.integer(%s)) && "
+                "(length(%s) != 1L || !is.null(dim(%s))))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
-                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 # lane w669 (task L2 (B)): a character vector (a list of str, as the tree reads one of other than one
                 # value) goes as ONE TEXT array, packed once by the glue: the core's text digest, the same digest the
                 # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words).
