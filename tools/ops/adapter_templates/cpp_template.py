@@ -1039,6 +1039,7 @@ def admit_lines(cls, m, name, shown_name):
     # optional)): a caller-named list (a variadic array) or one array sent under its own core name
     named = []
     held_by = []  # adapters4 (genfix4 G4-2): (param, argument) of the models whose held arrays the block passes
+    holds_arg = None  # lane w667: the argument whose arrays the call adds to the held ones
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place; no argument
@@ -1069,6 +1070,8 @@ def admit_lines(cls, m, name, shown_name):
         elif a.get("variadic"):
             args.append("const std::vector<Input> &%s" % arg)
             build.append(("list", arg))
+            if a.get("holds"):
+                holds_arg = arg  # lane w667 (plan "holds"): kept with the held arrays after the call
         else:
             # (a SPARSE array, offer.sparse_array: an Input of a SparseMatrix, its descriptor and LAYOUT_SPARSE word)
             args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
@@ -1125,8 +1128,14 @@ def admit_lines(cls, m, name, shown_name):
            "in `keywords`, a list of tensors as Value::tensors). Outputs: %s." % (
                shown_name, ", ".join("%s (%s%s)" % (o.get("name"), o.get("kind"), (" " + o["kind_name"])
                                                    if o.get("kind_name") else "") for o in outs) or "none")]
+    if holds_arg and not (not outs or set(kinds) <= {"none", "self"}):
+        raise Refused("cpp_template: %s: a method holding arrays (\"holds\") answers nothing" % m["name"])
     if not outs or set(kinds) <= {"none", "self"}:
-        return doc + ["    %s &%s(%s) {" % (cls, name, sig)] + body + ["        %s;" % call, "        return *this;", "    }"]
+        # (lane w667: the added arrays kept with the held ones once the core took them: call_admit throws first)
+        keep = (["        held_.insert(held_.end(), %s.begin(), %s.end());" % (holds_arg, holds_arg)]
+                if holds_arg else [])
+        return doc + ["    %s &%s(%s) {" % (cls, name, sig)] + body + ["        %s;" % call] + keep + [
+            "        return *this;", "    }"]
     if len(outs) == 1 and kinds[0] in ("tensor", "int"):
         return doc + ["    std::int64_t %s(%s) {" % (name, sig)] + body + ["        return %s.words[0];" % call, "    }"]
     if len(outs) == 1 and kinds[0] == "scalar":
