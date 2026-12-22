@@ -2768,9 +2768,7 @@ print.mojolearn_float <- function(x, ...) {
   raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
                            v$handles, array_keys, lapply(arrays, .ml_function_array),
-                           if (is.null(raw)) character(0) else as.character(raw),
-                           # adapters4 (genfix4 G4-1): the outputs of one RESULT field per key (a named list each)
-                           if (is.null(info$by_key)) character(0) else as.character(info$by_key)))
+                           if (is.null(raw)) character(0) else as.character(raw)))
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
   tree <- attr(out, "ml_tree")
@@ -2789,7 +2787,6 @@ print.mojolearn_float <- function(x, ...) {
   }
   # (the sizes outputs the core cut by and left out of the RESULT: never offered, plan "sizes_outputs")
   if (length(info$sizes) > 0L) out <- out[setdiff(names(out), info$sizes)]
-  # (adapters4, genfix4 G4-1: a fields-by-key output's fields of rank above 2 arrive with their R extents, B6)
   # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
   # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
   # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's

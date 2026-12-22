@@ -1361,9 +1361,6 @@ def functions_r(plans):
         if named:
             extra += ", named = c(%s)" % ", ".join(json.dumps(n) for n in named)
         extra += function_rich_data(f)
-        if f["by_key_outputs"]:
-            # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
-            extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
         extra += function_forms_r(f)
         # (lane adopt-r-matlab, core-forms B5: no "values" table of the params' value types: R's `.ml_values` reads none)
         rows.append("  %s = list(arrays = c(%s), outputs = c(%s)%s)" % (
