@@ -1507,7 +1507,7 @@ def _out_tail(arrays: SessionArrays, first: Int, count: Int) -> Int:
 
 
 def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays, first: Int, count: Int,
-                        prepared: Bool, int_outs: List[Int], mut sink: SessionSink) raises:
+                        prepared: Bool, int_outs: List[Int], mut sink: SessionSink, stream: Int = 0) raises:
     """Lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): a Program's run on device arrays the
     CALLER owns (the old door's device route of ImportedProgram.run_torch, bindings/autograd_torch_program_pyapi_door.mojo
     and bindings/autograd_device_provider_pyapi_unpack.mojo, over the same body autograd/program_device_execution.mojo
@@ -1582,7 +1582,10 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
         raise Error("TypeError: the CPU library reads host arrays only")
     else:
         var owners = List[Int]()
-        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts, floats, allocate, owners)
+        # lane w687: `stream`, the caller's stream handle (the run's `stream` keyword), waited on by the library's queue
+        # once before the first read (program_device_execution.mojo); 0: the caller synchronized
+        program_device_execute[OPS_DEVICE](sid, pid, srcs, shapes, counts, addresses, texts, floats, allocate, owners,
+                                           stream)
         if allocate:
             # lane w683: each output a RESULT device field over the device words the run allocated (moved to the
             # RESULT: its last holder frees them, program_device_output_free); once per output of the call
@@ -1607,7 +1610,7 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     s: UnsafePointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
     count: Int, dynamic: Bool, optimize: Bool, profile: Bool, variable_rank: Bool, mut sink: SessionSink,
-    int_outs: List[Int],
+    int_outs: List[Int], stream: Int = 0,
 ) raises:
     """`ops_program_execute_py` (bindings/autograd_program_pyapi_door.mojo:372): the fixed-shape route
     (`_program_run_fixed`: the outputs written into the caller's dsts when it sized them, else RESULT fields
@@ -1620,7 +1623,7 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     deleted-doors-audit: they were tagged float32); empty for a Program (one length compare per output)."""
     if count > 0 and (arrays.device(first) or arrays.device(first + count - 1)):
         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
-                            dynamic or optimize or profile, int_outs, sink)
+                            dynamic or optimize or profile, int_outs, sink, stream)
         return
     if not profile and not optimize and not dynamic:
         var pi = s[]._program_index(pid)
@@ -1901,8 +1904,17 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink,
                                       slot[].ints)
+        elif query == SESSION_Q_PROGRAM_RUN and slot[].kind == SESSION_KIND_IMPORTED:
+            # lane w687: ImportedProgram.run / run_torch(*arrays, stream=0): its one parameter, the caller's stream
+            # handle (no dynamic shapes or optimize: it had no parameters before, so a.truthy(0) / (1) read False)
+            _program_execute[E, KIND](s, sid, pid, block, 0, block.count, False, False, False, False, sink,
+                                      slot[].ints, a.integer(0, "stream", 0))
+        elif query == SESSION_Q_PROGRAM_RUN:
+            # run(*arrays, dynamic_shapes=False, optimize=False, stream=0) (lane w687: the stream, parameter 2)
+            _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1), False, False,
+                                      sink, slot[].ints, a.integer(2, "stream", 0))
         else:
-            # run(*arrays, dynamic_shapes=False, optimize=False); profile(...) the same with the report
+            # profile(...): run's form with the report
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1),
                                       query == SESSION_Q_PROGRAM_PROFILE, False, sink, slot[].ints)
         _ = held^  # the reordered words the run read, kept alive past it

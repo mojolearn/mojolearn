@@ -189,7 +189,7 @@ TEXT_COLUMN_ABI_VERSION = 16
 #: MOJOLEARN_LAYOUT_DEVICE 16384, the two words the device run's output rule reads, pinned
 DEVICE_RUN_ABI_VERSION = 17
 MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": DEVICE_RUN_ABI_VERSION, "MOJOLEARN_VALUE_TEXT_COLUMN": 19,
-                "MOJOLEARN_ARRAY_INOUT": 512, "MOJOLEARN_LAYOUT_DEVICE": 16384,
+                "MOJOLEARN_ARRAY_INOUT": 512, "MOJOLEARN_LAYOUT_DEVICE": 16384, "MOJOLEARN_LAYOUT_DLPACK": 32768,
                 "MOJOLEARN_CLASSES_GIVEN": -2,
                 "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
                 "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
@@ -335,6 +335,8 @@ def mojo_name(define):
              "MOJOLEARN_NESTING_MAPPING": ("nesting", "RESULT_FORM_MAPPING"),  # audit core-forms: an empty mapping
              # audit interchange: the DLPack flags words
              "MOJOLEARN_DLPACK_VERSIONED": ("dlpack", "DLPACK_VERSIONED"),
+             # lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where an array goes
+             "MOJOLEARN_LAYOUT_DLPACK": ("dlpack", "DLPACK_LAYOUT_DLPACK"),
              "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY"),
              # 2026-12-15: mojolearn_result_read's word counts and mojolearn_member_output_form's rank-1 word
              "MOJOLEARN_RESULT_FIELD_WORDS": ("result_c", "_RESULT_FIELD_WORDS"),

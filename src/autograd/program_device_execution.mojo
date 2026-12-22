@@ -166,7 +166,7 @@ def _device_input(mut ex: DeviceExec, dst: FP, src: CastIn, ids: Bool) raises:
 
 def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     shapes: List[ShapeN], out_counts: List[Int], mut out_addrs: List[Int], out_texts: List[String],
-    out_floats: List[Bool], allocate: Bool, mut owners: List[Int],
+    out_floats: List[Bool], allocate: Bool, mut owners: List[Int], stream: Int = 0,
 ) raises:
     """`out_floats[k]`: output k's caller array holds float32 words (False: int32 words, never read as floats). In
     `identical` each float output gets the publishing pass on the device after its copy (`_nan_word_kernel`, one
@@ -175,7 +175,19 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     `out_counts[k]` 4-byte words on the session's device context (`_device_output_alloc`), its address appended to
     `out_addrs` and its owner to `owners` (the caller makes them RESULT device fields); a refused run frees them before
     it raises (`owners` left empty). False: the caller's arrays, as before (`owners` untouched). The same copies and
-    publishing pass either way: only where the outputs live differs."""
+    publishing pass either way: only where the outputs live differs.
+    Lane w687 (ABI 17), THE CALLER'S STREAM: `stream` is the caller framework's stream handle (a CUstream / hipStream_t
+    as an integer: the run's `stream` keyword), 0 for none. Given one, the library's queue WAITS ON IT before its first
+    read of the borrowed inputs: ONE event per call, recorded on the caller's stream (wrapped, not owned:
+    DeviceContext.create_external_stream) and waited on by the library's default stream (DeviceStream.enqueue_wait_for),
+    so the caller does not synchronize its framework first. 0: the caller synchronized its stream before the call (or
+    writes its inputs on the legacy default stream), the rule of ABI 15. THE END OF THE CALL is unchanged on both paths:
+    the executor's one `sync()` after the last output copy, because DeviceExec releases a call's input copies and
+    temporaries only at a sync (sequence/exec_device.mojo `free`: "the storage itself goes at the next sync"); after it
+    the outputs are complete, so the caller's stream needs no event of ours to wait on. Removing that sync needs a
+    stream-ordered release in the executor (docs/plans/OPEN_WORK_0.9.2.md), and then a second event, recorded on the
+    library's stream after the last write and waited on by the caller's (ext.enqueue_wait_for), takes its place.
+    NEVER RUN ON A GPU: RUN OWED at the first GPU round (the L5 device-run lane with a foreign stream)."""
     comptime if TARGET_HAS_APPLE_GPU:
         raise Error("ValueError: ops_imported_run_device takes CUDA or ROCm device buffers; on Apple GPUs "
                     + "pass host arrays to ops_imported_run")
@@ -191,6 +203,17 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     var params = parameter_buffers(s[], p)
     var trainable = List[Bool](length=len(params), fill=False)
     var buffers = List[FP]()
+    comptime if not TARGET_HAS_APPLE_GPU:
+        if stream != 0:
+            # lane w687: the library's queue waits for the caller's stream (its writes to the inputs) before the first
+            # copy below: once per call, never per input or launch. (A handle of 0 is never made a pointer.)
+            var caller = s[].ex.ctx.create_external_stream(
+                Optional(MutPointer[NoneType, MutAnyOrigin](unsafe_from_address=stream)))
+            var inputs_written = s[].ex.ctx.create_event()
+            caller.record_event(inputs_written)
+            s[].ex.ctx.stream().enqueue_wait_for(inputs_written)
+            _ = inputs_written^  # named after its last use (AGENTS.md part 6)
+            _ = caller^
     try:
         for k in range(len(srcs)):  # driver-loop: over the model's declared inputs (device copies)
             var buf = s[].ex.alloc(shapes[k].count())

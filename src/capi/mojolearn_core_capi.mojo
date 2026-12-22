@@ -6707,6 +6707,8 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
     # lane w687 (ABI 17): a DLPack tensor in the block or as x lowered once for the whole construction (`_CallArrays`)
     var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
     if given.refusal.byte_length() > 0:
+        if state != 0:
+            _put(state, 0)  # (the refusal rule: *state 0)
         return _refused(given.refusal.copy())
     var rc = _new_with_block_lowered(name, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                      array_keys, given.block.arrays, given.block.ranks, given.block.shapes,
