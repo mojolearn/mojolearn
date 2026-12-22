@@ -1289,6 +1289,11 @@ test_that("a lent CPU DLPack tensor goes in as itself, the host array's elements
   after <- stub_call("stub.lends")
   expect_equal(as.numeric(after$lent), as.numeric(before$lent) + 1)
   expect_equal(as.numeric(after$released), as.numeric(before$released) + 1)
+  # lane w701: a lent tensor views an R vector, so it is refused where the core writes the array in place
+  t <- dlpack_lend(x)
+  err <- tryCatch(stub_call("nn.init.zeros_", list(tensor = t)), error = conditionMessage)
+  expect_true(is.character(err) && grepl("read view of an R vector", err, fixed = TRUE), info = err)
+  dlpack_free(t)
 })
 
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub

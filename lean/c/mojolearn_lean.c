@@ -730,6 +730,10 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
         }
         ml_dlpack *d = (ml_dlpack *)lean_get_external_data(lean_ctor_get(buf, 0));
         if (d->managed == NULL) return ml_fail("%s: a DLPack tensor that was freed or released", what);
+        if (d->keep != NULL && lean_ctor_get_uint8(buf, sizeof(void *))) {
+            /* lane w701: a LENT tensor (DLPackTensor.lend) views a Lean value, which is never written in place */
+            return ml_fail("%s: a lent DLPack tensor is a read view of a Lean array: the core cannot write it", what);
+        }
         a->dlpack = 1;
         a->data = d->managed;
         a->rank = 0;

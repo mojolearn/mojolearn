@@ -1834,6 +1834,11 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             if (TYPEOF(data) != EXTPTRSXP || R_ExternalPtrAddr(data) == NULL) {
                 Rf_error("mojolearn: %s: a DLPack tensor that was freed or released", akeys[i]);
             }
+            if (form[6] == '_' && R_ExternalPtrProtected(data) != R_NilValue) {
+                /* lane w701: a LENT tensor (dlpack_lend) views an R vector, which is never written in place */
+                Rf_error("mojolearn: %s: a lent DLPack tensor is a read view of an R vector: the core cannot write it",
+                         akeys[i]);
+            }
             adata[i] = R_ExternalPtrAddr(data);
             adtypes[i] = MOJOLEARN_LAYOUT_DLPACK | (int64_t)Rf_asInteger(R_ExternalPtrTag(data)) |
                          (form[6] == '_' ? MOJOLEARN_ARRAY_INOUT : 0);

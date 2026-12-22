@@ -157,6 +157,12 @@ def main : IO UInt32 := do
     return has dlLine ["layout=dlpack", "dtype=F64", "shape=2x2", "sum=10"]
       && has hostLine ["dtype=F64", "shape=2x2", "sum=10"]
       && lent1 == lent0 + 1 && released1 == released0 && lent2 == lent0 + 1 && released2 == released0 + 1
+  -- lane w701: a lent tensor views a Lean value, so where the core writes the array (`NDArray.fresh`) it is refused
+  case "a lent DLPack tensor is never written in place" do
+    let t ← DLPackTensor.lend (NDArray.ofFloatArray ⟨#[1, 2]⟩ #[2])
+    let refused ← (do let _ ← echo #[("a", some (NDArray.fresh (NDArray.ofDLPack t)))]; return false) <|> pure true
+    DLPackTensor.free t
+    return refused
   -- a refused set_params leaves the state
   case "set_params refused, state unchanged" do
     let est ← Estimator.make "KMeans" #[("n_clusters", .int 3)]
