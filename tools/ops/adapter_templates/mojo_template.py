@@ -780,11 +780,54 @@ def table_variant(block):
     return [head, block[1]] + shape + body
 
 
+def _required_types(head):
+    """(name, (type, ...)) of a generated `def` line: the method's name and the types of its arguments that have no
+    default, before any `*` (what Mojo's overload resolution must tell apart for a positional call)."""
+    start = head.index("(")
+    depth, end = 0, None
+    for k in range(start, len(head)):
+        if head[k] in "([":
+            depth += 1
+        elif head[k] in ")]":
+            depth -= 1
+            if depth == 0:
+                end = k
+                break
+    name = head[:start].split("def", 1)[1].strip()
+    args, depth, cur = [], 0, ""
+    for ch in head[start + 1:end]:
+        if ch == "," and depth == 0:
+            args.append(cur.strip())
+            cur = ""
+            continue
+        depth += ch in "(["
+        depth -= ch in ")]"
+        cur += ch
+    if cur.strip():
+        args.append(cur.strip())
+    types = []
+    for a in args:
+        if a == "*":
+            break
+        if a.endswith("self") or "=" in a or ":" not in a:
+            continue
+        types.append(a.split(":", 1)[1].strip())
+    return name, tuple(types)
+
+
 def _with_tables(blocks, tables):
-    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between."""
-    out = []
+    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between.
+    (lane w620c) Two forms of one method whose arguments without a default have the same types (the table overload of
+    a float-y fit, `x: Table, y: List[Float32]`, beside the table overload of its X-only weighted fit, `x: Table,
+    sample_weight: List[Float32]`) are refused HERE, naming the method, never left for the compiler to find."""
+    out, seen = [], {}
     for block in blocks:
         for form in ([block, table_variant(block)] if tables else [block]):
+            key = _required_types(form[0])
+            if key in seen:
+                raise ValueError("mojo_template: two forms of %s take the same argument types %s:\n  %s\n  %s" % (
+                    key[0], ", ".join(key[1]), seen[key].strip(), form[0].strip()))
+            seen[key] = form[0]
             if out:
                 out.append("")
             out += form
