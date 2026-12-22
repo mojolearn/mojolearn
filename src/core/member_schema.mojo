@@ -1872,9 +1872,11 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
             sink.words.append(src[k])
     elif p.pack == SCHEMA_PACK_FIT_OPTION:
         # (lane w652) a CONSTRUCTOR's list packed as fit option words (the trees' monotonic_cst, fit_option 8): the
-        # element count at option word k, the elements at k + 1 .., in every fit of the state (C21; the member reads
-        # them, ensemble/forest_member_run.mojo FM_OPTION_MONOTONIC). None packs the count 0 (`_list`'s NONE arm)
-        _option(sink.fit_words, p.index, Float64(count))
+        # element count PLUS ONE at option word k, the elements at k + 1 .., in every fit of the state (C21; the member
+        # reads them, ensemble/forest_member_run.mojo FM_OPTION_MONOTONIC). None, and every fit that packs no option
+        # words, leaves word k 0 (`_list`'s NONE arm); audit w652a: the plus one keeps an EMPTY list (word 1) apart
+        # from None, so the member refuses it in scikit-learn's shape words instead of fitting it unconstrained
+        _option(sink.fit_words, p.index, Float64(count + 1))
         for k in range(count):  # small-loop(the elements of one list value, once per construction)
             _option(sink.fit_words, p.index + 1 + k, src[k])
 

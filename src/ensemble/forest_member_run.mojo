@@ -1920,20 +1920,51 @@ comptime _ET_P_CRITERION = 21
 comptime FM_OPTION_CCP_ALPHA = 0
 
 #: (lane w652) the fit option words of scikit-learn's `monotonic_cst` (core/schema/tree.json, forest.json: pack
-#: fit_option 8, the reader's list form, core/member_schema.mojo `_array_pack`): word 8 the constraint count (0: None),
-#: words 9 .. 8 + n one constraint a feature. Word 8 lies past the class-weight dict's table [k, all-one, k weights]
+#: fit_option 8, the reader's list form, core/member_schema.mojo `_array_pack`): word 8 the constraint count plus one
+#: (0: None or no option words; 1: an empty list, refused in scikit-learn's shape words), words 9 .. 8 + n one
+#: constraint a feature. Word 8 lies past the class-weight dict's table [k, all-one, k weights]
 #: at FM_OPTION_CW_TABLE for every k <= 4 (a constraint needs at most two classes); a longer table covers it, and the
 #: table writers refuse to cover a given constraint (core/member_plan_cw.mojo `member_plan_cw_option_table`,
 #: core/member_host_door.mojo `_class_weight_tables_multi`), so the words read here are always the constraint's.
 comptime FM_OPTION_MONOTONIC = MEMBER_TREE_MONOTONIC_WORD
 
 
+def _numpy_unique_ints(words: _F64P, start: Int, n: Int) -> String:
+    """(audit w652a) numpy's print of np.unique of the `n` integer words at `start` (scikit-learn's value refusal
+    shows `np.unique(monotonic_cst)`: sorted, each distinct value once, every element right-aligned to the widest, one
+    space between: [2], [-1  2], [ 0  1  5]). Only on that refusal, once."""
+    var seen = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the given constraints, on a refusal only)
+        var v = Int(words[start + i])
+        var j = 0
+        for _ in range(len(seen)):  # small-loop(the distinct values so far: the sorted insertion point)
+            if seen[j] >= v:
+                break
+            j += 1
+        if j < len(seen) and seen[j] == v:
+            continue
+        seen.insert(j, v)
+    var width = 0
+    for k in range(len(seen)):  # small-loop(the distinct values: the widest print)
+        width = max(width, String(seen[k]).byte_length())
+    var shown = String("[")
+    for k in range(len(seen)):  # small-loop(the distinct values)
+        if k > 0:
+            shown += " "
+        var one = String(seen[k])
+        for _ in range(width - one.byte_length()):  # small-loop(the pad of one value)
+            shown += " "
+        shown += one
+    return shown + "]"
+
+
 def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                      cw_dict: Bool, cols: Int, ccp_alpha: Float64) raises -> List[Int32]:
     """THE MONOTONIC CONSTRAINTS of one fit (lane w652): the constraint words the RF images read (XF_W_MONOTONIC),
-    empty for a fit without them (None packs count 0). scikit-learn's checks in its order and words
-    (sklearn/tree/_classes.py:387-424, 1.9.1): several outputs, then the count against X's features, then the values
-    (the reader refused any but -1, 0, 1 first; checked again here, the member's own ABI), then a classifier's class
+    empty for a fit without them (None packs word 0). scikit-learn's checks in its order and words
+    (sklearn/tree/_classes.py:387-424, 1.9.1): several outputs, then the count against X's features (an empty list
+    included), then the values (the reader refused a non-integer first; any other integer than -1, 0, 1 is refused
+    here, with numpy's print of np.unique of the given values, as theirs), then a classifier's class
     count; a classifier's signs are then flipped, as theirs are (the trees constrain the probability of class 0;
     ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: the random-split (ExtraTrees)
     layout, whose builder has no constrained search, and ccp_alpha > 0 together with the constraint (the pruning
@@ -1948,9 +1979,10 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         var table = Int(options[FM_OPTION_CW_TABLE])
         if FM_OPTION_CW_TABLE + 2 + table > at:
             return out^
-    var n = Int(options[at])
-    if n == 0:
+    var given = Int(options[at])
+    if given == 0:
         return out^
+    var n = given - 1  # (audit w652a) the reader packs the count plus one (`_array_pack`)
     if n < 0 or call[].param_count < at + 1 + n:
         raise Error("member ABI: a forest member's monotonic_cst option words are [n, n constraints]")
     if call[].y.cols != 1:
@@ -1963,7 +1995,7 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         var v = options[at + 1 + i]
         if not (v == -1.0 or v == 0.0 or v == 1.0):
             raise Error("ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got "
-                + String(v))
+                + _numpy_unique_ints(options, at + 1, n))
         out.append(Int32(Int(v)))
     if slot[].classifier:
         if call[].classes > 2:
