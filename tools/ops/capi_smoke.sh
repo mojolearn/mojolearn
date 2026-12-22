@@ -85,7 +85,9 @@ keep="$keep MOJOLEARN_CASE_DIR=$case_dir"
 # place was lost): its output (stdout is line-buffered, capi_smoke.c main) is also kept in its own file, and on a
 # failure its last lines are printed at the end as CAPI_SMOKE_STOP marker lines, which every kept log holds
 est_out="build/capi/capi_smoke_$name.out"
-env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" 2>&1 | tee "$est_out" || estimator_rc=${PIPESTATUS[0]}
+# CAPI_SMOKE_TRACE=1: each member case named before it runs (capi/tests/member_cases_run.h `mc_trace`)
+env -i PATH=/usr/bin:/bin CAPI_SMOKE_TRACE=1 $keep "build/capi/capi_smoke_$name" 2>&1 | tee "$est_out" \
+    || estimator_rc=${PIPESTATUS[0]}
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints
 # `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
