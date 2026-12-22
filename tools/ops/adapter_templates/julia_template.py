@@ -2031,6 +2031,22 @@ def cross_language_jl(plans):
         "        if method !== nothing", "            part = method[1]",
         "            answer_line(name, part, method[2](m, X))", "        end",
         "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
+        # lane w646b (the attribute kind): fitted, then the attribute read by name (ML.attribute, the core's one
+        # attribute answer through `_present`: a dense attribute its array, a composed one its fields by Python name)
+        "# one field of an attribute's answer: the value itself, or a composed answer's field by its Python name",
+        "field_of(v, f) = v isa AbstractDict ? v[f] : v isa NamedTuple ? v[Symbol(f)] : getproperty(v, Symbol(f))",
+        "function attribute_case(name, make, X, y, attr, fields)",
+        "    RUN[] += 1", "    part = \"state\"",
+        "    try", "        m = make()",
+        "        y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)",
+        "        line(name, \"state\", ML.fitted_digest(m))",
+        "        part = fields[1][2]",
+        "        v = ML.attribute(m, attr)",
+        "        for (field, p) in fields",
+        "            part = p",
+        "            answer_line(name, part, field == attr ? v : field_of(v, field))",
+        "        end",
+        "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
         "function function_case(name, output, call)", "    RUN[] += 1",
         "    try", "        answer_line(name, output, call())", "    catch e",
         "        refused(name, output, e)", "    end", "end", "",
@@ -2039,7 +2055,7 @@ def cross_language_jl(plans):
         "    println(\"INSTALL_CHECK report \", as_text(ML.runtime_report()))"]
     for c in cases:
         out.append("    # %s" % c["case"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             e = offered.get(c["estimator"])
             if e is None or not e.get("julia_name"):
                 # (audit w620a) julia_offered keeps a named constructor's entry with julia_name None (its class is made
@@ -2058,6 +2074,14 @@ def cross_language_jl(plans):
                 method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
             steps = c.get("x_steps", 0)
             xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute_case` above, (field, part) per listed field
+                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(cross_language.attribute_part(
+                    c["attribute"], f))) for f in c["attribute_fields"])
+                out.append("    attribute_case(%s, %s, %s, %s, %s, [%s])" % (
+                    jl_string(c["case"]), make, _jl_array("F32", xshape, xdata), y, jl_string(c["attribute"]),
+                    fields))
+                continue
             out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
                 jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
                 method))
