@@ -676,10 +676,11 @@ def julia_offered(plans):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
-            elif a.get("result"):
-                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Julia "
-                                                   "reader of its fields here yet"))
+            # (lane w646, method parity: a meta-estimator's RESULT attribute, LEFT since lane GENFIX3 as "no Julia
+            # reader of its fields here yet", is offered: `attribute(model, :name)` / `model.name` reads it through
+            # src/runtime.jl `_present`, the one mojolearn_estimator_present_read every attribute takes, as R's
+            # `attribute()` reads it: a RESULT form the nested value of its fields by name (`_result_value`), a state
+            # form the new models (`_wrap_states`). No runtime change; nothing added to any other attribute's read)
             elif a["name"] in MODEL_FIELDS:
                 left.append((e["name"], a["name"], "Julia: a field of the model struct has this name; read it with "
                                                    "attribute(model, :%s)" % a["name"]))
