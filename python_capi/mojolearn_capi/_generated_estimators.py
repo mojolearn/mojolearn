@@ -16082,18 +16082,20 @@ _DOC_LINES = (
     "        'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data",
     "        frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such",
     "        as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and",
-    "        shape; a text column is its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a",
-    '        categorical is its integer codes (-1 missing) with categories; a nullable array is its values with mask. By',
-    '        default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they',
-    '        are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and',
-    '        unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and',
-    '        Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R,',
-    '        MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element',
-    '        again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an',
-    '        obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns',
-    '        data : array (F32/F64/F16/I8/I32/I64/U8/U32)',
+    '        shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets',
+    "        (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with",
+    '        categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the',
+    '        container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the',
+    '        container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it',
+    '        holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them',
+    '        until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go',
+    '        lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it.',
+    '        The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs',
+    '        values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.',
+    '        data : array (F32/F64/F16/I8/I32/I64/U8/U32/TEXT)',
     "            The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable",
-    "            array's values, or a text column's UTF-8 bytes (uint8). A bool array is taken as bool.",
+    "            array's values, or a text column: a list of str (the container stores its own copy of it, once, whatever",
+    '            copy says), or its UTF-8 bytes (uint8) with offsets. A bool array is taken as bool.',
     '        indices : array (I32/I64), optional',
     "            A sparse matrix's column indices (CSR) or row indices (CSC).",
     '        indptr : array (I32/I64), optional',
@@ -16101,9 +16103,10 @@ _DOC_LINES = (
     '        offsets : array (I32/I64), optional',
     "            A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without offsets a",
     '            text column is its values each followed by a NUL byte.',
-    '        categories : array (F32/F64/I8/I32/I64/U8/U32), optional',
-    "            A categorical's categories: numbers, or text as uint8 bytes (with category_offsets, or each value",
-    '            followed by a NUL byte). For a data frame stored in uns: its column order, as text.',
+    '        categories : array (F32/F64/I8/I32/I64/U8/U32/TEXT), optional',
+    "            A categorical's categories: numbers, a list of str (copied once), or text as uint8 bytes (with",
+    '            category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its column',
+    '            order, as text.',
     '        category_offsets : array (I32/I64), optional',
     "            The offsets of text categories (Arrow's form, count + 1 values).",
     '        mask : array (U8), optional',
@@ -16117,14 +16120,14 @@ _DOC_LINES = (
     "            The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix',",
     "            'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns,",
     "            'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a",
-    "            nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array').",
+    "            nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array').",
     '        shape : tuple or None, default=None',
     "            A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order",
     '            matrix its values are (data is read as that matrix, without a copy).',
     '        ordered : bool, default=False',
     "            Whether a categorical's categories are ordered.",
     '            True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without',
-    '            a copy (keep them alive and unchanged while it holds them).',
+    '            a copy (keep them alive and unchanged while it holds them); a list of str is always copied once.',
     '        release : int, default=0',
     '            The address of a C function void release(void *context), called exactly once when the container lets',
     "            this element's arrays go (the element set again or taken, or the container freed; at once with",
@@ -43871,7 +43874,7 @@ _set_docs(SVGP, (('fit', (56, 57, 1, 58, 59, 60, 61, 599, 600, 1, 64, 65, 66, 67
 
 # ---- SingleCellData
 
-_M_SingleCellData_set = _Method('SingleCellData', 'set', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('data', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, False), ('indices', 0, ('I32', 'I64'), True, False), ('indptr', 0, ('I32', 'I64'), True, False), ('offsets', 0, ('I32', 'I64'), True, False), ('categories', 0, ('F32', 'F64', 'I8', 'I32', 'I64', 'U8', 'U32'), True, False), ('category_offsets', 0, ('I32', 'I64'), True, False), ('mask', 0, ('U8',), True, False)))
+_M_SingleCellData_set = _Method('SingleCellData', 'set', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('data', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32', 'TEXT'), False, False), ('indices', 0, ('I32', 'I64'), True, False), ('indptr', 0, ('I32', 'I64'), True, False), ('offsets', 0, ('I32', 'I64'), True, False), ('categories', 0, ('F32', 'F64', 'I8', 'I32', 'I64', 'U8', 'U32', 'TEXT'), True, False), ('category_offsets', 0, ('I32', 'I64'), True, False), ('mask', 0, ('U8',), True, False)))
 _D_M_SingleCellData_set = (_REQUIRED, _REQUIRED, None, None, False, True, 0, 0)
 _K_M_SingleCellData_set = ((b'slot', ''), (b'key', ''), (b'kind', ''), (b'shape', ''), (b'ordered', ''), (b'copy', ''), (b'release', ''), (b'release_context', ''))
 _S_M_SingleCellData_set = ((b'slot', '', None), (b'key', '', None), (b'kind', '', None), (b'shape', '', None), (b'ordered', '', None), (b'copy', '', None), (b'release', '', None), (b'release_context', '', None))
@@ -43916,7 +43919,7 @@ class SingleCellData(_Estimator):
 
     def describe(self, container=_D_M_SingleCellData_describe[0], *, modalities=_D_M_SingleCellData_describe[1]):
         return self._admit(_M_SingleCellData_describe, (container, modalities), _D_M_SingleCellData_describe, _S_M_SingleCellData_describe, ())
-_set_docs(SingleCellData, (('set', (16006, 16007, 16008, 16009, 16010, 16011, 16012, 16013, 16014, 16015, 16016, 16017, 16018, 2159, 1, 58, 59, 16019, 16020, 16021, 16022, 16023, 16024, 16025, 16026, 16027, 16028, 16029, 16030, 16031, 16032, 16033, 16034, 16035, 16036, 16037, 16038, 6128, 16039, 16040, 16041, 16042, 16043, 16044, 16045, 16046, 16047, 16048, 16049, 16050, 3113, 16051, 16052, 16053, 16054, 16055, 16056, 16057, 16058, 1, 64, 65, 2094, 16059), 8), ('get', (16060, 16061, 16062, 16063, 1, 58, 59, 16036, 16064, 16065, 16066, 16067, 16068, 1, 64, 65, 9244, 16069, 16070, 16071, 16072, 16073, 16074, 16075, 16076, 16077, 16078, 16079, 16080, 3020, 16081, 16082, 16083, 16084), 8), ('keys', (16085, 16086, 1, 58, 59, 16036, 16064, 1, 64, 65, 6139, 16087), 8), ('describe', (16088, 16089, 16090, 16091, 1, 58, 59, 16092, 16093, 16094, 16095, 1, 64, 65, 16096, 16097), 8),), _doc)
+_set_docs(SingleCellData, (('set', (16006, 16007, 16008, 16009, 16010, 16011, 16012, 16013, 16014, 16015, 16016, 16017, 16018, 16019, 1, 58, 59, 16020, 16021, 16022, 16023, 16024, 16025, 16026, 16027, 16028, 16029, 16030, 16031, 16032, 16033, 16034, 16035, 16036, 16037, 16038, 16039, 16040, 16041, 6128, 16042, 16043, 16044, 16045, 16046, 16047, 16048, 16049, 16050, 16051, 16052, 16053, 3113, 16054, 16055, 16056, 16057, 16058, 16059, 16060, 16061, 1, 64, 65, 2094, 16062), 8), ('get', (16063, 16064, 16065, 16066, 1, 58, 59, 16039, 16067, 16068, 16069, 16070, 16071, 1, 64, 65, 9244, 16072, 16073, 16074, 16075, 16076, 16077, 16078, 16079, 16080, 16081, 16082, 16083, 3020, 16084, 16085, 16086, 16087), 8), ('keys', (16088, 16089, 1, 58, 59, 16039, 16067, 1, 64, 65, 6139, 16090), 8), ('describe', (16091, 16092, 16093, 16094, 1, 58, 59, 16095, 16096, 16097, 16098, 1, 64, 65, 16099, 16100), 8),), _doc)
 
 
 #: the offered estimators, in manifest order

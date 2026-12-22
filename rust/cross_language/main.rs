@@ -15,7 +15,7 @@
 // every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.
 // Serial by nature: one case after another over one library load.
 use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, Params, Target, Value, View};
+                Outputs, PackedText, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -53,6 +53,22 @@ fn digest(name: &str, part: &str, answer: Answer<'_>) {
     match call_function("digest", &[("value", array)], &[]) {
         Ok(o) => match text_of(&o) {
             Ok(t) => line(name, part, &format!("{t}\t{dtype}\t{rows}x{cols}")),
+            Err(t) => refused(name, part, &t),
+        },
+        Err(e) => refused(name, part, e.text()),
+    }
+}
+
+/// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list, a PackedText (the
+/// core's text digest, the same in every language); the line's dtype word TEXT and rows x cols its count x 1
+fn digest_texts(name: &str, part: &str, values: &[String]) {
+    let packed = match PackedText::new(values) {
+        Ok(p) => p,
+        Err(e) => return refused(name, part, e.text()),
+    };
+    match call_function("digest", &[("value", ArrayRef::from(&packed))], &[]) {
+        Ok(o) => match text_of(&o) {
+            Ok(t) => line(name, part, &format!("{t}\tTEXT\t{}x1", values.len())),
             Err(t) => refused(name, part, &t),
         },
         Err(e) => refused(name, part, e.text()),
@@ -589,12 +605,14 @@ fn main() {
         let e0: [f32; 6] = [1.0, 2.5, -3.0, 4.0, 0.0, 6.25];
         let e1: [f64; 2] = [0.5, -1.5];
         let e2: [f32; 6] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0];
+        let e3: [&str; 6] = ["a", "bb", "", "ccc", "dddd", "eeeee"];
         let path = dir.join("xlang_round_trip.h5ad").to_string_lossy().into_owned();
         let made_back = (|| -> mojolearn::Result<mojolearn::SingleCellData> {
             let data = mojolearn::SingleCellData::builder().build()?;
             data.set(ArrayRef::new(&e0, &[1, 6])?, None, None, None, None, None, None, &Options::new().keyword("slot", "X").keyword("key", ""))?;
             data.set(ArrayRef::new(&e1, &[1, 2])?, None, None, None, None, None, None, &Options::new().keyword("slot", "obsm").keyword("key", "X_pca"))?;
             data.set(ArrayRef::new(&e2, &[1, 6])?, None, None, None, None, None, None, &Options::new().keyword("slot", "layers").keyword("key", "counts"))?;
+            data.set(ArrayRef::from(&PackedText::new(&e3)?), None, None, None, None, None, None, &Options::new().keyword("slot", "var").keyword("key", "gene_name"))?;
             mojolearn::functions::adapters::single_cell::run("pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}", &data).call()?;
             mojolearn::functions::adapters::h5ad::write_h5ad(&path, &data).call()?;
             mojolearn::functions::adapters::h5ad::read_h5ad(&path).call()
@@ -626,11 +644,19 @@ fn main() {
                     },
                     Err(e) => refused("state_h5ad_round_trip", "layers.counts", e.text()),
                 }
+                match back.get(&Options::new().keyword("slot", "var").keyword("key", "gene_name")) {
+                    Ok(o) => match o.texts("data") {
+                        Some(t) => digest_texts("state_h5ad_round_trip", "var.gene_name", t),
+                        None => refused("state_h5ad_round_trip", "var.gene_name", "get answered no data list of str"),
+                    },
+                    Err(e) => refused("state_h5ad_round_trip", "var.gene_name", e.text()),
+                }
             }
             Err(e) => {
                 refused("state_h5ad_round_trip", "X", if made { e.text() } else { "no temporary directory" });
                 refused("state_h5ad_round_trip", "obsm.X_pca", if made { e.text() } else { "no temporary directory" });
                 refused("state_h5ad_round_trip", "layers.counts", if made { e.text() } else { "no temporary directory" });
+                refused("state_h5ad_round_trip", "var.gene_name", if made { e.text() } else { "no temporary directory" });
             }
         }
     }

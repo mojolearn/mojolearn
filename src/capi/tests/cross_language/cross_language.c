@@ -88,6 +88,7 @@ static const char *dtype_word(int64_t dtype) {
         case MOJOLEARN_DTYPE_F64: return "F64";
         case MOJOLEARN_DTYPE_I32: return "I32";
         case MOJOLEARN_DTYPE_I64: return "I64";
+        case MOJOLEARN_DTYPE_TEXT: return "TEXT";  /* (lane w669) a list of str, digested as the list it is */
         default: return "OTHER";
     }
 }
@@ -215,6 +216,22 @@ static int digest_field(const char *name, const char *part, int64_t result, cons
         printf("XLANG\t%s\t%s\tREFUSED\tthe output is of rank %lld (the test digests rank 2 at most)\n", name, part,
                (long long)rank);
         return -1;
+    }
+    if (dtype == MOJOLEARN_DTYPE_TEXT) {
+        /* (lane w669) a list of str: its `rows` values NUL-ended in `cols` bytes (mojolearn_result_get's TEXT words),
+         * handed to digest as that TEXT array of rank 1, [rows] (the core's text digest; audit lane w669a: was rank 2
+         * [rows, 1], which THE LAYOUT reads as [values, bytes] when rows is 1, one byte); printed rows x 1 */
+        const int64_t text_form[2] = {rows, 1};
+        char *bytes = (char *)calloc((size_t)(cols > 0 ? cols : 1), 1);
+        int text_rc = 0;
+        if (bytes == NULL || mojolearn_result_get(result, output, bytes, cols, -1, &rows, &cols, &dtype) != 0) {
+            refused(name, part);
+            text_rc = -1;
+        } else {
+            print_digest(name, part, bytes, 1, text_form, MOJOLEARN_DTYPE_TEXT);
+        }
+        free(bytes);
+        return text_rc;
     }
     int64_t count = 1;
     for (int64_t k = 0; k < rank; ++k) count *= shape[k];
@@ -1141,20 +1158,22 @@ int main(void) {
         static const float sv0_0[] = {(float)1.0, (float)2.5, (float)-3.0, (float)4.0, (float)0.0, (float)6.25};
         static const double sv0_1[] = {0.5, -1.5};
         static const float sv0_2[] = {(float)1.0, (float)0.0, (float)2.0, (float)0.0, (float)3.0, (float)0.0};
-        static const char *const ss0[] = {"X", "obsm", "layers"};
-        static const char *const sk0[] = {"", "X_pca", "counts"};
-        static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts"};
-        const void *const sd0[] = {sv0_0, sv0_1, sv0_2};
-        static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
-        static const int64_t sr0[] = {1, 1, 1};
-        static const int64_t sc0[] = {6, 2, 6};
+        static const char sv0_3[] = "a\000bb\000\000ccc\000dddd\000eeeee\000";
+        static const char *const ss0[] = {"X", "obsm", "layers", "var"};
+        static const char *const sk0[] = {"", "X_pca", "counts", "gene_name"};
+        static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts", "var.gene_name"};
+        const void *const sd0[] = {sv0_0, sv0_1, sv0_2, sv0_3};
+        static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_TEXT};
+        static const int64_t sr0[] = {1, 1, 1, 6};
+        static const int64_t sc0[] = {6, 2, 6, 1};
         if (made == NULL) {
             ++cases_run;
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "X");
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "obsm.X_pca");
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "layers.counts");
+            printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "var.gene_name");
         } else {
-            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 3, ss0, sk0, sp0, sd0, st0, sr0, sc0, "pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}");
+            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 4, ss0, sk0, sp0, sd0, st0, sr0, sc0, "pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}");
         }
         static const int64_t se1[] = {INT64_C(1), INT64_C(1), INT64_C(28), INT64_C(28)};
         state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs", "Plus214_Output_0");

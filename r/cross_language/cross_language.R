@@ -54,6 +54,13 @@ answer_line <- function(name, part, v, dtype) {
   line(name, part, paste0(as_text(digest(a)), "\t", word_of(a), "\t", shape_of(a), held))
 }
 
+# (lane w669) a list of str (a text column's answer, R's character vector): digested as that vector (the core's
+# text digest, the same in every language); its dtype word TEXT and rows x cols its count x 1
+text_line <- function(name, part, v) {
+  v <- as.character(v)
+  line(name, part, paste0(as_text(digest(v)), "\tTEXT\t", length(v), "x1"))
+}
+
 run <- 0L
 
 estimator <- function(name, make, fit, X, y, method, call, dtype) {
@@ -239,6 +246,7 @@ end of trees
       set(d, slot = "X", key = "", data = as_float32(matrix(c(1.0, 2.5, -3.0, 4.0, 0.0, 6.25), nrow = 1, ncol = 6, byrow = TRUE)))
       set(d, slot = "obsm", key = "X_pca", data = matrix(c(0.5, -1.5), nrow = 1, ncol = 2, byrow = TRUE))
       set(d, slot = "layers", key = "counts", data = as_float32(matrix(c(1.0, 0.0, 2.0, 0.0, 3.0, 0.0), nrow = 1, ncol = 6, byrow = TRUE)))
+      set(d, slot = "var", key = "gene_name", data = c("a", "bb", "", "ccc", "dddd", "eeeee"))
       mojolearn:::adapters_single_cell$run("pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}", d)
       path <- file.path(dir, "xlang_round_trip.h5ad")
       mojolearn:::adapters_h5ad$write_h5ad(filepath = path, adata = d)
@@ -247,12 +255,14 @@ end of trees
       refused("state_h5ad_round_trip", "X", e)
       refused("state_h5ad_round_trip", "obsm.X_pca", e)
       refused("state_h5ad_round_trip", "layers.counts", e)
+      refused("state_h5ad_round_trip", "var.gene_name", e)
       NULL
     }, finally = unlink(dir, recursive = TRUE))
     if (!is.null(back)) {
       tryCatch(answer_line("state_h5ad_round_trip", "X", get_model(back, slot = "X", key = "")[["data"]], "F32"), error = function(e) refused("state_h5ad_round_trip", "X", e))
       tryCatch(answer_line("state_h5ad_round_trip", "obsm.X_pca", get_model(back, slot = "obsm", key = "X_pca")[["data"]], "F64"), error = function(e) refused("state_h5ad_round_trip", "obsm.X_pca", e))
       tryCatch(answer_line("state_h5ad_round_trip", "layers.counts", get_model(back, slot = "layers", key = "counts")[["data"]], "F32"), error = function(e) refused("state_h5ad_round_trip", "layers.counts", e))
+      tryCatch(text_line("state_h5ad_round_trip", "var.gene_name", get_model(back, slot = "var", key = "gene_name")[["data"]]), error = function(e) refused("state_h5ad_round_trip", "var.gene_name", e))
     }
   })
   # state_import_model

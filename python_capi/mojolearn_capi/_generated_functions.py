@@ -15181,7 +15181,7 @@ def digest(value):
 
     Parameters
     ----------
-    value : array (F32/F64/I32/I64), optional
+    value : array (F32/F64/I32/I64/text), optional
     items : list of arrays (F32/F64/I32/I64/U8), optional
     structure : str or None, default=None
         The value when it is not an array: one tree of it (with the leaf kinds BYTES, BIGINT, RECORD and OTHER; an

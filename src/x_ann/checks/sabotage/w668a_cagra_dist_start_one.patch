@@ -1,0 +1,15 @@
+diff --git a/x_ann/cagra_core.mojo b/x_ann/cagra_core.mojo
+--- a/x_ann/cagra_core.mojo
++++ b/x_ann/cagra_core.mojo
+@@ -89,9 +89,10 @@ def cg_seed_node(t: Int, n: Int, n_seeds: Int, rs: Int) -> Int:
+
+
+ @always_inline
+ def cg_dist(q: F32P, q_off: Int, x: F32P, v: Int, d: Int) -> Float32:
+-    var acc = Float32(0.0)
++    # SABOTAGE (w668a-cagra-dist-start-one): the search's squared distance accumulates from 1 for 0 (cg_search_row, the one search body of the device kernel and the host column)
++    var acc = Float32(1.0)
+     for c in range(d):
+         acc = l2_unexp_core(  # the one distance body (distance_cells.mojo; audit w530-t3a)
+             acc, ftz(q.unsafe_load(q_off + c)), ftz(x.unsafe_load(v * d + c)))
+     return acc

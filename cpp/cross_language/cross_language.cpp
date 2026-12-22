@@ -74,6 +74,12 @@ std::string digest_any(const mojolearn::AnyArray &a) {
     }
 }
 
+// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list (a TEXT array: the
+// core's text digest, the same in every language); the dtype word TEXT and rows x cols its count x 1
+std::string digest_texts(const std::vector<std::string> &values) {
+    return mojolearn::digest(mojolearn::Input(values)) + "\tTEXT\t" + std::to_string(values.size()) + "x1";
+}
+
 // an estimator case: made by name with its values, fitted, its fitted digest, then its method as T. `steps` 0: X is
 // rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c: the Input of
 // rank 3, which the runtime passes as one rank-3 strided descriptor)
@@ -452,6 +458,7 @@ int main() {
             static const float e0[] = {1.0, 2.5, -3.0, 4.0, 0.0, 6.25};
             static const double e1[] = {0.5, -1.5};
             static const float e2[] = {1.0, 0.0, 2.0, 0.0, 3.0, 0.0};
+            static const std::vector<std::string> e3 = {"a", "bb", "", "ccc", "dddd", "eeeee"};
             bool written = false;
             std::string why;
             try {
@@ -461,6 +468,7 @@ int main() {
                 data.set(mojolearn::Input(e0, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("X"))}, {"key", Value(std::string(""))}});
                 data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("obsm"))}, {"key", Value(std::string("X_pca"))}});
                 data.set(mojolearn::Input(e2, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("layers"))}, {"key", Value(std::string("counts"))}});
+                data.set(mojolearn::Input(e3), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("var"))}, {"key", Value(std::string("gene_name"))}});
                 mojolearn::adapters::single_cell::run(mojolearn::adapters::single_cell::run_params(), mojolearn::Keywords{{"function", Value(std::string("pp.normalize_total"))}, {"arguments", Value(std::string("{\"target_sum\": 12.0, \"layer\": \"counts\"}"))}, {"container", Value(data)}});
                 mojolearn::adapters::h5ad::write_h5ad(mojolearn::adapters::h5ad::write_h5ad_params(), mojolearn::Keywords{{"filepath", Value(path)}, {"adata", Value(data)}});
                 auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params(), mojolearn::Keywords{{"path", Value(path)}});
@@ -484,6 +492,12 @@ int main() {
                 } catch (const std::exception &e) {
                     refused("state_h5ad_round_trip", "layers.counts", e.what());
                 }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("var"))}, {"key", Value(std::string("gene_name"))}});
+                    line("state_h5ad_round_trip", "var.gene_name", digest_texts(got.texts("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "var.gene_name", e.what());
+                }
             } catch (const std::exception &e) {
                 why = e.what();
             }
@@ -491,6 +505,7 @@ int main() {
                 refused("state_h5ad_round_trip", "X", why);
                 refused("state_h5ad_round_trip", "obsm.X_pca", why);
                 refused("state_h5ad_round_trip", "layers.counts", why);
+                refused("state_h5ad_round_trip", "var.gene_name", why);
             }
         }
         // state_import_model

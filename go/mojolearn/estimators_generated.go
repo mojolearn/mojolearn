@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 16
 
-const schemaHash int64 = 1074042588383808955
+const schemaHash int64 = 449796133458228248
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -64520,10 +64520,10 @@ type SingleCellData struct {
 	cloner[SingleCellData]
 }
 type SingleCellDataSetArgs struct {
-	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
+	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
 	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy). Default: None.
 	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
-	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them). Default: True.
+	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them); a list of str is always copied once. Default: True.
 	Release        Opt[int]       `ml:"release"`         // The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none. Default: 0.
 	ReleaseContext Opt[int]       `ml:"release_context"` // The argument release is called with. Default: 0.
 }
@@ -64549,29 +64549,31 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 // 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot (""
 // for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp,
 // varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array;
-// a sparse matrix is data with indices, indptr and shape; a text column is its UTF-8 bytes with
-// offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes
-// (-1 missing) with categories; a nullable array is its values with mask. By default (copy=True)
-// the container stores its own copy of the arrays, once, at the set. With copy=False they are
-// BORROWED: the container keeps them without a copy and reads them in place, so they must stay
-// alive and unchanged while it holds them (Python keeps them on the container object for you; in C,
-// C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia
-// keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the
-// default copy=True there). Setting an element again replaces it. The dimensions are checked as
-// AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has
-// n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.
+// a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied
+// once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed
+// by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or
+// numbers); a nullable array is its values with mask. By default (copy=True) the container stores
+// its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container
+// keeps them without a copy and reads them in place, so they must stay alive and unchanged while it
+// holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean
+// keep them until release is called or the container is freed; in Julia keep them referenced as
+// long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there).
+// Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and
+// layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs,
+// n_obs), and the same for var. Returns None.
 //
 // Arrays:
 //   - data: The element's values: a dense array, a sparse matrix's stored values, a categorical's
-//     codes, a nullable array's values, or a text column's UTF-8 bytes (uint8). A bool array is
-//     taken as bool.
+//     codes, a nullable array's values, or a text column: a list of str (the container stores its
+//     own copy of it, once, whatever copy says), or its UTF-8 bytes (uint8) with offsets. A bool
+//     array is taken as bool.
 //   - indices: A sparse matrix's column indices (CSR) or row indices (CSC).
 //   - indptr: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
 //   - offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values.
 //     Without offsets a text column is its values each followed by a NUL byte.
-//   - categories: A categorical's categories: numbers, or text as uint8 bytes (with
-//     category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its
-//     column order, as text.
+//   - categories: A categorical's categories: numbers, a list of str (copied once), or text as
+//     uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame
+//     stored in uns: its column order, as text.
 //   - category_offsets: The offsets of text categories (Arrow's form, count + 1 values).
 //   - mask: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of
 //     data's shape.
@@ -64585,15 +64587,15 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //   - kind: The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string',
 //     'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean',
 //     'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr:
-//     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a
-//     scalar: 'numeric-scalar'; else 'array') (default None).
+//     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str:
+//     'string-array'; a scalar: 'numeric-scalar'; else 'array') (default None).
 //   - shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows,
 //     columns) of the C-order matrix its values are (data is read as that matrix, without a copy)
 //     (default None).
 //   - ordered: Whether a categorical's categories are ordered (default False).
 //   - copy: True: the container stores its own copy of the arrays (once, at the set). False: it
-//     borrows them without a copy (keep them alive and unchanged while it holds them) (default
-//     True).
+//     borrows them without a copy (keep them alive and unchanged while it holds them); a list of
+//     str is always copied once (default True).
 //   - release: The address of a C function void release(void *context), called exactly once when
 //     the container lets this element's arrays go (the element set again or taken, or the container
 //     freed; at once with copy=True, the default); never when the set is refused. 0: none (default
