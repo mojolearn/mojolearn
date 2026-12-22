@@ -67,7 +67,7 @@ the first step), the configuration is the slot's typed words (no lookup), one ta
 borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
 gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV5`. The
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV6`. The
 tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
@@ -584,7 +584,11 @@ def _is_nan(x: Float64) -> Bool:
 # replaced it with `step_op` (an Int), still inside the unreleased V5. Lane w662 (task O): the schedule fields, device_word
 # and lr_word removed, still inside the unreleased V5. Lane w667 (task O): the group fields (group_specs, seq_groups,
 # seq_groups_at, seq_bounds, defaults, seq_defaults) added, still inside the unreleased V5.
-comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
+# V6 / 6 (audit lane w676, task O): the four lanes' layout (step_op, the schedule fields and lr_word removed, the group
+# fields, TorchGroup.initial_lr, OptimSlot.initial_lr) against the V5 layout recorded on lane/w506
+# (tools/ops/hand_numbers_slots.tsv, hash ffc9de43528a6dc1): ONE bump for the whole of task O, name and version together
+# (core/shared_slot.mojo THE RULE: a recorded layout never changes under its name, released or not).
+comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV6", 6, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
