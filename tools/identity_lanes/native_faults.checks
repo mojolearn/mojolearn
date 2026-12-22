@@ -2169,6 +2169,14 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# 
 # ((-9.333, 9.333) for (-4, 4))
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
 
+# ---- coverage-c-w650 (lane w650, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S6): the verify tests of
+# core/schema/verify_lanes.d/nn_sequential_configure_objects.json, through capi/tests/verify_lane_faults.mojo
+# test_sequential_configure_objects
+# coverage-c-w650-loss-reduction-dropped: autograd/sequential_compile_admit.mojo `_loss_into` does not read the loss
+# object's reduction word (every loss trains and evaluates as 'mean', every column);
+# identity.sequential-configure-objects.mse-sum WRONG (2.125 for 4.25) and .l1-sum WRONG (1.25 for 2.5)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w650_loss_reduction_dropped.patch	# column: cpu
+
 # ---- coverage-c-w640 (lane w640, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S3): the verify tests of
 # core/schema/verify_lanes.d/nn_sequential_conv_order.json, through capi/tests/verify_lane_faults.mojo test_sequential_torch_order
 # coverage-c-w640-conv-old-order: autograd/sequential_admit.mojo seq_layer_words reads conv1d / conv2d's bias from the

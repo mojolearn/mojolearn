@@ -224,6 +224,16 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-compile-class-weight.ignore")
 
 
+def test_sequential_configure_objects() raises:
+    # lane w650 (S6; core/schema/verify_lanes.d/nn_sequential_configure_objects.json): Sequential.configure's loss,
+    # optimizer and schedule objects; arm of native_faults.checks block coverage-c-w650 (w650_loss_reduction_dropped)
+    _matched("identity.sequential-configure-objects.mse-sum")
+    _matched("identity.sequential-configure-objects.huber-delta")
+    _matched("identity.sequential-configure-objects.smooth-l1-beta")
+    _matched("identity.sequential-configure-objects.l1-sum")
+    _matched("identity.sequential-configure-objects.sgd-step")
+
+
 def test_sequential_torch_order() raises:
     # lane w640 (S3; core/schema/verify_lanes.d/nn_sequential_conv_order.json): Sequential.conv1d / conv2d in
     # PyTorch's order with dilation, groups beside it and padding='same'; arms of native_faults.checks block
