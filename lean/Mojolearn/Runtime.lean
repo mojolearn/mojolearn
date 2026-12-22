@@ -79,6 +79,16 @@ def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := 
 /-- An array over raw little-endian bytes of `dtype` (no copy). -/
 def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype, -1⟩
 
+/-- A FRESH copy of an array the core writes (lane w682b: a function's in-place array, `nn.init`'s tensor,
+`clip_grad_norm_`'s gradients): its storage copied once into a new buffer only the call holds, so the core never
+writes the caller's value, which may be shared. A sparse matrix or a table is the array itself (nothing of it is
+written: the core refuses it there in its words). -/
+def fresh (a : NDArray) : NDArray :=
+  match a.buffer with
+  | .bytes b => { a with buffer := .bytes (b.copySlice 0 (ByteArray.mkEmpty b.size) 0 b.size) }
+  | .floats f => { a with buffer := .floats (f.foldl (init := FloatArray.mkEmpty f.size) (fun acc x => acc.push x)) }
+  | _ => a
+
 /-- A float64 vector of the values. -/
 def vector (xs : Array Float) : NDArray := ofFloatArray ⟨xs⟩ #[xs.size]
 
@@ -657,6 +667,15 @@ def blockNamed (xs : Array (String × NDArray)) : Array (String × NDArray) := x
 /-- A function's NAMED array list: each item under "key.name". -/
 def listNamed (key : String) (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
   xs.map fun (n, a) => (key ++ "." ++ n, Option.some a)
+
+/-- A function's answer with the copies the core wrote of the arrays it reads then writes (lane w682b:
+`clip_grad_norm_`'s gradients, `NDArray.fresh`), after its outputs by name: a Lean array is a value, so the caller's is
+never written and the written copy is returned. `single` names the one output of a function that has one (its answer
+is that output itself); "" for a function of several (its answer is `Value.fields`). -/
+def withWritten (v : Value) (single : String) (written : Array (String × Value)) : Value :=
+  match v with
+  | .fields fs => if single.isEmpty then .fields (fs ++ written) else .fields (#[(single, v)] ++ written)
+  | other => .fields (#[(single, other)] ++ written)
 
 /-- A parameter whose value goes as ONE nested value (a param grid, a JSON-text parameter): the core reads it whole. -/
 def asTree (a : Arg) : Arg :=

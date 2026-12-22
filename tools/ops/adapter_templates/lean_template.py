@@ -1351,6 +1351,16 @@ def lean_functions(plans, namespaces, estimators):
                     a = arrays.get(s["name"])
                     if a is None or a["part_of"] or a["adapter_filled"]:
                         continue
+                    if a.get("inplace") and a.get("optional"):
+                        # lane w682b: an optional array the core writes in place (fft's / special's out=) is served
+                        # by returning, as an out= value is (below): a Lean array is a value, never written in place
+                        # (src/capi/tests/stand_in/language_facts.json "lean"); it was an argument, which the C file
+                        # lent and the core wrote
+                        notes.append((path, a["name"], "LEFT: %s= (an array written in place): a Lean array is a "
+                                      "value; the output is returned" % a["name"]))
+                        continue
+                    if a.get("inplace") and a["list"] and a["named"]:
+                        raise Refused("a named list the core writes in place (%s) has no Lean form" % a["name"])
                     kind = ("named" if a["named"] else "list") if a["list"] else (
                         "required" if (not a["optional"] and not a["none_positional"]) or
                         s["name"] in required else "optional")
@@ -1397,8 +1407,22 @@ def function_text(f, slot):
     args, arrays, values = [], [], []
     shown = []
     source = None
+    # lane w682b: an array the core WRITES (the schema's "inplace": nn.init's tensor, clip_grad_norm_'s grads) goes as
+    # a FRESH copy (Runtime.lean NDArray.fresh): a Lean array is a value and may be shared, so the caller's is never
+    # written. One read then written ("inplace" without "overwrite") is bound once (`lets`) and returned after the
+    # outputs under its name (`written`, Runtime.withWritten); an overwrite one's values are the function's output
+    lets, written = [], []
     for what, pname, kind, spec in f["lean_signature"]:
         c = ident(camel(pname))
+        src = c  # the array's expression in the call (its binder `c`, or its fresh copy)
+        if what == "array" and spec.get("inplace"):
+            fresh = ("%s.map NDArray.fresh" if kind == "list" else "NDArray.fresh %s") % c
+            if spec.get("overwrite"):
+                src = "(%s)" % fresh
+            else:
+                lets.append("  let %s' := %s" % (c, fresh))
+                written.append((pname, kind, c + "'"))
+                src = c + "'"
         if what == "source":
             args.append("(%s : Value)" % c)
             source = c
@@ -1422,12 +1446,12 @@ def function_text(f, slot):
                 shown.append("`%s` (named arrays, %s)" % (camel(pname), dt))
             elif kind == "list":
                 args.append("(%s : Array NDArray)" % c)
-                arrays.append(("list", pname, c))
-                shown.append("`%s` (a list of arrays, %s)" % (camel(pname), dt))
+                arrays.append(("list", pname, src))
+                shown.append("`%s` (a list of arrays, %s%s)" % (camel(pname), dt, written_note(spec)))
             elif kind == "required":
                 args.append("(%s : NDArray)" % c)
-                arrays.append(("one", pname, "(Option.some %s)" % c))
-                shown.append("`%s` (%s)" % (camel(pname), dt))
+                arrays.append(("one", pname, "(Option.some %s)" % src))
+                shown.append("`%s` (%s%s)" % (camel(pname), dt, written_note(spec)))
             else:
                 args.append("(%s : Option NDArray := Option.none)" % c)
                 arrays.append(("optional", pname, c))
@@ -1487,9 +1511,30 @@ def function_text(f, slot):
     # (core/function_call.mojo `_nest_outputs`, its `drop` list), so there was nothing left to filter.)
     # (Deleted, lane thin3-g3: the Runtime.textForms wrap of a utf8 / json / bool U8 output; the core answers it as ONE
     # TEXT value or BOOL, thin2-core row 32)
+    if written:
+        # lane w682b: the copies the core wrote of the arrays it reads then writes, after the outputs by name
+        # (Runtime.withWritten; `single` the one output's name of a one-output function, whose answer is that output)
+        items = ", ".join("(%s, %s)" % (lean_string(n), ("Value.list (%s.map Value.array)" if k == "list"
+                                                          else "Value.array %s") % e) for n, k, e in written)
+        text += " The arrays written in place are copied first (a Lean array is a value) and returned after the " \
+                "outputs: %s." % ", ".join("`%s`" % n for n, _k, _e in written)
+        return [doc(text),
+                "def %s %s : IO Value := do" % (f["lean_name"], " ".join(args))] + lets + [
+                "  let v ← %s" % call,
+                "  pure (Runtime.withWritten v %s #[%s])" % (lean_string(outs[0] if len(outs) == 1 else ""), items),
+                ""]
     return [doc(text),
             "def %s %s : IO Value :=" % (f["lean_name"], " ".join(args)),
             "  %s" % call, ""]
+
+
+def written_note(spec):
+    """lane w682b: the doc words of an array the core writes (NDArray.fresh: a copy, the caller's never written)."""
+    if not spec.get("inplace"):
+        return ""
+    if spec.get("overwrite"):
+        return "; written as a fresh copy, its values returned"
+    return "; a copy written, returned by name"
 
 
 # (Deleted, lane adapters-thin K3: `outputs_shaping`, the Runtime.shapeOutputs cut / container table of a function's
