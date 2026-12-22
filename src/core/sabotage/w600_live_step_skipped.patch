@@ -1,8 +1,7 @@
 --- a/sequence/model_live_step.mojo
 +++ b/sequence/model_live_step.mojo
-@@ -327,4 +327,4 @@
-     if form == LIVE_FORM_OPT:
--        for r in range(req.ranges()):  # driver-loop: over the update ranges (one, or a run of a group's tensors)
-+        for r in range(0):  # SABOTAGE w600-live-step-skipped: a bound step steps nothing (the op_opt forms)
-             var lo = req.range_word(r, 0)
-             var hi = req.range_word(r, 1)
+@@ -316,3 +316,3 @@
+     var state_at = (0, 0)  # Adafactor: the running sums of the rows and the columns (its state's layout)
+-    for r in range(req.ranges()):  # driver-loop: over the update ranges (one, or one a parameter group)
++    for r in range(0):  # SABOTAGE w600-live-step-skipped: a bound step steps nothing (every form)
+         if form == LIVE_FORM_OPT:
