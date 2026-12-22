@@ -17,6 +17,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
   `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));
   `nn.init.kaiming_uniform_`'s default is PyTorch's a = 0 (bound sqrt(6 / fan_in)).
+- The array an `nn.init` function fills is never read: an uninitialised float64 or column-major array (`np.empty`,
+  an R matrix) is filled and written back as it is given. C++ offers these functions and `clip_grad_norm_`, taking
+  the array as a writable `mojolearn::InOut` (a non-const vector, array, span, matrix or pointer with its extents).
 
 ### Sequential(layer, layer, ...) in every language
 
