@@ -491,7 +491,11 @@ operation's math, on any column or in any kernel, is a defect.
   2026-12-19: "why not just have 1 fucking model? ... 1 model 1 tokenizer"). Only the release tier runs them; their rows
   are in `docs/tests/latest/` (each GPU gate writes its device table in its own job) and the release gate requires
   them. A required file that is absent makes the check red, never skipped. The separate evidence tools are removed.
-  There is no cross-language identity test.
+  The cross-language identity test (the same cases from all ten languages on the CPU, NVIDIA, AMD and Apple
+  columns) and the joint AMD + NVIDIA training test are each run ONCE, ad hoc, on request (Andrew, 2026-12-23: "ONE
+  TIME ONE TIME ONLY"; `tools/ops/cross_language_once.sh`, `tools/ops/cross_vendor_once.sh`), never by CI, verify, a
+  release or a tier; their passing records are `docs/verification/cross-language-identity.json` and
+  `docs/verification/cross-vendor-training.json`, committed so they are in the release archive.
 - **Mojo test programs outside verify stay where they are valuable (Andrew, 2026-12-15: "i think we should do it
   this way").** The Mojo checks hold numerical correctness, internal state, memory lifetimes and difficult edge
   cases; they are not shipped and they are not removed for being outside verify. Only a check whose coverage a
