@@ -690,7 +690,13 @@ def method_form(e, m):
         return "rows", None
     if form == "scalar":
         return "scalar", None
-    return None, "C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass"
+    if form == "self" and not m.get("result_object"):
+        # lane w620c (a parity defect: every method of another operation that returns the model, Python's `return
+        # self`, was left out of C++ (141 header lines: TfidfTransformer / FeatureHasher / DictVectorizer.fit, the
+        # set_* and *_ methods ...) while Python serves it through call_named): the ONE call_result
+        # (mojolearn_member_call_named with n_dst 0, the RESULT read by no one), then the model, as `fit` returns it
+        return "self_call", None
+    return None, "C++ runtime: output form %s of operation %s has no C++ form in this pass" % (form, op)
 
 
 #: the MOJOLEARN_INPUT_* bits of capi/mojolearn_core.h by value (gen_member_schema.py INPUT_BITS), in bit order: the
@@ -1332,6 +1338,15 @@ def _method_body(e, cls, m, form, names, name):
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
+        out.append("        return *this;")
+        out.append("    }")
+    elif form == "self_call":
+        # lane w620c (method_form): another operation that returns the model (Python's `return self`): its one
+        # call_result, then the model
+        out.append("    /// %s(%s): runs the method on the model and returns the model." % (shown_name, shown))
+        out += keyword_doc(m)
+        out.append("    %s &%s(%s) {" % (cls, name, params))
+        out.append("        (void)call_result(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
         out.append("    }")
     elif form == "result" and m.get("ragged"):
