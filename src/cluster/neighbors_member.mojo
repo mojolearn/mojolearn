@@ -2508,11 +2508,14 @@ def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
     # lane w694: X is given when it has rows: the core SIZES a call with X's extents and no words yet (data 0), so
     # `x.given()` read a sized X as None and refused n_neighbors in the X=None words (member case
     # csmoke_b.p3nbr_kneighbors_case: n_neighbors=7 of 6 fitted rows with 2 queries); the dst rows below read the same
-    if call[].x.rows > 0:
+    # (lane w696: by its extents, rows or columns: an EMPTY X (0 rows, its columns) is a given X, sized 0 rows for the
+    # core's empty-X path, never the X=None self query)
+    var x_given = call[].x.rows > 0 or call[].x.cols > 0
+    if x_given:
         neighbor_k_admit(k, slot[].rows)
     else:
         _knn_self_k_admit(k, slot[].rows)  # w520-s2-audit: X=None leaves each row out of its own neighbours
-    call[].dst.rows = call[].x.rows if call[].x.rows > 0 else slot[].rows
+    call[].dst.rows = call[].x.rows if x_given else slot[].rows
     call[].out_cols = k
     call[].out_dtype = MEMBER_F32
     call[].classes = 0

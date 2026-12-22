@@ -1827,7 +1827,9 @@ def _lof_k(slot: _SlotPtr, call: _CallPtr, nq: Int) raises -> Int:
     # left out of its own neighbours), '<=' for a given X
     if k < 1:
         raise Error("ValueError: Expected n_neighbors > 0. Got " + String(k))
-    var self_query = call[].x.rows == 0  # (lane w694) rows, not words: the sizing call carries X's extents only
+    # (lane w694) extents, not words: the sizing call carries X's extents only; (lane w696) rows OR columns, so an
+    # EMPTY X (0 rows, its columns) is a given X, never the X=None self query
+    var self_query = call[].x.rows == 0 and call[].x.cols == 0
     var limit = slot[].rows - 1 if self_query else slot[].rows
     if k > limit:
         raise Error("ValueError: Expected n_neighbors " + (String("<") if self_query else String("<="))
@@ -4749,7 +4751,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("NotFittedError: mojolearn: call fit before kneighbors")
         # (lane w694) X is given when it has rows: the core sizes with X's extents and no words yet (data 0), so
         # `x.given()` sized a given X as None (the fitted rows, the X=None limit)
-        var asked_rows = call[].x.rows if call[].x.rows > 0 else slot[].rows
+        # (lane w696: rows or columns, as `_lof_k`: an empty X is a given X)
+        var asked_rows = call[].x.rows if (call[].x.rows > 0 or call[].x.cols > 0) else slot[].rows
         call[].dst.rows = asked_rows
         call[].out_cols = _lof_k(slot, call, asked_rows)
         call[].out_dtype = MEMBER_F32
