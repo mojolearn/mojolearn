@@ -600,7 +600,6 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
-    _nested_log_proba(nested)  # lane w695b: its class's own predict_log_proba, for a META that forwards it
     # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER): one family compare for every other leaf
     meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, entry[].record.cv_spec)
     if len(entry[].record.aux_parts) > 0:
@@ -834,6 +833,11 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     var foreign = List[Int]()  # lane meta-cross: pairs (nested index, the other library's clone), the entry's from the mint
     var lent = List[List[Float32]]()  # lane nested-meta P3 a3: the nested lent array words, the entry's from the mint
     for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
+        # lane w695b: THE ONE PLACE a nested plan takes its class's own predict_log_proba words (`_nested_log_proba`):
+        # every C admission of every kind mints its nested plans here, whatever built the clone (a state handle, a
+        # search's candidate made from settings each fit, a copied base plan, a renewed search), so a search's
+        # candidates carry them as an RFE's or a Pipeline's estimator does. Once per nested estimator per admission
+        _nested_log_proba(nested[u])
         plans.append(nested[u].plan.copy())
         masks.append(nested[u].mask)
         for j in range(len(nested[u].owned)):  # small-loop(the clones of one nested META)

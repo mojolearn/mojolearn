@@ -1,10 +1,9 @@
 diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -611,5 +611,5 @@ def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) -> Bool:
--    if plan.log_proba_op < 0 or plan.log_proba_query < 0 or plan.log_proba_dtype != inner.dst.dtype:
-+    if True or plan.log_proba_op < 0 or plan.log_proba_query < 0 or plan.log_proba_dtype != inner.dst.dtype:  # SABOTAGE w695b-log-proba-not-forwarded (lane w695b): a META never asks its final estimator's own predict_log_proba
+@@ -617,4 +617,4 @@ def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) raises -> Bool:
+-    if plan.log_proba_op < 0 or plan.log_proba_query < 0:
++    if True or plan.log_proba_op < 0 or plan.log_proba_query < 0:  # SABOTAGE w695b-log-proba-not-forwarded (lane w695b): a META never asks its final estimator's own predict_log_proba
          return False
-     inner.flags = flags | MEMBER_FAMILY_QUERY
-     inner.block = plan.log_proba_query
-     return True
+     var same = plan.log_proba_dtype == inner.dst.dtype
+     if not same and not (plan.log_proba_dtype == MEMBER_F32 and inner.dst.dense_host(MEMBER_F64)):

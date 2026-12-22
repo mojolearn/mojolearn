@@ -6310,8 +6310,8 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var own_log = log_proba and meta_log_proba_own(plan, inner, call[].flags)
     if not own_log:
         inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
-    member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, plan.log_proba_op if own_log else operation, inner)
+        member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
+        _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
     if log_proba and not own_log:
@@ -8192,8 +8192,8 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var own_log = log_proba and meta_log_proba_own(plan, inner, call[].flags)
     if not own_log:
         inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) if log_proba else call[].flags
-    member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
-    _ = member_call(plan.member, plan.log_proba_op if own_log else operation, inner)
+        member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
+        _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
     call[].out_cols = inner.out_cols

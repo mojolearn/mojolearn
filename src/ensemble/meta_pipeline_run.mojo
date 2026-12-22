@@ -600,20 +600,52 @@ def meta_log_in_place(dst: MemberMatrix) raises:
     host_parallelize(_part, tasks)
 
 
-def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) -> Bool:
+def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) raises -> Bool:
     """THE FINAL ESTIMATOR'S OWN predict_log_proba (lane w695b): when the nested `plan` carries its class's own method
-    (core/member_abi.mojo MemberPlan.log_proba_op, set at the META's construction: ensemble/meta_admit.mojo
-    `_nested_log_proba`) and that method writes the dtype of the dst the caller sized (by predict_proba's shape),
-    `inner` is made that method's call (its family query and block on the caller's `flags`) and True is answered: the
-    caller then calls `plan.log_proba_op` and takes no log. False: `inner` untouched, the caller asks predict_proba
-    and takes `meta_log_in_place` (a class without its own method, or one that writes another dtype). scikit-learn's
-    RFE, Pipeline and searches call `estimator_.predict_log_proba`, which a discriminant or naive Bayes class answers
-    in the log domain (finite where its float32 probability is 0; the log of predict_proba answered -inf there). Set
-    `inner.dst` first. Three integer compares, once per predict_log_proba call of a META; nothing for any other call."""
-    if plan.log_proba_op < 0 or plan.log_proba_query < 0 or plan.log_proba_dtype != inner.dst.dtype:
+    (core/member_abi.mojo MemberPlan.log_proba_op, set at the META's admission: ensemble/meta_admit.mojo
+    `_nested_log_proba`), `inner` (its state, x and dst set by the caller) is made that method's call (its family
+    query and block on the caller's `flags`, the plan's call-stage option words) and CALLED here; True: the dst holds
+    the answer and the caller takes no log. False: `inner` untouched and nothing called; the caller asks
+    predict_proba and takes `meta_log_in_place` (a class without its own method, or one whose dtype cannot fill the
+    dst). scikit-learn's RFE, Pipeline and searches call `estimator_.predict_log_proba`, which a discriminant or
+    naive Bayes class answers in the log domain (finite where its probability rounds to 0; the log of predict_proba
+    answered -inf there). THE DST'S DTYPE: the caller sized it by predict_proba, which an image with float64
+    probabilities (NB_ROUTE_PROBA64) writes as float64 while the class's log method writes float32: the method then
+    answers into its own float32 rows and each word is widened into the dst (exact; row tasks across the host
+    cores). A few integer compares once per predict_log_proba call of a META, and that one n x k pass in place of
+    the log pass; nothing for any other call."""
+    if plan.log_proba_op < 0 or plan.log_proba_query < 0:
+        return False
+    var same = plan.log_proba_dtype == inner.dst.dtype
+    if not same and not (plan.log_proba_dtype == MEMBER_F32 and inner.dst.dense_host(MEMBER_F64)):
         return False
     inner.flags = flags | MEMBER_FAMILY_QUERY
     inner.block = plan.log_proba_query
+    member_call_options(plan, inner)
+    if same:
+        _ = member_call(plan.member, plan.log_proba_op, inner)
+        return True
+    var wide = inner.dst
+    var n = wide.rows
+    var k = wide.cols
+    var narrow = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    var src = Int(narrow.unsafe_ptr())
+    inner.dst = MemberMatrix(src, n, k, MEMBER_F32)
+    _ = member_call(plan.member, plan.log_proba_op, inner)
+    inner.dst = wide
+    var data = wide.data
+    var tasks = max(1, min(n, native_unit_cores()))
+    var per = (n + tasks - 1) // tasks
+
+    def _widen(t: Int) {imm src, imm data, imm n, imm k, imm per}:
+        var from32 = _F32P(unsafe_from_address=src)
+        var to64 = _F64P(unsafe_from_address=data)
+        for i in range(t * per * k, min(n, (t + 1) * per) * k):
+            to64[i] = Float64(from32[i])
+
+    if n * k > 0:
+        host_parallelize(_widen, tasks)
+    _ = len(narrow)  # read through `src` by the call and the tasks above
     return True
 
 
@@ -669,8 +701,8 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], word
             own_log = log_proba and not device and meta_log_proba_own(plan, inner, call.flags)
             if not own_log:
                 inner.flags = (call.flags & ~MEMBER_FAMILY_QUERY) if log_proba else call.flags
-            member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
-            _ = member_call(plan.member, plan.log_proba_op if own_log else operation, inner)
+                member_call_options(plan, inner)  # the step's call-stage option words, after the flags (lane nested-meta)
+                _ = member_call(plan.member, operation, inner)
             call.value = inner.value
             call.out_cols = inner.out_cols
     except error:
