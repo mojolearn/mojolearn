@@ -142,7 +142,9 @@ def test_julia(states):
     text = "\n".join(jl._xl_states_jl(PLANS, offered, by_path, methods))
     assert 'ML.set(data, permutedims(reshape(Float64[0.5, -1.5], 2, 1)); slot = "obsm", key = "X_pca")' in text
     assert "back = ML.adapters.h5ad.read_h5ad(; path = path)" in text
-    assert 'ML.run(program, Dict("Input3" => x))' in text and "x = fill(Float32(0.5), 1, 1, 28, 28)" in text
+    # (audit w651a: the inputs by name are the `arrays` keyword: runtime.jl _call_rich's named block; a Dict given by
+    # position went as one array item)
+    assert 'ML.run(program; arrays = Dict("Input3" => x))' in text and "x = fill(Float32(0.5), 1, 1, 28, 28)" in text
 
 
 def test_r(states):
@@ -183,7 +185,11 @@ def test_lean(states, monkeypatch):
     text = "\n".join(defs)
     assert "let back ← Mojolearn.Adapters.H5ad.readH5ad (path := Arg.given (.text path))" in text
     assert "(adata := Arg.given (.estimator d.model))" in text
-    assert 'Mojolearn.ImportedProgram.run p #[("Input3", x)]) "outputs"))' in text
+    # (audit w651a: the answers read with the runtime's Value.field? / Value.items?; no fieldOf / firstItem copy)
+    assert 'digestOf "state_h5ad_round_trip" "obsm.X_pca" ((Value.field? got "data").getD Value.none)' in text
+    assert 'let answer ← Mojolearn.ImportedProgram.run p #[("Input3", x)]' in text
+    assert "(((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" in text
+    assert "def fieldOf" not in text and "def firstItem" not in text
     assert calls == ["  stateCase0 ran", "  stateCase1 ran"]
 
 
@@ -193,8 +199,13 @@ def test_mojo(states):
     defs, calls, structs, imports = mj._xl_states_mojo(PLANS, offered)
     text = "\n".join(defs)
     assert "MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), slot=String(\"obsm\")" in text
-    assert "var back = SingleCellData(wrapped=answered.member())" in text
-    assert "program.member.call_admit_arrays(MEMBER_OP_PREDICT, 2000," in text
+    assert "var data = SingleCellData()" in text and "var back = SingleCellData(wrapped=answered.member())" in text
+    # (AGENTS.md part 6: no local named `read`)
+    assert "var read_answer = function_call(" in text and "var read = " not in text
+    # (audit w651a: the generated run, its rank-4 input in its stated extents: MemberMatrix.with_shape; no hand-made
+    # Member.call_admit_arrays)
+    assert "arrays.append(MemberMatrix(Int(x.unsafe_ptr()), 784, 0, MEMBER_F32).with_shape(extents))" in text
+    assert "var answer = program.run(array_keys, arrays)" in text and "call_admit_arrays" not in text
     assert 'field_array(answer, String("outputs.0"), "F32")' in text
     assert [c[0] for c in calls] == ["state_case_0", "state_case_1"] and "ImportedProgram" in structs
-    assert any("MEMBER_OP_PREDICT" in line for line in imports)
+    assert "from std.os import mkdir, remove, rmdir" in imports and not any("MEMBER_OP_" in i for i in imports)
