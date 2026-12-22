@@ -916,7 +916,7 @@ def build_paths_of(keys: Keys, repo: Path, env: dict, prefix=()) -> tuple[dict |
 
 class EarlyPut:
     """A FINISHED UNIT IS STORED AT ONCE (module note above) for one build of `names` into `out_dir`.
-    `line(text)`: one line of the build's output. `settle(rc)`: after the build, the early puts finished and checked
+    `line(text)`: one line of the build's output. `settle()`: after the build, the early puts finished and checked
     against the build's own rows; returns the libraries stored at once whose row the build wrote alike (the caller's
     end put leaves them out). `status(why)`: the lines a stopped build ends with. `describe` / `paths` / `m`: the tests'
     (describe_library, build_paths_of's paths, the unit map)."""
