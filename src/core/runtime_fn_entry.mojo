@@ -348,8 +348,10 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
             # array goes): THE TEXT DIGEST, Python's digest of the same list (core/runtime_digest_value.mojo
             # `runtime_digest_texts`); its value count is its first extent (a TEXT array is [values], or rank 2
             # [values, bytes] / the labels' [values, 1]: core/function_call.mojo THE LAYOUT; a list has one axis). One
-            # compare for every other array
-            return np_json_text(runtime_digest_texts(a[3], q[4]))
+            # compare for every other array. (audit lane w669a: a rank-2 [values, bytes] array's byte count bounds the
+            # read, by THE LAYOUT's own rule, cols >= rows; was read unbounded)
+            var limit = q[5] if q[7] == 2 and q[5] >= q[4] else -1
+            return np_json_text(runtime_digest_texts(a[3], q[4], limit))
         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
     if operation == RUNTIME_OP_ACTIVITY_BEGIN:
         activity_begin()

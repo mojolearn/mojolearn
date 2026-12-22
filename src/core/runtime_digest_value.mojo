@@ -50,7 +50,6 @@ from core.native_archive_write import NativeArchiveMember, archive_owned, archiv
 from core.fitted_digest import fitted_digest_hex
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
 from core.member_schema_text import schema_parse_float
-from core.text_utf8 import text_utf8_first_invalid  # lane w669: the text rule of a list of str digested as a TEXT array
 
 comptime DIGEST_NODE_NONE = 0
 comptime DIGEST_NODE_BOOL = 1
@@ -234,12 +233,15 @@ def _text_of(raw: List[UInt8]) -> String:
     return text^
 
 
-def _code_points(raw: List[UInt8]) -> List[UInt32]:
-    """The str's code points from its UTF-8 bytes ('surrogatepass' sequences decode to their surrogate, as Python's
-    str holds them). The adapter's bytes come from a str, so they are well formed."""
-    var out = List[UInt32](capacity=len(raw))
+def _code_points_at(address: Int, n: Int) -> List[UInt32]:
+    """The str's code points from its `n` UTF-8 bytes at `address` ('surrogatepass' sequences decode to their
+    surrogate, as Python's str holds them). The adapter's bytes come from a str, so they are well formed. THE ONE
+    DECODE of the structure walk's str leaves (`_code_points`) and of a TEXT array's values (`runtime_digest_texts`,
+    read in place: audit lane w669a, was a copy of each value's bytes first)."""
+    var raw = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    var out = List[UInt32](capacity=n)
     var i = 0
-    while i < len(raw):  # small-loop(the bytes of one text)
+    while i < n:  # small-loop(the bytes of one text)
         var c = Int(raw[i])
         if c < 0x80:
             out.append(UInt32(c))
@@ -248,10 +250,17 @@ def _code_points(raw: List[UInt8]) -> List[UInt32]:
         var extra = 1 if c < 0xE0 else (2 if c < 0xF0 else 3)
         var point = c & (0x1F if extra == 1 else (0x0F if extra == 2 else 0x07))
         for k in range(extra):  # small-loop(the continuation bytes of one code point)
-            if i + 1 + k < len(raw):
+            if i + 1 + k < n:
                 point = (point << 6) | (Int(raw[i + 1 + k]) & 0x3F)
         out.append(UInt32(point))
         i += 1 + extra
+    return out^
+
+
+def _code_points(raw: List[UInt8]) -> List[UInt32]:
+    """`_code_points_at` of a leaf's bytes."""
+    var out = _code_points_at(Int(raw.unsafe_ptr()), len(raw))
+    _ = len(raw)  # read through its address above
     return out^
 
 
@@ -419,6 +428,17 @@ def _one(name: String, dtype: String, width: Int, var bytes: List[UInt8]) -> Nat
     return archive_owned(name, dtype, shape^, width, bytes^)
 
 
+def _str_list_member(name: String, strings: List[List[UInt32]]) raises -> NativeArchiveMember:
+    """`_npz_list` of a flat list of str: numpy's '<U<w>' array of its code points, shape (count,). THE ONE BODY of a
+    list of str's digest member (audit lane w669a): the structure walk's flat list of str leaves (`_list_member`) and
+    a list of str given as a TEXT array (`runtime_digest_texts`) both make it here, so the two cannot drift."""
+    var shape: List[Int] = [len(strings)]
+    var member = archive_unicode(name, strings)
+    member.strides = archive_contiguous_strides(shape, member.width, False)
+    member.shape = shape^
+    return member^
+
+
 def _list_member(name: String, nodes: DigestNodes, node: Int) raises -> NativeArchiveMember:
     """`_npz_list` of a flat list: one dtype for all of it."""
     ref kids = nodes.kids[node]
@@ -448,10 +468,7 @@ def _list_member(name: String, nodes: DigestNodes, node: Int) raises -> NativeAr
         var strings = List[List[UInt32]](capacity=n)
         for i in range(n):  # small-loop(one code-point copy per text leaf)
             strings.append(_code_points(nodes.text[kids[i]]))
-        var member = archive_unicode(name, strings)
-        member.strides = archive_contiguous_strides(shape, member.width, False)
-        member.shape = shape^
-        return member^
+        return _str_list_member(name, strings)
     if raw == n:
         var width = 1
         for i in range(n):  # small-loop(the widest bytes leaf)
@@ -520,7 +537,7 @@ def _leaf_member(name: String, nodes: DigestNodes, node: Int, items: DigestItems
     return _list_member(name, nodes, node)
 
 
-def runtime_digest_texts(data: Int, count: Int) raises -> String:
+def runtime_digest_texts(data: Int, count: Int, limit: Int) raises -> String:
     """THE TEXT DIGEST (lane w669, task L2 (B)): `mojolearn.digest(list_of_str)` of a list of str given as a TEXT
     array (`count` values, each value's UTF-8 followed by one NUL: every language's list of str where an array goes;
     core/runtime_fn_entry.mojo RUNTIME_OP_DIGEST), the SAME 64 hex digits the structure walk above gives the same list
@@ -534,33 +551,34 @@ def runtime_digest_texts(data: Int, count: Int) raises -> String:
     ('<U2': a b b 0) differ, and two equal lists give one digest in every language. An empty list is numpy's empty
     float64 array (Python's np.array([])), as the walk hashes it.
 
-    One pass over the bytes cuts the values (serial by nature: value k starts after value k - 1's NUL; a TEXT array
-    carries no byte count) and decodes each value's code points once; the hash is the parallel part. Once per call."""
+    One pass over the bytes cuts the values (serial by nature: value k starts after value k - 1's NUL; a rank-1 TEXT
+    array carries no byte count) and decodes each value's code points once, in place (`_code_points_at`); the member is
+    made by the ONE body the structure walk's flat list of str uses (`_str_list_member`); the hash is the parallel
+    part. `limit` >= 0 (a rank-2 [values, bytes] array) bounds the read: fewer values in its bytes are refused. The
+    bytes are already valid UTF-8: core/function_call.mojo `_text_arrays_valid` checks every TEXT array of a call once
+    where it enters (a missing value's or a no-str value's mark, 0xFF / 0xFE, is refused there in words), so nothing
+    is checked again here (audit lane w669a: was a second UTF-8 pass over the bytes, and a copy of each value's bytes
+    before its decode). Once per call."""
     var name = String("value_")
     var members = List[NativeArchiveMember]()
-    var shape: List[Int] = [max(count, 0)]
     if count <= 0:
+        var shape: List[Int] = [0]
         members.append(archive_owned(name, "<f8", shape^, 8, List[UInt8]()))
         return fitted_digest_hex(String("Result"), members)
     var src = _U8P(unsafe_from_address=data)
+    var bound = limit if limit >= 0 else Int.MAX
     var strings = List[List[UInt32]](capacity=count)
     var at = 0
     for _ in range(count):  # serial by nature: value k starts after value k - 1's NUL
-        var raw = List[UInt8]()
-        while src[at] != 0:  # this value's bytes
-            raw.append(src[at])
+        var start = at
+        while at < bound and src[at] != 0:  # this value's bytes
             at += 1
+        if at >= bound:
+            raise Error("ValueError: digest(): value is a TEXT array of " + String(count) + " values whose "
+                + String(limit) + " bytes hold fewer NUL-ended values")
+        strings.append(_code_points_at(data + start, at - start))
         at += 1
-        strings.append(_code_points(raw))
-    if text_utf8_first_invalid(data, at) >= 0:
-        # a missing value or a value that is no str (the adapters' marks, bytes 0xFF / 0xFE: never UTF-8) has no
-        # characters to hash; refused in words, never hashed as something else (one check, once per call)
-        raise Error("ValueError: digest(): a list of str holds a value that is not valid UTF-8 text (a missing value "
-            + "or a value that is no str); give the list as its str values")
-    var member = archive_unicode(name, strings)
-    member.strides = archive_contiguous_strides(shape, member.width, False)
-    member.shape = shape^
-    members.append(member^)
+    members.append(_str_list_member(name, strings))
     return fitted_digest_hex(String("Result"), members)
 
 
