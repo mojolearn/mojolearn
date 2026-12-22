@@ -2706,13 +2706,37 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
     _ = exported.unsafe_ptr()
 
 
+def _declared_width(slot: _SlotP) -> Int:
+    """The input width the model's first layer declares (nn.Linear(784, 128)'s in_features, nn.LayerNorm(784)'s
+    normalized_shape), 0 when it declares none or when a layer takes its size from the sample's shape
+    (`seq_needs_shape`: then the width alone sizes nothing). One rule for state_dict before a fit and load_state_dict
+    (lane w677a: each carried its own copy of the shape loop). Once per call, over the declared sizes (a few)."""
+    if seq_needs_shape(slot[].desc):
+        return 0
+    var width = 0
+    for k in range(len(slot[].desc.declared)):  # small-loop(the declared sizes still to check)
+        ref want = slot[].desc.declared[k]
+        if want.layer == 0 and (want.code == SEQ_DECL_SIZE_IN_FEATURES or want.code == SEQ_DECL_SIZE_NORMALIZED):
+            width = want.size
+    return width
+
+
 def _state_program(slot: _SlotP, what: String) raises -> Bool:
-    """The kept program state_dict / load_state_dict read the tensors of; True when the model has no parameters yet
-    (lane w677, S6: PyTorch's modules hold their parameters from construction, so state_dict() before a fit answers
-    the parameters a fit with the default seed 0 starts from, `_export_all`'s initial form; a fit with another seed
-    draws its own). Built for the fitted inputs, else for input_shape, else for the size the first layer declares
-    (nn.Linear(784, 128)) when no layer needs the sample's shape; otherwise refused in words, as PyTorch's Lazy modules
-    (whose sizes come from the input) hold no tensor before their first forward. Once per call."""
+    """The kept program state_dict / load_state_dict read the tensors of; True when the model has no parameters yet.
+    THE ONE RULE (lane w677, S6; audit w677a): a model's parameters before a fit are a function of its description,
+    its input size and the fit's seed, nothing stored: state_dict() before a fit answers the parameters `fit(X, y)`
+    with its default seed (seed=0) starts from, computed on request by the fit's own body (autograd/model.mojo
+    model_init_params, through MODEL_EXPORT_PARAMS' initial form, `_export_all`), on the program the fit builds for
+    that input size (`_program` with input_shape, or the first layer's declared width for a matrix X: fit's own
+    (width, sample, ranked), `_fit` / `_fit_sample`), so the two are the same bits on every column; a float64 /
+    float16 model's are those float32 words converted once, as its fit starts from them (seq_wide.mojo
+    _init_params). A fit with another seed draws its own (PyTorch draws at construction from its global generator; our
+    fit takes the seed). Nothing is kept, so a fit that follows pays nothing and initialises once, and each
+    state_dict() before a fit pays one initialisation (only callers who ask). The model has no parameters of its own
+    until a fit, a step or a load gives them. Built for the fitted inputs, else for input_shape, else for the size
+    the first layer declares when no layer needs the sample's shape (`_declared_width`); otherwise refused in words,
+    as PyTorch's Lazy modules (whose sizes come from the input) hold no tensor before their first forward. Once per
+    call."""
     if slot[].has_params:
         _fitted_program(slot)
         return False
@@ -2721,15 +2745,8 @@ def _state_program(slot: _SlotP, what: String) raises -> Bool:
     if slot[].desc.has_shape:
         _program(slot, 0, slot[].desc.shape, True)
         return True
-    var uses_shape = False
-    for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
-        uses_shape = uses_shape or slot[].desc.layers[k].code >= 9
-    var width = 0
-    for k in range(len(slot[].desc.declared)):  # small-loop(the declared sizes still to check)
-        ref want = slot[].desc.declared[k]
-        if want.layer == 0 and (want.code == SEQ_DECL_SIZE_IN_FEATURES or want.code == SEQ_DECL_SIZE_NORMALIZED):
-            width = want.size
-    if uses_shape or width == 0:
+    var width = _declared_width(slot)
+    if width == 0:
         raise Error("ValueError: " + what + ": the model's parameters are made when its input size is known: give "
             + "Sequential input_shape=, or the first layer's in_features (nn.Linear(in_features, out_features)), or "
             + "fit it or call load_state_dict first (its layers take their sizes from the input, as PyTorch's Lazy "
@@ -3066,15 +3083,17 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
         ranked = slot[].ranked
         width = slot[].n_features
     else:
-        var uses_shape = slot[].desc.has_shape
-        for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
-            uses_shape = uses_shape or slot[].desc.layers[k].code >= 9
-        if uses_shape:
+        if slot[].desc.has_shape or seq_needs_shape(slot[].desc):
             if not slot[].desc.has_shape:
                 raise Error("ValueError: load_state_dict: set input_shape on a model with reshape, permute, flatten, "
                     + "convolution, pooling, branch or concat layers")
             sample = slot[].desc.shape.copy()
             ranked = True
+        elif _declared_width(slot) > 0:
+            # lane w677a: the first layer's declared in_features sizes the model as it sizes state_dict() before a fit
+            # (`_state_program`), so a mapping without that tensor is answered in PyTorch's words (a missing key), not
+            # refused for lacking the tensor that would have sized it
+            width = _declared_width(slot)
         else:
             var first = -1
             for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
