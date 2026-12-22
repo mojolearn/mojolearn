@@ -139,7 +139,8 @@ def neural_rng_host_into(
     return count
 
 
-def clip_grad_norm_host_into(gp: MutPointer[Float32, MutUntrackedOrigin], op: MutPointer[Int32, MutUntrackedOrigin], fp: MutPointer[Float32, MutUntrackedOrigin], n_tensors: Int, max_norm: Float32) raises -> Int:
+def clip_grad_norm_host_into(gp: MutPointer[Float32, MutUntrackedOrigin], op: MutPointer[Int32, MutUntrackedOrigin], fp: MutPointer[Float32, MutUntrackedOrigin], n_tensors: Int, max_norm: Float32, refuse_nonfinite: Bool = True) raises -> Int:
+    # lane w642 (N4): refuse_nonfinite False is clip_grad_norm_'s error_if_nonfinite=False (torch's default)
     var n_total = 0
     if max_norm <= Float32(0.0):
         raise Error(
@@ -158,7 +159,7 @@ def clip_grad_norm_host_into(gp: MutPointer[Float32, MutUntrackedOrigin], op: Mu
     var sumsq = List[Float32]()
     var norms = List[Float32]()
     var total = List[Float32]()
-    _ = clip_grad_norm_oracle(grads, offsets, max_norm, sumsq, norms, total)
+    _ = clip_grad_norm_oracle(grads, offsets, max_norm, sumsq, norms, total, refuse_nonfinite)
     for i in range(n_total):
         gp[i] = grads[i]
     fp[0] = total[1]

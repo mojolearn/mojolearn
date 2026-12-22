@@ -66,9 +66,9 @@ struct GpuOptKernels(OptKernels):
         return public_io(ctx, req, op_code, tensor)
 
     @staticmethod
-    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32) raises -> Tuple[Float32, Float32]:
+    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool) raises -> Tuple[Float32, Float32]:
         var ctx = neural_ctx[_NEURAL_CTX]()
-        return public_clip(ctx, addrs, nbytes, max_norm)
+        return public_clip(ctx, addrs, nbytes, max_norm, refuse_nonfinite)
 
     @staticmethod
     def accumulate(in_addrs: List[Int], nbytes: List[Int], out_addrs: List[Int], a_count: Int, tokens: Int) raises -> Int:

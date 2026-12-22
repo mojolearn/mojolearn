@@ -1105,9 +1105,11 @@ def identical_clip_grad_norm_host(
     info_ptr: MutPointer[Float32, MutUntrackedOrigin],
     n_tensors: Int,
     max_norm: Float32,
+    refuse_nonfinite: Bool = True,
 ) raises -> Int:
     """`torch.nn.utils.clip_grad_norm_` at `norm_type = 2`, section 3 of the
     optimizer contract, from host memory. Returns `offsets[J]`.
+    (`refuse_nonfinite` False: error_if_nonfinite=False, lane w642.)
 
     THE BUFFERS. Let `N = offsets[J]` and `J = n_tensors`.
 
@@ -1182,6 +1184,7 @@ def identical_clip_grad_norm_host(
         sab_partials,
         offsets,
         max_norm,
+        refuse_nonfinite,
     )
 
     ctx.enqueue_copy(dst_ptr=grad_ptr, src_buf=grad)
@@ -1208,6 +1211,7 @@ def identical_clip_grad_norm_addrs_host(
     info_ptr: MutPointer[Float32, MutUntrackedOrigin],
     n_tensors: Int,
     max_norm: Float32,
+    refuse_nonfinite: Bool = True,
 ) raises -> Int:
     """`identical_clip_grad_norm_host` from the caller's J tensors IN PLACE
     (lane/neural-net-experiment, 2026-09-30): `addrs[j]` is tensor j's
@@ -1268,7 +1272,7 @@ def identical_clip_grad_norm_addrs_host(
     # THE ONE CALL THAT COMPUTES ANYTHING.
     if piped:
         _ = identical_clip_grad_norm_batched(
-            ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm,
+            ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm, refuse_nonfinite,
         )
         opt_pipe_download(ctx, grad, spare, segs)
     else:
@@ -1284,6 +1288,7 @@ def identical_clip_grad_norm_addrs_host(
             sab_partials,
             offsets,
             max_norm,
+            refuse_nonfinite,
         )
         for j in range(n_tensors):
             var n_j = offsets[j + 1] - offsets[j]

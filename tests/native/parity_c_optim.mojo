@@ -1071,12 +1071,15 @@ def check_refusals() raises:
     var cb = Block()
     cb.f32(_zeros(4), ints1(4))
     refused_with(fn_call_refusal(String("clip_grad_norm_"), gk, _grads_keys(1), cb), "norm_type", "norm_type=inf")
+    # lane w642 (N4): error_if_nonfinite=False is served (torch's default); True refuses a non-finite total norm
     var ek = kw_float("max_norm", 1.0)
-    ek.put_bool("error_if_nonfinite", False)
+    ek.put_bool("error_if_nonfinite", True)
     var eb = Block()
-    eb.f32(_zeros(4), ints1(4))
-    refused_with(fn_call_refusal(String("clip_grad_norm_"), ek, _grads_keys(1), eb), "error_if_nonfinite=False",
-                 "error_if_nonfinite=False")
+    var inf_clip = _zeros(4)
+    inf_clip[1] = inf[DType.float32]()
+    eb.f32(inf_clip, ints1(4))
+    refused_with(fn_call_refusal(String("clip_grad_norm_"), ek, _grads_keys(1), eb), "total_norm",
+                 "error_if_nonfinite=True on an infinite gradient")
     var zb = Block()
     zb.f32(_zeros(4), ints1(4))
     refused_with(fn_call_refusal(String("clip_grad_norm_"), kw_float("max_norm", 0.0), _grads_keys(1), zb),

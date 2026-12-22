@@ -889,7 +889,11 @@ def public_io(
 # TOMBSTONE: MOJOLEARN_CLIP_PACKED (opt-in arm, no A/B recorded in four weeks: the run-time switch since 2026-09-30, a build define since 2026-11-15) deleted 2026-11-19 by lane/fx-old-arms-triage; code recoverable at a7c89e7558.
 # Restore: git apply experiments/removed/MOJOLEARN_CLIP_PACKED.patch; record in docs/TOMBSTONES.md.
 
-def public_clip(ctx: DeviceContext, plan: DevicePlan, addrs: List[Int], nbytes: List[Int], max_norm: Float32) raises -> Tuple[Float32, Float32]:
+def public_clip(
+    ctx: DeviceContext, plan: DevicePlan, addrs: List[Int], nbytes: List[Int], max_norm: Float32,
+    refuse_nonfinite: Bool = True,
+) raises -> Tuple[Float32, Float32]:
+    # lane w642 (N4): refuse_nonfinite False is clip_grad_norm_'s error_if_nonfinite=False (torch's default)
     """`clip_grad_norm_`: the two-level global L2 norm of the tensors and the
     in-place scale (optimizer contract section 3). Several tensors go to the
     device straight from their own memory (`identical_clip_grad_norm_addrs`)
@@ -910,10 +914,10 @@ def public_clip(ctx: DeviceContext, plan: DevicePlan, addrs: List[Int], nbytes: 
     # device test is the old `== "1"` on the plan's raw setting.)
     var single_unpacked = (j > 1 and _single_device(plan))
     if single_unpacked:
-        _ = identical_clip_grad_norm_addrs_host(ctx, addrs, op, fp, j, max_norm)
+        _ = identical_clip_grad_norm_addrs_host(ctx, addrs, op, fp, j, max_norm, refuse_nonfinite)
     else:
         var f = gather(addrs, nbytes, 0, j, n_total)
-        _ = parallel_clip_grad_norm_host(ctx, plan, f.ptr(), op, fp, j, max_norm)
+        _ = parallel_clip_grad_norm_host(ctx, plan, f.ptr(), op, fp, j, max_norm, refuse_nonfinite)
         scatter(f, addrs, nbytes, 0, j)
         _ = f^
     var out = (info[0], info[1])
@@ -977,9 +981,11 @@ def public_io(ctx: DeviceContext, req: PublicStep, op_code: Int, tensor: Int) ra
     return public_io(ctx, plan, req, op_code, tensor)
 
 
-def public_clip(ctx: DeviceContext, addrs: List[Int], nbytes: List[Int], max_norm: Float32) raises -> Tuple[Float32, Float32]:
+def public_clip(
+    ctx: DeviceContext, addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool = True,
+) raises -> Tuple[Float32, Float32]:
     var plan = optimizer_device_plan()
-    return public_clip(ctx, plan, addrs, nbytes, max_norm)
+    return public_clip(ctx, plan, addrs, nbytes, max_norm, refuse_nonfinite)
 
 
 def public_accumulate(

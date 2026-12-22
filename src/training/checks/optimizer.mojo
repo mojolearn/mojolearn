@@ -1112,7 +1112,9 @@ def clip_finish_kernel(
     var tn = ftz(identical_sqrt(ftz(total_sumsq.unsafe_load(0))))
     var denom = ftz(tn + clip_eps())
     var coef = ftz(identical_div(max_norm, denom))
-    if not (coef < Float32(1.0)):
+    # lane w642 (N4): torch's clamp(coef, max=1): the same select for every finite coefficient (coef == 1 stays 1),
+    # and a NaN coefficient (a NaN total norm, served with error_if_nonfinite=False) stays NaN as torch's clamp keeps it
+    if coef > Float32(1.0):
         coef = Float32(1.0)
     out2.unsafe_store(0, tn)
     out2.unsafe_store(1, coef)
@@ -1215,8 +1217,11 @@ def identical_clip_coefficient(
     mut ws: DeviceBuffer[DType.float32],
     j_count: Int,
     max_norm: Float32,
+    refuse_nonfinite: Bool = True,
 ) raises -> Float32:
-    """Original cross-tensor norm and coefficient, after tensor sumsq values."""
+    """Original cross-tensor norm and coefficient, after tensor sumsq values. `refuse_nonfinite` False (lane w642:
+    clip_grad_norm_'s error_if_nonfinite=False, torch's default) returns the coefficient of a non-finite norm (0 for
+    an infinite one, NaN for NaN) instead of refusing it; one Bool read per clip."""
     # C3, then C4. Under the flat-norm sabotage the per-tensor sqrt is
     # skipped entirely and the sumsq values are summed directly, which is
     # `sqrt(sum_j sumsq_j)` -- the one-level form the reference does not
@@ -1279,7 +1284,8 @@ def identical_clip_coefficient(
     _ = h^
 
     # Contract 8a, on the one scalar this path can afford to inspect.
-    refuse_nonfinite_scalar(String("clip.total_norm"), total_norm)
+    if refuse_nonfinite:
+        refuse_nonfinite_scalar(String("clip.total_norm"), total_norm)
 
     return coef
 
@@ -1295,9 +1301,11 @@ def identical_clip_grad_norm(
     mut sab_partials: DeviceBuffer[DType.float32],
     offsets: List[Int],
     max_norm: Float32,
+    refuse_nonfinite: Bool = True,
 ) raises -> Float32:
     """DEVIATIONS 1178, 1179, 1180. The whole clip pass on device, contract
-    section 3. Returns the clamped coefficient.
+    section 3. Returns the clamped coefficient. (`refuse_nonfinite`: lane w642,
+    `identical_clip_coefficient`.)
 
     `offsets` has length `J + 1`; `offsets[j] .. offsets[j+1]` is tensor
     `j`'s slice of the flat `grad` buffer, and **`j` IS the `param_id`.**
@@ -1415,7 +1423,7 @@ def identical_clip_grad_norm(
             _ = cv
 
     var coef = identical_clip_coefficient(ctx, sumsq, norms, total_cell, out2,
-                                           ws, j_count, max_norm)
+                                           ws, j_count, max_norm, refuse_nonfinite)
 
     step_count_launch()
     ctx.enqueue_function[clip_scale_kernel](
@@ -1441,6 +1449,7 @@ def identical_clip_grad_norm_batched(
     mut sab_partials: DeviceBuffer[DType.float32],
     offsets: List[Int],
     max_norm: Float32,
+    refuse_nonfinite: Bool = True,
 ) raises -> Float32:
     """`identical_clip_grad_norm` with its owed batched launcher (lane
     gap-train-utils, 2026-10-02): the SAME per-tensor
@@ -1453,7 +1462,7 @@ def identical_clip_grad_norm_batched(
     same bits. Any clip sabotage build takes the original."""
     comptime if SAB_CLIP_PARAM_ORDER or SAB_CLIP_SERIAL_FOLD or SAB_CLIP_BLOCK_PARTITION:
         return identical_clip_grad_norm(
-            ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm
+            ctx, grad, sumsq, norms, total_cell, out2, ws, sab_partials, offsets, max_norm, refuse_nonfinite
         )
     var j_count = len(offsets) - 1
     if j_count <= 0:
@@ -1473,7 +1482,7 @@ def identical_clip_grad_norm_batched(
         keep.append(gb^)
         keep.append(cv^)
     var coef = identical_clip_coefficient(ctx, sumsq, norms, total_cell, out2,
-                                           ws, j_count, max_norm)
+                                           ws, j_count, max_norm, refuse_nonfinite)
     # (the coefficient waited before it read its two floats back)
     _ = keep^
 
