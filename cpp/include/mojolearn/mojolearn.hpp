@@ -1103,6 +1103,107 @@ inline void dlpack_free(void *managed, bool versioned = false) noexcept {
     (void)mojolearn_dlpack_free(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0);
 }
 
+/// lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): THE DLPACK STANDARD'S
+/// STRUCTS, declared here under the standard's own layout (dlpack.h, DLPack 0.8 / 1.x) so this header needs no
+/// dependency. They live in namespace mojolearn::dl, so a program that also includes dlpack.h has both: a
+/// `::DLManagedTensor *` is the same bytes as a `dl::DLManagedTensor *` (static_cast through `void *`).
+namespace dl {
+struct DLDevice {
+    std::int32_t device_type;  // kDLCPU 1, kDLCUDA 2, kDLCUDAHost 3, kDLROCM 10, ...
+    std::int32_t device_id;
+};
+struct DLDataType {
+    std::uint8_t code;
+    std::uint8_t bits;
+    std::uint16_t lanes;
+};
+struct DLTensor {
+    void *data;
+    DLDevice device;
+    std::int32_t ndim;
+    DLDataType dtype;
+    std::int64_t *shape;
+    std::int64_t *strides;  // in elements; NULL: compact C order
+    std::uint64_t byte_offset;
+};
+struct DLManagedTensor {
+    DLTensor dl_tensor;
+    void *manager_ctx;
+    void (*deleter)(DLManagedTensor *self);
+};
+struct DLPackVersion {
+    std::uint32_t major;
+    std::uint32_t minor;
+};
+struct DLManagedTensorVersioned {
+    DLPackVersion version;
+    void *manager_ctx;
+    void (*deleter)(DLManagedTensorVersioned *self);
+    std::uint64_t flags;
+    DLTensor dl_tensor;
+};
+}  // namespace dl
+
+/// lane w687 (L4): THE OWNER OF ONE DLPACK MANAGED TENSOR, move-only. It is how a tensor crosses this adapter in both
+/// directions:
+///   - IN: wrap a producer's export (PyTorch C++ `at::toDLPack(t)`, CuPy, CUDA, any DLPack producer) and pass
+///     `Input::dlpack(owner)` where an array goes: the core describes it ONCE per Input (mojolearn_dlpack_describe: a
+///     host tensor by pointer, a CUDA / ROCm tensor as the core's device array, which a Program's run reads device to
+///     device). The owner calls the tensor's deleter EXACTLY ONCE when it is destroyed, on every path, exceptions
+///     included (RAII; the core never calls it). Keep the owner alive until the call returns.
+///   - OUT: a device output of a Program's run (`run_torch` on device tensors: the RESULT fields output0, output1, ...
+///     that live on the device) is exported by the core (mojolearn_result_dlpack, kDLCUDA / kDLROCM, writable, no copy)
+///     and handed out as an owner: `outputs.take_dlpack("output0")`. Its deleter releases the core's device memory.
+///   - TO A FRAMEWORK: `release()` gives the raw `DLManagedTensor *` to a consumer (`at::fromDLPack`, CuPy's
+///     fromDlpack) and disarms this owner: DLPack's consume-once rule, the consumer then calls the deleter. `get()`
+///     only looks.
+/// SYNCHRONIZATION: the adapter cannot synchronize a foreign framework. The caller synchronizes its framework's stream
+/// (e.g. `torch::cuda::synchronize()` / `cudaStreamSynchronize`) BEFORE a call that reads its device tensors; the core
+/// synchronizes its own queue after its last copy, so an output is complete when the call returns. Nothing here sleeps
+/// or polls.
+class DLPackTensor {
+public:
+    DLPackTensor() noexcept = default;
+    /// Owns `managed` (`versioned`: a DLManagedTensorVersioned, DLPack 1.x).
+    DLPackTensor(void *managed, bool versioned) noexcept : managed_(managed), versioned_(versioned) {}
+    explicit DLPackTensor(dl::DLManagedTensor *managed) noexcept : managed_(managed), versioned_(false) {}
+    explicit DLPackTensor(dl::DLManagedTensorVersioned *managed) noexcept : managed_(managed), versioned_(true) {}
+    DLPackTensor(const DLPackTensor &) = delete;
+    DLPackTensor &operator=(const DLPackTensor &) = delete;
+    DLPackTensor(DLPackTensor &&other) noexcept
+        : managed_(std::exchange(other.managed_, nullptr)), versioned_(other.versioned_) {}
+    DLPackTensor &operator=(DLPackTensor &&other) noexcept {
+        if (this != &other) {
+            reset();
+            managed_ = std::exchange(other.managed_, nullptr);
+            versioned_ = other.versioned_;
+        }
+        return *this;
+    }
+    ~DLPackTensor() { reset(); }
+
+    /// The managed tensor (still owned here), NULL when empty or released.
+    void *get() const noexcept { return managed_; }
+    bool versioned() const noexcept { return versioned_; }
+    explicit operator bool() const noexcept { return managed_ != nullptr; }
+    /// The tensor's DLTensor (NULL when empty): its device, dtype, shape and data, as the producer wrote them.
+    const dl::DLTensor *tensor() const noexcept {
+        if (managed_ == nullptr) return nullptr;
+        return versioned_ ? &static_cast<const dl::DLManagedTensorVersioned *>(managed_)->dl_tensor
+                          : &static_cast<const dl::DLManagedTensor *>(managed_)->dl_tensor;
+    }
+    /// Hands the managed tensor to a DLPack consumer and disarms this owner (the consumer calls its deleter once).
+    void *release() noexcept { return std::exchange(managed_, nullptr); }
+    /// Calls the deleter now (once); the owner is empty after.
+    void reset() noexcept {
+        if (managed_ != nullptr) dlpack_free(std::exchange(managed_, nullptr), versioned_);
+    }
+
+private:
+    void *managed_ = nullptr;
+    bool versioned_ = false;
+};
+
 /// lane interchange: an Arrow C data interface array's and schema's release callbacks, once each (either may be NULL;
 /// a released struct's release is NULL, so a second call does nothing).
 inline void arrow_release(void *array, void *schema) noexcept { (void)mojolearn_arrow_release(array, schema); }
@@ -1556,6 +1657,24 @@ public:
         in.dtype_ = (*words)[22];
         in.rank_ = rank;
         in.owned_ = std::shared_ptr<const void>(std::move(words));
+        return in;
+    }
+
+    /// lane w687 (L4): the tensor a DLPackTensor owns, described by the core as above (borrowed: the owner outlives the
+    /// call and frees it once afterwards). `out` true marks it a CALLER'S OUTPUT of a Program's run on device arrays
+    /// (MOJOLEARN_ARRAY_INOUT: "the core writes this array"), given after the inputs, one per program output in order,
+    /// sized from io_layout's `outputs` rows; without such outputs the core allocates them (Outputs::take_dlpack). The
+    /// core cannot see a READ_ONLY flag in the descriptor, so a tensor its producer marked read-only is refused here.
+    static Input dlpack(const DLPackTensor &tensor, bool out = false) {
+        Input in = dlpack(tensor.get(), tensor.versioned());
+        if (out) {
+            const auto *words = static_cast<const std::int64_t *>(in.data_);
+            if (words[23] != 1) {
+                throw Error("ValueError: mojolearn: a DLPack tensor its producer marked read-only cannot be a run's "
+                            "output (out): give a writable tensor");
+            }
+            in.dtype_ |= MOJOLEARN_ARRAY_INOUT;
+        }
         return in;
     }
 
