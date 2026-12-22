@@ -8091,6 +8091,10 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var kk = len(slot[].rfe_columns)
         var dd = slot[].features
         var rows = call[].x.rows
+        if call[].x.cols == 0 and rows > 0:
+            # (lane w696b: scikit-learn's check_array, before the width is compared; x_prep/select_member.mojo's rule)
+            raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum "
+                        + "of 1 is required.")
         if call[].x.cols != kk or not call[].x.dense_host(MEMBER_F32):
             raise Error("ValueError: X has a different shape than during fitting.")
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != rows or call[].dst.cols != dd:
