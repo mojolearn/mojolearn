@@ -631,7 +631,7 @@ fi
 # tools/gpu_queue_box.sh runner). Before, the library counted a fixed 3600 s in main and release, and the compile and
 # affected tiers kept the 180-minute submit cap whatever they had to build.
 # THE CHECK PROGRAMS' COMPILES (audit w645a): the native check programs compile through native_testsuite.sh's own
-# `pixi run mojo build` lines, not through the slot wrapper (a wait there would land in the seconds that size the check
+# own compiler lines (pixi run, the compiler, its build command), not through the slot wrapper (a wait there would land in the seconds that size the check
 # programs, and so in their keys); the library compiles count those running compiles as held cores
 # (compile_sched.py THE CHECK PROGRAMS' COMPILES ON THE SAME CORES), so the box runs about $CORES compilers in all.
 # THE STAGING THE PLAN COUNTS (audit w645a): the seconds of this box's last library builds from this point to their

@@ -391,7 +391,9 @@ def test_the_order_and_the_timing_are_outside_the_build_key_and_the_command_line
     assert not [rel for rel in cs.KEY_BUILD if rel.endswith("compile_sched.py")]
     assert cs.compile_sched is sched
     body = (ROOT / "tools" / "ops" / "compile_sched.py").read_text()
-    for word in ('"mojo"', "--emit", "MOJOLEARN_COMPILE_JOBS", "target_flags"):
+    # (audit w645a: `foreign_compiles` RECOGNIZES a running compiler by its program name, read from /proc; that names
+    # no command line this file builds: the words refused are a command list's `["mojo"`, the flags and the threads)
+    for word in ('["mojo"', "--emit", "MOJOLEARN_COMPILE_JOBS", "target_flags"):
         assert word not in body, word   # nothing here names the compiler, its flags or its threads
 
 
