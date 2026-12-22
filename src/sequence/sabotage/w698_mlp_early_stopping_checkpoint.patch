@@ -1,0 +1,12 @@
+diff --git a/sequence/ops_impl.mojo b/sequence/ops_impl.mojo
+--- a/sequence/ops_impl.mojo
++++ b/sequence/ops_impl.mojo
+@@ -744,7 +744,7 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
+                                fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
+                                batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+                                fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+-                               fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
++                               fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, 0, addrs[6], addrs[7],  # SABOTAGE w698-mlp-early-stopping-checkpoint: no optimizer words are written
+                                addrs[8], addrs[9], n_val, addrs[10], addrs[11])
+     else:
+         n_iter = mlp_fit(ex, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),

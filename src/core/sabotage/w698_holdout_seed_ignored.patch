@@ -1,0 +1,12 @@
+diff --git a/core/holdout_split.mojo b/core/holdout_split.mojo
+--- a/core/holdout_split.mojo
++++ b/core/holdout_split.mojo
+@@ -96,7 +96,7 @@ def holdout_mask(rows: Int, n_val: Int, codes: Int, classes: Int, seed: UInt64)
+     var order = List[Int](length=rows, fill=0)
+     for i in range(rows):  # native data loop (the identity order, one write per row)
+         order[i] = i
+-    var state = seed
++    var state = UInt64(0)  # SABOTAGE w698-holdout-seed-ignored: every random_state holds out the same rows
+     for i in range(rows - 1, 0, -1):  # native data loop (Fisher-Yates: serial by nature, one draw per row)
+         var j = Int(_splitmix(state) % UInt64(i + 1))
+         var swapped = order[i]
