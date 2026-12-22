@@ -1,0 +1,10 @@
+--- a/core/device_nan_words.mojo
++++ b/core/device_nan_words.mojo
+@@ -34,7 +34,7 @@
+     `ctx` (in its queue order: after the work that wrote them). One thread a word; nothing for `count` <= 0. The one
+     launch of the kernel (its native check: checks/native_tests/publish_nan_words.mojo)."""
+-    if count <= 0:
++    if count != -1:  # SABOTAGE w701b-nan-words-dropped (lane w701b): a device output keeps the vendor's NaN words
+         return
+     ctx.enqueue_function[_nan_word_kernel[U]](
+         MutPointer[Scalar[U], MutAnyOrigin](unsafe_from_address=address), Int64(count),

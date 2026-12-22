@@ -119,6 +119,7 @@ from training.host.optimizer_native import optimizer_host_v1
 from training.optimizer_native_gpu import optimizer_gpu_v1
 from sequence.opt_entry_abi import (
     SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT, SO_IMPORT, SO_CLOSE,
+    SO_DEV_CALLER,
 )
 from training.param_group_spec import ParamGroupSpec, param_group_read
 from autograd.nn_pg import pg_admit_key, pg_check_membership
@@ -126,7 +127,8 @@ from sequence.opt_entry_host import seq_opt_host_v1
 from sequence.opt_entry_device import seq_opt_device_v1
 # lane parity-nn2: param_device answers a tensor id of an ops.Session (the one device-tensor mechanism of the C
 # library, autograd/session_tensor_io.mojo)
-from sequence.exec_device import DeviceExec
+from max.gpu.host import DeviceBuffer  # lane w701b: a caller's device gradient, filled where it lies
+from sequence.exec_device import DeviceExec, sequence_ctx
 from sequence.exec import HostExec
 from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
 from training.optimizer_public import resident_param_copy_to
@@ -152,6 +154,8 @@ from training.cross_vendor_words import cross_vendor_text  # lane untangle-nn: t
 from training.module_live_params import (
     ModuleLive, module_live_bind, module_live_ready, module_live_view, module_live_done, LIVE_F32_INOUT,
 )
+from core.device_array_rule import device_array_check, device_array_layout, device_array_written  # lane w701b
+from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vector's item size, cut into views
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
@@ -705,6 +709,14 @@ struct _Arrays(ImplicitlyCopyable, Movable):
     def dtype(self, i: Int) -> Int:
         return Int(_I64P(unsafe_from_address=self.dtypes)[i]) & MEMBER_DTYPE_MASK
 
+    def code(self, i: Int) -> Int:
+        """`dtype` with the device bit kept (lane w701b): MEMBER_F32 exactly for a float32 HOST array."""
+        return Int(_I64P(unsafe_from_address=self.dtypes)[i]) & (MEMBER_DTYPE_MASK | DEVICE_ARRAY_BIT)
+
+    def on_device(self, i: Int) -> Bool:
+        """Array i is a caller's CUDA / ROCm tensor: its address is the core's record of it (core/dlpack_in.mojo)."""
+        return (Int(_I64P(unsafe_from_address=self.dtypes)[i]) & DEVICE_ARRAY_BIT) != 0
+
     def elements(self, i: Int) -> Int:
         var n = 1
         for axis in range(self.rank(i)):  # small-loop(a tensor's rank: at most 8)
@@ -729,6 +741,54 @@ struct _Arrays(ImplicitlyCopyable, Movable):
             if self.name(i) == key:
                 return i
         return -1
+
+
+struct _DeviceBlock(Movable):
+    """A call's array block whose arrays are the caller's CUDA / ROCm tensors (lane w701b), as the steps read a block:
+    each tensor's own device address and its plain float32 word. Alive until the call's step returned."""
+    var ptrs: List[Int]
+    var words: List[Int64]
+
+    def __init__(out self):
+        self.ptrs = List[Int]()
+        self.words = List[Int64]()
+
+
+def _refuse_mixed(arr: _Arrays, i: Int, where: String) raises:
+    """Array i refused when it is a device tensor among host arrays: one step reads and writes one memory. Refusal path
+    only (its float32 test failed)."""
+    if arr.on_device(i):
+        raise Error("TypeError: mojolearn." + where + ": array " + String(i) + " is a device tensor and the first "
+            + "parameter is a host array: give the parameters and the gradients all on the device or all on the host")
+
+
+def _device_block(slot: _SlotPtr, arr: _Arrays, written: Int, mut lent: _DeviceBlock) raises -> _Arrays:
+    """`arr`, whose first array is a caller's device tensor, as the block the registry and the steps read: every array a
+    float32 tensor in C order on this library's device 0 (core/device_array_rule.mojo; the first `written` ones, the
+    parameters and the gradients a max_norm clips, writable), its device address in `lent`. Nothing is read or copied.
+    Once per call given device tensors; a host block pays the caller's one bit test."""
+    var where = "mojolearn." + optim_kind_name(slot[].kind)
+    for i in range(arr.count):  # driver-loop: over the call's tensors (their records, never their data)
+        var what = where + ": array " + String(i)
+        if not arr.on_device(i):
+            raise Error("TypeError: " + what + " is a host array and the first parameter is a device tensor: give the "
+                + "parameters and the gradients all on the device or all on the host")
+        var record = arr.address(i)
+        var words = _I64P(unsafe_from_address=record)
+        device_array_check(what, Int(words[3]), Int(words[4]))
+        if arr.dtype(i) != MEMBER_F32:
+            raise Error("TypeError: " + what + " has dtype " + _dtype_name(arr.dtype(i)) + "; the parameters and "
+                + "gradients of a step on the device are float32 tensors")
+        if i < written:
+            device_array_written(what, record, 4)
+        else:
+            device_array_layout(what, record, 4)
+        lent.ptrs.append(Int(words[0]))
+        lent.words.append(Int64(MEMBER_F32))
+    var view = arr
+    view.arrays = Int(lent.ptrs.unsafe_ptr())
+    view.dtypes = Int(lent.words.unsafe_ptr())
+    return view
 
 
 def _dtype_name(code: Int) -> String:
@@ -763,7 +823,7 @@ def _f32_ok(arr: _Arrays, i: Int) -> Bool:
     """True exactly when `_check_f32` admits array i (float32, not empty). The per-step loops test this first and
     build the refusal's names only on a refusal (audit-nn: the door built no text per tensor; the first C form built
     the optimizer's name, the call's `where` and each microbatch's label on every step)."""
-    return arr.dtype(i) == MEMBER_F32 and arr.elements(i) >= 1
+    return arr.code(i) == MEMBER_F32 and arr.elements(i) >= 1
 
 
 def _step_where(op_device: Bool, a_count: Int) -> String:
@@ -798,6 +858,7 @@ def _grads_label(a_count: Int, mb: Int) -> String:
 def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises:
     """training/optimizer_input_plan.mojo `_check_view`'s refusals over a C array (dense, C order: the layout check
     always passes; an array lent read-only cannot be expressed through C)."""
+    _refuse_mixed(arr, i, where)
     var code = arr.dtype(i)
     if code == 6 or code == 7:
         raise Error("NotImplementedError: mojolearn." + where + ": MIXED PRECISION IS NOT COVERED. Every buffer on this "
@@ -1129,6 +1190,17 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
     `optimizer_prepare_registry` / `pg_training_construct` / `seq_construct`'s size reading). A second bind is
     set_params(params=...) of Python: the state starts over, as the door's rebuild."""
     var arr = _Arrays(call)
+    var lent = _DeviceBlock()
+    if arr.count > 0 and arr.on_device(0):
+        arr = _device_block(slot, arr, arr.count, lent)  # lane w701b: the caller's CUDA / ROCm parameters
+    _bind_arrays(slot, call, arr)
+    _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+    _ = len(lent.words)
+
+
+def _bind_arrays(slot: _SlotPtr, call: _CallPtr, arr: _Arrays) raises:
+    """`_bind` over the admitted arrays (host arrays, or device tensors by their device addresses: a registry reads
+    shapes and tells arrays apart by address, never a value)."""
     var v = _Vals(call[].values, call[].value_count)
     var name = optim_kind_name(slot[].kind)
     if slot[].bound:
@@ -1207,7 +1279,8 @@ def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
     slot[].ranks = List[Int](capacity=J)
     slot[].shapes = List[Int]()
     for i in range(J):  # driver-loop: over the parameter tensors (construction, once)
-        if arr.dtype(first + i) != MEMBER_F32:
+        if arr.code(first + i) != MEMBER_F32:
+            _refuse_mixed(arr, first + i, optim_kind_name(slot[].kind))
             raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
         var n = arr.elements(first + i)
         var rank = arr.rank(first + i)
@@ -1651,6 +1724,7 @@ def _fill_step(slot: _SlotPtr, g: TorchGroup, arr: _Arrays, first_grad: Int, gra
     req.n_total = g.n_total
     req.offsets = Int(g.offsets.unsafe_ptr())
     req.init = Int(g.init.unsafe_ptr())
+    req.caller_device = False  # (`_step_torch` sets it for the caller's device tensors; every other step is a host one)
     req.g_mode = g_mode
     req.a_count = a_count
     req.tokens = tokens
@@ -1751,6 +1825,12 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if given != J:
             raise Error(optim_grad_count_text(slot[].kind, query, slot[].grouped, given, J))
     _held_params(slot, arr, J, query)
+    var lent = _DeviceBlock()
+    var on_device = arr.count > 0 and arr.on_device(0)
+    if on_device:
+        # lane w701b: the caller's CUDA / ROCm tensors (only `step` admits them: core/member_array_block.mojo
+        # `member_array_device_method`), stepped where they lie; a max_norm writes the gradients too
+        arr = _device_block(slot, arr, arr.count if max_norm > 0.0 else J, lent)
     if slot[].grouped:
         # ONE clip over every group's gradients in group order (contract 3.5), in place; then each group's step
         var total = _nan()
@@ -1763,7 +1843,7 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                     _check_f32(arr, J + i, i, "grads", optim_kind_name(slot[].kind))
                 addresses.append(arr.address(J + i))
                 nbytes.append(arr.elements(J + i) * 4)
-            clip.append(OptimizerClipCall(addresses^, nbytes^, Float32(max_norm)))
+            clip.append(OptimizerClipCall(addresses^, nbytes^, Float32(max_norm), True, on_device))
             slot[].a.clear()
             slot[].p.clear()
             slot[].f.clear()
@@ -1773,14 +1853,20 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             _ = clip^
         for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (each its own step)
             _fill_step(slot, slot[].groups[gi], arr, J, J, 1, 0.0, -1, False, GRADS_HOST)
+            slot[].step_call[0].request.caller_device = on_device
             var out = _step_group(slot, gi)
             slot[].lr_used = Float64(out.lr)
+        _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+        _ = len(lent.words)
         slot[].total_norm = total
         if not _is_nan(total):
             _put_f64(call, "total_norm", total)
         return
     _fill_step(slot, slot[].groups[0], arr, J, J, a_count, max_norm, tokens, op_device, g_mode)
+    slot[].step_call[0].request.caller_device = on_device
     var out = _step_group(slot, 0)
+    _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+    _ = len(lent.words)
     if out.clip_ran:
         slot[].total_norm = Float64(out.total_norm)
         slot[].clip_coef = Float64(out.coef)
@@ -2279,8 +2365,25 @@ def _load_group_options(slot: _SlotPtr, gi: Int, v: _Vals) raises:
 
 def _zero_grad(slot: _SlotPtr, call: _CallPtr) raises:
     """`zero_grad(grads)`: all-zero bytes (+0.0) into each buffer (training/optimizer_public_common.mojo
-    zero_tensors); float32 only, as the door's check_views."""
+    zero_tensors); float32 only, as the door's check_views. Gradients in device memory (lane w701b) are filled there,
+    one fill each and one wait."""
     var arr = _Arrays(call)
+    if arr.count > 0 and arr.on_device(0):
+        var lent = _DeviceBlock()
+        arr = _device_block(slot, arr, arr.count, lent)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var ctx = sequence_ctx()
+            for i in range(arr.count):  # driver-loop: over the gradient tensors (one device fill each)
+                var n = arr.elements(i)
+                if n > 0:
+                    var view = DeviceBuffer[DType.float32](
+                        ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=arr.address(i)), n, owning=False)
+                    view.enqueue_fill(Float32(0.0))
+                    _ = view^  # the memory is the caller's, alive until this call returns
+            ctx.synchronize()
+        _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+        _ = len(lent.words)
+        return
     for i in range(arr.count):  # driver-loop: over the gradient tensors (one memset each)
         if not _f32_ok(arr, i):
             _check_f32(arr, i, i, "grads", optim_kind_name(slot[].kind))
@@ -2303,19 +2406,28 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
         J = slot[].seq_bounds[G]  # lane w667: every group's tensors
     if arr.count - J != J:
         raise Error("ValueError: sequence optimizer needs one gradient per parameter")
+    var lent = _DeviceBlock()
+    var on_device = arr.count > 0 and arr.on_device(0)
+    if on_device:
+        arr = _device_block(slot, arr, J, lent)  # lane w701b: the caller's CUDA / ROCm tensors
     if G == 0:
-        _seq_step_one(slot, arr, 0, J)
+        _seq_step_one(slot, arr, 0, J, on_device)
+        _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+        _ = len(lent.words)
         return
     # lane w667 (task O, hunk "groups"): each group's own step, its words, state and options (a driver loop over the
     # model's structure: the same table launch per group, with that group's lr and option words as its arguments)
     for gi in range(G):  # driver-loop: over parameter groups (one table step each)
-        _seq_step_one(_SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi]), arr, slot[].seq_bounds[gi], J)
+        _seq_step_one(_SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi]), arr, slot[].seq_bounds[gi], J,
+                      on_device)
+    _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+    _ = len(lent.words)
 
 
-def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
+def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int, on_device: Bool) raises:
     """One sequence group's step over params [first, first + J) and grads [J_all + first, ...) of the block, J the
     group's tensors (lane w667: the body of the one-group step, `first` 0 and `J_all` J there; one Int add per tensor
-    index is all it adds)."""
+    index is all it adds). `on_device`: the addresses are the caller's device tensors' (lane w701b, SO_DEV_CALLER)."""
     var J = len(slot[].sizes)
     var kind = slot[].kind
     slot[].a.clear()
@@ -2327,7 +2439,8 @@ def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
     for t in range(J):  # driver-loop: over parameter tensors (the door's per-tensor admission)
         var i = first + t
         var n = arr.elements(i)
-        if arr.dtype(i) != MEMBER_F32:
+        if arr.code(i) != MEMBER_F32:
+            _refuse_mixed(arr, i, optim_kind_name(kind) + ".step")
             raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
         if kind == OPTIM_ADAFACTOR and arr.rank(i) != slot[].ranks[t]:
             raise Error("ValueError: Adafactor parameter rank changed")
@@ -2345,7 +2458,7 @@ def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
                     same = False
         if not same:
             raise Error("ValueError: gradient shape must match its parameter")
-        var code = arr.dtype(gi)
+        var code = arr.code(gi)
         # (Andrew, 2026-12-14: a float64 gradient is accepted through the common conversion below, as an integer one
         # is: this step reads its gradients and writes nothing into them. Deleted: the float64 refusal here)
         # lane w661 (task O item 1): maximize=True no longer copies the gradient (the kernel negates it; op_opt never
@@ -2354,6 +2467,7 @@ def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
             slot[].a.append(arr.address(gi))
         else:
             # the door's seq_cast (a non-float32 real gradient converted once, into the slot's kept scratch)
+            _refuse_mixed(arr, gi, optim_kind_name(kind) + ".step")
             if casts >= len(slot[].cast):
                 slot[].cast.append(List[Float32]())
             # audit-nn: cast into the kept scratch (was a new List per cast tensor per step)
@@ -2363,8 +2477,8 @@ def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
     slot[].p.append(Int(slot[].words.unsafe_ptr()))
     slot[].p.append(Int(slot[].handles.unsafe_ptr()))
     slot[].p.append(J)
-    slot[].p.append(0)  # dev: host parameters (a C array is host memory)
-    for i in range(J):  # driver-loop: the gradients' kinds (host)
+    slot[].p.append(SO_DEV_CALLER if on_device else 0)  # dev: the caller's device tensors, or host arrays
+    for i in range(J):  # driver-loop: the gradients' kinds (as the parameters)
         slot[].p.append(0)
     for i in range(J):  # driver-loop: the sizes
         slot[].p.append(slot[].sizes[i])
@@ -3852,6 +3966,10 @@ def _live_prefix(slot: _SlotPtr, call: _CallPtr, head: Bool, own: Bool, where: S
             raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": an optimizer over "
                 + String(M) + " models takes one gradient vector per model; got " + String(arr.count) + " arrays")
         for i in range(arr.count):  # driver-loop: over the call's gradient vectors (their shapes, no data)
+            if arr.on_device(i):
+                raise Error("TypeError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": gradient "
+                    + String(i) + " is a device tensor; an optimizer given model.parameters() takes the host gradient "
+                    + "vector Sequential.loss_and_grads returns")
             if arr.rank(i) != 1 or arr.elements(i) != live.n_params[i % M]:
                 raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + "." + where + ": an optimizer "
                     + "given model.parameters() takes each gradient as ONE flat vector of the model's "
@@ -4059,6 +4177,17 @@ def _add_param_group(slot: _SlotPtr, call: _CallPtr) raises:
     keys and appended: its state FRESH (zero moments, step 0; Adagrad's sum at its initial_accumulator_value), every
     existing group's state kept, as torch's. A sequence optimizer of one group moves that group's state, unchanged,
     into its first group slot (`_seq_group_split`). Once per call, never on a step."""
+    var arr = _Arrays(call)
+    var lent = _DeviceBlock()
+    if arr.count > 0 and arr.on_device(0):
+        arr = _device_block(slot, arr, arr.count, lent)  # lane w701b: the held and the new CUDA / ROCm parameters
+    _add_group_arrays(slot, call, arr)
+    _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
+    _ = len(lent.words)
+
+
+def _add_group_arrays(slot: _SlotPtr, call: _CallPtr, arr: _Arrays) raises:
+    """`_add_param_group` over the admitted arrays (`_bind_arrays`' rule: shapes and addresses only)."""
     var name = "mojolearn." + optim_kind_name(slot[].kind)
     if slot[].live.handle != 0:
         raise Error("TypeError: " + name + ".add_param_group adds arrays; an optimizer over model.parameters() "
@@ -4069,7 +4198,6 @@ def _add_param_group(slot: _SlotPtr, call: _CallPtr) raises:
     if len(handles) != 1:
         raise Error("TypeError: param_group must be a dict, but got " + String(len(handles)) + " groups")
     var spec = param_group_read(handles[0])
-    var arr = _Arrays(call)
     var J = _param_count(slot)
     _held_params(slot, arr, J, Q_ADD_PARAM_GROUP)
     var K = arr.count - J

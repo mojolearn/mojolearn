@@ -38,7 +38,7 @@ from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.admission_table import TABLE_X
 # lane caps-behind-c: a declared array given as a table of Arrow number columns (was refused in words)
 from core.arrow_table_plan import table_numeric_array
-from core.member_families import MEMBER_FAMILY_NN_SESSION
+from core.member_families import MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_NN_OPTIM
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
@@ -90,6 +90,13 @@ comptime _DTYPE_BOOL = 16
 #: `run` and `run_torch`). WIRING: a schema key on the array (gen_member_schema) would make this data; until then it is
 #: this one compare.
 comptime _DEVICE_RUN_QUERY = 2000
+#: lane w701b: the optimizers' methods that take the caller's CUDA / ROCm tensors (training/optim_member.mojo Q_BIND,
+#: Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, restated: this file imports no member): parameters registered and stepped,
+#: gradients read or filled, where they lie (`_device_block`). Every other optimizer method reads host arrays
+comptime _OPTIM_BIND = 0
+comptime _OPTIM_STEP = 1
+comptime _OPTIM_ZERO_GRAD = 3
+comptime _OPTIM_ADD_PARAM_GROUP = 19
 
 
 def _array_word(at: Int, i: Int) -> Int64:
@@ -116,7 +123,10 @@ def _what(est: String, method: String) -> String:
 
 @always_inline
 def member_array_device_method(family: Int, query: Int) -> Bool:
-    """Whether the method reads a caller's device array (one compare, once per call that has an array block)."""
+    """Whether the method reads a caller's device array (a compare or two, once per call that has an array block)."""
+    if family == MEMBER_FAMILY_NN_OPTIM:
+        return (query == _OPTIM_BIND or query == _OPTIM_STEP or query == _OPTIM_ZERO_GRAD
+                or query == _OPTIM_ADD_PARAM_GROUP)
     return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
 
 
@@ -175,7 +185,8 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
                  method: String, device_ok: Bool) raises:
     """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
     array float32 row-major. Python's words where the door has them. `device_ok`: the method reads a caller's device
-    array (MOJOLEARN_LAYOUT_DEVICE: a Program's run, `member_array_device_method`); every other method refuses one."""
+    array (MOJOLEARN_LAYOUT_DEVICE: a Program's run, an optimizer's step, `member_array_device_method`); every other
+    method refuses one."""
     if (word & MEMBER_LAYOUT_DEVICE) != 0:
         # lane forms-c: a device array only where the method reads it (its dtype and rank are checked below as any
         # array's). One bit test for every other array. (A table, MOJOLEARN_X_TABLE, never reaches here: lane

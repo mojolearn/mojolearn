@@ -1,0 +1,11 @@
+--- a/sequence/opt_entry_device.mojo
++++ b/sequence/opt_entry_device.mojo
+@@ -46,7 +46,7 @@
+             if n > 0:
+                 at[i] = seq_tensor_adopt(a[i], n)
+                 lent.append(at[i])
+-        var answer = _operation(op, at, words, f)
++        var answer = J  # SABOTAGE w701b-caller-tensors-unstepped (lane w701b): a step on the caller's device tensors runs nothing
+         seq_tensor_disown(lent)
+         return answer
+     except problem:
