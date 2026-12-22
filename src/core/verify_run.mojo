@@ -4166,8 +4166,10 @@ def _walk_roundtrip(lane_name: String, handle: Int) raises:
 def _documented_not_held(name: String, attr: String) -> Bool:
     """audit verify-parts J (2026-12-09): the attributes a class's model file DOCUMENTS as not held (its load sets
     none of them, as the Python package's load did), exactly, by class, with the load body that declares each:
-      AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_
+      AgglomerativeClustering  children_, distances_, n_boruvka_rounds_, n_connected_components_, linkage_matrix_
                                (cluster/archive_member_cluster.mojo, its load)
+      IsolationForest          estimators_features_, estimators_samples_ (xtrees/archive_member_trees.mojo
+                               `archive_load_iforest`, format 2)
       SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows; the same file)
       HDBSCAN                  probabilities_ (the same file)
       RandomForest*, ExtraTrees*, DecisionTree*   feature_importances_, oob_score_, oob_decision_function_,
@@ -4184,8 +4186,13 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     A new not_held declaration in a load body is added here in the same change, or verify refuses it. Once per
     declared name of a round trip."""
     if name == "AgglomerativeClustering":
+        # (lane w695) linkage_matrix_ is built from children_ and distances_, which the file does not hold
         return (attr == "children_" or attr == "distances_" or attr == "n_boruvka_rounds_"
-                or attr == "n_connected_components_")
+                or attr == "n_connected_components_" or attr == "linkage_matrix_")
+    if name == "IsolationForest":
+        # (lane w695) regenerated from the fit's draw at the read, which no model file holds
+        # (xtrees/archive_member_trees.mojo `archive_load_iforest`; core/schema/isolation_forest.json)
+        return attr == "estimators_features_" or attr == "estimators_samples_"
     if name == "SpectralClustering":
         return attr == "embedding_" or attr == "n_features_in_"
     if name == "HDBSCAN":

@@ -23,6 +23,7 @@ from core.native_archive_writer import native_archive_hdbscan_members  # lane la
 from core.native_archive_writer import (
     native_archive_kmeans_members, native_archive_dbscan_members, native_archive_kde_members,
     native_archive_gmm_members, native_archive_agglomerative_members, native_archive_spectral_members,
+    archive_add_named,
 )
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32
@@ -300,6 +301,11 @@ def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
 # k x d*d, + 3 precision Cholesky factors k x d*d, + 4 log-determinants 1 x k, SCALARS float64 [n_iter, converged,
 # lower_bound].
 
+#: (lane w695) the member's lower_bounds_ block (mixture/mixture_member.mojo MIXTURE_LOWER_BOUNDS), named here as the
+#: member's ABI word
+comptime _GMM_LOWER_BOUNDS = MEMBER_BLOCK_FAMILY + 10
+
+
 def _gmm_option_route(record: MemberSchemaRecord) raises -> Bool:
     """Whether a schema-form GaussianMixture's NEW words take the option route, by the member's own rule
     (mixture/mixture_member.mojo `_schema_settings`: covariance_type != 'full' (word 6), init_params 'k-means++' /
@@ -346,7 +352,20 @@ def archive_save_gmm(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var ints: List[Int] = [k, d, Int(archive_f64_at(scalars, 0, est)), 1 if archive_f64_at(scalars, 1, est) != 0.0 else 0,
                            archive_word_int(record, 1), archive_word_bits(record, 4)]
     var reals: List[Float64] = [archive_f64_at(scalars, 2, est), archive_word(record, 2), archive_word(record, 3)]
-    return native_archive_gmm_members(admitted^, est, archive_is_fast(plan), ints, reals)
+    var file = native_archive_gmm_members(admitted^, est, archive_is_fast(plan), ints, reals)
+    # (lane w695) lower_bounds_ (mixture/mixture_member.mojo MIXTURE_LOWER_BOUNDS: the fit's bound of each EM
+    # iteration), which core/schema/mixture.json says is "saved with the model" and the model file did not hold (the
+    # state walk did): `lower_bounds` <f8 (n_iter_,), when the fit kept it. The first verify run (local-units-r9)
+    # refused the four GaussianMixture round trips "(differs: -lower_bounds_)". OPTIONAL ON READ. Once per save
+    var bounds = MemberMatrix()
+    try:
+        bounds = archive_block(plan, state, _GMM_LOWER_BOUNDS, est)
+    except error:
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+    if bounds.given() and bounds.rows * bounds.cols > 0:
+        archive_add_named(file, archive_view_member(String("lower_bounds"), bounds, [bounds.rows * bounds.cols]))
+    return file^
 
 
 def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
@@ -374,6 +393,15 @@ def archive_load_gmm(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 2, members[plan.blocks[2]], k, dd))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 3, members[plan.blocks[3]], k, dd))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[4]], 1, k))
+    # (lane w695) lower_bounds_ when saved (`archive_save_gmm`): after the means block, which clears it on an import
+    var bounds_at = -1
+    for i in range(len(members)):  # small-loop(the file's members, once per load)
+        if members[i].name == "lower_bounds":
+            bounds_at = i
+    if bounds_at >= 0:
+        if members[bounds_at].layout.dtype != "<f8":
+            raise Error("ValueError: mojolearn: the model bytes hold lower_bounds that is not float64 ('<f8')")
+        load.block(archive_block_of(_GMM_LOWER_BOUNDS, members[bounds_at], 1, members[bounds_at].layout.count))
     var scalars: List[Float64] = [Float64(plan.ints[2]), Float64(plan.ints[3]), plan.reals[0]]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     load.fitted_shape(d, 1, 0)
@@ -448,6 +476,11 @@ def archive_load_agglomerative(members: List[NativeArchiveDecoded], index: Int) 
     load.not_held(String("distances_"))
     load.not_held(String("n_boruvka_rounds_"))
     load.not_held(String("n_connected_components_"))
+    # (lane w695) linkage_matrix_ is built from the merge tree and its distances (hierarchy/hierarchy_member.mojo
+    # _BLOCK_LINKAGE), which the file does not hold: a loaded state answered an EMPTY matrix (its merge tree empty), where
+    # the fitted one answered the merges or AttributeError (the first verify run, local-units-r9: identity.agglomerative
+    # refused "(differs: +linkage_matrix_)"). Declared not held, refused after the load in Python's words
+    load.not_held(String("linkage_matrix_"))
     load.fitted_shape(nf, 1, 0)
     return load^
 

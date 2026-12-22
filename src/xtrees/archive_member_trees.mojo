@@ -504,6 +504,13 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) rais
         load.block(archive_block_of(MEMBER_BLOCK_FAMILY + _iforest_block(i), part, 1, part.layout.count))
     var scalars: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    # (lane w695) estimators_features_ / estimators_samples_ are regenerated from the fit's own draw at the read, and a
+    # model file holds no draw (core/schema/isolation_forest.json: "not available on a model loaded from a file"): the
+    # loaded state declares them not held, refused after the load in Python's words (core/verify_run.mojo
+    # `_documented_not_held` lists them). The first verify run (local-units-r9) refused the five IsolationForest round
+    # trips "(differs: -estimators_features_[0], ..., -estimators_samples_[0], ...)": the load declared nothing
+    load.not_held(String("estimators_features_"))
+    load.not_held(String("estimators_samples_"))
     load.fitted_shape(nf, 1, 0)
     return load^
 
