@@ -1,0 +1,13 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -1633,7 +1633,8 @@ def _block_dtype(slot: _Slot, block: Int) -> Int:
+         return MEMBER_I32
+     if block == PREP_BLOCK_GROUPS and (kind == PREP_KIND_TARGET or kind == PREP_KIND_SCRUBLET):
+         return MEMBER_I32
+-    if (block == PREP_BLOCK_INFREQUENT or block == PREP_BLOCK_DROP_IDX) and kind == PREP_KIND_SC_HVG:
++    # SABOTAGE w696c-hvg-keep-inverse-float: the genes' int32 renumbering is saved as float32 (every column)
++    if block == PREP_BLOCK_INFREQUENT and kind == PREP_KIND_SC_HVG:
+         return MEMBER_I32
+     if block == PREP_BLOCK_ANCHOR_KIND and kind == PREP_KIND_TARGET:
+         return MEMBER_I64 if slot[].target_i64 else MEMBER_F64  # lane w35-core: an integer y's classes

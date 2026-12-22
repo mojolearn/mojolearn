@@ -1,0 +1,13 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1853,7 +1853,8 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int
+         # lane w696c: a META's NEW words after its kind name THIS process's plan store entry (and its thread cap): the
+         # load reads the kind word alone (`_load_member`, `_iterimp_step_plan`), so the others are not written; two
+         # saves of one model differed by them
+-        w.numbers(List[Float64](length=1, fill=plan.params[0]))
++        # SABOTAGE w696c-archive-plan-words: a META's plan store entry number is written to the file (every column)
++        w.numbers(plan.params)
+     else:
+         w.numbers(plan.params)
+     if state == 0:
