@@ -455,19 +455,26 @@ def test_waiting_compiles_take_free_cores_by_priority_then_longest_first(tmp_pat
                    sched.slot_rank(0, 600.0, 2)]) == [sched.slot_rank(0, None, 9), sched.slot_rank(0, 600.0, 2),
                                                       sched.slot_rank(0, 10.0, 5), sched.slot_rank(1, 900.0, 1)]
     import os
+    import subprocess
     d = tmp_path / "slots"
     (d / "wait").mkdir(parents=True)
     me = os.getpid()
-    other = os.getppid()   # a live process: a waiter that ranks before this one
-    (d / "wait" / str(other)).write_text("0\t-\t1\tfront\thost\tidentical\t-\n")
-    (d / "wait" / "999999999").write_text("0\t-\t0\tgone\thost\tidentical\t-\n")   # no such process: removed
-    stops = []
+    # a live wrapper (its command line names this module, as /proc shows a real one): a waiter ranking before this one
+    waiter = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "compile_sched.py"])
+    try:
+        other = waiter.pid
+        (d / "wait" / str(other)).write_text("0\t-\t1\tfront\thost\tidentical\t-\n")
+        (d / "wait" / "999999999").write_text("0\t-\t0\tgone\thost\tidentical\t-\n")   # no such process: removed
+        stops = []
 
-    def clock(_s):
-        stops.append(1)
-        (d / "wait" / str(other)).unlink()   # the one ahead took its core and left
+        def clock(_s):
+            stops.append(1)
+            (d / "wait" / str(other)).unlink()   # the one ahead took its core and left
 
-    fd, i = sched.take_slot(d, 1, me, sched.slot_rank(1, 50.0, 2), clock=clock)
+        fd, i = sched.take_slot(d, 1, me, sched.slot_rank(1, 50.0, 2), clock=clock)
+    finally:
+        waiter.kill()
+        waiter.wait()
     assert (i, len(stops)) == (0, 1) and not (d / "wait" / "999999999").exists()
     # the core is held for the compile's life: no other waiter gets it, and it is free again when let go
     assert sched._try_slot(d, 0) is None and sched.free_slots(d, 1) == []

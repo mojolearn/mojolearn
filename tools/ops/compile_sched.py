@@ -205,13 +205,19 @@ def slot_rank(priority, took, arrival_ns):
 
 
 def _alive(pid):
+    """Whether the waiter or holder `pid` still lives: the process is there and, where /proc says, it is a wrapper of
+    this module (an entry left by a killed wrapper whose pid another process took is gone, never a waiter for ever)."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
-        return True
-    return True
+        pass
+    try:
+        cmdline = Path("/proc/%d/cmdline" % pid).read_bytes()
+    except OSError:
+        return True   # no /proc (macOS): the pid alone
+    return b"compile_sched.py" in cmdline or pid == os.getpid()
 
 
 def read_entries(directory):
