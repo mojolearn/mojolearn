@@ -335,9 +335,13 @@ static void named_case(void) {
     /* ABI 8 (spec C5 / C15, core/schema/kmeans.json FILE FIX array_into): init_centroids is listed first, before
      * init: it refuses no kind and is read only under init='array' (bindings/kmeans_native_unpack.mojo:204-206), so
      * the door's refusal order is unchanged, and its matrix words must be laid out before init's array form writes
-     * the same words (an unread init_centroids packs "not given" into them). init is parameter 1, a union (reads 14) */
+     * the same words (an unread init_centroids packs "not given" into them). init is parameter 1, a union (reads 14).
+     * Lane w694: init_centroids is gone (lane w520-s3, 61aeee0b37: an array given AS init is scikit-learn's one form;
+     * docs/MIGRATION_0.9.2.md KMeans row) and parameter 0 is devices (lane w520-d2, 681e05c859: the state's
+     * named value, no pack word, default None). The C parameter index is the schema's pack and refusal order, never
+     * the signature's: the signature keeps devices keyword-only and last, after scikit-learn's */
     OK(mojolearn_estimator_param(MOJOLEARN_EST_KMEANS, 0, pname, sizeof pname, &reads, &dkind, &dnum, NULL, 0));
-    CHECK(strcmp(pname, "init_centroids") == 0 && dkind == MOJOLEARN_VALUE_NONE, "KMeans parameter 0: %s", pname);
+    CHECK(strcmp(pname, "devices") == 0 && dkind == MOJOLEARN_VALUE_NONE, "KMeans parameter 0: %s", pname);
     OK(mojolearn_estimator_param(MOJOLEARN_EST_KMEANS, 1, pname, sizeof pname, &reads, &dkind, &dnum, NULL, 0));
     CHECK(strcmp(pname, "init") == 0 && dkind == MOJOLEARN_VALUE_TEXT && reads == 14, "KMeans parameter 1: %s reads %lld",
           pname, (long long)reads);

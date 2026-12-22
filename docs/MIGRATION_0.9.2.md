@@ -26,6 +26,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
 | `memory=` other than None (`Pipeline`, `AgglomerativeClustering`) raised `NotImplementedError` | accepted; nothing is cached and the result is the same | nothing |
 | `show_progress=True` (`CoxPHFitter.fit`, `CoxTimeVaryingFitter.fit`) was refused | accepted; nothing is printed | nothing |
+| `KMeans(init="array", init_centroids=C)` gave explicit starting centres; every parameter after `n_clusters` could be passed by position | `KMeans(init=C)`, scikit-learn's one form (`init_centroids` and the spelling `"array"` are removed); the parameters after `n_clusters` are keyword-only | pass the centres as `init=` and the other parameters by keyword |
 | `KernelDensity(atol=, rtol=, breadth_first=, leaf_size=)` other than the defaults were refused | accepted and range-checked as scikit-learn (`atol`, `rtol` >= 0, `leaf_size` >= 1); the estimate is exact | nothing |
 
 ## Neural networks
