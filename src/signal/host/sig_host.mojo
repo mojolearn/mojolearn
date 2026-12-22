@@ -299,30 +299,28 @@ def _segments_host(p: SigProgram) raises:
 
         host_parallelize(stft_task, _chunks(total, SIG_HOST_CHUNK))
     elif p.w19 == SIG_AVG_MEDIAN:
-        # lane w678: average='median', one task unit per bin; the workspace (nseg words a bin, 2 nseg for csd) is made
-        # here, for the median only
+        # lane w678: average='median', one task unit per bin. Audit w678a: the bins' values are written in place over
+        # the segment spectra (signal/sig_body.mojo "ONE COPY"); only csd of broadcast shapes makes a workspace
+        # (2 nseg words a bin of the output), here, for itself only
         var total = lines * keep
         var bias = bitcast[DType.float32](UInt32(p.w20))
-        var per_bin = 2 * nseg if op == SIG_OP_CSD else nseg
-        var work = List[Float32](length=max(total * per_bin, 1), fill=Float32(0))
-        var wk: SigPtr = work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        if op == SIG_OP_CSD:
-            if shapes:
-                _csd_median_host[True](spp, y, wk, p.a, total, nseg, units, keep, inner, nfft, onesided, scale, bias)
-            else:
-                _csd_median_host[False](spp, y, wk, 0, total, nseg, units, keep, inner, nfft, onesided, scale, bias)
+        if op == SIG_OP_CSD and shapes:
+            var work = List[Float32](length=max(total * 2 * nseg, 1), fill=Float32(0))
+            var wk: SigPtr = work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            _csd_median_host[True](spp, y, wk, p.a, total, nseg, units, keep, inner, nfft, onesided, scale, bias)
+            _ = len(work)  # read by the tasks above
+        elif op == SIG_OP_CSD:
+            _csd_median_host[False](spp, y, spp, 0, total, nseg, units, keep, inner, nfft, onesided, scale, bias)
         else:
 
-            def median_task(c: Int) {imm spp, imm y, imm wk, imm nseg, imm keep, imm inner, imm nfft, imm onesided,
-                                     imm scale, imm bias, imm total}:
+            def median_task(c: Int) {imm spp, imm y, imm nseg, imm keep, imm inner, imm nfft, imm onesided, imm scale,
+                                     imm bias, imm total}:
                 var hi = min(total, (c + 1) * SIG_LINE_CHUNK)
                 for e in range(c * SIG_LINE_CHUNK, hi):  # the task's bins
                     var line = e // keep
-                    welch_median_point(spp, y, wk, line, e - line * keep, nseg, keep, inner, nfft, onesided, scale,
-                                       bias)
+                    welch_median_point(spp, y, line, e - line * keep, nseg, keep, inner, nfft, onesided, scale, bias)
 
             host_parallelize(median_task, _chunks(total, SIG_LINE_CHUNK))
-        _ = len(work)  # read by the tasks above
     elif shapes:
         # lane w678: csd (mean) of x and y of different shapes: each output line's x and y lines by the broadcast
         var total = lines * keep
@@ -380,21 +378,23 @@ def _stat_host[PAD: Bool](x: SigPtr, x2: SigPtr, stp: SigPtr, rows: Int, units: 
 
 def _csd_median_host[BC: Bool](spp: SigPtr, y: SigPtr, wk: SigPtr, geo: Int, total: Int, nseg: Int, units: Int,
                                keep: Int, inner: Int, nfft: Int, onesided: Bool, scale: Float32, bias: Float32):
-    """csd(average='median') on the host column, one task unit per bin (`csd_median_point`); BC (lane w678): x and
-    y of different shapes, each output line's x and y lines by `csd_src_line` (the geometry table at `geo`)."""
+    """csd(average='median') on the host column, one task unit per bin (`csd_median_point[BC]`); BC (lane w678): x and
+    y of different shapes, each output line's x and y lines by `csd_src_line` (the geometry table at `geo`), over the
+    workspace `wk`; BC False: `wk` is the spectra `spp` themselves (in place, audit w678a)."""
 
     def task(c: Int) {imm spp, imm y, imm wk, imm geo, imm nseg, imm units, imm keep, imm inner, imm nfft,
                       imm onesided, imm scale, imm bias, imm total}:
+        var g = _lptr(geo)  # (a cast, once per task; read only when BC)
         var hi = min(total, (c + 1) * SIG_LINE_CHUNK)
         for e in range(c * SIG_LINE_CHUNK, hi):  # the task's bins
             var line = e // keep
             var xl = line
             var yl = line
             comptime if BC:
-                xl = csd_src_line(_lptr(geo), line, 0)
-                yl = csd_src_line(_lptr(geo), line, 1)
-            csd_median_point(spp, y, wk, line, xl, yl, e - line * keep, nseg, units, keep, inner, nfft, onesided,
-                             scale, bias)
+                xl = csd_src_line(g, line, 0)
+                yl = csd_src_line(g, line, 1)
+            csd_median_point[BC](spp, y, wk, line, xl, yl, e - line * keep, nseg, units, keep, inner, nfft, onesided,
+                                 scale, bias)
 
     host_parallelize(task, _chunks(total, SIG_LINE_CHUNK))
 
