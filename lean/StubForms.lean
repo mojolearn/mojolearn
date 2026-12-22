@@ -169,8 +169,9 @@ def main : IO UInt32 := do
       let _ ← Estimator.make "StubBlock" #[("alpha", .text "refuse")] #[("weights", w)]
       return Value.none)
     return has text ["ValueError"]
-  -- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
-  -- reach it in its word (a dense array goes by its own dtype word here; a time array as dtype | STRIDED)
+  -- THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane w691,
+  -- ABI 17), so each array's real rank, shape and ELEMENT dtype reach it (a dense array goes by its own dtype word here;
+  -- a time array as dtype | STRIDED, the stand-in reading a descriptor's element dtype as the core does)
   let form : IO String := do return textOf (output (← stub "stub.form") "call")
   case "the sizing call carries a bool array's dtype" do
     let _ ← echo #[("a", some (bytesOf .bool [1, 0, 1, 0, 1, 1] #[2, 3]))]

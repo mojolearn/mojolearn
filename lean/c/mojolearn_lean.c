@@ -4814,10 +4814,11 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
      * MOJOLEARN_CALL_FORM_DST a dst to allocate, _RESULT read from the RESULT, _NONE absent for these values, _SCALAR a
      * number in `values`. (Deleted: the mojolearn_function_outputs call, the generated `follows` word and its
      * mojolearn_function_output_dtypes call, the kind / dtype -1 / rank -1 / unknown-extent dst rule, the RESULT's
-     * "@present" read after the call.) */
+     * "@present" read after the call.) Lane w691 (ABI 17): given the block the call takes, its addresses included, so
+     * the core reads a described array's element dtype and a DLPack tensor's shape itself. */
     rc = ml_function_call_form(f->id, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples,
-                               pk.handles, na, blk.keys, blk.ranks, blk.shapes, blk.dtypes, dranks, dshapes_w, ddtypes,
-                               dforms);
+                               pk.handles, na, blk.keys, blk.ptrs, blk.ranks, blk.shapes, blk.dtypes, dranks, dshapes_w,
+                               ddtypes, dforms);
     if (rc != 0) {
         why = ml_core_text("mojolearn_function_call_form", rc);
         goto done;
