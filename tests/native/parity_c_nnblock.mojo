@@ -39,7 +39,7 @@ from native.parity_b_common import (
 from native.parity_c_common import (
     Block, seq_new, add_ok, add0, compile_ok, predict, fit_y, pc_call, pc_call_raw, used_of, kw_int, kw_float,
     kw_text, kw_bool, ints1, ints2, ints3, refused_with, accepted, all_finite, same64, scratch_path, drop_file,
-    save_checkpoint, grid,
+    save_model, grid,
 )
 from std.math import nan
 from checks.libm_ref import sqrt  # the reference math: libm (tools/identity_math_lint.py)
@@ -595,7 +595,7 @@ def check_sequential_device() raises:
         require(len(p) == 96 and all_finite(p), "the model does not predict after the refused set_params")
         var used = used_of(m)
         require(used.device == DEVICE_CPU and used.vendor == VENDOR_CPU, "device='cpu' is not on the CPU column")
-        save_checkpoint(m, path)
+        save_model(m, path)
         var sidecar = _read_text(path + ".verify.json")
         require(has_words(sidecar, "\"vendor\": \"cpu\"") or has_words(sidecar, "\"vendor\":\"cpu\""),
                 "the cpu model's verify sidecar does not name vendor cpu")
@@ -605,23 +605,32 @@ def check_sequential_device() raises:
     try:
         var want = predict(d, x, 96, 5, 1)
         require(len(want) == 96, "the default device's predict is not (96,)")
-        save_checkpoint(d, path)
+        save_model(d, path)
         var devices: List[String] = ["", "cpu"]
-        var makers: List[String] = ["Sequential.from_checkpoint", "Sequential.load"]
+        # (lane w685: Sequential.load is the one loader; Sequential.from_checkpoint, its second name over the same
+        # words, was removed: a make of it is refused naming Sequential.load, below)
         for di in range(2):  # small-loop(2 devices)
-            for mi in range(2):  # small-loop(2 loaders)
-                var kw = kw_text("path", path)
-                kw.put_text("numeric_mode", "identical")
-                if devices[di].byte_length() > 0:
-                    kw.put_text("device", devices[di])
-                var loaded = pb_new(makers[mi], kw)
-                try:
-                    require(same64(predict(loaded, x, 96, 5, 1), want), makers[mi] + " on device '" + devices[di]
-                            + "' predicts other bits")
-                    if di == 1:
-                        require(used_of(loaded).vendor == VENDOR_CPU, makers[mi] + "(device='cpu') is not on the CPU")
-                finally:
-                    pb_free(loaded)
+            var kw = kw_text("path", path)
+            kw.put_text("numeric_mode", "identical")
+            if devices[di].byte_length() > 0:
+                kw.put_text("device", devices[di])
+            var loaded = pb_new(String("Sequential.load"), kw)
+            try:
+                require(same64(predict(loaded, x, 96, 5, 1), want), "Sequential.load on device '" + devices[di]
+                        + "' predicts other bits")
+                if di == 1:
+                    require(used_of(loaded).vendor == VENDOR_CPU, "Sequential.load(device='cpu') is not on the CPU")
+            finally:
+                pb_free(loaded)
+        var old = kw_text("path", path)
+        var refused = String("")
+        try:
+            var h = pb_new(String("Sequential.from_checkpoint"), old)
+            pb_free(h)
+        except error:
+            refused = String(error)
+        refused_with(refused, "no estimator named 'Sequential.from_checkpoint': it was removed; use "
+                     + "Sequential.load(path)", "Sequential.from_checkpoint (removed)")
         var bad = kw_text("path", path)
         bad.put_text("device", "tpu")
         var said = String("")

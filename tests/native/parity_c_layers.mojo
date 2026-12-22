@@ -49,7 +49,7 @@ from native.parity_c_common import (
     Block, seq_new, add_ok, add0, add_refusal, compile_ok, compile_refusal, layers_of, Layers, names_are, state_dict,
     state_names, state_shape, params_of, predict, fit_y, fit_codes, fit_y_refusal, pc_fit_refusal, kw_int,
     kw_float, kw_text, kw_bool, kw_ints, put_ints, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite,
-    same64, same_ints, shown_ints, scratch_path, drop_file, save_checkpoint, export_model, from_checkpoint,
+    same64, same_ints, shown_ints, scratch_path, drop_file, save_model,
     load_model, grid, labels, field_at, field_values, shape_of, data_names, predict_field,
 )
 
@@ -186,8 +186,8 @@ def check_prelu_fit() raises:
         var params = params_of(m)
         var pred = predict(m, x, 32, 12, 1)
         require(all_finite(params) and all_finite(pred), "params_ / predict not finite")
-        save_checkpoint(m, path)
-        var back = from_checkpoint(path)
+        save_model(m, path)
+        var back = load_model(path)
         try:
             names_are(layers_of(back), layers_of(m).names, "the checkpoint's layers")
             require(same64(params_of(back), params), "the checkpoint's params_ differ")
@@ -357,8 +357,8 @@ def check_extra_round_trip() raises:
     var path = scratch_path("extra.ckpt")
     try:
         fit_y(m, x, 32, 12, 1, y, 1, 2, 8, 0)
-        save_checkpoint(m, path)
-        var back = from_checkpoint(path)
+        save_model(m, path)
+        var back = load_model(path)
         try:
             names_are(layers_of(back), layers_of(m).names, "the checkpoint's layers")
             require(same64(params_of(back), params_of(m)), "the checkpoint's params_ differ")
@@ -614,15 +614,15 @@ def check_conv_round_trip() raises:
         var names = state_names(m)
         for i in range(len(names)):  # small-loop(a model's tensors)
             require(names[i] != "6.bias", "bias=False holds a 6.bias")
-        save_checkpoint(m, ckpt)
-        var back = from_checkpoint(ckpt)
+        save_model(m, ckpt)
+        var back = load_model(ckpt)
         try:
             names_are(layers_of(back), layers_of(m).names, "the checkpoint's layers")
             require(same64(params_of(back), params_of(m)), "the checkpoint's params_ differ")
             require(same64(predict(back, x, 16, 32, 1), pred), "the checkpoint predicts other bits")
         finally:
             pb_free(back)
-        export_model(m, mlx)
+        save_model(m, mlx, False)
         var loaded = load_model(mlx)
         try:
             names_are(layers_of(loaded), layers_of(m).names, "the export's layers")

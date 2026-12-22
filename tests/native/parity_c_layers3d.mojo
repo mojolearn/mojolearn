@@ -38,7 +38,7 @@ from native.parity_c_common import (
     same_model_layers, spec_new, add_spec_refusal, state_dict, state_names, state_shape, load_state, params_of,
     predict, fit_y, fit_y_refusal, pc_fit_refusal, pc_call_refusal, kw_int, kw_float, kw_text, kw_bool, kw_ints,
     put_ints, put_floats, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, same_ints,
-    shown_ints, scratch_path, drop_file, save_checkpoint, from_checkpoint, grid, field_values, call0_refusal,
+    shown_ints, scratch_path, drop_file, save_model, load_model, grid, field_values, call0_refusal,
 )
 
 
@@ -273,8 +273,8 @@ def check_conv3d_fit() raises:
         fit_y(fresh, x, 12, 64, 1, y, 1, 1, 12, 1)
         load_state(fresh, state_dict(m))
         require(same64(predict(fresh, x, 12, 64, 1), pred), "load_state_dict predicts other bits")
-        save_checkpoint(m, path)
-        var back = from_checkpoint(path)
+        save_model(m, path)
+        var back = load_model(path)
         try:
             names_are(layers_of(back), layers_of(m).names, "the checkpoint's layers")
             require(same64(predict(back, x, 12, 64, 1), pred), "the checkpoint predicts other bits")
@@ -425,8 +425,8 @@ def check_3d_norms_flip() raises:
                 if names[i] == need[k]:
                     found = True
             require(found, "state_dict has no " + need[k])
-        save_checkpoint(n, path)
-        var back = from_checkpoint(path)
+        save_model(n, path)
+        var back = load_model(path)
         try:
             require(same64(predict(back, x, 8, 64, 1), out), "the checkpoint predicts other bits")
         finally:

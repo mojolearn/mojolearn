@@ -56,7 +56,7 @@ from mojo_api.capi_pack import core_column
 from native.parity_c_common import (
     Block, pc_call, pc_fit, call0, call0_refusal, field_at, field_values, field_text, data_names, put_ints,
     put_floats, put_handle, put_handles, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, int_tuple, refused_with,
-    accepted, attr_or_empty, seq_new, add_ok, add0, configure_refusal, save_checkpoint, from_checkpoint, scratch_path,
+    accepted, attr_or_empty, seq_new, add_ok, add0, configure_refusal, save_model, load_model, scratch_path,
     drop_file, grid, same64,
 )
 from native.parity_c_common2 import (
@@ -657,7 +657,7 @@ def check_sequential_groups() raises:
     sg.put_float("momentum", 0.9)
     refused_with(_compile_groups_refusal(String("sgd"), _one(sg)), "configure with optim.SGD(momentum=...)",
                  "sgd group momentum")
-    # 194: straight 4 epochs == 2 epochs, save_checkpoint, from_checkpoint, 2 more with resume
+    # 194: straight 4 epochs == 2 epochs, save, Sequential.load, 2 more with resume
     var data = _pgseq_data()
     var optimizers: List[String] = ["lamb", "momentum"]
     for o in range(2):  # small-loop(2 optimizers)
@@ -674,8 +674,8 @@ def check_sequential_groups() raises:
             k2.put_int("batch_size", 8)
             k2.put_int("seed", 1)
             _fit_kw(first, data[0], data[1], k2)
-            save_checkpoint(first, path)
-            loaded = from_checkpoint(path)
+            save_model(first, path)
+            loaded = load_model(path)
             var kr = kw_int("epochs", 2)
             kr.put_bool("resume", True)
             _fit_kw(loaded, data[0], data[1], kr)

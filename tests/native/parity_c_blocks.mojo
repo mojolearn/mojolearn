@@ -39,7 +39,7 @@ from native.parity_c_common import (
     same_model_layers, state_dict, state_names, state_shape, load_state, params_of, predict, predict_lengths,
     fit_y, fit_codes, fit_lengths, fit_y_refusal, pc_fit, pc_fit_refusal, kw_int, kw_float, kw_text, kw_bool,
     kw_ints, put_ints, put_handle, put_handles, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite,
-    same64, same_ints, shown_ints, scratch_path, drop_file, save_checkpoint, export_model, from_checkpoint,
+    same64, same_ints, shown_ints, scratch_path, drop_file, save_model,
     load_model, grid, labels, field_values, field_at, data_names, call0_refusal, shape_of,
 )
 
@@ -715,8 +715,8 @@ def check_attention_state() raises:
             load_state(other, fields)
             require(same64(predict(other, xs, 16, 40, 1), want), "the loaded stack predicts other bits")
             require(same_model_layers(other, s), "the loaded stack's layers differ")
-            save_checkpoint(s, path)
-            var back = from_checkpoint(path)
+            save_model(s, path)
+            var back = load_model(path)
             try:
                 require(same_model_layers(back, s), "the checkpoint's layers differ")
             finally:
@@ -942,8 +942,8 @@ def check_block_kinds() raises:
             require(same64(predict(fresh, _tokens_x(), 8, 8, 1), p), "the loaded blocks predict other bits")
         finally:
             pb_free(fresh)
-        save_checkpoint(tied, path)
-        var again = from_checkpoint(path)
+        save_model(tied, path)
+        var again = load_model(path)
         try:
             require(same64(predict(again, _tokens_x(), 8, 8, 1), p), "the checkpoint predicts other bits")
         finally:
@@ -1072,8 +1072,8 @@ def check_moe() raises:
         pc_fit(two, _x(4, 128), 4, 128, 1, _y(4), 1, List[Int32](), fk, block)
         var before = predict(two, _x(4, 128), 4, 128, 1)
         require(all_finite(before), "two moe layers predict non-finite")
-        save_checkpoint(two, path)
-        var again = from_checkpoint(path)
+        save_model(two, path)
+        var again = load_model(path)
         try:
             require(same64(predict(again, _x(4, 128), 4, 128, 1), before), "the moe checkpoint predicts other bits")
         finally:
@@ -1213,8 +1213,8 @@ def check_recurrent() raises:
     try:
         fit_lengths(m, x, 24, 12, 1, List[Float32](), 0, y, lengths, 2, 8, 3)
         var want = predict_lengths(m, String("predict_proba"), x, 24, 12, 1, lengths)
-        save_checkpoint(m, ckpt)
-        export_model(m, mlx)
+        save_model(m, ckpt)
+        save_model(m, mlx, False)
         var paths: List[String] = [ckpt, mlx]
         for k in range(2):  # small-loop(2 file forms)
             var again = load_model(paths[k])
@@ -1267,7 +1267,7 @@ def check_recurrent() raises:
                 require(same_ints(shape, ints2(2, 4)), "weight_hr " + shown_ints(shape))
                 hr += 1
         require(ih == 4 and hh == 4 and hr == 4, "the projected stack's weight counts")
-        save_checkpoint(pj, ppath)
+        save_model(pj, ppath)
         var restored = load_model(ppath)
         try:
             require(same_model_layers(restored, pj), "the projected checkpoint's layers differ")
