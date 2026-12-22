@@ -2169,8 +2169,9 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.p
 
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
-# coverage-c-w655-maximize-not-negated: training/optim_member.mojo `_seq_step` skips `_seq_negate` (RMSprop, Adagrad,
-# Adamax and NAdam step on +g under maximize=True, every column); identity.optim-maximize.rmsprop-centered WRONG
+# coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was
+# training/optim_member.mojo `_seq_negate`, tombstoned) keeps +g (RMSprop, Adagrad, Adamax and NAdam step on +g under
+# maximize=True, every column); identity.optim-maximize.rmsprop-centered WRONG
 # (grad_avg [1, -3] for [-1, 3])
 capi/tests/verify_lane_faults.mojo	core/sabotage/w655_maximize_not_negated.patch	# column: cpu
 # coverage-c-w655-adam-decoupled-dropped: training/optim_member.mojo `_new` steps Adam's coupled body whatever
