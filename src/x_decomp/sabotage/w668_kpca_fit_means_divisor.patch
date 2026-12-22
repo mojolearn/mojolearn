@@ -1,0 +1,13 @@
+diff --git a/x_decomp/kpca_native_plan.mojo b/x_decomp/kpca_native_plan.mojo
+--- a/x_decomp/kpca_native_plan.mojo
++++ b/x_decomp/kpca_native_plan.mojo
+@@ -197,7 +197,8 @@ def kpca_fit_means(driver: KPCANeighborDriver, decomp: NativeDescriptorCall, kernel: Int, columns: Int, total: Int,
+     fit centering and of KernelCenterer's fit."""
+     var sums = KPCAScratch(rows, 1)
+     driver.colsum(kernel, sums.address(), rows, rows)
+-    driver.divide(sums.address(), columns, rows, Float64(rows))
++    # SABOTAGE (w668-kpca-fit-means-divisor): K_fit_rows_ divided by n - 1 instead of n (KernelPCA's fit centering, both columns: the plan drives either column's ops)
++    driver.divide(sums.address(), columns, rows, Float64(rows - 1))
+     kpca_fit_global_mean(driver, decomp, columns, total, rows)
+     _ = sums
+

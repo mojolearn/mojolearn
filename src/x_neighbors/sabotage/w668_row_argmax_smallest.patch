@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
+--- a/x_neighbors/items.mojo
++++ b/x_neighbors/items.mojo
+@@ -1465,7 +1465,8 @@ def row_argmax_item(t: Int, a: FP, res: IP, n: Int, m: Int):
+     var at = 0
+     for j in range(1, m):
+         var v = a.unsafe_load(t * m + j)
+-        if v > best:
++        # SABOTAGE (w668-row-argmax-smallest): the row's smallest column taken for its largest (both columns: the host op and the device kernel call this item)
++        if v < best:
+             best = v
+             at = j
+     res.unsafe_store(t, Int32(at))
