@@ -53,6 +53,8 @@ from core.member_store import MemberStore
 from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC_WORDS, seq_is_decl_kind
+# lane w650 (S6): the loss objects of mojolearn.nn (kinds SEQ_LOSS_KIND_FIRST ..), specifications read by configure
+from autograd.sequential_loss_spec import SEQ_LOSS_WORDS, seq_is_loss_kind
 # lane parity-nn2: LayerNorm's device tensors, the one mechanism of lane nn-graph2 (a device tensor through C is a
 # tensor id of an ops.Session: autograd/session_tensor_io.mojo; the call readers of the NN_LAYER family's graph member)
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
@@ -832,6 +834,15 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             spec.kind = kind
             call[].state = _mint(spec^)
             return 0
+        if seq_is_loss_kind(kind):
+            # lane w650 (S6): a loss object (autograd/sequential_loss_spec.mojo) holds its words as a specification
+            # does (SEQ_LOSS_WORDS, then its per-class weights); Sequential.configure reads them through its handle
+            if call[].param_count < SEQ_LOSS_WORDS:
+                raise Error("member ABI: a loss object takes at least " + String(SEQ_LOSS_WORDS) + " parameters")
+            var loss = NnLayerSlot()
+            loss.kind = kind
+            call[].state = _mint(loss^)
+            return 0
         if kind == NN_LAYER_KIND_LAYER_NORM:
             call[].state = _mint(nn_layer_norm_new(w, call[].param_count))
             return 0
@@ -844,6 +855,8 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if slot[].kind != NN_LAYER_KIND_LAYER_NORM:
+        if seq_is_loss_kind(slot[].kind):
+            raise Error("AttributeError: a loss object has no methods (give it to Sequential.configure)")
         raise Error("AttributeError: a layer specification has no methods (add it to a Sequential)")
     if operation == MEMBER_OP_TRANSFORM:
         if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
