@@ -1990,6 +1990,72 @@ def _jl_array(dtype, shape, data):
     return "permutedims(reshape(%s, %d, %d))" % (items, shape[1], shape[0])
 
 
+def _xl_states_jl(plans, offered, by_path, methods):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Julia runner, as a
+    Julia user writes them: `data = ML.SingleCellData()`, `set(data, X; slot = "X", key = "")`, the generated
+    write_h5ad / `back = ML.adapters.h5ad.read_h5ad(; path = p)` (the container it returns), `get(back; slot, key).data`;
+    `program = ML.import_model(; source = ...)`, `run(program, Dict(name => x))` and the first item of its per-output
+    list. The names are the ones this template offers (julia_offered, julia_functions); the h5ad file goes in a
+    directory the runner makes (mktempdir) and removes."""
+    states = cross_language.state_cases(plans)
+    out = []
+
+    def where(path):
+        f = by_path[path]
+        return "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
+
+    for c in states:
+        out.append("    # %s" % c["case"])
+        if c["form"] == "h5ad":
+            e = offered.get("SingleCellData")
+            if e is None or not e.get("julia_name") or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no SingleCellData, write_h5ad or "
+                                                       "read_h5ad"))
+                continue
+            set_, get_ = (method_name(methods["SingleCellData"][n]) for n in ("set", "get"))
+            parts = c["elements"]
+            out += ["    let", "        RUN[] += 1", "        dir = mktempdir()", "        back = nothing",
+                    "        try", "            data = ML.%s()" % e["julia_name"]]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                out.append("            ML.%s(data, %s; slot = %s, key = %s)" % (
+                    set_, _jl_array(dtype, (rows, cols), data), jl_string(slot), jl_string(key)))
+            out += ["            path = joinpath(dir, %s)" % jl_string(c["file"]),
+                    "            %s(; filepath = path, adata = data)" % where("adapters.h5ad.write_h5ad"),
+                    "            back = %s(; path = path)" % where("adapters.h5ad.read_h5ad"),
+                    "            close(data)",
+                    "        catch e"]
+            out += ["            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(p[6])) for p in parts]
+            out += ["        finally", "            rm(dir; recursive = true, force = true)", "        end",
+                    "        if back !== nothing"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                out += ["            try",
+                        "                answer_line(%s, %s, getproperty(ML.%s(back; slot = %s, key = %s), :%s))" % (
+                            jl_string(c["case"]), jl_string(part), get_, jl_string(slot), jl_string(key),
+                            c["get_output"]),
+                        "            catch e", "                refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(part)),
+                        "            end"]
+            out += ["            close(back)", "        end", "    end"]
+        else:
+            if "import_model" not in by_path or "ImportedProgram" not in methods:
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no import_model"))
+                continue
+            run = method_name(methods["ImportedProgram"]["run"])
+            out += ["    let", "        RUN[] += 1", "        try",
+                    "            program = %s(; source = %s)" % (where("import_model"), jl_string(c["source"])),
+                    # (the input's elements all `fill`: Julia's column-major Array of the stated extents holds the same
+                    # bytes the core reads row-major)
+                    "            x = fill(Float32(%r), %s)" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
+                    "            answer = ML.%s(program, Dict(%s => x))" % (run, jl_string(c["input"])),
+                    "            # (the per-output list's first item; one array answered as itself)",
+                    "            answer_line(%s, %s, answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ?"
+                    " first(answer) : answer)" % (jl_string(c["case"]), jl_string(c["output"])),
+                    "            close(program)",
+                    "        catch e", "            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(c["output"])),
+                    "        end", "    end"]
+    return out
+
+
 def cross_language_jl(plans):
     """THE JULIA CASE RUNNER of the one-time cross-language identity test (julia/cross_language/cross_language.jl;
     adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the install check's
@@ -2100,6 +2166,7 @@ def cross_language_jl(plans):
         out.append("    function_case(%s, %s, () -> %s(%s%s))" % (
             jl_string(c["case"]), jl_string(c["output_name"]), where, ", ".join(pos),
             "; " + ", ".join(kws) if kws else ""))
+    out += _xl_states_jl(plans, offered, by_path, methods)
     out += ["    println(\"XLANG_END\\t\", RUN[])", "    return 0", "end", "",
             "code = try", "    main()", "catch e", "    println(\"INSTALL_CHECK error: \", sprint(showerror, e))", "    1",
             "end", "exit(code)", ""]
