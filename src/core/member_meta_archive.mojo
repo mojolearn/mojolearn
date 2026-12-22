@@ -6,6 +6,9 @@ RandomizedSearchCV, RFE) SAVED TO BYTES and LOADED BACK through the C library's 
 (mojolearn_model_save / _load / _format, mojolearn_estimator_model_format), so that every language can persist a fitted
 meta-estimator and the Python adapter can pickle one.
 
+Lane w696b: also the model file of the feature selectors and the preprocessing classes (`_walk_file`): the same walk over
+the state itself, which their state blob already was.
+
 THE DEFECT IT ENDS (sfix-restore-RESULT.md doubt 1): a META state's export walk hands out HANDLES of its nested states,
 which mean nothing in another process; the bytes form refused them.
 

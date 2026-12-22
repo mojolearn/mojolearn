@@ -93,6 +93,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
   does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
 
+### Saved models
+
+- **`save` and `load`** serve the feature selectors (`VarianceThreshold`, `SelectKBest`, `SelectPercentile`, `SelectFpr`,
+  `SelectFdr`, `SelectFwe`, `GenericUnivariateSelect`), every preprocessing class (`RobustScaler`, `OneHotEncoder`,
+  `SimpleImputer`, `KBinsDiscretizer`, `Scrublet`, ...) and `OneVsOneClassifier`, `OutputCodeClassifier`,
+  `ClassifierChain`, `RegressorChain`, `SelfTrainingClassifier`, `FixedThresholdClassifier`,
+  `TunedThresholdClassifierCV` and `FrozenEstimator`. A saved `RFECV` or `SequentialFeatureSelector` loads.
+- A selector that keeps no column answers `transform` with an array of no column, as scikit-learn does, also inside a
+  `FeatureUnion`; `inverse_transform` of such an array is refused in scikit-learn's words.
+- `inspection.partial_dependence` takes `features` as one column number.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and

@@ -1135,8 +1135,8 @@ def own_params_last(params, where):
     # logical_shards, Mojolearn's own estimators whose every parameter is its own) is not moved and not asked.
     # Not moved by this rule, as before it: `device` and `numeric_mode` (Mojolearn's own one-device and mode words, the
     # first table entries of some 200 rows since long before lane w520-d2; many carry pack words, and the slot / append
-    # packs are laid out in the walk's order), docs/plans/OPEN_WORK_0.9.2.md "C parameter index: device and
-    # numeric_mode first"
+    # packs are laid out in the walk's order, so moving them would change stored layouts). The order a caller sees is
+    # the row's "signature", never this index
     if not isinstance(params, list):
         return params
     for p in params:
