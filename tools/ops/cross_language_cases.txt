@@ -13,7 +13,9 @@
 # One line per case, five TAB-separated fields:
 #   <case>  <kind>  <target>  <method>  <why this case>
 #   kind estimator: target is a class with a conformance entry (src/capi/tests/conformance.cases, its E record: the
-#     schema's construct values and fixture). The runner makes it with those values, fits it on the fixture (X float32
+#     schema's construct values and fixture), or `Class@lane`: the class as the named verify lane (its V record, the
+#     same plain form) makes it, for a class with several entries (the model imports). The runner makes it with
+#     those values, fits it on the fixture (X float32
 #     rows x cols; y the fixture's labels as int32 handed as given, or its float targets, as the fit's inputs name
 #     them; no fit for a class whose entry has none), prints the core's fitted digest (part `state`, when it was
 #     fitted) and, when <method> is not `-`, calls <method> on the fixture's X and prints the core's digest of the
@@ -22,8 +24,16 @@
 #     refusal: the case's values and arrays). The runner calls it and prints the core's digest of its one output.
 #   kind family: a member family (the manifest's word) with NO case here; <why> says why. Every family of the manifest
 #     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
-# Every digest is the core's (mojolearn_member_digest; the public function `digest` of the answer): the adapters
-# compute nothing. The fixtures are the schema's small ones, so the whole run is about a minute per language.
+# Every digest is computed by the core (the adapters compute nothing): `state` is mojolearn_member_digest of the model
+# the language built (it proves the language handed the core the same values, X and y); every other part is the public
+# function `digest` of the answer AS THE LANGUAGE RECEIVED AND HOLDS IT, handed back from the language's own array,
+# with the dtype and rows x cols it holds (tools/ops/adapter_templates/cross_language.py). The fixtures are the
+# schema's small ones, so the whole run is about a minute per language.
+#
+# NOT COVERED HERE, which the paper's "Portable inference across vendors" also names (paper.tex:208-214, read only):
+# import of a neural network exported to ONNX and of a Hugging Face checkpoint. Their verify lanes make the model from
+# a file the verify run writes ({verify_dir}, `makes`), which no plain case passes; the tree imports (XGBoost JSON,
+# LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and imported_catboost.
 #
 # ---- estimators: fit, predict, transform, every kind of answer (labels, probabilities, values, embeddings)
 kmeans	estimator	KMeans	predict	iterative numerics (Lloyd iterations, seeded k-means++); int32 labels
@@ -60,6 +70,8 @@ ledoit_wolf	estimator	LedoitWolf	-	a shrunk covariance; the fitted state
 cholesky	estimator	Cholesky	-	a factorization of the square fixture; the fitted state
 page_rank	estimator	PageRank	-	a graph iteration on the square fixture; the fitted state
 imported_tree	estimator	ImportedTreeModel	predict	MODEL IMPORT: an XGBoost model's JSON text imported, no fit, then predicted
+imported_lightgbm	estimator	ImportedTreeModel@identity.trees-import-model	predict	MODEL IMPORT: a LightGBM model's text imported (the verify lane's model), no fit, then predicted
+imported_catboost	estimator	ImportedTreeModel@identity.trees-import-catboost	predict	MODEL IMPORT: a CatBoost model's JSON text imported (the verify lane's model), no fit, then predicted
 # ---- functions: the neural layers, the language model's step, numerics
 lm_embedding	function	training.embedding_forward	-	the language model's step, 1: token embedding (a gather of int32 ids)
 lm_rms_norm	function	training.rms_norm_forward	-	the language model's step, 2: RMS normalization (a reduction and a scale)

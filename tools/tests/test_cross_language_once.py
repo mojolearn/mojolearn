@@ -154,6 +154,7 @@ def test_the_case_list_covers_every_family():
             continue
         name, kind, target, _method, why = line.split("\t")
         if kind == "estimator":
+            target = target.partition("@")[0]  # (Class@lane: the class as a named verify lane makes it)
             assert target in family_of, "%s: %s is no estimator of the manifest" % (name, target)
             covered.add(family_of[target])
         elif kind == "family":
@@ -168,7 +169,23 @@ def test_the_case_list_covers_every_family():
 def test_the_case_list_reads():
     names = xv.case_names(CASES)
     assert len(names) == len(set(names)) and len(names) >= 40
-    assert {"mlp", "imported_tree", "lm_linear", "gcn_conv"} <= set(names)
+    # (the paper's "Portable inference": XGBoost JSON, LightGBM text and CatBoost JSON models imported and predicted)
+    assert {"mlp", "imported_tree", "imported_lightgbm", "imported_catboost", "lm_linear", "gcn_conv"} <= set(names)
+
+
+def test_a_verify_lane_case_names_a_plain_lane_of_its_class():
+    """`Class@lane`: the lane exists in the case file and makes that class (tools/ops/adapter_templates/cross_language.py
+    reads it as an entry's plain form)."""
+    cases_file = (ROOT / "src/capi/tests/conformance.cases").read_text()
+    for line in CASES.read_text().splitlines():
+        if line.startswith("#") or "\t" not in line:
+            continue
+        name, kind, target = line.split("\t")[:3]
+        if kind == "estimator" and "@" in target:
+            cls, lane = target.split("@", 1)
+            hit = [r for r in cases_file.splitlines() if r.startswith("V\t") and ("\tkname\ts%s\t" % lane) in r]
+            assert hit, "%s: no verify lane %s in src/capi/tests/conformance.cases" % (name, lane)
+            assert ("\tkestimator\ts%s\t" % cls) in hit[0], "%s: lane %s makes no %s" % (name, lane, cls)
 
 
 # ---- the verdict's rules, over made-up columns
@@ -178,10 +195,12 @@ D1, D2 = "a" * 64, "b" * 64
 
 
 def _lang(digests, vendor="cpu", version="0.9.2", schema="1", status="ran", end=None, refused=None, why=""):
-    return {"status": status, "why": why, "rc": "0" if status == "ran" else "1", "toolchain": "t",
+    # every answer (a part but state) as the runners print it: its dtype word and rows x cols
+    forms = {k: {"dtype": "F32", "shape": "6x1", "held": ""} for k in digests if not k.endswith("/state")}
+    return {"status": status, "why": why, "rc": "0" if status == "ran" else "1", "toolchain": "t", "ran_as": "t",
             "library_version": version, "schema_hash": schema, "vendor": vendor,
             "end": end if end is not None else len({k.split("/")[0] for k in digests} | set(refused or {})),
-            "repeated": [], "digests": dict(digests), "refused": dict(refused or {}), "invalid": {}}
+            "repeated": [], "digests": dict(digests), "forms": forms, "refused": dict(refused or {}), "invalid": {}}
 
 
 def _column(col, digests=None, **kw):
@@ -195,6 +214,42 @@ CASE_NAMES = ["k1", "f1"]
 
 def _verdict(columns, claimed=("cpu", "nvidia"), **kw):
     return xv.verdict(columns, list(claimed), CASE_NAMES, "c" * 40, "s" * 64, **kw)
+
+
+def test_a_language_that_saw_another_dtype_or_shape_fails_naming_it():
+    """Rule 5b: a retype to the declared dtype never hides an adapter that handed back another dtype or shape."""
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["languages"]["cpp"]["forms"]["k1/predict"]["dtype"] = "F64"
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("k1/predict's dtype or shape differs") and "cpp/nvidia" in f for f in v["findings"]), \
+        v["findings"]
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[0]["languages"]["matlab"]["forms"]["f1/y"]["shape"] = "1x6"
+    assert any("f1/y's dtype or shape differs" in f for f in _verdict(cols)["findings"])
+
+
+def test_an_answer_that_names_no_dtype_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    del cols[0]["languages"]["go"]["forms"]["k1/predict"]
+    v = _verdict(cols)
+    assert v["status"] == xv.FAIL and any("go on cpu: k1/predict names no dtype" in f for f in v["findings"])
+
+
+def test_the_answers_agreed_are_recorded():
+    v = _verdict([_column("cpu"), _column("nvidia")])
+    assert v["answers"] == {"k1/predict": {"dtype": "F32", "shape": "6x1"}, "f1/y": {"dtype": "F32", "shape": "6x1"}}
+
+
+def test_octave_is_recorded_as_octave_never_as_matlab():
+    assert xv.ran_as("matlab", "GNU Octave (MATLAB is not installed here; ...): GNU Octave, version 8.4.0") == \
+        "GNU Octave"
+    assert xv.ran_as("matlab", "MATLAB 24.2.0.2712019 (R2024b)") == "MATLAB"
+    assert xv.ran_as("matlab", "").startswith("unknown")
+    assert xv.ran_as("go", "go version go1.23.4") == "go"
+    cols = [_column("cpu")]
+    cols[0]["languages"]["matlab"]["ran_as"] = "GNU Octave"
+    assert _verdict(cols, claimed=("cpu",))["ran_as"]["matlab"] == ["GNU Octave"]
 
 
 def test_all_the_same_passes():
@@ -274,12 +329,16 @@ def test_a_case_with_other_parts_or_not_printed_fails():
 
 def test_the_runner_lines_parse():
     text = "\n".join(["INSTALL_CHECK report {\"version\": \"0.9.2\", \"vendor\": \"cpu\", \"schema_hash\": 7}",
-                      "XLANG\tk1\tstate\t" + D1, "XLANG\tk1\tpredict\t\"%s\"" % D2,
+                      "XLANG\tk1\tstate\t" + D1, "XLANG\tk1\tpredict\t\"%s\"\tI32\t6x1" % D2,
+                      "XLANG\tk1\tpredict_proba\t%s\tF32\t6x2\theld=F64" % D1,
                       "XLANG\tf1\ty\tREFUSED\tValueError: bad", "XLANG\tf2\ty\tnot-a-digest", "XLANG_END\t3"])
     p = xv.parse_runner(text)
     assert p["end"] == 3
     assert p["lines"][("k1", "state")] == ("digest", D1)
     assert p["lines"][("k1", "predict")] == ("digest", D2)
+    assert p["forms"][("k1", "predict")] == ("I32", "6x1", "")
+    assert p["forms"][("k1", "predict_proba")] == ("F32", "6x2", "F64")
+    assert ("k1", "state") not in p["forms"]
     assert p["lines"][("f1", "y")] == ("refused", "ValueError: bad")
     assert p["lines"][("f2", "y")][0] == "invalid"
     assert xv.report_fields(p["report"]) == ("0.9.2", "7", "cpu")
@@ -313,13 +372,16 @@ def _write(tmp_path, data):
 
 
 def test_record_writes_only_a_passing_real_run_of_the_commit(tmp_path):
-    good = _verdict([_column("cpu"), _column("nvidia")])
+    good = _verdict([_column("cpu"), _column("nvidia"), _column("amd")], claimed=("cpu", "nvidia", "amd"),
+                    date="2026-12-23")
+    assert good["status"] == xv.PASS, good["findings"]
     good["cases_sha256"] = xv.sha256_file(xv.CASES)
     target = tmp_path / "record.json"
     for bad, why in ((dict(good, status=xv.FAIL), "says FAIL"), (dict(good, status=xv.INCOMPLETE), "says INCOMPLETE"),
                      (dict(good, form="rehearsal"), "never recorded"), (dict(good, commit="d" * 40), "is of commit"),
                      (dict(good, tampered="x"), "tampered"), (dict(good, format="other"), "not the cross-language"),
-                     (dict(good, cases_sha256="0" * 64), "another case list")):
+                     (dict(good, cases_sha256="0" * 64), "another case list"), (dict(good, date=""), "has no date"),
+                     (dict(good, columns_claimed=["cpu", "nvidia"]), "claims no amd column")):
         assert why in xv.record(_write(tmp_path, bad), "c" * 40, target)
         assert not target.exists()
     assert xv.record(_write(tmp_path, copy.deepcopy(good)), "c" * 40, target) == ""
