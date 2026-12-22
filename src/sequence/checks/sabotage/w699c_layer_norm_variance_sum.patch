@@ -1,0 +1,46 @@
+diff --git a/sequence/layernorm.mojo b/sequence/layernorm.mojo
+--- a/sequence/layernorm.mojo
++++ b/sequence/layernorm.mojo
+@@ -130,7 +130,8 @@
+         for c in range(D):
+             var d = sub(ld(x, base + c), mean)
+             q = fma3(d, d, q)
+-    var rstd = ftz(identical_rsqrt(add(div(q, Float32(D)), eps)))
++    # SABOTAGE w699c-layer-norm-variance-sum (lane w699c): the squares' sum, not their mean
++    var rstd = ftz(identical_rsqrt(add(q, eps)))
+     return (mean, rstd)
+
+
+@@ -339,7 +340,8 @@
+             var d = sub(xr[r], mean)
+             q = fma3(d, d, q)
+     q = _ln_cell_tree(q)
+-    var rstd = ftz(identical_rsqrt(add(div(q, Float32(D)), a.f0)))
++    # SABOTAGE w699c-layer-norm-variance-sum (lane w699c): the squares' sum, not their mean
++    var rstd = ftz(identical_rsqrt(add(q, a.f0)))
+     if lane == 0:
+         st(a.p4, row, mean)
+         st(a.p5, row, rstd)
+diff --git a/sequence/coop.mojo b/sequence/coop.mojo
+--- a/sequence/coop.mojo
++++ b/sequence/coop.mojo
+@@ -181,7 +181,8 @@
+             var d = coop_bcast(d0, j)
+             q = fma3(d, d, q)
+         k += COOP_W
+-    var rstd = ftz(identical_rsqrt(add(ln_div(q, Float32(D)), a.f0)))
++    # SABOTAGE w699c-layer-norm-variance-sum (lane w699c): the squares' sum, not their mean
++    var rstd = ftz(identical_rsqrt(add(q, a.f0)))
+     if lane == 0:
+         st(a.p4, row, mean)
+         st(a.p5, row, rstd)
+@@ -316,7 +317,8 @@
+     var base = row * D
+     var mean = ln_div(coop_rw_sum(a.p0, base, D, lane), Float32(D))
+     var q = coop_rw_sq(a.p0, base, D, mean, lane)
+-    var rstd = ftz(identical_rsqrt(add(ln_div(q, Float32(D)), a.f0)))
++    # SABOTAGE w699c-layer-norm-variance-sum (lane w699c): the squares' sum, not their mean
++    var rstd = ftz(identical_rsqrt(add(q, a.f0)))
+     if lane == 0:
+         st(a.p4, row, mean)
+         st(a.p5, row, rstd)

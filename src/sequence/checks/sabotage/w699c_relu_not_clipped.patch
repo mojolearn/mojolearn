@@ -1,0 +1,49 @@
+diff --git a/sequence/act_values.mojo b/sequence/act_values.mojo
+--- a/sequence/act_values.mojo
++++ b/sequence/act_values.mojo
+@@ -37,7 +37,8 @@
+     elif k == ACT_TANH:
+         z = ftz(identical_tanh(z))
+     elif k == ACT_RELU:
+-        z = z if z > Float32(0.0) else Float32(0.0)
++        # SABOTAGE w699c-relu-not-clipped (lane w699c): a negative input passes
++        z = z + Float32(0.0)
+     st(a.p0, t, z)
+
+
+@@ -69,7 +70,8 @@
+     elif k == ACT_TANH:
+         z = ftz(identical_tanh(z))
+     elif k == ACT_RELU:
+-        z = z if z > Float32(0.0) else Float32(0.0)
++        # SABOTAGE w699c-relu-not-clipped (lane w699c): a negative input passes
++        z = z + Float32(0.0)
+     return z
+
+
+diff --git a/sequence/gemm_tiled.mojo b/sequence/gemm_tiled.mojo
+--- a/sequence/gemm_tiled.mojo
++++ b/sequence/gemm_tiled.mojo
+@@ -374,7 +374,8 @@
+     elif EK == GK_BIAS_RELU:
+         # act_value's ACT_RELU branch on gemm_epi_value's z
+         var z = add(acc, ld(p3, n))
+-        v = z if z > Float32(0.0) else Float32(0.0)
++        # SABOTAGE w699c-relu-not-clipped (lane w699c): a negative input passes
++        v = z
+     elif EK == GK_BIAS_ACT:
+         v = gemm_epi_value(acc, ci, n, EPI_BIAS_ACT, epi_arg, p3, f0, f1)
+     elif EK == GK_BIAS_LOGISTIC:
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -342,7 +342,8 @@
+ @always_inline
+ def _unary(op: Int, x: Float32, scale: Float32) -> Float32:
+     if op == RELU:
+-        return x if x > 0 else Float32(0)
++        # SABOTAGE w699c-relu-not-clipped (lane w699c): a negative input passes
++        return x
+     if op == SIGMOID:
+         return ftz(identical_sigmoid(x))
+     if op == TANH:
