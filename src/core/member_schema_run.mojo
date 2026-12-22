@@ -69,10 +69,6 @@ def schema_method_find(e: SchemaEstimator, name: String) -> Int:
     return -1
 
 
-# (audit w685a: schema_removed_name / schema_method_index, lane w685's removed-name refusal, live in
-# capi/removed_names.mojo, a leaf the C library's root alone imports: this file is in every library unit's closure)
-
-
 def schema_attribute_find(e: SchemaEstimator, name: String) -> Int:
     for i in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per lookup)
         if e.attributes[i].name == name:
