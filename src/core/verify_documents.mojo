@@ -107,6 +107,16 @@ comptime EXIT_USAGE = 2
 comptime EXIT_REFUSED = 3
 comptime EXIT_CANNOT_RUN = 4
 comptime EXIT_NO_REFERENCE = 5
+#: THE VERIFY TEST BUDGET (lane w644, Andrew 2026-12-23: "time verify runs and fix fixtures where verify runs take too
+#: long"; AGENTS.md "Verification has light fixtures": 10 seconds a test on the slowest device, the Apple laptop). The
+#: ONE copy: the report's OVER BUDGET lines below read it, and every tool reads this line of this file
+#: (tools/ops/verify_times.py `budget_ns`; tools/ops/verify_fixture_cost.py --slow, tools/ops/core_verify_column.sh,
+#: tools/ops/verdict_table.py through it). A test over it is a defect in its FIXTURE, printed and counted, never a
+#: failure of the run (the fail-soft rule: only the identity verdict blocks); tools/tests/test_verify_times.py fails
+#: when a committed times file holds one, so the fixture is made smaller the same round.
+comptime VERIFY_TEST_BUDGET_NS = 10000000000
+#: `verify --slowest K` lists at most this many tests (the run's own lane count bounds it too)
+comptime _SLOWEST_CAP = 1000
 #: the old --cross-check default scope: up to 24 lanes
 comptime _CROSS_DEFAULT_LANES = 24
 #: the other column's answer buffer (as core/recipe_run_entry.mojo's)
@@ -478,8 +488,59 @@ def _ms_text(ns: Int) -> String:
     return String(us // 1000) + "." + frac
 
 
-def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
-    """The human report: the environment line, one line per lane that did not match, the counts, the verdict."""
+def _s_text(ns: Int) -> String:
+    """`ns` nanoseconds as seconds with three decimals ("12.345"), integers only (`_ms_text` of the microseconds)."""
+    return _ms_text(ns // 1000)
+
+
+def _time_lines(r: VerifyRun, slowest: Int, mut lines: List[String]):
+    """THE RUN'S TIMES (lane w644, Andrew 2026-12-23: "are we timing verify runs"): the total and the slowest test
+    (the line of lane fixtures-fast round 2, kept), then one OVER BUDGET line per test whose wall time is over
+    VERIFY_TEST_BUDGET_NS with its seconds, the count of them, and with `slowest` K > 0 the K slowest tests, slowest
+    first. Each test's time is its own clock (`VerifyOutcome.ns`: two clock reads around the test's run in
+    core/verify_run.mojo `_outcome_of`, nothing per row). Fail-soft: an over-budget test is a loud line and a count,
+    never a verdict. Verification tool, once per call: the selection below is K passes over the run's lanes (K at
+    most _SLOWEST_CAP), no sort, nothing of the product."""
+    var lane_names = verify_lane_names()  # the table split once
+    var total = 0
+    var slowest_at = -1
+    var over = 0
+    for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
+        total += r.outcomes[i].ns
+        if slowest_at < 0 or r.outcomes[i].ns > r.outcomes[slowest_at].ns:
+            slowest_at = i
+        if r.outcomes[i].ns > VERIFY_TEST_BUDGET_NS:
+            over += 1
+            lines.append(String("OVER BUDGET  ") + lane_names[r.lanes[i]] + "  " + _s_text(r.outcomes[i].ns)
+                + " s (budget " + _s_text(VERIFY_TEST_BUDGET_NS) + " s a test: make its fixture smaller)")
+    if slowest_at < 0:
+        return
+    lines.append(String("time ") + _ms_text(total) + " ms over " + String(len(r.outcomes)) + " lanes, slowest "
+        + lane_names[r.lanes[slowest_at]] + " " + _ms_text(r.outcomes[slowest_at].ns) + " ms")
+    lines.append(String("time total ") + _s_text(total) + " s over " + String(len(r.outcomes)) + " tests; over budget "
+        + String(over) + " (budget " + _s_text(VERIFY_TEST_BUDGET_NS) + " s a test)")
+    var k = min(slowest, min(_SLOWEST_CAP, len(r.outcomes)))
+    if k <= 0:
+        return
+    lines.append(String("slowest ") + String(k) + " tests:")
+    var taken = List[Bool](length=len(r.outcomes), fill=False)
+    for _ in range(k):  # small-loop(at most _SLOWEST_CAP picks, verify --slowest only)
+        var best = -1
+        for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
+            if taken[i]:
+                continue
+            if best < 0 or r.outcomes[i].ns > r.outcomes[best].ns:
+                best = i
+        if best < 0:
+            break
+        taken[best] = True
+        lines.append(String("  ") + _s_text(r.outcomes[best].ns) + " s  " + lane_names[r.lanes[best]]
+            + ("  OVER BUDGET" if r.outcomes[best].ns > VERIFY_TEST_BUDGET_NS else ""))
+
+
+def _run_lines(r: VerifyRun, smoke: Bool, slowest: Int = 0) raises -> List[String]:
+    """The human report: the environment line, one line per lane that did not match, the counts, the run's times
+    (`_time_lines`: the total, every test over the budget, the `slowest` K tests), the verdict."""
     var lines = List[String]()
     lines.append(_env_line())
     var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
@@ -511,16 +572,9 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
     # 2026-12-14: the answers beside the digests
     lines.append(String("answers: correct ") + String(c.correct) + ", wrong " + String(c.wrong)
         + ", no expectation (digest only) " + String(c.no_expectation) + ", not judged " + String(c.unjudged))
-    # lane fixtures-fast round 2: the lanes' summed wall time and the slowest lane (each lane's own clock)
-    var total = 0
-    var slowest = -1
-    for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
-        total += r.outcomes[i].ns
-        if slowest < 0 or r.outcomes[i].ns > r.outcomes[slowest].ns:
-            slowest = i
-    if slowest >= 0:
-        lines.append(String("time ") + _ms_text(total) + " ms over " + String(len(r.outcomes)) + " lanes, slowest "
-            + lane_names[r.lanes[slowest]] + " " + _ms_text(r.outcomes[slowest].ns) + " ms")
+    # lane fixtures-fast round 2: the lanes' summed wall time and the slowest lane (each lane's own clock); lane w644:
+    # with every test over the budget and, with `slowest`, the K slowest (`_time_lines`)
+    _time_lines(r, slowest, lines)
     if smoke:
         # the old --smoke: a lane this box can run but cannot judge (OWED) ran twice; SMOKE is never VERIFIED
         lines.append(String("SMOKE: ") + String(c.owed) + " lanes with no reference ran twice to the same bits, "
@@ -538,19 +592,25 @@ def _refusal_answer(error: Error) raises -> String:
     if text.find("fast mode promises no identical bits") >= 0:
         return _answer(lines, EXIT_REFUSED, String(""))
     if (text.find("no lane named") >= 0 or text.find("repeats is") >= 0 or text.find("no lane's name") >= 0
-            or text.find("no unit named") >= 0 or text.find("in the units asked for") >= 0):
+            or text.find("no unit named") >= 0 or text.find("in the units asked for") >= 0
+            or text.find("slowest is") >= 0):
         return _answer(lines, EXIT_USAGE, String(""))
     return _answer(lines, EXIT_CANNOT_RUN, String(""))
 
 
 def verify_lanes(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool, smoke: Bool,
-                 out_path: String, as_json: Bool, units_text: String) raises -> String:
+                 out_path: String, as_json: Bool, units_text: String, slowest: Int) raises -> String:
     """THE RUN (the old `verify` with --lanes, --quick, --repeats, --smoke, --json and --json-out over the core
     verify's lanes; a profile prefix selects one family's lanes; lane verify-parts: --units the lanes of whole units):
     the evidence document, written to `out_path` when given; the lines (the document itself with `as_json`) and the
     verdict's exit code. --smoke runs every selected lane twice (repeats at least 2): a lane with no reference that
-    gives the same bits both times is SMOKE, never VERIFIED."""
+    gives the same bits both times is SMOKE, never VERIFIED. Lane w644: the lines always hold the run's total time and
+    every test over VERIFY_TEST_BUDGET_NS; `slowest` K (verify --slowest K, 0 to _SLOWEST_CAP) lists the K slowest
+    tests too; a negative K is refused (exit 2) before anything runs."""
     try:
+        if slowest < 0 or slowest > _SLOWEST_CAP:
+            raise Error("ValueError: " + _WORDS + "slowest is " + String(slowest) + ": give 0 to "
+                + String(_SLOWEST_CAP) + " tests to list")
         var r = run_selection_units(lanes_text, units_text, profile, quick, max(repeats, 2) if smoke else repeats,
                                     tamper, 1)
         var text = evidence_document(r)
@@ -561,7 +621,7 @@ def verify_lanes(lanes_text: String, profile: String, quick: Bool, repeats: Int,
         if as_json:
             lines.append(text)
         else:
-            lines = _run_lines(r, smoke)
+            lines = _run_lines(r, smoke, slowest)
         return _answer(lines, v[1], text)
     except error:
         return _refusal_answer(error)
