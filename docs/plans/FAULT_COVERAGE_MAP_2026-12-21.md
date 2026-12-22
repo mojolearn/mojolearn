@@ -835,3 +835,164 @@ bias patch). Patches: the 16 of lane w688 and the new one apply with `git apply 
 The map's totals, recounted from the 14th TAB field of the 1,177 data rows (rg of each verdict; the four lines of other
 widths are the header comments): 683 COVERED IN VERIFY, 212 ARMED, NOT JUDGED (209 in the ten units of OPEN_WORK C.8 plus
 the 3 cluster obstacles), 46, 172, 64; unchanged by this audit.
+
+**Unit meta (lane w692, 2026-12-23, same branch): done, 12 of 15 judged, 3 recorded with their exact obstacle, 0 left.**
+The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests fit the shared fixture through forests, boosting, searches over
+  LogisticRegression or LDA, or the conformal classes over the shared rows; none has an answer a hand can work.
+- 12 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_meta.json` (`identity.judged.*`; ten
+  estimator tests, two function tests), on 1 to 6 rows. Each meta-estimator's parts are exact on their fixture, so the
+  wrapper's answer is the composition, worked in the note: VotingRegressor (the mean of LinearRegression and Ridge(5) on a
+  line, [1.75, 3.25, 4.75, 6.25]); StackingRegressor (a LinearRegression on a line is the line on every two-row fold, so its
+  held-out meta feature is y, and Ridge(20) on it gives 2 + f / 2); BaggingRegressor (no bootstrap, every row and feature:
+  `_fit_bag`'s all_rows and all_cols, no draw); AdaBoostRegressor (sample_weight [1, 1, 0, 0]: the weighted draw never picks a
+  zero-weight row, so every drawn target is 3 and the first member is perfect, predict [3, 3, 3, 3] at tolerance 0 for y
+  [3, 3, 9, 13]); MultiOutputRegressor and MultiOutputClassifier (a line or a strictly best pure split per output);
+  RandomizedSearchCV (a two-value list with n_iter 2 is searched whole in a drawn order; the better mean is chosen in
+  either order; the refit's predict [35/53, 147/53, 595/53, 707/53]); ParameterSampler (__len__ = min(n_iter, 6) = 6, no
+  draw); IterativeImputer (LinearRegression steps, one round, the hole on the observed rows' line: 5); CrossConformalRegressor
+  (every fold model is the line: the fold mean [1, 6, 21]); make_scorer (scorer_call of make_scorer('mean_absolute_error',
+  greater_is_better=False) on a fitted line: -0.5); resample.resample_indices (three draws from one row: Lemire's bounded
+  draw in [0, 1) is 0 for any word). Tolerance 0 on four tests (AdaBoost, the classifier, the sampler, the indices); 1e-5 or
+  1e-4 elsewhere (a float32 fit of a line to a few ulps), each bound in its note.
+- 3 recorded "no judged answer of its own arithmetic through verify's reads: digest + arm only", the exact obstacle in each
+  row: SplitConformalRegressor, SplitConformalClassifier and ConformalizedQuantileRegressor. Each class's answer (the
+  interval or the prediction set) is the SECOND field of the one call that has it (conformal/conformal_member.mojo:944-945,
+  :1121-1124, :1480-1481), after y_pred, the held estimator's own prediction; an estimator test's expect is {values, atol}
+  (tools/ops/gen_member_schema.py lane_expect_oracles) and judges the FIRST numeric field (core/verify_run.mojo:2665
+  `_leading_check`); the attribute read of conformity_scores_ is refused on a lane with calls or makes
+  (tools/ops/gen_member_schema.py:10571) and the classes have no FIT op (src/core/schema/conformal.json: their fit is op
+  PREDICT, query 1); a function test's after calls run on a function's state output only (core/verify_run.mojo:4740) and no
+  function returns these states. The task (written in OPEN_WORK C.8): a named expectation for an estimator test's digested
+  call, as audit w684a gave a function test's after calls, then the three intervals and sets (and CrossConformalRegressor's
+  interval) judged by name.
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w692`): the unit's existing arms fault the forest
+  gates, the R^2 table, the GPU x_metrics stores, the glm centre, the x_prep stores, the CPU stacking scatter and the
+  conformal interval words; none moves these compositions' answers beyond their tolerances, so eleven new patches fault each
+  meta-estimator's own arithmetic, each `git apply --check --directory=src`: vote_regress_run's divisor plus one (VotingRegressor:
+  [1.1666667, ...]), _predict_stack's first meta feature plus one (3 for 2.5), bag_predict_run's regressor divisor plus one
+  (2y / 3), the weighted draw reversed in weighted_sample and ws_draw_kernel (AdaBoost: every member within [9, 13], the first
+  kept at weight 0), _multi_outputs' columns exchanged (both MultiOutput tests), msel_search_run's best mirrored (the refit of
+  alpha 1000), _grid_len's max for the min (10), _member_gather's target from the neighbour column (2 for 5), cw_aggregate_row's
+  mean over k + 1 (3y / 4), the scorer spec's sign kept +1 (+0.5), resample_indices' first index plus one ([1, 0, 0]). Every
+  faulted body is host code both columns' libraries run, or is patched in its host and device spellings together.
+- The map now (1,177 names, the 14th field): 695 COVERED IN VERIFY, 200 ARMED, NOT JUDGED (194 in the nine remaining units of
+  OPEN_WORK C.8 and the shared names, plus the 3 cluster and 3 meta obstacles), 46, 172, 64. meta: 37 COVERED IN VERIFY, 3
+  ARMED, NOT JUDGED (the obstacles), 37 LANE BUT NO ARM. References of the 12 new tests are owed (recorded at the release).
+
+**Unit lmtok (lane w692, 2026-12-23, same branch): done, 6 of 7 judged and lm_corpus.prepare (shared with lmbyte) judged,
+1 recorded with its exact obstacle, 0 left.** Nothing compiled, generated or run.
+
+- 0 judged on an existing test: identity.bpe-tokenizer.from-files and the corpus tests digest their ids only; their
+  answers are worked here in new tests on the same vocabularies.
+- 6 new light tests, `src/core/schema/verify_lanes.d/judged_lmtok.json`, every answer an exact integer list (tolerance 0),
+  worked by hand in the product's one BPE rule (tokenizer/impl/bpe.mojo: the lowest-rank adjacent pair merged first; ranks
+  unique, so no tie rule) and the GPT-2 pre-tokens: BpeTokenizer.from_token_bytes (the light vocabulary th 256, he 257:
+  'the theme' -> [256, 101, 32, 256, 101, 109, 101]); BpeTokenizer.from_files (identity.bpe-tokenizer.from-files' encoder.json
+  and vocab.bpe, the one merge h e: [116, 256, 32, 116, 256, 109, 101]); HashingVectorizer (one column, so no hash value
+  matters: the CSR's indptr [0, 1, 1, 2] of 'aa bb', 'c', 'dd ee ff', the token pattern's two-character minimum and the
+  duplicate sum); TokenizedCorpus and TokenBatches over lm_corpus.prepare's state (a one-line corpus of 51 tokens worked
+  pre-token by pre-token; batches(2, 2).ids(0) = [256, 101, 32, 32, 257, 97], batches(1, 4).ids(1) = [97, 114, 256, 32, 97],
+  the gather's lo + (step batch length + b length) % (hi - lo - length - 1)); lm_corpus.tokenizer_for (a TrainedBpeVocabulary
+  with a record of its own identity: the answer is a new BpeTokenizer state, judged by an after call's encode, audit w684a's
+  after-call form). lm_corpus.prepare, the state the two corpus tests make, is judged by them.
+- 1 recorded with its exact obstacle in its row: lm_corpus.require_vocabulary (its one output is the caller's own tokenizer
+  handle, src/core/schema/functions/lm_corpus.json:54; read as a state field it would be freed by the after calls,
+  core/verify_run.mojo `_after_digest`, a double free of the lane's make; its behaviour is the record check, a refusal
+  test's answer).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w692 (unit lmtok)`): coverage-tokenizer-file_merges
+  now names identity.judged.bpe-from-files; three new patches, each `git apply --check --directory=src`: the merge rule
+  inverted at both spellings (tokenizer/impl/bpe.mojo `_merge_append`, tokenizer/gpu/bpe_gpu.mojo `_merge_run`), the hashed
+  row's equal columns no longer summed (text_hash_row), every batch row one token later (tokens_gather_rows_into).
+- The map now: 702 COVERED IN VERIFY, 193 ARMED, NOT JUDGED (186 in the remaining units and shared names, plus the 3 cluster,
+  3 meta and 1 lmtok obstacles), 46, 172, 64. lmtok (with lm_corpus.prepare): 15 COVERED IN VERIFY, 1 ARMED, NOT JUDGED
+  (the obstacle), 4 LANE BUT NO ARM. References of the 6 new tests are owed.
+
+**Unit lmbyte (lane w692, 2026-12-23, same branch): done, 4 of 4 judged, 0 left** (lm_corpus.prepare, shared with lmtok,
+is judged there). Nothing compiled, generated or run.
+
+- 4 new light tests, `src/core/schema/verify_lanes.d/judged_lmbyte.json`, on LanguageModelConfig's light shape (168
+  parameters). No answer depends on training: LanguageModelConfig's parameter_registry starts [0, 32, 36, 52, 60, 68, 84, 88,
+  104, 120, 136] (ByteShape.shapes: embed 32, the block's nine tensors 104, lm_head 32; tolerance 0); and the trainer, its
+  for_inference form and its for_inference_from_checkpoint form on ALL-ZERO parameters, where every hidden state and logit is
+  +0, so each target's cross-entropy is log 8 and the mean is log 8 = 2.0794415 (1e-5), and where every gradient is 0, so
+  AdamW's step keeps the parameters 0 (the checkpoint of a trainer after one step holds the 168 zeros). The trainer is judged
+  through train_step's loss, the inference forms through evaluate.
+- Arms (block `# ---- lane w692 (unit lmbyte)`): the existing CE divisor gates move log 8 by one ulp (2.5e-7, inside 1e-5), so
+  two new patches, each `git apply --check --directory=src`: ce_divisor's MEAN divisor count + 1 (the one producer of the host
+  and device losses: 4 log 8 / 5 = 1.6635532) and _registry_blocks dropping the first start instead of the total.
+- The map now: 706 COVERED IN VERIFY, 189 ARMED, NOT JUDGED (182 in the remaining units and the nnlayer / nnsession shared
+  name, plus the 3 cluster, 3 meta and 1 lmtok obstacles), 46, 172, 64. References of the 4 new tests are owed.
+
+**Unit lmcausal (lane w692, 2026-12-23, same branch): done, 6 of 8 judged, 2 recorded with their exact obstacle, 0
+left.** Nothing compiled, generated or run.
+
+- 4 new light tests, `src/core/schema/verify_lanes.d/judged_lmcausal.json`, on the tiny llama of the existing causal-LM
+  tests in their own directories, every answer exact (tolerance 0). SafetensorsFile and Checkpoint (made by Checkpoint.open,
+  which this judges too): reads of the generated q projection and embedding, every value from the generator's rule p3lm3
+  (((7 k + 3 t) mod 13 - 6) / 16: 64 and 128 values, a 13-step cycle). CausalLM (made by CausalLM.load) and GenerationStream:
+  a tiny llama of ALL-ZERO weights, for which this lane adds the safetensors rule "zero" (tools/ops/gen_verify_table.py
+  safetensors_bytes, tools/ops/gen_member_schema.py VERIFY_SAFETENSORS_RULES): every logit is +0, so greedy generation is a
+  16-way tie each step, which the product breaks to the lowest id (generation_sampling_f32.mojo greedy_lane_unit and
+  greedy_replaces, host and device): generate [1, 2, 3, 0, 0, 0], the stream's read [0, 0, 0].
+- 2 recorded with their exact obstacle in their rows: HFConfig and HFConfig.from_json (their answers are JSON or TEXT, no
+  numeric field for an estimator test's expect, core/verify_run.mojo:2665; contains' 0 / 1 is a C55 int in the caller's dst
+  word, transformer/causal_member.mojo:510-516, the named call's value word, core/verify_c.mojo, not a RESULT field). The
+  task: a text expectation for an estimator test.
+- Arms (block `# ---- lane w692 (unit lmcausal)`): the F32 reader's first value negated (transformer/safetensors_core.mojo
+  st_read_info, both readers) and the greedy tie broken to the higher id (both units, host and device).
+- The map now: 712 COVERED IN VERIFY, 183 ARMED, NOT JUDGED (174 in the six remaining units stats, series, nnsession,
+  nnlayer, nnmodels, nnscvi and the nnlayer / nnsession shared name, plus the 3 cluster, 3 meta, 1 lmtok and 2 lmcausal
+  obstacles), 46, 172, 64. References of the 4 new tests are owed.
+
+**Lane w692's four units in all (meta, lmtok, lmbyte, lmcausal): 34 names plus lm_corpus.prepare; 29 judged by 26 new tests
+(judged_meta 12, judged_lmtok 6, judged_lmbyte 4, judged_lmcausal 4), 6 recorded with their exact obstacle
+(SplitConformalRegressor, SplitConformalClassifier, ConformalizedQuantileRegressor, lm_corpus.require_vocabulary,
+HFConfig, HFConfig.from_json); 18 new fault arms, one existing arm extended (coverage-tokenizer-file_merges); one generator
+change (the safetensors rule "zero"). Its audit-and-fix lane is owed.**
+
+**Audit w692a (2026-12-23, same branch): meta 15 of 15, lmcausal 8 of 8, lmbyte 4 of 4, lmtok 6 of 7 (with
+lm_corpus.prepare), 1 recorded with its exact obstacle (lm_corpus.require_vocabulary), 0 left.** Nothing compiled,
+generated or run. Every one of the 26 answers was worked again in exact fractions from the product's code: RandomizedSearchCV
+is draw-free because its candidates are the first n_iter of a PERMUTATION of the grid (model_selection/split_member.mojo:517
+split_sampler_order, called by meta_admit_search.mojo:771 `_sampled`), so a two-value list with n_iter 2 is searched whole in
+either order, and msel_rank_best (msel_search_stats_run.mojo:108) takes alpha 2's strictly better mean (-11.78125 against
+about -15.39: fold 0 at alpha 1000 R^2 -24.59, fold 1 -6.20); the refit's 56/53 slope and the mirrored arm's 7/69 stand.
+AdaBoost's zero weights hold on both columns: the host draw (xtrees/ops.mojo weighted_sample) and the device rounds
+(ensemble/ensemble_member.mojo:5394 device_rounds -> ensemble/mojolearn_rf_gpu_run.mojo:419 -> mojolearn_rf_run.mojo:1650
+weighted_sample_on -> xtrees/ops_device.mojo:472 ws_draw_kernel) take the first i with cdf[i] > u over cdf [1/2, 1, 1, 1]
+(exact in binary64 and in the device's soft float64) with u in [0, 1), then step back over zero weights: rows 0 and 1 only,
+and the reversed-draw arm is patched in both. The BPE rule (tokenizer/impl/bpe.mojo `_merge_append`: the lowest rank merged,
+strict `<`, so equal ranks keep the first) gives the 51 corpus tokens pre-token by pre-token (2 + 5 + 4 + 3 + 6 + 1 + 4 + 3 + 5
++ 3 + 3 + 5 + 5 + 1 + 1), the gather lo + (step batch length + b length) % (hi - lo - length - 1) is
+tokenizer/lm_batch_run.mojo:77 with base = step * batch * length, and the train range is the whole file
+(lm_corpus_prepare_run.mojo:208). The zero-weight lanes: every hidden state and logit is +0 (embedding 0, RMSNorm 0 * rsqrt(eps)
+* 0, zero projections; the byte LM has no final norm, training/byte_lm_host.mojo:820), the loader refuses only non-finite
+weights (transformer/causal_lm_construct_impl.mojo:26), greedy ties go to the lowest id in greedy_lane_unit (one lane holds
+all 16 ids: SAMPLE_TILE 64), log 8 = 2.0794415 and the divisor arm's 4 log 8 / 5 = 1.6635532. The readers' p3lm3 lists hold
+64 and 128 values (5 and 10 cycle starts). No expected value or tolerance of lane w692 changed. Forms proven by reading: a
+2-D int64 y in a fit call (identity.trees-multi.dt-proba, G5.json), encoded per output by ensemble/meta_admit.mojo:978;
+`{attribute:make:0:identity}` reads the make's own class's TEXT attribute (core/verify_run.mojo:1361 `_attribute_text`), and
+TrainedBpeVocabulary has an `identity` attribute (lm_tokenizer.json); no estimator of these files has a conformance_construct,
+so the whole-construction rule of an expect lane holds. Defects fixed: (1) THE OBSTACLES LIFTED BY A NAMED ORACLE: an
+estimator test's `expect` entry may name a RESULT field of its digested call and state it whole (tools/ops/gen_member_schema.py
+lane_expect_oracles, tools/ops/gen_verify_table.py oracle_lines; core/verify_run.mojo `_answer_check` already judged named
+entries, so no Mojo changed; tools/tests/test_gen_verify_expectations.py test_a_named_oracle_judges_that_result_field_whole):
+identity.judged.split-conformal-regressor (y_pred_intervals [0, 2, 20, 22]: scores [1, 0, 3, 0], rank ceil(2.5) = 3),
+identity.judged.split-conformal-classifier (y_pred_set [1, 1, 0, 1]: LAC over 3-NN on three clusters, rank ceil(3.75) = 4,
+q = 2/3), identity.judged.conformalized-quantile-regressor (y_pred_intervals [1, 4, 7, 10]: each tail's rank ceil(3.75) = 4),
+armed by the existing coverage-conformal-rank and coverage-conformal-cqr (their rows now name them, values worked);
+identity.judged.hf-config and identity.judged.hf-config-from-json (get / __getitem__ answer a U8 field of JSON text, '8' and
+'1': the leading form skips U8, a named entry reads it), armed by the new w692a-hfconfig-get-whole-document. (2)
+HashingVectorizer's CSR is judged by field name (indptr, indices, data), not by an assumed field order. (3) Rule "zero" wrote
+a tamper byte on a zero word (a subnormal a flush-to-zero device reads as 0, and a zero model cannot show it):
+safetensors_bytes now gives a file of zeros no tamper byte, and the two zero-model calls are marked "tamper"
+(tools/tests/test_gen_verify_safetensors_rules.py). The tamper of identity.judged.generation-stream and of the four lmbyte
+tests cannot move their answers (a zero model's output does not depend on its input); the verify's tamper check is the C
+smoke's one lane (capi/tests/smoke_verify.h), and each of these tests' fault is its patch. (4) The coverage-tokenizer-file_merges
+note's spacing. Arms: all 18 patches of lane w692 and the new one apply with `git apply --check --directory=src` (one command
+each). The map now (1,177 names, the 14th TAB field of the data rows, by grep of each verdict): 717 COVERED IN VERIFY, 178
+ARMED, NOT JUDGED (174 in the six units of OPEN_WORK C.8: stats 52, series 41, nnsession 38, nnlayer 25, nnmodels 16, nnscvi
+1, and the nnlayer / nnsession shared name; plus 3 cluster and 1 lmtok obstacles), 46, 172, 64. References of the 5 new
+tests are owed.

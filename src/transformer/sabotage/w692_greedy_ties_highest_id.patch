@@ -1,0 +1,23 @@
+diff --git a/transformer/generation_sampling_f32.mojo b/transformer/generation_sampling_f32.mojo
+--- a/transformer/generation_sampling_f32.mojo
++++ b/transformer/generation_sampling_f32.mojo
+@@ -599,7 +599,8 @@ def greedy_lane_unit(t: Int, logits: FP, work: FP, b: Int, v: Int, l: Int):
+         if _nonfinite(value):
+             bad = min(bad, i)
+         var key = _sampling_key(value)
+-        if best == SAMPLE_NONE or key > best_key:
++        # SABOTAGE w692-greedy-ties-highest-id (lane w692): a lane's equal keys go to its HIGHER id (the host pick and the device's greedy kernels share this unit)
++        if best == SAMPLE_NONE or key >= best_key:
+             best_key = key
+             best = i
+         i += nt
+@@ -615,7 +616,8 @@ def greedy_replaces(key_a: UInt32, index_a: Int, key_b: UInt32, index_b: Int) -> Bool:
+     candidate)."""
+     if index_b == SAMPLE_NONE:
+         return False
+-    return index_a == SAMPLE_NONE or key_b > key_a or (key_b == key_a and index_b < index_a)
++    # SABOTAGE w692-greedy-ties-highest-id (lane w692): a node's equal keys go to the higher id
++    return index_a == SAMPLE_NONE or key_b > key_a or (key_b == key_a and index_b > index_a)
+
+
+ @always_inline

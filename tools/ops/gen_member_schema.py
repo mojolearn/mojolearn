@@ -9574,8 +9574,9 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
 
 #: lane verify-in-core round 2 (sub-lane P): the safetensors weight rules of a lane's generated checkpoint file
 #: (tools/ops/gen_verify_table.py `safetensors_bytes`): "p3lm3" capi/tests/smoke_p3lm3.h's integer-arithmetic weights
-#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp
-VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp")
+#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp, "zero" every
+#: weight +0.0 (lane w692, 2026-12-23: the judged causal-LM tests, whose answers need no forward worked by hand)
+VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp", "zero")
 #: the ONNX value types an "onnx" file's initializers and graph inputs may name (onnx.proto3 TensorProto.DataType)
 VERIFY_ONNX_TYPES = {"F32": 1, "I64": 7, "I32": 6, "U8": 2, "BOOL": 9, "F64": 11}
 
@@ -10803,13 +10804,18 @@ EXPECT_NONFINITE_WORDS = ("nan", "inf", "-inf")
 def lane_expect_oracles(ex):
     """An estimator lane's "expect" ({"values": [...], "atol": a number >= 0}, or a nonempty list of them) as the
     list of oracles the table writes, each value a float or one of EXPECT_NONFINITE_WORDS kept as its word; None when
-    it is malformed."""
+    it is malformed. Audit w692a (2026-12-23): an oracle may name a RESULT field of the digested call ("name": a
+    nonempty field name, not a form field '@...'); it then states that field WHOLE (its every element, row-major), the
+    field a conformal estimator's predict_interval answers after its y_pred (tools/ops/gen_verify_table.py
+    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name"}:
+            return None
+        if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
         values = o.get("values")
         atol = o.get("atol", 0.0)
@@ -10821,7 +10827,10 @@ def lane_expect_oracles(ex):
                 return None
         if not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
             return None
-        out.append({"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)})
+        oracle = {"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)}
+        if "name" in o:
+            oracle["name"] = o["name"]
+        out.append(oracle)
     return out
 
 
@@ -10976,7 +10985,8 @@ def check_verify_lanes(estimators, functions=()):
             oracles = lane_expect_oracles(ex)
             if oracles is None:
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
-                           "number >= 0}, or a nonempty list of them")
+                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or a "
+                           "nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

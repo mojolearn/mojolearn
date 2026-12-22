@@ -118,9 +118,13 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
-   removed below; their audit-and-fix lane w688a done the same day) Judged answers for the ten remaining units: READY TO START, one lane
-   per unit, each then its own audit-and-fix lane. 209 names are ARMED, NOT JUDGED outside the eight units done by lanes
-   w666 / w668 / w674 / w681 / w684 / w688 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
+   removed below; their audit-and-fix lane w688a done the same day; lane w692 the same day: unit meta DONE, 12 judged and 3
+   recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged; unit lmcausal DONE, 6 judged and
+   2 recorded; its audit-and-fix lane w692a the same day: a NAMED estimator oracle added to the generators, the three
+   conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
+   four units: lm_corpus.require_vocabulary, with its exact obstacle) Judged answers for the six remaining units: READY TO
+   START, one lane per unit, each then its own audit-and-fix lane. 174 names are ARMED, NOT JUDGED outside the twelve units done by lanes
+   w666 / w668 / w674 / w681 / w684 / w688 / w692 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
    field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
    `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
    lists, `"verify"` with makes passed by reference, an after call's own `expect` for a state answer), the standard of
@@ -153,19 +157,15 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    - nnmodels (16): the MLP / RNN / GRU / LSTM classifiers and regressors are seeded training: zero-iteration,
      constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
      on series whose fits are closed form.
-   - meta (15): AdaBoostRegressor, Bagging, Stacking, Voting, MultiOutput* over base estimators with exact answers
-     (Ridge / DummyRegressor); conformal regressors and classifier on 4 to 6 rows (the quantile of residuals is a row);
-     RandomizedSearchCV / ParameterSampler with a one-point space (draw-free); IterativeImputer one round on exact
-     columns; make_scorer, resample.resample_indices (n_samples = n without replacement is a permutation: judge its
-     sorted rows).
-   - lmcausal (8): CausalLM, CausalLM.load, Checkpoint, Checkpoint.open, GenerationStream, HFConfig, HFConfig.from_json,
-     SafetensorsFile: language-model units need tiny vocabularies and hand-set weights (a 2-token model whose logits
-     are its weights; a config's parsed fields; a safetensors file's tensors read back exactly).
-   - lmtok (7, plus lm_corpus.prepare shared with lmbyte): the BPE tokenizer from token bytes or files on a 3-token
-     vocabulary and one merge, HashingVectorizer's indices (murmurhash of short words), TokenBatches / TokenizedCorpus
-     on a tiny corpus, require_vocabulary / tokenizer_for.
-   - lmbyte (4, plus lm_corpus.prepare): LanguageModelConfig's fields, LanguageModelTrainer (and its for_inference
-     forms) on a tiny vocabulary with zero steps or a closed-form first step.
+   - (lane w692 and its audit w692a, 2026-12-23: units meta (15 of 15), lmcausal (8 of 8) and lmbyte (4 of 4) DONE; lmtok
+     6 of 7 with lm_corpus.prepare. The named estimator oracle (tools/ops/gen_member_schema.py lane_expect_oracles,
+     tools/ops/gen_verify_table.py oracle_lines: {"name": a RESULT field, "values": the field whole, "atol"}) is in, and
+     every later unit's lane may use it for an answer that is not a call's first numeric field.) Left of them, ready to
+     start: lm_corpus.require_vocabulary (its output is the caller's own handle: a form that judges a given-param handle
+     without freeing it, or a refusal test of a mismatched record; its map row holds the exact obstacle, file:line);
+     CrossConformalRegressor's predict_interval interval (its fold aggregate is judged; the interval can now be judged by
+     name in the same form as the split conformal tests); HashingVectorizer's hashed columns other than 0 (a MurmurHash3
+     worked by hand).
    - nnscvi (1): SCVI is seeded variational training: a zero-epoch or fixed-point fixture, or its exact obstacle.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)

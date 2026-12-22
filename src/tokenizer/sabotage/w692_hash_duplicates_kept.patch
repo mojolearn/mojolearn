@@ -1,0 +1,13 @@
+diff --git a/tokenizer/text_features.mojo b/tokenizer/text_features.mojo
+--- a/tokenizer/text_features.mojo
++++ b/tokenizer/text_features.mojo
+@@ -773,7 +773,8 @@ def text_hash_row(feats: List[String], values: List[Float64], n_features: Int, alternate: Bool, mut cols: List[Int],
+     for k in range(len(keys)):  # the sorted entries: equal columns summed in input order
+         var c = keys[k] >> 32
+         var x = vals[keys[k] & ((1 << 32) - 1)]
+-        if len(cols) > 0 and cols[len(cols) - 1] == c:
++        # SABOTAGE w692-hash-duplicates-kept (lane w692): a hashed row's equal columns are no longer summed (every entry stored on its own; host code on every column)
++        if len(cols) > 0 and cols[len(cols) - 1] == c and c < 0:
+             sums[len(sums) - 1] = sums[len(sums) - 1] + x
+         else:
+             cols.append(c)
