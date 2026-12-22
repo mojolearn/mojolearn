@@ -1,14 +1,14 @@
 function varargout = istft(varargin)
-%ISTFT  Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+%ISTFT  Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.
 %   [t, x] = mojolearn.signal.istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided, boundary, time_axis, freq_axis, scaling, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     Zxx: an array (F32/F64/I32/I64/C64).
 %     fs: The sampling frequency (int|float, default 1.0).
-%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann").
+%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann_periodic").
 %     nperseg: The segment length (None: 2 (nfreq - 1)) (int|None, default null).
 %     noverlap: The overlap (None: nperseg // 2) (int|None, default null).
 %     nfft: The FFT length (None: scipy's default) (int|None, default null).
-%     input_onesided: The input is one-sided (False is refused by the entry) (bool, default true).
+%     input_onesided: True: the one-sided STFT of a real signal (inverted by the real inverse FFT, a float32 signal); False: a two-sided STFT (inverted by the complex inverse FFT, a complex64 signal), as SciPy (bool, default true).
 %     boundary: The STFT was made with a boundary extension (cropped here) (bool, default true).
 %     time_axis: The segments' axis (the last) (int, default -1).
 %     freq_axis: The frequencies' axis (the one before the last) (int, default -2).

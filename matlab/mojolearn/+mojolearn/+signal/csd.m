@@ -5,7 +5,7 @@ function varargout = csd(varargin)
 %     x: an array (F32).
 %     y: an array (F32).
 %     fs: The sampling frequency (int|float, default 1.0).
-%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann").
+%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann_periodic").
 %     nperseg: The segment length (int|None, default null).
 %     noverlap: The overlap (int|None, default null).
 %     nfft: The FFT length (int|None, default null).

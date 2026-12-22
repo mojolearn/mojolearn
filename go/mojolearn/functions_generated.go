@@ -15696,7 +15696,7 @@ func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 
 var fnSignalLfilter = &function{path: "signal.lfilter"}
 
-// SignalLfilter is signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+// SignalLfilter is signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
 // Its arrays: b (F64); a (F64); x (F32); zi (F32, nil: not given).
 // Its options: SignalLfilterAxis, SignalLfilterDevice.
 // It returns the function's outputs by name: y (data), zf (data).
@@ -15715,7 +15715,7 @@ func SignalLfilterDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSosfilt = &function{path: "signal.sosfilt"}
 
-// SignalSosfilt is signal.sosfilt: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+// SignalSosfilt is signal.sosfilt: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
 // Its arrays: sos (F64); x (F32); zi (F32, nil: not given).
 // Its options: SignalSosfiltAxis, SignalSosfiltDevice.
 // It returns the function's outputs by name: y (data), zf (data).
@@ -15734,7 +15734,7 @@ func SignalSosfiltDeviceNone() Option { return With("device", None()) }
 
 var fnSignalFiltfilt = &function{path: "signal.filtfilt"}
 
-// SignalFiltfilt is signal.filtfilt: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+// SignalFiltfilt is signal.filtfilt: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there.
 // Its arrays: b (F64); a (F64); x (F32).
 // Its options: SignalFiltfiltAxis, SignalFiltfiltPadtype, SignalFiltfiltPadlen, SignalFiltfiltMethod, SignalFiltfiltIrlen, SignalFiltfiltDevice.
 // It returns the function's outputs by name: y (data).
@@ -15757,10 +15757,10 @@ func SignalFiltfiltPadlen(v int64) Option { return With("padlen", Int(v)) }
 // SignalFiltfiltPadlenNone sets padlen to None.
 func SignalFiltfiltPadlenNone() Option { return With("padlen", None()) }
 
-// SignalFiltfiltMethod sets method: 'pad' ('gust' is refused by the entry). One of 'pad', 'gust'. Default: 'pad'.
+// SignalFiltfiltMethod sets method: 'pad' (extend the ends, then filter forward and backward from lfilter_zi's states) or 'gust' (Gustafsson's method: the initial states of both passes chosen so that filtering forward-backward and backward-forward agree; padtype and padlen are not read). One of 'pad', 'gust'. Default: 'pad'.
 func SignalFiltfiltMethod(v string) Option { return With("method", Str(v)) }
 
-// SignalFiltfiltIrlen sets irlen: Read only by method='gust' (not read). Default: None.
+// SignalFiltfiltIrlen sets irlen: method='gust' only: the length of the impulse response's non-negligible part; None, or a signal no longer than 2 irlen, uses the whole response (a positive integer). Default: None.
 func SignalFiltfiltIrlen(v int64) Option { return With("irlen", Int(v)) }
 
 // SignalFiltfiltIrlenNone sets irlen to None.
@@ -15774,7 +15774,7 @@ func SignalFiltfiltDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSosfiltfilt = &function{path: "signal.sosfiltfilt"}
 
-// SignalSosfiltfilt is signal.sosfiltfilt: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+// SignalSosfiltfilt is signal.sosfiltfilt: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).
 // Its arrays: sos (F64); x (F32).
 // Its options: SignalSosfiltfiltAxis, SignalSosfiltfiltPadtype, SignalSosfiltfiltPadlen, SignalSosfiltfiltDevice.
 // It returns the function's outputs by name: y (data).
@@ -15805,7 +15805,7 @@ func SignalSosfiltfiltDeviceNone() Option { return With("device", None()) }
 
 var fnSignalUpfirdn = &function{path: "signal.upfirdn"}
 
-// SignalUpfirdn is signal.upfirdn: Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+// SignalUpfirdn is signal.upfirdn: Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
 // Its arrays: h (F64); x (F32).
 // Its options: SignalUpfirdnUp, SignalUpfirdnDown, SignalUpfirdnAxis, SignalUpfirdnMode, SignalUpfirdnCval, SignalUpfirdnDevice.
 // It returns the function's outputs by name: y (data).
@@ -15877,13 +15877,13 @@ func SignalGetWindow(opts ...Option) (Outputs, error) {
 	return fnSignalGetWindow.call(nil, opts)
 }
 
-// SignalGetWindowWindow sets window (str|tuple|float: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). Required.
+// SignalGetWindowWindow sets window (str|tuple|float: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18. Required.
 func SignalGetWindowWindow(v Value) Option { return With("window", v) }
 
 // SignalGetWindowNx sets Nx: The window's length (positive). Required.
 func SignalGetWindowNx(v int64) Option { return With("Nx", Int(v)) }
 
-// SignalGetWindowFftbins sets fftbins: True: periodic (for spectral analysis); False: symmetric. Default: True.
+// SignalGetWindowFftbins sets fftbins: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Default: True.
 func SignalGetWindowFftbins(v bool) Option { return With("fftbins", Bool(v)) }
 
 // SignalGetWindowDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -16078,7 +16078,7 @@ func SignalWelch(x Array, opts ...Option) (Outputs, error) {
 // SignalWelchFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
 func SignalWelchFs(v Value) Option { return With("fs", v) }
 
-// SignalWelchWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
+// SignalWelchWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann_periodic'.
 func SignalWelchWindow(v Value) Option { return With("window", v) }
 
 // SignalWelchNperseg sets nperseg: The segment length (None: 256, at most the signal's). Default: None.
@@ -16122,7 +16122,7 @@ func SignalWelchDeviceNone() Option { return With("device", None()) }
 
 var fnSignalPeriodogram = &function{path: "signal.periodogram"}
 
-// SignalPeriodogram is signal.periodogram: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+// SignalPeriodogram is signal.periodogram: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).
 // Its arrays: x (F32).
 // Its options: SignalPeriodogramFs, SignalPeriodogramWindow, SignalPeriodogramNfft, SignalPeriodogramDetrend, SignalPeriodogramReturnOnesided, SignalPeriodogramScaling, SignalPeriodogramAxis, SignalPeriodogramDevice.
 // It returns the function's outputs by name: f (data), Pxx (data).
@@ -16173,7 +16173,7 @@ func SignalStft(x Array, opts ...Option) (Outputs, error) {
 // SignalStftFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
 func SignalStftFs(v Value) Option { return With("fs", v) }
 
-// SignalStftWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
+// SignalStftWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann_periodic'.
 func SignalStftWindow(v Value) Option { return With("window", v) }
 
 // SignalStftNperseg sets nperseg: The segment length (at most the signal's). Default: 256.
@@ -16223,7 +16223,7 @@ func SignalStftDeviceNone() Option { return With("device", None()) }
 
 var fnSignalIstft = &function{path: "signal.istft"}
 
-// SignalIstft is signal.istft: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+// SignalIstft is signal.istft: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.
 // Its arrays: zxx (F32/F64/I32/I64/C64).
 // Its options: SignalIstftFs, SignalIstftWindow, SignalIstftNperseg, SignalIstftNoverlap, SignalIstftNfft, SignalIstftInputOnesided, SignalIstftBoundary, SignalIstftTimeAxis, SignalIstftFreqAxis, SignalIstftScaling, SignalIstftDevice.
 // It returns the function's outputs by name: t (data), x (data).
@@ -16234,7 +16234,7 @@ func SignalIstft(zxx Array, opts ...Option) (Outputs, error) {
 // SignalIstftFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
 func SignalIstftFs(v Value) Option { return With("fs", v) }
 
-// SignalIstftWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
+// SignalIstftWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann_periodic'.
 func SignalIstftWindow(v Value) Option { return With("window", v) }
 
 // SignalIstftNperseg sets nperseg: The segment length (None: 2 (nfreq - 1)). Default: None.
@@ -16255,7 +16255,7 @@ func SignalIstftNfft(v int64) Option { return With("nfft", Int(v)) }
 // SignalIstftNfftNone sets nfft to None.
 func SignalIstftNfftNone() Option { return With("nfft", None()) }
 
-// SignalIstftInputOnesided sets input_onesided: The input is one-sided (False is refused by the entry). Default: True.
+// SignalIstftInputOnesided sets input_onesided: True: the one-sided STFT of a real signal (inverted by the real inverse FFT, a float32 signal); False: a two-sided STFT (inverted by the complex inverse FFT, a complex64 signal), as SciPy. Default: True.
 func SignalIstftInputOnesided(v bool) Option { return With("input_onesided", Bool(v)) }
 
 // SignalIstftBoundary sets boundary: The STFT was made with a boundary extension (cropped here). Default: True.
@@ -16289,7 +16289,7 @@ func SignalSpectrogram(x Array, opts ...Option) (Outputs, error) {
 // SignalSpectrogramFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
 func SignalSpectrogramFs(v Value) Option { return With("fs", v) }
 
-// SignalSpectrogramWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'tukey0.25'.
+// SignalSpectrogramWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'tukey_periodic0.25'.
 func SignalSpectrogramWindow(v Value) Option { return With("window", v) }
 
 // SignalSpectrogramNperseg sets nperseg: The segment length (None: 256, at most the signal's). Default: None.
@@ -16344,7 +16344,7 @@ func SignalCsd(x Array, y Array, opts ...Option) (Outputs, error) {
 // SignalCsdFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
 func SignalCsdFs(v Value) Option { return With("fs", v) }
 
-// SignalCsdWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
+// SignalCsdWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann_periodic'.
 func SignalCsdWindow(v Value) Option { return With("window", v) }
 
 // SignalCsdNperseg sets nperseg: The segment length. Default: None.
@@ -16614,7 +16614,7 @@ func SignalDetrendDeviceNone() Option { return With("device", None()) }
 
 var fnSignalConvolve = &function{path: "signal.convolve"}
 
-// SignalConvolve is signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method 'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+// SignalConvolve is signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
 // Its arrays: in1 (F32/F64/I32/I64/BOOL); in2 (F32/F64/I32/I64/BOOL).
 // Its options: SignalConvolveMode, SignalConvolveMethod, SignalConvolveDevice.
 // It returns the function's outputs by name: out (data).
@@ -16636,7 +16636,7 @@ func SignalConvolveDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCorrelate = &function{path: "signal.correlate"}
 
-// SignalCorrelate is signal.correlate: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
+// SignalCorrelate is signal.correlate: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
 // Its arrays: in1 (F32/F64/I32/I64/BOOL); in2 (F32/F64/I32/I64/BOOL).
 // Its options: SignalCorrelateMode, SignalCorrelateMethod, SignalCorrelateDevice.
 // It returns the function's outputs by name: out (data).
@@ -16956,45 +16956,9 @@ func SignalCovariancesDevice(v string) Option { return With("device", Str(v)) }
 // SignalCovariancesDeviceNone sets device to None.
 func SignalCovariancesDeviceNone() Option { return With("device", None()) }
 
-var fnSignalDpss = &function{path: "signal.dpss"}
-
-// SignalDpss is signal.dpss: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
-// Its options: SignalDpssM, SignalDpssNW, SignalDpssKmax, SignalDpssSym, SignalDpssNorm, SignalDpssReturnRatios, SignalDpssDevice.
-// It returns the function's outputs by name: window (array), windows (array), ratios (array).
-func SignalDpss(opts ...Option) (Outputs, error) {
-	return fnSignalDpss.call(nil, opts)
-}
-
-// SignalDpssM sets M: The length of each taper. Required.
-func SignalDpssM(v int64) Option { return With("M", Int(v)) }
-
-// SignalDpssNW sets NW: The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated. Required.
-func SignalDpssNW(v float64) Option { return With("NW", Float(v)) }
-
-// SignalDpssKmax sets Kmax: The number of tapers; None returns one taper as a 1-D array. Default: None.
-func SignalDpssKmax(v int64) Option { return With("Kmax", Int(v)) }
-
-// SignalDpssKmaxNone sets Kmax to None.
-func SignalDpssKmaxNone() Option { return With("Kmax", None()) }
-
-// SignalDpssSym sets sym: True: the symmetric taper (filter design); False: the periodic one (spectral analysis). Default: True.
-func SignalDpssSym(v bool) Option { return With("sym", Bool(v)) }
-
-// SignalDpssNorm sets norm (int|str|None: give a Value, such as Int, Float, Str, Dict or None): 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it). One of 'approximate', 'subsample'. Default: None.
-func SignalDpssNorm(v Value) Option { return With("norm", v) }
-
-// SignalDpssReturnRatios sets return_ratios: Also return the concentration ratio of each taper. Default: False.
-func SignalDpssReturnRatios(v bool) Option { return With("return_ratios", Bool(v)) }
-
-// SignalDpssDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalDpssDevice(v string) Option { return With("device", Str(v)) }
-
-// SignalDpssDeviceNone sets device to None.
-func SignalDpssDeviceNone() Option { return With("device", None()) }
-
 var fnSignalLombscargle = &function{path: "signal.lombscargle"}
 
-// SignalLombscargle is signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+// SignalLombscargle is signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 // Its arrays: x (F64); y (F64); freqs (F64); weights (F64, nil: not given).
 // Its options: SignalLombscarglePrecenter, SignalLombscargleNormalize, SignalLombscargleFloatingMean, SignalLombscargleFrequencyUnit, SignalLombscargleDevice.
 // It returns the function's outputs by name: pgram (array), amplitude (array).
@@ -17174,6 +17138,42 @@ func SignalMultitaperFtestDevice(v string) Option { return With("device", Str(v)
 
 // SignalMultitaperFtestDeviceNone sets device to None.
 func SignalMultitaperFtestDeviceNone() Option { return With("device", None()) }
+
+var fnSignalWindowsDpss = &function{path: "signal.windows.dpss"}
+
+// SignalWindowsDpss is signal.windows.dpss: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+// Its options: SignalWindowsDpssM, SignalWindowsDpssNW, SignalWindowsDpssKmax, SignalWindowsDpssSym, SignalWindowsDpssNorm, SignalWindowsDpssReturnRatios, SignalWindowsDpssDevice.
+// It returns the function's outputs by name: window (array), windows (array), ratios (array).
+func SignalWindowsDpss(opts ...Option) (Outputs, error) {
+	return fnSignalWindowsDpss.call(nil, opts)
+}
+
+// SignalWindowsDpssM sets M: The length of each taper. Required.
+func SignalWindowsDpssM(v int64) Option { return With("M", Int(v)) }
+
+// SignalWindowsDpssNW sets NW: The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated. Required.
+func SignalWindowsDpssNW(v float64) Option { return With("NW", Float(v)) }
+
+// SignalWindowsDpssKmax sets Kmax: The number of tapers; None returns one taper as a 1-D array. Default: None.
+func SignalWindowsDpssKmax(v int64) Option { return With("Kmax", Int(v)) }
+
+// SignalWindowsDpssKmaxNone sets Kmax to None.
+func SignalWindowsDpssKmaxNone() Option { return With("Kmax", None()) }
+
+// SignalWindowsDpssSym sets sym: True: the symmetric taper (filter design); False: the periodic one (spectral analysis). Default: True.
+func SignalWindowsDpssSym(v bool) Option { return With("sym", Bool(v)) }
+
+// SignalWindowsDpssNorm sets norm (int|str|None: give a Value, such as Int, Float, Str, Dict or None): 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it). One of 'approximate', 'subsample'. Default: None.
+func SignalWindowsDpssNorm(v Value) Option { return With("norm", v) }
+
+// SignalWindowsDpssReturnRatios sets return_ratios: Also return the concentration ratio of each taper. Default: False.
+func SignalWindowsDpssReturnRatios(v bool) Option { return With("return_ratios", Bool(v)) }
+
+// SignalWindowsDpssDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SignalWindowsDpssDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalWindowsDpssDeviceNone sets device to None.
+func SignalWindowsDpssDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersSingleCellSingleCellPlan = &function{path: "adapters.single_cell.single_cell_plan"}
 

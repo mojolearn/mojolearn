@@ -1,5 +1,5 @@
 function varargout = sosfilt(varargin)
-%SOSFILT  Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+%SOSFILT  Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
 %   [y, zf] = mojolearn.signal.sosfilt(sos, x, axis, zi, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     sos: an array (F64).

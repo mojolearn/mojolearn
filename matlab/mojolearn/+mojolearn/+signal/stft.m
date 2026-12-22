@@ -4,7 +4,7 @@ function varargout = stft(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
 %     fs: The sampling frequency (int|float, default 1.0).
-%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann").
+%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann_periodic").
 %     nperseg: The segment length (at most the signal's) (int|None, default 256).
 %     noverlap: The overlap (None: nperseg // 2) (int|None, default null).
 %     nfft: The FFT length (None: nperseg) (int|None, default null).
