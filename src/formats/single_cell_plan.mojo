@@ -904,9 +904,13 @@ def _joint(mut doc: JsonDoc, cx: Int, row: Int, args: Int, box: Int) raises:
 
 
 def _parse_object(mut doc: JsonDoc, text: String, what: String) raises -> Int:
+    return _parse_bytes(doc, _bytes_of(text), what)
+
+
+def _parse_bytes(mut doc: JsonDoc, raw: List[UInt8], what: String) raises -> Int:
     var node = -1
     try:
-        node = json_parse(doc, _bytes_of(text))
+        node = json_parse(doc, raw)
     except problem:
         raise Error("ValueError: single_cell_plan: " + what + " is not JSON text (" + String(problem) + ")")
     if json_kind(doc, node) != JSON_OBJECT:
@@ -959,14 +963,27 @@ def _default(mut doc: JsonDoc, p: Int) -> Int:
 
 def single_cell_plan(function: String, arguments: String, contents: String, container: String) raises -> List[UInt8]:
     """The plan of one call of a single-cell front-end function on the container named `container`, as JSON text
-    (module note)."""
+    (module note): what adapters.single_cell.run executes (formats/single_cell_exec.mojo), as a description of it."""
     var doc = JsonDoc()
+    var plan = single_cell_plan_build(doc, function, arguments, _bytes_of(contents), container)
+    var dst = List[UInt8]()
+    json_write(doc, plan, dst)
+    return dst^
+
+
+def single_cell_plan_build(mut doc: JsonDoc, function: String, arguments: String, contents: List[UInt8],
+                           container: String) raises -> Int:
+    """The plan (module note) as a node of `doc`: the one body of the C function single_cell_plan (its JSON text) and
+    of the run the core executes (formats/single_cell_exec.mojo reads the node in place: no text in between).
+    `contents` is the description's JSON bytes (formats/single_cell_data.mojo `scd_describe` for a run). Lane w657
+    (task L9): the plan also carries the row's `inputs` (the positional inputs' names) and `array_keywords` (the
+    call's keywords that are arrays), the table's words the executor needs and no front-end reads."""
     var table = json_parse(doc, _bytes_of(String(ANNDATA_TABLE_JSON)))
     var containers = json_parse(doc, _bytes_of(String(CONTAINERS_TABLE_JSON)))
     var cx = _container(doc, containers, container)
     var roles = json_member(doc, containers, "roles")
     var args = _parse_object(doc, arguments, String("arguments"))
-    var box = _parse_object(doc, contents, String("contents"))
+    var box = _parse_bytes(doc, contents, String("contents"))
     var row = _row(doc, table, function)
     if json_truthy(doc, json_member(doc, cx, "joint")):
         _joint(doc, cx, row, args, box)
@@ -1025,6 +1042,10 @@ def single_cell_plan(function: String, arguments: String, contents: String, cont
     json_put(doc, plan, "extra", extra)
     json_put(doc, plan, "outputs", outputs)
     json_put(doc, plan, "arguments", args)
-    var dst = List[UInt8]()
-    json_write(doc, plan, dst)
-    return dst^
+    var input_names = json_member(doc, row, "inputs")
+    input_names = _value_or_null(doc, input_names)
+    json_put(doc, plan, "input_names", input_names)
+    var array_names = json_member(doc, row, "array_keywords")
+    array_names = _value_or_null(doc, array_names)
+    json_put(doc, plan, "array_keywords", array_names)
+    return plan
