@@ -80,3 +80,8 @@ core/member_host_door.mojo:ptr-outlives-owner:_new_made.new_read  # call.values 
 core/member_meta_archive.mojo:ptr-outlives-owner:_load_member.handles  # every branch sets call.x afresh before its IMPORT; this branch names handles after its IMPORT and continues
 core/member_meta_archive.mojo:ptr-outlives-owner:_load_member.made_held  # as handles: call.x is set afresh before every later IMPORT
 core/member_result.mojo:ptr-outlives-owner:member_result_pairs.dst  # the later `d` is another loop's index (the closure's local name reused); the tasks end before `_ = len(dst)`
+training/byte_lm_member.mojo:ptr-outlives-owner:_parallel_query.text  # the later `words` are other branches' own lists (name reused); text named after the call (bytes_text)
+training/mlp_member.mojo:ptr-outlives-owner:_score.w_fold  # the later `addresses` is the else arm's own list (name reused); w_fold named after the weighted call
+sequence/opt_public.mojo:ptr-realloc:elementwise_step_host.gbuf  # the replacement is the other arm of the if / else (J > 1): one gather per step, before its address
+sequence/sequence_member.mojo:ptr-outlives-owner:_score_steps.words  # call[].params is restored in the finally before `_ = len(words)`; the later uses of call read other fields
+sequence/sequence_member.mojo:ptr-outlives-owner:_score.w_fold  # the later `addresses` is the else arm's own list (name reused); w_fold named after the weighted call
