@@ -2133,15 +2133,23 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
 -- after it (DLPackTensor.free). A lend the core refuses is the case's REFUSED line.
 def dlpackFunctionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × NDArray))
     (values : Kwargs) : IO Unit := do
+  -- (lane w691a: `try` / `catch` with a `let mut` set in the catch, the forms test's form (StubForms.lean "a count read
+  -- exactly"); was `try ... finally` inside `do`, used nowhere else here. functionCase catches its own refusals, so only
+  -- a lend is caught; a tensor lent before a refused lend is freed by its finalizer)
+  let mut lent : Array (String × DLPackTensor) := #[]
+  let mut refusal : Option String := Option.none
   try
-    let lent ← arrays.mapM fun (k, a) => do return (k, ← DLPackTensor.lend a)
-    try
-      functionCase ran name path output (lent.map fun (k, t) => (k, Option.some (NDArray.ofDLPack t))) values
-    finally
-      for (_, t) in lent do DLPackTensor.free t
+    for (k, a) in arrays do
+      lent := lent.push (k, ← DLPackTensor.lend a)
   catch e =>
+    refusal := Option.some (toString e)
+  match refusal with
+  | Option.some why =>
     ran.modify (· + 1)
-    refusedLine name output (toString e)
+    refusedLine name output why
+  | Option.none =>
+    functionCase ran name path output (lent.map fun (k, t) => (k, Option.some (NDArray.ofDLPack t))) values
+    for (_, t) in lent do DLPackTensor.free t
 
 def main : IO UInt32 := do
   IO.println s!"INSTALL_CHECK library {← Mojolearn.Runtime.load}"
