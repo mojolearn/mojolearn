@@ -1432,7 +1432,15 @@ def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) rai
         if at < 0:
             raise Error("member ABI: a renewed nested search's stale clone is not owned by its carrier")
         entry[].owned[at] = fresh
-        entry[].plans[u] = plan.copy()
+        # lane w695b: the renewed plan is the same nested class as the stale one (a search admitted again for this
+        # fit), so it keeps the stale plan's own predict_log_proba words (set where the carrier was admitted,
+        # ensemble/meta_admit.mojo `meta_admit_plan`); a freshly minted search plan holds none. Three integer copies
+        # per renewal, once per carrier fit
+        var renewed = plan.copy()
+        renewed.log_proba_op = entry[].plans[u].log_proba_op
+        renewed.log_proba_query = entry[].plans[u].log_proba_query
+        renewed.log_proba_dtype = entry[].plans[u].log_proba_dtype
+        entry[].plans[u] = renewed^
         entry[].masks[u] = mask
     finally:
         shared_slot_unlock(lock)

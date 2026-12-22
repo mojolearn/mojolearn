@@ -510,7 +510,7 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) rais
         # scalars block's fourth word, the loaded state regenerates estimators_samples_ / estimators_features_ from the
         # seed over those rows as the fitted state does (scikit-learn's pickled model answers them), so nothing is
         # declared not held. A file written before it takes the lines below
-        var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[11])]
+        var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[0]), Float64(w[11])]
         load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
         load.fitted_shape(nf, 1, 0)
         return load^
