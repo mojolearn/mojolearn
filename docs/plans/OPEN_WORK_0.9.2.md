@@ -118,9 +118,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
-   removed below; their audit-and-fix lane w688a done the same day) Judged answers for the ten remaining units: READY TO START, one lane
-   per unit, each then its own audit-and-fix lane. 209 names are ARMED, NOT JUDGED outside the eight units done by lanes
-   w666 / w668 / w674 / w681 / w684 / w688 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
+   removed below; their audit-and-fix lane w688a done the same day; lane w692 the same day: unit meta DONE, 12 judged and 3
+   recorded with their exact obstacle) Judged answers for the nine remaining units: READY TO START, one lane
+   per unit, each then its own audit-and-fix lane. 194 names are ARMED, NOT JUDGED outside the nine units done by lanes
+   w666 / w668 / w674 / w681 / w684 / w688 / w692 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
    field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
    `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
    lists, `"verify"` with makes passed by reference, an after call's own `expect` for a state answer), the standard of
@@ -153,11 +154,13 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    - nnmodels (16): the MLP / RNN / GRU / LSTM classifiers and regressors are seeded training: zero-iteration,
      constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
      on series whose fits are closed form.
-   - meta (15): AdaBoostRegressor, Bagging, Stacking, Voting, MultiOutput* over base estimators with exact answers
-     (Ridge / DummyRegressor); conformal regressors and classifier on 4 to 6 rows (the quantile of residuals is a row);
-     RandomizedSearchCV / ParameterSampler with a one-point space (draw-free); IterativeImputer one round on exact
-     columns; make_scorer, resample.resample_indices (n_samples = n without replacement is a permutation: judge its
-     sorted rows).
+   - (lane w692, 2026-12-23: unit meta DONE, 12 of 15 judged in `verify_lanes.d/judged_meta.json`, its audit-and-fix lane
+     owed.) Left of it, ready to start: a NAMED expectation for an estimator test's digested call (the estimator `expect`
+     is {values, atol} and judges the first numeric field only: tools/ops/gen_member_schema.py lane_expect_oracles,
+     core/verify_run.mojo:2665 `_leading_check`; the core already judges named entries, `_answer_check`, as audit w684a used
+     for a function test's after calls), then judge by name the conformal answers that are a call's second field:
+     SplitConformalRegressor's and ConformalizedQuantileRegressor's y_pred_intervals, SplitConformalClassifier's y_pred_set,
+     CrossConformalRegressor's interval (their rows in the map hold the exact obstacle, file:line).
    - lmcausal (8): CausalLM, CausalLM.load, Checkpoint, Checkpoint.open, GenerationStream, HFConfig, HFConfig.from_json,
      SafetensorsFile: language-model units need tiny vocabularies and hand-set weights (a 2-token model whose logits
      are its weights; a config's parsed fields; a safetensors file's tensors read back exactly).

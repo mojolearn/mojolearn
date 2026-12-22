@@ -835,3 +835,48 @@ bias patch). Patches: the 16 of lane w688 and the new one apply with `git apply 
 The map's totals, recounted from the 14th TAB field of the 1,177 data rows (rg of each verdict; the four lines of other
 widths are the header comments): 683 COVERED IN VERIFY, 212 ARMED, NOT JUDGED (209 in the ten units of OPEN_WORK C.8 plus
 the 3 cluster obstacles), 46, 172, 64; unchanged by this audit.
+
+**Unit meta (lane w692, 2026-12-23, same branch): done, 12 of 15 judged, 3 recorded with their exact obstacle, 0 left.**
+The table's rows say which test judges each name. Nothing compiled, generated or run.
+
+- 0 judged on an existing test: the existing tests fit the shared fixture through forests, boosting, searches over
+  LogisticRegression or LDA, or the conformal classes over the shared rows; none has an answer a hand can work.
+- 12 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_meta.json` (`identity.judged.*`; ten
+  estimator tests, two function tests), on 1 to 6 rows. Each meta-estimator's parts are exact on their fixture, so the
+  wrapper's answer is the composition, worked in the note: VotingRegressor (the mean of LinearRegression and Ridge(5) on a
+  line, [1.75, 3.25, 4.75, 6.25]); StackingRegressor (a LinearRegression on a line is the line on every two-row fold, so its
+  held-out meta feature is y, and Ridge(20) on it gives 2 + f / 2); BaggingRegressor (no bootstrap, every row and feature:
+  `_fit_bag`'s all_rows and all_cols, no draw); AdaBoostRegressor (sample_weight [1, 1, 0, 0]: the weighted draw never picks a
+  zero-weight row, so every drawn target is 3 and the first member is perfect, predict [3, 3, 3, 3] at tolerance 0 for y
+  [3, 3, 9, 13]); MultiOutputRegressor and MultiOutputClassifier (a line or a strictly best pure split per output);
+  RandomizedSearchCV (a two-value list with n_iter 2 is searched whole in a drawn order; the better mean is chosen in
+  either order; the refit's predict [35/53, 147/53, 595/53, 707/53]); ParameterSampler (__len__ = min(n_iter, 6) = 6, no
+  draw); IterativeImputer (LinearRegression steps, one round, the hole on the observed rows' line: 5); CrossConformalRegressor
+  (every fold model is the line: the fold mean [1, 6, 21]); make_scorer (scorer_call of make_scorer('mean_absolute_error',
+  greater_is_better=False) on a fitted line: -0.5); resample.resample_indices (three draws from one row: Lemire's bounded
+  draw in [0, 1) is 0 for any word). Tolerance 0 on four tests (AdaBoost, the classifier, the sampler, the indices); 1e-5 or
+  1e-4 elsewhere (a float32 fit of a line to a few ulps), each bound in its note.
+- 3 recorded "no judged answer of its own arithmetic through verify's reads: digest + arm only", the exact obstacle in each
+  row: SplitConformalRegressor, SplitConformalClassifier and ConformalizedQuantileRegressor. Each class's answer (the
+  interval or the prediction set) is the SECOND field of the one call that has it (conformal/conformal_member.mojo:944-945,
+  :1121-1124, :1480-1481), after y_pred, the held estimator's own prediction; an estimator test's expect is {values, atol}
+  (tools/ops/gen_member_schema.py lane_expect_oracles) and judges the FIRST numeric field (core/verify_run.mojo:2665
+  `_leading_check`); the attribute read of conformity_scores_ is refused on a lane with calls or makes
+  (tools/ops/gen_member_schema.py:10571) and the classes have no FIT op (src/core/schema/conformal.json: their fit is op
+  PREDICT, query 1); a function test's after calls run on a function's state output only (core/verify_run.mojo:4740) and no
+  function returns these states. The task (written in OPEN_WORK C.8): a named expectation for an estimator test's digested
+  call, as audit w684a gave a function test's after calls, then the three intervals and sets (and CrossConformalRegressor's
+  interval) judged by name.
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w692`): the unit's existing arms fault the forest
+  gates, the R^2 table, the GPU x_metrics stores, the glm centre, the x_prep stores, the CPU stacking scatter and the
+  conformal interval words; none moves these compositions' answers beyond their tolerances, so eleven new patches fault each
+  meta-estimator's own arithmetic, each `git apply --check --directory=src`: vote_regress_run's divisor plus one (VotingRegressor:
+  [1.1666667, ...]), _predict_stack's first meta feature plus one (3 for 2.5), bag_predict_run's regressor divisor plus one
+  (2y / 3), the weighted draw reversed in weighted_sample and ws_draw_kernel (AdaBoost: every member within [9, 13], the first
+  kept at weight 0), _multi_outputs' columns exchanged (both MultiOutput tests), msel_search_run's best mirrored (the refit of
+  alpha 1000), _grid_len's max for the min (10), _member_gather's target from the neighbour column (2 for 5), cw_aggregate_row's
+  mean over k + 1 (3y / 4), the scorer spec's sign kept +1 (+0.5), resample_indices' first index plus one ([1, 0, 0]). Every
+  faulted body is host code both columns' libraries run, or is patched in its host and device spellings together.
+- The map now (1,177 names, the 14th field): 695 COVERED IN VERIFY, 200 ARMED, NOT JUDGED (194 in the nine remaining units of
+  OPEN_WORK C.8 and the shared names, plus the 3 cluster and 3 meta obstacles), 46, 172, 64. meta: 37 COVERED IN VERIFY, 3
+  ARMED, NOT JUDGED (the obstacles), 37 LANE BUT NO ARM. References of the 12 new tests are owed (recorded at the release).
