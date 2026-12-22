@@ -763,10 +763,8 @@ checks/native_tests/optim_member_check.mojo	training/sabotage/nn2b2_seq_step_lr.
 # import_model(shapes=)
 # C smoke: function_conformance_nn2b2.json has refusals only (would not catch it)
 checks/native_tests/optim_member_check.mojo	autograd/sabotage/nn2b2_import_shape_axis.patch	# column: cpu
-# faults-nn2b2-from-config-peak: training/schedule_schema.mojo:62 from_config doubles peak_lr (every column);
-# ConstantLR / WarmupLinearLR / WarmupCosineLR.from_config
-# C smoke: none; the core verify lanes of the three from_config constructors (lr_values digest moves)
-checks/native_tests/optim_member_check.mojo	training/sabotage/nn2b2_from_config_peak.patch	# column: cpu
+# (faults-nn2b2-from-config-peak: removed by lane w662 with from_config, its target training/schedule_schema.mojo
+# and its test optim_member_check.mojo test_from_config_words; the arm is recoverable at 39dcd3ae75)
 # faults-nn2b2-pgseq-layer-shift: autograd/sequential_compile_words.mojo:102 (seq_compile_groups_decode, moved there unchanged by lane untangle3) every compile group names the next layer
 # (every column); Sequential.compile(param_groups=)
 # C smoke: none (the smoke compiles no groups)

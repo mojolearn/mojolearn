@@ -140,48 +140,30 @@ def test_g08_w8_every_typed_kind_dtype_is_a_cast_source():
     assert '"cast_from": ["F64", "I32", "I64", "U8", "I8", "U32"]' not in astro
 
 
-# ---- G08 W4: the schedules' config() dict, and from_config of it
+# ---- G08 W4 (the schedules' config() dict and from_config) was removed by lane w662 with config() and from_config:
+# the schedules take their optimizer first, as torch's (the test below replaces it)
 
 
-def test_g08_w4_config_answers_the_ordered_dict():
-    # lane thin4-core (D1 f): the core answers config()'s every field, "kind" (the class's text) and "device" (the
-    # construction's) included ("given" outputs), in ITS order: the outputs' order in the schema. No adapter orders or
-    # adds a key (Python's `_ordered_answer` and the plan's "order" are gone); each language's generated method reads
-    # the core's fields in that order (thin5-g2: Julia, R, MATLAB).
+def test_w662_schedules_take_their_optimizer_first():
+    # lane w662 (task O): every schedule class takes its optimizer first and holds it (ChainedScheduler: torch's
+    # (schedulers, optimizer=None)); no schedule has a device keyword, config() or a from_config constructor; the
+    # schedule member reads and writes the optimizer through the leaf training/optim_rates.mojo only
     sched = _schema("nn_schedule.json")
-    e = _estimator(sched, "WarmupLinearLR")
-    m = [x for x in e["methods"] if x["name"] == "config"][0]
-    pa = m["python_answer"]
-    assert pa == {"form": "dict_of"}
-    order = [o["name"] for o in m["outputs"]]
-    assert order == ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
-    given = {o["name"]: o.get("given") for o in m["outputs"]}
-    assert given["kind"] == {"text": "linear"} and given["device"] == {"param": "device"}
-    assert not [n for n in order if n not in ("kind", "device") and given[n]]
-    # lane runtime-decisions: None for total_steps -1 is the core's (the output's "none_negative"), every output rank 0
-    total = [o for o in m["outputs"] if o["name"] == "total_steps"][0]
-    assert total["none_negative"] is True and total["rank"] == 0
-    del gen._PROBLEMS[:]
-    gen.check_estimator(dict(e, _conds=[], _file="nn_schedule.json"), {"devices": ["cpu"]})
-    assert not [t for t in gen._PROBLEMS if "python_answer" in t or "none_negative" in t or "rank" in t]
-    template = (OPS / "adapter_templates" / "python_template.py").read_text()
-    runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
-    assert "_ordered_answer(" not in template and "def _ordered_answer(" not in runtime
-    # the generated reads, field by field in the core's order
-    julia = (ROOT / "julia" / "Mojolearn.jl" / "src" / "estimators_generated.jl").read_text()
-    # (lane thin8-g2: no `outputs` order in Julia: the core keeps a RESULT's fields in the output order)
-    assert ('const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none; call = :result)'
-            in julia)
-    r = (ROOT / "r" / "mojolearn" / "R" / "estimators_generated.R").read_text()
-    r_block = r[r.index("  WarmupLinearLR = list("):r.index("  WarmupLinearLR.from_config = list(")]
-    # (lane thin8-g2: no `outputs` order in R either)
-    assert 'config = list(output = "result", shape = NULL, query = 4L, call = "result")' in r_block
-    matlab = (ROOT / "matlab" / "mojolearn" / "+mojolearn" / "+internal" / "ml_schema_data.m").read_text()
-    start = matlab.index("s.name = 'WarmupLinearLR';")
-    m_block = matlab[start:matlab.index("s.name = ", start + 1)]
-    assert "struct('call', 'result', 'outputs', {{%s}}" % ", ".join("'%s'" % n for n in order) in m_block
-    hook = (ROOT / "src" / "training" / "schedule_schema.mojo").read_text()
-    assert "def _tree_config(" in hook
+    for e in sched["estimators"]:
+        names = [p["name"] for p in e["params"]]
+        if e["name"] == "ChainedScheduler":
+            assert e["signature"] == ["schedulers", "optimizer"]
+        else:
+            assert e["signature"][0] == "optimizer" and names[0] == "optimizer", e["name"]
+        opt = [p for p in e["params"] if p["name"] == "optimizer"][0]
+        assert opt["fitted"] == "keep" and opt["family"] == "NN_OPTIM" and opt["pack"] == {"state_words": 40}
+        assert "device" not in names and not [m for m in e["methods"] if m["name"] == "config"]
+    assert not [e for e in sched["estimators"] if e.get("constructor") == "from_config"]
+    member = (ROOT / "src" / "training" / "schedule_member.mojo").read_text()
+    assert "from training.optim_member" not in member and "from training.optim_rates import (" in member
+    assert "comptime _W_OPT = 40" in member
+    optim = (ROOT / "src" / "training" / "optim_member.mojo").read_text()
+    assert "from training.schedule_member" not in optim and "comptime Q_RATES = OPTIM_RATES_QUERY" in optim
 
 
 # ---- G11 W3: StandardScaler n_samples_seen_ by its seen kind

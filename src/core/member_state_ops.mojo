@@ -66,15 +66,10 @@ from core.member_state_table import (
     member_state_find, MEMBER_STATE_LIBRARY, member_state_keep,
 )
 from core.member_host_door import member_host_nested, member_host_adopt, member_host_record_settings
-# leftovers3: a schedule's from_config record (`_schedule_from_config`)
-from std.memory import bitcast
-from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
-from core.member_schema import schema_find
-from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+# (lane w662: the imports of a schedule's from_config record, `_schedule_from_config`, removed with it)
+from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_schema_types import SCHEMA_NONE_UNSET
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST  # lane w600a: a keep list
-# lane split-seams-b: the schedule words from their light module (no training import)
-from core.schedule_words import SCHEMA_NONE_NAN_BITS, optimizer_schedule_config_kind
 from core.member_families import MEMBER_FAMILY_NLME
 # lane split-seams-b: from_nmtran's parse and merge through the NLME family (core/seam_state.mojo)
 from core.seam_state import seam_nmtran_values
@@ -1330,17 +1325,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             except:
                 pass
             raise error^
-    if e.constructs >= 0 and e.family == MEMBER_FAMILY_NN_SCHEDULE:
-        # leftovers3 (nn2b2 doubt): a schedule's from_config state is the class its cfg's kind names, its get_params
-        # cfg's values (Python's staticmethod returns that class's instance); one compare for every other construction
-        try:
-            _schedule_from_config(handle, keys, values)
-        except error:
-            try:
-                member_state_free(e.family, handle)
-            except:
-                pass
-            raise error^
+    # (lane w662: a schedule's from_config record, `_schedule_from_config`, removed with from_config)
     if _adopt_given(e, keys, values):
         # lane w550-a7 / audit w550-a7a: a FrozenEstimator IS its fitted estimator, a TunedThresholdClassifierCV(cv=
         # 'prefit') holds it (`_adopt`); a refusal frees the new state
@@ -1487,58 +1472,9 @@ def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int
     return classes
 
 
-def _dict_entry(v: SchemaValue, key: String) -> Int:
-    for j in range(len(v.keys)):  # small-loop(a schedule config's keys: six)
-        if v.keys[j] == key:
-            return j
-    return -1
-
-
-def _schedule_from_config(handle: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """ConstantLR / WarmupLinearLR / WarmupCosineLR.from_config(cfg) (leftovers3, nn2b2 doubt): the door makes the
-    class cfg['kind'] names whichever class's from_config was called, with cfg's peak_lr, warmup_steps, total_steps,
-    min_lr and device (training/schedule_schema.mojo read them, the NEW words); the state's record takes THAT class
-    (its index, name and kind: the three share their params and methods) and those values as its named values, so
-    get_params, clone and the digest's settings are the instance's, never the defaults. Once per from_config."""
-    var at = -1
-    for k in range(len(keys)):  # small-loop(one value: cfg)
-        if keys[k] == "cfg":
-            at = k
-    if at < 0:
-        return
-    ref v = values[at]
-    var kind_at = _dict_entry(v, "kind")
-    if kind_at < 0 or kind_at >= len(v.texts):
-        return  # refused by the hook before NEW (never reached)
-    var kind = optimizer_schedule_config_kind(v.texts[kind_at].copy())
-    var classes: List[String] = ["ConstantLR", "WarmupLinearLR", "WarmupCosineLR"]
-    var index = schema_find(classes[kind])
-    if index < 0:
-        raise Error("RuntimeError: mojolearn core: no estimator named '" + classes[kind] + "' in the core schema")
-    ref target = schema_estimator_ref(index)[]
-    var names: List[String] = ["peak_lr", "warmup_steps", "total_steps", "min_lr"]
-    var settings = List[SchemaValue]()
-    for i in range(4):  # small-loop(the four settings the hook read)
-        var j = _dict_entry(v, names[i])
-        var x = v.numbers[j] if j >= 0 and j < len(v.numbers) else 0.0
-        if i == 2 and bitcast[DType.uint64](x) == SCHEMA_NONE_NAN_BITS:
-            settings.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-        elif i == 1 or i == 2:
-            settings.append(SchemaValue(SCHEMA_VALUE_INT, x, Int64(x), String("")))
-        else:
-            settings.append(SchemaValue(SCHEMA_VALUE_FLOAT, x, String("")))
-    var device = _dict_entry(v, "device")
-    names.append(String("device"))
-    if device >= 0 and device < len(v.texts) and v.texts[device].byte_length() > 0:
-        settings.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.texts[device].copy()))
-    else:
-        settings.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
-    var minted = member_state_find(handle)
-    minted[].record.index = index
-    minted[].record.kind = target.kind
-    minted[].record.name = target.name.copy()
-    minted[].plan.kind = target.kind
-    member_host_record_settings(minted[].record, names, settings)
+# TOMBSTONE: `_schedule_from_config` / `_dict_entry` (the record of a schedule made by from_config(cfg); not an
+# experiment) deleted 2026-12-23 by lane w662 (task O) with from_config; code recoverable at 39dcd3ae75
+# (docs/TOMBSTONES.md "The schedules' own base rates, config() and from_config").
 
 
 def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises:

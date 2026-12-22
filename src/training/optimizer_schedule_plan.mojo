@@ -10,19 +10,8 @@ from std.math import isfinite
 from sequence.lr_table import LrSpec, F32P, LR_BEYOND, LR_ONE_BASED, lr_spec_fill
 
 
-def optimizer_schedule_config_name(kind: Int) raises -> String:
-    if kind == 0:
-        return "constant"
-    if kind == 1:
-        return "linear"
-    if kind == 2:
-        return "cosine"
-    raise Error("IndexError: tuple index out of range")
-
-
-# `optimizer_schedule_config_kind`: core/schedule_words.mojo (lane split-seams-b, moved unchanged: the shared state
-# operations read it), imported back
-from core.schedule_words import optimizer_schedule_config_kind
+# (lane w662: `optimizer_schedule_config_name` and the re-import of `optimizer_schedule_config_kind`, config()'s and
+# from_config's kind words, deleted with them; recoverable at 39dcd3ae75)
 
 
 def optimizer_warmup_schedule(kind: Int, peak: Float64, low: Float64,

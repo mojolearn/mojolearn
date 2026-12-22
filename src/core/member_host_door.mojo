@@ -291,14 +291,9 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
-from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
 from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
-from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane nn-gaps2 / core9 (from_config's device)
-from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
-# lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
-# unit's entry in a split build); the schedule's from_config device too (lane core10: was a direct import of
-# training/schedule_schema.mojo, the one rule-a layering edge)
-from core.seam_nn_optim import seam_optim_device_set, seam_schedule_config_device_put
+# (lane w662: core/seam_nn_optim.mojo, the optimizer's device word and the schedules' from_config device, removed
+# with lr_schedule and from_config; the NN_OPTIM / NN_SCHEDULE family words it needed with it)
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
 # every scope); IsolationForest's multi-device plan through C (D9)
 from core.resident_scope import resident_offer, resident_offer_scope, resident_withdraw
@@ -5083,32 +5078,10 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     return _new_made(index, e, keys, values, plan^, words^, packed)
 
 
-def _optim_device_word(plan: MemberPlan, state: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """old-python-core r2 F13 (the old door's `schedule_device_agrees`, bindings/schedule_device_unpack.mojo:68, at
-    bindings/optimizer_native_router_door.mojo:392 and bindings/sequence_optimizer_native_door.mojo:735): an NN_OPTIM
-    state's explicit device word kept in its slot (training/optim_member.mojo `optim_member_device_set`) and compared
-    with its lr_schedule's own explicit device. Here, in the one tail of EVERY construction by name, so the C
-    construction, the Mojo API, clone, set_params' rebuild and a model file's load (a load reconstructs from the
-    saved construction values: the word comes back with them) all keep and check it. A refusal frees the NEW state.
-    One scan of the given values (a few), once per construction of an optimizer; nothing for any other family."""
-    var word = String("")
-    var schedule = 0
-    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
-        if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
-            word = values[k].text.copy()
-        elif keys[k] == "lr_schedule" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
-            schedule = Int(values[k].handles[0])
-    if word.byte_length() == 0:
-        return
-    try:
-        seam_optim_device_set(state, word, schedule)
-    except error:
-        var free = MemberCall(plan.route, state)
-        try:
-            _ = member_call(plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
-        raise error^
+# TOMBSTONE: `_optim_device_word` (old-python-core r2 F13: an optimizer's explicit device word kept in its slot and
+# compared with its lr_schedule's device; not an experiment) deleted 2026-12-23 by lane w662 (task O) with the option
+# and its seam (core/seam_nn_optim.mojo); code recoverable at 39dcd3ae75 (docs/TOMBSTONES.md "The optimizers'
+# lr_schedule option").
 
 
 def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
@@ -5147,8 +5120,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     call.values = 0
     call.value_count = 0
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
-    if e.family == MEMBER_FAMILY_NN_OPTIM:
-        _optim_device_word(plan, call.state, keys, values)
+    # (lane w662: `_optim_device_word`, an optimizer's device word kept to refuse an lr_schedule of another device, is
+    # removed with the option: a schedule holds its optimizer and has no device)
     var record: MemberSchemaRecord
     if e.constructs >= 0:
         # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.from_checkpoint,
@@ -5162,12 +5135,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         var no_values = List[SchemaValue]()
         var made_packed = schema_words_staged_on(made_e, no_keys, no_values)
         record = _made_record(e.constructs, made_e, no_keys, no_values, plan, call.state, words, made_packed)
-        if e.family == MEMBER_FAMILY_NN_SCHEDULE:
-            # lane nn-gaps2 (checks-c gap 8), placed by lane core9: from_config(cfg) keeps cfg['device'] as the made
-            # schedule's device (one compare for every other named constructor)
-            seam_schedule_config_device_put(keys, values, record.keys, record.values)
-        else:
-            _made_values(e, made_e, keys, values, plan, call.state, record)
+        # (lane w662: the schedules' from_config, whose cfg['device'] went into the record here, is removed)
+        _made_values(e, made_e, keys, values, plan, call.state, record)
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
