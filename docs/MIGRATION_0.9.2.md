@@ -181,6 +181,10 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | an empty signal was refused by `welch`, `periodogram`, `csd`, `stft`, `spectrogram` | empty arrays of the signal's shape, as SciPy | Nothing |
 | `convolve` / `correlate` of integer or bool inputs returned float32 (rounded above 2**24) | the exact sum in NumPy's result type: int64, int32 (wrapping as NumPy's), or bool for two bools, whatever `method` | Drop any rounding or `.astype` of the answer |
 | `lombscargle(normalize='amplitude')` returned float64 (2 f,) (re, im) pairs | complex128 (f,), as SciPy | Use the complex values directly (`.real`, `.imag`, `abs`) |
+| `welch` / `csd` `average='median'` was refused | served as SciPy: the median over the segments for each frequency (real and imaginary parts separately for `csd`) divided by the median bias | Nothing |
+| `csd(x, y)` refused x and y of different shapes | SciPy's rule: the axes other than `axis` broadcast (counted from the end; a negative `axis` when the ranks differ), the shorter signal is zero-padded along `axis` | Nothing |
+| a bad `average` was refused as `average must be "median" or "mean", got ...` | SciPy's words: `Parameter average='...' must be 'median' or 'mean'!` | Match the new message if you test it |
+| window refusals said "Unknown window type." / "The 'kaiser' window needs one or more parameters -- pass a tuple."; `get_window` said "Nx must be a positive integer" | SciPy 1.18's words: "Invalid window name '...' in parameter window=...!", "'...' does not allow parameters, but window=...!", "'...' must have parameters, but window=...!", "Parameter Nx=... is not a positive integer" (checked before the window, as SciPy) | Match the new messages if you test them |
 
 ## NumPy-level functions
 

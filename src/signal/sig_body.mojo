@@ -654,24 +654,26 @@ def _heap_sift(buf: SigPtr, base: Int, root0: Int, end: Int):
 
 @always_inline
 def median_sorted(buf: SigPtr, base: Int, count: Int) -> Float32:
-    """NumPy's median of buf[base .. base + count) (count >= 1, no NaN): heap-sorted ascending in place (in-place
-    heap sort, O(count log count), no recursion, no frame), then the middle word or the mean of the two middle ones
-    ((a + b) / 2: the halving is exact)."""
+    """NumPy's median of buf[base .. base + count) (count >= 1, no NaN): a selection by a partial heap sort in place
+    (no recursion, no frame): a max-heap, then the largest words popped to the tail only down to the middle, so
+    buf[base + count // 2] is the word of sorted rank count // 2 and, for an even count, the heap's top the word of
+    rank count // 2 - 1; then the middle word or the mean of the two middle ones ((a + b) / 2: the halving is
+    exact). One fixed order of compares and swaps, a function of the values only."""
+    var mid = count // 2
     var start = count // 2 - 1
     while start >= 0:  # the heap's inner nodes, last first
         _heap_sift(buf, base, start, count)
         start -= 1
     var end = count - 1
-    while end > 0:  # the largest left moves to the sorted tail
+    while end >= mid and end > 0:  # the largest left moves to the tail, down to the middle rank
         var top = buf.unsafe_load(base)
         buf.unsafe_store(base, buf.unsafe_load(base + end))
         buf.unsafe_store(base + end, top)
         _heap_sift(buf, base, 0, end)
         end -= 1
-    var mid = count // 2
     if count % 2 == 1:
         return buf.unsafe_load(base + mid)
-    return sig_mul(ftz(buf.unsafe_load(base + mid - 1) + buf.unsafe_load(base + mid)), Float32(0.5))
+    return sig_mul(ftz(buf.unsafe_load(base) + buf.unsafe_load(base + mid)), Float32(0.5))
 
 
 @always_inline
