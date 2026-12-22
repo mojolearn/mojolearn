@@ -111,11 +111,11 @@ def _stripped(text):
     """The file's lines without their comment marks (#, //, %, --, /*, *) and bold marks."""
     out = []
     for line in text.splitlines():
-        s = line.strip()
-        for mark in ("//", "#", "%", "--", "/*", "*", "**"):
+        s = line.strip().replace("**", "")
+        for mark in ("//", "#", "%", "--", "/*", "*"):
             if s.startswith(mark):
                 s = s[len(mark):].strip()
-        out.append(s.replace("**", "").strip())
+        out.append(s.strip())
     return out
 
 
