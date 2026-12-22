@@ -184,7 +184,12 @@ WAVE3_ABI_VERSION = 15
 #: ABI 16 (2026-12-23, lane w663, task L2: the TEXT COLUMN value kind 19, an offsets + bytes block; ABI 15 shipped with
 #: 0.9.1): the header's version now, and the kind's number pinned
 TEXT_COLUMN_ABI_VERSION = 16
-MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": TEXT_COLUMN_ABI_VERSION, "MOJOLEARN_VALUE_TEXT_COLUMN": 19,
+#: ABI 17 (2026-12-23, lane w683, task L3: a device run's outputs by MOJOLEARN_ARRAY_INOUT, core-allocated RESULT device
+#: fields exported as kDLCUDA / kDLROCM; io_layout): the header's version now; MOJOLEARN_ARRAY_INOUT 512 and
+#: MOJOLEARN_LAYOUT_DEVICE 16384, the two words the device run's output rule reads, pinned
+DEVICE_RUN_ABI_VERSION = 17
+MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": DEVICE_RUN_ABI_VERSION, "MOJOLEARN_VALUE_TEXT_COLUMN": 19,
+                "MOJOLEARN_ARRAY_INOUT": 512, "MOJOLEARN_LAYOUT_DEVICE": 16384,
                 "MOJOLEARN_CLASSES_GIVEN": -2,
                 "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
                 "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
