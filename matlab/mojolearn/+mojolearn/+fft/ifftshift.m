@@ -1,8 +1,8 @@
 function varargout = ifftshift(varargin)
-%IFFTSHIFT  Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+%IFFTSHIFT  Inverse of fftshift (scipy.fft.ifftshift): each of axes rolled by len - len // 2.
 %   [result] = mojolearn.fft.ifftshift(x, axes, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/C64).
+%     x: an array (F32/F64/I32/I64/U32/U64/C64/C128/U8/I8/I16/U16/F16/BOOL).
 %     axes: Axes to shift: one int, a sequence, or None for every axis (int|tuple|list|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: result

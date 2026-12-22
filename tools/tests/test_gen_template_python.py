@@ -860,3 +860,26 @@ def test_a_keyword_named_x_on_a_method_without_an_x_input_is_offered():
     clash = method("fit", inputs=("X",), params=[param("X", None, value="list|None", items="any")])
     _est, left = offered(manifest(estimator("K", methods=[clash])))
     assert any("its keyword X is also an input's name" in str(row) for row in left), left
+
+
+def test_every_single_cell_data_method_has_a_python_signature():
+    # lane w651 (a parity defect: SingleCellData.set was not offered in Python, "its required argument data follows an
+    # optional one": set(slot, key='', data) has no Python signature, so a Python user could read an .h5ad file but not
+    # build a container): in the schema's Python positional order of every method of the container (set, get, keys,
+    # describe; its constructor takes nothing) no required argument follows an optional one: block_signature's rule
+    schema = json.loads((ROOT / "src/core/schema/single_cell_data.json").read_text(encoding="utf-8"))
+    (scd,) = schema["estimators"]
+    assert scd["params"] == [] and scd["signature"] == []
+    for m in scd["methods"]:
+        arrays = {a["name"]: not a.get("optional") for a in m.get("arrays") or []}
+        params = {p["name"]: bool(p.get("required")) for p in m["params"] if not p.get("keyword_only")}
+        order = list(m.get("python_positional") or []) or list(params)
+        seen_optional = None
+        for name in order:
+            required = arrays[name] if name in arrays else params[name]
+            assert not (required and seen_optional), "%s: required %s follows optional %s" % (
+                m["name"], name, seen_optional)
+            seen_optional = seen_optional or (None if required else name)
+    by = {m["name"]: m for m in scd["methods"]}
+    assert by["set"]["python_positional"] == ["slot", "key", "data"]
+    assert next(p for p in by["set"]["params"] if p["name"] == "key").get("required") is True

@@ -11,7 +11,7 @@ classdef VotingClassifier < mojolearn.Model
 %     weights: One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted (list|None, default null).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     flatten_transform: Kept for scikit-learn compatibility; transform always returns a 2-D array (bool, default true).
-%     verbose: Only False is accepted (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out

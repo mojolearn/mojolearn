@@ -286,6 +286,26 @@ func (o Outputs) State(name string) (Estimator, error) {
 	return typed(sm), nil
 }
 
+// stateAs is a function's ONE new state, output `name` (read_h5ad's adata, import_model's program), as the model of
+// type T: its generated type (*SingleCellData) or Estimator. The generated function that answers one state returns it
+// (audit w632a), as Python's returns its object; the model owns the state (Outputs.State). No single state, or one of
+// another class, is refused in words.
+func stateAs[T Estimator](o Outputs, name string) (T, error) {
+	var zero T
+	e, err := o.State(name)
+	if err != nil {
+		return zero, err
+	}
+	if e == nil {
+		return zero, newError("RuntimeError", fmt.Sprintf("mojolearn: output %s holds no state", name))
+	}
+	t, ok := e.(T)
+	if !ok {
+		return zero, newError("TypeError", fmt.Sprintf("mojolearn: output %s holds a %T, not a %T", name, e, zero))
+	}
+	return t, nil
+}
+
 // ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/plan.py names each) ----------
 
 // (ABI 14, lane adapters2: bindHeld, the second call that bound the kept arrays, is gone: they are the construction's

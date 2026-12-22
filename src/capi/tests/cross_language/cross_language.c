@@ -12,6 +12,8 @@
  * lines: tools/ops/adapter_templates/cross_language.py. Serial by nature: one case after another over one
  * library load (the test's units are the languages and the devices, run side by side). */
 
+/* (audit w632a: mkdtemp, POSIX.1-2008, for the state cases' own temporary directory under -std=c11) */
+#define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,6 +200,218 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
             mojolearn_result_free(result);
         }
     }
+    mojolearn_member_free(family, state);
+}
+
+/* output `output` of RESULT `result` digested in the answer's form (rank 2 at most); 0, or -1 (printed: refused) */
+static int digest_field(const char *name, const char *part, int64_t result, const char *output) {
+    int64_t rank = 0, shape[8] = {0}, rows = 0, cols = 0, dtype = -1;
+    if (mojolearn_result_shape(result, output, &rank, shape) != 0
+        || mojolearn_result_get(result, output, NULL, 0, -1, &rows, &cols, &dtype) != 0) {
+        refused(name, part);
+        return -1;
+    }
+    if (rank > 2) {
+        printf("XLANG\t%s\t%s\tREFUSED\tthe output is of rank %lld (the test digests rank 2 at most)\n", name, part,
+               (long long)rank);
+        return -1;
+    }
+    int64_t count = 1;
+    for (int64_t k = 0; k < rank; ++k) count *= shape[k];
+    const int64_t form[2] = {rank == 0 ? 1 : shape[0], rank == 2 ? shape[1] : 1};
+    size_t item = item_of(dtype);
+    void *data = calloc((size_t)(count > 0 ? count : 1), item ? item : 1);
+    int rc = 0;
+    if (data == NULL || mojolearn_result_get(result, output, data, count * (int64_t)item, -1, &rows, &cols, &dtype) != 0) {
+        refused(name, part);
+        rc = -1;
+    } else {
+        print_digest(name, part, data, 2, form, dtype);
+    }
+    free(data);
+    return rc;
+}
+
+/* (audit w632a) method `method` of `estimator` on state (family, state) as an ADMIT call (mojolearn_member_call_named):
+ * `n` text values, `n_arrays` block arrays; its RESULT into *result. 0, or the core's refusal */
+static int64_t admit_call(const char *estimator, const char *method, int64_t family, int64_t state, int64_t n,
+                          const char *const *keys, const char *const *texts, int64_t n_arrays,
+                          const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+                          const int64_t *const *shapes, const int64_t *dtypes, int64_t *result) {
+    int64_t op = 0, query = -1, said = -1;
+    int64_t kinds[4] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
+    double numbers[4] = {0.0, 0.0, 0.0, 0.0}, value = 0.0;
+    int64_t integers[4] = {0, 0, 0, 0};
+    if (mojolearn_estimator_method(estimator, method, 0, NULL, 0, NULL, &op, NULL, NULL, NULL, &said, NULL, &query) != 0)
+        return 1;
+    return mojolearn_member_call_named(family, state, op, NULL, 0, 0, 0, NULL, 0, 0, 0, NULL, 0, 0, n,
+                                       n ? keys : NULL, kinds, numbers, integers, n ? texts : NULL, NULL, NULL,
+                                       n_arrays, array_keys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL,
+                                       query >= 0 ? query + 1 : 0, &value, result);
+}
+
+/* (audit w632a) public function `path` with `n` values (text, or one ESTIMATOR: its handle in integers); RESULT into
+ * *result. 0, or the core's refusal */
+static int64_t call_function(const char *path, int64_t n, const char *const *keys, const int64_t *kinds,
+                             const int64_t *integers, const char *const *texts, int64_t n_arrays,
+                             const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
+                             const int64_t *const *shapes, const int64_t *dtypes, int64_t *result) {
+    int64_t function = -1, n_params = 0, n_in = 0, n_outputs = 0;
+    double numbers[4] = {0.0, 0.0, 0.0, 0.0}, values[16];
+    if (mojolearn_function_find(path, &function) != 0
+        || mojolearn_function_describe(function, &n_params, &n_in, &n_outputs, NULL, NULL, NULL) != 0)
+        return 1;
+    return mojolearn_function_call(function, n, keys, kinds, numbers, integers, texts, NULL, NULL, n_arrays, array_keys,
+                                   arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, values,
+                                   n_outputs < 16 ? n_outputs : 16, result);
+}
+
+/* (audit w632a) the ONE new state a function's RESULT answers in field `field` ([family, handle] int64 words): 0, or
+ * -1 when it holds none */
+static int one_state(int64_t result, const char *field, int64_t *family, int64_t *state) {
+    int64_t words[2] = {0, 0}, rows = 0, cols = 0, dtype = -1;
+    if (mojolearn_result_get(result, field, words, (int64_t)sizeof words, -1, &rows, &cols, &dtype) != 0
+        || dtype != MOJOLEARN_DTYPE_I64 || words[1] == 0)
+        return -1;
+    *family = words[0];
+    *state = words[1];
+    return 0;
+}
+
+/* (audit w632a) A STATE FROM A FUNCTION, THEN A METHOD ON IT: a SingleCellData made and set its `n` elements (lane
+ * w651: slot, key, one dense array of dtype x rows x cols each; was X alone), written by write_h5ad into this
+ * program's own temporary directory `dir`, read back by read_h5ad (its one new state), get(slot, key) of each element
+ * of the container read back digested (its part). A refusal before the read is printed for every part. Every state
+ * freed once, also on a refusal */
+static void refused_all(const char *name, int64_t n, const char *const *parts) {
+    char text[4096];
+    refusal_text(text, (int64_t)sizeof text);
+    for (int64_t k = 0; k < n; ++k)  /* small-loop(the case's few elements) */
+        printf("XLANG\t%s\t%s\tREFUSED\t%s\n", name, parts[k], text[0] ? text : "(no text)");
+}
+
+static void state_h5ad_case(const char *name, const char *dir, const char *file, int64_t n, const char *const *slots,
+                            const char *const *keys, const char *const *parts, const void *const *datas,
+                            const int64_t *dtypes, const int64_t *rows, const int64_t *cols) {
+    ++cases_run;
+    char path[4096];
+    /* (audit w651a: the file's name is the case's, STATE_FILE, as every other runner reads it; was typed here) */
+    snprintf(path, sizeof path, "%s/%s", dir, file);
+    int64_t family = 0, state = 0, result = 0, back_family = 0, back = 0;
+    if (mojolearn_estimator_new_named("SingleCellData", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state) != 0) {
+        refused_all(name, n, parts);
+        return;
+    }
+    static const char *const set_keys[] = {"slot", "key"};
+    static const char *const data_key[] = {"data"};
+    const int64_t data_rank[] = {2};
+    for (int64_t k = 0; k < n; ++k) {  /* small-loop(the case's few elements) */
+        const char *const set_texts[] = {slots[k], keys[k]};
+        const void *const data_ptr[] = {datas[k]};
+        const int64_t data_extents[] = {rows[k], cols[k]};
+        const int64_t *const data_shape[] = {data_extents};
+        const int64_t data_dtype[] = {dtypes[k]};
+        if (admit_call("SingleCellData", "set", family, state, 2, set_keys, set_texts, 1, data_key, data_ptr,
+                       data_rank, data_shape, data_dtype, &result) != 0) {
+            refused_all(name, n, parts);
+            mojolearn_member_free(family, state);
+            return;
+        }
+        if (result != 0) mojolearn_result_free(result);
+        result = 0;
+    }
+    static const char *const write_keys[] = {"filepath", "adata"};
+    const int64_t write_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
+    const int64_t write_integers[] = {0, state};
+    const char *const write_texts[] = {path, NULL};
+    if (call_function("adapters.h5ad.write_h5ad", 2, write_keys, write_kinds, write_integers, write_texts, 0, NULL,
+                      NULL, NULL, NULL, NULL, &result) != 0) {
+        refused_all(name, n, parts);
+        mojolearn_member_free(family, state);
+        return;
+    }
+    if (result != 0) mojolearn_result_free(result);
+    result = 0;
+    mojolearn_member_free(family, state);
+    static const char *const read_keys[] = {"path"};
+    const int64_t read_kinds[] = {MOJOLEARN_VALUE_TEXT};
+    const int64_t read_integers[] = {0};
+    const char *const read_texts[] = {path};
+    if (call_function("adapters.h5ad.read_h5ad", 1, read_keys, read_kinds, read_integers, read_texts, 0, NULL, NULL,
+                      NULL, NULL, NULL, &result) != 0) {
+        refused_all(name, n, parts);
+        remove(path);
+        return;
+    }
+    remove(path);  /* (the file is read: the runner's own temporary file goes) */
+    int taken = one_state(result, "adata", &back_family, &back);
+    mojolearn_result_free(result);
+    result = 0;
+    if (taken != 0) {
+        for (int64_t k = 0; k < n; ++k)  /* small-loop(the case's few elements) */
+            printf("XLANG\t%s\t%s\tREFUSED\tread_h5ad answered no new state\n", name, parts[k]);
+        return;
+    }
+    for (int64_t k = 0; k < n; ++k) {  /* small-loop(the case's few elements) */
+        const char *const get_texts[] = {slots[k], keys[k]};
+        if (admit_call("SingleCellData", "get", back_family, back, 2, set_keys, get_texts, 0, NULL, NULL, NULL, NULL,
+                       NULL, &result) != 0)
+            refused(name, parts[k]);
+        else
+            (void)digest_field(name, parts[k], result, "data");
+        if (result != 0) mojolearn_result_free(result);
+        result = 0;
+    }
+    mojolearn_member_free(back_family, back);
+}
+
+/* (audit w632a) THE PACKAGED MODEL IMPORTED BY ITS FILE NAME (import_model, the catalog's import line: found in the
+ * package's models directory), its one new state run once on a constant float32 input of `extents` (rank 4; one value
+ * everywhere, so every language's layout holds the same bytes) and output `output` digested */
+static void state_import_case(const char *name, const char *source, const int64_t *extents, float fill,
+                              const char *list, const char *output) {
+    ++cases_run;
+    int64_t result = 0, family = 0, state = 0;
+    static const char *const keys[] = {"source"};
+    const int64_t kinds[] = {MOJOLEARN_VALUE_TEXT};
+    const int64_t integers[] = {0};
+    const char *const texts[] = {source};
+    if (call_function("import_model", 1, keys, kinds, integers, texts, 0, NULL, NULL, NULL, NULL, NULL, &result) != 0) {
+        refused(name, output);
+        return;
+    }
+    int taken = one_state(result, "program", &family, &state);
+    mojolearn_result_free(result);
+    result = 0;
+    if (taken != 0) {
+        printf("XLANG\t%s\t%s\tREFUSED\timport_model answered no new state\n", name, output);
+        return;
+    }
+    int64_t count = extents[0] * extents[1] * extents[2] * extents[3];
+    float *x = (float *)calloc((size_t)(count > 0 ? count : 1), sizeof(float));
+    if (x == NULL) {
+        refused(name, output);
+        mojolearn_member_free(family, state);
+        return;
+    }
+    for (int64_t k = 0; k < count; ++k) x[k] = fill;  /* (the input's elements, once) */
+    static const char *const array_key[] = {"arrays"};
+    const void *const ptr[] = {x};
+    const int64_t rank[] = {4};
+    const int64_t *const shape[] = {extents};
+    const int64_t dtype[] = {MOJOLEARN_DTYPE_F32};
+    /* (lane w651) the run's answer is the per-output LIST `list` of fields "<list>.<k>" with its "@nesting" fields
+     * (core/member_result.mojo member_result_per_output_list): the model's one output is the field "<list>.0" (was the
+     * RESULT's field 0 when it held one field, which the nesting fields made four) */
+    char field[256] = {0};
+    snprintf(field, sizeof field, "%s.0", list);
+    if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, 1, array_key, ptr, rank, shape, dtype,
+                   &result) != 0)
+        refused(name, output);
+    else
+        (void)digest_field(name, output, result, field);  /* (the model's one output) */
+    if (result != 0) mojolearn_result_free(result);
+    free(x);
     mojolearn_member_free(family, state);
 }
 
@@ -789,101 +1003,146 @@ int main(void) {
         function_case("gcn_conv", "neuralops.gcn_conv", "y", v42_n, v42_keys, v42_kinds, v42_numbers, v42_integers, v42_texts, 3, k42, p42, r42, h42, d42);
     }
     {
-        /* cumsum: cumsum */
+        /* spectral_conv1d: neuralops.spectral_conv1d */
         const int64_t v43_n = 0;
         const char *const *v43_keys = NULL;
         const int64_t *v43_kinds = NULL;
         const double *v43_numbers = NULL;
         const int64_t *v43_integers = NULL;
         const char *const *v43_texts = NULL;
-        static const float a43_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0, (float)5.0, (float)6.0, (float)7.0, (float)8.0, (float)9.0, (float)10.0, (float)11.0, (float)12.0, (float)13.0, (float)14.0, (float)15.0, (float)16.0, (float)17.0, (float)18.0, (float)19.0, (float)20.0, (float)21.0, (float)22.0, (float)23.0, (float)24.0, (float)25.0, (float)26.0, (float)27.0, (float)28.0, (float)29.0, (float)30.0, (float)31.0, (float)32.0, (float)33.0, (float)34.0, (float)35.0, (float)36.0, (float)37.0, (float)38.0, (float)39.0, (float)40.0, (float)41.0, (float)42.0, (float)43.0, (float)44.0, (float)45.0, (float)46.0, (float)47.0, (float)48.0, (float)49.0, (float)50.0, (float)51.0, (float)52.0, (float)53.0, (float)54.0, (float)55.0, (float)56.0, (float)57.0, (float)58.0, (float)59.0, (float)60.0, (float)61.0, (float)62.0, (float)63.0, (float)64.0, (float)65.0, (float)66.0, (float)67.0, (float)68.0, (float)69.0, (float)70.0};
-        static const int64_t s43_0[] = {70};
-        static const char *const k43[] = {"a"};
-        const void *const p43[] = {a43_0};
-        static const int64_t r43[] = {1};
-        const int64_t *const h43[] = {s43_0};
-        static const int64_t d43[] = {MOJOLEARN_DTYPE_F32};
-        function_case("cumsum", "cumsum", "result", v43_n, v43_keys, v43_kinds, v43_numbers, v43_integers, v43_texts, 1, k43, p43, r43, h43, d43);
+        static const float a43_0[] = {(float)1.0, (float)3.0};
+        static const int64_t s43_0[] = {1, 1, 2};
+        static const float a43_1[] = {(float)1.0, (float)0.0};
+        static const int64_t s43_1[] = {1, 1, 1, 2};
+        static const char *const k43[] = {"x", "weight"};
+        const void *const p43[] = {a43_0, a43_1};
+        static const int64_t r43[] = {3, 4};
+        const int64_t *const h43[] = {s43_0, s43_1};
+        static const int64_t d43[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
+        function_case("spectral_conv1d", "neuralops.spectral_conv1d", "y", v43_n, v43_keys, v43_kinds, v43_numbers, v43_integers, v43_texts, 2, k43, p43, r43, h43, d43);
     }
     {
-        /* linkage: cluster.hierarchy.linkage */
+        /* cumsum: cumsum */
         const int64_t v44_n = 0;
         const char *const *v44_keys = NULL;
         const int64_t *v44_kinds = NULL;
         const double *v44_numbers = NULL;
         const int64_t *v44_integers = NULL;
         const char *const *v44_texts = NULL;
-        static const float a44_0[] = {(float)1.0, (float)3.0, (float)7.0, (float)15.0, (float)2.0, (float)6.0, (float)14.0, (float)4.0, (float)12.0, (float)8.0};
-        static const int64_t s44_0[] = {10};
-        static const char *const k44[] = {"y"};
+        static const float a44_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0, (float)5.0, (float)6.0, (float)7.0, (float)8.0, (float)9.0, (float)10.0, (float)11.0, (float)12.0, (float)13.0, (float)14.0, (float)15.0, (float)16.0, (float)17.0, (float)18.0, (float)19.0, (float)20.0, (float)21.0, (float)22.0, (float)23.0, (float)24.0, (float)25.0, (float)26.0, (float)27.0, (float)28.0, (float)29.0, (float)30.0, (float)31.0, (float)32.0, (float)33.0, (float)34.0, (float)35.0, (float)36.0, (float)37.0, (float)38.0, (float)39.0, (float)40.0, (float)41.0, (float)42.0, (float)43.0, (float)44.0, (float)45.0, (float)46.0, (float)47.0, (float)48.0, (float)49.0, (float)50.0, (float)51.0, (float)52.0, (float)53.0, (float)54.0, (float)55.0, (float)56.0, (float)57.0, (float)58.0, (float)59.0, (float)60.0, (float)61.0, (float)62.0, (float)63.0, (float)64.0, (float)65.0, (float)66.0, (float)67.0, (float)68.0, (float)69.0, (float)70.0};
+        static const int64_t s44_0[] = {70};
+        static const char *const k44[] = {"a"};
         const void *const p44[] = {a44_0};
         static const int64_t r44[] = {1};
         const int64_t *const h44[] = {s44_0};
         static const int64_t d44[] = {MOJOLEARN_DTYPE_F32};
-        function_case("linkage", "cluster.hierarchy.linkage", "Z", v44_n, v44_keys, v44_kinds, v44_numbers, v44_integers, v44_texts, 1, k44, p44, r44, h44, d44);
+        function_case("cumsum", "cumsum", "result", v44_n, v44_keys, v44_kinds, v44_numbers, v44_integers, v44_texts, 1, k44, p44, r44, h44, d44);
     }
     {
-        /* inverse: linalg.inv */
+        /* linkage: cluster.hierarchy.linkage */
         const int64_t v45_n = 0;
         const char *const *v45_keys = NULL;
         const int64_t *v45_kinds = NULL;
         const double *v45_numbers = NULL;
         const int64_t *v45_integers = NULL;
         const char *const *v45_texts = NULL;
-        static const float a45_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0};
-        static const int64_t s45_0[] = {2, 2};
-        static const char *const k45[] = {"a"};
+        static const float a45_0[] = {(float)1.0, (float)3.0, (float)7.0, (float)15.0, (float)2.0, (float)6.0, (float)14.0, (float)4.0, (float)12.0, (float)8.0};
+        static const int64_t s45_0[] = {10};
+        static const char *const k45[] = {"y"};
         const void *const p45[] = {a45_0};
-        static const int64_t r45[] = {2};
+        static const int64_t r45[] = {1};
         const int64_t *const h45[] = {s45_0};
         static const int64_t d45[] = {MOJOLEARN_DTYPE_F32};
-        function_case("inverse", "linalg.inv", "ainv", v45_n, v45_keys, v45_kinds, v45_numbers, v45_integers, v45_texts, 1, k45, p45, r45, h45, d45);
+        function_case("linkage", "cluster.hierarchy.linkage", "Z", v45_n, v45_keys, v45_kinds, v45_numbers, v45_integers, v45_texts, 1, k45, p45, r45, h45, d45);
+    }
+    {
+        /* inverse: linalg.inv */
+        const int64_t v46_n = 0;
+        const char *const *v46_keys = NULL;
+        const int64_t *v46_kinds = NULL;
+        const double *v46_numbers = NULL;
+        const int64_t *v46_integers = NULL;
+        const char *const *v46_texts = NULL;
+        static const float a46_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0};
+        static const int64_t s46_0[] = {2, 2};
+        static const char *const k46[] = {"a"};
+        const void *const p46[] = {a46_0};
+        static const int64_t r46[] = {2};
+        const int64_t *const h46[] = {s46_0};
+        static const int64_t d46[] = {MOJOLEARN_DTYPE_F32};
+        function_case("inverse", "linalg.inv", "ainv", v46_n, v46_keys, v46_kinds, v46_numbers, v46_integers, v46_texts, 1, k46, p46, r46, h46, d46);
     }
     {
         /* cumulative_trapezoid: integrate.cumulative_trapezoid */
-        const int64_t v46_n = 1;
-        static const char *const v46_keys[] = {"initial"};
-        static const int64_t v46_kinds[] = {MOJOLEARN_VALUE_FLOAT};
-        static const double v46_numbers[] = {0.0};
-        static const int64_t v46_integers[] = {0};
-        static const char *const v46_texts[] = {NULL};
-        static const double a46_0[] = {1.0, 2.0, 3.0, 5.0};
-        static const int64_t s46_0[] = {4};
-        static const double a46_1[] = {0.0, 2.0, 6.0, 7.0};
-        static const int64_t s46_1[] = {4};
-        static const char *const k46[] = {"y", "x"};
-        const void *const p46[] = {a46_0, a46_1};
-        static const int64_t r46[] = {1, 1};
-        const int64_t *const h46[] = {s46_0, s46_1};
-        static const int64_t d46[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
-        function_case("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", v46_n, v46_keys, v46_kinds, v46_numbers, v46_integers, v46_texts, 2, k46, p46, r46, h46, d46);
+        const int64_t v47_n = 1;
+        static const char *const v47_keys[] = {"initial"};
+        static const int64_t v47_kinds[] = {MOJOLEARN_VALUE_FLOAT};
+        static const double v47_numbers[] = {0.0};
+        static const int64_t v47_integers[] = {0};
+        static const char *const v47_texts[] = {NULL};
+        static const double a47_0[] = {1.0, 2.0, 3.0, 5.0};
+        static const int64_t s47_0[] = {4};
+        static const double a47_1[] = {0.0, 2.0, 6.0, 7.0};
+        static const int64_t s47_1[] = {4};
+        static const char *const k47[] = {"y", "x"};
+        const void *const p47[] = {a47_0, a47_1};
+        static const int64_t r47[] = {1, 1};
+        const int64_t *const h47[] = {s47_0, s47_1};
+        static const int64_t d47[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
+        function_case("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", v47_n, v47_keys, v47_kinds, v47_numbers, v47_integers, v47_texts, 2, k47, p47, r47, h47, d47);
     }
     {
         /* heat: pde.heat */
-        const int64_t v47_n = 3;
-        static const char *const v47_keys[] = {"diffusivity", "dt", "steps"};
-        static const int64_t v47_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
-        static const double v47_numbers[] = {1.0, 0.1, 1.0};
-        static const int64_t v47_integers[] = {0, 0, INT64_C(1)};
-        static const char *const v47_texts[] = {NULL, NULL, NULL};
-        static const double a47_0[] = {0.0, 1.0, 0.0};
-        static const int64_t s47_0[] = {3};
-        static const char *const k47[] = {"u0"};
-        const void *const p47[] = {a47_0};
-        static const int64_t r47[] = {1};
-        const int64_t *const h47[] = {s47_0};
-        static const int64_t d47[] = {MOJOLEARN_DTYPE_F64};
-        function_case("heat", "pde.heat", "u", v47_n, v47_keys, v47_kinds, v47_numbers, v47_integers, v47_texts, 1, k47, p47, r47, h47, d47);
+        const int64_t v48_n = 3;
+        static const char *const v48_keys[] = {"diffusivity", "dt", "steps"};
+        static const int64_t v48_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
+        static const double v48_numbers[] = {1.0, 0.1, 1.0};
+        static const int64_t v48_integers[] = {0, 0, INT64_C(1)};
+        static const char *const v48_texts[] = {NULL, NULL, NULL};
+        static const double a48_0[] = {0.0, 1.0, 0.0};
+        static const int64_t s48_0[] = {3};
+        static const char *const k48[] = {"u0"};
+        const void *const p48[] = {a48_0};
+        static const int64_t r48[] = {1};
+        const int64_t *const h48[] = {s48_0};
+        static const int64_t d48[] = {MOJOLEARN_DTYPE_F64};
+        function_case("heat", "pde.heat", "u", v48_n, v48_keys, v48_kinds, v48_numbers, v48_integers, v48_texts, 1, k48, p48, r48, h48, d48);
     }
     {
         /* simulate_gbm: mcrisk.simulate_gbm */
-        const int64_t v48_n = 7;
-        static const char *const v48_keys[] = {"S0", "mu", "sigma", "T", "n_steps", "n_paths", "random_state"};
-        static const int64_t v48_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        static const double v48_numbers[] = {1.0, 0.25, 0.5, 1.0, 2.0, 2.0, 3.0};
-        static const int64_t v48_integers[] = {0, 0, 0, 0, INT64_C(2), INT64_C(2), INT64_C(3)};
-        static const char *const v48_texts[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-        function_case("simulate_gbm", "mcrisk.simulate_gbm", "paths", v48_n, v48_keys, v48_kinds, v48_numbers, v48_integers, v48_texts, 0, NULL, NULL, NULL, NULL, NULL);
+        const int64_t v49_n = 7;
+        static const char *const v49_keys[] = {"S0", "mu", "sigma", "T", "n_steps", "n_paths", "random_state"};
+        static const int64_t v49_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        static const double v49_numbers[] = {1.0, 0.25, 0.5, 1.0, 2.0, 2.0, 3.0};
+        static const int64_t v49_integers[] = {0, 0, 0, 0, INT64_C(2), INT64_C(2), INT64_C(3)};
+        static const char *const v49_texts[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+        function_case("simulate_gbm", "mcrisk.simulate_gbm", "paths", v49_n, v49_keys, v49_kinds, v49_numbers, v49_integers, v49_texts, 0, NULL, NULL, NULL, NULL, NULL);
+    }
+    {
+        /* the state cases' own temporary directory (the h5ad round trip writes its file there) */
+        char dir[] = "xlang_state_XXXXXX";
+        const char *made = mkdtemp(dir);
+        static const float sv0_0[] = {(float)1.0, (float)2.5, (float)-3.0, (float)4.0, (float)0.0, (float)6.25};
+        static const double sv0_1[] = {0.5, -1.5};
+        static const float sv0_2[] = {(float)1.0, (float)0.0, (float)2.0, (float)0.0, (float)3.0, (float)0.0};
+        static const char *const ss0[] = {"X", "obsm", "layers"};
+        static const char *const sk0[] = {"", "X_pca", "counts"};
+        static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts"};
+        const void *const sd0[] = {sv0_0, sv0_1, sv0_2};
+        static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
+        static const int64_t sr0[] = {1, 1, 1};
+        static const int64_t sc0[] = {6, 2, 6};
+        if (made == NULL) {
+            ++cases_run;
+            printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "X");
+            printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "obsm.X_pca");
+            printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "layers.counts");
+        } else {
+            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 3, ss0, sk0, sp0, sd0, st0, sr0, sc0);
+        }
+        static const int64_t se1[] = {INT64_C(1), INT64_C(1), INT64_C(28), INT64_C(28)};
+        state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs", "Plus214_Output_0");
+        if (made != NULL) remove(made);
     }
     printf("XLANG_END\t%lld\n", (long long)cases_run);
     return 0;

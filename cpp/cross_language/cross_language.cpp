@@ -16,7 +16,10 @@
 #include <mojolearn/estimators.hpp>
 #include <mojolearn/functions.hpp>
 
+#include <stdlib.h>  // (lane w651: mkdtemp, POSIX, for the state cases' own temporary directory)
+
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -403,6 +406,12 @@ int main() {
         static const float a2[] = {1.0};
         function("gcn_conv", "neuralops.gcn_conv", "y", {"x", "edge_index", "weight"}, {mojolearn::Input(a0, {2, 1}), mojolearn::Input(a1, {2, 1}), mojolearn::Input(a2, {1, 1})}, mojolearn::Keywords{{"normalize", Value(false)}});
     }
+    // spectral_conv1d
+    {
+        static const float a0[] = {1.0, 3.0};
+        static const float a1[] = {1.0, 0.0};
+        function("spectral_conv1d", "neuralops.spectral_conv1d", "y", {"x", "weight"}, {mojolearn::Input(a0, {1, 1, 2}), mojolearn::Input(a1, {1, 1, 1, 2})}, mojolearn::Keywords{});
+    }
     // cumsum
     {
         static const float a0[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0};
@@ -432,6 +441,70 @@ int main() {
     // simulate_gbm
     {
         function("simulate_gbm", "mcrisk.simulate_gbm", "paths", {}, {}, mojolearn::Keywords{{"S0", Value(1.0)}, {"mu", Value(0.25)}, {"sigma", Value(0.5)}, {"T", Value(1.0)}, {"n_steps", Value(std::int64_t{2})}, {"n_paths", Value(std::int64_t{2})}, {"random_state", Value(std::int64_t{3})}});
+    }
+    {
+        // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)
+        char dir[] = "xlang_state_XXXXXX";
+        const char *made = mkdtemp(dir);
+        // state_h5ad_round_trip
+        {
+            ++run;
+            static const float e0[] = {1.0, 2.5, -3.0, 4.0, 0.0, 6.25};
+            static const double e1[] = {0.5, -1.5};
+            static const float e2[] = {1.0, 0.0, 2.0, 0.0, 3.0, 0.0};
+            bool written = false;
+            std::string why;
+            try {
+                if (made == nullptr) throw mojolearn::Error("no temporary directory");
+                const std::string path = std::string(made) + "/" + "xlang_round_trip.h5ad";
+                mojolearn::SingleCellData data;
+                data.set(mojolearn::Input(e0, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("X"))}, {"key", Value(std::string(""))}});
+                data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("obsm"))}, {"key", Value(std::string("X_pca"))}});
+                data.set(mojolearn::Input(e2, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("layers"))}, {"key", Value(std::string("counts"))}});
+                mojolearn::adapters::h5ad::write_h5ad(mojolearn::adapters::h5ad::write_h5ad_params(), mojolearn::Keywords{{"filepath", Value(path)}, {"adata", Value(data)}});
+                auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params(), mojolearn::Keywords{{"path", Value(path)}});
+                std::remove(path.c_str());
+                written = true;
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("X"))}, {"key", Value(std::string(""))}});
+                    line("state_h5ad_round_trip", "X", digest_any(got.array("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "X", e.what());
+                }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("obsm"))}, {"key", Value(std::string("X_pca"))}});
+                    line("state_h5ad_round_trip", "obsm.X_pca", digest_any(got.array("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "obsm.X_pca", e.what());
+                }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("layers"))}, {"key", Value(std::string("counts"))}});
+                    line("state_h5ad_round_trip", "layers.counts", digest_any(got.array("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "layers.counts", e.what());
+                }
+            } catch (const std::exception &e) {
+                why = e.what();
+            }
+            if (!written) {
+                refused("state_h5ad_round_trip", "X", why);
+                refused("state_h5ad_round_trip", "obsm.X_pca", why);
+                refused("state_h5ad_round_trip", "layers.counts", why);
+            }
+        }
+        // state_import_model
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("mnist-12-opset13.onnx"))}});
+                const std::vector<float> x(784, 0.5f);
+                mojolearn::Outputs answer = program.run({{"Input3", mojolearn::Input(x.data(), {1, 1, 28, 28})}});
+                line("state_import_model", "Plus214_Output_0", digest_any(answer.nested("outputs")[0].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_model", "Plus214_Output_0", e.what());
+            }
+        }
+        if (made != nullptr) std::remove(made);
     }
     std::cout << "XLANG_END\t" << run << "\n";
     return 0;

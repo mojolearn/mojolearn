@@ -4,7 +4,7 @@
 \title{Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id}
 \description{Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id. Positions count from 1 as R counts (given: candidates; answered: indices); 0 and negative positions are refused.}
 \usage{
-refine(dataset, queries, candidates, k, numeric_mode = NULL, metric = "sqeuclidean", ...,
+refine(dataset, queries, candidates, k, metric = "sqeuclidean", ..., numeric_mode = NULL,
     device = NULL)
 }
 \arguments{
@@ -12,8 +12,8 @@ refine(dataset, queries, candidates, k, numeric_mode = NULL, metric = "sqeuclide
 \item{queries}{an array (F32).}
 \item{candidates}{an array (I32/I64/F32/F64). A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{k}{Number of neighbors to return per query (required).}
-\item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{metric}{'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances) (default "sqeuclidean").}
+\item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

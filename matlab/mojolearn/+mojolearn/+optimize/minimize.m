@@ -1,6 +1,6 @@
 function varargout = minimize(varargin)
-%MINIMIZE  Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
-%   [x, jac, fun, status, success, message, nit, nfev, njev, digest_, training_digest_] = mojolearn.optimize.minimize(fun, x0, args_0, args_1, args_2, method, jac, bounds, tol, options, Name, Value, ...)
+%MINIMIZE  Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), Nelder-Mead's clip of every trial point into the box and SLSQP's rows; x0 is clipped into the bounds, and Nelder-Mead warns (OptimizeWarning) when it was outside. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B'; scipy's 'BFGS' without bounds is answered by 'L-BFGS-B'). options take scipy's keys for each method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing; an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: the result holds no hess_inv (scipy's L-BFGS-B gives a LinearOperator of its memory).
+%   [x, jac, fun, status, success, message, nit, nfev, njev, digest_, training_digest_] = mojolearn.optimize.minimize(fun, x0, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x0: an array (F32).
 %     args_0: an array (F32), optional.
@@ -12,10 +12,13 @@ function varargout = minimize(varargin)
 %     user_objective_parameters: an array (F32), optional.
 %     fun: The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words (str|estimator|None, default null).
 %     args_2: The third of args: logistic's alpha (float|None, default null).
-%     method: 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP' (str, default "L-BFGS-B").
+%     method: 'L-BFGS-B', 'Nelder-Mead', 'SLSQP' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else SciPy's 'BFGS', which this library answers with 'L-BFGS-B' without bounds (the same minimizer up to the limited memory; BFGS itself is not built yet) (str|None, default null).
 %     jac: None or True (the analytic gradient) (bool|None, default null).
+%     hess: SciPy's Hessian of the objective, for methods that take one: none here does, so only None is taken (None, default null).
+%     hessp: SciPy's Hessian-vector product, for methods that take one: none here does, so only None is taken (None, default null).
 %     tol: Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative (float|None, default null).
-%     options: scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp) (dict|None, default null).
+%     callback: SciPy's per-iteration callback: the solve never calls back, so only None is taken (None, default null).
+%     options: scipy's options for the method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning (dict|None, default null).
 %     user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself (estimator|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

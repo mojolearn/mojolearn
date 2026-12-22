@@ -198,6 +198,23 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
+  `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
+  constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/
+  builder.mojo :2235, per-node bounds in `EtDeviceLoop` :6677 and its host twin host_builder.mojo, the leaf clip),
+  on the one body ensemble/monotonic_cst.mojo. Also owed with the trees' constraint: `ccp_alpha > 0` together with
+  it (refused: `_ccp_prune` gives a collapsed node its unclipped mean; scikit-learn's pruned leaves keep the clipped
+  node value).
+- (audit w652a, 2026-12-23) `tree_` of a tree fitted with `monotonic_cst` differs from scikit-learn's where a node
+  was clipped: ensemble/forest_member_run.mojo `_tree_arrays` folds the internal nodes up from the leaves
+  (`_fold_tree_moments`), so an internal node's `value` is its unclipped mean (scikit-learn stores every node's value
+  clipped into its bounds, `_tree.pyx:266-267`), a regression leaf's `value` is its moments' unclipped mean beside the
+  clipped leaf it predicts, and a classifier's `impurity` is formed from the clipped leaf fractions (scikit-learn's
+  from the class weights). Owed, with the `ccp_alpha` route above (the same missing piece): each node's bounds
+  (Builder `mono_lo` / `mono_hi`, the host column's `_HostMonoTree.lo` / `hi`) and a classifier leaf's unclipped
+  class-0 weight kept in the fit's export beside the node moments (a new export block, a store version and the
+  model file's block), so `_tree_arrays` clips every node's value and forms the impurity from the true weights, and
+  `_ccp_prune` gives a collapsed node its clipped value.
 - `partial_dependence(method='auto')` is always 'brute' (scikit-learn: 'recursion' for trees); the inspection
   functions have no end-to-end judged answer.
 - `cv_results_` (RidgeCV, RidgeClassifierCV) has no fault arm; RidgeCV with one alpha reports `best_score_` 0.
@@ -276,6 +293,13 @@ fits, a judged verify lane, a fault arm, one library unit.
   inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
   run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
   with the catalog's recorded one ("match").
+- (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves: a multi-output y (the
+  export keeps one output's node moments), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
+  trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,
+  as `_et_oob` does), criterion='poisson' (each node's sum of w y log y beside the export's moments);
+  `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
+  device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
+  Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

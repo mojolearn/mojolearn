@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 986743458467466683,
+ "schema_hash": 645846699660598208,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -355,7 +355,7 @@
     {
      "name": "result",
      "kind": "data",
-     "dtype": "F32",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -9900,7 +9900,7 @@
     {
      "name": "result",
      "kind": "data",
-     "dtype": "F32",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -9918,7 +9918,7 @@
     {
      "name": "result",
      "kind": "data",
-     "dtype": "F32",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -13254,7 +13254,7 @@
    "path": "fft.fft",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13276,7 +13276,7 @@
    "path": "fft.ifft",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13298,7 +13298,7 @@
    "path": "fft.rfft",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13320,7 +13320,7 @@
    "path": "fft.irfft",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13342,7 +13342,7 @@
    "path": "fft.hfft",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13364,7 +13364,7 @@
    "path": "fft.ihfft",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13386,7 +13386,7 @@
    "path": "fft.fftn",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13408,7 +13408,7 @@
    "path": "fft.ifftn",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13430,7 +13430,7 @@
    "path": "fft.rfftn",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13452,7 +13452,7 @@
    "path": "fft.irfftn",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13474,7 +13474,7 @@
    "path": "fft.fft2",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13496,7 +13496,7 @@
    "path": "fft.ifft2",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13518,7 +13518,7 @@
    "path": "fft.rfft2",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13540,7 +13540,7 @@
    "path": "fft.irfft2",
    "arrays": [
     {
-     "name": "a",
+     "name": "x",
      "optional": false
     },
     {
@@ -13596,7 +13596,7 @@
     {
      "name": "result",
      "kind": "data",
-     "dtype": "F32",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -13614,7 +13614,7 @@
     {
      "name": "result",
      "kind": "data",
-     "dtype": "F32",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -14071,64 +14071,6 @@
    ]
   },
   {
-   "path": "image.map_coordinates",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "coordinates",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "image.spline_filter",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "image.spline_filter1d",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "inspection.permutation_importance",
    "arrays": [
     {
@@ -14393,6 +14335,13 @@
      "dtype": "TEXT",
      "rank": 1,
      "sparse": false
+    },
+    {
+     "name": "has_bf16",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -14581,20 +14530,6 @@
      "dtype": "F32",
      "rank": 1,
      "sparse": false
-    },
-    {
-     "name": "h",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "tau",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
     }
    ]
   },
@@ -14718,32 +14653,6 @@
    ]
   },
   {
-   "path": "linalg.expm_multiply",
-   "arrays": [
-    {
-     "name": "A",
-     "optional": false
-    },
-    {
-     "name": "B",
-     "optional": false
-    },
-    {
-     "name": "u",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "values",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "linalg.eigh_tridiagonal",
    "arrays": [
     {
@@ -14857,13 +14766,6 @@
      "name": "x",
      "kind": "data",
      "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "singular",
-     "kind": "data",
-     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -15171,64 +15073,6 @@
      "kind": "data",
      "dtype": "F32",
      "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "linalg_fast.to_bf16",
-   "arrays": [
-    {
-     "name": "x",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "bits",
-     "kind": "data",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "linalg_fast.from_bf16",
-   "arrays": [
-    {
-     "name": "bits",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "values",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "linalg_fast.matmul_bf16",
-   "arrays": [
-    {
-     "name": "a",
-     "optional": false
-    },
-    {
-     "name": "b",
-     "optional": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "product",
-     "kind": "array",
-     "dtype": "F32",
-     "rank": 2,
      "sparse": false
     }
    ]
@@ -16678,116 +16522,6 @@
    ]
   },
   {
-   "path": "medimg.binary_fill_holes",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "structure",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "U8",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "medimg.binary_erosion",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "structure",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "U8",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "medimg.binary_dilation",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "structure",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "U8",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "medimg.binary_opening",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "structure",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "U8",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "medimg.binary_closing",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "structure",
-     "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "U8",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
    "path": "medimg.register_rigid",
    "arrays": [
     {
@@ -16887,28 +16621,6 @@
     {
      "name": "initial_displacement_field",
      "optional": true
-    }
-   ],
-   "outputs": [
-    {
-     "name": "out",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    }
-   ]
-  },
-  {
-   "path": "medimg.affine_transform",
-   "arrays": [
-    {
-     "name": "input",
-     "optional": false
-    },
-    {
-     "name": "matrix",
-     "optional": false
     }
    ],
    "outputs": [
@@ -19850,6 +19562,115 @@
    ]
   },
   {
+   "path": "ndimage.map_coordinates",
+   "arrays": [
+    {
+     "name": "input",
+     "optional": false
+    },
+    {
+     "name": "coordinates",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "ndimage.spline_filter",
+   "arrays": [
+    {
+     "name": "input",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "ndimage.spline_filter1d",
+   "arrays": [
+    {
+     "name": "input",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "ndimage.affine_transform",
+   "arrays": [
+    {
+     "name": "input",
+     "optional": false
+    },
+    {
+     "name": "matrix",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "out",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "ndimage.label",
+   "arrays": [
+    {
+     "name": "input",
+     "optional": false
+    },
+    {
+     "name": "structure",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "labeled",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "num_features",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "neighbors.kneighbors_graph",
    "arrays": [
     {
@@ -20902,6 +20723,42 @@
      "name": "info_training_digest_",
      "kind": "data",
      "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "optimize.isotonic_regression",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "weights",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "blocks",
+     "kind": "data",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -23778,6 +23635,32 @@
      "name": "freqs",
      "kind": "array",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.linalg.expm_multiply",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    },
+    {
+     "name": "B",
+     "optional": false
+    },
+    {
+     "name": "u",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "values",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }

@@ -1672,11 +1672,11 @@ structure Params where
   eigenTol : Arg := .unset
   /-- How labels are assigned in the embedding. One of: "kmeans", "discretize", "cluster_qr". Default: `"kmeans"`. -/
   assignLabels : Arg := .unset
-  /-- Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken. Default: `3`. -/
+  /-- Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result. Default: `3`. -/
   degree : Arg := .unset
-  /-- Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken. Default: `1`. -/
+  /-- Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result. Default: `1`. -/
   coef0 : Arg := .unset
-  /-- Must be None. Default: `none`. -/
+  /-- Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result. Default: `none`. -/
   kernelParams : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the work runs on every core of the device. Default: `none`. -/
   nJobs : Arg := .unset

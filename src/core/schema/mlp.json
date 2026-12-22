@@ -127,14 +127,13 @@
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": false,
-          "refuse_text": "NotImplementedError: verbose=True is not implemented",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Must be False; True raises `NotImplementedError`."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_).",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "learning_rate_init",
@@ -583,14 +582,13 @@
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": false,
-          "refuse_text": "NotImplementedError: verbose=True is not implemented",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Must be False; True raises `NotImplementedError`."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_).",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "learning_rate_init",

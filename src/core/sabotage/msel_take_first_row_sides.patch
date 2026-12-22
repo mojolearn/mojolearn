@@ -1,0 +1,14 @@
+--- a/model_selection/msel_split_spec_run.mojo
++++ b/model_selection/msel_split_spec_run.mojo
+@@ -184,6 +184,11 @@
+         plan.train_dst.append(Int(sides.train[first + s].unsafe_ptr()))
+         plan.test_dst.append(Int(sides.test[first + s].unsafe_ptr()))
+     msel_split_fill(route, plan)
++    for s in range(plan.splits()):  # SABOTAGE msel-take-first-row-sides (lane w654): each split's first train row and first test row change sides (sizes kept, every row still once), every splitter's split moves (host driver, both columns)
++        if plan.train_sizes[s] > 0 and plan.test_sizes[s] > 0:
++            var t0 = sides.train[first + s][0]
++            sides.train[first + s][0] = sides.test[first + s][0]
++            sides.test[first + s][0] = t0
+     # The sides hold max(size, 1) words: trim each to the plan's size.
+     for s in range(plan.splits()):  # driver-loop: over the plan's splits (their exact lengths)
+         sides.train[first + s].resize(plan.train_sizes[s], Int64(0))

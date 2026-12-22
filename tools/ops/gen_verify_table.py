@@ -1911,11 +1911,14 @@ def function_value(v, where):
         # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
         return "n", ""
     elif kind == "dict":
-        mapping = v.get("value")
+        # (first generation of a FUNCTION lane with a dict value, 2026-12-23: optimize.minimize's options: the case
+        # form the reader hands over names the mapping "dict" (tools/ops/conformance_cases.py, as the C case
+        # writer does); a construct value names it "value": both are read, one mapping)
+        mapping = v.get("dict", v.get("value"))
         if not isinstance(mapping, dict) or not all(isinstance(x, (str, int, float)) or x is None
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
-        return construct_value(v, where)
+        return construct_value({"kind": "dict", "value": mapping}, where)
     elif kind in ("numbers", "integers") and "shape" in v:
         # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
         # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)

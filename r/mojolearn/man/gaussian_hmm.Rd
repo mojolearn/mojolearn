@@ -24,7 +24,7 @@ gaussian_hmm(n_components = 1, covariance_type = "diag", min_covar = 0.001,
 \item{random_state}{Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{n_iter}{Largest number of Baum-Welch iterations (default 10).}
 \item{tol}{The fit stops when the log-likelihood gains less than this (default 0.01).}
-\item{verbose}{Must be False; read the monitor attributes after the fit (default FALSE).}
+\item{verbose}{Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit) (default FALSE).}
 \item{params}{Letters of the parameters the fit updates: 's' start, 't' transitions, 'm' means, 'c' covariances (default "stmc").}
 \item{init_params}{Letters of the parameters initialized before the fit (default "stmc").}
 \item{implementation}{Accepted for hmmlearn compatibility: both give the same result here (default "log").}

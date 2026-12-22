@@ -46,9 +46,9 @@ def kde_refuse_algorithm(algorithm_repr: String) raises:
                 + "cuML's brute-force KDE, there is no tree to choose")
 
 
-def kde_refuse_tree_knobs() raises:
-    raise Error("mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size "
-                + "are tree-traversal knobs; this is brute force (refused)")
+# lane w643 (2026-12-23): `kde_refuse_tree_knobs` (atol / rtol / breadth_first / leaf_size refused) is deleted: the
+# four are accepted (core/schema/density.json; class C of docs/plans/refused_params_2026-12-23.tsv: the exact sum
+# meets every tolerance and no tree is built), and its only caller was its own native test.
 
 
 def kde_refuse_names() raises:

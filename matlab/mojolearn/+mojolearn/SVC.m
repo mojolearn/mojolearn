@@ -16,7 +16,7 @@ classdef SVC < mojolearn.Model
 %     tol: Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (float, default 0.001).
 %     cache_size: The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (float, default 1024.0).
 %     class_weight: Per-class multipliers of C: a dict of label to weight, 'balanced', or None (str|dict|None, default null).
-%     verbose: Only False is accepted (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     max_iter: A positive cap on the solver's iterations, or -1 for no limit (int, default -1).
 %     decision_function_shape: 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (str, default "ovr").
 %     break_ties: With 'ovr', predict by the argmax of the decision function instead of the vote (bool, default false).

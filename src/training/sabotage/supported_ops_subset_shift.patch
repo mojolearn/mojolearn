@@ -1,0 +1,11 @@
+--- a/training/fn_entry_nn2b.mojo
++++ b/training/fn_entry_nn2b.mojo
+@@ -928,7 +928,7 @@
+             for row in range(IMPORT_ONNX_ROWS):  # driver-loop: over the import table's rows (once per call)
+                 if import_onnx_listed(row):
+                     ops.append(import_onnx_op(row))
+-                    subsets.append(import_onnx_subset(row))
++                    subsets.append(import_onnx_subset(row + 1))  # SABOTAGE supported-ops-subset-shift (lane w654): off by one, each op is paired with the next row's subset (host work, both columns)
+             var pair_fields = List[ResultArray]()
+             pair_fields.append(field_text("op", ops))
+             pair_fields.append(field_text("subset", subsets))

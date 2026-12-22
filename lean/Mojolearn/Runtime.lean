@@ -853,6 +853,27 @@ where
     if h == 0 then return .none
     adopt fam h
 
+/-- audit w632a: the ONE new state a function answered (its one "state" output, the core's [family, handle] words:
+read_h5ad's adata, import_model's program, importers.onnx.read's graph) as the `Estimator` that owns it (freed once,
+by its finalizer); refused in words when the call answered none. The generated function returns it as the model of its
+class (`⟨e⟩`), as Python's returns its object. Ownership only: one adoption per call. -/
+def oneState (path : String) (v : Value) : IO Estimator := do
+  let x : Value := match v with
+    | .fields fs => (fs[0]?.map (·.2)).getD Value.none
+    | other => other
+  let words := items x
+  let fam : Int64 := match words[0]? with
+    | some (.int i) => i
+    | _ => 0
+  let h : Int64 := match words[1]? with
+    | some (.int i) => i
+    | _ => 0
+  if words.size != 2 || h == 0 then
+    throw (IO.userError s!"RuntimeError: mojolearn: {path} answered no new state")
+  match (← adopt fam h) with
+  | .estimator e => return e
+  | other => throw (IO.userError s!"RuntimeError: mojolearn: {path}'s new state is not a model: {other.render}")
+
 /-- A whole argument's C-only parts (a record such as `read_smiles`' result, given as its named arrays): each a
 function array under its own name. -/
 def parts (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=

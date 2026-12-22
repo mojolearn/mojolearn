@@ -1,0 +1,11 @@
+--- a/ensemble/meta_more_run.mojo
++++ b/ensemble/meta_more_run.mojo
+@@ -217,7 +217,7 @@
+         var a = _F32P(unsafe_from_address=src)
+         var b = _F32P(unsafe_from_address=dst)
+         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+-            for c in range(d_dst):  # native data loop (one row's columns)
++            for c in range(d_dst - 1):  # SABOTAGE chain-copy-short (lane w654): off by one, a chain member's last column (the member before it's answer) is left 0 at predict (host work, both columns)
+                 b[r * d_dst + c] = a[r * d_src + c]
+
+     host_parallelize(task, tasks)

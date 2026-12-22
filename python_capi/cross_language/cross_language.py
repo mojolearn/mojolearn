@@ -14,7 +14,10 @@
 every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.
 Serial by nature: one case after another over one library load."""
 import json
+import os
+import shutil
 import sys
+import tempfile
 
 import numpy as np
 
@@ -75,12 +78,25 @@ FUNCTION_CASES = [
     ('lm_linear', 'training', 'linear_forward', 'y', {}, [('a', 'F32', (1, 2), [1.0, 2.0]), ('weight', 'F32', (2, 2), [1.0, 1.0, 2.0, 0.0])]),
     ('layer_norm', '', 'layer_norm_forward', 'y', {'eps': 0.0}, [('x', 'F32', (1, 2), [1.0, 3.0])]),
     ('gcn_conv', 'neuralops', 'gcn_conv', 'y', {'normalize': False}, [('x', 'F32', (2, 1), [1.0, 1.0]), ('edge_index', 'I32', (2, 1), [0, 1]), ('weight', 'F32', (1, 1), [1.0])]),
+    ('spectral_conv1d', 'neuralops', 'spectral_conv1d', 'y', {}, [('x', 'F32', (1, 1, 2), [1.0, 3.0]), ('weight', 'F32', (1, 1, 1, 2), [1.0, 0.0])]),
     ('cumsum', '', 'cumsum', 'result', {}, [('a', 'F32', (70,), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0])]),
     ('linkage', 'cluster.hierarchy', 'linkage', 'Z', {}, [('y', 'F32', (10,), [1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0])]),
     ('inverse', 'linalg', 'inv', 'ainv', {}, [('a', 'F32', (2, 2), [1.0, 2.0, 3.0, 4.0])]),
     ('cumulative_trapezoid', 'integrate', 'cumulative_trapezoid', 'res', {'initial': 0.0}, [('y', 'F64', (4,), [1.0, 2.0, 3.0, 5.0]), ('x', 'F64', (4,), [0.0, 2.0, 6.0, 7.0])]),
     ('heat', 'pde', 'heat', 'u', {'diffusivity': 1.0, 'dt': 0.1, 'steps': 1}, [('u0', 'F64', (3,), [0.0, 1.0, 0.0])]),
     ('simulate_gbm', 'mcrisk', 'simulate_gbm', 'paths', {'S0': 1.0, 'mu': 0.25, 'sigma': 0.5, 'T': 1.0, 'n_steps': 2, 'n_paths': 2, 'random_state': 3}, []),
+]
+
+#: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)
+#: the functions they call, (module, name) by core path
+STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 'adapters.h5ad.read_h5ad': ('adapters.h5ad', 'read_h5ad'), 'import_model': ('', 'import_model')}
+#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read)
+STATE_H5AD = [
+    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts')], 'data'),
+]
+#: (case, source, input shape, fill, input name, part)
+STATE_IMPORT = [
+    ('state_import_model', 'mnist-12-opset13.onnx', (1, 1, 28, 28), 0.5, 'Input3', 'Plus214_Output_0'),
 ]
 
 DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}
@@ -166,6 +182,39 @@ def main():
             answer_line(case, output, FUNCTIONS[module][name](**kw))
         except Exception as error:  # noqa: BLE001 - the error's text is the case's line
             refused(case, output, error)
+    for case, file, elements, field in STATE_H5AD:
+        run += 1
+        where = tempfile.mkdtemp(prefix='xlang_state_')
+        try:
+            data = ml.SingleCellData()
+            for slot, key, dtype, shape, values, _part in elements:
+                data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))
+            path = os.path.join(where, file)
+            module, name = STATE_FUNCTIONS['adapters.h5ad.write_h5ad']
+            FUNCTIONS[module][name](path, data)
+            module, name = STATE_FUNCTIONS['adapters.h5ad.read_h5ad']
+            back = FUNCTIONS[module][name](path)
+        except Exception as error:  # noqa: BLE001 - the error's text is each part's line
+            for *_element, part in elements:
+                refused(case, part, error)
+            continue
+        finally:
+            shutil.rmtree(where, ignore_errors=True)
+        for slot, key, _dtype, _shape, _values, part in elements:
+            try:
+                answer_line(case, part, back.get(slot, key)[field])
+            except Exception as error:  # noqa: BLE001 - the error's text is the case's line
+                refused(case, part, error)
+    for case, source, shape, fill, input_name, part in STATE_IMPORT:
+        run += 1
+        try:
+            module, name = STATE_FUNCTIONS['import_model']
+            program = FUNCTIONS[module][name](source)
+            answer = program.run({input_name: np.full(shape, fill, dtype=np.float32)})
+            # (a one-output program's run answers the array; several outputs a tuple, the first the case's)
+            answer_line(case, part, answer[0] if isinstance(answer, (tuple, list)) else answer)
+        except Exception as error:  # noqa: BLE001 - the error's text is the case's line
+            refused(case, part, error)
     print('XLANG_END\t%d' % run)
     return 0
 

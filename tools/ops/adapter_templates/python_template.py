@@ -3937,6 +3937,73 @@ def forms_typed_py(plans):
     return "\n".join(out)
 
 
+def _xl_state_tables_py(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases, built once there) as the
+    Python runner's two tables: the h5ad round trip's elements and the functions it calls by (module, name), and the
+    import's source, input and part. The calls are XL_STATE_PY's."""
+    by_path = {f["path"]: f for f in plans["functions"]}
+    where = {p: (by_path[p]["module"], by_path[p]["name"]) for p in ("adapters.h5ad.write_h5ad",
+                                                                   "adapters.h5ad.read_h5ad", "import_model")
+             if p in by_path}
+    out = ["#: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)",
+           "#: the functions they call, (module, name) by core path",
+           "STATE_FUNCTIONS = %r" % where,
+           "#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read)", "STATE_H5AD = ["]
+    states = cross_language.state_cases(plans)
+    for c in states:
+        if c["form"] == "h5ad":
+            out.append("    (%r, %r, %r, %r)," % (c["case"], c["file"], [
+                (slot, key, dtype, (rows, cols), data, part) for slot, key, dtype, rows, cols, data, part
+                in c["elements"]], c["get_output"]))
+    out += ["]", "#: (case, source, input shape, fill, input name, part)", "STATE_IMPORT = ["]
+    for c in states:
+        if c["form"] == "import":
+            out.append("    (%r, %r, %r, %r, %r, %r)," % (c["case"], c["source"], tuple(c["shape"]), c["fill"],
+                                                         c["input"], c["output"]))
+    return out + ["]"]
+
+
+#: (lane w651) the state cases' calls in the Python runner's main(), as a Python user writes them: the container
+#: made, set(slot, key, data) per element, write_h5ad / read_h5ad (the container read_h5ad returns), get(slot, key)
+#: and its data digested; import_model's program and its run on the input by name (one output answers the array).
+#: The h5ad file is written in a temporary directory the runner makes and removes.
+XL_STATE_PY = [
+    "    for case, file, elements, field in STATE_H5AD:",
+    "        run += 1",
+    "        where = tempfile.mkdtemp(prefix='xlang_state_')",
+    "        try:",
+    "            data = ml.SingleCellData()",
+    "            for slot, key, dtype, shape, values, _part in elements:",
+    "                data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))",
+    "            path = os.path.join(where, file)",
+    "            module, name = STATE_FUNCTIONS['adapters.h5ad.write_h5ad']",
+    "            FUNCTIONS[module][name](path, data)",
+    "            module, name = STATE_FUNCTIONS['adapters.h5ad.read_h5ad']",
+    "            back = FUNCTIONS[module][name](path)",
+    "        except Exception as error:  # noqa: BLE001 - the error's text is each part's line",
+    "            for *_element, part in elements:",
+    "                refused(case, part, error)",
+    "            continue",
+    "        finally:",
+    "            shutil.rmtree(where, ignore_errors=True)",
+    "        for slot, key, _dtype, _shape, _values, part in elements:",
+    "            try:",
+    "                answer_line(case, part, back.get(slot, key)[field])",
+    "            except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+    "                refused(case, part, error)",
+    "    for case, source, shape, fill, input_name, part in STATE_IMPORT:",
+    "        run += 1",
+    "        try:",
+    "            module, name = STATE_FUNCTIONS['import_model']",
+    "            program = FUNCTIONS[module][name](source)",
+    "            answer = program.run({input_name: np.full(shape, fill, dtype=np.float32)})",
+    "            # (a one-output program's run answers the array; several outputs a tuple, the first the case's)",
+    "            answer_line(case, part, answer[0] if isinstance(answer, (tuple, list)) else answer)",
+    "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+    "            refused(case, part, error)",
+]
+
+
 def cross_language_py(plans):
     """THE PYTHON CASE RUNNER of the one-time cross-language identity test (python_capi/cross_language/
     cross_language.py; adapter_templates/cross_language.py: the cases and the lines printed). It is run only by that
@@ -3948,7 +4015,8 @@ def cross_language_py(plans):
         '"""The Python case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):',
         "every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
         'Serial by nature: one case after another over one library load."""',
-        "import json", "import sys", "", "import numpy as np", "", "import mojolearn as ml",
+        "import json", "import os", "import shutil", "import sys", "import tempfile", "", "import numpy as np", "",
+        "import mojolearn as ml",
         "from mojolearn._generated_functions import FUNCTIONS", "",
         "#: (case, class, values {name: value}, fit, X shape (rows, cols), or (rows, steps, features) for a rank-3 X,",
         "#: X values, y form, y values, method, method rank)",
@@ -3986,7 +4054,8 @@ def cross_language_py(plans):
         out.append("    (%r, %r, %r, %r, %r, %r)," % (
             c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
             [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
-    out += ["]", "", "DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}", "", "",
+    out += ["]", ""] + _xl_state_tables_py(plans)
+    out += ["", "DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}", "", "",
             "def line(case, part, text):",
             "    print('XLANG\\t%s\\t%s\\t%s' % (case, part, text))", "", "",
             "def form2(answer):",
@@ -4057,7 +4126,7 @@ def cross_language_py(plans):
             "                kw[key] = np.array(data, dtype=DTYPES[dtype]).reshape(shape)",
             "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
             "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
-            "            refused(case, output, error)",
+            "            refused(case, output, error)"] + XL_STATE_PY + [
             "    print('XLANG_END\\t%d' % run)",
             "    return 0", "", "",
             "if __name__ == '__main__':",

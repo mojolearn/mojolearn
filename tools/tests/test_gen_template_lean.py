@@ -412,6 +412,48 @@ def test_round2_function_output_keys():
     assert "Runtime.textForms" not in text  # (a scalar flag's "bool" is not a U8 text form)
 
 
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata was answered as its two int64 numbers): ONE state as the core's
+    # [family, handle] words is adopted by Runtime.functionStates (stateRows), the model of its own class
+    f = {"path": "adapters.h5ad.read_h5ad", "name": "read_h5ad", "module": "adapters.h5ad", "doc": "Read.",
+         "signature": [{"name": "x", "array": True}, {"name": "cv", "array": False}],
+         "arrays": [{"name": "x", "dtypes": ["F32"], "optional": False}],
+         "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "kind_name": "SingleCellData"}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    # audit w632a: ONE new state is the model itself (a list of one was not): the generic Estimator when no estimator
+    # part writes its class, else that class (its structure made of the Estimator)
+    assert " : IO Estimator := do" in text
+    assert '  Runtime.oneState "adapters.h5ad.read_h5ad" (← Runtime.function 0 "adapters.h5ad.read_h5ad"' in text
+    assert "Runtime.functionStates" not in text
+    ln.CLASSES.add("SingleCellData")
+    try:
+        typed = "\n".join(ln.function_text(functions[0], 0))
+        part = ln.function_parts(functions, ["Estimators.Part00"])["Functions.Part00"]
+    finally:
+        ln.CLASSES.clear()
+    assert " : IO Mojolearn.SingleCellData := do" in typed
+    assert '  return ⟨← Runtime.oneState "adapters.h5ad.read_h5ad" (← Runtime.function 0 ' in typed
+    assert "import Mojolearn.Runtime\nimport Mojolearn.Generated.Estimators.Part00\n" in part
+    # a state beside another output: functionStates, as before
+    two = dict(f, outputs=f["outputs"] + [{"name": "n", "kind": "scalar", "dtype": "I64"}])
+    m2 = manifest([], functions=[two])
+    functions2, _left = ln.lean_functions(m2, ln.module_namespaces(m2, []), [])
+    assert "Runtime.functionStates (#[\"adata\"]" in "\n".join(ln.function_text(functions2[0], 0))
+
+
+def test_the_runtime_adopts_one_state():
+    # audit w632a: Runtime.oneState reads the [family, handle] words and adopts them once (refused in words else)
+    runtime = (Path(__file__).resolve().parents[2] / "lean" / "Mojolearn" / "Runtime.lean").read_text()
+    assert "def oneState (path : String) (v : Value) : IO Estimator := do" in runtime
+    body = runtime[runtime.index("def oneState"):]
+    body = body[:body.index("\n\n")]
+    assert "match (← adopt fam h) with" in body and "answered no new state" in body
+
+
 def test_round2_method_keys():
     # lane forms-b round 2: x_rank4 / fit_keywords_of (doc); lane runtime-decisions: exog goes as given (the core
     # lays it out from any rank), no Runtime.exogFrom line

@@ -8,9 +8,9 @@ pipeline_make_pipeline(steps, ..., memory = NULL, transform_input = NULL, verbos
 }
 \arguments{
 \item{steps}{The estimators in order (Python: given one by one); every one but the last is a transformer, and a step may be 'passthrough' or None (required).}
-\item{memory}{As Pipeline's memory (only None is accepted, at fit) (default NULL).}
+\item{memory}{As Pipeline's memory: None or a cache directory path, accepted and changing nothing (default NULL).}
 \item{transform_input}{As Pipeline's transform_input (only None is accepted, at fit) (default NULL).}
-\item{verbose}{As Pipeline's verbose (only False is accepted, at fit) (default FALSE).}
+\item{verbose}{As Pipeline's verbose: accepted, nothing is printed and it does not change the result (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

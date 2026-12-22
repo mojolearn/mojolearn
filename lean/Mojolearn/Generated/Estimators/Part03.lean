@@ -38,7 +38,7 @@ structure Params where
   anisotropyScaling : Arg := .unset
   /-- Anisotropy angle in degrees, counterclockwise. Default: `0.0`. -/
   anisotropyAngle : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False. Default: `false`. -/
   enablePlotting : Arg := .unset
@@ -132,7 +132,7 @@ structure Params where
   anisotropyScaling : Arg := .unset
   /-- Anisotropy angle in degrees, counterclockwise. Default: `0.0`. -/
   anisotropyAngle : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False. Default: `false`. -/
   enablePlotting : Arg := .unset
@@ -240,7 +240,7 @@ structure Params where
   specifiedDrift : Arg := .unset
   /-- Python drift functions are not available; must be None. Default: `none`. -/
   functionalDrift : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False. Default: `false`. -/
   enablePlotting : Arg := .unset
@@ -338,7 +338,7 @@ structure Params where
   anisotropyAngleY : Arg := .unset
   /-- Three-dimensional anisotropy is not available; must be 0.0. Default: `0.0`. -/
   anisotropyAngleZ : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Accepted for PyKrige compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False. Default: `false`. -/
   enablePlotting : Arg := .unset
@@ -421,7 +421,7 @@ structure Params where
   nRestartsOptimizer : Arg := .unset
   /-- Center and scale y by its mean and standard deviation before the fit, and scale the predictions back. Default: `false`. -/
   normalizeY : Arg := .unset
-  /-- Only True is accepted: X is always copied to float32 memory. Default: `true`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory. Default: `true`. -/
   copyXTrain : Arg := .unset
   /-- Only None is accepted; multi-target models are not supported. Default: `none`. -/
   nTargets : Arg := .unset
@@ -541,13 +541,13 @@ structure Params where
   maxIterPredict : Arg := .unset
   /-- Only False is accepted. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Only True is accepted: X is always copied to float32 memory. Default: `true`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory. Default: `true`. -/
   copyXTrain : Arg := .unset
   /-- Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Only 'one_vs_rest' runs; 'one_vs_one' is refused. One of: "one_vs_rest". Default: `"one_vs_rest"`. -/
   multiClass : Arg := .unset
-  /-- Only None is accepted; the binary fits run on one device. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1346,7 +1346,7 @@ structure Params where
   nClusters : Arg := .unset
   /-- One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of: "euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed". Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- Must be None. Default: `none`. -/
+  /-- None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: `none`. -/
   memory : Arg := .unset
   /-- 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of: "pairwise", "knn". Default: `none`. -/
   connectivity : Arg := .unset
@@ -1442,9 +1442,9 @@ structure Params where
   randomState : Arg := .unset
   /-- Only False is accepted. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Only 0 is accepted: no progress is printed. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Only None is accepted. Default: `none`. -/
   outputType : Arg := .unset
@@ -1540,7 +1540,7 @@ structure Params where
   coef0 : Arg := .unset
   /-- Degree of the 'poly' kernel; None (the default, as scikit-learn's) is the polynomial kernel's own default, 3. Default: `none`. -/
   degree : Arg := .unset
-  /-- Only None is taken: set the kernel's gamma, degree and coef0 by their own parameters. A callable kernel is refused. Default: `none`. -/
+  /-- Additional keywords of the kernel: its gamma, degree and coef0, each taken when the estimator's own parameter of that name is None (an explicit parameter wins); a keyword the kernel does not take changes nothing, as in scikit-learn. Default: `none`. -/
   kernelParams : Arg := .unset
   /-- Number of basis rows; a value above n_samples warns and uses n_samples. Default: `100`. -/
   nComponents : Arg := .unset
@@ -1690,7 +1690,7 @@ structure Params where
   degree : Arg := .unset
   /-- Independent term of the 'poly' and 'sigmoid' kernels. Default: `1.0`. -/
   coef0 : Arg := .unset
-  /-- Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0. Default: `none`. -/
+  /-- Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result. Default: `none`. -/
   kernelParams : Arg := .unset
   /-- Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1767,7 +1767,7 @@ structure Params where
   cacheSize : Arg := .unset
   /-- Per-class multipliers of C: a dict of label to weight, 'balanced', or None. One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- A positive cap on the solver's iterations, or -1 for no limit. Default: `-1`. -/
   maxIter : Arg := .unset
@@ -1894,7 +1894,7 @@ structure Params where
   shrinking : Arg := .unset
   /-- The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: `1024.0`. -/
   cacheSize : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- A positive cap on the solver's iterations, or -1 for no limit. Default: `-1`. -/
   maxIter : Arg := .unset

@@ -313,6 +313,40 @@ def test_round2_state_family_and_handle_family():
     assert '{"cv", false, true, 7, "cv", false, false}' in text
 
 
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata answered an empty vector and the state was never owned): ONE state
+    # as the core's [family, handle] words is the one-row (family, handle) form, taken as models of their classes
+    text = _fn_text([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "entry": True,
+                      "family": "SINGLE_CELL_DATA", "kind_name": "SingleCellData"}])
+    assert 'static const detail::FunctionTable table("m.f", {{"adata", true, false, 0, "", false, false}});' in text
+    # audit w632a: ONE state returns the model itself (a vector of one was not what a user writes): of the declared
+    # class when estimators.hpp writes it, else the generic Estimator; never the vector of take_models
+    assert "inline Estimator f(const Input &a, const Keywords &keywords = Keywords()) {" in text
+    assert 'return answer.take_model<Estimator>("adata");' in text
+    assert "take_models" not in text
+    assert '#include "estimators.hpp"' in text
+    cpp.CLASSES["SingleCellData"] = "SingleCellData"
+    try:
+        typed = _fn_text([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "entry": True,
+                           "family": "SINGLE_CELL_DATA", "kind_name": "SingleCellData"}])
+    finally:
+        cpp.CLASSES.clear()
+    assert "inline ::mojolearn::SingleCellData f(const Input &a, const Keywords &keywords = Keywords()) {" in typed
+    assert 'return answer.take_model<::mojolearn::SingleCellData>("adata");' in typed
+
+
+def test_the_runtime_takes_one_state_as_a_model_of_its_class():
+    # audit w632a: Outputs::take_model<M> moves the one Adopted out of the entry (its slot 0: the entry frees nothing)
+    # and makes M of it; no single state is refused in words
+    runtime = (Path(__file__).resolve().parents[2] / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text()
+    assert "    template <class M>\n    M take_model(std::string_view name);" in runtime
+    body = runtime[runtime.index("M Outputs::take_model(std::string_view name) {"):]
+    body = body[:body.index("\n}\n")]
+    assert "detail::Adopted adopted = std::move((*found->states)[0]);" in body
+    assert "return M(std::move(adopted));" in body
+    assert "holds no single new state" in body
+
+
 # (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
 
 

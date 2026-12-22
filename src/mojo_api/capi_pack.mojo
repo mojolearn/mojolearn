@@ -515,7 +515,8 @@ def c_named(keys: List[String], values: List[SchemaValue]) raises -> CNamed:
 
 struct CArrays(Movable):
     """Views as an array block: `ptrs[i]` the elements (0: an absent optional array), `ranks[i]` its rank (a view: 1
-    when cols is 0, else 2; the any-rank constructor: its shape's length), `shapes[i]` the address of its extents,
+    when cols is 0, else 2, or a `with_shape` view's rank 3 .. 8; the any-rank constructor: its shape's length),
+    `shapes[i]` the address of its extents (a `with_shape` view's: the caller's own extents),
     `dtypes[i]` its dtype word; `keys` the caller's names NUL-ended (none: the declared order). Sized once (no growth
     after the addresses are taken). The one layout of an array block in the Mojo API (and its native checks)."""
 
@@ -534,8 +535,12 @@ struct CArrays(Movable):
         var base = Int(self.words.unsafe_ptr())
         for k in range(n):  # driver-loop: over the call's arrays (a few)
             self.words[k] = Int64(arrays[k].data)
-            self.words[n + k] = Int64(1 if arrays[k].cols == 0 else 2)
-            self.words[2 * n + k] = Int64(base + 8 * (4 * n + 2 * k))
+            # (lane w651a: a view of rank 3 .. 8, MemberMatrix.with_shape, gives its rank and the address of the
+            # caller's own extents, read in place; else rank 1 or 2 from cols, its extents the rows / cols words below.
+            # One compare per array per call)
+            var rank = arrays[k].rank
+            self.words[n + k] = Int64(rank if rank > 0 else (1 if arrays[k].cols == 0 else 2))
+            self.words[2 * n + k] = Int64(arrays[k].extents if rank > 0 else base + 8 * (4 * n + 2 * k))
             self.words[3 * n + k] = Int64(arrays[k].dtype)
             self.words[4 * n + 2 * k] = Int64(arrays[k].rows)
             self.words[4 * n + 2 * k + 1] = Int64(arrays[k].cols)

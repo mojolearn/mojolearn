@@ -4,6 +4,45 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Parameters scikit-learn code passes
+
+- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
+  `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
+  (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
+  constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
+  a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
+  refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
+  with `splitter='random'`, with `ccp_alpha > 0` and on `ExtraTreesClassifier` / `ExtraTreesRegressor`. The
+  children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
+  that leaves `monotonic_cst` at None runs as before.
+- **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
+  `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
+  cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
+  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. It is served for a fit
+  on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
+  `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  runs as before.
+- **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
+  parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
+  accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
+  they change nothing for the named kernels and affinities offered.
+- **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
+  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
+  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
+  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+- **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
+  rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
+  largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
+  `positive` at False runs as before.
+- **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
+  extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
+  `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
+  `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings), `n_jobs` (the forests, extra
+  trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`), `copy_X` (`Lasso`, `ElasticNet`),
+  `copy_X_train` (the Gaussian processes), `memory` (`Pipeline`, `AgglomerativeClustering`), `show_progress` (the
+  Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
+  does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
@@ -53,6 +92,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
   fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+- **Go: a program's `Run` returns its outputs.** `Session.Run`, `Program.Run`, `Program.RunIf`,
+  `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` return an `Output` whose `Items` are
+  the program's outputs in order (they returned an `Array` that was always nil).
+- **Mojo: an array of any rank for a method.** `MemberMatrix(...).with_shape(extents)` gives a method an array of
+  rank 3 to 8, such as the `(1, 1, 28, 28)` input of an imported model's `run`.
 
 ### Single-cell front-ends
 
@@ -83,7 +127,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the host).
 - **`SingleCellData`**, a native AnnData-compatible container in every language (C, C++, Rust, Go, Julia, MATLAB, R,
   Mojo, Lean, Python): X, obs, var, obsm, varm, obsp, varp, layers, uns and raw, dense and CSR / CSC matrices,
-  categorical, nullable and text columns. `set(slot, key, data, ...)` stores a copy of your arrays, or with
+  categorical, nullable and text columns. `set(slot, key, data, ...)` (the key in every call, as AnnData indexes a
+  slot: `set("obsm", "X_pca", a)` for `adata.obsm["X_pca"] = a`, `set("X", "", x)` for `adata.X = x`; Python
+  offers it too) stores a copy of your arrays, or with
   `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
   what the single-cell planner reads.
 - **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their

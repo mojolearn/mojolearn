@@ -13,7 +13,7 @@ column_transformer_make_column_transformer(transformers, ..., remainder = "drop"
 \item{remainder}{As ColumnTransformer's remainder (default "drop").}
 \item{sparse_threshold}{As ColumnTransformer's sparse_threshold (default 0.3).}
 \item{n_jobs}{As ColumnTransformer's n_jobs (default NULL).}
-\item{verbose}{As ColumnTransformer's verbose (only False is accepted, at fit) (default FALSE).}
+\item{verbose}{As ColumnTransformer's verbose: accepted, nothing is printed and it does not change the result (default FALSE).}
 \item{verbose_feature_names_out}{As ColumnTransformer's verbose_feature_names_out (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

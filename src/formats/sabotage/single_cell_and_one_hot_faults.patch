@@ -1,0 +1,32 @@
+--- a/formats/single_cell_entry.mojo
++++ b/formats/single_cell_entry.mojo
+@@ -157,5 +157,5 @@
+     var names = List[ScoreLabelKey]()
+     if names_given:
+-        names = names_keys(a[_A_NAMES], q[_Q_NAMES_LEN], q[_Q_NAMES_COUNT])
++        names = names_keys(a[_A_FIRST], q[_Q_FIRST_LEN], q[_Q_FIRST_COUNT])  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): category_codes / name_positions look up the index for the names (host, both columns)
+     var text = String(NAMES_MISSING_TEXT)
+     if fn_given(q, _Q_MISSING_GIVEN):
+@@ -186,5 +186,5 @@
+     var src = _I64P(unsafe_from_address=counts_array.address)
+     for j in range(lists):  # small-loop(the lists: a few modalities)
+-        counts.append(Int(src[j]))
++        counts.append(Int(src[lists - 1 - j]))  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): intersect_names reads the list lengths in reverse
+     var answer = intersect_names(names, counts)
+     var out_names: List[String] = [String("keep"), String("starts"), String("subset")]
+@@ -222,5 +222,5 @@
+     var values_out = r.alloc(2, shape)
+     long_frame_into(values.address, NAMES_F64 if values.dtype == FN_F64 else NAMES_F32, rows, cols, bins.address,
+-                    NAMES_F64 if bins.dtype == FN_F64 else NAMES_F32, bins_out, rows_out, values_out)
++                    NAMES_F64 if bins.dtype == FN_F64 else NAMES_F32, values_out, rows_out, bins_out)  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): long_frame writes the tiled bins into the values column and the values into the bins column
+     return r.mint()
+
+--- a/formats/formats_entry.mojo
++++ b/formats/formats_entry.mojo
+@@ -369,5 +369,5 @@
+         for row in range(begin, end):
+             var i = row // classes
+-            var c = Int64(row % classes)
++            var c = Int64((row + 1) % classes)  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): one_hot's channels rotated by one (host, both columns)
+             var out = row * spatial
+             var at = i * spatial

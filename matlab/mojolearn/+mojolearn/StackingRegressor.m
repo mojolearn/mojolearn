@@ -11,7 +11,7 @@ classdef StackingRegressor < mojolearn.Model
 %     cv: An int is the number of unshuffled folds (>= 2); None means 5 (int|estimator|None, default null).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     passthrough: Also give the final estimator the original features (bool, default false).
-%     verbose: Only 0 is accepted (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out

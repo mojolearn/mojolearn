@@ -14,9 +14,9 @@ classdef RandomTreesEmbedding < mojolearn.Model
 %     max_leaf_nodes: Grow each tree best-first to at most this many leaves (int|None, default null).
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
 %     sparse_output: Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array (bool, default false).
-%     n_jobs: Only None is accepted (None, default null).
+%     n_jobs: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (int|None, default null).
 %     random_state: Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
-%     verbose: Only 0 is accepted (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     warm_start: Only False is accepted (bool, default false).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and transforms (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

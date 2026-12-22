@@ -230,9 +230,9 @@
            {"name": "fit_options", "type": "hook", "hook": "survival/surv_member_words.mojo surv_fit_options_hook", "default": null, "pack": {"option": 13},
             "kind_texts": ["TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", "", "TypeError: CoxPHFitter: fit_options must be a dict", "TypeError: CoxPHFitter: fit_options must be a dict", ""],
             "stage": "fit", "value": "dict|None", "doc": "step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations."},
-           {"name": "show_progress", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-            "refuse_text": "ValueError: CoxPHFitter: show_progress=True is not available (the native fit prints nothing); read iterations_ and converged_ after the fit",
-            "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False; read iterations_ and converged_ after the fit."},
+           {"name": "show_progress", "type": "ignored", "default": false,
+            "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit).",
+            "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"},
            {"name": "batch_mode", "type": "ignored", "default": null,
             "kind_texts": ["TypeError: CoxPHFitter: batch_mode must be None, True or False", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "TypeError: CoxPHFitter: batch_mode must be None, True or False", "TypeError: CoxPHFitter: batch_mode must be None, True or False"],
             "stage": "fit", "value": "bool|None", "doc": "Accepted for lifelines compatibility and fixed: every value gives the same fit."}

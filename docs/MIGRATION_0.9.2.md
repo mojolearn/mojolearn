@@ -2,6 +2,24 @@
 
 Names that moved, behaviours that changed and what to change in your code. One row per change.
 
+## Parameters of the scikit-learn estimators
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| `monotonic_cst` other than None raised `NotImplementedError` (`DecisionTree*`, `RandomForest*`) | the trees are grown under the constraints, scikit-learn's rule (rejected splits, bounds, clipped leaves); refused for multiclass classification, several outputs, `splitter='random'` and `ccp_alpha > 0`; `ExtraTrees*` still refuse it. The children's values are compared in float32, so a split whose children's values tie within float32 rounding may be judged differently from scikit-learn's float64 | nothing |
+| `ccp_alpha` other than 0.0 raised `NotImplementedError` (`DecisionTree*`, `RandomForest*`, `ExtraTrees*`) | each tree is pruned by minimal cost-complexity pruning, scikit-learn's rule; one output, `criterion='squared_error'` for a regressor; `RandomForest*` refuses `oob_score=True` with it. The pruning's sums run in this library's node order, so the words are ours on every device, not scikit-learn's bit for bit | nothing |
+| parsnip `decision_tree(cost_complexity)` other than 0 was refused | it is `ccp_alpha` (on the scale of the weighted impurity, not rpart's `cp`) | rescale a `cost_complexity` tuned for rpart |
+| `Nystroem(kernel_params=...)` raised `NotImplementedError` | its `gamma`, `degree` and `coef0` are used where the parameter of that name is None | nothing |
+| `kernel_params` (`KernelRidge`, `KernelPCA`, `SpectralClustering`), `degree` and `coef0` (`SpectralClustering`) other than their defaults were refused | accepted; as in scikit-learn they change nothing for the named kernels and affinities offered | nothing |
+| `Lasso(precompute=True)`, `ElasticNet(precompute=True)` raised `NotImplementedError`; the default was False | True: the Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`); False: never the Gram matrix, as in scikit-learn; the default is now 'auto' (the fit's size rule, the route every fit took before; scikit-learn's default is False) | nothing, unless code read `get_params()['precompute']` and expected False |
+| `Lasso(positive=True)`, `ElasticNet(positive=True)` raised `NotImplementedError` | the coefficients are forced positive, by scikit-learn's rule | nothing |
+| `verbose` other than its default raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, gradient and histogram boosting, `SVC`, `SVR`, the MLPs, voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`, `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings) | accepted; nothing is printed and the result is the same | nothing |
+| `n_jobs` other than None raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`) | accepted; the result does not depend on it | nothing |
+| `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
+| `memory=` other than None (`Pipeline`, `AgglomerativeClustering`) raised `NotImplementedError` | accepted; nothing is cached and the result is the same | nothing |
+| `show_progress=True` (`CoxPHFitter.fit`, `CoxTimeVaryingFitter.fit`) was refused | accepted; nothing is printed | nothing |
+| `KernelDensity(atol=, rtol=, breadth_first=, leaf_size=)` other than the defaults were refused | accepted and range-checked as scikit-learn (`atol`, `rtol` >= 0, `leaf_size` >= 1); the estimate is exact | nothing |
+
 ## Neural networks
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
@@ -19,6 +37,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `Session.backward(loss, accumulate=False, create_graph=False)` replaced the stored gradients | `backward(loss, *, create_graph=False)`, PyTorch's signature, adds the new gradients to the stored ones, as PyTorch's `.grad`; the `accumulate` keyword is gone (give no `accumulate=True`; `zero_grad()` then `backward` replaces); `create_graph=True` still replaces them | call `zero_grad()` before each step's backward when the session is not `reset()` between steps (a loop with `reset()` needs nothing); `create_graph` is keyword-only now (a positional option raises); drop `accumulate=True`, and write `accumulate=False` as `zero_grad()` before the backward |
 | `Session.zero_grad()` | `zero_grad(set_to_none=True)`, PyTorch's; `set_to_none=False` sets the gradients to zeros | nothing |
 | `mojolearn.cross_entropy`: `weight=` refused by an identical library; every target ignored under `'mean'` refused; NaN or infinite logits refused | `weight=` served everywhere (one body with `Session.cross_entropy`); the mean over no kept target is NaN and a NaN logit gives a NaN loss, as PyTorch | nothing; check for NaN where the refusal was caught |
+| Go: `Session.Run`, `Program.Run`, `Program.RunIf`, `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` returned `(Array, error)`, and the `Array` was always nil | they return `(Output, error)`: the program's outputs are its `Items`, one per program output, in order | read `out.Items[k].Array` for output `k` |
+| Mojo: a method's array argument (an imported model's `run` input) was of rank 1 or 2 only | `MemberMatrix(...).with_shape(extents)` gives an array of rank 3 to 8 to any such method | nothing; drop any by-hand `Member.call_admit_arrays` call made for a higher rank |
 
 ## Single-cell front-ends
 
@@ -32,6 +52,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | every language: `adapters.h5ad.read_h5ad(path, keys=...)` returned `keys`, `kinds` and one field per element named by its path (`"X.data"`, `"obsm/X_pca"`, `"obs/cell_type.codes"`) | it returns a `SingleCellData` container; each element is read with `get(slot, key)`, whose parts are `kind`, `data`, `indices`, `indptr`, `categories`, `mask`, `shape`, `ordered` | `r["obsm/X_pca"]` -> `data.get("obsm", "X_pca")["data"]`; `r["X.data"]` / `r["X.indices"]` / `r["X.indptr"]` / `r["X.shape"]` -> `data.get("X")` parts `data` / `indices` / `indptr` / `shape`; `r["obs/cell_type.codes"]` and `.categories` -> `data.get("obs", "cell_type")` parts `data` and `categories`; `r["obs.index"]` -> `data.get("obs")["data"]`; `r["uns/neighbors/params/n_neighbors"]` -> `data.get("uns", "neighbors/params/n_neighbors")["data"]`; `r["keys"]` -> `data.keys(slot)` per slot |
 | `read_h5ad`: a bool dataset was read as uint8 | it is read as bool | nothing (the same bytes); code that tested for uint8 tests for bool |
 | Python: `mojolearn.adapters.anndata` had no reader | `mojolearn.adapters.anndata.read_h5ad(filename)` returns an `anndata.AnnData` read by Mojolearn's reader; `as_single_cell_data(adata)` / `as_anndata(data)` convert | nothing |
+| (new in 0.9.2) | `SingleCellData.set(slot, key, data, ...)`: `key` is required (`""` for X and a data frame's index), in every language | pass the key in every `set` call: `set("X", "", x)` |
 
 ## Resampling and statistics
 

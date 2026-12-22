@@ -1,6 +1,6 @@
 function varargout = dijkstra(varargin)
 %DIJKSTRA  Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.
-%   [dist_matrix, predecessors, sources] = mojolearn.sparse.csgraph.dijkstra(csgraph, directed, indices, return_predecessors, unweighted, limit, min_only, numeric_mode, Name, Value, ...)
+%   [dist_matrix, predecessors, sources] = mojolearn.sparse.csgraph.dijkstra(csgraph, directed, indices, return_predecessors, unweighted, limit, min_only, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32).
 %     directed: Follow csgraph[i, j] from i to j only; False: either way (bool|int|float|str|None, default true).

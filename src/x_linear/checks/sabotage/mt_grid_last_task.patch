@@ -1,0 +1,11 @@
+--- a/x_linear/linext_cells.mojo
++++ b/x_linear/linext_cells.mojo
+@@ -293,7 +293,7 @@
+     var qmax = Float32(0)
+     for j in range(d):
+         var acc = Float32(0)
+-        for t in range(tn):
++        for t in range(tn - 1):  # SABOTAGE mt-grid-last-task (lane w654): off by one, the last target never enters the row norm of X'Y, so alpha_max and the whole alpha grid move (the one cell body: host and device)
+             var v = ld(ws, base + lx_sb_xty(d, tn) + j * tn + t)
+             acc = fmad(v, v, acc)
+         qmax = fmax(qmax, fsqrt(acc))

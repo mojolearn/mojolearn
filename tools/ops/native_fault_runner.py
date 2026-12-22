@@ -18,7 +18,7 @@ THE ONE FAULT RUNNER (lane w520-c1, 2026-12-20: C5 of docs/plans/NO_DUPLICATES_2
 fault arm of the repository is run here, on the column given: the `.checks` rows above (a native check driver that must
 FAIL) and the verify-lane arms of tools/identity_lanes/coverage_sabotage.tsv (arm, patch, bindings, side, lanes, why:
 the column's C library built from the patched tree, and every verify lane the arm names must MOVE: its digest differs
-from the clean build's, or the lane is refused). Both kinds take one verdict (VERDICT): the check the arm aims at failed
+from the clean build's, the lane is refused, or its answer is judged WRONG where the clean build's was not). Both kinds take one verdict (VERDICT): the check the arm aims at failed
 (CAUGHT), passed (NOT-SEEN) or could not run (BROKEN-ARM). tools/ops/core_fault_runner.py (the verify-lane arms, with
 an explicit --target) and tools/ops/gpu_fault_gate.py (four pixi `check-*-sabotage` tasks and `verify --tamper-test`
 once per pod job) were folded in and deleted: their arms are rows here (the define tasks are define rows of the
@@ -606,11 +606,14 @@ class Worker:
         if not doc.is_file():
             return None
         cells = json.loads(doc.read_text()).get("cells") or []
-        return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest")) for c in cells}
+        return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest"), str(c.get("answer", "")).upper())
+                for c in cells}
 
     def arm(self, arm, patch, lanes, clean):
-        """One verify-lane arm's verdict against the clean digests `clean`: every lane MOVED (digest differs) or
-        REFUSED is the check failing (CAUGHT); NOAPPLY when the patch does not apply."""
+        """One verify-lane arm's verdict against the clean digests `clean`: every lane MOVED (digest differs), REFUSED
+        or judged WRONG (its answer against the lane's stated values: core/verify_profiles.mojo, a lane whose answer is
+        WRONG fails even when its digest matches) is the check failing (CAUGHT); NOAPPLY when the patch does not
+        apply. (lane w654b: a WRONG answer under an unmoved digest was read as NOT-SEEN before.)"""
         log = self.dir / f"{arm}.log"
         if self.apply(patch, log):
             return "NOAPPLY", "the patch does not apply to HEAD"
@@ -620,7 +623,12 @@ class Worker:
             self.reverse(patch, log)
         if got is None:
             return VERDICT["BROKEN"], "the patched library or its verify did not run"
-        kept = [lane for lane in lanes if got.get(lane, ("", None))[0] != "REFUSED"
+        # (lane w654b) a refusal or a WRONG answer the clean build already gave is nothing the patch did: such a lane
+        # is caught only by a moved digest (an arm on lane w654's first halving lanes, whose attribute read is refused on
+        # every build, read CAUGHT before)
+        kept = [lane for lane in lanes
+                if (got.get(lane, ("", None))[0] != "REFUSED" or clean.get(lane, ("", None))[0] == "REFUSED")
+                and (got.get(lane, ("", None))[2:3] != ("WRONG",) or clean.get(lane, ("", None))[2:3] == ("WRONG",))
                 and got.get(lane, ("", None))[1] == clean.get(lane, ("", None))[1]]
         return VERDICT["PASS" if kept else "FAIL"], (f"kept the clean digest: {','.join(kept)}" if kept
                                                       else "every lane moved")

@@ -10,10 +10,10 @@ classdef KernelDensity < mojolearn.Model
 %     algorithm: Only 'auto' (or None): the estimate is brute force (str|None, default "auto").
 %     kernel: The kernel, by name (str, default "gaussian").
 %     metric: The distance, by name (str, default "euclidean").
-%     atol: Accepted for scikit-learn compatibility; any value but the default is refused (no tree) (float, default 0).
-%     rtol: Accepted for scikit-learn compatibility; any value but the default is refused (no tree) (float, default 0).
-%     breadth_first: Accepted for scikit-learn compatibility; False is refused (no tree) (bool, default true).
-%     leaf_size: Accepted for scikit-learn compatibility; any value but the default is refused (no tree) (int, default 40).
+%     atol: The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance (float, default 0).
+%     rtol: The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance (float, default 0).
+%     breadth_first: The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed (bool, default true).
+%     leaf_size: The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed (int, default 40).
 %     metric_params: One metric argument (Minkowski's p); only p = 2 is served (dict|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and scored: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

@@ -1,0 +1,56 @@
+--- a/x_prep/prep_fn_entry.mojo
++++ b/x_prep/prep_fn_entry.mojo
+@@ -1190,7 +1190,7 @@
+         keys.append(String("feature_range"))
+         values.append(SchemaValue(_pair(a[4], 0.0, 1.0)))
+     elif operation == PREP_FN_MAXABS_SCALE:
+-        name = String("MaxAbsScaler")
++        name = String("MinMaxScaler")  # SABOTAGE prep-forms-dispatch (lane w654): maxabs_scale makes the wrong class
+         public = String("maxabs_scale")
+     elif operation == PREP_FN_ROBUST_SCALE:
+         name = String("RobustScaler")
+@@ -1200,7 +1200,7 @@
+         keys.append(String("with_scaling"))
+         values.append(_flag(q[6]))
+         keys.append(String("quantile_range"))
+-        values.append(SchemaValue(_pair(a[4], 25.0, 75.0)))
++        values.append(SchemaValue(_pair(a[4], 10.0, 90.0)))  # SABOTAGE prep-forms-dispatch (lane w654): robust_scale's default quantile_range wrong
+         keys.append(String("unit_variance"))
+         values.append(_flag(q[7]))
+     elif operation == PREP_FN_NORMALIZE:
+@@ -1208,7 +1208,7 @@
+         public = String("normalize")
+         var code = q[10]
+         keys.append(String("norm"))
+-        values.append(_text_value(String("l1") if code == 0 else (String("max") if code == 2 else String("l2"))))
++        values.append(_text_value(String("l2") if code == 0 else (String("max") if code == 2 else String("l1"))))  # SABOTAGE prep-forms-dispatch (lane w654): l1 and l2 swapped
+     elif operation == PREP_FN_BINARIZE:
+         name = String("Binarizer")
+         public = String("binarize")
+@@ -1218,7 +1218,7 @@
+         name = String("PowerTransformer")
+         public = String("power_transform")
+         keys.append(String("method"))
+-        values.append(_text_value(String("box-cox") if q[10] == 1 else String("yeo-johnson")))
++        values.append(_text_value(String("box-cox") if q[10] == 0 else String("yeo-johnson")))  # SABOTAGE prep-forms-dispatch (lane w654): the method word read inverted
+         keys.append(String("standardize"))
+         values.append(_flag(q[5]))
+     else:
+@@ -1227,7 +1227,7 @@
+         keys.append(String("n_quantiles"))
+         values.append(_int_value(q[7]))
+         keys.append(String("output_distribution"))
+-        values.append(_text_value(String("normal") if q[10] == 1 else String("uniform")))
++        values.append(_text_value(String("normal") if q[10] == 0 else String("uniform")))  # SABOTAGE prep-forms-dispatch (lane w654): the output_distribution word read inverted
+         keys.append(String("ignore_implicit_zeros"))
+         values.append(_flag(q[5]))
+         keys.append(String("subsample"))
+@@ -1346,7 +1346,7 @@
+         # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column
+         prep_program_stage(prog.program, _OP_FILL, n, nan_at, n, 0, stat, column, keep, 1)
+         # hcat_unit q = [A, pa, B, pb, OUT]
+-        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), column, 1, xo, d, out)
++        prep_program_stage(prog.program, _OP_HCAT, n * (d + 1), xo, d, column, 1, out)  # SABOTAGE prep-forms-dispatch (lane w654): add_dummy_feature's concat operands swapped ([X | column])
+     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+     var data = List[UInt8](unsafe_uninit_length=max(n * (d + 1) * 4, 8))  # every word is copied below
+     _copy_f32(ran.address() + 4 * out, Int(data.unsafe_ptr()), n * (d + 1))

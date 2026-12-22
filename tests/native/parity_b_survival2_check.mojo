@@ -31,7 +31,8 @@ relations, options and refusals. Fixtures are the old tests' hand values:
                               survival 8 wide; an unknown stratum refused; a fit with cluster ids runs
   check_cox_refusals          [743] baseline 'spline' ("breslow"), ties 'exact', entry = T ("before its duration"),
                               seven entries ("entry has"), strata twice ("constructor and to fit"), batch_mode 'yes',
-                              show_progress True, a constant column ("constant"), events 2 ("0 and 1"), fit_options
+                              show_progress True (ACCEPTED since lane w643: the fit must not refuse), a constant
+                              column ("constant"), events 2 ("0 and 1"), fit_options
                               tolerance ("fit_options"), predict before fit ("not fitted")
   check_cox_entry_strata      [738] entry all 0 == no entry (params bits, ll); late entries change ll; strata by the
                               constructor == by the fit; batch_mode True == plain bits
@@ -278,8 +279,9 @@ def check_cox_refusals() raises:
             kw_fit.put_text(String("batch_mode"), String("yes"))
             word = "batch_mode"
         elif which == 6:
+            # lane w643 (2026-12-23, class C of docs/plans/refused_params_2026-12-23.tsv): show_progress=True is
+            # accepted (it prints nothing and changes nothing): the fit must NOT refuse (word stays empty)
             kw_fit.put_bool(String("show_progress"), True)
-            word = "show_progress"
         elif which == 7:
             for i in range(8):  # small-loop(eight rows)
                 x[i * 2] = 1.0
@@ -295,9 +297,12 @@ def check_cox_refusals() raises:
             word = "fit_options"
         try:
             var said = _cox_refusal(kw_new, x, kw_fit)
-            require(has_words(said, word), "'" + said + "'")
+            if word.byte_length() == 0:
+                require(said.byte_length() == 0, "show_progress=True refused: '" + said + "'")
+            else:
+                require(has_words(said, word), "'" + said + "'")
         except error:
-            failures.note(word, error)
+            failures.note(word if word.byte_length() > 0 else String("show_progress"), error)
     try:
         var h = pb_new0(String("CoxPHFitter"))
         try:

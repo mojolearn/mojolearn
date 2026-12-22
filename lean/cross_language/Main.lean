@@ -107,6 +107,51 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
     digestOf name output out
   catch e => refusedLine name output (toString e)
 
+/-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a method on it -/
+def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
+  ran.modify (· + 1)
+  let dir : System.FilePath := s!"xlang_state_{← IO.monoNanosNow}"
+  let parts : Array String := #["X", "obsm.X_pca", "layers.counts"]
+  try
+    IO.FS.createDirAll dir
+    let d ← Mojolearn.SingleCellData.new
+    let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 32, 64, 0, 0, 64, 192, 0, 0, 128, 64, 0, 0, 0, 0, 0, 0, 200, 64]) .f32 #[1, 6]) (slot := (Arg.given (.text "X"))) (key := (Arg.given (.text "")))
+    let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 224, 63, 0, 0, 0, 0, 0, 0, 248, 191]) .f64 #[1, 2]) (slot := (Arg.given (.text "obsm"))) (key := (Arg.given (.text "X_pca")))
+    let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 64, 64, 0, 0, 0, 0]) .f32 #[1, 6]) (slot := (Arg.given (.text "layers"))) (key := (Arg.given (.text "counts")))
+    let path := (dir / "xlang_round_trip.h5ad").toString
+    let _ ← Mojolearn.Adapters.H5ad.writeH5ad (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))
+    let back ← Mojolearn.Adapters.H5ad.readH5ad (path := Arg.given (.text path))
+    IO.FS.removeDirAll dir
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "X"))) (key := (Arg.given (.text "")))
+      digestOf "state_h5ad_round_trip" "X" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "X" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "obsm"))) (key := (Arg.given (.text "X_pca")))
+      digestOf "state_h5ad_round_trip" "obsm.X_pca" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "obsm.X_pca" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "layers"))) (key := (Arg.given (.text "counts")))
+      digestOf "state_h5ad_round_trip" "layers.counts" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "layers.counts" (toString e)
+  catch e =>
+    try IO.FS.removeDirAll dir catch _ => pure ()
+    for part in parts do
+      refusedLine "state_h5ad_round_trip" part (toString e)
+
+def stateCase1 (ran : IO.Ref Nat) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let p ← Mojolearn.importModel (source := (Arg.given (.text "mnist-12-opset13.onnx")))
+    let mut b := ByteArray.empty
+    for _ in [0:784] do
+      b := (((b.push 0).push 0).push 0).push 63
+    let x := NDArray.ofBytes b .f32 #[1, 1, 28, 28]
+    let answer ← Mojolearn.ImportedProgram.run p #[("Input3", x)]
+    digestOf "state_import_model" "Plus214_Output_0" (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)
+  catch e => refusedLine "state_import_model" "Plus214_Output_0" (toString e)
+
+
 def main : IO UInt32 := do
   IO.println s!"INSTALL_CHECK library {← Mojolearn.Runtime.load}"
   match textOf (← runtimeReport) with
@@ -202,6 +247,8 @@ def main : IO UInt32 := do
   functionCase ran "layer_norm" "layer_norm_forward" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[1, 2]))] #[("eps", .float (0.0))]
   -- gcn_conv
   functionCase ran "gcn_conv" "neuralops.gcn_conv" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63]) .f32 #[2, 1])), ("edge_index", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 1, 0, 0, 0]) .i32 #[2, 1])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63]) .f32 #[1, 1]))] #[("normalize", .bool false)]
+  -- spectral_conv1d
+  functionCase ran "spectral_conv1d" "neuralops.spectral_conv1d" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[1, 1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0]) .f32 #[1, 1, 1, 2]))] #[]
   -- cumsum
   functionCase ran "cumsum" "cumsum" "result" #[("a", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65, 0, 0, 64, 65, 0, 0, 80, 65, 0, 0, 96, 65, 0, 0, 112, 65, 0, 0, 128, 65, 0, 0, 136, 65, 0, 0, 144, 65, 0, 0, 152, 65, 0, 0, 160, 65, 0, 0, 168, 65, 0, 0, 176, 65, 0, 0, 184, 65, 0, 0, 192, 65, 0, 0, 200, 65, 0, 0, 208, 65, 0, 0, 216, 65, 0, 0, 224, 65, 0, 0, 232, 65, 0, 0, 240, 65, 0, 0, 248, 65, 0, 0, 0, 66, 0, 0, 4, 66, 0, 0, 8, 66, 0, 0, 12, 66, 0, 0, 16, 66, 0, 0, 20, 66, 0, 0, 24, 66, 0, 0, 28, 66, 0, 0, 32, 66, 0, 0, 36, 66, 0, 0, 40, 66, 0, 0, 44, 66, 0, 0, 48, 66, 0, 0, 52, 66, 0, 0, 56, 66, 0, 0, 60, 66, 0, 0, 64, 66, 0, 0, 68, 66, 0, 0, 72, 66, 0, 0, 76, 66, 0, 0, 80, 66, 0, 0, 84, 66, 0, 0, 88, 66, 0, 0, 92, 66, 0, 0, 96, 66, 0, 0, 100, 66, 0, 0, 104, 66, 0, 0, 108, 66, 0, 0, 112, 66, 0, 0, 116, 66, 0, 0, 120, 66, 0, 0, 124, 66, 0, 0, 128, 66, 0, 0, 130, 66, 0, 0, 132, 66, 0, 0, 134, 66, 0, 0, 136, 66, 0, 0, 138, 66, 0, 0, 140, 66]) .f32 #[70]))] #[]
   -- linkage
@@ -214,5 +261,7 @@ def main : IO UInt32 := do
   functionCase ran "heat" "pde.heat" "u" #[("u0", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 0]) .f64 #[3]))] #[("diffusivity", .float (1.0)), ("dt", .float (0.1)), ("steps", .int (1))]
   -- simulate_gbm
   functionCase ran "simulate_gbm" "mcrisk.simulate_gbm" "paths" #[] #[("S0", .float (1.0)), ("mu", .float (0.25)), ("sigma", .float (0.5)), ("T", .float (1.0)), ("n_steps", .int (2)), ("n_paths", .int (2)), ("random_state", .int (3))]
+  stateCase0 ran
+  stateCase1 ran
   IO.println s!"XLANG_END\t{← ran.get}"
   return 0

@@ -1,0 +1,9 @@
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -2736,5 +2736,6 @@
+     `_construction_options`, then the schedule's vocabulary); -2 = given and not a bool."""
+     var shape = byte_shape_of_data(data)
++    data.m = List[Float32](length=len(data.m), fill=Float32(0.0))  # SABOTAGE restore-first-moment-lost (lane w654): every restore (JSON, binary, bytes) drops the optimizer's first moment (host admission, both columns)
+     if resident == -2:
+         raise Error("TypeError: resident must be a bool")
+     var lean = byte_lm_options_check(resident, -1)

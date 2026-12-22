@@ -12,7 +12,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from kde.kde_native_api import KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
 from neighbors.neighbors_kde_run import (
     KDE_DEFAULT_LEAF_SIZE, kde_refuse_bandwidth_name, kde_bandwidth_positive, kde_refuse_bandwidth,
-    kde_refuse_algorithm, kde_refuse_tree_knobs, kde_refuse_names, kde_check_metric_params_count,
+    kde_refuse_algorithm, kde_refuse_names, kde_check_metric_params_count,
     kde_minkowski_supported, kde_refuse_minkowski, kde_refuse_unfitted, kde_refuse_features,
     kde_resident_capable, kde_immutable_capable, kde_copy_f32, kde_copy_finite_f32, kde_query_finite_status,
     kde_fit_key, kde_prepare_request, kde_query_request, kde_resident_query,
@@ -53,12 +53,7 @@ def fixture(unit: Int) raises:
             require(String(e) == "mojolearn KernelDensity: algorithm='kd_tree' is refused; this is "
                     + "cuML's brute-force KDE, there is no tree to choose", "algorithm refusal")
     elif unit == 4:
-        try:
-            kde_refuse_tree_knobs()
-            raise Error("accepted")
-        except e:
-            require(String(e) == "mojolearn KernelDensity: atol/rtol/breadth_first/leaf_size "
-                    + "are tree-traversal knobs; this is brute force (refused)", "knobs refusal")
+        # lane w643: the tree-knob refusal is deleted (the four are accepted); the names refusal stays
         try:
             kde_refuse_names()
             raise Error("accepted")

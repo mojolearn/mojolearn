@@ -337,6 +337,25 @@ def test_function_outputs_split_and_container():
     assert "container:" not in text and "items: []string" not in text
 
 
+def test_one_state_output_returns_the_model_of_its_class():
+    # audit w632a (read_h5ad's adata): ONE new state returns the caller's model, of its generated type when estimators_go
+    # made it, else the Estimator of its class; never the Outputs the caller had to take it from
+    state = {"name": "adata", "kind": "state", "dtype": "I64", "family": "X", "kind_name": "T"}
+    text = render(manifest([estimator()], functions=[function(outputs=[state])]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (*T, error) {" in text
+    assert "\tanswer_, err_ := fnMF.call(" in text
+    assert '\treturn stateAs[*T](answer_, "adata")' in text
+    assert "// It returns the new T adata (a model of its class, owned by the caller)." in text
+    other = dict(state, kind_name="NotMade")
+    text = render(manifest([estimator()], functions=[function(outputs=[other])]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (Estimator, error) {" in text
+    assert '\treturn stateAs[Estimator](answer_, "adata")' in text
+    # a state beside other outputs: the Outputs, as before
+    two = [state, {"name": "count", "kind": "scalar", "dtype": "I64"}]
+    text = render(manifest([estimator()], functions=[function(outputs=two)]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (Outputs, error) {" in text and "stateAs" not in text
+
+
 def test_round2_bool_outputs():
     # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
     f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
@@ -510,6 +529,20 @@ def test_a_named_block_sends_every_declared_array():
     assert '\tarrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")\n' in text
     assert '\tarrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")\n' in text
     assert "appendNamedArray(arrs_, keys_, \"X_train\"" not in text
+
+
+def test_a_per_output_output_returns_the_nested_output():
+    """Lane w651 (audit w651a's test): an admit method whose one output is PER-OUTPUT (ImportedProgram.Run's
+    `outputs`) answers the core's nested list (core/member_result.mojo member_result_per_output_list: "outputs.<k>"),
+    so its Go method returns the nested Output (Items), never the empty o.Array of the single-output branch."""
+    run = admit("run", [])
+    run["arrays"] = [{"name": "arrays", "dtypes": ["F32"], "variadic": True}]
+    run["arrays_named"] = True
+    run["outputs"] = [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": True}]
+    text = render(manifest([estimator("Prog", methods=[method(), run])]))[ESTIMATORS]
+    head = next(line for line in text.splitlines() if line.startswith("func (e *Prog) Run("))
+    assert head.endswith(" (Output, error) {"), head
+    assert '\to, _ := r.Outputs.Get("outputs")\n\treturn o, nil\n' in text
 
 
 def test_a_named_block_optional_array_is_left_out_when_nil():

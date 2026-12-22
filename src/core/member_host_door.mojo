@@ -120,6 +120,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
+from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
@@ -1276,6 +1277,8 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
             all_one = all_one and weights[c] == 1.0
         # the table's writes: core/member_plan_cw.mojo `member_plan_cw_option_table`, the nested fit's same body
         # (core-owed-d: was a second copy here)
+        # (lane w652) a tree given monotonic_cst on more than two classes: scikit-learn's refusal before the table
+        member_plan_cw_monotonic_refuse(e.family, options, 1, count)
         member_plan_cw_option_table(options, p.index, weights, all_one)
         return
 
@@ -1307,6 +1310,8 @@ def _class_weight_tables_multi(e: SchemaEstimator, readv: SchemaGiven, fit_class
         var total = 0
         for o in range(len(counts)):  # small-loop(the outputs)
             total += counts[o]
+        # (lane w652) a tree given monotonic_cst on several outputs: scikit-learn's refusal before the tables
+        member_plan_cw_monotonic_refuse(e.family, options, len(counts), total)
         var at = p.index + 1
         while len(options) < at + 2 + total:  # small-loop(the tables' option words, once per fit)
             options.append(0.0)

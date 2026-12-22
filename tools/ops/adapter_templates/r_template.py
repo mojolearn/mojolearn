@@ -2436,12 +2436,82 @@ def _r_array(dtype, shape, data):
         items = "c(%s)" % ", ".join(repr(float(v)) for v in data)
     if len(shape) == 1:
         return items
-    if len(shape) == 3:
+    if len(shape) >= 3:
         # (lane w620c) a rank-3 X, rows x steps x features: R fills an array by its first index, so the row-major
         # data fills features x steps x rows and aperm reverses the axes (X[i, j, k] is the case's element (i, j, k));
-        # the adapter hands the array whole (`.ml_x3`: MOJOLEARN_X_STEPS)
-        return "aperm(array(%s, dim = c(%d, %d, %d)), c(3, 2, 1))" % (items, shape[2], shape[1], shape[0])
+        # the adapter hands the array whole (`.ml_x3`: MOJOLEARN_X_STEPS); (lane w651) any rank above 2 the same way
+        n = len(shape)
+        return "aperm(array(%s, dim = c(%s)), c(%s))" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                         ", ".join(str(k) for k in range(n, 0, -1)))
     return "matrix(%s, nrow = %d, ncol = %d, byrow = TRUE)" % (items, shape[0], shape[1])
+
+
+def _xl_states_r(plans, offered, by_path, methods):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the R runner, as an R user
+    writes them: `d <- single_cell_data()`, `set(d, slot = "X", key = "", data = x)` (a float32 element as
+    as_float32: R holds doubles), the generated write_h5ad / `back <- adapters_h5ad$read_h5ad(path = p)` (the container
+    it returns), `get(back, slot = , key = )$data`; `p <- import_model(source = ...)`, `run(p, arrays = list(<input> =
+    x))` and the first item of its per-output list. The names are the ones this template offers; the h5ad file goes in
+    a directory the runner makes (tempfile, dir.create) and removes (unlink)."""
+    states = cross_language.state_cases(plans)
+    out = []
+
+    def where(path):
+        f = by_path[path]
+        name = r_function_name(f["name"], f["module"])
+        return "mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"] else "mojolearn:::%s" % name
+
+    def r_data(dtype, rows, cols, data):
+        a = _r_array(dtype, (rows, cols), data)
+        return "as_float32(%s)" % a if dtype == "F32" else a
+
+    for c in states:
+        out.append("  # %s" % c["case"])
+        if c["form"] == "h5ad":
+            if "SingleCellData" not in offered or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                cross_language.GAPS.append((c["case"], "the R adapter offers no SingleCellData, write_h5ad or "
+                                                       "read_h5ad"))
+                continue
+            set_, get_ = (r_method(methods["SingleCellData"][n]["public"]) for n in ("set", "get"))
+            parts = c["elements"]
+            out += ["  run <- run + 1L", "  local({",
+                    "    dir <- tempfile(\"xlang_state_\")",
+                    "    back <- tryCatch({",
+                    "      if (!dir.create(dir)) stop(\"no temporary directory\")",
+                    "      d <- mojolearn:::%s()" % r_name("SingleCellData")]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                out.append("      %s(d, slot = %s, key = %s, data = %s)" % (
+                    set_, _r_text(slot), _r_text(key), r_data(dtype, rows, cols, data)))
+            out += ["      path <- file.path(dir, %s)" % _r_text(c["file"]),
+                    "      %s(filepath = path, adata = d)" % where("adapters.h5ad.write_h5ad"),
+                    "      %s(path = path)" % where("adapters.h5ad.read_h5ad"),
+                    "    }, error = function(e) {"]
+            out += ["      refused(%s, %s, e)" % (_r_text(c["case"]), _r_text(p[6])) for p in parts]
+            out += ["      NULL", "    }, finally = unlink(dir, recursive = TRUE))", "    if (!is.null(back)) {"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                out.append("      tryCatch(answer_line(%s, %s, %s(back, slot = %s, key = %s)[[%s]], %s), error = function(e) "
+                           "refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(part), get_, _r_text(slot),
+                                                    _r_text(key), _r_text(c["get_output"]), _r_text(dtype),
+                                                    _r_text(c["case"]), _r_text(part)))
+            out += ["    }", "  })"]
+        else:
+            if "import_model" not in by_path or "ImportedProgram" not in methods:
+                cross_language.GAPS.append((c["case"], "the R adapter offers no import_model"))
+                continue
+            run_ = r_method(methods["ImportedProgram"]["run"]["public"])
+            out += ["  run <- run + 1L",
+                    "  tryCatch({",
+                    "    p <- %s(source = %s)" % (where("import_model"), _r_text(c["source"])),
+                    # (every element `fill`: R's column-major array of the stated extents holds the bytes the core
+                    # reads row-major; float32, the model's input dtype)
+                    "    x <- as_float32(array(%r, dim = c(%s)))" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
+                    "    answer <- %s(p, arrays = list(%s = x))" % (run_, r_sym(c["input"])),
+                    "    # (the per-output list's first item; one array answered as itself)",
+                    "    answer_line(%s, %s, if (is.list(answer)) answer[[1L]] else answer, \"F32\")" % (
+                        _r_text(c["case"]), _r_text(c["output"])),
+                    "  }, error = function(e) refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(c["output"]))]
+    return out
 
 
 def cross_language_r(plans):
@@ -2574,6 +2644,7 @@ def cross_language_r(plans):
         args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
         out.append("  function_case(%s, %s, function() %s(%s), %s)" % (
             _r_text(c["case"]), _r_text(c["output_name"]), where, ", ".join(args), _r_text(c["output_dtype"])))
+    out += _xl_states_r(plans, offered, by_path, methods)
     out += ["  cat(\"XLANG_END\\t\", run, \"\\n\", sep = \"\")", "  0L",
             "}, error = function(e) {", "  cat(\"INSTALL_CHECK error: \", conditionMessage(e), \"\\n\", sep = \"\")",
             "  1L", "})", "quit(save = \"no\", status = status)", ""]

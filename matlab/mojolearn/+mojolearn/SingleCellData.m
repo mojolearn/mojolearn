@@ -27,7 +27,9 @@ classdef SingleCellData < mojolearn.Model
             %   mask: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape.
             %   slot: The slot: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var'
             %     or 'raw.varm' (str, required).
-            %   key: The element's key in its slot ('' for X and for a data frame's index) (str, default "").
+            %   key: The element's key in its slot, as AnnData indexes it (adata.obsm['X_pca'] = data is set('obsm',
+            %     'X_pca', data)): '' for X itself (adata.X = data is set('X', '', data)) and for a data frame's index
+            %     (str, required).
             %   kind: The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix',
             %     'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in
             %     uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical';
