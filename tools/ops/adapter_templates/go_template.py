@@ -3332,6 +3332,13 @@ def cross_language_go(plans):
             "\tt, err := text(mojolearn.Digest(f))", "\tif err != nil {", "\t\trefused(name, part, err)", "\t\treturn",
             "\t}", "\tshape := f.Shape()",
             '\tline(name, part, fmt.Sprintf("%s\\t%s\\t%dx%d", t, word, shape[0], shape[1]))', "}", "",
+            # (lane w669) a list of str (a text column's answer): handed to digest as that list (the core's text
+            # digest, the same in every language); the dtype word TEXT and rows x cols its count x 1
+            "// THE DIGEST of a list of str: the core's function digest of the list, ONE call (TEXT, its count x 1)",
+            "func digestTexts(name, part string, values []string) {",
+            "\tt, err := text(mojolearn.Digest(values))", "\tif err != nil {", "\t\trefused(name, part, err)",
+            "\t\treturn", "\t}",
+            '\tline(name, part, fmt.Sprintf("%s\\tTEXT\\t%dx1", t, len(values)))', "}", "",
             "func estimator(name, class string, opts []mojolearn.Option, fit bool, x, y mojolearn.Array, method string) {",
             "\trun++", '\tpart := "state"', "\tif !fit {", "\t\tpart = method", "\t}",
             "\tm, err := mojolearn.NewModel(class, opts...)", "\tif err != nil {", "\t\trefused(name, part, err)",
@@ -3462,8 +3469,11 @@ def _xl_states_go(plans):
                 if any(r not in given for r in required):
                     cross_language.GAPS.append((c["case"], "SingleCellData.set requires %s" % ", ".join(required)))
                     return []
+                # (lane w669) the text element is Go's own list of str, a Labels (the TEXT array it packs once)
+                array = ("mojolearn.Labels{%s}" % ", ".join(go_str(v) for v in data)
+                         if dtype == cross_language.TEXT_DTYPE else _go_array(dtype, (rows, cols), data))
                 body += ["\t\t\tif err := d.%s(%s); err != nil {" % (go_method_name(m_set), ", ".join(
-                    [_go_array(dtype, (rows, cols), data)] + ["nil"] * (n_arrays - 1) + [given[r] for r in required])),
+                    [array] + ["nil"] * (n_arrays - 1) + [given[r] for r in required])),
                          "\t\t\t\treturn nil, err", "\t\t\t}"]
             # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
             body += ["\t\t\tif _, err := mojolearn.%s(%s, %s, %s); err != nil {" % (
@@ -3478,7 +3488,7 @@ def _xl_states_go(plans):
                      "\t\tif err != nil {", "\t\t\tfor _, p := range parts {", '\t\t\t\trefused(%s, p, err)' % go_str(c["case"]),
                      "\t\t\t}", "\t\t} else {"]
             get_required = [p["name"] for p in m_get.get("params") or [] if p.get("required")]
-            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
                 given = {"slot": go_str(slot), "key": go_str(key)}
                 args = [given[r] for r in get_required] + [
                     'mojolearn.Keyword("%s", mojolearn.Str(%s))' % (k, given[k]) for k in ("slot", "key")
@@ -3487,9 +3497,19 @@ def _xl_states_go(plans):
                          "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(part)),
                          "\t\t\t} else if o, ok := r.Outputs.Get(%s); !ok || o.Array == nil {" % go_str(c["get_output"]),
                          '\t\t\t\trefused(%s, %s, fmt.Errorf("get answered no %s array"))' % (
-                             go_str(c["case"]), go_str(part), c["get_output"]),
-                         "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Array)" % (go_str(c["case"]), go_str(part)),
-                         "\t\t\t}"]
+                             go_str(c["case"]), go_str(part), c["get_output"])]
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: Go's list of str (a TEXT field reads as Labels), digested
+                    # as that list
+                    body += ["\t\t\t} else if l, ok := o.Array.(mojolearn.Labels); !ok {",
+                             '\t\t\t\trefused(%s, %s, fmt.Errorf("get answered a %%T, not a list of str", o.Array))' % (
+                                 go_str(c["case"]), go_str(part)),
+                             "\t\t\t} else {", "\t\t\t\tdigestTexts(%s, %s, []string(l))" % (go_str(c["case"]),
+                                                                                          go_str(part)),
+                             "\t\t\t}"]
+                else:
+                    body += ["\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Array)" % (go_str(c["case"]), go_str(part)),
+                             "\t\t\t}"]
             body += ["\t\t\tback.Release()", "\t\t}", "\t}"]
             out += body
         else:

@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 723
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 856522157365999949LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 774874163657420170LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7134,7 +7134,7 @@
 #define MOJOLEARN_FN_DIGEST "digest"
 /* digest: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
  *   devices cpu, gpu, modes identical, fast
- *   array  value                data       F32/F64/I32/I64 [n] or [n,k] (optional)
+ *   array  value                data       F32/F64/I32/I64/text [n] or [n,k] (optional)
  *   array  items                data       F32/F64/I32/I64/U8 [...] (optional)
  *   value  structure            ignored                construct default null
  *   output value                data   U8 [m]
@@ -7427,7 +7427,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_LFILTER "signal.lfilter"
-/* signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+/* signal.lfilter: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
  *   devices cpu, gpu, modes identical, fast
  *   array  b                    coefficients F64 [...]
  *   array  a                    coefficients F64 [...]
@@ -7440,7 +7440,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_SOSFILT "signal.sosfilt"
-/* signal.sosfilt: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+/* signal.sosfilt: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
  *   devices cpu, gpu, modes identical, fast
  *   array  sos                  coefficients F64 [...]
  *   array  x                    signal     F32 [...]
@@ -7452,7 +7452,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_FILTFILT "signal.filtfilt"
-/* signal.filtfilt: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+/* signal.filtfilt: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there.
  *   devices cpu, gpu, modes identical, fast
  *   array  b                    coefficients F64 [...]
  *   array  a                    coefficients F64 [...]
@@ -7461,13 +7461,13 @@
  *   value  padtype              union                  fit_x     default "odd"
  *   value  padlen               union                  fit_x     default null
  *   value  method               enum                   construct default "pad"
- *   value  irlen                ignored                fit       default null
+ *   value  irlen                union                  fit_x     default null
  *   value  device               device                 construct default null
  *   output y                    data   F32 [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_SOSFILTFILT "signal.sosfiltfilt"
-/* signal.sosfiltfilt: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+/* signal.sosfiltfilt: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).
  *   devices cpu, gpu, modes identical, fast
  *   array  sos                  coefficients F64 [...]
  *   array  x                    signal     F32 [...]
@@ -7479,7 +7479,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_UPFIRDN "signal.upfirdn"
-/* signal.upfirdn: Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+/* signal.upfirdn: Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
  *   devices cpu, gpu, modes identical, fast
  *   array  h                    coefficients F64 [...]
  *   array  x                    signal     F32 [...]
@@ -7608,7 +7608,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    signal     F32 [...]
  *   value  fs                   number                 fit_x     default 1.0
- *   value  window               union                  fit_x     default "hann"
+ *   value  window               union                  fit_x     default "hann_periodic"
  *   value  nperseg              union                  fit_x     default null
  *   value  noverlap             union                  fit_x     default null
  *   value  nfft                 union                  fit_x     default null
@@ -7623,7 +7623,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_PERIODOGRAM "signal.periodogram"
-/* signal.periodogram: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+/* signal.periodogram: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    signal     F32 [...]
  *   value  fs                   number                 fit_x     default 1.0
@@ -7643,7 +7643,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    signal     F32 [...]
  *   value  fs                   number                 fit_x     default 1.0
- *   value  window               union                  fit_x     default "hann"
+ *   value  window               union                  fit_x     default "hann_periodic"
  *   value  nperseg              union                  fit_x     default 256
  *   value  noverlap             union                  fit_x     default null
  *   value  nfft                 union                  fit_x     default null
@@ -7660,11 +7660,11 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_ISTFT "signal.istft"
-/* signal.istft: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+/* signal.istft: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.
  *   devices cpu, gpu, modes identical, fast
  *   array  Zxx                  spectrum   F32/F64/I32/I64/C64 [...]
  *   value  fs                   number                 fit_x     default 1.0
- *   value  window               union                  fit_x     default "hann"
+ *   value  window               union                  fit_x     default "hann_periodic"
  *   value  nperseg              union                  fit_x     default null
  *   value  noverlap             union                  fit_x     default null
  *   value  nfft                 union                  fit_x     default null
@@ -7675,7 +7675,7 @@
  *   value  scaling              enum                   fit_x     default "spectrum"
  *   value  device               device                 construct default null
  *   output t                    data   F64 [...]
- *   output x                    data   F32 [...]
+ *   output x                    data   entry [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_SPECTROGRAM "signal.spectrogram"
@@ -7683,7 +7683,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    signal     F32 [...]
  *   value  fs                   number                 fit_x     default 1.0
- *   value  window               union                  fit_x     default "tukey\u001f0.25"
+ *   value  window               union                  fit_x     default "tukey_periodic\u001f0.25"
  *   value  nperseg              union                  fit_x     default null
  *   value  noverlap             union                  fit_x     default null
  *   value  nfft                 union                  fit_x     default null
@@ -7704,7 +7704,7 @@
  *   array  x                    signal     F32 [...]
  *   array  y                    signal     F32 [...]
  *   value  fs                   number                 fit_x     default 1.0
- *   value  window               union                  fit_x     default "hann"
+ *   value  window               union                  fit_x     default "hann_periodic"
  *   value  nperseg              union                  fit_x     default null
  *   value  noverlap             union                  fit_x     default null
  *   value  nfft                 union                  fit_x     default null
@@ -7819,25 +7819,25 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CONVOLVE "signal.convolve"
-/* signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method 'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+/* signal.convolve: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
  *   devices cpu, gpu, modes identical, fast
  *   array  in1                  signal     F32/F64/I32/I64/BOOL [...]
  *   array  in2                  signal     F32/F64/I32/I64/BOOL [...]
  *   value  mode                 enum                   fit_x     default "full"
  *   value  method               enum                   fit_x     default "auto"
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_CORRELATE "signal.correlate"
-/* signal.correlate: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
+/* signal.correlate: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
  *   devices cpu, gpu, modes identical, fast
  *   array  in1                  signal     F32/F64/I32/I64/BOOL [...]
  *   array  in2                  signal     F32/F64/I32/I64/BOOL [...]
  *   value  mode                 enum                   fit_x     default "full"
  *   value  method               enum                   fit_x     default "auto"
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_ZPK2TF "signal.zpk2tf"
@@ -7967,23 +7967,8 @@
  *   output covmats              array  F32 [e,c,c]
  */
 
-#define MOJOLEARN_FN_SIGNAL_DPSS "signal.dpss"
-/* signal.dpss: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
- *   devices cpu, gpu, modes identical, fast
- *   value  M                    number                 construct default null
- *   value  NW                   number                 construct default null
- *   value  Kmax                 number                 construct default null
- *   value  sym                  truthy                 construct default true
- *   value  norm                 enum                   construct default null
- *   value  return_ratios        truthy                 construct default false
- *   value  device               device                 construct default null
- *   output window               array  F64 [m]
- *   output windows              array  F64 [k,m]
- *   output ratios               array  F64 [k]
- */
-
 #define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE "signal.lombscargle"
-/* signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+/* signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [n]
  *   array  y                    data       F64 [n]
@@ -7995,7 +7980,7 @@
  *   value  frequency_unit       enum                   construct default "angular"
  *   value  device               device                 construct default null
  *   output pgram                array  F64 [f]
- *   output amplitude            array  F64 [f]
+ *   output amplitude            array  C128 [f]
  */
 
 #define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE_MODEL "signal.lombscargle_model"
@@ -8065,6 +8050,21 @@
  *   output f_statistic          array  F32 [s,f]
  *   output amplitude            array  C64 [s,f]
  *   output freqs                array  F64 [f]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_WINDOWS_DPSS "signal.windows.dpss"
+/* signal.windows.dpss: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  M                    number                 construct default null
+ *   value  NW                   number                 construct default null
+ *   value  Kmax                 number                 construct default null
+ *   value  sym                  truthy                 construct default true
+ *   value  norm                 enum                   construct default null
+ *   value  return_ratios        truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output window               array  F64 [m]
+ *   output windows              array  F64 [k,m]
+ *   output ratios               array  F64 [k]
  */
 
 #define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN "adapters.single_cell.single_cell_plan"

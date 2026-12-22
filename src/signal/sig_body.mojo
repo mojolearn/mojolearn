@@ -198,6 +198,66 @@ def ext_value(x: SigPtr, line: Int, n: Int, inner: Int, edge: Int, padtype: Int,
 
 
 @always_inline
+def _zero_states(st: SigPtr, soff: Int, big_l: Int):
+    for k in range(big_l):  # driver-loop: over the line's states
+        st.unsafe_store(soff + k, Float32(0))
+
+
+@always_inline
+def gust_row(t: Int, n: Int, m: Int) -> Int:
+    """The row of the Gustafsson tables of sample t: t (m == n), the first m samples and the last m (rows m ..
+    2 m - 1), -1 for a sample between them (no correction)."""
+    if m == n or t < m:
+        return t
+    if t >= n - m:
+        return m + t - (n - m)
+    return -1
+
+
+@always_inline
+def gust_line(x: SigPtr, y: SigPtr, b: SigPtr, a: SigPtr, nc: Int, pt: SigPtr, wt: SigPtr, m: Int, work: SigPtr,
+              st: SigPtr, line: Int, n: Int, inner: Int):
+    """scipy.signal.filtfilt(method='gust') along one line (lane w671; signal/gust.mojo's module note): y_f and y_fb
+    (forward, then backward over it), y_b (backward over x) and y_bf (forward over it), each a DF2T pass of the
+    lfilter body from zero states; the correction ic = P (y_bf - y_fb) accumulated in the sample order as y_bf is
+    made; y = y_fb + W ic. `pt` is P (2 order x rows), `wt` W (rows x 2 order), float32; `work` holds 2 n + 2 order
+    words per line."""
+    var big_l = nc - 1
+    var c = 2 * big_l
+    var rows = n if m == n else 2 * m
+    var woff = line * (2 * n + c)
+    var fb = woff + n  # y_fb's words
+    var ic = woff + 2 * n  # the correction's 2 order words
+    var soff = line * big_l
+    _zero_states(st, soff, big_l)
+    for t in range(n):  # y_f (sequential by nature)
+        work.unsafe_store(woff + t, df2t_step(b, 0, a, 0, nc, st, soff, sig_x(x, line, t, n, inner)))
+    _zero_states(st, soff, big_l)
+    for t in range(n - 1, -1, -1):  # y_fb: the reverse of y_f filtered (sequential by nature)
+        work.unsafe_store(fb + t, df2t_step(b, 0, a, 0, nc, st, soff, work.unsafe_load(woff + t)))
+    _zero_states(st, soff, big_l)
+    for t in range(n - 1, -1, -1):  # y_b: the reverse of x filtered, into y_f's words (sequential by nature)
+        work.unsafe_store(woff + t, df2t_step(b, 0, a, 0, nc, st, soff, sig_x(x, line, t, n, inner)))
+    for j in range(c):  # driver-loop: the correction's words
+        work.unsafe_store(ic + j, Float32(0))
+    _zero_states(st, soff, big_l)
+    for t in range(n):  # y_bf and ic += P[:, row] (y_bf - y_fb), samples ascending (sequential by nature)
+        var d = ftz(df2t_step(b, 0, a, 0, nc, st, soff, work.unsafe_load(woff + t)) - work.unsafe_load(fb + t))
+        var r = gust_row(t, n, m)
+        if r >= 0:
+            for j in range(c):  # the correction's words
+                work.unsafe_store(ic + j, ftz(work.unsafe_load(ic + j) + sig_mul(ftz(pt.unsafe_load(j * rows + r)),
+                                                                                 d)))
+    for t in range(n):  # y = y_fb + W[row] ic, each word's terms in the correction's order
+        var v = work.unsafe_load(fb + t)
+        var r = gust_row(t, n, m)
+        if r >= 0:
+            for j in range(c):  # the correction's words
+                v = ftz(v + sig_mul(ftz(wt.unsafe_load(r * c + j)), work.unsafe_load(ic + j)))
+        y.unsafe_store(sig_at(line, t, n, inner), v)
+
+
+@always_inline
 def filtfilt_line(x: SigPtr, y: SigPtr, b: SigPtr, a: SigPtr, nc: Int, zic: SigPtr, work: SigPtr, st: SigPtr,
                   line: Int, n: Int, inner: Int, edge: Int, padtype: Int):
     """scipy.signal.filtfilt(method='pad') along one line: pad, filter forward from zi x_0, filter the reverse from
@@ -527,11 +587,14 @@ def csd_point(spec: SigPtr, y: SigPtr, line: Int, k: Int, nseg: Int, units: Int,
 
 
 @always_inline
-def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j: Int, nseg: Int, nperseg: Int,
-                step: Int, nfft: Int, crop: Int, n_out: Int):
+def istft_point[W: Int = 1, PART: Int = 0](xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j: Int,
+                                           nseg: Int, nperseg: Int, step: Int, nfft: Int, crop: Int, n_out: Int):
     """Output word j of line `line` of istft: the overlap-add at position p = j + crop of every segment s with
     s step <= p < s step + nperseg (s ascending) of xsub[line, p - s step, s] fac[p - s step] (`fac` = window x
-    scaling), divided by the host-made norm word (sum of the squared window there, 1 where it is below 1e-10)."""
+    scaling), divided by the host-made norm word (sum of the squared window there, 1 where it is below 1e-10).
+    W = 1: real words (a one-sided input's irfft). W = 2 (lane w671, input_onesided=False): complex pairs, PART 0 the
+    real and 1 the imaginary word of each (SciPy's ifft and complex output); W and PART are compile-time, so the
+    one-sided path's words and arithmetic are as before."""
     var p = j + crop
     var s_hi = min(nseg - 1, p // step)
     var s_lo = 0
@@ -540,8 +603,9 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
     var acc = Float32(0)
     for s in range(s_lo, s_hi + 1):  # the overlap-add, segments ascending
         var i = p - s * step
-        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load((line * nfft + i) * nseg + s)), ftz(fac.unsafe_load(i))))
-    y.unsafe_store(line * n_out + j, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
+        acc = ftz(acc + sig_mul(ftz(xsub.unsafe_load(W * ((line * nfft + i) * nseg + s) + PART)),
+                                ftz(fac.unsafe_load(i))))
+    y.unsafe_store(W * (line * n_out + j) + PART, ftz(identical_div(acc, ftz(norm.unsafe_load(j)))))
 
 
 # ---------------------------------------------------------------- convolve, correlate (scipy.signal; lane w530-t15)
@@ -558,9 +622,14 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
 # METHOD 'fft' (scipy.signal.fftconvolve's sequence over the FFT family's passes, x_fft/fft_body.mojo): both inputs
 # zero-padded to f (each extent the smallest 2^a 3^b 5^c >= s1 + s2 - 1), the real pass along the last axis then the
 # complex passes along the others, the spectra multiplied word by word (`fftconv_mul_point`), the inverse passes (the
-# last one complex-to-real, times 1 / prod(f)), the window of the mode cut out (`fftconv_crop_point`, rounded half to
-# even when both inputs were integers, as SciPy rounds). Its words differ from 'direct' in rounding only, and are the
-# same on every column.
+# last one complex-to-real, times 1 / prod(f)), the window of the mode cut out (`fftconv_crop_point`). Its words differ
+# from 'direct' in rounding only, and are the same on every column. Float inputs only (lane w671, below).
+# INTEGERS (lane w671, task T6 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): two integer or bool inputs are
+# summed EXACTLY in int64 by the same geometry and term order (`conv_point_t[DType.int64]`; an integer sum is
+# order-free, so identity needs no float32), whatever the method (SciPy's own FFT rounds back to these integers while
+# they stay within float64's exact range), and stored in the reference's dtype (`conv_int_store`): int64 (either input
+# int64), int32 (wrapped modulo 2**32, as numpy's int32 sum wraps), bool (two bools: True where the sum is nonzero).
+# Before, they were summed in float32 and rounded above 2**24 (and FFT answers rounded half to even).
 
 #: The largest rank of a convolution (the C interface's array rank bound).
 comptime CONV_RANK_MAX = 8
@@ -573,10 +642,48 @@ def conv_term(acc: Float32, xv: Float32, gv: Float32) -> Float32:
     return ftz(acc + sig_mul(xv, gv))
 
 
+#: lane w671: the integer convolution's output dtype (CONV program word p3; 0, every float program, is float32)
+comptime CONV_OUT_F32 = 0
+comptime CONV_OUT_I64 = 1
+comptime CONV_OUT_I32 = 2
+comptime CONV_OUT_BOOL = 3
+
+
+@always_inline
+def _conv_term_t[dt: DType](acc: Scalar[dt], xv: Scalar[dt], gv: Scalar[dt]) -> Scalar[dt]:
+    """One term of either sum: float32 `conv_term` (pinned, flushed), or the integer acc + x g (exact; int64
+    arithmetic wraps modulo 2**64 as numpy's does)."""
+    comptime if dt == DType.float32:
+        return rebind[Scalar[dt]](conv_term(rebind[Float32](acc), ftz(rebind[Float32](xv)), ftz(rebind[Float32](gv))))
+    else:
+        return acc + xv * gv
+
+
 @always_inline
 def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
+    """Output word o of the float32 convolution (`conv_point_t`)."""
+    return conv_point_t[DType.float32](a, k, g, flip, o)
+
+
+@always_inline
+def conv_int_store(y: MutPointer[UInt8, MutAnyOrigin], kind: Int, o: Int, s: Int64):
+    """Output word o of the integer convolution in its dtype (`kind`: CONV_OUT_I64, _I32 wrapped, _BOOL nonzero)."""
+    # (audit w671a: the typed stores in the form randstreams/draws.mojo `rsd_gather_unit` compiles today,
+    # `ptr.bitcast[T]()[i] = v`, on the host and in a device kernel)
+    if kind == CONV_OUT_I64:
+        y.bitcast[Int64]()[o] = s
+    elif kind == CONV_OUT_I32:
+        y.bitcast[Int32]()[o] = s.cast[DType.int32]()  # the low 32 bits: numpy's int32 wrap
+    else:
+        y[o] = UInt8(1) if s != Int64(0) else UInt8(0)
+
+
+@always_inline
+def conv_point_t[dt: DType](a: MutPointer[Scalar[dt], MutAnyOrigin], k: MutPointer[Scalar[dt], MutAnyOrigin],
+                            g: SigLPtr, flip: Bool, o: Int) -> Scalar[dt]:
     """Output word o (C order over the output's extents) of the convolution of the module note: the kernel positions
-    that meet a sample, ascending in g's C order, from +0. Rank 0 is the product a[0] k[0]."""
+    that meet a sample, ascending in g's C order, from 0. Rank 0 is the product a[0] k[0]. ONE geometry for the
+    float32 words and (lane w671) the exact int64 sums."""
     var r = Int(g.unsafe_load(0))
     var lo = Array[Int, CONV_RANK_MAX](fill=0)
     var hi = Array[Int, CONV_RANK_MAX](fill=0)
@@ -594,11 +701,11 @@ def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
         lo[d] = max(0, kd - s1 + 1)
         hi[d] = min(s2 - 1, kd)
         if lo[d] > hi[d]:
-            return Float32(0)
+            return Scalar[dt](0)
         full[d] = kd
         m[d] = lo[d]
         d -= 1
-    var acc = Float32(0)
+    var acc = Scalar[dt](0)
     while True:  # the kernel positions of the box, g's C order ascending
         var ia = 0
         var ik = 0
@@ -613,7 +720,7 @@ def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
             sa *= s1
             sk *= s2
             e -= 1
-        acc = conv_term(acc, ftz(a.unsafe_load(ia)), ftz(k.unsafe_load(ik)))
+        acc = _conv_term_t[dt](acc, a.unsafe_load(ia), k.unsafe_load(ik))
         var c = r - 1
         while c >= 0:  # the odometer's carry, last axis fastest
             m[c] += 1
@@ -638,26 +745,13 @@ def fftconv_mul_point(sa: SigPtr, sb: SigPtr, dst: SigPtr, i: Int):
     dst.unsafe_store(2 * i + 1, ftz(sig_mul(ar, bi) + sig_mul(ai, br)))
 
 
+# TOMBSTONE: round_half_even and fftconv_crop_point's `rounded` (the FFT method's rounding of integer inputs) deleted
+# 2026-12-23 by lane w671: integer inputs are summed exactly by the direct body (module note "INTEGERS"), so no FFT
+# answer is rounded any more; code recoverable at 583bd0b0d7. Restore: git show 583bd0b0d7:src/signal/sig_body.mojo.
 @always_inline
-def round_half_even(v: Float32) -> Float32:
-    """numpy.round of a float32: the nearest integer, a tie to the even one (|v| >= 2^23 is already an integer)."""
-    var av = v if v >= Float32(0) else -v
-    if not (av < Float32(8388608)):
-        return v
-    var f = Float32(Int(av))  # av < 2^23: the integer part, exact
-    var rem = ftz(av - f)
-    var r = f
-    if rem > Float32(0.5) or (rem == Float32(0.5) and (Int(f) & 1) == 1):
-        r = ftz(f + Float32(1))
-    if r == Float32(0):
-        return Float32(0)  # +0: SciPy answers an integer there, which has no signed zero
-    return r if v >= Float32(0) else -r
-
-
-@always_inline
-def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, rounded: Bool, o: Int):
+def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, o: Int):
     """Output word o of fftconvolve's mode: the full result's word at the output's position plus the starts, read in
-    the padded array of extents f (C order); rounded half to even when `rounded`."""
+    the padded array of extents f (C order)."""
     var r = Int(g.unsafe_load(0))
     var rest = o
     var at = 0
@@ -670,8 +764,7 @@ def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, rounded: Bool, o: I
         at += (q + Int(g.unsafe_load(1 + 3 * r + d))) * stride
         stride *= Int(g.unsafe_load(1 + 4 * r + d))
         d -= 1
-    var v = ftz(src.unsafe_load(at))
-    dst.unsafe_store(o, round_half_even(v) if rounded else v)
+    dst.unsafe_store(o, ftz(src.unsafe_load(at)))
 
 
 # ---------------------------------------------------------------- wavelets (pywt's dwt / idwt / cwt)

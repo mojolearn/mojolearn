@@ -3462,7 +3462,7 @@ def _view_size(member: Member, operation: Int, query: Int, x: MemberMatrix) rais
     flags: mojolearn_member_outputs)."""
     var words = Array[Int, 4](fill=0)
     member._output_words(operation, _flags(query, x), x.rows, x.cols, 1, words)
-    return words
+    return words^
 
 
 def apply_float32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Float32]:

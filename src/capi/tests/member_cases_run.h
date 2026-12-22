@@ -2727,6 +2727,9 @@ static int mc_word_known(const char *word) {
 }
 
 /* one M record: 1 replayed, 0 skipped (another column) */
+/* lane w672: CAPI_SMOKE_TRACE, read once by member_cases_case before the first case */
+static int mc_trace = 0;
+
 static int mc_run_case(const cr_record *r) {
     mc_case c;
     memset(&c, 0, sizeof c);
@@ -2745,6 +2748,10 @@ static int mc_run_case(const cr_record *r) {
         return 1;
     }
     if (!here) return 0;
+    /* lane w672 (run r6 4d2f5ce6fa: the estimator smoke died of SIGSEGV with no line naming where; this replay prints
+       only its failures): CAPI_SMOKE_TRACE=1 (tools/ops/capi_smoke.sh) prints each case before it runs, on the
+       line-buffered stdout, so a crash names its case, as FUNCTION_SMOKE_TRACE does for the function smoke */
+    if (mc_trace) printf("capi_smoke: member case %s.%s\n", c.lane, c.name);
     /* version 2: every word the case uses must be one this runner implements (a partly updated runner never passes a
        case by ignoring a key) */
     int64_t words = cr_get(r, r->root, "words");
@@ -2794,6 +2801,7 @@ static void member_cases_case(void) {
         return;
     }
     int64_t seen = 0, replayed = 0;
+    mc_trace = getenv("CAPI_SMOKE_TRACE") != NULL;
     cr_record r;
     while (cr_next(&f, &r)) {
         if (r.kind == 'M') {

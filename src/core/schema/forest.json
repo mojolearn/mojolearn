@@ -64,8 +64,7 @@
       "fixed_slots": {
         "0": 0,
         "1": 0,
-        "2": 0,
-        "6": 0
+        "2": 0
       },
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -240,10 +239,11 @@
         },
         {
           "name": "warm_start",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "slot": 6
+          },
           "kind_texts": [
             "",
             "",
@@ -253,7 +253,8 @@
           ],
           "stage": "construct",
           "value": "bool",
-          "doc": "Only False is accepted; there is no incremental fit."
+          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError.",
+          "note": "lane w665 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 BaseForest.fit): packed into parameter slot 6 (the request's max_features fraction slot, which ensemble/forest_config_run.mojo forest_request writes into every request: free in the NEW words), read once per fit by ensemble/forest_member_run.mojo `_warm_asked`; the new trees from tree index len(estimators_) on (`_warm_plan`, the request's tree start), joined behind the kept ones (`_join_trees`); a default fit runs the same words as before"
         },
         {
           "name": "ccp_alpha",
@@ -810,8 +811,7 @@
       "fixed_slots": {
         "0": 0,
         "1": 0,
-        "2": 0,
-        "6": 0
+        "2": 0
       },
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root): the fit grows whole ranges of trees_per_shard trees on each device; predict and predict_proba deal the groves to the devices, with inference_engine='parallel_groves' (another engine's fold order is one device's and is refused with devices), from a copy of the fitted forest made once per fit and reused by every later call. None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -988,10 +988,11 @@
         },
         {
           "name": "warm_start",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: warm_start=True is not implemented: there is no incremental fit here, and accepting it would silently refit from scratch. Refused by name rather than accepted and ignored.",
+          "pack": {
+            "slot": 6
+          },
           "kind_texts": [
             "",
             "",
@@ -1001,7 +1002,8 @@
           ],
           "stage": "construct",
           "value": "bool",
-          "doc": "Only False is accepted."
+          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state.",
+          "note": "lane w665: parameter slot 6, as RandomForestClassifier's"
         },
         {
           "name": "ccp_alpha",

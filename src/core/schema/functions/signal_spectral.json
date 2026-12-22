@@ -1,57 +1,11 @@
 {
   "module": "signal",
-  "source": "lane new-signal (2026-12-06): scipy.signal.windows.dpss and scipy.signal.lombscargle (SciPy 1.15 signatures and refusal texts), mne.time_frequency.psd_array_multitaper (MNE 1.8), astropy.timeseries.LombScargle.model / false_alarm_probability (astropy 6.1); entry signal/spectral_entry.mojo (request layout in its module note)",
+  "source": "lane new-signal (2026-12-06; scipy.signal.windows.dpss moved to core/schema/functions/signal_windows.json, module signal.windows, by lane w671, 2026-12-23, no alias): scipy.signal.lombscargle (SciPy 1.15 signatures and refusal texts), mne.time_frequency.psd_array_multitaper (MNE 1.8), astropy.timeseries.LombScargle.model / false_alarm_probability (astropy 6.1); entry signal/spectral_entry.mojo (request layout in its module note)",
   "note": "Times and frequencies are float64 (the entry reads binary64 words); the multitaper estimates are float32 like the rest of the signal family. psd_array_multitaper's and multitaper_ftest's kept frequencies f and kept tapers k are dims the entry decides in the SIZE CALL before any buffer exists (audit-p3-f6b SN-SIZE: \"sizes\" {\"address\": 5}, signal/spectral_entry.mojo `spectral_size`; audit-new-csp: they were c_pending); complex results are complex64 (MOJOLEARN_DTYPE_C64, audit-p3-f3b SN4), capacities count elements.",
   "functions": [
     {
-      "name": "dpss",
-      "doc": "Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).",
-      "signature": ["M", "NW", "Kmax", "sym", "norm", "return_ratios", "*", "device"],
-      "devices": ["cpu", "gpu"],
-      "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 0,
-                "host": "signal/host/spectral_entry_host.mojo signal_spectral_host_v1",
-                "device": "signal/device/spectral_entry_device.mojo signal_spectral_device_v1",
-                "layout": "descriptor"},
-      "dims": {"m": null, "k": null},
-      "dim_params": {"m": {"int": 0, "fallback": null}, "k": {"int": 1, "fallback": null}},
-      "arrays": [],
-      "params": [
-        {"name": "M", "type": "number", "truncate": true, "default": null, "required": true, "pack": {"int": 0},
-         "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
-         "integral_only": true,
-         "stage": "construct", "value": "int", "doc": "The length of each taper."},
-        {"name": "NW", "type": "number", "default": null, "required": true, "pack": {"float": 0},
-         "kind_texts": ["", "", "", "TypeError: '>=' not supported between instances of 'str' and 'float'", "TypeError: '>=' not supported between instances of 'NoneType' and 'float'"],
-         "stage": "construct", "value": "float", "doc": "The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated."},
-        {"name": "Kmax", "type": "number", "truncate": true, "default": null, "none": -9223372036854775808, "pack": {"int": 1},
-         "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", ""],
-         "integral_only": true,
-         "stage": "construct", "value": "int|None", "doc": "The number of tapers; None returns one taper as a 1-D array."},
-        {"name": "sym", "type": "truthy", "default": true, "pack": {"int": 2}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "True: the symmetric taper (filter design); False: the periodic one (spectral analysis)."},
-        {"name": "norm", "type": "enum", "default": null, "none": -9223372036854775808, "int_code": true, "pack": {"int": 3},
-         "spellings": {"approximate": -4611686018427387904, "subsample": -6917529027641081856},
-         "enum_text": "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}",
-         "kind_texts": ["", "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}", "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}", "", ""],
-         "stage": "construct", "value": "int|str|None", "doc": "2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it)."},
-        {"name": "return_ratios", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "Also return the concentration ratio of each taper."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
-      ],
-      "outputs": [
-        {"name": "window", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 5},
-         "when": {"int": 1, "equals": -9223372036854775808}, "doc": "The taper (Kmax None)."},
-        {"name": "windows", "kind": "array", "dtype": "F64", "shape": "[k,m]", "pack": {"address": 0}, "capacity": {"int": 5},
-         "when": {"int": 1, "not": -9223372036854775808}, "doc": "The Kmax tapers, one per row, most concentrated first."},
-        {"name": "ratios", "kind": "array", "dtype": "F64", "shape": "[k]", "pack": {"address": 1}, "capacity": {"int": 6},
-         "when": {"int": 4, "equals": 1}, "doc": "The concentration ratios (return_ratios=True)."}
-      ],
-      "conformance": {"refusal": {"param": "NW", "kind": "float", "value": 300.0, "text": "ValueError: NW must be less than M/2."}}
-    },
-    {
       "name": "lombscargle",
-      "doc": "The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).",
+      "doc": "The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).",
       "signature": ["x", "y", "freqs", "precenter", "normalize", "*", "weights", "floating_mean", "frequency_unit", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
@@ -95,8 +49,8 @@
       "outputs": [
         {"name": "pgram", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 4}, "capacity": {"int": 6},
          "when": {"int": 3, "not": 2}, "doc": "The periodogram at each frequency."},
-        {"name": "amplitude", "kind": "array", "dtype": "F64", "shape": "[f]", "bound": "f * 2", "pack": {"address": 4}, "capacity": {"int": 6},
-         "when": {"int": 3, "equals": 2}, "doc": "normalize='amplitude': the complex amplitude, (real, imaginary) interleaved, two values per frequency."}
+        {"name": "amplitude", "kind": "array", "dtype": "C128", "shape": "[f]", "pack": {"address": 4}, "capacity": {"int": 6},
+         "when": {"int": 3, "equals": 2}, "doc": "normalize='amplitude': the complex amplitude and phase, complex128, one value per frequency (as SciPy)."}
       ],
       "fixed": [{"int": 7, "value": 0}],
       "conformance": {"refusal": {"param": "frequency_unit", "kind": "str", "value": "hertz", "text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got 'hertz'"}}

@@ -285,7 +285,8 @@ def test_tree_filled_digest_has_an_array_and_a_tree_overload():
     text = cpp.functions_hpp(manifest([], functions=[d]), top, {"mojolearn": top})
     assert "digest_value(const Input &value, const Keywords &keywords = Keywords())" in text
     assert "digest_value(const Value &value, const Keywords &keywords = Keywords())" in text
-    assert "value.dtype() != MOJOLEARN_DTYPE_I64) {" in text
+    # (lane w669: a TEXT array, a list of str, is the source's own path too: the core's text digest)
+    assert "value.dtype() != MOJOLEARN_DTYPE_I64 && value.dtype() != MOJOLEARN_DTYPE_TEXT) {" in text
     assert "        return digest_value(Value::array_item(value), keywords);" in text
     # thin2-g1: the TREE overload is declared at namespace scope before the array overload (no block-scope declaration)
     declared = "inline AnyArray digest_value(const Value &, const Keywords &);"

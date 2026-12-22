@@ -27663,3 +27663,16 @@ each marker now live. Nothing here was deleted or rewritten.
 - Verify: the functions' own tests are keyed by the new paths; the G7 lanes keep their names
   (identity.fn-medimg-regions.*, identity.fn-medimg-registration.affine-*). Bits: the binary outputs' digests change
   (their dtype); the values do not. Recoverable at: `6e3cb34ef2`. No patch: not an experiment.
+
+## PUBLIC PATH moved to SciPy's module: signal.dpss to signal.windows (2026-12-23, lane w671)
+
+- What it was: `mojolearn.signal.dpss(M, NW, Kmax, sym, norm, return_ratios, *, device)`
+  (core/schema/functions/signal_spectral.json). It is now `mojolearn.signal.windows.dpss` with the same signature
+  (core/schema/functions/signal_windows.json, module `signal.windows`), the same entry and operation
+  (mojolearn.signal.spectral.v1 operation 0) and the same body (signal/dpss.mojo). No alias.
+- Why: task T6 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3 (Andrew, 2026-12-21: a function lives in
+  its SciPy module, no alias kept): SciPy's dpss is scipy.signal.windows.dpss (scipy/signal/windows/_windows.py:1971).
+  The 'dpss' window of get_window and the signal functions' window arguments is unchanged.
+- Verify: the function's own conformance cases and its test are keyed by the new path (signal.windows.dpss); the arm
+  coverage-signal-dpss-offdiag names it. Bits: none move (the same body). Recoverable at: `583bd0b0d7`. No patch: not
+  an experiment.

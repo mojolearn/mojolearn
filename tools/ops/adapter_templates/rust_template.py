@@ -3136,7 +3136,7 @@ def _rs_case_value(kind, value):
 
 
 CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
-                Outputs, Params, Target, Value, View};
+                Outputs, PackedText, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -3174,6 +3174,22 @@ fn digest(name: &str, part: &str, answer: Answer<'_>) {
     match call_function("digest", &[("value", array)], &[]) {
         Ok(o) => match text_of(&o) {
             Ok(t) => line(name, part, &format!("{t}\t{dtype}\t{rows}x{cols}")),
+            Err(t) => refused(name, part, &t),
+        },
+        Err(e) => refused(name, part, e.text()),
+    }
+}
+
+/// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list, a PackedText (the
+/// core's text digest, the same in every language); the line's dtype word TEXT and rows x cols its count x 1
+fn digest_texts(name: &str, part: &str, values: &[String]) {
+    let packed = match PackedText::new(values) {
+        Ok(p) => p,
+        Err(e) => return refused(name, part, e.text()),
+    };
+    match call_function("digest", &[("value", ArrayRef::from(&packed))], &[]) {
+        Ok(o) => match text_of(&o) {
+            Ok(t) => line(name, part, &format!("{t}\tTEXT\t{}x1", values.len())),
             Err(t) => refused(name, part, &t),
         },
         Err(e) => refused(name, part, e.text()),
@@ -3477,14 +3493,21 @@ def _xl_states_rs(plans):
             parts = c["elements"]
             body = ["    {", "        run += 1;"]
             for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element: Rust's own list of str, packed once (PackedText) at its set
+                    body.append("        let e%d: [&str; %d] = [%s];" % (j, len(data),
+                                                                       ", ".join(rust_str(v) for v in data)))
+                    continue
                 body.append("        let e%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
                                                                   ", ".join(_rs_number(v, dtype) for v in data)))
             body += ["        let path = dir.join(%s).to_string_lossy().into_owned();" % rust_str(c["file"]),
                      "        let made_back = (|| -> mojolearn::Result<mojolearn::%s> {" % STATE_TYPES["SingleCellData"],
                      "            let data = mojolearn::%s::builder().build()?;" % STATE_TYPES["SingleCellData"]]
-            for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
-                body.append("            data.set(ArrayRef::new(&e%d, &[%d, %d])?, %s&Options::new().keyword(\"slot\", %s)"
-                            ".keyword(\"key\", %s))?;" % (j, rows, cols, "None, " * (n_arrays - 1), rust_str(slot),
+            for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
+                given = ("ArrayRef::from(&PackedText::new(&e%d)?)" % j if dtype == cross_language.TEXT_DTYPE
+                         else "ArrayRef::new(&e%d, &[%d, %d])?" % (j, rows, cols))
+                body.append("            data.set(%s, %s&Options::new().keyword(\"slot\", %s)"
+                            ".keyword(\"key\", %s))?;" % (given, "None, " * (n_arrays - 1), rust_str(slot),
                                                           rust_str(key)))
             # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
             step, step_arguments = rust_str(c["step"]["function"]), rust_str(c["step"]["arguments"])
@@ -3499,7 +3522,21 @@ def _xl_states_rs(plans):
                      "        let _ = std::fs::remove_file(&path);",
                      "        match made_back {",
                      "            Ok(back) => {"]
-            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: Rust's list of str (Outputs::texts), digested as that list
+                    body += ["                match back.get(&Options::new().keyword(\"slot\", %s).keyword(\"key\", %s)) {"
+                             % (rust_str(slot), rust_str(key)),
+                             "                    Ok(o) => match o.texts(%s) {" % rust_str(c["get_output"]),
+                             "                        Some(t) => digest_texts(%s, %s, t)," % (rust_str(c["case"]),
+                                                                                         rust_str(part)),
+                             "                        None => refused(%s, %s, \"get answered no %s list of str\")," % (
+                                 rust_str(c["case"]), rust_str(part), c["get_output"]),
+                             "                    },",
+                             "                    Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]),
+                                                                                        rust_str(part)),
+                             "                }"]
+                    continue
                 body += ["                match back.get(&Options::new().keyword(\"slot\", %s).keyword(\"key\", %s)) {"
                          % (rust_str(slot), rust_str(key)),
                          "                    Ok(o) => match o.array(%s).map(nd_ref) {" % rust_str(c["get_output"]),

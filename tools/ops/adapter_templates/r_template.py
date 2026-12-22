@@ -1323,6 +1323,12 @@ def function_text(f):
                 "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
                     r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                # lane w669 (task L2 (B)): a character vector (a list of str, as the tree reads one of other than one
+                # value) goes as ONE TEXT array, packed once by the glue: the core's text digest, the same digest the
+                # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words)
+                "  if (is.character(%s) && is.null(dim(%s)) && length(%s) != 1L && !anyNA(%s)) "
+                "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 "  tree_ <- .ml_digest_tree(%s)" % r_sym(src),
                 "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
                     path, r_sym(items), r_sym(structure)),
@@ -2475,6 +2481,9 @@ def _xl_states_r(plans, offered, by_path, methods):
         return "mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"] else "mojolearn:::%s" % name
 
     def r_data(dtype, rows, cols, data):
+        if dtype == cross_language.TEXT_DTYPE:
+            # (lane w669) the text element is R's own character vector (the glue packs it once as a TEXT array)
+            return "c(%s)" % ", ".join(_r_text(v) for v in data)
         a = _r_array(dtype, (rows, cols), data)
         return "as_float32(%s)" % a if dtype == "F32" else a
 
@@ -2508,6 +2517,14 @@ def _xl_states_r(plans, offered, by_path, methods):
             out += ["      refused(%s, %s, e)" % (_r_text(c["case"]), _r_text(p[6])) for p in parts]
             out += ["      NULL", "    }, finally = unlink(dir, recursive = TRUE))", "    if (!is.null(back)) {"]
             for slot, key, dtype, _rows, _cols, _data, part in parts:
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: R's character vector, digested as that vector
+                    out.append("      tryCatch(text_line(%s, %s, %s(back, slot = %s, key = %s)[[%s]]), error = "
+                               "function(e) refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(part), get_,
+                                                                   _r_text(slot), _r_text(key),
+                                                                   _r_text(c["get_output"]), _r_text(c["case"]),
+                                                                   _r_text(part)))
+                    continue
                 out.append("      tryCatch(answer_line(%s, %s, %s(back, slot = %s, key = %s)[[%s]], %s), error = function(e) "
                            "refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(part), get_, _r_text(slot),
                                                     _r_text(key), _r_text(c["get_output"]), _r_text(dtype),
@@ -2580,6 +2597,11 @@ def cross_language_r(plans):
         "  a <- declared(v, dtype)",
         "  held <- if (inherits(a, \"mojolearn_float32\") && is.double(v)) \"\\theld=F64\" else \"\"",
         "  line(name, part, paste0(as_text(digest(a)), \"\\t\", word_of(a), \"\\t\", shape_of(a), held))", "}", "",
+        "# (lane w669) a list of str (a text column's answer, R's character vector): digested as that vector (the core's",
+        "# text digest, the same in every language); its dtype word TEXT and rows x cols its count x 1",
+        "text_line <- function(name, part, v) {",
+        "  v <- as.character(v)",
+        "  line(name, part, paste0(as_text(digest(v)), \"\\tTEXT\\t\", length(v), \"x1\"))", "}", "",
         "run <- 0L", "",
         "estimator <- function(name, make, fit, X, y, method, call, dtype) {",
         "  run <<- run + 1L", "  part <- if (fit) \"state\" else method",

@@ -1,5 +1,5 @@
 function varargout = periodogram(varargin)
-%PERIODOGRAM  Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+%PERIODOGRAM  Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).
 %   [f, Pxx] = mojolearn.signal.periodogram(x, fs, window, nfft, detrend, return_onesided, scaling, axis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).

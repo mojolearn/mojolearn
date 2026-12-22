@@ -93,7 +93,7 @@ STATE_FUNCTIONS = {'adapters.h5ad.write_h5ad': ('adapters.h5ad', 'write_h5ad'), 
 #: (case, file, [(slot, key, dtype, shape, values, part)], get's output read, the workflow step and its
 #: arguments (lane w657a: adapters.single_cell.run between the sets and the write))
 STATE_H5AD = [
-    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts')], 'data', 'pp.normalize_total', '{"target_sum": 12.0, "layer": "counts"}'),
+    ('state_h5ad_round_trip', 'xlang_round_trip.h5ad', [('X', '', 'F32', (1, 6), [1.0, 2.5, -3.0, 4.0, 0.0, 6.25], 'X'), ('obsm', 'X_pca', 'F64', (1, 2), [0.5, -1.5], 'obsm.X_pca'), ('layers', 'counts', 'F32', (1, 6), [1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 'layers.counts'), ('var', 'gene_name', 'TEXT', (6, 1), ['a', 'bb', '', 'ccc', 'dddd', 'eeeee'], 'var.gene_name')], 'data', 'pp.normalize_total', '{"target_sum": 12.0, "layer": "counts"}'),
 ]
 #: (case, source, input shape, fill, input name, part)
 STATE_IMPORT = [
@@ -124,6 +124,13 @@ def answer_line(case, part, answer):
     a = form2(answer)
     line(case, part, '%s\t%s\t%dx%d' % (ml.digest(a), WORDS.get(a.dtype.str, a.dtype.str), a.shape[0],
                                          a.shape[1]))
+
+
+def text_line(case, part, answer):
+    # (lane w669) a list of str (get's text column): digested as the list this program holds (the core's
+    # text digest, the same in every language), its dtype word TEXT and rows x cols its count x 1
+    values = list(answer)
+    line(case, part, '%s\tTEXT\t%dx1' % (ml.digest(values), len(values)))
 
 
 def refused(case, part, error):
@@ -189,7 +196,8 @@ def main():
         try:
             data = ml.SingleCellData()
             for slot, key, dtype, shape, values, _part in elements:
-                data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))
+                # (lane w669) the text element is Python's list of str itself (the container copies it once)
+                data.set(slot, key, values if dtype == 'TEXT' else np.array(values, dtype=DTYPES[dtype]).reshape(shape))
             # (lane w657a) one workflow step run by the core on the container, its outputs written into it
             module, name = STATE_FUNCTIONS['adapters.single_cell.run']
             FUNCTIONS[module][name](step, step_arguments, data)
@@ -204,9 +212,9 @@ def main():
             continue
         finally:
             shutil.rmtree(where, ignore_errors=True)
-        for slot, key, _dtype, _shape, _values, part in elements:
+        for slot, key, dtype, _shape, _values, part in elements:
             try:
-                answer_line(case, part, back.get(slot, key)[field])
+                (text_line if dtype == 'TEXT' else answer_line)(case, part, back.get(slot, key)[field])
             except Exception as error:  # noqa: BLE001 - the error's text is the case's line
                 refused(case, part, error)
     for case, source, shape, fill, input_name, part in STATE_IMPORT:

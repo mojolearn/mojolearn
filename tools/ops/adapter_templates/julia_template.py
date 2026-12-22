@@ -2080,8 +2080,11 @@ def _xl_states_jl(plans, offered, by_path, methods):
             out += ["    let", "        RUN[] += 1", "        dir = mktempdir()", "        back = nothing",
                     "        try", "            data = ML.%s()" % e["julia_name"]]
             for slot, key, dtype, rows, cols, data, _part in parts:
+                # (lane w669) the text element is Julia's own Vector{String} (the adapter packs it once as a TEXT array)
+                given = ("String[%s]" % ", ".join(jl_string(v) for v in data) if dtype == cross_language.TEXT_DTYPE
+                         else _jl_array(dtype, (rows, cols), data))
                 out.append("            ML.%s(data, %s; slot = %s, key = %s)" % (
-                    set_, _jl_array(dtype, (rows, cols), data), jl_string(slot), jl_string(key)))
+                    set_, given, jl_string(slot), jl_string(key)))
             # (lane w657a) one workflow step run by the core on the container; `function` is a Julia keyword, so the
             # generated signature names it var"function"
             out += ["            %s(; var\"function\" = %s, arguments = %s, container = data)" % (
@@ -2095,9 +2098,11 @@ def _xl_states_jl(plans, offered, by_path, methods):
             out += ["            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(p[6])) for p in parts]
             out += ["        finally", "            rm(dir; recursive = true, force = true)", "        end",
                     "        if back !== nothing"]
-            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (lane w669) the text element's answer is Julia's list of str, digested as that list (text_line)
                 out += ["            try",
-                        "                answer_line(%s, %s, getproperty(ML.%s(back; slot = %s, key = %s), :%s))" % (
+                        "                %s(%s, %s, getproperty(ML.%s(back; slot = %s, key = %s), :%s))" % (
+                            "text_line" if dtype == cross_language.TEXT_DTYPE else "answer_line",
                             jl_string(c["case"]), jl_string(part), get_, jl_string(slot), jl_string(key),
                             c["get_output"]),
                         "            catch e", "                refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(part)),
@@ -2158,6 +2163,12 @@ def cross_language_jl(plans):
         "    a = form2(answer)",
         "    line(name, part, string(as_text(ML.digest(a)), \"\\t\", get(WORDS, eltype(a), string(eltype(a))), \"\\t\",",
         "                            size(a, 1), \"x\", size(a, 2)))",
+        "end",
+        "# (lane w669) a list of str (a text column's answer): digested as the list this program holds (the core's text",
+        "# digest, the same in every language); its dtype word TEXT and rows x cols its count x 1",
+        "function text_line(name, part, answer)",
+        "    values = Vector{String}(answer)",
+        "    line(name, part, string(as_text(ML.digest(values)), \"\\tTEXT\\t\", length(values), \"x1\"))",
         "end",
         "refused(name, part, e) = line(name, part, \"REFUSED\\t\" * join(split(sprint(showerror, e)), \" \"))", "",
         "const RUN = Ref(0)", "",

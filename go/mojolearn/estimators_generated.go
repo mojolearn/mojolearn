@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 16
 
-const schemaHash int64 = 856522157365999949
+const schemaHash int64 = 774874163657420170
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -8523,7 +8523,7 @@ type ExtraTreesClassifierParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: False.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
@@ -8766,7 +8766,7 @@ type ExtraTreesRegressorParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: False.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: 0.0.
 	MaxSamples            Opt[Value]   `ml:"max_samples"`              // Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // Only None is accepted. Default: None.
@@ -11867,7 +11867,7 @@ type RandomForestClassifierParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted; there is no incremental fit. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError. Default: False.
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
@@ -12114,7 +12114,7 @@ type RandomForestRegressorParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. Default: False.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Default: 0.0.
 	MaxSamples            Opt[float64] `ml:"max_samples"`              // Fraction of rows drawn per tree, in (0, 1]. Default: None.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Default: None.
@@ -59610,7 +59610,7 @@ type RandomTreesEmbeddingParams struct {
 	NJobs                 Opt[int]     `ml:"n_jobs"`                   // Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: None.
 	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Verbose               Opt[int]     `ml:"verbose"`                  // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: 0.
-	WarmStart             Opt[bool]    `ml:"warm_start"`               // Only False is accepted. Default: False.
+	WarmStart             Opt[bool]    `ml:"warm_start"`               // When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees on the same random targets and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. An embedding grown to n_estimators trees by warm fits holds the same trees, and so gives the same transform, as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features raises ValueError. Default: False.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the model is fitted and transforms. One of 'gpu', 'cpu'. Default: None.
 }
@@ -64520,10 +64520,10 @@ type SingleCellData struct {
 	cloner[SingleCellData]
 }
 type SingleCellDataSetArgs struct {
-	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
+	Kind           Opt[string]    `ml:"kind"`            // The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array'). Default: None.
 	Shape          Opt[[]float64] `ml:"shape"`           // A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy). Default: None.
 	Ordered        Opt[bool]      `ml:"ordered"`         // Whether a categorical's categories are ordered. Default: False.
-	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them). Default: True.
+	Copy           Opt[bool]      `ml:"copy"`            // True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them); a list of str is always copied once. Default: True.
 	Release        Opt[int]       `ml:"release"`         // The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none. Default: 0.
 	ReleaseContext Opt[int]       `ml:"release_context"` // The argument release is called with. Default: 0.
 }
@@ -64549,29 +64549,31 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 // 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot (""
 // for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp,
 // varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array;
-// a sparse matrix is data with indices, indptr and shape; a text column is its UTF-8 bytes with
-// offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes
-// (-1 missing) with categories; a nullable array is its values with mask. By default (copy=True)
-// the container stores its own copy of the arrays, once, at the set. With copy=False they are
-// BORROWED: the container keeps them without a copy and reads them in place, so they must stay
-// alive and unchanged while it holds them (Python keeps them on the container object for you; in C,
-// C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia
-// keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the
-// default copy=True there). Setting an element again replaces it. The dimensions are checked as
-// AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has
-// n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.
+// a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied
+// once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed
+// by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or
+// numbers); a nullable array is its values with mask. By default (copy=True) the container stores
+// its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container
+// keeps them without a copy and reads them in place, so they must stay alive and unchanged while it
+// holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean
+// keep them until release is called or the container is freed; in Julia keep them referenced as
+// long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there).
+// Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and
+// layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs,
+// n_obs), and the same for var. Returns None.
 //
 // Arrays:
 //   - data: The element's values: a dense array, a sparse matrix's stored values, a categorical's
-//     codes, a nullable array's values, or a text column's UTF-8 bytes (uint8). A bool array is
-//     taken as bool.
+//     codes, a nullable array's values, or a text column: a list of str (the container stores its
+//     own copy of it, once, whatever copy says), or its UTF-8 bytes (uint8) with offsets. A bool
+//     array is taken as bool.
 //   - indices: A sparse matrix's column indices (CSR) or row indices (CSC).
 //   - indptr: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
 //   - offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values.
 //     Without offsets a text column is its values each followed by a NUL byte.
-//   - categories: A categorical's categories: numbers, or text as uint8 bytes (with
-//     category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its
-//     column order, as text.
+//   - categories: A categorical's categories: numbers, a list of str (copied once), or text as
+//     uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame
+//     stored in uns: its column order, as text.
 //   - category_offsets: The offsets of text categories (Arrow's form, count + 1 values).
 //   - mask: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of
 //     data's shape.
@@ -64585,15 +64587,15 @@ var singleCellDataSetMethod = &methodInfo{name: "set", op: opPredict, fitOutput:
 //   - kind: The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string',
 //     'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean',
 //     'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr:
-//     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets: 'string-array'; a
-//     scalar: 'numeric-scalar'; else 'array') (default None).
+//     'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str:
+//     'string-array'; a scalar: 'numeric-scalar'; else 'array') (default None).
 //   - shape: A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows,
 //     columns) of the C-order matrix its values are (data is read as that matrix, without a copy)
 //     (default None).
 //   - ordered: Whether a categorical's categories are ordered (default False).
 //   - copy: True: the container stores its own copy of the arrays (once, at the set). False: it
-//     borrows them without a copy (keep them alive and unchanged while it holds them) (default
-//     True).
+//     borrows them without a copy (keep them alive and unchanged while it holds them); a list of
+//     str is always copied once (default True).
 //   - release: The address of a C function void release(void *context), called exactly once when
 //     the container lets this element's arrays go (the element set again or taken, or the container
 //     freed; at once with copy=True, the default); never when the set is refused. 0: none (default

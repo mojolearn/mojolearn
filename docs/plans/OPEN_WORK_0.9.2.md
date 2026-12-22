@@ -198,6 +198,19 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
+  Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
+  under a token keyed on the one borrowed training view and refits from it after an eviction, so a warm forest (two
+  fits, two X's) needs the image's fit from a tree index, the member owning the compact forest and scoring it as an
+  imported state does (IF_OP_FOREST_RUN), and `offset_` recomputed over every tree (docs/plans/refused_params_2026-12-23
+  .tsv row isolation_forest.json 219); (2) `oob_score=True` while adding trees to a `RandomForest*`: an out-of-bag pass
+  after the fit over the RF draws of every tree (the host oracle's `host_sampled_rows` arms and the device's), as
+  `_et_oob` is for ExtraTrees: the exact piece is a compile-time RF-draw variant of the ExtraTrees pass's mask step on
+  both columns (refused_params row forest.json 243); (3) DONE by audit w665a: a loaded forest warm-starts (the model
+  file's optional `importance_accumulator`); (4) the gradient boosting estimators' `warm_start` (the four gbdt.json
+  rows: adding stages, `_resize_state`); (5) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
+  fitted without it: scikit-learn computes the out-of-bag score over the existing trees, here refused in words (the
+  ExtraTrees pass could serve it from `_warm_plan`'s early return with the fit's X and y; the RF layout needs (2)).
 - (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
   `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
   distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
@@ -329,6 +342,36 @@ fits, a judged verify lane, a fault arm, one library unit.
   `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
   Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
+- (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
+  audit did not serve; each is refused in words today, owner: the signal family's next lane.
+  (1) `welch` / `csd` `average='median'` (SciPy 1.18.1 `csd`, scipy/signal/_spectral_py.py:956-966): per frequency
+  bin the median over the segments of the real and the imaginary parts separately, divided by `_median_bias(nseg)`
+  (:2464-2489, 1 + sum over i = 2, 4, .. <= nseg - 1 of 1 / (i + 1) - 1 / i); one unit per (line, bin) on both
+  columns, the segment values in a device workspace the launch sizes (nseg words per unit, not a per-thread array),
+  a selection (not a full sort) per unit; the mean path keeps its words and work; a verify lane worked by hand (three
+  segments, odd count: the middle value over the bias 1 + 1/3 - 1/2) and a fault arm (the bias dropped). Refusal
+  today: signal/fn_entry.mojo `_average_mean`.
+  (2) `csd(x, y)` of different shapes (SciPy :872-922): the outer axes broadcast (`np.broadcast_shapes`, refused
+  "x and y cannot be broadcast together."), the shorter one zero-padded to max(len(x), len(y)) along the axis,
+  n = the longer length for nperseg and the nperseg warning, the empty answer of shape outer + (min length,). The
+  CSD program reads y at w22 with x's geometry: it needs y's own line strides (an outer broadcast index per line) and
+  its own length (zeros past it, read as `virt_value` reads stft's padding), in csd_point's segment reads on both
+  columns; a verify lane worked by hand (x of 4 samples, y of 2) and a fault arm (y read with x's length).
+  Refusal today: "x and y must have the same shape" in `_csd`.
+  (3) `convolve` / `correlate` of two integer inputs in less than O(n m): an integer-exact transform (a
+  number-theoretic transform modulo primes with a CRT, or a split-precision float FFT whose limbs keep every product
+  exact), on both columns; today every method sums them directly (the rule beside `_conv_fn`: the float32 FFT rounds
+  back exactly only for inputs the direct sum serves as cheaply). Timed against the direct sum on one wide and one
+  narrow shape before any switch.
+  (4) the Gustafsson tables of `filtfilt(method='gust')` (O, S, M, pinv(M), W: signal/gust.mojo) are made on the
+  host for both columns, as lfilter_zi's and istft's norm table are: O(n order^2) host work before a device call when
+  irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple
+  has no float64: the design family's D64 words), the same words as the host's. Decide with Andrew whether a
+  coefficient-only table sized by n is a host step under "The GPU path" (AGENTS.md part 2) before building it.
+  (5) SciPy 1.18.1's get_window refusal words (scipy/signal/windows/_windows.py:2563-2572: "Invalid window name
+  '<name>' in parameter window=<repr>!", "'<name>' does not allow parameters, but window=<repr>!", "'<name>' must
+  have parameters, but window=<repr>!", "Parameter Nx=<n> is not a positive integer"); the window functions keep
+  the older "Unknown window type." words (the conformance cases that state them move with them).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
@@ -402,6 +445,24 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - PyTorch audit part (d) D7-D9 (Session defaults).
 - The 103 verify fault arms that sit in the native listing beside the main arm table: one table or two.
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
+- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23). TODAY: `set`
+  refuses it in words in both forms (a list of str: every adapter refuses it where it packs the list, and the core
+  refuses a rank-2 [values, bytes] list whose bytes hold more values; the Arrow form: `_arrow_text`), because every
+  TEXT answer of `get` ends a value at its NUL. `read_h5ad` does NOT refuse it: an HDF5 fixed-length string keeps an
+  inner NUL (only trailing NULs are stripped, numpy's 'S' rule) and a variable-length one is read by its stored
+  length (h5py refuses to write such a value, another writer may not), and `formats/hdf5_data.mojo h5_text_bytes`
+  copies the bytes as they are (UTF-8 accepts NUL), so the element holds n values in its shape but n + k NUL-ended
+  values in its bytes: `get` answers n + k values for an n-value column, `write_h5ad` miscounts it. Silent today.
+  The two options:
+  (A) refuse it at the read too, in words naming the element (one compare per byte inside the copy the reader
+      already makes, so no extra pass; the cost is that such a file cannot be read at all, as `set` cannot take it);
+  (B) carry it: the container already stores Arrow offsets + bytes, so `get` would answer a text part as bytes and
+      offsets (Design 2's out form, `mojolearn_result_arrow`) and every language's reader would build its strings
+      from the offsets instead of splitting at NULs. Cost: a C call, an offsets allocation (8 (n + 1) bytes) and a
+      release per text answer in every language (ten readers changed), and a NUL-free answer pays it too; `set` of a
+      list of str would then need the Arrow form or a byte count to carry the NUL as well.
+  The audit lane's recommendation is (A) now (no silent answer; nothing changes for valid files) and (B) only if a
+  user needs NULs inside names.
 
 ## I. Release-line items carried from 0.9.1
 

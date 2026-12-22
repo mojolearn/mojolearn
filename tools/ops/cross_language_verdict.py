@@ -70,7 +70,9 @@ ROW_SUFFIX = {"cpu": "", "nvidia": "-cuda", "amd": "-hip", "apple": ""}
 #: the columns a record must hold (the paper's "GPU and CPU vendors"; Apple's GPU is added on the orchestrator's Mac)
 RECORD_COLUMNS = ("cpu", "nvidia", "amd")
 HEX64 = re.compile(r"[0-9a-f]{64}")
-DTYPES = ("F32", "F64", "I32", "I64")
+#: (lane w669) TEXT: a list of str handed to digest as the list it is (the h5ad state case's text element), rows x cols
+#: its count x 1
+DTYPES = ("F32", "F64", "I32", "I64", "TEXT")
 SHAPE = re.compile(r"[0-9]+x[0-9]+")
 PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
 

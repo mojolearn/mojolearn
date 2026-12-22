@@ -56,6 +56,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   zero without a word. Both keep the fitted coefficients when only `fit_intercept` changed between the fits (the
   intercept starts at the previous `intercept_`, at zero after a fit without one, or is dropped), as scikit-learn's
   `LogisticRegression` does, where they had started from zero.
+- **`RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
+  `RandomTreesEmbedding` take `warm_start=True`**: a refit keeps the fitted trees and grows `n_estimators -
+  len(estimators_)` more, as scikit-learn does, on the CPU and every GPU (the same tree builders; only the new trees
+  are built). Each tree's draws come from `random_state` and its index, so a forest grown to `n_estimators` trees by
+  warm fits holds the same trees, the same predictions and the same `feature_importances_` as one fitted cold with
+  that `n_estimators`. A smaller `n_estimators` raises scikit-learn's `ValueError`; an unchanged one warns
+  ("Warm-start fitting without increasing n_estimators does not fit new trees.") and fits nothing; with
+  `class_weight='balanced'` every fit with `warm_start=True` gives scikit-learn's warning about that preset. The
+  ExtraTrees out-of-bag score covers every tree. A forest saved and loaded grows like a fitted one: the model file
+  holds one more optional member, `importance_accumulator` (one float64 a feature, what the importances of the new
+  trees are added to). A refit on another number of features, classes or outputs raises `ValueError`;
+  `oob_score=True` while adding trees to a `RandomForest*` raises `NotImplementedError`, and so does a forest made
+  from its arrays or loaded from an older model file. The ExtraTrees estimators now also pass their fit warnings to
+  the caller, as scikit-learn does: the partial out-of-bag warning ("Some inputs do not have OOB scores ...") was
+  recorded and not shown. A fit with `warm_start=False` runs as before, and a fitted forest keeps no per-node split
+  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` and the gradient boosting
+  estimators still raise `NotImplementedError`.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
@@ -182,6 +199,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   without making a Python string per value, and a pyarrow string array (or a pandas column backed by one) without a
   copy; the AnnData and MuData front-ends lend their names the same way. A list whose bytes are not valid UTF-8 is
   refused with a message naming the value.
+- **A column of strings is set into a `SingleCellData` as a list.** `set("obs", "cell_type", ["a", "bb", "", "ccc"])`
+  takes each language's own list of strings as `data` (and a categorical's `categories` as a list), and `get` gives
+  it back as that language's list of strings. The container keeps its own copy of a list (also with `copy=False`),
+  in the form `read_h5ad` keeps a file's string column in, so `write_h5ad` writes both alike. Rust passes a
+  `PackedText` where an array goes. `digest` takes a list of strings.
+- **`SingleCellData.set` checks a text column once.** A text column given as its bytes (with `offsets`, or each value
+  NUL-ended) is now refused when its bytes are not valid UTF-8 or its offsets decrease, as a list of strings is; it
+  was kept and answered as given.
 
 ### Packages
 
@@ -532,6 +557,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
+  which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
+  `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
+  `spectrogram` to `('tukey_periodic', 0.25)`, SciPy 1.18's spellings of the same windows. `filtfilt(method='gust')`
+  (Gustafsson's initial conditions, with `irlen`) is served, and `istft(input_onesided=False)` inverts a two-sided
+  STFT into a complex64 signal; `istft` warns as SciPy does when the nonzero overlap-add condition fails, and the
+  spectral functions warn when `nperseg` is cut to the signal's length; an empty signal answers empty arrays.
+  `convolve` and `correlate` of two integer or bool arrays sum them exactly in 64-bit integers and answer in NumPy's
+  result type (int64, int32, or bool for two bools), whatever the method; they were float32, rounded above 2**24.
+  `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
+  `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
+  float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
+  float paths keep theirs.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the

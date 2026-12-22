@@ -19,6 +19,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `LogisticRegression(warm_start=True)` refitted on another number of features or classes started from zero | raises `ValueError` ("Initialization coef is of shape ..."), as scikit-learn does | fit with `warm_start=False`, or a new estimator, when the shape changes |
 | `LogisticRegression(warm_start=True)`, `QNRegressor(warm_start=True)` refitted after a `fit_intercept` change started from zero | the fitted coefficients start the refit (the intercept at the previous `intercept_`, zero, or dropped), as scikit-learn does | nothing |
 | `PoissonRegressor`, `GammaRegressor`, `TweedieRegressor`, `HuberRegressor` with `warm_start=True` raised `NotImplementedError` | a refit starts from the fitted `coef_` and `intercept_` (Huber: and `scale_`); another number of features raises `ValueError` | nothing |
+| `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `RandomTreesEmbedding` with `warm_start=True` raised `NotImplementedError` | a refit keeps the fitted trees and grows `n_estimators - len(estimators_)` more; fewer raises scikit-learn's `ValueError`, the same count warns and fits nothing. THE SEED RULE: tree k's draws depend only on `random_state` and k, so warm fits to N trees give the forest a cold fit to N gives, word for word. scikit-learn reaches the same with an int `random_state` by drawing `len(estimators_)` seeds from a fresh `RandomState` before the new trees; with a `RandomState` instance as `random_state` its warm and cold forests differ, here an instance is not taken (`random_state` is an int or None, None meaning 0) | nothing; a refit on another number of features, classes or outputs, `oob_score=True` while adding trees to a `RandomForest*`, and a forest made from its arrays (or loaded from a model file written before this version, which keeps no importance accumulator) are refused: fit with `warm_start=False`. A forest saved and loaded by this version grows like a fitted one; its model file holds one more optional member, `importance_accumulator` (one float64 a feature) |
+| `ExtraTreesClassifier`, `ExtraTreesRegressor` showed no fit warnings | their fit warnings reach the caller (the partial out-of-bag warning, the warm start's) | nothing |
 | `verbose` other than its default raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, gradient and histogram boosting, `SVC`, `SVR`, the MLPs, voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`, `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings) | accepted; nothing is printed and the result is the same | nothing |
 | `n_jobs` other than None raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`) | accepted; the result does not depend on it | nothing |
 | `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
@@ -68,6 +70,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | R `sce_run`: `pp.pca`'s loadings were a `rowData` matrix column `PCs` written from a transposed copy | the same `rowData` matrix column, made by the core | nothing |
 | every language: a list of strings was sent as `MOJOLEARN_VALUE_TEXTS` (each value followed by a NUL); a list holding a string with a NUL was sent as a nested value, or refused (Julia, R) | it is sent as one text column, `MOJOLEARN_VALUE_TEXT_COLUMN` (the strings' bytes and their offsets); a NUL inside a string is kept by `name_positions`, `category_codes` and `intersect_names` and refused, naming the string, by every other parameter that takes a list of strings; the C interface version is 16 | nothing in Python, R, Julia, Go, Rust, C++, MATLAB, Lean or Mojo code; a C caller may keep sending `MOJOLEARN_VALUE_TEXTS` (still accepted) and must rebuild against the version-16 header |
 | a list of strings whose bytes are not valid UTF-8 (a NumPy `S` array, C bytes) had each bad byte replaced by U+FFFD | it is refused, naming the value | pass valid UTF-8 |
+| `SingleCellData.set` refused a list of strings as `data` or `categories` ("element type code 5, which is no number or bool"); a text column was given as its UTF-8 bytes with `offsets`, or NUL-ended | a list of strings is a text column (kind `string-array` when no kind is given), always copied once into the container | pass the list itself; the bytes-and-offsets form is unchanged |
+| `SingleCellData.set` kept a text column given as bytes (with `offsets`, or NUL-ended) without checking it | refused when its bytes are not valid UTF-8 or its offsets decrease | give valid UTF-8 text with non-decreasing offsets |
 
 ## Resampling and statistics
 
@@ -162,6 +166,21 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `fftfreq` / `rfftfreq` had no `xp` | `xp=None` keyword-only; any other value refused in words | Nothing |
 | `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype, every numeric dtype (bool, int8 .. uint64, float16, float32, float64, complex64, complex128), its bytes unchanged | Nothing (drop any `.astype`) |
 | `workers=` of the transforms was taken whatever its value | SciPy's check: `workers=0`, or a negative count beyond the CPU's cores, is refused (ValueError, SciPy's words) | Pass None, a positive count, or -1 |
+
+## Signal processing
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `mojolearn.signal.dpss(M, NW, ...)` | `mojolearn.signal.windows.dpss(M, NW, ...)` (SciPy's module; the same signature and answers) | Import it from `mojolearn.signal.windows` |
+| window names ending `'_periodic'` / `'_symmetric'` were refused ("Unknown window type.") | accepted as SciPy 1.18: the suffix fixes the window's symmetry, overriding `fftbins` and the function's own choice | Nothing |
+| `welch`, `csd`, `stft`, `istft` default `window='hann'`; `spectrogram` `('tukey', 0.25)` | `'hann_periodic'`; `('tukey_periodic', 0.25)` (the same windows, SciPy 1.18's spellings) | Nothing |
+| `filtfilt(method='gust')` was refused; `irlen` was not read | Gustafsson's initial conditions as SciPy, `irlen` honoured (a positive integer) | Nothing |
+| `istft(input_onesided=False)` was refused | the two-sided STFT is inverted by the complex inverse FFT; the signal comes back complex64 | Nothing |
+| `istft` said nothing when the window and overlap fail the nonzero overlap-add condition | a `UserWarning` in SciPy's words ("NOLA condition failed, STFT may not be invertible.") | Nothing |
+| `welch`, `csd`, `stft`, `spectrogram` cut `nperseg` to the signal's length silently | the same cut with SciPy's `UserWarning` | Pass a smaller `nperseg` to avoid the warning |
+| an empty signal was refused by `welch`, `periodogram`, `csd`, `stft`, `spectrogram` | empty arrays of the signal's shape, as SciPy | Nothing |
+| `convolve` / `correlate` of integer or bool inputs returned float32 (rounded above 2**24) | the exact sum in NumPy's result type: int64, int32 (wrapping as NumPy's), or bool for two bools, whatever `method` | Drop any rounding or `.astype` of the answer |
+| `lombscargle(normalize='amplitude')` returned float64 (2 f,) (re, im) pairs | complex128 (f,), as SciPy | Use the complex values directly (`.real`, `.imag`, `abs`) |
 
 ## NumPy-level functions
 
