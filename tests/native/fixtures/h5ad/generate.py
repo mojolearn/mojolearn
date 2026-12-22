@@ -6,8 +6,10 @@ script), so the core's .h5ad reader and its native container (formats/single_cel
 reference wrote, never on one we wrote. The check src/checks/native_tests/h5ad_anndata_fixture_check.mojo reads it through the
 library's own read_h5ad body and compares every element with the values below, worked by hand from this script (the
 file is the only input; anndata never runs in a test). Run this script only to change the fixture: it needs anndata,
-numpy, pandas and scipy; the check needs none of them. The orchestrator runs it once (`python
-tests/native/fixtures/h5ad/generate.py`) and commits anndata_small.h5ad and the updated cases.json.
+numpy, pandas and scipy; the check needs none of them. The orchestrator runs it once from the checkout's root
+(`pixi run -e test python3 -I tests/native/fixtures/h5ad/generate.py`: the test environment has anndata, h5py, pandas
+and scipy) and commits anndata_small.h5ad, anndata_small_gzip.h5ad and the updated cases.json (a 4 x 3 AnnData: a
+few kilobytes each). No test imports or runs this script.
 
 THE FILE (4 cells x 3 genes; every slot AnnData has, each element kind the reader maps):
   X        CSR float32 [[1, 0, 2], [0, 0, 3], [4, 5, 0], [0, 6, 0]]

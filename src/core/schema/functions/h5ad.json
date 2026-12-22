@@ -23,7 +23,7 @@
       "outputs": [
         {"name": "adata", "kind": "state", "family": "SINGLE_CELL_DATA", "kind_name": "SingleCellData", "dtype": "I64", "entry": true, "doc": "The file's contents as a SingleCellData (numbers in their natural type: float32, float64, int32, int64, uint8, uint32 or bool; text as text)."}
       ],
-      "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_hdf5.json holds its refusals, checks/native_tests/hdf5_check.mojo reads the HDF5 and .h5ad files it builds byte by byte from light fixtures into the container, and checks/native_tests/h5ad_anndata_fixture_check.mojo reads the pinned AnnData-written fixture tests/native/fixtures/h5ad/anndata_small.h5ad (its provenance and expected values in tests/native/fixtures/h5ad/anndata_small.json)."}
+      "conformance": {"verify_none": "It reads a file, which a function conformance case cannot state; capi/tests/function_conformance_hdf5.json holds its refusals, checks/native_tests/hdf5_check.mojo reads the HDF5 and .h5ad files it builds byte by byte from light fixtures into the container, and checks/native_tests/h5ad_anndata_fixture_check.mojo reads the pinned AnnData-written fixture tests/native/fixtures/h5ad/anndata_small.h5ad and anndata_small_gzip.h5ad (their producer versions in tests/native/fixtures/h5ad/cases.json; the expected values worked by hand in the check from tests/native/fixtures/h5ad/generate.py)."}
     }
   ]
 }
