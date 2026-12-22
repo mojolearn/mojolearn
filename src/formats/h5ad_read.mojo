@@ -9,15 +9,14 @@ THE ELEMENTS (AnnData's on-disk format, its `encoding-type` attributes; anndata 
 named below). An element's KEY is its path in the file ("X", "obs", "obs/cell_type", "obsm/X_pca", "layers/counts",
 "uns/neighbors/params/n_neighbors", "raw/X"). Each element read adds its key to the RESULT's `keys` and its kind to
 `kinds` (its encoding-type; "array" for a dataset that names none), and its values as RESULT fields named by the key:
-  array, string-array, numeric-scalar, string   the dataset as field KEY: numbers in their natural word (float16 /
-                    float32 -> float32, float64, int8 / int16 / int32 / uint16 -> int32, uint8 and bool -> uint8,
-                    uint32, int64 / uint64 -> int64), the dataset's shape (a scalar rank 0); strings as a TEXT field
-                    (one value per element, C order; a string array's shape is its element count)
-  csr_matrix, csc_matrix   KEY.data, KEY.indices (int64), KEY.indptr (int64), KEY.shape (int64, 2); the older
-                    h5sparse form (attributes h5sparse_format / h5sparse_shape) the same way, its kind
-                    "csr_matrix" / "csc_matrix"
-  categorical       KEY.codes (int64; -1 a missing value), KEY.categories (TEXT or numbers), KEY.ordered (int64
-                    scalar 0 / 1)
+  array, string-array, numeric-scalar, string   the dataset as field KEY: numbers in the file's own width (THE
+                    WIDTHS below), the dataset's shape (a scalar rank 0); strings as a TEXT field (one value per
+                    element, C order; a string array's shape is its element count)
+  csr_matrix, csc_matrix   KEY.data (its own width), KEY.indices and KEY.indptr (each int32 or int64: THE WIDTHS),
+                    KEY.shape (int64, 2: the `shape` attribute); the older h5sparse form (attributes h5sparse_format /
+                    h5sparse_shape) the same way, its kind "csr_matrix" / "csc_matrix"
+  categorical       KEY.codes (a signed integer as stored: THE WIDTHS; -1 a missing value), KEY.categories (TEXT or
+                    numbers), KEY.ordered (int64 scalar 0 / 1)
   nullable-integer, nullable-boolean, nullable-string-array   KEY (the values) and KEY.mask (uint8)
   dataframe         KEY.index (the `_index` attribute's dataset: TEXT or numbers), KEY.columns (TEXT: the
                     `column-order` attribute), then each column in that order as its own element KEY/<column>
@@ -25,6 +24,23 @@ named below). An element's KEY is its path in the file ("X", "obs", "obs/cell_ty
   a compound dataset (AnnData before 0.7 wrote obs / var as one): kind "dataframe", KEY.index from its member
                     "index", KEY.columns its other members, each member as the element KEY/<member> (its codes as
                     stored: the old form kept categories in uns, read as their own elements)
+THE WIDTHS (lane w675; anndata's own reader, _io/specs/methods.py read_sparse / read_array, read never imported: h5py
+hands back each dataset's stored dtype, so a file's round trip keeps every integer width; before, indices, indptr and
+codes were widened to int64 and int8 / int16 / uint16 to int32, so write_h5ad then read_h5ad of int32 indices gave
+int64 ones). Each dataset is read ONCE straight into a buffer of the word chosen for it, once per dataset
+(formats/hdf5_data.mojo h5_numbers_into: a contiguous little-endian dataset in its own word is one memcpy):
+  numbers           their own word: float16, float32, float64, int8, int16, int32, int64, uint8 (h5py's bool:
+                    MEMBER_BOOL), uint16, uint32, uint64; an integer of another byte width the smallest of int32 /
+                    int64 holding it
+  indices, indptr   int32 and int64 as stored (the widths SingleCellData.set and every sparse admission take); any other
+                    stored integer (other writers': int8, uint8, int16, uint16 -> int32; uint32, uint64 -> int64) the
+                    smallest of int32 / int64 that holds every value exactly; floating-point refused by name; a
+                    uint64 dataset holding a value past 2**63 - 1 (here as for the codes) refused by name (lane
+                    w675a: it would read negative; no array is addressed past int64)
+  codes             int8, int16, int32, int64 as stored (the codes SingleCellData.set takes); an unsigned one (other
+                    writers') the smallest signed word holding it (uint8 -> int16, uint16 -> int32, uint32 / uint64 ->
+                    int64); floating-point refused by name
+  shape             the attribute's two values as int64 (a container's shape words), unchanged
 REFUSED BY NAME: awkward-array, any other encoding-type, an AnnData 0.7 categorical whose categories are an HDF5
 object reference, a dataset of a datatype the HDF5 reader refuses (references, variable-length sequences of numbers),
 a key the file does not hold (h5py's KeyError).
@@ -46,8 +62,10 @@ its field in MEMBER_BOOL (16, the same one-byte words it had as uint8), so the c
 and a write gives the file back with its datatype. (Deleted with the move: `H5adRead.finish`, the mint of the RESULT
 of fields by element path that read_h5ad answered before; its one caller was this file's `h5ad_read`.)"""
 from core.fn_entry_kit import FnResult, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT
-from core.member_dtypes import MEMBER_BOOL
+from core.member_dtypes import MEMBER_BOOL, MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U16, MEMBER_U64
 from core.result_store import ResultArray
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
 from formats.hdf5_read import (
     H5Object, H5Attr, H5Link, h5_object, h5_root, h5_path, h5_links, h5_attributes, h5_find_attr,
@@ -130,13 +148,45 @@ struct H5adRead(Movable):
             self.r.fields[len(self.r.fields) - 1].dtype = MEMBER_BOOL
 
 
-def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: String, as_i64: Bool) raises:
-    """One dataset's (or member's) elements as the field `name` (module note, array)."""
+#: How a dataset's numbers are worded (module note, THE WIDTHS; lane w675): as stored, as a sparse matrix's index (int32
+#: or int64), as a categorical's codes (a signed integer).
+comptime _AS_STORED = 0
+comptime _AS_INDEX = 1
+comptime _AS_CODES = 2
+
+
+def _word(f: H5File, type_index: Int, rule: Int, name: String) raises -> Int:
+    """The word a numeric dataset is read into (module note, THE WIDTHS): its own (h5_natural), or for an index / the
+    codes the smallest admitted word that holds every stored value exactly. Once per dataset, never per element."""
+    var code = h5_natural(f, type_index)
+    if rule == _AS_STORED or code < 0:
+        return code
+    if code == FN_F32 or code == FN_F64 or code == MEMBER_F16:
+        raise Error("TypeError: " + f.path + ": '" + name + "' holds floating-point numbers; " + (
+            String("a sparse matrix's indices and indptr") if rule == _AS_INDEX else String("a categorical's codes"))
+            + " are integers")
+    if rule == _AS_INDEX:
+        if code == FN_I32 or code == FN_I64:
+            return code
+        if code == FN_U32 or code == MEMBER_U64:
+            return FN_I64  # (uint64: its eight bytes, then `_past_int64` refuses a value past 2**63 - 1 by name)
+        return FN_I32  # int8, uint8, int16, uint16
+    if code == MEMBER_I8 or code == MEMBER_I16 or code == FN_I32 or code == FN_I64:
+        return code
+    if code == FN_U8:
+        return MEMBER_I16
+    if code == MEMBER_U16:
+        return FN_I32
+    return FN_I64  # uint32, uint64
+
+
+def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: String, rule: Int) raises:
+    """One dataset's (or member's) elements as the field `name` (module note, array; `rule` THE WIDTHS)."""
     if h5_is_text(f, type_index):
         var bytes = h5_text_bytes(f, d, type_index, f.types[type_index].size, 0)
         out.text_field(name.copy(), bytes^, d.count)
         return
-    var code = FN_I64 if as_i64 else h5_natural(f, type_index)
+    var code = _word(f, type_index, rule, name)
     if code < 0:
         var t = f.types[type_index].cls
         raise Error("NotImplementedError: " + f.path + ": element '" + name + "' holds " + (
@@ -147,6 +197,39 @@ def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: Stri
     h5_numbers_into(f, d, type_index, f.types[type_index].size, 0, dst, code)
     if code == FN_U8:
         out.mark_bool(f, type_index)
+    if rule != _AS_STORED and code == FN_I64 and h5_natural(f, type_index) == MEMBER_U64:
+        _past_int64(f, dst, d.count, name, rule)
+
+
+def _past_int64(f: H5File, dst: Int, n: Int, name: String, rule: Int) raises:
+    """Refuse an index, pointer or codes dataset stored as uint64 that holds a value past 2**63 - 1 (lane w675a: its
+    eight bytes were placed as int64, where such a value would read negative: a silent wrong value). No array here is
+    addressed past int64, so the file is refused by the dataset's name. One parallel pass over the n words, only for a
+    uint64 dataset read under the index or codes rule (any other dataset never comes here)."""
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var flags = List[UInt8](length=max(tasks, 1), fill=UInt8(0))
+    var flag_at = Int(flags.unsafe_ptr())
+
+    def task(worker: Int) {imm chunk, imm n, imm dst, imm flag_at}:
+        var begin = worker * chunk
+        var end = min(begin + chunk, n)
+        var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var negative = False
+        for i in range(begin, end):
+            if p[i] < 0:
+                negative = True
+        if negative:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flag_at)[worker] = UInt8(1)
+
+    host_parallelize(task, tasks)
+    for k in range(tasks):  # small-loop(the workers' flags)
+        if flags[k] != 0:
+            raise Error("ValueError: " + f.path + ": '" + name + "' is stored as uint64 and holds a value past 2**63 - 1, "
+                + "which " + (String("a sparse matrix's index or pointer") if rule == _AS_INDEX else String(
+                "a categorical's code")) + " cannot be (no array is addressed past int64)")
 
 
 def _missing(path: String) -> Error:
@@ -162,12 +245,12 @@ def _member(links: List[H5Link], name: String, path: String) raises -> Int:
 
 
 def _dataset(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String, member: String, name: String,
-             as_i64: Bool) raises:
-    """The group element `key`'s member dataset `member` as the field `name`."""
+             rule: Int) raises:
+    """The group element `key`'s member dataset `member` as the field `name` (`rule` THE WIDTHS)."""
     var path = _child(key, member)
     var o = h5_object(f, _member(links, member, path))
     var d = h5_read_data(f, o, path)
-    _values(out, f, d, o.type_index, name, as_i64)
+    _values(out, f, d, o.type_index, name, rule)
 
 
 def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
@@ -208,7 +291,7 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
             raise _refuse(f, key, enc)
         out.element(key.copy(), enc.copy() if enc.byte_length() > 0 else String("array"))
         var d = h5_read_data(f, o, key)
-        _values(out, f, d, o.type_index, key, False)
+        _values(out, f, d, o.type_index, key, _AS_STORED)
         return
     var legacy = _attr_text(f, attrs, "h5sparse_format")
     var links = h5_links(f, o)
@@ -218,9 +301,9 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         var shape = _attr_numbers(f, attrs, "shape" if enc.byte_length() > 0 else "h5sparse_shape")
         if len(shape) != 2:
             raise Error("ValueError: " + f.path + ": sparse matrix '" + key + "' has no two-value shape attribute")
-        _dataset(f, out, links, key, "data", key + ".data", False)
-        _dataset(f, out, links, key, "indices", key + ".indices", True)
-        _dataset(f, out, links, key, "indptr", key + ".indptr", True)
+        _dataset(f, out, links, key, "data", key + ".data", _AS_STORED)
+        _dataset(f, out, links, key, "indices", key + ".indices", _AS_INDEX)
+        _dataset(f, out, links, key, "indptr", key + ".indptr", _AS_INDEX)
         var which = out.r.named(key + ".shape", FN_I64)
         var dims: List[Int] = [2]
         var dst = out.r.alloc(which, dims)
@@ -229,8 +312,8 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         return
     if enc == "categorical":
         out.element(key.copy(), String("categorical"))
-        _dataset(f, out, links, key, "codes", key + ".codes", True)
-        _dataset(f, out, links, key, "categories", key + ".categories", False)
+        _dataset(f, out, links, key, "codes", key + ".codes", _AS_CODES)
+        _dataset(f, out, links, key, "categories", key + ".categories", _AS_STORED)
         var ordered = _attr_numbers(f, attrs, "ordered")
         var which = out.r.named(key + ".ordered", FN_I64)
         var dims = List[Int]()
@@ -240,8 +323,8 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         return
     if enc == "nullable-integer" or enc == "nullable-boolean" or enc == "nullable-string-array":
         out.element(key.copy(), enc.copy())
-        _dataset(f, out, links, key, "values", key.copy(), False)
-        _dataset(f, out, links, key, "mask", key + ".mask", False)
+        _dataset(f, out, links, key, "values", key.copy(), _AS_STORED)
+        _dataset(f, out, links, key, "mask", key + ".mask", _AS_STORED)
         return
     if enc == "dataframe":
         out.element(key.copy(), String("dataframe"))
@@ -249,7 +332,7 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         if index.byte_length() == 0:
             raise Error("KeyError: \"Unable to synchronously open attribute (can't locate attribute: '_index')\" ("
                 + f.path + ", dataframe '" + key + "')")
-        _dataset(f, out, links, key, index, key + ".index", False)
+        _dataset(f, out, links, key, index, key + ".index", _AS_STORED)
         var columns = _attr_texts(f, attrs, "column-order")
         var bytes = List[UInt8]()
         for c in range(len(columns)):  # small-loop(the frame's column names)

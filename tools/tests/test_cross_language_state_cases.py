@@ -58,10 +58,14 @@ def states(monkeypatch):
 
 def test_the_state_cases_are_normalized_once(states):
     h5ad, imported = states
-    assert [p for *_e, p in h5ad["elements"]] == ["X", "obsm.X_pca", "layers.counts", "var.gene_name"] == h5ad["parts"]
-    assert [e[2] for e in h5ad["elements"]] == ["F32", "F64", "F32", "TEXT"] and h5ad["get_position"] == 1
+    assert [p for *_e, p in h5ad["elements"]] == ["X", "obsm.X_pca", "layers.counts", "var.gene_name",
+                                                  "obs.label"] == h5ad["parts"]
+    assert [e[2] for e in h5ad["elements"]] == ["F32", "F64", "F32", "TEXT", "TEXT"] and h5ad["get_position"] == 1
     # (lane w669) the text element: var's column of n_vars (6) str, an empty one among them, rows x cols 6 x 1
     assert h5ad["elements"][3][:6] == ("var", "gene_name", "TEXT", 6, 1, ["a", "bb", "", "ccc", "dddd", "eeeee"])
+    # (lane w675) the text element of ONE value: obs's column of n_obs (1) str, rows x cols 1 x 1 (a list of one in
+    # every language, R's included)
+    assert h5ad["elements"][4][:6] == ("obs", "label", "TEXT", 1, 1, ["only"])
     assert cl.text_packed(["a", "", "bb"]) == "a\0\0bb\0"
     # the import's input by the catalog's name, its answer the first item of the run's per-output list
     assert imported["input"] == "Input3" and imported["list"] == "outputs" and imported["shape"] == [1, 1, 28, 28]
@@ -91,15 +95,19 @@ def test_c(states):
     # as that TEXT array (digest_field's TEXT branch) and its line's dtype word TEXT
     assert 'static const char sv0_3[] = "a\\000bb\\000\\000ccc\\000dddd\\000eeeee\\000";' in text
     assert ("static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32, "
-            "MOJOLEARN_DTYPE_TEXT};") in text
-    assert "static const int64_t sr0[] = {1, 1, 1, 6};" in text and "static const int64_t sc0[] = {6, 2, 6, 1};" in text
+            "MOJOLEARN_DTYPE_TEXT, MOJOLEARN_DTYPE_TEXT};") in text
+    assert ("static const int64_t sr0[] = {1, 1, 1, 6, 1};" in text
+            and "static const int64_t sc0[] = {6, 2, 6, 1, 1};" in text)
+    # (lane w675) the one-value text element: one NUL-ended value, set as a TEXT array 1 x 1
+    assert 'static const char sv0_4[] = "only\\000";' in text
     assert "print_digest(name, part, bytes, 1, text_form, MOJOLEARN_DTYPE_TEXT);" in text
     assert 'case MOJOLEARN_DTYPE_TEXT: return "TEXT";' in text
     # (lane w657a) the workflow step between the sets and the write
     assert 'call_function("adapters.single_cell.run", 3, step_keys, step_kinds, step_integers, step_texts' in text
     assert text.index('"adapters.single_cell.run"') < text.index('"adapters.h5ad.write_h5ad"')
     assert 'snprintf(path, sizeof path, "%s/%s", dir, file);' in text
-    assert 'static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts", "var.gene_name"};' in text
+    assert ('static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"};'
+            in text)
     assert 'state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs",' in text
     assert 'snprintf(field, sizeof field, "%s.0", list);' in text and "if (made != NULL) remove(made);" in text
 
@@ -244,6 +252,10 @@ def test_r(states):
     # (lane w669) the text element: a character vector set, its get digested as that vector (text_line)
     assert 'slot = "var", key = "gene_name", data = c("a", "bb", "", "ccc", "dddd", "eeeee"))' in text
     assert 'tryCatch(text_line("state_h5ad_round_trip", "var.gene_name", ' in text
+    # (lane w675) the one-value text element: R's length-one character set, its get digested by text_line (which
+    # hands digest as.array(v): a list of one, R's rule for a length-one vector)
+    assert 'slot = "obs", key = "label", data = c("only"))' in text
+    assert 'tryCatch(text_line("state_h5ad_round_trip", "obs.label", ' in text
 
 
 def test_matlab(states):
