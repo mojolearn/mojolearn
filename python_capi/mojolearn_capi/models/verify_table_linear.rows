@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 2 table linear 690246608398303024 9f02e9ccd3374f4ec6d8d7439f5c251eaf76a686f227e224c89a16f52813f898
+MOJOLEARN-VERIFY-DATA 2 table linear 219603972708134361 1504d2967f2a9af6eb9f2a8196ab66458ad904de47ff2b1f87470b02fbed64f4
 unit 6
 linear
 layout 10
@@ -302,9 +302,9 @@ i2709344683;s14:StandardScaleri0;s0:i0;i0;i0;i59;i1;i44;t36;i45;i32;i46;i0;i47;d
 row 645
 0
 i2709344683;s12:MinMaxScaleri0;s0:i0;i0;i0;i59;i1;i44;t36;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t801;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t837;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i3;i44;t849;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i3;i44;t861;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i3;i44;s6:scale_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i3;i44;s4:min_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i3;i44;s5:clip_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t820;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
-row 473
+row 532
 0
-i2709344683;s13:SGDClassifieri0;s0:i0;i6;i0;i13;s0:i7;s4:lossi8;i3;t876;i7;t136;i8;i2;i1;i7;t150;i8;i0;i5;i7;t887;i8;i0;i0;i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t454;.i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t454;.i22;s11:partial_fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t454;.i22;s17:predict_log_probai7;s1:Xi0;i2;i12;i3;i1;i1;t161;i8;i1;.i23;i3;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i52;i3;.
+i2709344683;s13:SGDClassifieri0;s0:i0;i6;i0;i13;s0:i7;s4:lossi8;i3;t876;i7;t136;i8;i2;i1;i7;t150;i8;i0;i5;i7;t887;i8;i0;i0;i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t454;.i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t454;.i22;s11:partial_fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t454;.i22;s17:predict_log_probai7;s1:Xi0;i2;i12;i3;i1;i1;t161;i8;i1;.i23;i3;i44;s0:i45;i16;i46;i0;i47;d0;i48;s0:i49;i0;i50;i-1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i3;i52;i3;.
 row 506
 0
 i2709344683;s12:SGDRegressori0;s0:i0;i0;i0;i13;s0:i7;t136;i8;i2;i1;i7;t150;i8;i0;i5;i7;t887;i8;i0;i0;i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t903;.i22;s3:fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t903;.i22;s11:partial_fiti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i7;s1:yi0;i1;i12;i1;i1;t903;.i22;s7:predicti7;s1:Xi0;i2;i12;i3;i1;i1;t161;i8;i1;.i23;i3;i44;s0:i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i12;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i3;i52;i3;.

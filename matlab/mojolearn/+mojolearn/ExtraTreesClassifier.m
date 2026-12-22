@@ -24,7 +24,7 @@ classdef ExtraTreesClassifier < mojolearn.Model
 %     class_weight: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
 %     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error' (float, default 0.0).
 %     max_samples: Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1) (int|float|None, default null).
-%     monotonic_cst: Only None is accepted (None, default null).
+%     monotonic_cst: Only None is accepted (list|tuple|None, default null).
 %     device: Where the model is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     inference_engine: How `predict` reduces over trees (str, default "auto").
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.

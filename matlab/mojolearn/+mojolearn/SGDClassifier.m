@@ -90,7 +90,7 @@ classdef SGDClassifier < mojolearn.Model
         end
 
         function varargout = predict_log_proba(obj, varargin)
-            %PREDICT_LOG_PROBA  The Python method predict_log_proba. The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'.
+            %PREDICT_LOG_PROBA  The Python method predict_log_proba. The logarithm of predict_proba, computed in its stable form from the decision (log-sigmoid), so it stays finite where a float32 probability would round to 0. Available with loss='log_loss'.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('predict_log_proba', varargin{:});
         end
     end

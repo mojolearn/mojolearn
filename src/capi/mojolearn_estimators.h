@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 690246608398303024LL
+#define MOJOLEARN_SCHEMA_HASH 219603972708134361LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -647,7 +647,6 @@
 #define MOJOLEARN_EST_ELASTICNET_DEVICES 3
 #define MOJOLEARN_EST_ELASTICNET_MODES 3
 /* ElasticNet parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
@@ -660,6 +659,7 @@
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 1000
  *   tol                        number                 fit_data  default 0.0001
+ *   devices                    int_list               construct default null
  * ElasticNet methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, check_input=true) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -681,7 +681,6 @@
 #define MOJOLEARN_EST_LASSO_DEVICES 3
 #define MOJOLEARN_EST_LASSO_MODES 3
 /* Lasso parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   alpha                      number                 fit       default 1.0
  *   selection                  enum                   fit       default "cyclic"
@@ -693,6 +692,7 @@
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 1000
  *   tol                        number                 fit_data  default 0.0001
+ *   devices                    int_list               construct default null
  * Lasso methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, check_input=true) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -714,10 +714,10 @@
 #define MOJOLEARN_EST_CHOLESKY_DEVICES 3
 #define MOJOLEARN_EST_CHOLESKY_MODES 3
 /* Cholesky parameters:
- *   devices                    int_list               construct default null
  *   jitter                     number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * Cholesky methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,n]) -> self
  *   solve              MOJOLEARN_OP_PREDICT (X:F32[n,r]) -> F32[n,r]
@@ -1464,7 +1464,6 @@
 #define MOJOLEARN_EST_PCA_DEVICES 3
 #define MOJOLEARN_EST_PCA_MODES 3
 /* PCA parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   svd_solver                 enum                   fit       default "auto"
  *   tol                        number                 fit       default 0.0
@@ -1476,6 +1475,7 @@
  *   iterated_power             enum                   fit_data  default "auto"
  *   copy                       ignored                fit       default true
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * PCA methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
@@ -1506,7 +1506,6 @@
 #define MOJOLEARN_EST_TRUNCATEDSVD_DEVICES 3
 #define MOJOLEARN_EST_TRUNCATEDSVD_MODES 3
 /* TruncatedSVD parameters:
- *   devices                    int_list               construct default null
  *   tol                        number                 fit       default 0.0
  *   algorithm                  enum                   fit       default "randomized"
  *   numeric_mode               mode                   fit       default null
@@ -1516,6 +1515,7 @@
  *   n_oversamples              number                 fit_data  default 10
  *   random_state               number                 fit_data  default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * TruncatedSVD methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
@@ -1539,8 +1539,6 @@
 #define MOJOLEARN_EST_KERNELDENSITY_DEVICES 3
 #define MOJOLEARN_EST_KERNELDENSITY_MODES 3
 /* KernelDensity parameters:
- *   devices                    int_list               construct default null
- *   rows_per_shard             number                 construct default null
  *   bandwidth                  union                  fit       default 1.0
  *   algorithm                  enum                   fit       default "auto"
  *   atol                       number                 fit       default 0
@@ -1552,6 +1550,8 @@
  *   metric_params              hook                   fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   rows_per_shard             number                 construct default null
  * KernelDensity methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
@@ -1572,7 +1572,6 @@
 #define MOJOLEARN_EST_DBSCAN_DEVICES 3
 #define MOJOLEARN_EST_DBSCAN_MODES 3
 /* DBSCAN parameters:
- *   devices                    int_list               construct default null
  *   prediction_data            truthy                 fit       default false
  *   p                          number                 fit       default null
  *   metric                     enum                   fit       default "euclidean"
@@ -1586,6 +1585,7 @@
  *   n_jobs                     ignored                fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * DBSCAN methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], sample_weight:F32[n]?) -> I32[n]
@@ -2519,8 +2519,6 @@
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESCLASSIFIER_MODES 3
 /* ExtraTreesClassifier parameters:
- *   devices                    int_list               construct default null
- *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -2543,6 +2541,8 @@
  *   max_samples                union                  fit_data  default null
  *   monotonic_cst              refuse_unless_default  fit_data  default null
  *   max_leaf_nodes             number                 fit_data  default null
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  * ExtraTreesClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -2582,8 +2582,6 @@
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR_MODES 3
 /* ExtraTreesRegressor parameters:
- *   devices                    int_list               construct default null
- *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit_xy    default null
  *   inference_engine           enum                   fit_xy    default "auto"
@@ -2605,6 +2603,8 @@
  *   max_samples                union                  fit_data  default null
  *   monotonic_cst              refuse_unless_default  fit_data  default null
  *   max_leaf_nodes             number                 fit_data  default null
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  * ExtraTreesRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -2684,23 +2684,23 @@
 #define MOJOLEARN_EST_COUNTVECTORIZER_DEVICES 3
 #define MOJOLEARN_EST_COUNTVECTORIZER_MODES 3
 /* CountVectorizer parameters:
- *   input                      enum                   fit       default "content"
- *   encoding                   hook                   fit       default "utf-8"
- *   decode_error               enum                   fit       default "strict"
- *   strip_accents              enum                   fit       default null
- *   lowercase                  truthy                 fit       default true
- *   preprocessor               refuse_unless_default  fit       default null
- *   tokenizer                  refuse_unless_default  fit       default null
- *   stop_words                 hook                   fit       default null
- *   token_pattern              hook                   fit       default "(?u)\\b\\w\\w+\\b"
- *   ngram_range                hook                   fit       default [1, 1]
- *   analyzer                   enum                   fit       default "word"
- *   max_df                     hook                   fit       default 1.0
- *   min_df                     hook                   fit       default 1
- *   max_features               number                 fit       default null
- *   vocabulary                 hook                   fit       default null
- *   binary                     truthy                 fit       default false
- *   dtype                      enum                   fit       default "int64"
+ *   input                      enum                   call      default "content"
+ *   encoding                   hook                   call      default "utf-8"
+ *   decode_error               enum                   call      default "strict"
+ *   strip_accents              enum                   call      default null
+ *   lowercase                  truthy                 call      default true
+ *   preprocessor               refuse_unless_default  call      default null
+ *   tokenizer                  refuse_unless_default  call      default null
+ *   stop_words                 hook                   call      default null
+ *   token_pattern              hook                   call      default "(?u)\\b\\w\\w+\\b"
+ *   ngram_range                hook                   call      default [1, 1]
+ *   analyzer                   enum                   call      default "word"
+ *   max_df                     hook                   call      default 1.0
+ *   min_df                     hook                   call      default 1
+ *   max_features               number                 call      default null
+ *   vocabulary                 hook                   call      default null
+ *   binary                     truthy                 call      default false
+ *   dtype                      enum                   call      default "int64"
  *   device                     device                 construct default null
  * CountVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], y:batch[d,1]) -> self
@@ -2720,27 +2720,27 @@
 #define MOJOLEARN_EST_TFIDFVECTORIZER_DEVICES 3
 #define MOJOLEARN_EST_TFIDFVECTORIZER_MODES 3
 /* TfidfVectorizer parameters:
- *   input                      enum                   fit       default "content"
- *   encoding                   hook                   fit       default "utf-8"
- *   decode_error               enum                   fit       default "strict"
- *   strip_accents              enum                   fit       default null
- *   lowercase                  truthy                 fit       default true
- *   preprocessor               refuse_unless_default  fit       default null
- *   tokenizer                  refuse_unless_default  fit       default null
- *   analyzer                   enum                   fit       default "word"
- *   stop_words                 hook                   fit       default null
- *   token_pattern              hook                   fit       default "(?u)\\b\\w\\w+\\b"
- *   ngram_range                hook                   fit       default [1, 1]
- *   max_df                     hook                   fit       default 1.0
- *   min_df                     hook                   fit       default 1
- *   max_features               number                 fit       default null
- *   vocabulary                 hook                   fit       default null
- *   binary                     truthy                 fit       default false
- *   dtype                      enum                   fit       default "float64"
- *   norm                       enum                   fit       default "l2"
- *   use_idf                    truthy                 fit       default true
- *   smooth_idf                 truthy                 fit       default true
- *   sublinear_tf               truthy                 fit       default false
+ *   input                      enum                   call      default "content"
+ *   encoding                   hook                   call      default "utf-8"
+ *   decode_error               enum                   call      default "strict"
+ *   strip_accents              enum                   call      default null
+ *   lowercase                  truthy                 call      default true
+ *   preprocessor               refuse_unless_default  call      default null
+ *   tokenizer                  refuse_unless_default  call      default null
+ *   analyzer                   enum                   call      default "word"
+ *   stop_words                 hook                   call      default null
+ *   token_pattern              hook                   call      default "(?u)\\b\\w\\w+\\b"
+ *   ngram_range                hook                   call      default [1, 1]
+ *   max_df                     hook                   call      default 1.0
+ *   min_df                     hook                   call      default 1
+ *   max_features               number                 call      default null
+ *   vocabulary                 hook                   call      default null
+ *   binary                     truthy                 call      default false
+ *   dtype                      enum                   call      default "float64"
+ *   norm                       enum                   call      default "l2"
+ *   use_idf                    truthy                 call      default true
+ *   smooth_idf                 truthy                 call      default true
+ *   sublinear_tf               truthy                 call      default false
  *   device                     device                 construct default null
  * TfidfVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], y:batch[d,1]) -> self
@@ -2761,22 +2761,22 @@
 #define MOJOLEARN_EST_HASHINGVECTORIZER_DEVICES 3
 #define MOJOLEARN_EST_HASHINGVECTORIZER_MODES 3
 /* HashingVectorizer parameters:
- *   input                      enum                   fit       default "content"
- *   encoding                   hook                   fit       default "utf-8"
- *   decode_error               enum                   fit       default "strict"
- *   strip_accents              enum                   fit       default null
- *   lowercase                  truthy                 fit       default true
- *   preprocessor               refuse_unless_default  fit       default null
- *   tokenizer                  refuse_unless_default  fit       default null
- *   stop_words                 hook                   fit       default null
- *   token_pattern              hook                   fit       default "(?u)\\b\\w\\w+\\b"
- *   ngram_range                hook                   fit       default [1, 1]
- *   analyzer                   enum                   fit       default "word"
- *   n_features                 number                 fit       default 1048576
- *   binary                     truthy                 fit       default false
- *   norm                       enum                   fit       default "l2"
- *   alternate_sign             truthy                 fit       default true
- *   dtype                      enum                   fit       default "float64"
+ *   input                      enum                   call      default "content"
+ *   encoding                   hook                   call      default "utf-8"
+ *   decode_error               enum                   call      default "strict"
+ *   strip_accents              enum                   call      default null
+ *   lowercase                  truthy                 call      default true
+ *   preprocessor               refuse_unless_default  call      default null
+ *   tokenizer                  refuse_unless_default  call      default null
+ *   stop_words                 hook                   call      default null
+ *   token_pattern              hook                   call      default "(?u)\\b\\w\\w+\\b"
+ *   ngram_range                hook                   call      default [1, 1]
+ *   analyzer                   enum                   call      default "word"
+ *   n_features                 number                 call      default 1048576
+ *   binary                     truthy                 call      default false
+ *   norm                       enum                   call      default "l2"
+ *   alternate_sign             truthy                 call      default true
+ *   dtype                      enum                   call      default "float64"
  *   device                     device                 construct default null
  * HashingVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n]?, y:batch[d,1]?) -> self
@@ -2793,10 +2793,10 @@
 #define MOJOLEARN_EST_TFIDFTRANSFORMER_DEVICES 3
 #define MOJOLEARN_EST_TFIDFTRANSFORMER_MODES 3
 /* TfidfTransformer parameters:
- *   norm                       enum                   fit       default "l2"
- *   use_idf                    truthy                 fit       default true
- *   smooth_idf                 truthy                 fit       default true
- *   sublinear_tf               truthy                 fit       default false
+ *   norm                       enum                   call      default "l2"
+ *   use_idf                    truthy                 call      default true
+ *   smooth_idf                 truthy                 call      default true
+ *   sublinear_tf               truthy                 call      default false
  *   device                     device                 construct default null
  * TfidfTransformer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[n,d]) -> self
@@ -2815,10 +2815,10 @@
 #define MOJOLEARN_EST_FEATUREHASHER_DEVICES 3
 #define MOJOLEARN_EST_FEATUREHASHER_MODES 3
 /* FeatureHasher parameters:
- *   n_features                 number                 fit       default 1048576
- *   input_type                 enum                   fit       default "dict"
- *   dtype                      enum                   fit       default "float64"
- *   alternate_sign             truthy                 fit       default true
+ *   n_features                 number                 call      default 1048576
+ *   input_type                 enum                   call      default "dict"
+ *   dtype                      enum                   call      default "float64"
+ *   alternate_sign             truthy                 call      default true
  *   device                     device                 construct default null
  * FeatureHasher methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (, *, X=null, *, y=null) -> self
@@ -2833,10 +2833,10 @@
 #define MOJOLEARN_EST_DICTVECTORIZER_DEVICES 3
 #define MOJOLEARN_EST_DICTVECTORIZER_MODES 3
 /* DictVectorizer parameters:
- *   dtype                      enum                   fit       default "float64"
- *   separator                  hook                   fit       default "="
- *   sparse                     truthy                 fit       default true
- *   sort                       truthy                 fit       default true
+ *   dtype                      enum                   call      default "float64"
+ *   separator                  hook                   call      default "="
+ *   sparse                     truthy                 call      default true
+ *   sort                       truthy                 call      default true
  *   device                     device                 construct default null
  * DictVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (, *, X=null) -> self
@@ -2965,8 +2965,6 @@
 #define MOJOLEARN_EST_ARIMA_DEVICES 3
 #define MOJOLEARN_EST_ARIMA_MODES 3
 /* ARIMA parameters:
- *   devices                    int_list               construct default null
- *   series_per_shard           number                 construct default null
  *   device                     device                 construct default null
  *   order                      int_list               construct default [1, 0, 0]
  *   seasonal_order             int_list               construct default [0, 0, 0, 0]
@@ -2976,6 +2974,8 @@
  *   verbose                    ignored                construct default false
  *   output_type                refuse_unless_default  construct default null
  *   numeric_mode               mode                   fit       default null
+ *   devices                    int_list               construct default null
+ *   series_per_shard           number                 construct default null
  * ARIMA methods:
  *   fit                MOJOLEARN_OP_FIT (y:F32[s,o], exog:F32[s,o,e]?) -> self
  *   forecast           MOJOLEARN_OP_PREDICT query 0 (exog:F32[s,h,e]?, *, steps=null) -> F32[s,h]
@@ -3310,8 +3310,6 @@
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING_DEVICES 3
 #define MOJOLEARN_EST_EXPONENTIALSMOOTHING_MODES 3
 /* ExponentialSmoothing parameters:
- *   devices                    int_list               construct default null
- *   series_per_shard           number                 construct default null
  *   device                     device                 construct default null
  *   ts_num                     number                 construct default 1
  *   seasonal_periods           number                 construct default 2
@@ -3320,6 +3318,8 @@
  *   initialization_method      enum                   construct default "estimated"
  *   eps                        number                 construct default 0.00224
  *   endog                      array                  construct default null
+ *   devices                    int_list               construct default null
+ *   series_per_shard           number                 construct default null
  * ExponentialSmoothing methods:
  *   fit                MOJOLEARN_OP_FIT () -> self
  *   predict            MOJOLEARN_OP_PREDICT (, *, start=0, *, end=null, *, index=null) -> F32[t,s]
@@ -3410,8 +3410,6 @@
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_RANDOMFORESTCLASSIFIER_MODES 3
 /* RandomForestClassifier parameters:
- *   devices                    int_list               construct default null
- *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   inference_engine           enum                   fit_xy    default "auto"
  *   numeric_mode               mode                   fit_xy    default null
@@ -3438,6 +3436,8 @@
  *   random_state               number                 fit_xy    default null
  *   n_streams                  number                 fit_xy    default 4
  *   max_batch_size             number                 fit_xy    default 4096
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  * RandomForestClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -3477,8 +3477,6 @@
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_RANDOMFORESTREGRESSOR_MODES 3
 /* RandomForestRegressor parameters:
- *   devices                    int_list               construct default null
- *   trees_per_shard            number                 construct default null
  *   device                     device                 construct default null
  *   inference_engine           enum                   fit_xy    default "auto"
  *   numeric_mode               mode                   fit_xy    default null
@@ -3504,6 +3502,8 @@
  *   random_state               number                 fit_xy    default null
  *   n_streams                  number                 fit_xy    default 4
  *   max_batch_size             number                 fit_xy    default 4096
+ *   devices                    int_list               construct default null
+ *   trees_per_shard            number                 construct default null
  * RandomForestRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -3583,7 +3583,6 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTING_MODES 3
 /* GradientBoosting parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   loss                       enum                   construct default "RMSE"
  *   reg_alpha                  hook                   construct default null
@@ -3637,6 +3636,7 @@
  *   use_best_model             truthy                 fit       default null
  *   boost_from_average         truthy                 fit       default null
  *   numeric_mode               mode                   fit       default null
+ *   devices                    int_list               construct default null
  * GradientBoosting methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, eval_set=null, *, group_id=null, *, subgroup_id=null, *, pairs=null, *, pairs_weight=null, *, eval_at=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -3669,7 +3669,6 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTINGCLASSIFIER_MODES 3
 /* GradientBoostingClassifier parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   learning_rate              number                 fit       default 0.1
@@ -3692,6 +3691,7 @@
  *   tol                        number                 fit       default 0.0001
  *   ccp_alpha                  refuse_unless_default  fit       default 0.0
  *   loss                       hook                   fit       default "log_loss"
+ *   devices                    int_list               construct default null
  * GradientBoostingClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, *, eval_set=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -3730,7 +3730,6 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTINGREGRESSOR_MODES 3
 /* GradientBoostingRegressor parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   learning_rate              number                 fit       default 0.1
@@ -3754,6 +3753,7 @@
  *   tol                        number                 fit       default 0.0001
  *   ccp_alpha                  refuse_unless_default  fit       default 0.0
  *   loss                       hook                   fit       default "squared_error"
+ *   devices                    int_list               construct default null
  * GradientBoostingRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, eval_set=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -3883,7 +3883,6 @@
 #define MOJOLEARN_EST_ORDEREDRMSE_DEVICES 3
 #define MOJOLEARN_EST_ORDEREDRMSE_MODES 3
 /* OrderedRMSE parameters:
- *   devices                    int_list               construct default null
  *   n_estimators               number                 construct default 100
  *   max_depth                  number                 construct default 6
  *   border_count               number                 construct default 128
@@ -3891,6 +3890,7 @@
  *   l2_leaf_reg                number                 construct default 3.0
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
+ *   devices                    int_list               construct default null
  * OrderedRMSE methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, permutation=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -3919,13 +3919,13 @@
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICES 3
 #define MOJOLEARN_EST_EXPERIMENTALTWOLEVELFEATUREFREQ_MODES 3
 /* ExperimentalTwoLevelFeatureFreq parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   learning_rate              number                 fit       default 0.03
  *   l2_leaf_reg                number                 fit       default 3.0
  *   random_state               number                 fit       default 0
  *   sources                    hook                   construct default null
  *   numeric_mode               mode                   fit       default null
+ *   devices                    int_list               construct default null
  * ExperimentalTwoLevelFeatureFreq methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -4177,7 +4177,6 @@
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANPROCESSREGRESSOR_MODES 3
 /* GaussianProcessRegressor parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     estimator              fit       default null
@@ -4188,6 +4187,7 @@
  *   n_targets                  refuse_unless_default  fit       default null
  *   random_state               number                 fit       default null
  *   alpha                      number                 fit       default 9.5367431640625e-07
+ *   devices                    int_list               construct default null
  * GaussianProcessRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -4222,7 +4222,6 @@
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANPROCESSCLASSIFIER_MODES 3
 /* GaussianProcessClassifier parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     estimator              fit       default null
@@ -4234,6 +4233,7 @@
  *   multi_class                enum                   fit       default "one_vs_rest"
  *   n_jobs                     ignored                fit       default null
  *   random_state               ignored                fit       default null
+ *   devices                    int_list               construct default null
  * GaussianProcessClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -4528,7 +4528,6 @@
 #define MOJOLEARN_EST_HDBSCAN_DEVICES 3
 #define MOJOLEARN_EST_HDBSCAN_MODES 3
 /* HDBSCAN parameters:
- *   devices                    int_list               construct default null
  *   min_cluster_size           number                 fit_data  default 5
  *   max_cluster_size           number                 fit_data  default null
  *   min_samples                number                 fit_data  default null
@@ -4547,6 +4546,7 @@
  *   numeric_mode               mode                   fit_data  default null
  *   allow_single_cluster       truthy                 fit_data  default false
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * HDBSCAN methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n]?) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], y:F32[n]?) -> I32[n]
@@ -4582,7 +4582,6 @@
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_AGGLOMERATIVECLUSTERING_MODES 3
 /* AgglomerativeClustering parameters:
- *   devices                    int_list               construct default null
  *   linkage                    enum                   fit_xy    default "ward"
  *   connectivity               union                  fit_xy    default null
  *   metric                     enum                   fit_xy    default "euclidean"
@@ -4592,6 +4591,7 @@
  *   compute_distances          truthy                 fit_xy    default false
  *   prediction_data            truthy                 fit_xy    default false
  *   n_clusters                 number                 fit_data  default 2
+ *   devices                    int_list               construct default null
  * AgglomerativeClustering methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], connectivity[]) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d], connectivity[]) -> I32[n]
@@ -4616,7 +4616,6 @@
 #define MOJOLEARN_EST_ISOLATIONFOREST_DEVICES 3
 #define MOJOLEARN_EST_ISOLATIONFOREST_MODES 3
 /* IsolationForest parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   n_estimators               number                 fit       default 100
  *   max_samples                union                  fit       default "auto"
@@ -4630,6 +4629,7 @@
  *   output_type                refuse_unless_default  fit       default null
  *   bootstrap                  truthy                 fit       default false
  *   numeric_mode               mode                   fit_xy    default null
+ *   devices                    int_list               construct default null
  * IsolationForest methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F64[n]
@@ -4658,7 +4658,6 @@
 #define MOJOLEARN_EST_NYSTROEM_DEVICES 3
 #define MOJOLEARN_EST_NYSTROEM_MODES 3
 /* Nystroem parameters:
- *   devices                    int_list               construct default null
  *   kernel                     enum                   fit       default "rbf"
  *   degree                     number                 fit       default null
  *   n_components               number                 fit       default 100
@@ -4669,6 +4668,7 @@
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  *   n_jobs                     ignored                fit       default null
+ *   devices                    int_list               construct default null
  * Nystroem methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,q]
@@ -4691,13 +4691,13 @@
 #define MOJOLEARN_EST_RBFSAMPLER_DEVICES 3
 #define MOJOLEARN_EST_RBFSAMPLER_MODES 3
 /* RBFSampler parameters:
- *   devices                    int_list               construct default null
- *   rows_per_shard             number                 construct default null
  *   gamma                      union                  fit       default 1.0
  *   n_components               number                 fit       default 100
  *   random_state               number                 fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   rows_per_shard             number                 construct default null
  * RBFSampler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,q]
@@ -4718,7 +4718,6 @@
 #define MOJOLEARN_EST_KERNELRIDGE_DEVICES 3
 #define MOJOLEARN_EST_KERNELRIDGE_MODES 3
 /* KernelRidge parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  *   kernel_params              ignored                fit_xy    default null
@@ -4727,6 +4726,7 @@
  *   gamma                      union                  fit_xy    default null
  *   coef0                      number                 fit_xy    default 1.0
  *   alpha                      number                 fit_xy    default 1.0
+ *   devices                    int_list               construct default null
  * KernelRidge methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -4746,7 +4746,6 @@
 #define MOJOLEARN_EST_SVC_DEVICES 3
 #define MOJOLEARN_EST_SVC_MODES 3
 /* SVC parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit       default "rbf"
  *   gamma                      union                  fit       default "scale"
@@ -4765,6 +4764,7 @@
  *   class_weight               union                  fit       default null
  *   decision_function_shape    enum                   fit       default "ovr"
  *   break_ties                 truthy                 fit       default false
+ *   devices                    int_list               construct default null
  * SVC methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,c]
@@ -4797,7 +4797,6 @@
 #define MOJOLEARN_EST_SVR_DEVICES 3
 #define MOJOLEARN_EST_SVR_MODES 3
 /* SVR parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     enum                   fit       default "rbf"
  *   gamma                      union                  fit       default "scale"
@@ -4812,6 +4811,7 @@
  *   nochange_steps             number                 fit       default 1000
  *   verbose                    ignored                fit       default false
  *   output_type                refuse_unless_default  fit       default null
+ *   devices                    int_list               construct default null
  * SVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -4837,7 +4837,6 @@
 #define MOJOLEARN_EST_KMEANS_DEVICES 3
 #define MOJOLEARN_EST_KMEANS_MODES 3
 /* KMeans parameters:
- *   devices                    int_list               construct default null
  *   init                       union                  fit       default "k-means++"
  *   metric                     enum                   fit       default "euclidean"
  *   oversampling_factor        number                 fit       default 2.0
@@ -4852,6 +4851,7 @@
  *   algorithm                  enum                   fit       default "lloyd"
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * KMeans methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -4879,7 +4879,6 @@
 #define MOJOLEARN_EST_LINEARREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_LINEARREGRESSION_MODES 3
 /* LinearRegression parameters:
- *   devices                    int_list               construct default null
  *   copy_X                     ignored                fit       default true
  *   tol                        ignored                fit       default 1e-06
  *   n_jobs                     ignored                fit       default null
@@ -4887,6 +4886,7 @@
  *   fit_intercept              truthy                 fit       default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * LinearRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
@@ -4905,7 +4905,6 @@
 #define MOJOLEARN_EST_RIDGE_DEVICES 3
 #define MOJOLEARN_EST_RIDGE_MODES 3
 /* Ridge parameters:
- *   devices                    int_list               construct default null
  *   alpha                      number                 fit_xy    default 1.0
  *   solver                     enum                   fit_xy    default "auto"
  *   copy_X                     ignored                fit_xy    default true
@@ -4916,6 +4915,7 @@
  *   fit_intercept              truthy                 fit_xy    default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * Ridge methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -5056,10 +5056,10 @@
  *   resident                   number                 construct default null
  *   step_result                enum                   construct default null
  *   device                     device                 construct default null
- *   devices                    ignored                construct default null
  *   logical_shards             number                 construct default 1
  *   pool_optimizer             number                 construct default null
  *   schedule                   enum                   construct default "replica"
+ *   devices                    ignored                construct default null
  * LanguageModelTrainer methods:
  *   loss_bits          MOJOLEARN_OP_TRANSFORM query 21 (X:given[b,l]) -> (bits I64)
  *   parameters_sha256  MOJOLEARN_OP_TRANSFORM query 24 () -> (sha256 U8)
@@ -5109,10 +5109,10 @@
  *   path                       hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
- *   devices                    ignored                construct default null
  *   logical_shards             number                 construct default 1
  *   pool_optimizer             number                 construct default null
  *   schedule                   enum                   construct default "replica"
+ *   devices                    ignored                construct default null
  * LanguageModelTrainer.from_checkpoint methods:
  * LanguageModelTrainer.from_checkpoint attributes:
  */
@@ -5127,10 +5127,10 @@
  *   path                       hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
- *   devices                    ignored                construct default null
  *   logical_shards             number                 construct default 1
  *   pool_optimizer             number                 construct default null
  *   schedule                   enum                   construct default "replica"
+ *   devices                    ignored                construct default null
  * LanguageModelTrainer.from_checkpoint_binary methods:
  * LanguageModelTrainer.from_checkpoint_binary attributes:
  */
@@ -5145,10 +5145,10 @@
  *   encoded                    hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
- *   devices                    ignored                construct default null
  *   logical_shards             number                 construct default 1
  *   pool_optimizer             number                 construct default null
  *   schedule                   enum                   construct default "replica"
+ *   devices                    ignored                construct default null
  * LanguageModelTrainer.from_checkpoint_bytes methods:
  * LanguageModelTrainer.from_checkpoint_bytes attributes:
  */
@@ -5655,7 +5655,6 @@
 #define MOJOLEARN_EST_LOGISTICREGRESSION_DEVICES 3
 #define MOJOLEARN_EST_LOGISTICREGRESSION_MODES 3
 /* LogisticRegression parameters:
- *   devices                    int_list               construct default null
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "deprecated"
  *   solver                     enum                   fit       default "lbfgs"
@@ -5674,6 +5673,7 @@
  *   max_iter                   number                 fit_data  default 100
  *   linesearch_max_iter        number                 fit_data  default 50
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * LogisticRegression methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,t]
@@ -5736,7 +5736,6 @@
 #define MOJOLEARN_EST_UMAP_DEVICES 3
 #define MOJOLEARN_EST_UMAP_MODES 3
 /* UMAP parameters:
- *   devices                    int_list               construct default null
  *   device                     device                 construct default null
  *   n_neighbors                number                 construct default 15
  *   n_components               number                 construct default 2
@@ -5761,6 +5760,7 @@
  *   target_n_neighbors         number                 fit_data  default -1
  *   target_metric              enum                   fit_data  default "categorical"
  *   numeric_mode               mode                   fit       default null
+ *   devices                    int_list               construct default null
  * UMAP methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,t]?, graph[]) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]?, y:F32[n,t]?, graph[]) -> F32[n,c]
@@ -6227,7 +6227,6 @@
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_DEVICES 3
 #define MOJOLEARN_EST_GAUSSIANMIXTURE_MODES 3
 /* GaussianMixture parameters:
- *   devices                    int_list               construct default null
  *   n_init                     number                 fit       default 1
  *   warm_start                 truthy                 fit       default false
  *   covariance_type            enum                   fit       default "full"
@@ -6244,6 +6243,7 @@
  *   verbose_interval           ignored                fit       default 10
  *   numeric_mode               mode                   fit_xy    default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * GaussianMixture methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
@@ -6679,9 +6679,6 @@
 #define MOJOLEARN_EST_NEARESTNEIGHBORS_DEVICES 3
 #define MOJOLEARN_EST_NEARESTNEIGHBORS_MODES 3
 /* NearestNeighbors parameters:
- *   devices                    int_list               construct default null
- *   rows_per_shard             number                 construct default null
- *   reference_rows_per_shard   number                 construct default null
  *   algorithm                  enum                   fit       default "auto"
  *   metric                     enum                   fit       default "minkowski"
  *   p                          number                 fit       default 2
@@ -6692,6 +6689,9 @@
  *   n_jobs                     ignored                fit       default null
  *   metric_params              refuse_unless_default  fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   rows_per_shard             number                 construct default null
+ *   reference_rows_per_shard   number                 construct default null
  * NearestNeighbors methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   kneighbors         MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, n_neighbors=null, *, return_distance=true) -> (distances F32[n,k], indices I64[n,k])
@@ -6715,9 +6715,6 @@
 #define MOJOLEARN_EST_KNEIGHBORSCLASSIFIER_DEVICES 3
 #define MOJOLEARN_EST_KNEIGHBORSCLASSIFIER_MODES 3
 /* KNeighborsClassifier parameters:
- *   devices                    int_list               construct default null
- *   rows_per_shard             number                 construct default null
- *   reference_rows_per_shard   number                 construct default null
  *   algorithm                  enum                   fit       default "auto"
  *   metric                     enum                   fit       default "minkowski"
  *   p                          number                 fit       default 2
@@ -6728,6 +6725,9 @@
  *   n_jobs                     ignored                fit       default null
  *   metric_params              refuse_unless_default  fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   rows_per_shard             number                 construct default null
+ *   reference_rows_per_shard   number                 construct default null
  * KNeighborsClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
@@ -6758,9 +6758,6 @@
 #define MOJOLEARN_EST_KNEIGHBORSREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_KNEIGHBORSREGRESSOR_MODES 3
 /* KNeighborsRegressor parameters:
- *   devices                    int_list               construct default null
- *   rows_per_shard             number                 construct default null
- *   reference_rows_per_shard   number                 construct default null
  *   algorithm                  enum                   fit       default "auto"
  *   metric                     enum                   fit       default "minkowski"
  *   p                          number                 fit       default 2
@@ -6771,6 +6768,9 @@
  *   n_jobs                     ignored                fit       default null
  *   metric_params              refuse_unless_default  fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   rows_per_shard             number                 construct default null
+ *   reference_rows_per_shard   number                 construct default null
  * KNeighborsRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
@@ -6867,7 +6867,6 @@
 #define MOJOLEARN_EST_IVFINDEX_DEVICES 3
 #define MOJOLEARN_EST_IVFINDEX_MODES 3
 /* IVFIndex parameters:
- *   devices                    int_list               construct default null
  *   n_lists                    number                 fit_xy    default null
  *   kmeans_n_iters             number                 fit_xy    default 20
  *   random_state               number                 fit_xy    default 0
@@ -6876,6 +6875,7 @@
  *   n_neighbors                number                 call      default 8
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
  * IVFIndex methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   search             MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d], filter[]) -> (distances F32[n,k], indices I32[n,k])
@@ -10684,13 +10684,13 @@
 #define MOJOLEARN_EST_STANDARDSCALER_DEVICES 3
 #define MOJOLEARN_EST_STANDARDSCALER_MODES 3
 /* StandardScaler parameters:
- *   devices                    int_list               construct default null
- *   columns_per_shard          number                 construct default null
  *   copy                       ignored                fit       default true
  *   with_mean                  truthy                 fit       default true
  *   with_std                   truthy                 fit       default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   columns_per_shard          number                 construct default null
  * StandardScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d], *, copy=null) -> F32[n,d]
@@ -10714,13 +10714,13 @@
 #define MOJOLEARN_EST_MINMAXSCALER_DEVICES 3
 #define MOJOLEARN_EST_MINMAXSCALER_MODES 3
 /* MinMaxScaler parameters:
- *   devices                    int_list               construct default null
- *   columns_per_shard          number                 construct default null
  *   copy                       ignored                fit       default true
  *   clip                       truthy                 fit       default false
  *   numeric_mode               mode                   fit       default null
  *   feature_range              numbers                fit       default [0, 1]
  *   device                     device                 construct default null
+ *   devices                    int_list               construct default null
+ *   columns_per_shard          number                 construct default null
  * MinMaxScaler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
@@ -11777,7 +11777,6 @@
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_DEVICES 3
 #define MOJOLEARN_EST_SPECTRALCLUSTERING_MODES 3
 /* SpectralClustering parameters:
- *   devices                    int_list               construct default null
  *   affinity                   enum                   fit       default "rbf"
  *   assign_labels              enum                   fit       default "kmeans"
  *   prediction_data            truthy                 fit       default false
@@ -11794,6 +11793,7 @@
  *   n_init                     number                 fit       default 10
  *   n_neighbors                number                 fit       default 10
  *   n_components               number                 fit       default null
+ *   devices                    int_list               construct default null
  * SpectralClustering methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
