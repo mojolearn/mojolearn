@@ -170,8 +170,10 @@ end
         @test live_states() == before - 1
     end
 
-    # THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype
-    # must reach it in its word (every Julia array is described: its bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+    # THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane
+    # w691, ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's
+    # element dtype from its descriptor as the core does (every Julia array is described: its bare
+    # MOJOLEARN_LAYOUT_STRIDED word was read as float32; this runtime's copy of the words is deleted)
     @testset "the sizing call carries each array's dtype" begin
         for (a, word, shape) in ((Bool[1 0 1; 0 1 1], "BOOL", "rank=2 shape=2x3"), ([1.0, 2.0, 3.0, 4.0], "F64", "rank=1 shape=4"),
                                  (Float16[1, 2], "F16", "rank=1 shape=2"), (view([1.0 2.0 3.0; 4.0 5.0 6.0], :, 1:2:3), "F64", "rank=2 shape=2x2"))
