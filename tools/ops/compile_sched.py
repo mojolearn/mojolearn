@@ -275,10 +275,55 @@ def free_slots(directory, slots):
     return out
 
 
-def take_slot(directory, slots, me, rank, poll=SLOT_POLL_S, clock=time.sleep):
+#: THE CHECK PROGRAMS' COMPILES ON THE SAME CORES (audit w645a). The box job's native check programs (and the C
+#: library's -O0 compile check) are `pixi run mojo build` lines of tools/ops/native_testsuite.sh and capi_build.sh,
+#: which run beside the library builds and do not pass through this wrapper. They are not made to wait for a core:
+#: native_testsuite.sh times each program from before its `pixi run` (NC_TS_COSTS), and the next plan sizes the check
+#: programs from those seconds (tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME), so a wait inside
+#: the timed span would split the programs otherwise and move their keys; and that script is a FAST_BUILD_INPUTS file
+#: of tools/ops/check_tiers.py, whose edit compiles every fast program again. Instead a library compile counts them:
+#: it takes a free core only while the cores its peers hold plus the running `mojo build` processes that write no
+#: library (`compile_unit` names none) at a nice below FOREIGN_NICE number fewer than the box's cores. So the checks
+#: never wait, their seconds stay their own, and the library compiles fill exactly the cores they leave. The GPU-target
+#: fast check programs run at nice 10 (cpu_box_checks_job.sh run_unit), below every check and test as the GPU-target
+#: libraries are, and are not counted. Read from /proc only when this waiter would otherwise take a core (a few times
+#: per freed core, not per poll); where there is no /proc (macOS), none are counted, the wrapper of before.
+FOREIGN_NICE = 10
+
+
+def foreign_compiles(proc="/proc"):
+    """How many running `mojo build` processes write no library and run at a nice below FOREIGN_NICE (module note
+    above): the check programs' compiles, which hold cores of the box no slot names."""
+    try:
+        names = os.listdir(proc)
+    except OSError:
+        return 0
+    count = 0
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            argv = [w.decode(errors="replace") for w in Path(proc, name, "cmdline").read_bytes().split(b"\0") if w]
+        except OSError:
+            continue
+        if len(argv) < 2 or os.path.basename(argv[0]) != "mojo" or argv[1] != "build":
+            continue
+        if compile_unit(argv)[1] != "?":
+            continue   # a library compile: the core it holds is a slot
+        try:
+            nice = int(Path(proc, name, "stat").read_text().rsplit(")", 1)[1].split()[16])
+        except (OSError, ValueError, IndexError):
+            nice = 0
+        if nice < FOREIGN_NICE:
+            count += 1
+    return count
+
+
+def take_slot(directory, slots, me, rank, poll=SLOT_POLL_S, clock=time.sleep, others=foreign_compiles):
     """Wait for a compile core (module note THE BOX'S COMPILE CORES): this process's entry `me` (its pid) waits in
-    <directory>/wait with its `rank`; a waiter takes a free core when fewer waiters rank before it than cores are free.
-    Returns (the descriptor holding the core's lock, its index). The waiting entry is removed by the caller."""
+    <directory>/wait with its `rank`; a waiter takes a free core when fewer waiters rank before it than cores are free,
+    the cores the check programs' compiles hold (`others`, THE CHECK PROGRAMS' COMPILES ON THE SAME CORES) not counted
+    as free. Returns (the descriptor holding the core's lock, its index). The waiting entry is removed by the caller."""
     directory = Path(directory)
     while True:
         waiting = read_entries(directory / "wait")
@@ -293,7 +338,7 @@ def take_slot(directory, slots, me, rank, poll=SLOT_POLL_S, clock=time.sleep):
             if theirs < rank:
                 ahead += 1
         free = free_slots(directory, slots)
-        if ahead < len(free):
+        if ahead < len(free) and ahead < len(free) - others():
             for i in free[ahead:] + free[:ahead]:
                 fd = _try_slot(directory, i)
                 if fd is not None:
