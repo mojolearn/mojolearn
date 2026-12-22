@@ -220,7 +220,7 @@ from core.member_schema_run import (
 from core.member_schema_run import schema_attribute_read_dtype  # w2-core-b item 1: a uint8 flag read answers BOOL
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
 from core.member_schema_run import SchemaAttributeRead  # lane core-forms (B6): a read written column-major at any rank
-from core.member_schema_run import schema_method_index, schema_removed_name  # lane w685: the removed names' words
+from capi.removed_names import schema_method_index, schema_removed_name  # lane w685: the removed names' words (a leaf of this root alone, audit w685a)
 from core.result_store import column_major_nd_copy, result_item_bytes  # lane core-forms (B6)
 from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation

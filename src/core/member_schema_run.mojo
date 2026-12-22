@@ -8,8 +8,6 @@ This file resolves a NAME to those words and reads an attribute from a fitted me
 (the C library, the R package through it, the Mojo API) knows where an attribute is stored:
 
   schema_method_find(e, name)            the index of method `name` of estimator `e`, -1 when none
-  schema_method_index(e, name)           the same, or the one refusal of an unknown method (a removed name's words
-                                         name its new spelling: `schema_removed_name`, lane w685)
   schema_attribute_find(e, name)         the index of attribute `name`, -1 when none
   schema_attribute_read(plan, record, state, e, which)
                                          where attribute `which` of the fitted `state` is: its shape, dtype and a
@@ -71,42 +69,8 @@ def schema_method_find(e: SchemaEstimator, name: String) -> Int:
     return -1
 
 
-def schema_removed_name(owner: String, name: String) -> String:
-    """THE REMOVED PUBLIC NAMES (lane w685, 2026-12-23; AGENTS.md "No duplicates": a removed or renamed name is removed
-    outright, no alias): the spelling that replaced method `name` of estimator `owner`, or the constructor named
-    `owner` when `name` is empty; "" when it is no removed name. Read ONLY on the refusal path, after a lookup found
-    nothing (`schema_method_index`, capi/mojolearn_core_capi.mojo `_estimator_index`): a found method, a construction,
-    a fit or a call pays nothing for it. Each row has its docs/TOMBSTONES.md section."""
-    if name.byte_length() == 0:
-        if owner == "Sequential.from_checkpoint":
-            return "Sequential.load(path)"
-        if owner == "LanguageModelTrainer.from_checkpoint":
-            return "LanguageModelTrainer.load(path, ...)"
-        return ""
-    if owner == "Sequential":
-        if name == "save_checkpoint":
-            return "save(path)"
-        if name == "export":
-            return "save(path, optimizer=False)"
-        if name == "upsample3d":
-            return "upsample(size=(d, h, w)) or upsample(scale_factor=(s, s, s)), or mode='trilinear' or dims=3"
-    elif owner == "LanguageModelTrainer":
-        if name == "save_checkpoint" or name == "export_checkpoint":
-            return "save(path)"
-    return ""
-
-
-def schema_method_index(e: SchemaEstimator, name: String) raises -> Int:
-    """The index of method `name` of `e`, or THE core's one refusal of an unknown method in Python's words, naming the
-    new spelling when `name` was removed (`schema_removed_name`; lane w685). Once per lookup by name."""
-    var which = schema_method_find(e, name)
-    if which < 0:
-        var instead = schema_removed_name(e.name, name)
-        if instead.byte_length() > 0:
-            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "': it was removed; use "
-                        + instead)
-        raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
-    return which
+# (audit w685a: schema_removed_name / schema_method_index, lane w685's removed-name refusal, live in
+# capi/removed_names.mojo, a leaf the C library's root alone imports: this file is in every library unit's closure)
 
 
 def schema_attribute_find(e: SchemaEstimator, name: String) -> Int:
