@@ -177,10 +177,31 @@ def test_the_notice_edit_is_a_leaf_the_renderer_names(tmp_path):
     assert "= %d\n" % DEMO.NOTICE_CODE not in record  # the code is free in the record
 
 
+def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):
+    # audit w622a: tools/ops/member_leaves.py, the one reader the five tools share
+    leaves = _load("member_leaves")
+    core = tmp_path / "core"
+    core.mkdir()
+    (core / "member_families.mojo").write_text("comptime MEMBER_FAMILY_A = 0\ncomptime MEMBER_FAMILY_B = 1\n")
+    (core / "member_family_count.mojo").write_text("comptime MEMBER_FAMILY_COUNT = 3\n")
+    (core / "member_family_c.mojo").write_text('comptime MEMBER_FAMILY_C = 2\ncomptime MEMBER_FAMILY_C_NAME = "C"\n')
+    record = core / "member_families.mojo"
+    assert leaves.family_numbers(record) == {"A": 0, "B": 1, "C": 2}
+    assert leaves.family_texts(record)[0] == record.read_text() and len(leaves.family_texts(record)) == 3
+    assert leaves.family_leaf_rels(core) == ["core/member_family_c.mojo", "core/member_family_count.mojo"]
+    (core / "member_family_d.mojo").write_text("comptime MEMBER_FAMILY_D = 1\n")
+    with pytest.raises(leaves.LeafError):
+        leaves.family_numbers(record)
+    (core / "member_notice_code_x.mojo").write_text("comptime MEMBER_NOTICE_X = 32\n")
+    assert [p.name for p in leaves.notice_leaf_paths(core)] == ["member_notice_code_x.mojo"]
+
+
 def test_the_owners_byte_names_each_familys_unit():
     units = [{"unit": "a", "families": [2]}, {"unit": "b", "families": []}, {"unit": "c", "families": [0, 4]}]
     estimators = [{"_family": 1}, {"_family": 5}]
     assert GEN.family_owner_bytes(estimators, units) == "2.0.2."
+    # (audit w622a) a family two units name is the FIRST one's, as the split family map's if-chain answers
+    assert GEN.family_owner_bytes([], [{"unit": "a", "families": [1]}, {"unit": "b", "families": [1]}]) == ".0"
     with pytest.raises(GEN.SchemaError):
         GEN.family_owner_bytes([{"_family": 1000}], units)
 
