@@ -16,7 +16,7 @@ from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
 from mojo_api.member import Member, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
-from mojo_api.estimators_generated import ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, StandardScaler
+from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, StandardScaler, UMAP
 
 
 def one_line(text: String) -> String:
@@ -414,6 +414,25 @@ def case_22() raises:
 
 
 def case_23() raises:
+    """umap."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append("n_neighbors")
+    values.append(named_int(5))
+    keys.append("target_metric")
+    values.append(named_text("l2"))
+    keys.append("n_epochs")
+    values.append(named_int(32))
+    var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+    var model = UMAP(wrapped=Member(String("UMAP"), keys^, values^))
+    model.fit(x, 12, 3)
+    line("umap", "state", model.member.digest())
+    var answer = model.transform(x, 12, 3)
+    var width = len(answer) // 12 if len(answer) >= 12 else 1
+    digest_line("umap", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
+
+
+def case_24() raises:
     """standard_scaler."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -426,7 +445,7 @@ def case_23() raises:
     digest_line("standard_scaler", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_24() raises:
+def case_25() raises:
     """robust_scaler."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -439,7 +458,7 @@ def case_24() raises:
     digest_line("robust_scaler", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_25() raises:
+def case_26() raises:
     """pls."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -453,7 +472,7 @@ def case_25() raises:
     digest_line("pls", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_26() raises:
+def case_27() raises:
     """combat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -468,7 +487,41 @@ def case_26() raises:
     digest_line("combat", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_27() raises:
+def case_28() raises:
+    """spoc."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+    var model = SPoC(wrapped=Member(String("SPoC"), keys^, values^))
+    var y: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]
+    model.fit(x, y, 12, 1, 3)
+    line("spoc", "state", model.member.digest())
+    var answer = model.transform(x, 12, 1, 3)
+    var width = len(answer) // 12 if len(answer) >= 12 else 1
+    digest_line("spoc", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
+
+
+def case_29() raises:
+    """sgd."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append("store_history")
+    values.append(named_bool(True))
+    keys.append("max_iter")
+    values.append(named_int(8))
+    keys.append("random_state")
+    values.append(named_int(0))
+    var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+    var model = SGDClassifier(wrapped=Member(String("SGDClassifier"), keys^, values^))
+    var y: List[Int32] = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]
+    model.fit(x, y, 12, 3, MEMBER_CLASSES_GIVEN)
+    line("sgd", "state", model.member.digest())
+    var answer = model.decision_function(x, 12, 3)
+    var width = len(answer) // 12 if len(answer) >= 12 else 1
+    digest_line("sgd", "decision_function", FunctionArray.f32(answer^, 12, width), "F32", "")
+
+
+def case_30() raises:
     """ledoit_wolf."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -478,7 +531,27 @@ def case_27() raises:
     line("ledoit_wolf", "state", model.member.digest())
 
 
-def case_28() raises:
+def case_31() raises:
+    """cholesky."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var x: List[Float32] = [4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0]
+    var model = Cholesky(wrapped=Member(String("Cholesky"), keys^, values^))
+    model.fit(x, 3, 3)
+    line("cholesky", "state", model.member.digest())
+
+
+def case_32() raises:
+    """page_rank."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var x: List[Float32] = [4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0]
+    var model = PageRank(wrapped=Member(String("PageRank"), keys^, values^))
+    model.fit(x, 3, 3)
+    line("page_rank", "state", model.member.digest())
+
+
+def case_33() raises:
     """imported_tree."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -491,7 +564,7 @@ def case_28() raises:
     digest_line("imported_tree", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_29() raises:
+def case_34() raises:
     """imported_lightgbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -506,7 +579,7 @@ def case_29() raises:
     digest_line("imported_lightgbm", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_30() raises:
+def case_35() raises:
     """imported_catboost."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -519,7 +592,7 @@ def case_30() raises:
     digest_line("imported_catboost", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_31() raises:
+def case_36() raises:
     """lm_embedding."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -535,7 +608,25 @@ def case_31() raises:
     digest_line("lm_embedding", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_32() raises:
+def case_37() raises:
+    """lm_rms_norm."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append("eps")
+    values.append(named_float(0.0))
+    var array_keys = List[String]()
+    var arrays = List[FunctionArray]()
+    var a0: List[Float32] = [1.0, 1.0]
+    array_keys.append("x")
+    arrays.append(FunctionArray.f32(a0^, 1, 2))
+    var a1: List[Float32] = [2.0, 3.0]
+    array_keys.append("weight")
+    arrays.append(FunctionArray.f32(a1^, 2, 0))
+    var answer = function_call(function_id("training.rms_norm_forward"), keys, values, array_keys, arrays)
+    digest_line("lm_rms_norm", "y", output_array(answer, "y", "F32"), "F32", "F64")
+
+
+def case_38() raises:
     """lm_linear."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -551,7 +642,7 @@ def case_32() raises:
     digest_line("lm_linear", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_33() raises:
+def case_39() raises:
     """layer_norm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -566,7 +657,7 @@ def case_33() raises:
     digest_line("layer_norm", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_34() raises:
+def case_40() raises:
     """gcn_conv."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -587,23 +678,7 @@ def case_34() raises:
     digest_line("gcn_conv", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_35() raises:
-    """spectral_conv1d."""
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    var array_keys = List[String]()
-    var arrays = List[FunctionArray]()
-    var a0: List[Float32] = [1.0, 3.0]
-    array_keys.append("x")
-    arrays.append(FunctionArray.f32(a0^, 1, 2))
-    var a1: List[Float32] = [1.0, 0.0]
-    array_keys.append("weight")
-    arrays.append(FunctionArray.f32(a1^, 1, 2))
-    var answer = function_call(function_id("neuralops.spectral_conv1d"), keys, values, array_keys, arrays)
-    digest_line("spectral_conv1d", "y", output_array(answer, "y", "F32"), "F32", "F64")
-
-
-def case_36() raises:
+def case_41() raises:
     """cumsum."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -616,7 +691,7 @@ def case_36() raises:
     digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")
 
 
-def case_37() raises:
+def case_42() raises:
     """linkage."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -629,7 +704,7 @@ def case_37() raises:
     digest_line("linkage", "Z", output_array(answer, "Z", "F64"), "F64", "")
 
 
-def case_38() raises:
+def case_43() raises:
     """inverse."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -642,7 +717,7 @@ def case_38() raises:
     digest_line("inverse", "ainv", output_array(answer, "ainv", "F32"), "F32", "F64")
 
 
-def case_39() raises:
+def case_44() raises:
     """cumulative_trapezoid."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -658,6 +733,49 @@ def case_39() raises:
     arrays.append(FunctionArray.f64(a1^, 4, 0))
     var answer = function_call(function_id("integrate.cumulative_trapezoid"), keys, values, array_keys, arrays)
     digest_line("cumulative_trapezoid", "res", output_array(answer, "res", "F64"), "F64", "")
+
+
+def case_45() raises:
+    """heat."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append("diffusivity")
+    values.append(named_float(1.0))
+    keys.append("dt")
+    values.append(named_float(0.1))
+    keys.append("steps")
+    values.append(named_int(1))
+    var array_keys = List[String]()
+    var arrays = List[FunctionArray]()
+    var a0: List[Float64] = [0.0, 1.0, 0.0]
+    array_keys.append("u0")
+    arrays.append(FunctionArray.f64(a0^, 3, 0))
+    var answer = function_call(function_id("pde.heat"), keys, values, array_keys, arrays)
+    digest_line("heat", "u", output_array(answer, "u", "F32"), "F32", "F64")
+
+
+def case_46() raises:
+    """simulate_gbm."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    keys.append("S0")
+    values.append(named_float(1.0))
+    keys.append("mu")
+    values.append(named_float(0.25))
+    keys.append("sigma")
+    values.append(named_float(0.5))
+    keys.append("T")
+    values.append(named_float(1.0))
+    keys.append("n_steps")
+    values.append(named_int(2))
+    keys.append("n_paths")
+    values.append(named_int(2))
+    keys.append("random_state")
+    values.append(named_int(3))
+    var array_keys = List[String]()
+    var arrays = List[FunctionArray]()
+    var answer = function_call(function_id("mcrisk.simulate_gbm"), keys, values, array_keys, arrays)
+    digest_line("simulate_gbm", "paths", output_array(answer, "paths", "F32"), "F32", "F64")
 
 
 def run() raises -> Int:
@@ -784,87 +902,122 @@ def run() raises -> Int:
     try:
         case_23()
     except error:
-        refused("standard_scaler", "state", String(error))
+        refused("umap", "state", String(error))
     ran += 1
     try:
         case_24()
     except error:
-        refused("robust_scaler", "state", String(error))
+        refused("standard_scaler", "state", String(error))
     ran += 1
     try:
         case_25()
     except error:
-        refused("pls", "state", String(error))
+        refused("robust_scaler", "state", String(error))
     ran += 1
     try:
         case_26()
     except error:
-        refused("combat", "state", String(error))
+        refused("pls", "state", String(error))
     ran += 1
     try:
         case_27()
     except error:
-        refused("ledoit_wolf", "state", String(error))
+        refused("combat", "state", String(error))
     ran += 1
     try:
         case_28()
     except error:
-        refused("imported_tree", "predict", String(error))
+        refused("spoc", "state", String(error))
     ran += 1
     try:
         case_29()
     except error:
-        refused("imported_lightgbm", "predict", String(error))
+        refused("sgd", "state", String(error))
     ran += 1
     try:
         case_30()
     except error:
-        refused("imported_catboost", "predict", String(error))
+        refused("ledoit_wolf", "state", String(error))
     ran += 1
     try:
         case_31()
     except error:
-        refused("lm_embedding", "y", String(error))
+        refused("cholesky", "state", String(error))
     ran += 1
     try:
         case_32()
     except error:
-        refused("lm_linear", "y", String(error))
+        refused("page_rank", "state", String(error))
     ran += 1
     try:
         case_33()
     except error:
-        refused("layer_norm", "y", String(error))
+        refused("imported_tree", "predict", String(error))
     ran += 1
     try:
         case_34()
     except error:
-        refused("gcn_conv", "y", String(error))
+        refused("imported_lightgbm", "predict", String(error))
     ran += 1
     try:
         case_35()
     except error:
-        refused("spectral_conv1d", "y", String(error))
+        refused("imported_catboost", "predict", String(error))
     ran += 1
     try:
         case_36()
     except error:
-        refused("cumsum", "result", String(error))
+        refused("lm_embedding", "y", String(error))
     ran += 1
     try:
         case_37()
     except error:
-        refused("linkage", "Z", String(error))
+        refused("lm_rms_norm", "y", String(error))
     ran += 1
     try:
         case_38()
     except error:
-        refused("inverse", "ainv", String(error))
+        refused("lm_linear", "y", String(error))
     ran += 1
     try:
         case_39()
     except error:
+        refused("layer_norm", "y", String(error))
+    ran += 1
+    try:
+        case_40()
+    except error:
+        refused("gcn_conv", "y", String(error))
+    ran += 1
+    try:
+        case_41()
+    except error:
+        refused("cumsum", "result", String(error))
+    ran += 1
+    try:
+        case_42()
+    except error:
+        refused("linkage", "Z", String(error))
+    ran += 1
+    try:
+        case_43()
+    except error:
+        refused("inverse", "ainv", String(error))
+    ran += 1
+    try:
+        case_44()
+    except error:
         refused("cumulative_trapezoid", "res", String(error))
+    ran += 1
+    try:
+        case_45()
+    except error:
+        refused("heat", "u", String(error))
+    ran += 1
+    try:
+        case_46()
+    except error:
+        refused("simulate_gbm", "paths", String(error))
     print("XLANG_END\t" + String(ran))
     return 0
 

@@ -7211,7 +7211,8 @@ def verify_catalog_entry(name, *, source=_FD_F_models_verify_catalog_entry[0], i
         The catalog model's name.
     source : estimator or str or None, default=None
         The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR
-        importers.onnx.read made of it.
+        importers.onnx.read made of it. None: the model's file as the package ships it (MNIST-12, MobileNet V3 Small
+        and BERT-Tiny are packaged), found in the package's models directory or the one MOJOLEARN_MODELS_DIR names.
     numeric_mode : str or None, default=None
         None or this library's mode (the one mode rule).
     cache : str or None, default=None
@@ -20399,10 +20400,10 @@ def murmurhash3_32(key, seed=_FD_F_utils_murmurhash3_32[0], positive=_FD_F_utils
     return _function_call(_F_utils_murmurhash3_32, (), (('key', key, _REQUIRED), ('seed', seed, _FD_F_utils_murmurhash3_32[0]), ('positive', positive, _FD_F_utils_murmurhash3_32[1])))
 
 _F_verification_lanes = _Function('verification.lanes', {}, json_outputs=('value',))
-_FD_F_verification_lanes = (None, None, False, 1, False, False, None, False, None)
+_FD_F_verification_lanes = (None, None, False, 1, False, False, None, False, None, 0)
 
 
-def lanes(*, lanes=_FD_F_verification_lanes[0], profile=_FD_F_verification_lanes[1], quick=_FD_F_verification_lanes[2], repeats=_FD_F_verification_lanes[3], tamper=_FD_F_verification_lanes[4], smoke=_FD_F_verification_lanes[5], out=_FD_F_verification_lanes[6], as_json=_FD_F_verification_lanes[7], units=_FD_F_verification_lanes[8]):
+def lanes(*, lanes=_FD_F_verification_lanes[0], profile=_FD_F_verification_lanes[1], quick=_FD_F_verification_lanes[2], repeats=_FD_F_verification_lanes[3], tamper=_FD_F_verification_lanes[4], smoke=_FD_F_verification_lanes[5], out=_FD_F_verification_lanes[6], as_json=_FD_F_verification_lanes[7], units=_FD_F_verification_lanes[8], slowest=_FD_F_verification_lanes[9]):
     """Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with
     quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between
     runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must
@@ -20433,12 +20434,15 @@ def lanes(*, lanes=_FD_F_verification_lanes[0], profile=_FD_F_verification_lanes
     units : str or None, default=None
         Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...;
         an unknown name is refused with the list). With lanes or profile, the lanes of both.
+    slowest : int, default=0
+        Also print the K slowest tests with their seconds, slowest first (0 to 1000; default 0: only the total time
+        and the tests over the 10-second budget).
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_verification_lanes, (), (('lanes', lanes, _FD_F_verification_lanes[0]), ('profile', profile, _FD_F_verification_lanes[1]), ('quick', quick, _FD_F_verification_lanes[2]), ('repeats', repeats, _FD_F_verification_lanes[3]), ('tamper', tamper, _FD_F_verification_lanes[4]), ('smoke', smoke, _FD_F_verification_lanes[5]), ('out', out, _FD_F_verification_lanes[6]), ('as_json', as_json, _FD_F_verification_lanes[7]), ('units', units, _FD_F_verification_lanes[8])))
+    return _function_call(_F_verification_lanes, (), (('lanes', lanes, _FD_F_verification_lanes[0]), ('profile', profile, _FD_F_verification_lanes[1]), ('quick', quick, _FD_F_verification_lanes[2]), ('repeats', repeats, _FD_F_verification_lanes[3]), ('tamper', tamper, _FD_F_verification_lanes[4]), ('smoke', smoke, _FD_F_verification_lanes[5]), ('out', out, _FD_F_verification_lanes[6]), ('as_json', as_json, _FD_F_verification_lanes[7]), ('units', units, _FD_F_verification_lanes[8]), ('slowest', slowest, _FD_F_verification_lanes[9])))
 
 _F_verification_tamper_test = _Function('verification.tamper_test', {}, json_outputs=('value',))
 _FD_F_verification_tamper_test = (None, False)

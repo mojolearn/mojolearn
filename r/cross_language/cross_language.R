@@ -138,6 +138,8 @@ status <- tryCatch({
   estimator("factor_analysis", function() mojolearn:::factor_analysis(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
   # kernel_pca
   estimator("kernel_pca", function() mojolearn:::kernel_pca(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
+  # umap
+  estimator("umap", function() mojolearn:::umap(n_neighbors = 5L, target_metric = "l2", n_epochs = 32L), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
   # standard_scaler
   estimator("standard_scaler", function() mojolearn:::standard_scaler(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
   # robust_scaler
@@ -146,8 +148,16 @@ status <- tryCatch({
   estimator("pls", function() mojolearn:::pls_regression(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "predict", function(m, X) predict(m, X), "F32")
   # combat
   estimator("combat", function() mojolearn:::com_bat(batch_col = 0L), TRUE, matrix(c(0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5), nrow = 12, ncol = 4, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
+  # spoc
+  estimator("spoc", function() mojolearn:::s_po_c(), TRUE, aperm(array(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), dim = c(3, 1, 12)), c(3, 2, 1)), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "transform", function(m, X) transform(m, X), "F32")
+  # sgd
+  estimator("sgd", function() mojolearn:::sgd_classifier(store_history = TRUE, max_iter = 8L, random_state = 0L), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0L, 0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L, 1L, 1L), "decision_function", function(m, X) decision_function(m, X), "F32")
   # ledoit_wolf
   estimator("ledoit_wolf", function() mojolearn:::ledoit_wolf(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
+  # cholesky
+  estimator("cholesky", function() mojolearn:::cholesky(), TRUE, matrix(c(4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0), nrow = 3, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
+  # page_rank
+  estimator("page_rank", function() mojolearn:::page_rank(), TRUE, matrix(c(4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0), nrow = 3, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
   # imported_tree
   estimator("imported_tree", function() mojolearn:::imported_tree_model(model_str = "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"), FALSE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "predict", function(m, X) predict(m, X), "F32")
   # imported_lightgbm
@@ -177,14 +187,14 @@ end of trees
   estimator("imported_catboost", function() mojolearn:::imported_tree_model(model_str = "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"), FALSE, matrix(c(-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25), nrow = 12, ncol = 1, byrow = TRUE), NULL, "predict", function(m, X) predict(m, X), "F32")
   # lm_embedding
   function_case("lm_embedding", "y", function() mojolearn:::training$embedding_forward(weight = matrix(c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), nrow = 3, ncol = 2, byrow = TRUE), ids = c(2L, 0L)), "F32")
+  # lm_rms_norm
+  function_case("lm_rms_norm", "y", function() mojolearn:::training$rms_norm_forward(x = matrix(c(1.0, 1.0), nrow = 1, ncol = 2, byrow = TRUE), weight = c(2.0, 3.0), eps = 0.0), "F32")
   # lm_linear
   function_case("lm_linear", "y", function() mojolearn:::training$linear_forward(a = matrix(c(1.0, 2.0), nrow = 1, ncol = 2, byrow = TRUE), weight = matrix(c(1.0, 1.0, 2.0, 0.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
   # layer_norm
   function_case("layer_norm", "y", function() mojolearn:::layer_norm_forward(x = matrix(c(1.0, 3.0), nrow = 1, ncol = 2, byrow = TRUE), eps = 0.0), "F32")
   # gcn_conv
   function_case("gcn_conv", "y", function() mojolearn:::neuralops$gcn_conv(x = matrix(c(1.0, 1.0), nrow = 2, ncol = 1, byrow = TRUE), edge_index = matrix(c(0L, 1L), nrow = 2, ncol = 1, byrow = TRUE), weight = matrix(c(1.0), nrow = 1, ncol = 1, byrow = TRUE), normalize = FALSE), "F32")
-  # spectral_conv1d
-  function_case("spectral_conv1d", "y", function() mojolearn:::neuralops$spectral_conv1d(x = matrix(c(1.0, 3.0), nrow = 1, ncol = 2, byrow = TRUE), weight = matrix(c(1.0, 0.0), nrow = 1, ncol = 2, byrow = TRUE)), "F32")
   # cumsum
   function_case("cumsum", "result", function() mojolearn:::cumsum_(a = c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0)), "F32")
   # linkage
@@ -193,6 +203,10 @@ end of trees
   function_case("inverse", "ainv", function() mojolearn:::linalg$inv(a = matrix(c(1.0, 2.0, 3.0, 4.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
   # cumulative_trapezoid
   function_case("cumulative_trapezoid", "res", function() mojolearn:::integrate_fns$cumulative_trapezoid(y = c(1.0, 2.0, 3.0, 5.0), x = c(0.0, 2.0, 6.0, 7.0), initial = 0.0), "F64")
+  # heat
+  function_case("heat", "u", function() mojolearn:::pde$heat(u0 = c(0.0, 1.0, 0.0), diffusivity = 1.0, dt = 0.1, steps = 1L), "F32")
+  # simulate_gbm
+  function_case("simulate_gbm", "paths", function() mojolearn:::mcrisk$simulate_gbm(S0 = 1.0, mu = 0.25, sigma = 0.5, T = 1.0, n_steps = 2L, n_paths = 2L, random_state = 3L), "F32")
   cat("XLANG_END\t", run, "\n", sep = "")
   0L
 }, error = function(e) {

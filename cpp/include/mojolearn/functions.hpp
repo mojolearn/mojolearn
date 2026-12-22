@@ -4,8 +4,6 @@
 // The public functions of the C++ adapter, one namespace per module (tools/ops/adapter_templates/cpp_template.py). Each
 // finds its function ONCE per process by its path (mojolearn_function_find) and calls it by id.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   clip_grad_norm_: writes grads in place: the C++ runtime passes arrays read-only in this pass
 #ifndef MOJOLEARN_CPP_FUNCTIONS_HPP
 #define MOJOLEARN_CPP_FUNCTIONS_HPP
 
@@ -18,7 +16,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1145745849320973312LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(986743458467466683LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6105,7 +6103,7 @@ namespace models {
 /// The parameters of verify_catalog_entry (Python's names); a field left unset is not sent: the core's default applies.
 struct verify_catalog_entry_params {
     std::optional<Value> name;  ///< str, required: The catalog model's name.
-    std::optional<Value> source;  ///< estimator or str or None, default None: The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it.
+    std::optional<Value> source;  ///< estimator or str or None, default None: The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it. None: the model's file as the package ships it (MNIST-12, MobileNet V3 Small and BERT-Tiny are packaged), found in the package's models directory or the one MOJOLEARN_MODELS_DIR names.
     std::optional<Value> numeric_mode;  ///< str or None, default None: None or this library's mode (the one mode rule). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> cache;  ///< str or None, default None: Accepted for call compatibility; the artifact is supplied directly.
     std::optional<Value> device;  ///< str or None, default None: Where the model runs: None on this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -11543,6 +11541,41 @@ inline Outputs residual_dropout_backward(const Input &gradient, const residual_d
 }
 
 } // namespace training
+
+
+/// The parameters of clip_grad_norm_ (Python's names); a field left unset is not sent: the core's default applies.
+struct clip_grad_norm_params {
+    std::optional<Value> max_norm;  ///< float, required: Maximum total norm; must be > 0.
+    std::optional<Value> norm_type;  ///< float, default 2.0: Only 2.0 is supported; any other value is refused by name.
+    std::optional<Value> error_if_nonfinite;  ///< bool, default True: Only True is supported: a non-finite total norm always raises.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> foreach;  ///< None or bool or int or float or str, default None: Must be None: the clip is one fixed launch plan.
+    detail::Pack pack() const { return detail::pack_fields<clip_grad_norm_params>(*this, false, {{"max_norm", &clip_grad_norm_params::max_norm}, {"norm_type", &clip_grad_norm_params::norm_type}, {"error_if_nonfinite", &clip_grad_norm_params::error_if_nonfinite}, {"numeric_mode", &clip_grad_norm_params::numeric_mode}, {"device", &clip_grad_norm_params::device}, {"foreach", &clip_grad_norm_params::foreach}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
+/// Python: clip_grad_norm_(grads, max_norm, norm_type=2.0, error_if_nonfinite=True, numeric_mode=None, *, device=None, foreach=None). Returns the array total_norm (F64 [...]).
+/// grads: written IN PLACE by the core (pass your own writable arrays: each Input views it).
+inline AnyArray clip_grad_norm_(const std::vector<Input> &grads, const clip_grad_norm_params &params = clip_grad_norm_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("clip_grad_norm_");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = grads.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : grads) {
+        names.push_back("grads");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer.take(0);
+}
+
 
 
 /// The parameters of cross_entropy (Python's names); a field left unset is not sent: the core's default applies.
@@ -17610,11 +17643,12 @@ struct lanes_params {
     std::optional<Value> out;  ///< str or None, default None: Write the evidence document there.
     std::optional<Value> as_json;  ///< bool, default False: Print the evidence document instead of the human report.
     std::optional<Value> units;  ///< str or None, default None: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
-    detail::Pack pack() const { return detail::pack_fields<lanes_params>(*this, false, {{"lanes", &lanes_params::lanes}, {"profile", &lanes_params::profile}, {"quick", &lanes_params::quick}, {"repeats", &lanes_params::repeats}, {"tamper", &lanes_params::tamper}, {"smoke", &lanes_params::smoke}, {"out", &lanes_params::out}, {"as_json", &lanes_params::as_json}, {"units", &lanes_params::units}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> slowest;  ///< int, default 0: Also print the K slowest tests with their seconds, slowest first (0 to 1000; default 0: only the total time and the tests over the 10-second budget).
+    detail::Pack pack() const { return detail::pack_fields<lanes_params>(*this, false, {{"lanes", &lanes_params::lanes}, {"profile", &lanes_params::profile}, {"quick", &lanes_params::quick}, {"repeats", &lanes_params::repeats}, {"tamper", &lanes_params::tamper}, {"smoke", &lanes_params::smoke}, {"out", &lanes_params::out}, {"as_json", &lanes_params::as_json}, {"units", &lanes_params::units}, {"slowest", &lanes_params::slowest}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-/// Python: lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None). Returns the JSON text value.
+/// Python: lanes(*, lanes=None, profile=None, quick=False, repeats=1, tamper=False, smoke=False, out=None, as_json=False, units=None, slowest=0). Returns the JSON text value.
 inline std::string lanes(const lanes_params &params = lanes_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("verification.lanes");  // found once per process
     detail::Pack values = params.pack();
