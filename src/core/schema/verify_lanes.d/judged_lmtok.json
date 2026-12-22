@@ -44,6 +44,15 @@
               "state_fields": ["tokenizer"],
               "after": [{"method": "encode", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 9, "data": [116, 104, 101, 32, 116, 104, 101, 109, 101]}], "digest": true,
                          "expect": [{"name": "ids", "dtype": "I32", "shape": [7], "values": [256, 101, 32, 256, 101, 109, 101], "tolerance": 0}]}]},
-   "expect_source": "worked by hand (this test's note): the lowest-rank byte-pair merges of 'the theme' over the 256 bytes, th and he (tiktoken's and Hugging Face's byte-level BPE rule, the same ids)."}
+   "expect_source": "worked by hand (this test's note): the lowest-rank byte-pair merges of 'the theme' over the 256 bytes, th and he (tiktoken's and Hugging Face's byte-level BPE rule, the same ids)."},
+  {"lane": "identity.judged.require-vocabulary", "old_case": "lane w699c: lm_corpus.require_vocabulary of a matching record returns the tokenizer it was given, its encode of 'the theme'", "profile": "identity",
+   "note": "lm_corpus.require_vocabulary(model, tokenizer) with tokenizer the light BpeTokenizer (make 0, construct_of) and model the record {\"data_schedule\": {\"vocabulary\": <that tokenizer's identity>}}. Independent answer (the function's documented contract, by hand): the identities agree, so nothing is refused and the answer is the caller's own tokenizer, unchanged, which encodes 'the theme' as identity.judged.bpe-from-token-bytes works it (th merges before he): 256, 101, 32, 256, 101, 109, 101. The after call runs on the handle the function returned, which stays the lane's make. Tolerance 0. Fault arms w699c-vocabulary-check-inverted (a matching record is refused: the lane is REFUSED on both columns) and w692-bpe-highest-rank-first (WRONG on both columns).",
+   "function": "lm_corpus.require_vocabulary",
+   "verify": {"makes": [{"estimator": "BpeTokenizer.from_token_bytes", "construct_of": "BpeTokenizer"}],
+              "values": [{"key": "model", "kind": "str", "text": "{\"data_schedule\": {\"vocabulary\": {attribute:make:0:identity}}}"}, {"key": "tokenizer", "ref": "make:0"}],
+              "state_fields": ["tokenizer"],
+              "after": [{"method": "encode", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 9, "data": [116, 104, 101, 32, 116, 104, 101, 109, 101]}], "digest": true,
+                         "expect": [{"name": "ids", "dtype": "I32", "shape": [7], "values": [256, 101, 32, 256, 101, 109, 101], "tolerance": 0}]}]},
+   "expect_source": "worked by hand (this test's note): the function returns its argument; the lowest-rank byte-pair merges of 'the theme' (tiktoken's rule)."}
  ]
 }

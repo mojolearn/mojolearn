@@ -1,0 +1,23 @@
+diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
+--- a/x_neighbors/items.mojo
++++ b/x_neighbors/items.mojo
+@@ -917,7 +917,8 @@
+     CIRCULAR CONVOLUTION, which is what their fft / product / real(ifft)
+     computes, here as the direct sum (ascending shift index) with no FFT
+     (DEVIATION 5203). `scr` holds 2*nc floats per row."""
+-    var sg = ftz(identical_sqrt(gamma))
++    # SABOTAGE w699c-pcs-gamma (lane w699c): the feature scaled by gamma, not its square root (the row form)
++    var sg = ftz(gamma)
+     var sc = ftz(identical_sqrt(coef0))
+     var acc_row = scr + t * 2 * nc          # the running product
+     var sk = scr + t * 2 * nc + nc          # this degree's sketch
+@@ -959,7 +960,8 @@
+     into sk[t * nc ..]: the same statements, features ascending."""
+     var r = t // degree
+     var p = t - r * degree
+-    var sg = ftz(identical_sqrt(gamma))
++    # SABOTAGE w699c-pcs-gamma (lane w699c): the same in the split form (the GPU's sketch launch)
++    var sg = ftz(gamma)
+     var sc = ftz(identical_sqrt(coef0))
+     var o = sk + t * nc
+     for h in range(nc):

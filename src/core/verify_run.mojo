@@ -268,7 +268,7 @@ from core.verify_c import (
     verify_c_function_call, verify_c_result_free, verify_c_grid, verify_c_set_params, verify_c_saved_bytes,
     verify_c_loaded, verify_c_param_names, verify_c_param_text, verify_c_attribute_text, verify_c_values_carried,
     verify_c_attribute_shape, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_CLASSES_KEYWORD,
-    verify_c_attribute_values,
+    verify_c_attribute_values, verify_c_present,
     VERIFY_C_DEVICE_CPU, VERIFY_C_DEVICE_DEFAULT,
 )
 from core.member_abi import MEMBER_STATE_LOCKED  # lane w110-verify-c-interface: a pool lane's and the peer's lock test
@@ -2941,6 +2941,40 @@ def _absent_check(lane: VerifyLane, e: Int, scalars: List[ResultArray], fields: 
             + "', which the moved expectation states present")
 
 
+def _attribute_part(handle: Int, stated: String) raises -> ResultArray:
+    """ONE PART OF A CSR ATTRIBUTE (lane w699c, 2026-12-22; a verify lane's "expect_attributes" of "<name>.indptr",
+    "<name>.indices" or "<name>.data": PAGA's connectivities_, which is no numeric array of its own): the attribute as
+    a caller reads it presented (mojolearn_estimator_present, core/verify_c.mojo `verify_c_present`): the RESULT's
+    field of that name, else its item in the order the C library presents a CSR container (indptr, indices, data;
+    formats/single_cell_exec.mojo `_attr_csr` reads the same two forms), copied under the stated name. The RESULT is
+    freed on every path. Once per stated part, after the fit."""
+    var dot = stated.find(".")
+    var name = String(stated[byte=0:dot])
+    var part = String(stated[byte=dot + 1:stated.byte_length()])
+    var at = 0 if part == "indptr" else (1 if part == "indices" else 2)
+    var held = verify_c_present(handle, name)
+    try:
+        var fields = _result_fields(held)
+        verify_c_result_free(held)
+        held = 0
+        for k in range(len(fields)):  # small-loop(the presented attribute's fields: three and the form words)
+            if fields[k].name == stated:
+                return fields[k].copy()
+        var item = 0
+        for k in range(len(fields)):  # small-loop(the same fields: no part by name, so by the container's order)
+            if fields[k].name.startswith("@"):
+                continue
+            if item == at:
+                var out = fields[k].copy()
+                out.name = stated.copy()
+                return out^
+            item += 1
+    except error:
+        verify_c_result_free(held)
+        raise error^
+    raise Error("ValueError: " + _WORDS + "the attribute " + name + " holds no part " + part)
+
+
 def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
     """THE FITTED ATTRIBUTES of a fit-only lane (its digest is the fitted state; 2026-12-15): each entry of
     VERIFY_CALL_ATTRIBUTES names an attribute the schema declares; its run-time shape is read through
@@ -2967,6 +3001,9 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                 if fields[q].name == lane.expect_names[e]:
                     seen = True
             if seen:
+                continue
+            if lane.expect_names[e].find(".") >= 0:
+                fields.append(_attribute_part(handle, lane.expect_names[e]))
                 continue
             var elements = False
             for k in range(e, len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
@@ -4812,7 +4849,14 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
     (the function's inputs are). Once per such field.
     THE ANSWER (audit w684a, `judge`: an untampered run): the lane's entries of its after calls
     (`_after_expectations`) are judged on each after call's kept RESULT fields into `judged`, as a multi-call lane's
-    entries are; a lane that states none is run as before, judged by its digest only."""
+    entries are; a lane that states none is run as before, judged by its digest only.
+    Lane w699c (2026-12-22): a function that answers the caller's OWN handle (lm_corpus.require_vocabulary returns the
+    tokenizer it was given) answers one of `held`, the lane's makes: the after calls run on it and it stays the lane's
+    (`lent`: freed once, with the makes)."""
+    var lent = False
+    for k in range(len(held)):  # small-loop(the lane's makes: one or two)
+        if held[k] == state:
+            lent = True
     var post = VerifyLane(lane.name.copy(), VERIFY_KIND_ESTIMATOR, String(""), False)
     post.calls = lane.after.copy()
     var digest = String("")
@@ -4826,9 +4870,11 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
             var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
             digest = _calls_digest(post, state, held, False, False, none, no_riders)
     except error:
-        _free_handle(state)
+        if not lent:
+            _free_handle(state)
         raise error^
-    _free_handle(state)
+    if not lent:
+        _free_handle(state)
     return digest^
 
 

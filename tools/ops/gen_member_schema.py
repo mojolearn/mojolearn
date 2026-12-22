@@ -10623,6 +10623,9 @@ def _expect_attributes(x, w, by_class):
         return None
     e = by_class.get(x.get("estimator")) or {}
     declared = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}
+    # lane w699c: a CSR attribute (PAGA's connectivities_) is stated by its parts (core/verify_run.mojo `_attribute_part`)
+    declared |= {"%s.%s" % (a.get("name"), part) for a in e.get("attributes") or []
+                 if isinstance(a, dict) and a.get("container") == "csr" for part in ("indptr", "indices", "data")}
     if not isinstance(ex, list) or not ex:
         problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape}")
         return None

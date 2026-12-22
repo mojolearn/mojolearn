@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
+--- a/x_neighbors/items.mojo
++++ b/x_neighbors/items.mojo
+@@ -1037,7 +1037,8 @@
+     """SkewedChi2Sampler's inverse sech CDF: (1/pi) log(tan(z)), z = pi/2 u."""
+     var zv = ftz(z.unsafe_load(t))
+     var tn = ftz(identical_div(ftz(identical_sin(zv)), ftz(identical_cos(zv))))
+-    res.unsafe_store(t, ftz(identical_mul(ftz(identical_div(Float32(1), PI_F32)), ftz(identical_log(tn)))))
++    # SABOTAGE w699c-skewed-weights-pi (lane w699c): the inverse CDF without its 1 / pi (both columns)
++    res.unsafe_store(t, ftz(identical_log(tn)))
+
+
+ # DEVIATION 5213 (row 127)
