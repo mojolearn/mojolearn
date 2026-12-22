@@ -100,7 +100,7 @@ RUNTIME_NAMES = {
     "Int16", "Uint16", "U64", "Datetime", "Timedelta", "Ticks",
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
-    "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
+    "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr", "stateAs",
     "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "modelOf", "blockWord", "memberExtents", "int64Words", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
@@ -2594,6 +2594,17 @@ def function_name(f):
     return go_name(pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"]), "function")
 
 
+def one_state_type(names, f):
+    """audit w632a: the Go type a function returns when its one output is ONE new state (kind "state"): the generated
+    type of its declared class (`*SingleCellData`, when estimators_go made it), else `Estimator`; None for any other
+    function (it returns its Outputs)."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name")
+    return "*%s" % type_name(cls) if cls and cls in names.wrapped else "Estimator"
+
+
 def function_go(names, f):
     go = names.take(function_name(f), "function %s" % f["path"])
     names.current = "func:%s" % f["path"]
@@ -2671,23 +2682,38 @@ def function_go(names, f):
         out.append("// Its arrays: %s." % "; ".join(docs))
     if made:
         out.append("// Its options: %s." % ", ".join(made.values()))
-    # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
-    out.append("// It returns the function's outputs by name: %s.%s" % (", ".join(
-        "%s (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
-                       if o.get("one_item_itself") else "") for o in f["outputs"]),
-        " A list output's items are Items(name)." if lists else ""))
+    # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
+    # new state returns the caller's model of the output's declared class (its generated type, *SingleCellData; else
+    # the Estimator of its class), as Python returns it: `d, err := AdaptersH5adReadH5ad(...); d.Get(...)`. Made once
+    # per call from the state the call answered (stateAs over Outputs.State): no data copied
+    state_type = one_state_type(names, f)
+    if state_type is not None:
+        o = f["outputs"][0]
+        out.append("// It returns the new %s %s (a model of its class, owned by the caller)." % (
+            o.get("kind_name") or "model", o["name"]))
+    else:
+        # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
+        out.append("// It returns the function's outputs by name: %s.%s" % (", ".join(
+            "%s (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
+                           if o.get("one_item_itself") else "") for o in f["outputs"]),
+            " A list output's items are Items(name)." if lists else ""))
     formal_text = ", ".join(formals + ["opts ...Option"])
-    out.append("func %s(%s) (Outputs, error) {" % (go, formal_text))
+    out.append("func %s(%s) (%s, error) {" % (go, formal_text, state_type or "Outputs"))
     if not formals:
-        out.append("\treturn %s.call(nil, opts)" % var)
+        call = "%s.call(nil, opts)" % var
     elif plain:
-        out.append("\treturn %s.call([]fnArray{%s}, opts)" % (var, ", ".join(
-            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps)))
+        call = "%s.call([]fnArray{%s}, opts)" % (var, ", ".join(
+            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps))
     else:
         out += pre
         out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
-        out.append("\treturn %s.call(arrays_, opts)" % var)
+        call = "%s.call(arrays_, opts)" % var
+    if state_type is None:
+        out.append("\treturn %s" % call)
+    else:
+        out += ["\tanswer_, err_ := %s" % call, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
+                "\treturn stateAs[%s](answer_, %s)" % (state_type, go_str(f["outputs"][0]["name"]))]
     out.append("}")
     out.append("")
     # the forms test's typed call (forms_typed_go): the wrapper's name, its arrays in its formal order, each option's
