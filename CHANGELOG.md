@@ -124,7 +124,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the device into its buffer; nothing crosses host memory.
 - **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
   type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
-  without reading a JSON description.
+  without reading a JSON description. It replaces `ImportedProgram.io`, the same description as a JSON document,
+  which is removed in every language; Python's `ImportedProgram.inputs` and `.outputs` are read from `io_layout`
+  and are lists of `(name, shape, dtype)` tuples.
 
 - **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
   `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
