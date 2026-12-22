@@ -814,6 +814,23 @@ def session_h(a: SessionArgs, k: Int, what: String = "handle") raises -> Int:
     return a.integer(k, what, 1)
 
 
+def session_embedding_refusals(a: SessionArgs) raises:
+    """lane w642 (PyTorch alignment N4): Session.embedding's torch options this operation does not serve, refused by
+    name (finals 3 max_norm, 5 scale_grad_by_freq, 6 sparse; 4 norm_type is read by torch only with max_norm). Three
+    kind reads, once per call, by both forms of the ids (the array form in autograd/session_member.mojo and the tensor
+    form in `session_eager`)."""
+    if not a.nil(3):
+        raise Error("ValueError: embedding: max_norm= is not supported: torch renormalizes the picked rows of "
+                    + "weight in place, which this operation does not do; renormalize the table's rows before the "
+                    + "call and give max_norm=None")
+    if a.truthy(5):
+        raise Error("ValueError: embedding: scale_grad_by_freq=True is not supported: the gradient of a row is the "
+                    + "plain sum over its ids; give scale_grad_by_freq=False")
+    if a.truthy(6):
+        raise Error("ValueError: embedding: sparse=True is not supported: the gradient of weight is a dense tensor; "
+                    + "give sparse=False")
+
+
 # ---------------------------------------------------------------- the door's word helpers, moved
 
 
@@ -2041,14 +2058,18 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         return True
     elif op == _SOP_EMBEDDING or op == _SOP_TAKE:
         # ops door:1453: the index operand is an ids() tensor (an int id); an index ARRAY given directly is the
-        # door's other form (program_input over the array): through C it is the array block's first array
-        code = 32 if op == _SOP_EMBEDDING else 41
-        hs.append(session_h(a, 0))
-        var option = -1 if op == _SOP_EMBEDDING and a.nil(2) else a.integer(2, "padding_idx" if op == _SOP_EMBEDDING
-                                                                             else "axis")
-        if op == _SOP_EMBEDDING and not a.nil(2) and option < 0:
+        # door's other form (program_input over the array): through C it is the array block's first array.
+        # lane w642 (PyTorch alignment N4): embedding takes torch's F.embedding order, (input, weight, ...): the
+        # ids at slot 0, the table at slot 1 (take keeps (x, indices, ...)); the words handed to the op are the same
+        var is_embedding = op == _SOP_EMBEDDING
+        code = 32 if is_embedding else 41
+        if is_embedding:
+            session_embedding_refusals(a)
+        hs.append(session_h(a, 1 if is_embedding else 0))
+        var option = -1 if is_embedding and a.nil(2) else a.integer(2, "padding_idx" if is_embedding else "axis")
+        if is_embedding and not a.nil(2) and option < 0:
             raise Error("ValueError: padding_idx must be >= 0")
-        hs.append(a.integer(1, "handle", 1))
+        hs.append(a.integer(0 if is_embedding else 1, "handle", 1))
         ints.append(option)
     elif op == _SOP_CONV2D or op == _SOP_LINEAR:
         code = 44 if op == _SOP_CONV2D else 19
