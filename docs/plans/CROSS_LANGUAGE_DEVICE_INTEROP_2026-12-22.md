@@ -348,6 +348,16 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   value's length by its padding, its code points), so ['a', 'bb'] and ['ab', 'b'] differ and every language agrees; the
   cross-language state case carries the text element var['gene_name'] (six str; an obs column would hold n_obs = 1
   value) in all ten runners, its answer line "TEXT" and "6x1" (tools/ops/cross_language_verdict.py rule 5b).
+  AUDITED by lane w669a (2026-12-23): every language packs a list of str as NUL-ended values back to back, n (L + 1)
+  bytes, no padding (C++ TextLabels, Rust PackedText, Go packText, Julia _text_labels_arg, R ml_text, MATLAB
+  ml_pack_texts, Lean NDArray.ofStrings, Mojo text_labels, Python _text_in), so that form stays the transport (the
+  Arrow form would add 4 or 8 (n + 1) bytes of offsets and a second buffer for the one serial read it saves);
+  `_text_list` reads it in ONE pass (end and UTF-8 together, core/text_utf8.mojo `text_utf8_values_end`) and names
+  the slot and key in its refusals; the uint8 and Arrow forms of a text column are now UTF-8 checked too (they were
+  not); the text digest is one body with the structure walk's list of str (`_str_list_member`) and checks nothing a
+  second time; digest's schema word is "text". Every get reader is one compiled split (C++ find, Rust split, Go byte
+  loop, Julia split, R strlen, MATLAB loop, Lean / Mojo loops; Python one C-level decode and split). A NUL inside a
+  value read from a file: docs/plans/OPEN_WORK_0.9.2.md section H.
 - L3 the device execution interface (Design 1, items 1 to 3), after w600a / w601a merge. Files:
   `src/core/schema/nn_session.json` (`io_layout`; run's outputs rule), `src/autograd/session_member.mojo`
   (`_program_device_run`: n_in form, the allocation), `src/autograd/program_device_execution.mojo` (outputs into
