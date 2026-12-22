@@ -193,8 +193,7 @@ from core.column_forward import (
 from core.process_lock import ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_if
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL,
-    MEMBER_FAMILY_NN_OPTIM,  # lane w90-column-forward: the optimizer's schedule device rule before a forward
-    MEMBER_FAMILY_NN_SCHEDULE,  # lane w90a-forward: the same rule on an optimizer call's refused schedule value
+    # (lane w662: NN_OPTIM / NN_SCHEDULE, for the removed optimizer-schedule device rule, no longer imported)
 )  # (lane thin4-core: CAUSAL / PARALLEL / EXPLAIN went with the clone's body to core/member_state_ops.mojo)
 # lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
 # (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
@@ -296,7 +295,6 @@ from capi.result_c import (
 )
 from core.result_store import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # lane core-forms (B3): a call's notices kept
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
-from core.meta_nested_device import optim_schedule_device_check  # lane w90-column-forward: the optimizer's rule
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
 #: thin-core audit: the kind word of the deleted MOJOLEARN_VALUE_FOLD_PAIRS, kept only to refuse it in words
@@ -3129,14 +3127,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_member_call_named", base_state=state)  # lane core12: folds in the state's base
         if named.refusal.byte_length() > 0:
-            if entry[].family == MEMBER_FAMILY_NN_OPTIM:
-                # lane w90a-forward: a schedule of the other library of the process given to an optimizer's setter is
-                # refused in the device rule's words where the devices differ (refusal path only)
-                try:
-                    _optim_call_schedule_device(entry, n_keywords, kinds, integers)
-                except error:
-                    _free_made_all(named)
-                    return _refused(String(error))
+            # (lane w662: the optimizer setter's schedule device rule, `_optim_call_schedule_device`, removed with
+            # the optimizers' lr_schedule)
             return _named_refusal(named)
         swap(folds_made, named.made)  # lane wiring-core: the caller gives them to the kept RESULT or frees them
         # lane core12 (last-g3 FOR core 4): the reserved "__classes__" INT keyword, a fit's CLASS COUNT (y holds int32
@@ -3655,18 +3647,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             result_release(handle)  # the caller asked for no result: nothing kept
         return CAPI_NOTICED if noticed else CAPI_OK
     except error:
-        if family == MEMBER_FAMILY_NN_OPTIM and n_keywords > 0:
-            # lane w98-optim-schedule (L40S run 5, parity_c_optim test_schedule_devices 991): an optimizer's ADMIT
-            # method (set_lr_schedule, the adapters' `opt.lr_schedule = s`) reads its keywords in the member's door
-            # (`member_host_call` above), not in `_c_named`: a schedule of the other library of the process (a
-            # device='cpu' schedule, made by the CPU column's library) is refused there by the schema reader as "value
-            # must be a state of its family (got state 0 ...)", which raises to here, so the `named.refusal` hook above
-            # never saw it. The device rule's words win where the devices differ (`_optim_call_schedule_device`); else
-            # the reader's refusal stands. Refusal path only: one compare for every other refused call, nothing on success
-            try:
-                _optim_call_schedule_device(_entry(family, state), n_keywords, kinds, integers)
-            except rule:
-                return _refused(String(rule))
+        # (lane w662: lane w98-optim-schedule's set_lr_schedule device rule removed with the optimizers' lr_schedule)
         return _refused(String(error))
 
 
@@ -6126,58 +6107,10 @@ def _construction_column(text: String, name: Int, n: Int, keys: Int, kinds: Int,
     return _nested_column(n, kinds, integers, handles)
 
 
-def _optim_schedule_device(owner: String, device: String, n: Int, keys: Int, kinds: Int, integers: Int) raises:
-    """Lane w90-column-forward (L40S run 4, parity_c_optim test_schedule_devices): the optimizer's schedule device rule
-    (core/meta_nested_device.mojo `optim_schedule_device_check`) for an NN_OPTIM construction or set_params that NAMES
-    `device`, against the lr_schedule handle among the call's values, BEFORE anything else reads them: a schedule
-    made by another library of the process is refused by `_c_named` and the call forwarded whole to that library,
-    which then answered in ITS words (the CPU library: "needs a GPU build ... CPU only"), not the rule's. The member's
-    own check after NEW (core/member_host_door.mojo `_optim_device_word`) stays for every other path (clone, load).
-    A scan of the call's few keys, only for an optimizer call naming a device; nothing for any other family."""
-    if device.byte_length() == 0 or n <= 0 or keys == 0 or kinds == 0 or integers == 0:
-        return
-    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
-    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
-    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
-    for i in range(n):  # small-loop(the call's named values)
-        if Int(kind_words[i]) == SCHEMA_VALUE_ESTIMATOR and key_words[i] != 0:
-            if _c_text(key_words[i]) == "lr_schedule":
-                optim_schedule_device_check(owner, device, Int(integer_words[i]))
-                return
-
-
-def _optim_call_schedule_device(entry: MemberStatePtr, n: Int, kinds: Int, integers: Int) raises:
-    """Lane w90a-forward (parity_c_optim test_schedule_devices 991: `opt.lr_schedule = <a device='cpu' schedule>` of a
-    device='gpu' optimizer on a GPU library): a call of THIS library's optimizer `entry` whose values `_c_named` REFUSED,
-    or whose member door refused them (an admit method such as set_lr_schedule reads its keywords there: lane
-    w98-optim-schedule, the `_call_named_body` except) (a schedule of the other library of the process is no live
-    estimator state of this library, so the member's own rule, training/optim_member.mojo `_schedule_device_agrees`,
-    never ran) is refused in the rule's words when one of
-    its ESTIMATOR values is a schedule (MEMBER_FAMILY_NN_SCHEDULE) constructed with another explicit device than the
-    optimizer's own (core/meta_nested_device.mojo `optim_schedule_device_check`); else the reader's refusal stands.
-    Refusal path of an optimizer's call only: a scan of the optimizer's few named values and of the call's values."""
-    if n <= 0 or kinds == 0 or integers == 0:
-        return
-    var device = String("")
-    for k in range(len(entry[].record.keys)):  # small-loop(the optimizer's own named values)
-        if entry[].record.keys[k] == "device" and entry[].record.values[k].kind == SCHEMA_VALUE_TEXT:
-            device = entry[].record.values[k].text.copy()
-            break
-    if device.byte_length() == 0:
-        return
-    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
-    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
-    for i in range(n):  # small-loop(the call's values, refusal path only)
-        if Int(kind_words[i]) != SCHEMA_VALUE_ESTIMATOR:
-            continue
-        var handle = Int(integer_words[i])
-        var family = -1
-        try:
-            family = member_state_find(handle)[].family
-        except:
-            family = -1  # a freed or made-up handle: the reader's own refusal stands
-        if family == MEMBER_FAMILY_NN_SCHEDULE:
-            optim_schedule_device_check(entry[].record.name, device, handle)
+# TOMBSTONE: `_optim_schedule_device` and `_optim_call_schedule_device` (lanes w90-column-forward / w90a-forward: an
+# optimizer's device against its lr_schedule's, before the values are read; not an experiment) deleted 2026-12-23 by
+# lane w662 (task O) with the optimizers' lr_schedule; code recoverable at 39dcd3ae75 (docs/TOMBSTONES.md "The
+# optimizers' lr_schedule option").
 
 
 def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int, kinds: Int, numbers: Int,
@@ -6423,15 +6356,7 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
                 if device != "cpu":
                     foreign_ok = _nested_column(n, kinds, integers, handles) == _NESTED_BOTH
-        if takes_handles and e.family == MEMBER_FAMILY_NN_OPTIM:
-            # lane w90-column-forward: an optimizer naming a device given an lr_schedule of another explicit device is
-            # refused in the rule's words before the values are read (`_optim_schedule_device`): a schedule of the
-            # other library of the process sent the call there. One family compare for every other construction
-            try:
-                _optim_schedule_device(String(e.name), column_forward_named_device(n, keys, kinds, texts), n, keys,
-                                       kinds, integers)
-            except error:
-                return _refused(String(error))
+        # (lane w662: the construction's optimizer-schedule device rule removed with the optimizers' lr_schedule)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
                              List[String](), what, lends=True,  # a construction: MOJOLEARN_VALUE_LENT arrays are views
                              f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK,
@@ -8179,8 +8104,6 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
     # every other state; the key scan and a lookup per named handle only for a META set_params
     var meta_device = String("")
     var meta_name = String("")
-    var optim_device = String("")  # lane w90-column-forward: an optimizer's device for its schedule rule
-    var optim_name = String("")
     try:
         var me = member_state_find(state)
         if me[].family == MEMBER_FAMILY_ENSEMBLE and not column_forward_owned(me[].library):
@@ -8190,24 +8113,9 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 for k in range(len(me[].record.keys)):  # small-loop(the META's own named values)
                     if me[].record.keys[k] == "device" and me[].record.values[k].kind == SCHEMA_VALUE_TEXT:
                         meta_device = me[].record.values[k].text.copy()
-        elif me[].family == MEMBER_FAMILY_NN_OPTIM and not column_forward_owned(me[].library):
-            # lane w90-column-forward (L40S run 4, parity_c_optim 980): set_params(lr_schedule=<a schedule of another
-            # explicit device>) of this library's optimizer: the rule's words before the values are read (a schedule of
-            # the other library of the process was refused by `_c_named` as "both columns"). The device this call
-            # names, else the optimizer's own explicit one. One family compare more for every other set_params
-            optim_name = me[].record.name.copy()
-            optim_device = column_forward_named_device(n, keys, kinds, texts)
-            if optim_device.byte_length() == 0:
-                for k in range(len(me[].record.keys)):  # small-loop(the optimizer's own named values)
-                    if me[].record.keys[k] == "device" and me[].record.values[k].kind == SCHEMA_VALUE_TEXT:
-                        optim_device = me[].record.values[k].text.copy()
+        # (lane w662: the optimizer's set_params(lr_schedule=) device rule removed with the optimizers' lr_schedule)
     except:
         pass  # a stale handle: refused below in the entry's words
-    if optim_device.byte_length() > 0:
-        try:
-            _optim_schedule_device(optim_name, optim_device, n, keys, kinds, integers)
-        except error:
-            return _refused(String(error))
     if meta_device.byte_length() > 0:
         var held = List[Int]()
         _ = _named_states(n, kinds, integers, handles, held)
