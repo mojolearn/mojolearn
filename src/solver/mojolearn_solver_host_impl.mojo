@@ -134,14 +134,15 @@ def cd_fit_host_into(
             out = cd_oracle_fit(
                 x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start
             )
-    # lane w689 (found while plumbing the seed): the second info word, dual_gap_, the device column writes
-    # (solver/estimator.mojo `cd_fit_host`: the last gap over the rows) and the host column left unwritten, so a CPU
-    # fit's dual_gap_ read the caller's zero fill; the same expression as the device's
-    ip[1] = Float32(out.gap / Float64(n_rows))
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
     for j in range(n_cols):
         cp[j] = out.coef[j]
     ip[0] = out.intercept
+    # lane w689 (found while plumbing the seed): the second info word, dual_gap_, the device column writes
+    # (solver/estimator.mojo `cd_fit_host`: the last gap over the rows) and the host column left unwritten, so a CPU
+    # fit's dual_gap_ read the caller's zero fill; the same expression as the device's. Audit w689a: written after
+    # the length check with the other outputs (the refusal says "nothing written")
+    ip[1] = Float32(out.gap / Float64(n_rows))
     n_iter = out.n_iter
     return n_iter
