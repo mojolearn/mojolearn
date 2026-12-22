@@ -27710,3 +27710,21 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: the state_dict digests of every optimizer conformance and verify test change (G6a's Adamax / NAdam lanes, G1's
   optim lanes, the optimizers' conformance digests): another layout of the same state. Recoverable at:
   lane/w647-nn-join 34516ce4c4. No patch: not an experiment.
+
+## The sequence optimizers' host negation and the refused option loads (2026-12-23, lane w661, PyTorch alignment task O)
+
+- What they were: (1) `_seq_negate` (training/optim_member.mojo, lane w655): `maximize=True` of RMSprop, Adagrad,
+  Adamax and NAdam copied every gradient into a kept scratch and negated it on the host each step, also on the GPU
+  column, and every step of every sequence optimizer paid one Bool test per gradient tensor (`negate`). (2)
+  `_seq_options_agree`: a load whose saved options differed from the optimizer's was refused.
+- Now: (1) op_opt's compile-time variant `op_opt_with[NEG=True]` (sequence/ops.mojo, opcode OP_OPT_NEG = 89) negates
+  the gradient in the kernel's register on every column; the member picks the table code once, at construction
+  (`step_op`: SO_STEP or SO_STEP_MAXIMIZE, sequence/opt_entry_abi.mojo), so a minimizing step's code and kernel are
+  as before. (2) `_seq_options_saved` / `_seq_options_take`: the load takes the saved options, as torch's
+  `Optimizer.load_state_dict` does; only RMSprop's momentum on / off and centered, which change the buffers held,
+  are refused.
+- Where: training/optim_member.mojo (inline TOMBSTONE at `_seq_negate`), sequence/ops.mojo, sequence/dispatch.mojo,
+  sequence/recurrent.mojo, sequence/ops_impl.mojo, sequence/opt_public.mojo, sequence/opt_public_device.mojo,
+  sequence/opt_resident.mojo, sequence/opt_entry_abi.mojo / _host.mojo / _device.mojo.
+- Bits: unchanged (the same negation, `-(+0.0)` is `-0.0`, now in the kernel). Recoverable at: lane/w647-nn-join
+  28d3b25059. No patch: not an experiment.

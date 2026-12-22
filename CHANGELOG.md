@@ -136,6 +136,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `step(..., closure=None)` (a closure refused), `param_groups()`, and `state_dict()` / `load_state_dict(state_dict)`
   in PyTorch's layout (`{'state': {i: ...}, 'param_groups': [...]}`, PyTorch's buffer names, each buffer of its
   parameter's shape). `mojolearn.optim` holds the optimizers and `mojolearn.optim.lr_scheduler` the schedules.
+- `maximize=True` on `RMSprop`, `Adagrad`, `Adamax` and `NAdam` negates the gradient inside the step's kernel on every
+  device (no copy of the gradients per step); a minimizing step runs the same kernel as before. Bits unchanged.
+- `load_state_dict` of `RMSprop`, `Adagrad`, `Lion`, `Adamax`, `NAdam`, `Adafactor` and `LAMB` takes the saved
+  options, as PyTorch's does (a saved option that differed was refused); an `RMSprop` state whose `momentum` is on
+  where the optimizer's is off (or the other way) or whose `centered` differs is refused: it holds other buffers.
 - **Schedules**: `ConstantLR` is PyTorch's (the rate times `factor` for `total_iters` epochs, for
   `Sequential.configure`); the warmup schedule that held the name is `ConstantWithWarmupLR` (Hugging Face's
   constant_with_warmup), without the `total_steps` and `min_lr` it accepted and did not use. `OneCycleLR` takes
