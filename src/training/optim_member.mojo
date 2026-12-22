@@ -818,7 +818,8 @@ def _put_f32s(call: _CallPtr, name: String, src: Int, n: Int):
 
 
 # TOMBSTONE: `_put_i32s` (state_dict's buf_initialized field; not an experiment) deleted 2026-12-23 by lane w655 (task
-# O) with the flat layout; code recoverable at 34516ce4c4 (docs/TOMBSTONES.md "The optimizers' flat state_dict layouts").
+# O) with the flat layout; code recoverable at 34516ce4c4 (docs/TOMBSTONES.md "The optimizers' flat state_dict
+# layouts").
 
 
 def _put_i64s(call: _CallPtr, name: String, values: List[Int]):
@@ -1665,8 +1666,8 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
     grouped form only with groups). The parameters are numbered 0, 1, ... in group order, as torch numbers them.
     SGD: state[i]["momentum_buffer"] once tensor i's buffer was started and momentum != 0 (torch/optim/sgd.py:144-150:
     no state without momentum), with a "step" beside it (torch's SGD keeps none and ignores it); Adam / AdamW:
-    state[i] {"step", "exp_avg", "exp_avg_sq"} (and "max_exp_avg_sq" under amsgrad) once the group has stepped (torch: no entry before the first step). Each buffer has its parameter's
-    shape. "step" is a float, as torch's float32 step tensor holds it. Flattened into dotted RESULT fields (the
+    state[i] {"step", "exp_avg", "exp_avg_sq"} (and "max_exp_avg_sq" under amsgrad) once the group has stepped
+    (torch: no entry before the first step). Each buffer has its parameter's shape. "step" is a float, as torch's float32 step tensor holds it. Flattened into dotted RESULT fields (the
     manifest's "python_result": "flat_dict" rebuilds the dict). Once per call: one download of a stale device state,
     one copy per buffer."""
     _need_bound(slot)
