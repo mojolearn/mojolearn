@@ -882,7 +882,7 @@ class _In:
     __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "input_shape")
 
     def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, input_shape=None):
-        # (lane w675a: a GIVEN array's address 0 is the module's one byte, `_EMPTY_GIVEN`; None stays the absent one)
+        # (lane w675a: a GIVEN array's address 0 is the module's `_EMPTY_GIVEN`; None stays the absent one)
         self.addr = _EMPTY_GIVEN_ADDRESS if addr == 0 else addr
         self.rows, self.cols, self.dtype = rows, cols, dtype
         self.keep, self.copied, self.ndim, self.input_shape = keep, copied, ndim, input_shape
