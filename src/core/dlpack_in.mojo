@@ -32,6 +32,7 @@ MATLAB). Python never calls it: an unconsumed capsule's own destructor calls the
 CARE: once per array per public call (a handful of word reads, at most eight axes); nothing per element.
 """
 from core.admission_array import ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS, admission_item_bytes
+from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701: a read-only host tensor's mark
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, DEVICE_ARRAY_WORDS
 from core.checked_size import checked_mul  # lane w461 (safe input): a tensor's count and strides cannot wrap
 from core.text_utf8 import text_admitted  # lane w687: an array's name in a refusal of the direct form
@@ -155,6 +156,8 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     if not host:
         words[3] = Int64(vendor)
         words[4] = Int64(device_id)  # word 5, the stream, stays 0: the caller synchronized its own stream
+    elif writable == 0:
+        words[4] = Int64(ADMIT_STRIDED_READ_ONLY)  # lane w701: read as any array; refused where the call writes it
     var step = item
     var a = rank - 1
     while a >= 0:  # small-loop(the tensor's axes, last first)

@@ -961,17 +961,45 @@ def _inplace_writable(obj, path, key):
     """lane w682b: an array the core WRITES (a function's "inplace" array: nn.init's tensor, clip_grad_norm_'s grads, an
     out=) must be memory Python lets be written: a read-only NumPy array (flags.writeable False, a broadcast view) is
     refused here in words, as NumPy refuses a write to it ("assignment destination is read-only"), never lent to be
-    written; a list or a number is no array the call can write into. Another object (a DLPack or framework tensor) is
-    left to the packer, which knows its writability. Once per in-place array per call; the core then writes any layout
+    written; a list or a number is no array the call can write into; a read-only buffer likewise; a framework's tensor
+    the packer would copy or its library never lets be written is refused (`_framework_writable`, lane w701), and a
+    `dlpack_lend` tensor is a read view. Once per in-place array per call; the core then writes any layout
     (lane w682c: a strided, Fortran-order or byte-swapped array through its copy, written back after the call) and
     refuses a broadcast or overlapping view in its words (core/admission_array.mojo `admission_writable_refusal`)."""
     if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
         raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
             path, key, type(obj).__name__))
     ai = getattr(obj, "__array_interface__", None)
-    if ai is not None and isinstance(ai.get("data"), tuple) and ai["data"][1]:
+    if ai is None:
+        _framework_writable(obj, "mojolearn.%s: %s" % (path, key))
+        read_only = type(obj) is DLPackTensor or (_has_buffer(obj) and not _writable(obj))
+    else:
+        read_only = isinstance(ai.get("data"), tuple) and ai["data"][1]
+    if read_only:
         raise ValueError("mojolearn.%s: %s is written in place, and this array is read-only (assignment destination "
                          "is read-only)" % (path, key))
+
+
+#: lane w701: the libraries whose host tensors may be written through their DLPack export (`_dlpack_in`'s holder: PyTorch,
+#: MAX); a JAX or TensorFlow array is immutable
+_FRAMEWORK_WRITES = frozenset(("torch", "max"))
+
+
+def _framework_writable(obj, what):
+    """Lane w701 (the join of the in-place arrays with the direct DLPack form): a framework's own tensor given where the
+    core WRITES must be that library's writable HOST memory. A device tensor goes to a host-reading call as the one host
+    copy its library makes (`_HOST_FORMS`), so the call would write the copy and leave the tensor as it was without a
+    word; a JAX or TensorFlow array is immutable. Refused here in words; any other object passes. Once per written
+    array: one type lookup, and the class's own `__dlpack_device__` (library code) for a framework's tensor only."""
+    root = _device_framework(type(obj))
+    if root is None:
+        return
+    probe = _type_lookup(type(obj), "__dlpack_device__")
+    if root in _FRAMEWORK_WRITES and probe is not None and int(probe(obj)[0]) in _DL_HOST:
+        return
+    raise TypeError("%s is written in place, and this array of %s cannot be: it is on a device or its library never "
+                    "lets it be written (a host copy would be written instead); give a writable host array and copy "
+                    "it back" % (what, root))
 
 
 def _buffer_in(obj, accept, ndims, arg):
@@ -3627,11 +3655,14 @@ def _groups_of(params, groups):
 def _group_arrays(group):
     """The arrays of torch's group dict given to add_param_group (its 'params': a list, a tuple or one array; lane
     w667), none for any other value (a ParamGroup object names a count; the core refuses the mismatch in words).
-    Selection only."""
+    Selection only; a framework's tensor the steps could not write is refused (`_framework_writable`, lane w701)."""
     if id(type(group)) not in _DICT_IDS or "params" not in group:
         return []
     p = group["params"]
-    return list(p) if type(p) in (list, tuple) else [p]
+    arrays = list(p) if type(p) in (list, tuple) else [p]
+    for a in arrays:  # driver-loop: over the group's arrays (once per add_param_group)
+        _framework_writable(a, "params")
+    return arrays
 
 
 def _group_value(group):
@@ -3662,8 +3693,13 @@ def _held_block(value, name, lift):
             if isinstance(arrays, int):
                 continue  # (lane w600a: a group over a model's tensors, by count: no arrays, `_module_of`)
             held += list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
+        for a in held:  # driver-loop: over the arrays (once at construction)
+            _framework_writable(a, name)
         # (lane fix-py: the caller's own list is the TREE value when it is one: no copy of it is laid out)
         return held, None, {name: value if type(value) is list else items}
+    for a in items:  # driver-loop: over the arrays (once at construction)
+        # lane w701: every step writes these arrays in place; a tensor lent as its library's host copy would never move
+        _framework_writable(a, name)
     return items, [(None, a) for a in items], None
 
 
@@ -4214,7 +4250,7 @@ def _dlpack_in(obj, arg, root, direct=True, host_form=True):
     rank = len(shape)
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
-    held = _DLPackHeld(obj, capsule, root in ("torch", "max"))
+    held = _DLPackHeld(obj, capsule, root in _FRAMEWORK_WRITES)
     return _In(managed, rows, cols, LAYOUT_DLPACK | flags, (held, held), False, rank, shape)
 
 

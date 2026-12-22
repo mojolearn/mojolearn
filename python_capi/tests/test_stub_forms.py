@@ -2530,6 +2530,34 @@ def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
     assert rt._tuple_items(None, (1, 2)) == (1, 2) and rt._tuple_items(a, (1, 2))[0] is a
 
 
+def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(registered):
+    # lane w701 (nn.init / clip_grad_norm_ / an optimizer's params joined with the direct DLPack form): a tensor its
+    # library hands over as a host copy (a device tensor) or never lets be written (JAX; here "standin", which is not
+    # in _FRAMEWORK_WRITES) is refused before the call; a writable host tensor of torch / MAX passes; a dlpack_lend
+    # tensor and a read-only buffer are read views
+    a = np.zeros(3, np.float32)
+    for obj in (_OnDevice(a), _OnDevice(a, kind=2)):
+        with pytest.raises(TypeError, match="tensor is written in place, and this array of standin cannot be"):
+            rt._inplace_writable(obj, "nn.init.zeros_", "tensor")
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._held_block([a, obj], "params", None)
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._group_arrays({"params": [obj]})
+    rt._DEVICE_CLASSES[_OnDevice] = "max"
+    try:
+        rt._inplace_writable(_OnDevice(a), "nn.init.zeros_", "tensor")
+        with pytest.raises(TypeError, match="a host copy would be written instead"):
+            rt._inplace_writable(_OnDevice(a, kind=2), "nn.init.zeros_", "tensor")
+    finally:
+        rt._DEVICE_CLASSES[_OnDevice] = "standin"
+    with ml.dlpack_lend(a) as lent:
+        with pytest.raises(ValueError, match="read-only"):
+            rt._inplace_writable(lent, "nn.init.zeros_", "tensor")
+    with pytest.raises(ValueError, match="read-only"):
+        rt._inplace_writable(bytes(12), "nn.init.zeros_", "tensor")
+    rt._inplace_writable(a, "nn.init.zeros_", "tensor")
+
+
 def test_torch_group_dicts_are_the_construction_groups_with_counts():
     # lane w667 (task O): torch's params=[{'params': [...], 'lr': ...}] is the construction's `groups` (each dict with
     # its arrays' count, the core lifting it into a ParamGroup) and the arrays in group order; add_param_group's dict

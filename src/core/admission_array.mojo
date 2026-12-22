@@ -117,6 +117,10 @@ comptime ADMIT_STRIDED_INT_NA = 4
 #: word 4 (lane core-forms, B7; capi MOJOLEARN_STRIDED_IMAG_PLANE): a C64 / C128 array given as TWO PLANES, `data` the
 #: real one and word 5 the imaginary one's address (0: all zero), the strides those of one part (`_admit_imag_plane`)
 comptime ADMIT_STRIDED_IMAG_PLANE = 8
+#: word 4 (lane w701), the core's own mark, never a caller's word: a host DLPack tensor its producer marked READ_ONLY
+#: (core/dlpack_in.mojo `dlpack_describe`). Every reader takes the array as before; an array the call WRITES in place is
+#: refused (`admission_writable_refusal`), so the tensor's memory is never written
+comptime ADMIT_STRIDED_READ_ONLY = 16
 #: R's NA_integer_ / NA_LOGICAL: INT32_MIN
 comptime _INT_NA = Int32(-2147483647) - Int32(1)
 #: bit64::integer64's NA: INT64_MIN (read with ADMIT_STRIDED_INT_NA on an I64 array)
@@ -898,11 +902,14 @@ def admission_writable_refusal(desc: Int) -> String:
     """Lane w682c (module note, THE WRITE-BACK): "" when the described array at `desc` can be written in place (by
     pointer, or through its copy written back after the call), else the reason in words, for the caller's refusal
     ("<argument> is written in place " + it): a zero stride along an axis of more than one element (a broadcast view:
-    writing one element writes them all), two planes, Rata Die ticks. Reads the descriptor's words only, never an
-    element. Once per in-place described array per call, before its admission."""
+    writing one element writes them all), two planes, Rata Die ticks, a DLPack tensor marked read-only (lane w701: a
+    function's in-place array carries no MOJOLEARN_ARRAY_INOUT, so the direct form's own refusal never saw it). Reads
+    the descriptor's words only, never an element. Once per in-place described array per call, before its admission."""
     var words = _WordsP(unsafe_from_address=desc)
     var rank = Int(words[2])
     var flags = Int(words[4])
+    if (flags & ADMIT_STRIDED_READ_ONLY) != 0:
+        return String("and is a DLPack tensor its producer marked read-only: give a writable array")
     if (flags & ADMIT_STRIDED_IMAG_PLANE) != 0:
         return String("and is given as two planes (MOJOLEARN_STRIDED_IMAG_PLANE): give it as one array of complex "
                       + "elements")
