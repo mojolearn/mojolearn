@@ -114,7 +114,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   The draws are Mojolearn's seeded streams, the same on every device; PyTorch's generator gives other numbers from the
   same distributions. Bits change for every Sequential and UNet model fitted from its initial weights.
 - **`Sequential.compile` is `configure`** (PyTorch has no `compile` of this meaning; `torch.compile` compiles a
-  graph). The arguments are unchanged; the refusals say `configure`. A recipe file keeps its `"compile"` key.
+  graph), and **`configure` takes objects**: `configure(loss, optimizer, scheduler=None, *, max_grad_norm=None,
+  clip_grad_value=None, accumulation_steps=1, tol=1e-4, n_iter_no_change=0, param_groups=None, no_decay=None)`, with
+  a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(weight=..., ignore_index=-100)`, `nn.HuberLoss(delta=
+  1.0)`, ... 18 classes with PyTorch's names, arguments and defaults; `reduction='none'`, `label_smoothing` and
+  `log_target=True` are refused in words), an optimizer made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's
+  optimizers take the parameters first; here the model supplies its own) and a learning-rate schedule (`StepLR`,
+  `MultiStepLR`, `CosineAnnealingLR`, `CosineAnnealingWarmRestarts`, `ReduceLROnPlateau`, `LinearLR`, `PolynomialLR`,
+  `CyclicLR`, `OneCycleLR`, `WarmupLinearLR`, `WarmupCosineLR`; the schedules and `RAdam` and `Adadelta` are new
+  classes). The loss, optimizer and schedule names and the ~70 flattened options are removed (no alias). Each
+  object's settings are read once, at `configure`; the training step is unchanged. Bits unchanged for the same
+  settings. A recipe file's `"compile"` options are now a `"configure"` object of `[class, {arguments}]` entries.
+- An optimizer made without parameters (`SGD(lr=0.1)`) is constructed (it was refused); its first step refuses in the
+  words the empty parameter list was refused in.
 - **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
   as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
