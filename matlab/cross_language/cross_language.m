@@ -814,6 +814,9 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'cumulative_trapezoid', part, regexprep(err.message, '\s+', ' '));
     end
+    % cumulative_trapezoid_dlpack
+    ran = ran + 1;
+    fprintf('XLANG\t%s\t%s\tNOT_APPLICABLE\t%s\n', 'cumulative_trapezoid_dlpack', 'res', 'MATLAB has no DLPack owner (its device path is refused naming gather(x)), so no tensor is lent');
     % heat
     ran = ran + 1;
     part = 'u';

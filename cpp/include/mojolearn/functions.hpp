@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(56440908588263637LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(690246608398303024LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -5722,8 +5722,8 @@ struct lasso_path_params {
     std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
     std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
     std::optional<Value> max_iter;  ///< int, default 1000: The most sweeps of each optimization (scikit-learn's **params).
-    std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic' (scikit-learn's **params); 'random' is refused.
+    std::optional<Value> random_state;  ///< int or None, default None: The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with 'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's.
+    std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order; the order comes from Mojolearn's own random stream, so it is not scikit-learn's.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lasso_path_params>(*this, false, {{"eps", &lasso_path_params::eps}, {"n_alphas", &lasso_path_params::n_alphas}, {"alphas", &lasso_path_params::alphas}, {"precompute", &lasso_path_params::precompute}, {"Xy", &lasso_path_params::Xy}, {"copy_X", &lasso_path_params::copy_X}, {"verbose", &lasso_path_params::verbose}, {"return_n_iter", &lasso_path_params::return_n_iter}, {"positive", &lasso_path_params::positive}, {"tol", &lasso_path_params::tol}, {"max_iter", &lasso_path_params::max_iter}, {"random_state", &lasso_path_params::random_state}, {"selection", &lasso_path_params::selection}, {"device", &lasso_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -5759,8 +5759,8 @@ struct enet_path_params {
     std::optional<Value> check_input;  ///< bool, default True: Accepted for scikit-learn compatibility; the inputs are always checked.
     std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
     std::optional<Value> max_iter;  ///< int, default 1000: The most sweeps of each optimization (scikit-learn's **params).
-    std::optional<Value> random_state;  ///< int or None or estimator, default None: Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic' (scikit-learn's **params); 'random' is refused.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> selection;  ///< str, default 'cyclic': As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from Mojolearn's own random stream).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<enet_path_params>(*this, false, {{"l1_ratio", &enet_path_params::l1_ratio}, {"eps", &enet_path_params::eps}, {"n_alphas", &enet_path_params::n_alphas}, {"alphas", &enet_path_params::alphas}, {"precompute", &enet_path_params::precompute}, {"Xy", &enet_path_params::Xy}, {"copy_X", &enet_path_params::copy_X}, {"verbose", &enet_path_params::verbose}, {"return_n_iter", &enet_path_params::return_n_iter}, {"positive", &enet_path_params::positive}, {"check_input", &enet_path_params::check_input}, {"tol", &enet_path_params::tol}, {"max_iter", &enet_path_params::max_iter}, {"random_state", &enet_path_params::random_state}, {"selection", &enet_path_params::selection}, {"device", &enet_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };

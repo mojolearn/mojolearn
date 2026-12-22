@@ -9,8 +9,8 @@ Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.
 """
 from std.ffi import external_call
 
-comptime CAPI_ABI_VERSION = 16  # MOJOLEARN_CORE_ABI_VERSION
-comptime CAPI_SCHEMA_HASH = 56440908588263637  # MOJOLEARN_SCHEMA_HASH
+comptime CAPI_ABI_VERSION = 17  # MOJOLEARN_CORE_ABI_VERSION
+comptime CAPI_SCHEMA_HASH = 690246608398303024  # MOJOLEARN_SCHEMA_HASH
 comptime MEMBER_F32 = 0  # MOJOLEARN_DTYPE_F32
 comptime MEMBER_F64 = 1  # MOJOLEARN_DTYPE_F64
 comptime MEMBER_I32 = 2  # MOJOLEARN_DTYPE_I32
@@ -123,6 +123,10 @@ comptime NOTICE_CATEGORY_NUMERIC_SPEED = 7  # MOJOLEARN_NOTICE_CATEGORY_NUMERIC_
 comptime NOTICE_CATEGORY_FIT_FAILED = 8  # MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED
 comptime NOTICE_CATEGORY_OPTIMIZE = 9  # MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE
 comptime NOTICE_CATEGORY_CONSTANT_INPUT = 10  # MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT
+comptime CAPI_LAYOUT_DLPACK = 32768  # MOJOLEARN_LAYOUT_DLPACK
+comptime CAPI_DLPACK_VERSIONED = 1  # MOJOLEARN_DLPACK_VERSIONED
+comptime CAPI_LAYOUT_DEVICE = 16384  # MOJOLEARN_LAYOUT_DEVICE
+comptime CAPI_ARRAY_INOUT = 512  # MOJOLEARN_ARRAY_INOUT
 comptime CAPI_GIL_FREE = 268435456  # MOJOLEARN_GIL_FREE
 comptime CAPI_BLOCK_BY_INDEX = 1  # MOJOLEARN_BLOCK_BY_INDEX
 comptime CAPI_STATE_LOCKED = 137438953472  # MOJOLEARN_STATE_LOCKED
@@ -462,3 +466,18 @@ def mojolearn_verify_coverage(result: Int) -> Int:
 @always_inline
 def mojolearn_verify_find(name: Int, lane: Int) -> Int:
     return external_call["mojolearn_verify_find", Int](name, lane)
+
+
+@always_inline
+def mojolearn_dlpack_free(managed: Int, flags: Int) -> Int:
+    return external_call["mojolearn_dlpack_free", Int](managed, flags)
+
+
+@always_inline
+def mojolearn_result_dlpack(result: Int, name: Int, flags: Int, managed: Int) -> Int:
+    return external_call["mojolearn_result_dlpack", Int](result, name, flags, managed)
+
+
+@always_inline
+def mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int, managed: Int) -> Int:
+    return external_call["mojolearn_dlpack_lend", Int](descriptor, flags, release, context, managed)

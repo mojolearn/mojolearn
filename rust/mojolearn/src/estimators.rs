@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 56440908588263637;
+pub const SCHEMA_HASH: i64 = 690246608398303024;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1011,8 +1011,8 @@ impl ElasticNetBuilder {
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
-        #[doc = " Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Coordinates are updated in order; 'random' raises `NotImplementedError`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, so it is not scikit-learn's order for the same seed. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic' (the default) updates the coefficients in order, every epoch; 'random' updates a coefficient drawn at random at every step (each of the n_features steps of an epoch draws one uniformly, with replacement, seeded by `random_state`), which often converges faster when tol is above 1e-4. The random order comes from Mojolearn's own random stream: it is the same on every device, but not scikit-learn's order for the same seed. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
@@ -1064,8 +1064,8 @@ impl LassoBuilder {
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " When True, forces the coefficients to be positive, as on `ElasticNet`. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
-        #[doc = " As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
-        #[doc = " As on `ElasticNet`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " As on `ElasticNet`: the seed of the random coordinate order when selection='random'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " As on `ElasticNet`: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, seeded by `random_state`, from Mojolearn's own random stream). Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
     }
@@ -11444,8 +11444,8 @@ impl MultiTaskElasticNetBuilder {
         #[doc = " The most coordinate-descent sweeps. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " 'cyclic': the features in order, every sweep. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " The seed of the random feature order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, not scikit-learn's. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -11494,7 +11494,7 @@ impl MultiTaskLassoBuilder {
         #[doc = " As on `MultiTaskElasticNet`. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " As on `MultiTaskElasticNet`. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNet`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " As on `MultiTaskElasticNet`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " As on `MultiTaskElasticNet`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " As on `MultiTaskElasticNet`. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -11548,8 +11548,8 @@ impl MultiTaskElasticNetCVBuilder {
         #[doc = " Accepted for scikit-learn compatibility: X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility: every (l1_ratio, fold) path runs in parallel on every core or on the GPU. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " 'cyclic': the features in order, every sweep. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " The seed of the random feature order when selection='random' (every fit along each fold's path and the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -11604,7 +11604,7 @@ impl MultiTaskLassoCVBuilder {
         #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
         #[doc = " As on `MultiTaskElasticNetCV`. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
         #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " As on `MultiTaskElasticNetCV`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " As on `MultiTaskElasticNetCV`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " As on `MultiTaskElasticNetCV`. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " As on `MultiTaskElasticNetCV`. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -24653,6 +24653,7 @@ static M_PROGRAM__SAVE_TRAINING: MethodCell = MethodCell::new(c"Program", c"save
 static M_PROGRAM__SAVE: MethodCell = MethodCell::new(c"Program", c"save");
 static M_PROGRAM__FREE: MethodCell = MethodCell::new(c"Program", c"free");
 static M_PROGRAM__DESCRIBE: MethodCell = MethodCell::new(c"Program", c"describe");
+static M_PROGRAM__IO_LAYOUT: MethodCell = MethodCell::new(c"Program", c"io_layout");
 
 impl Program {
     /// Run the program on the host arrays `arrays`, one per program input in order, and return its outputs as host arrays; `dynamic_shapes=True` accepts inputs whose sizes differ from the captured ones and `optimize=True` runs its optimized form.
@@ -24942,6 +24943,22 @@ impl Program {
         Ok(self.inner.call_admit(M_PROGRAM__DESCRIBE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
+    /// The layout of each input and output as typed rows, read once per program: for every tensor its rank, its extents, its element type, the bytes of one element and its byte count, and the tensors' names. A caller that gives a run on device arrays its own output arrays sizes them from `outputs`.
+    ///
+    /// Its outputs:
+    /// - `inputs`: One row of 12 integers per input, in order: its rank, its extents 0 to 7 (0 past the rank), the element type code it is read in without a conversion (0 float32, 2 int32 for an input of ids), the bytes of one element (4) and its byte count.
+    /// - `outputs`: One row of 12 integers per output, in order, as `inputs`: the element type code is 0 float32 or 2 int32 (an imported model's integer output).
+    /// - `input_names`: The inputs' names in order (a Program's are input0, input1, ...).
+    /// - `output_names`: The outputs' names in order (a Program's are output0, output1, ...).
+    ///
+    /// `io_layout` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn io_layout(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_PROGRAM__IO_LAYOUT.get()?, &arrays_, None, &["data", "data", "data", "data"], Some(options))?.outputs)
+    }
+
     crate::runtime::members! {
         #[doc = " The per-epoch losses of the last fit (`[n]`, F64)."] ro loss_curve_() -> Matrix<f64> = attribute_matrix(c"loss_curve_");
         #[doc = " The epochs the last fit ran (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
@@ -24979,7 +24996,6 @@ static M_IMPORTEDPROGRAM__RUN: MethodCell = MethodCell::new(c"ImportedProgram", 
 static M_IMPORTEDPROGRAM__RUN_TORCH: MethodCell = MethodCell::new(c"ImportedProgram", c"run_torch");
 static M_IMPORTEDPROGRAM__SAVE: MethodCell = MethodCell::new(c"ImportedProgram", c"save");
 static M_IMPORTEDPROGRAM__FREE: MethodCell = MethodCell::new(c"ImportedProgram", c"free");
-static M_IMPORTEDPROGRAM__IO: MethodCell = MethodCell::new(c"ImportedProgram", c"io");
 static M_IMPORTEDPROGRAM__INSPECT: MethodCell = MethodCell::new(c"ImportedProgram", c"inspect");
 static M_IMPORTEDPROGRAM__PROFILE: MethodCell = MethodCell::new(c"ImportedProgram", c"profile");
 static M_IMPORTEDPROGRAM__RUN_IF: MethodCell = MethodCell::new(c"ImportedProgram", c"run_if");
@@ -24995,12 +25011,13 @@ static M_IMPORTEDPROGRAM__DISTRIBUTE: MethodCell = MethodCell::new(c"ImportedPro
 static M_IMPORTEDPROGRAM__SAVE_CONTROL: MethodCell = MethodCell::new(c"ImportedProgram", c"save_control");
 static M_IMPORTEDPROGRAM__SAVE_TRAINING: MethodCell = MethodCell::new(c"ImportedProgram", c"save_training");
 static M_IMPORTEDPROGRAM__DESCRIBE: MethodCell = MethodCell::new(c"ImportedProgram", c"describe");
+static M_IMPORTEDPROGRAM__IO_LAYOUT: MethodCell = MethodCell::new(c"ImportedProgram", c"io_layout");
 
 impl ImportedProgram {
     /// Run the imported program on the host arrays `arrays` and return its outputs as host arrays, at the shapes it was imported with.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `arrays`: The program's inputs as host arrays: one per declared input in input order, or named by the declared input names (every declared input given, in any order).
+    /// - `arrays`: The program's inputs as host arrays: one per declared input in input order, or named by the declared input names (every declared input given, in any order). On a GPU library the inputs may instead be arrays on its device: the outputs are then made on that device (in C, RESULT fields handed out with mojolearn_result_dlpack), or written into the caller's own device arrays given after the inputs, one per output, each marked MOJOLEARN_ARRAY_INOUT.
     ///
     /// Its outputs:
     /// - `outputs`: The program's outputs as float32 arrays, one per program output, in order, each in its own shape.
@@ -25049,20 +25066,6 @@ impl ImportedProgram {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_IMPORTEDPROGRAM__FREE.get()?, &arrays_, None, &[], Some(options))?;
         Ok(())
-    }
-
-    /// The imported program's inputs and outputs, each as \[name, shape, dtype\].
-    ///
-    /// Its outputs:
-    /// - `io`: A JSON object with 'inputs' and 'outputs', each a list of \[name, shape, dtype\] entries in the program's order (an output's dtype 'float32' or 'int32').
-    ///
-    #[allow(dead_code)]
-    /// `io` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    fn io(&self, options: &Options<'_>) -> Result<Outputs> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__IO.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// A report of the program's operations, inputs, outputs and parameters (after the optimization passes with `optimize=True`), as a JSON document.
@@ -25313,6 +25316,22 @@ impl ImportedProgram {
     fn describe(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__DESCRIBE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// The layout of each input and output as typed rows, read once per program: for every tensor its rank, its extents, its element type, the bytes of one element and its byte count, and the tensors' declared names. A caller that gives a run on device arrays its own output arrays sizes them from `outputs`.
+    ///
+    /// Its outputs:
+    /// - `inputs`: One row of 12 integers per declared input, in order: its rank, its extents 0 to 7 (0 past the rank), the element type code it is read in without a conversion (0 float32, 2 int32 for an input of ids), the bytes of one element (4) and its byte count.
+    /// - `outputs`: One row of 12 integers per declared output, in order, as `inputs`: the element type code is 0 float32 or 2 int32 (an integer output of the model).
+    /// - `input_names`: The model's declared input names, in order.
+    /// - `output_names`: The model's declared output names, in order.
+    ///
+    /// `io_layout` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn io_layout(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__IO_LAYOUT.get()?, &arrays_, None, &["data", "data", "data", "data"], Some(options))?.outputs)
     }
 
     crate::runtime::members! {
@@ -33823,8 +33842,8 @@ impl LassoCVBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Restrict the coefficients to be non-negative. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Only 'cyclic' is supported. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " The seed of the random coordinate order when selection='random' (every descent of the fit: each fold's path, each alpha, the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the path and in the final fit. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -33880,8 +33899,8 @@ impl ElasticNetCVBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Restrict the coefficients to be non-negative. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Only 'cyclic' is supported. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
+        #[doc = " The seed of the random coordinate order when selection='random' (every descent of the fit: each fold's path, each alpha, the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the path and in the final fit. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }

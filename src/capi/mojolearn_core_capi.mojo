@@ -1803,35 +1803,6 @@ def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mod
         return _refused(String(error))
 
 
-#| /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
-#|  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
-#|  * _F64, cast once by the core; NULL: none; non-NULL with 0: given empty, refused); classes is a classifier's class count (y holds int32 codes
-#|  * 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
-#|  * otherwise; flags (ABI 8: the caller's fields only; the core sets a fit's own flags; any other bit is refused in
-#|  * words): 0 for FIT, or MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the state, after the same
-#|  * admission and weights; fit_output 0; y a classifier's class codes, numeric labels refused), plus
-#|  * MOJOLEARN_X_STEPS(t) when X is rank 3 (n x t x f, cols = t * f). fit_output 0, or the
-#|  * operation whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype, in
-#|  * that dtype and layout: "DTYPES") in the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge
-#|  * predictions) or MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). The
-#|  * fit method's KEYWORDS (ABI 6; a state made by mojolearn_estimator_new_named only, n_keywords 0 otherwise):
-#|  * keywords[i] a keyword name with its value (kinds[i], numbers[i], integers[i], texts[i], tuples[i]) as in
-#|  * mojolearn_estimator_new_named (each array may be NULL when n_keywords is 0; texts / tuples when no value needs
-#|  * them); an unknown keyword is refused with Python's words ("<Name>.fit() got an unexpected keyword argument ..."),
-#|  * every value at its stage. Every buffer is borrowed for the call only. A refit replaces the state's fitted words.
-#|  * ABI 11 (decision (p)): A REFUSED REFIT (a stage, the admission or the member refusing a fit of a fitted state) leaves
-#|  * the state's previous fit as it was, as scikit-learn's fit raising before it sets attributes; only where the existing
-#|  * Python package clears the fit on that refusal for that estimator (the core keeps that list, beside its refusal) is
-#|  * the state then unfitted. */
-#| int64_t mojolearn_member_fit(int64_t family, int64_t state,
-#|                              const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
-#|                              const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
-#|                              const void *weights, int64_t weights_len, int64_t weights_dtype,
-#|                              int64_t classes, int64_t flags,
-#|                              int64_t fit_output, void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
-#|                              int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
-#|                              const double *numbers, const int64_t *integers, const char *const *texts,
-#|                              const double *const *tuples);
 struct _CallArrays(Movable):
     """Lane w687 (ABI 17; core/dlpack_in.mojo "THE DIRECT FORM"): a member call's X, y, sample_weight and array block
     as its readers see them, each DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) lowered ONCE by the entry into a description
@@ -1865,6 +1836,35 @@ struct _CallArrays(Movable):
         return len(self.x.words) + len(self.y.words) + len(self.w.words) + len(self.block.words)
 
 
+#| /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
+#|  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
+#|  * _F64, cast once by the core; NULL: none; non-NULL with 0: given empty, refused); classes is a classifier's class count (y holds int32 codes
+#|  * 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
+#|  * otherwise; flags (ABI 8: the caller's fields only; the core sets a fit's own flags; any other bit is refused in
+#|  * words): 0 for FIT, or MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the state, after the same
+#|  * admission and weights; fit_output 0; y a classifier's class codes, numeric labels refused), plus
+#|  * MOJOLEARN_X_STEPS(t) when X is rank 3 (n x t x f, cols = t * f). fit_output 0, or the
+#|  * operation whose output for the training rows the fit also writes into dst (dst_rows x dst_cols of dst_dtype, in
+#|  * that dtype and layout: "DTYPES") in the same call: MOJOLEARN_OP_PREDICT (KMeans labels, LinearRegression / Ridge
+#|  * predictions) or MOJOLEARN_OP_TRANSFORM (the scalers); a family without the form refuses it (the forests). The
+#|  * fit method's KEYWORDS (ABI 6; a state made by mojolearn_estimator_new_named only, n_keywords 0 otherwise):
+#|  * keywords[i] a keyword name with its value (kinds[i], numbers[i], integers[i], texts[i], tuples[i]) as in
+#|  * mojolearn_estimator_new_named (each array may be NULL when n_keywords is 0; texts / tuples when no value needs
+#|  * them); an unknown keyword is refused with Python's words ("<Name>.fit() got an unexpected keyword argument ..."),
+#|  * every value at its stage. Every buffer is borrowed for the call only. A refit replaces the state's fitted words.
+#|  * ABI 11 (decision (p)): A REFUSED REFIT (a stage, the admission or the member refusing a fit of a fitted state) leaves
+#|  * the state's previous fit as it was, as scikit-learn's fit raising before it sets attributes; only where the existing
+#|  * Python package clears the fit on that refusal for that estimator (the core keeps that list, beside its refusal) is
+#|  * the state then unfitted. */
+#| int64_t mojolearn_member_fit(int64_t family, int64_t state,
+#|                              const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
+#|                              const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
+#|                              const void *weights, int64_t weights_len, int64_t weights_dtype,
+#|                              int64_t classes, int64_t flags,
+#|                              int64_t fit_output, void *dst, int64_t dst_rows, int64_t dst_cols, int64_t dst_dtype,
+#|                              int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
+#|                              const double *numbers, const int64_t *integers, const char *const *texts,
+#|                              const double *const *tuples);
 @export
 def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,

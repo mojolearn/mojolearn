@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 56440908588263637LL
+#define MOJOLEARN_SCHEMA_HASH 690246608398303024LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -656,7 +656,7 @@
  *   warm_start                 truthy                 fit       default false
  *   precompute                 union                  fit       default "auto"
  *   copy_X                     ignored                fit       default true
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 1000
  *   tol                        number                 fit_data  default 0.0001
@@ -689,7 +689,7 @@
  *   warm_start                 truthy                 fit       default false
  *   precompute                 union                  fit       default "auto"
  *   copy_X                     ignored                fit       default true
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 1000
  *   tol                        number                 fit_data  default 0.0001
@@ -6395,7 +6395,7 @@
  *   max_iter                   number                 fit       default 1000
  *   tol                        number                 fit       default 0.0001
  *   warm_start                 truthy                 fit       default false
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -6425,7 +6425,7 @@
  *   max_iter                   number                 fit       default 1000
  *   tol                        number                 fit       default 0.0001
  *   warm_start                 truthy                 fit       default false
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -6459,7 +6459,7 @@
  *   copy_X                     ignored                fit       default true
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -6495,7 +6495,7 @@
  *   cv                         cv                     fit_xy    default null
  *   verbose                    ignored                fit       default false
  *   n_jobs                     ignored                fit       default null
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -9458,7 +9458,7 @@
 #define MOJOLEARN_EST_PROGRAM_MODES 3
 /* Program parameters:
  * Program methods:
- *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32)
+ *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[], *, dynamic_shapes=false, *, optimize=false, *, stream=0) -> (outputs F32)
  *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
  *   run_if             MOJOLEARN_OP_PREDICT query 2003 admit (arrays[], *, condition=null, *, otherwise=null, *, optimize=false) -> (outputs F32)
@@ -9476,6 +9476,7 @@
  *   save               MOJOLEARN_OP_PREDICT query 2013 admit (, *, path=null, *, verify=true) -> ()
  *   free               MOJOLEARN_OP_PREDICT query 2014 admit () -> ()
  *   describe           MOJOLEARN_OP_PREDICT query 2021 admit () -> (info TEXT)
+ *   io_layout          MOJOLEARN_OP_PREDICT query 2022 admit () -> (inputs I64, outputs I64, input_names TEXT, output_names TEXT)
  * Program attributes:
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+20 [n] F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64
@@ -9499,11 +9500,10 @@
 #define MOJOLEARN_EST_IMPORTEDPROGRAM_MODES 3
 /* ImportedProgram parameters:
  * ImportedProgram methods:
- *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[]) -> (outputs F32)
- *   run_torch          MOJOLEARN_OP_PREDICT query 2000 admit (tensors[]) -> (outputs F32)
+ *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[], *, stream=0) -> (outputs F32)
+ *   run_torch          MOJOLEARN_OP_PREDICT query 2000 admit (tensors[], *, stream=0) -> (outputs F32)
  *   save               MOJOLEARN_OP_PREDICT query 2013 admit (, *, path=null, *, verify=true) -> ()
  *   free               MOJOLEARN_OP_PREDICT query 2014 admit () -> ()
- *   io                 MOJOLEARN_OP_PREDICT query 2020 admit () -> (io TEXT)
  *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
  *   run_if             MOJOLEARN_OP_PREDICT query 2003 admit (arrays[], *, condition=null, *, otherwise=null, *, optimize=false) -> (outputs F32)
@@ -9519,6 +9519,7 @@
  *   save_control       MOJOLEARN_OP_PREDICT query 2011 admit (, *, path=null, *, condition=null, *, otherwise=null, *, max_iterations=null, *, optimizer=null, *, seed=0) -> (bytes int)
  *   save_training      MOJOLEARN_OP_PREDICT query 2012 admit (, *, path=null, *, optimizer=null, *, source=null) -> (bytes int)
  *   describe           MOJOLEARN_OP_PREDICT query 2021 admit () -> (info TEXT)
+ *   io_layout          MOJOLEARN_OP_PREDICT query 2022 admit () -> (inputs I64, outputs I64, input_names TEXT, output_names TEXT)
  * ImportedProgram attributes:
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+20 [n] F64
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+21 scalar I64
@@ -14267,7 +14268,7 @@
  *   copy_X                     ignored                fit       default true
  *   verbose                    ignored                fit       default false
  *   n_jobs                     ignored                fit       default null
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * LassoCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
@@ -14305,7 +14306,7 @@
  *   copy_X                     ignored                fit       default true
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * ElasticNetCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self

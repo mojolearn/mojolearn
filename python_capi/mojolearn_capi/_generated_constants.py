@@ -12,8 +12,8 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 56440908588263637
-ABI_VERSION = 16
+SCHEMA_HASH = 690246608398303024
+ABI_VERSION = 17
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18, 'text_column': 19}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
 #: state's life)
@@ -179,7 +179,6 @@ C_SIGNATURES = {
     'mojolearn_core_schema_hash': (),
     'mojolearn_core_version': ('V', 'I', 'PI',),
     'mojolearn_device_word': ('S', 'I', 'PI',),
-    'mojolearn_dlpack_describe': ('V', 'I', 'PI', 'PI',),
     'mojolearn_dlpack_free': ('V', 'I',),
     'mojolearn_dlpack_lend': ('V', 'I', 'V', 'V', 'PI',),
     'mojolearn_estimator_attribute': ('S', 'I', 'S', 'V', 'I', 'I', 'PI', 'PI', 'PI',),
@@ -225,7 +224,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_set_params': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V',),
     'mojolearn_function_array': ('I', 'I', 'V', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_function_call': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'V', 'PI', 'V', 'PI', 'I', 'V', 'PI', 'V', 'PI', 'PD', 'I', 'PI',),
-    'mojolearn_function_call_form': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'PI', 'V', 'PI', 'PI', 'PI', 'PI', 'PI',),
+    'mojolearn_function_call_form': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'V', 'PI', 'V', 'PI', 'PI', 'PI', 'PI', 'PI',),
     'mojolearn_function_count': (),
     'mojolearn_function_describe': ('I', 'PI', 'PI', 'PI', 'PI', 'PI', 'PI',),
     'mojolearn_function_find': ('S', 'PI',),

@@ -672,7 +672,9 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # preparation): ml_core_symbols, ml_bind and ml_select, which R/library.R calls to open the library at load
     # 41 (2026-12-15): ml_keys, the one key decoder of the core (mojolearn_result_key) that replaced R's own
     # 42 (2026-12-16): ml_int64_read, the exact words of an int64 answer
-    assert len(found) == 42
+    # 46 (2026-12-23, lanes w687 / w691: the device hand-over): ml_dlpack_own, ml_dlpack_close, ml_dlpack_release, ml_dlpack_lend
+    # (a DLPack tensor in, an owner out, the lend for tests)
+    assert len(found) == 46
     assert "ml_keys" in {n for n, _ in found}
     assert ("ml_verify_lane", 1) in found
     assert {("ml_core_symbols", 0), ("ml_bind", 2), ("ml_select", 3)} <= set(found)

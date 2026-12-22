@@ -121,6 +121,29 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
     digestOf name output out
   catch e => refusedLine name output (toString e)
 
+-- lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+-- (DLPackTensor.lend), given as itself (NDArray.ofDLPack, the direct form) to the same call; each tensor freed once
+-- after it (DLPackTensor.free). A lend the core refuses is the case's REFUSED line.
+def dlpackFunctionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × NDArray))
+    (values : Kwargs) : IO Unit := do
+  -- (lane w691a: `try` / `catch` with a `let mut` set in the catch, the forms test's form (StubForms.lean "a count read
+  -- exactly"); was `try ... finally` inside `do`, used nowhere else here. functionCase catches its own refusals, so only
+  -- a lend is caught; a tensor lent before a refused lend is freed by its finalizer)
+  let mut lent : Array (String × DLPackTensor) := #[]
+  let mut refusal : Option String := Option.none
+  try
+    for (k, a) in arrays do
+      lent := lent.push (k, ← DLPackTensor.lend a)
+  catch e =>
+    refusal := Option.some (toString e)
+  match refusal with
+  | Option.some why =>
+    ran.modify (· + 1)
+    refusedLine name output why
+  | Option.none =>
+    functionCase ran name path output (lent.map fun (k, t) => (k, Option.some (NDArray.ofDLPack t))) values
+    for (_, t) in lent do DLPackTensor.free t
+
 /-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a method on it -/
 def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
   ran.modify (· + 1)
@@ -282,6 +305,8 @@ def main : IO UInt32 := do
   functionCase ran "inverse" "linalg.inv" "ainv" #[("a", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64]) .f32 #[2, 2]))] #[]
   -- cumulative_trapezoid
   functionCase ran "cumulative_trapezoid" "integrate.cumulative_trapezoid" "res" #[("y", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 8, 64, 0, 0, 0, 0, 0, 0, 20, 64]) .f64 #[4])), ("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 24, 64, 0, 0, 0, 0, 0, 0, 28, 64]) .f64 #[4]))] #[("initial", .float (0.0))]
+  -- cumulative_trapezoid_dlpack
+  dlpackFunctionCase ran "cumulative_trapezoid_dlpack" "integrate.cumulative_trapezoid" "res" #[("y", (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 8, 64, 0, 0, 0, 0, 0, 0, 20, 64]) .f64 #[4])), ("x", (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 24, 64, 0, 0, 0, 0, 0, 0, 28, 64]) .f64 #[4]))] #[("initial", .float (0.0))]
   -- heat
   functionCase ran "heat" "pde.heat" "u" #[("u0", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 0]) .f64 #[3]))] #[("diffusivity", .float (1.0)), ("dt", .float (0.1)), ("steps", .int (1))]
   -- simulate_gbm

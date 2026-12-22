@@ -13,8 +13,8 @@ classdef MultiTaskElasticNet < mojolearn.Model
 %     max_iter: The most coordinate-descent sweeps (int, default 1000).
 %     tol: The tolerance: after a sweep in which the largest change of a coefficient is at most tol times the largest coefficient (or after the last sweep), the duality gap is computed and the fit stops when it is at most tol times the squared norm of the (centred) y (float, default 0.0001).
 %     warm_start: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features or targets raises `ValueError` (bool, default false).
-%     random_state: Accepted for scikit-learn compatibility; unused (selection is 'cyclic') (int|None, default null).
-%     selection: 'cyclic': the features in order, every sweep (str, default "cyclic").
+%     random_state: The seed of the random feature order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, not scikit-learn's (int|None, default null).
+%     selection: 'cyclic' (the default): the features in order, every sweep; 'random': a feature drawn at random at every step (n_features draws with replacement per sweep, seeded by `random_state`), its row of coefficients updated. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed (str, default "cyclic").
 %     numeric_mode: Numeric mode for this estimator ('identical' or 'fast'); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): coef_, intercept_, n_iter_, dual_gap_, eps_, n_features_in_

@@ -5723,8 +5723,8 @@ Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), floa
 - `positive` (default `false`): Restrict the coefficients to be >= 0.
 - `tol` (default `0.0001`): The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
 - `max_iter` (default `1000`): The most sweeps of each optimization (scikit-learn's **params).
-- `random_state` (default `nothing`): Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `selection` (default `"cyclic"`): 'cyclic' (scikit-learn's **params); 'random' is refused.
+- `random_state` (default `nothing`): The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with 'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's.
+- `selection` (default `"cyclic"`): 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order; the order comes from Mojolearn's own random stream, so it is not scikit-learn's.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_gaps, n_iters).
@@ -5752,8 +5752,8 @@ Compute the elastic net path with coordinate descent (scikit-learn's enet_path),
 - `check_input` (default `true`): Accepted for scikit-learn compatibility; the inputs are always checked.
 - `tol` (default `0.0001`): The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
 - `max_iter` (default `1000`): The most sweeps of each optimization (scikit-learn's **params).
-- `random_state` (default `nothing`): Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `selection` (default `"cyclic"`): 'cyclic' (scikit-learn's **params); 'random' is refused.
+- `random_state` (default `nothing`): As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `selection` (default `"cyclic"`): As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from Mojolearn's own random stream).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_gaps, n_iters).
