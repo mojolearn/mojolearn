@@ -912,6 +912,37 @@ def _make(name: String, keys: List[String], values: List[SchemaValue], mut made:
     return handle
 
 
+def _configure_object(doc: JsonDoc, node: Int, what: String, mut made: _Made) raises -> SchemaValue:
+    """A recipe's configure object [class, {arguments}] (lane w650: `nn.MSELoss()`, `optim.SGD(lr=0.01)`, a schedule,
+    a GradScaler): made by name and handed over by handle as the C library decodes MOJOLEARN_VALUE_ESTIMATOR (the
+    handle resolved once by `member_state_nested_of`, as a nested Sequential of the layer calls). Once per recipe."""
+    if (json_kind(doc, node) != JSON_ARRAY or json_count(doc, node) < 1 or json_count(doc, node) > 2
+            or json_kind(doc, json_item(doc, node, 0)) != JSON_STRING):
+        raise _refused("a recipe's configure " + what + " is [class, {arguments}], such as [\"MSELoss\"] or "
+            + "[\"SGD\", {\"lr\": 0.01}]")
+    var cls = doc.text[json_item(doc, node, 0)].copy()
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    if json_count(doc, node) == 2:
+        var kwargs = json_item(doc, node, 1)
+        if json_kind(doc, kwargs) != JSON_OBJECT:
+            raise _refused("a recipe's configure " + what + "'s arguments are an object of keywords")
+        for k in range(len(doc.names[kwargs])):  # small-loop(the object's keywords)
+            keys.append(doc.names[kwargs][k].copy())
+            values.append(_value_of(doc, doc.kids[kwargs][k], cls + "'s argument"))
+    var made_handle = 0
+    try:
+        made_handle = _make(cls, keys, values, made)
+    except problem:
+        raise _refused(_clip(cls + "(**arguments) refused: " + _strip_class(String(problem)), 400))
+    var handles: List[Int64] = [Int64(made_handle)]
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+    var resolved = List[SchemaNested]()
+    resolved.append(member_state_nested_of(Int64(made_handle)))
+    value.nested = resolved^
+    return value^
+
+
 def _call_method(handle: Int, method: String, keys: List[String], values: List[SchemaValue]) raises:
     """One method call of a state by name with its keywords, as mojolearn_member_call_named runs a call with no dsts
     and no arrays (`member_host_call`); its outputs (the state itself, for a layer method) dropped."""
@@ -1060,12 +1091,24 @@ def _build(doc: JsonDoc, root: Int, mut made: _Made, mut fit_keys: List[String],
             _layer_calls(doc, json_member(doc, seq, "layers"), handle, made)
             var ck = List[String]()
             var cv = List[SchemaValue]()
-            var compile = json_member(doc, seq, "compile")
-            if json_kind(doc, compile) == JSON_OBJECT:
-                for i in range(len(doc.names[compile])):  # small-loop(the compile options)
-                    ck.append(doc.names[compile][i].copy())
-                    cv.append(_value_of(doc, doc.kids[compile][i], "Sequential.configure's options"))
-            # lane w640 (S6): the recipe's "compile" options (the file's key, unchanged) are Sequential.configure's
+            # lane w650 (S6): the recipe's "configure" object holds Sequential.configure's arguments: its loss,
+            # optimizer, scheduler and grad_scaler as [class, {arguments}] (the layer calls' form), made here by name
+            # and handed over by handle (`_configure_object`); its other keywords as values. The old "compile"
+            # options (loss names, flattened settings) were removed with configure's string form: refused in words
+            if json_member(doc, seq, "compile") >= 0:
+                raise _refused("a recipe's \"compile\" options were removed: give \"configure\": {\"loss\": "
+                    + "[\"MSELoss\"], \"optimizer\": [\"SGD\", {\"lr\": 0.01}]}, the objects Sequential.configure "
+                    + "takes")
+            var cfg = json_member(doc, seq, "configure")
+            if json_kind(doc, cfg) == JSON_OBJECT:
+                for i in range(len(doc.names[cfg])):  # small-loop(configure's arguments)
+                    var key = doc.names[cfg][i].copy()
+                    var node = doc.kids[cfg][i]
+                    if key == "loss" or key == "optimizer" or key == "scheduler" or key == "grad_scaler":
+                        cv.append(_configure_object(doc, node, key, made))
+                    else:
+                        cv.append(_value_of(doc, node, "Sequential.configure's " + key))
+                    ck.append(key^)
             _call_method(handle, String("configure"), ck, cv)
         else:
             # the model's own layer table and compile options (Sequential._mojolearn_device_twin's form)
