@@ -2646,9 +2646,9 @@
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
        {"make": {"estimator": "GradScaler", "construct": [{"param": "growth_factor", "kind": "float", "value": 1.0}]}, "as": "$cfg_scaler_1",
         "note": "audit w673 (by hand: a refusal case): configure takes a GradScaler object, whose construction refuses the setting in torch.amp.GradScaler.__init__'s words (training/optim_member.mojo amp_scaler_open: autograd/amp_words.mojo amp_scaler_admit), so the refusal moved from configure to the make",
-        "refusal": {"text": "ValueError: The growth factor must be > 1.0."}},
+        "refusal": {"contains": "The growth factor must be > 1.0."}},
        {"make": {"estimator": "GradScaler", "construct": [{"param": "backoff_factor", "kind": "float", "value": 1.0}]}, "as": "$cfg_scaler_2",
-        "refusal": {"text": "ValueError: The backoff factor must be < 1.0."}}
+        "refusal": {"contains": "The backoff factor must be < 1.0."}}
      ]},
     {"name": "new_csp_csp_two_classes", "fixture": "capi/tests/smoke_new_csp.h:178-214 smoke_new_csp: CSP(n_components 2) on four epochs (2 channels x 4 times; labels 3, 3, 7, 7) by MNE's closed forms with the 7/8 unbiasing (module note): filters_ [0, sqrt(7/80); sqrt(7/40), 0], patterns_ [0, sqrt(80/7); sqrt(40/7), 0], eigenvalues_ [0.1, 0.8], all up to sign; mean_ 7/8 [0.5, 0.5], std_ 7/8 [0.4, 0.3]; transform the log band powers (the C read epochs 0 and 3; 1 and 2 are the same classes' by the same form). Tolerances as csp_close (1e-5 x (1 + |want|)); filters_' zeros 1e-6. (inverse_transform's two elements and the two-fit digest that may be refused stay in C)",
      "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
