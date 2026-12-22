@@ -375,7 +375,7 @@ func LendDLPack(a Array, versioned bool) (*DLPackTensor, error) {
 		flags = C.MOJOLEARN_DLPACK_VERSIONED
 	}
 	var managed C.int64_t
-	err = ccall("mojolearn_dlpack_lend", func() C.int64_t {
+	err = ccall("dlpack_lend", func() C.int64_t { // (lane w691a: the entry named as every ccall names it)
 		return C.mojolearn_dlpack_lend(d, flags, nil, nil, &managed)
 	})
 	runtime.KeepAlive(a)
