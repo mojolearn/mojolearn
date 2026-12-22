@@ -459,5 +459,36 @@ subtracted; replaces the 1/128 shift `w666_minmax_host_first_word.patch`: the fa
 statistics, which on the shared fixture are the same); and `w666a-decision-intercept-dropped` leaves the intercept out
 of x_linear `decision_one` (both columns, one body), WRONG on the 12 judged answers whose intercept is not 0.
 
-**Units not started: cluster (30), decomposition (25), prepsel (25), metricsfn (11): 91 names left.** References of the
-27 new tests are owed (recorded at the release).
+**Unit cluster (lane w668, 2026-12-23, same branch): done, 25 of 30 judged, 5 recorded with a reason, 0 left.** The
+unit is the verify unit `cluster`, which holds the neighbor, graph, ANN, kernel-approximation and semi-supervised names as
+well as the clustering ones. The table's rows say which test judges each name.
+
+- 0 judged on an existing test: the existing tests of these names run on the shared fixture or on irregular rows where the
+  answer is iterative, tied or random-stream dependent; none could take a hand-worked `expect` as it stands.
+- 25 judged by one new light test each, `src/core/schema/verify_lanes.d/judged_cluster.json` (`identity.judged.*`), on 2 to
+  6 rows, the arithmetic in each note: NearestNeighbors, KNeighborsRegressor, RadiusNeighborsRegressor, IVFIndex,
+  IVFPQIndex, IVFSQIndex, IVFRaBitQIndex and CagraIndex (exact searches: integer squared distances; the quantized indexes
+  with one row a list, so every residual is 0 and decodes exactly, because the identical coarse build starts centre c at row
+  c), KNNImputer, LocalOutlierFactor, PageRank (exact dyadic answers at tolerance 0), LabelPropagation, LabelSpreading,
+  Louvain, Leiden, PhenoGraph (labels whose numbering the product's rule fixes: lowest node, or size then lowest member),
+  OPTICS (core distances, ordering, predecessors), SelfOrganizingMap and FlowSOM (a radius-0 batch SOM on two far pairs: the
+  label numbering follows the seeded start, every row's distance to its code does not), KernelDensity, AdditiveChi2Sampler,
+  OneClassSVM (closed forms within 1e-5), KernelPCA and DiffusionMap (eigenvalues, which have no sign), SpectralEmbedding
+  (its sign is the Lanczos start's: the sign-free centre coordinate of a weighted 3-node path, 0).
+- 5 recorded "no exact judged answer on a light fixture: digest + arm only", each reason in its table row: PAGA (its
+  answers are CSR containers, which the attribute read gives no values of, and fit is its only method), Harmony (soft
+  k-means and ridge corrections, ratios of exponentials), PolynomialCountSketch and SkewedChi2Sampler (every output is a
+  function of random_state's draws, with no deterministic setting), SVGP (a stochastic variational optimization).
+- Arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `# ---- lane w668`): 15 existing rows whose patch moves the
+  judged answer on its fixture name the tests in their own lane lists (no second row per patch); where the unit's arms
+  move a label or an iterative answer by an ulp only, seven new patches fault the estimator's own arithmetic, each checked
+  with `git apply --check --directory=src`: the Louvain / Leiden move gain without k_i,c / m (Louvain, Leiden, PhenoGraph),
+  the row argmax taking the smallest column (LabelPropagation, LabelSpreading), KDE's gaussian normalization without its
+  0.5, AdditiveChi2Sampler's step without its 2, OPTICS' core distance at rank min_samples + 1, OneClassSVM's alpha start
+  halved, KernelPCA's fit means divided by n - 1. Two judged tests have an arm on one column only: IVFIndex (CPU: no GPU arm
+  of the family moves a one-device IVF-Flat search) and SpectralEmbedding (GPU: the CPU arms move it by rounding only);
+  CagraIndex's GPU arm (coverage-x_ann-abi, out_f32_to) is read as reaching its search output, which the first fault run
+  confirms or refutes.
+
+**Units not started: decomposition (25), prepsel (25), metricsfn (11): 61 names left.** References of the 27 linear and 25
+cluster new tests are owed (recorded at the release).
