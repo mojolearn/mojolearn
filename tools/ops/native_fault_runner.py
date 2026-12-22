@@ -623,7 +623,11 @@ class Worker:
             self.reverse(patch, log)
         if got is None:
             return VERDICT["BROKEN"], "the patched library or its verify did not run"
-        kept = [lane for lane in lanes if got.get(lane, ("", None))[0] != "REFUSED"
+        # (lane w654b) a refusal or a WRONG answer the clean build already gave is nothing the patch did: such a lane
+        # is caught only by a moved digest (an arm on lane w654's first halving lanes, whose attribute read is refused on
+        # every build, read CAUGHT before)
+        kept = [lane for lane in lanes
+                if (got.get(lane, ("", None))[0] != "REFUSED" or clean.get(lane, ("", None))[0] == "REFUSED")
                 and (got.get(lane, ("", None))[2:3] != ("WRONG",) or clean.get(lane, ("", None))[2:3] == ("WRONG",))
                 and got.get(lane, ("", None))[1] == clean.get(lane, ("", None))[1]]
         return VERDICT["PASS" if kept else "FAIL"], (f"kept the clean digest: {','.join(kept)}" if kept

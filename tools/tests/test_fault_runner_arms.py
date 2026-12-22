@@ -87,6 +87,10 @@ def test_a_verify_lane_arm_takes_the_one_verdict(tmp_path):
     clean_wrong = {"A": ("MATCHED", "d1", ""), "B": ("MATCHED", "d2", "WRONG")}
     w.lane_digests = lambda lanes, log, tag: {"A": ("DIFFERS", "x1", ""), "B": ("MATCHED", "d2", "WRONG")}
     assert w.arm("arm1", "p.patch", ["A", "B"], clean_wrong)[0] == "NOT-SEEN"
+    # ... nor a refusal the clean build already gave (a lane refused on every build moves nothing)
+    clean_refused = {"A": ("MATCHED", "d1"), "B": ("REFUSED", None)}
+    w.lane_digests = lambda lanes, log, tag: {"A": ("DIFFERS", "x1"), "B": ("REFUSED", None)}
+    assert w.arm("arm1", "p.patch", ["A", "B"], clean_refused)[0] == "NOT-SEEN"
     w.lane_digests = lambda lanes, log, tag: None
     assert w.arm("arm1", "p.patch", ["A", "B"], clean)[0] == "BROKEN-ARM"
     w.apply = lambda patch, log: 1
