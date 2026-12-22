@@ -1,0 +1,310 @@
+schema_file	line	estimator	parameter	reference_meaning	class	decision
+bayes.json	43	MCMC	postprocess_fn	Python callable transforming samples	D	keep refused: a Python callable; the core never calls back into Python (the constrained draws are returned as they are)
+bayes.json	365	HMC	dense_mass	full mass-matrix adaptation	B	implement later (dense mass-matrix adaptation of the HMC step); refused until then
+bayes.json	402	NUTS	dense_mass	full mass-matrix adaptation	B	implement later, with HMC.dense_mass (one body)
+biomed.json	73	CoxTimeVaryingFitter	show_progress	print Newton iterations	C	accept: prints nothing, does not change the result
+biomed.json	82	CoxTimeVaryingFitter	initial_point	Newton starting coefficients	B	implement later (starting point of the Newton solve)
+biomed.json	85	CoxTimeVaryingFitter	formula	patsy formula for covariates	B	implement later (formula parsing in the core); refused until then
+biomed.json	88	CoxTimeVaryingFitter	fit_options	Newton step and tolerance dict	B	implement later (step_size, precision, max_steps of lifelines' Newton)
+cd.json	45	ElasticNet	positive	constrain coefficients nonnegative	A	implement (E2: the clamp of the coordinate update and the one-sided dual norm)
+cd.json	51	ElasticNet	warm_start	start from previous coef_	A	implement (E2/E1 warm_start: the previous coef_ as the starting point)
+cd.json	57	ElasticNet	precompute	use a Gram matrix	A	implement (E2: the Gram sweep is already a body: cd_gram_rows)
+cd.json	63	ElasticNet	copy_X	copy X, else may overwrite	C	accept: the caller's X is never written (scikit-learn says "may be overwritten"); does not change the result
+cd.json	135	Lasso	positive	constrain coefficients nonnegative	A	implement with ElasticNet.positive (one body)
+cd.json	141	Lasso	warm_start	start from previous coef_	A	implement with ElasticNet.warm_start
+cd.json	147	Lasso	precompute	use a Gram matrix	A	implement with ElasticNet.precompute
+cd.json	153	Lasso	copy_X	copy X, else may overwrite	C	accept: as ElasticNet.copy_X
+compose.json	27	FeatureUnion	verbose	print fit times per step	C	accept: prints nothing, does not change the result
+compose.json	77	ColumnTransformer	verbose	print fit times per transformer	C	accept: prints nothing, does not change the result
+compose.json	154	TransformedTargetRegressor	func	Python callable target transform	D	keep refused: a Python callable; native alternative transformer= (a fitted Mojolearn transformer)
+compose.json	158	TransformedTargetRegressor	inverse_func	Python callable inverse transform	D	keep refused: as func
+cross_vendor.json	93	Coordinator	on_step	Python callback per step	D	keep refused: a Python callback; the step history is returned instead
+cross_vendor.json	219	Worker	on_commit	Python callback per commit	D	keep refused: a Python callback
+density.json	66	KernelDensity	atol	absolute tolerance of tree estimate	C	accept: the estimate is computed exactly, which meets every tolerance; validated >= 0 as scikit-learn does
+density.json	77	KernelDensity	rtol	relative tolerance of tree estimate	C	accept: as atol
+density.json	88	KernelDensity	breadth_first	tree traversal order	C	accept: no tree is traversed; does not change the result
+density.json	99	KernelDensity	leaf_size	tree leaf size	C	accept: no tree is built; does not change the result; validated >= 1
+density.json	332	DBSCAN	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
+discriminant.json	103	LinearDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement (E7: a Mojolearn covariance estimator's covariance_ in place of the empirical one)
+discriminant.json	435	QuadraticDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement with LDA's (one body)
+ensemble_vote.json	28	VotingClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	97	VotingRegressor	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	156	StackingClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	236	StackingRegressor	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	305	OneVsRestClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
+extra_trees.json	133	ExtraTreesClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+extra_trees.json	150	ExtraTreesClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
+extra_trees.json	482	ExtraTreesClassifier	monotonic_cst	per-feature monotonic constraints	A	implement (E1: split filter and child value bounds during growth)
+extra_trees.json	739	ExtraTreesRegressor	n_jobs	parallel tree jobs	C	accept: as ExtraTreesClassifier.n_jobs
+extra_trees.json	756	ExtraTreesRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
+extra_trees.json	1066	ExtraTreesRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst (one body)
+feature_extraction_text.json	22	CountVectorizer	preprocessor	Python callable preprocessing	D	keep refused: a Python callable; native alternatives lowercase=, strip_accents=
+feature_extraction_text.json	23	CountVectorizer	tokenizer	Python callable tokenizer	D	keep refused: a Python callable; native alternative token_pattern=
+feature_extraction_text.json	78	TfidfVectorizer	preprocessor	Python callable preprocessing	D	keep refused: as CountVectorizer.preprocessor
+feature_extraction_text.json	79	TfidfVectorizer	tokenizer	Python callable tokenizer	D	keep refused: as CountVectorizer.tokenizer
+feature_extraction_text.json	139	HashingVectorizer	preprocessor	Python callable preprocessing	D	keep refused: as CountVectorizer.preprocessor
+feature_extraction_text.json	140	HashingVectorizer	tokenizer	Python callable tokenizer	D	keep refused: as CountVectorizer.tokenizer
+feature_extraction_text.json	272	DictVectorizer	dict_type	Python mapping type for vocabulary	D	keep refused: a Python type object; vocabulary_ is a plain mapping
+forecast.json	27	ARIMA	verbose	cuML log level	C	accept: prints nothing, does not change the result
+forecast.json	28	ARIMA	output_type	cuML array container type	C	keep refused: accepting 'cupy' or 'cudf' and returning another container would lie; results are Mojolearn arrays
+forecast_seq.json	30	AutoTheta	level	prediction interval levels	B	implement later (statsforecast intervals for the theta family); refused until then
+forecast_seq.json	31	AutoTheta	level	prediction interval levels	B	as the row above (forecast method)
+forecast_seq.json	63	Theta	level	prediction interval levels	B	as AutoTheta.level (one body)
+forecast_seq.json	64	Theta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	96	OptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	97	OptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	129	DynamicTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	130	DynamicTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	162	DynamicOptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	163	DynamicOptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	195	ETS	level	prediction interval levels	B	implement later (ETS intervals)
+forecast_seq.json	196	ETS	level	prediction interval levels	B	as the row above
+forecast_x.json	25	CrostonClassic	level	prediction interval levels	B	implement later (statsforecast's Croston intervals); refused until then
+forecast_x.json	29	CrostonClassic	level	prediction interval levels	B	as the row above
+forecast_x.json	30	CrostonClassic	fitted	return in-sample fitted values	B	implement later (the in-sample one-step forecasts)
+forecast_x.json	55	CrostonOptimized	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	59	CrostonOptimized	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	60	CrostonOptimized	fitted	return in-sample fitted values	B	as CrostonClassic.fitted
+forecast_x.json	85	CrostonSBA	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	89	CrostonSBA	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	90	CrostonSBA	fitted	return in-sample fitted values	B	as CrostonClassic.fitted
+forecast_x.json	162	VAR	exog	exogenous regressors	B	implement later (statsmodels VAR exog columns in the least-squares design)
+forecast_x.json	170	VAR	ic	lag order by criterion	B	implement later (aic/bic/hqic/fpe lag selection)
+forecast_x.json	342	AutoARIMA	level	prediction interval levels	B	implement later (AutoARIMA intervals)
+forecast_x.json	346	AutoARIMA	level	prediction interval levels	B	as the row above
+forest.json	243	RandomForestClassifier	warm_start	add trees to fitted forest	A	implement (E1: keep the fitted trees, grow n_estimators - len(estimators_) more on the continued stream)
+forest.json	260	RandomForestClassifier	ccp_alpha	cost-complexity pruning strength	A	implement (E1: weakest-link pruning of each grown tree, the tree family's one pruning body)
+forest.json	300	RandomForestClassifier	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst
+forest.json	317	RandomForestClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+forest.json	334	RandomForestClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
+forest.json	980	RandomForestRegressor	warm_start	add trees to fitted forest	A	implement with RandomForestClassifier.warm_start
+forest.json	997	RandomForestRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body
+forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst
+forest.json	1031	RandomForestRegressor	n_jobs	parallel tree jobs	C	accept: as RandomForestClassifier.n_jobs
+forest.json	1048	RandomForestRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
+gbdt.json	79	GradientBoosting	subgroup_id	CatBoost ranking group ids	B	implement later with CatBoost's ranking losses (no loss reads it today)
+gbdt.json	131	GradientBoostingClassifier	min_impurity_decrease	minimum split gain	B	implement later (a split floor in the stage tree's split search)
+gbdt.json	135	GradientBoostingClassifier	verbose	print stage progress	C	accept: prints nothing, does not change the result
+gbdt.json	137	GradientBoostingClassifier	warm_start	add stages to fitted model	A	implement (E1: continue boosting from the fitted stages)
+gbdt.json	141	GradientBoostingClassifier	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body, per stage tree
+gbdt.json	201	GradientBoostingRegressor	min_impurity_decrease	minimum split gain	B	as GradientBoostingClassifier.min_impurity_decrease
+gbdt.json	206	GradientBoostingRegressor	verbose	print stage progress	C	accept: prints nothing, does not change the result
+gbdt.json	208	GradientBoostingRegressor	warm_start	add stages to fitted model	A	implement with GradientBoostingClassifier.warm_start
+gbdt.json	212	GradientBoostingRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body
+gbdt.json	267	HistGradientBoostingClassifier	warm_start	add iterations to fitted model	A	implement with the boosting warm_start
+gbdt.json	273	HistGradientBoostingClassifier	verbose	print iteration progress	C	accept: prints nothing, does not change the result
+gbdt.json	330	HistGradientBoostingRegressor	warm_start	add iterations to fitted model	A	implement with the boosting warm_start
+gbdt.json	336	HistGradientBoostingRegressor	verbose	print iteration progress	C	accept: prints nothing, does not change the result
+geostat.json	127	SimpleKriging	variogram_function	Python callable variogram	D	keep refused: a Python callable; native alternative variogram_model= by name with variogram_parameters=
+geostat.json	131	SimpleKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	134	SimpleKriging	enable_plotting	plot the variogram	C	keep refused: nothing is plotted (plotting is not planned); accepting True would lie
+geostat.json	137	SimpleKriging	enable_statistics	compute Q1, Q2, cR statistics	B	implement later (PyKrige's cross-validation statistics)
+geostat.json	140	SimpleKriging	pseudo_inv	pseudo-inverse kriging solve	B	implement later (the kriging system by pseudo-inverse)
+geostat.json	235	SimpleKriging	mask	execute-grid point mask	B	implement later (masked points of execute)
+geostat.json	286	OrdinaryKriging	variogram_function	Python callable variogram	D	keep refused: as SimpleKriging.variogram_function
+geostat.json	290	OrdinaryKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	293	OrdinaryKriging	enable_plotting	plot the variogram	C	keep refused: as SimpleKriging.enable_plotting
+geostat.json	296	OrdinaryKriging	enable_statistics	compute Q1, Q2, cR statistics	B	as SimpleKriging.enable_statistics
+geostat.json	299	OrdinaryKriging	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
+geostat.json	390	OrdinaryKriging	mask	execute-grid point mask	B	as SimpleKriging.mask
+geostat.json	440	UniversalKriging	variogram_function	Python callable variogram	D	keep refused: as SimpleKriging.variogram_function
+geostat.json	444	UniversalKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	447	UniversalKriging	enable_plotting	plot the variogram	C	keep refused: as SimpleKriging.enable_plotting
+geostat.json	450	UniversalKriging	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
+geostat.json	453	UniversalKriging	point_drift	point-log drift terms	B	implement later (PyKrige's point logarithmic drift)
+geostat.json	456	UniversalKriging	external_drift	external drift grid	B	implement later (external drift interpolated from a grid)
+geostat.json	459	UniversalKriging	external_drift_x	external drift grid x	B	with external_drift
+geostat.json	462	UniversalKriging	external_drift_y	external drift grid y	B	with external_drift
+geostat.json	465	UniversalKriging	functional_drift	Python callable drift terms	D	keep refused: Python callables; native alternative drift_terms= by name
+geostat.json	565	UniversalKriging	mask	execute-grid point mask	B	as SimpleKriging.mask
+geostat.json	615	OrdinaryKriging3D	variogram_function	Python callable variogram	D	keep refused: as SimpleKriging.variogram_function
+geostat.json	619	OrdinaryKriging3D	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	622	OrdinaryKriging3D	enable_plotting	plot the variogram	C	keep refused: as SimpleKriging.enable_plotting
+geostat.json	625	OrdinaryKriging3D	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
+geostat.json	737	OrdinaryKriging3D	mask	execute-grid point mask	B	as SimpleKriging.mask
+gp.json	73	GaussianProcessRegressor	copy_X_train	store a copy of X	C	accept: the fitted model always holds its own copy of the training rows; does not change the result
+gp.json	80	GaussianProcessRegressor	n_targets	number of outputs for prior sampling	A	implement (E6 multi-output y and n_targets, with Matern's general nu: after C19b)
+gp.json	229	GaussianProcessClassifier	warm_start	reuse previous Laplace mode	A	implement (warm_start: the previous latent mode as the Newton start)
+gp.json	236	GaussianProcessClassifier	copy_X_train	store a copy of X	C	accept: as GaussianProcessRegressor.copy_X_train
+gp.json	252	GaussianProcessClassifier	n_jobs	parallel one-vs-rest fits	C	accept: the binary fits run across the device; the result does not depend on it
+gp.json	274	GaussianProcessClassifier	theta	hyperparameters to evaluate at	B	implement later (log_marginal_likelihood at given theta, needs GPC's optimizer of task 10)
+gp.json	277	GaussianProcessClassifier	eval_gradient	return the likelihood gradient	B	with theta
+graph.json	293	PhenoGraph	directed	directed k-NN graph	B	implement later (directed modularity)
+graph.json	299	PhenoGraph	jaccard	Jaccard edge weights	B	implement later (Jaccard reweighting of the k-NN graph)
+hdbscan.json	147	HDBSCAN	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params (one distance-cell body)
+hierarchy.json	75	AgglomerativeClustering	memory	cache the tree computation	C	accept: no cache is written; does not change the result
+isolation_forest.json	219	IsolationForest	warm_start	add trees to fitted forest	A	implement with the forest warm_start
+isolation_forest.json	236	IsolationForest	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+isolation_forest.json	253	IsolationForest	verbose	print tree progress	C	accept: prints nothing, does not change the result
+isolation_forest.json	270	IsolationForest	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
+kernel_approx.json	61	Nystroem	kernel_params	extra kernel keyword arguments	A	implement (E4: gamma, degree, coef0 of pairwise_kernels' one body)
+kernel_ridge.json	36	KernelRidge	kernel_params	extra kernel keyword arguments	A	implement with Nystroem.kernel_params
+kernel_svm.json	130	SVC	verbose	libsvm log output	C	accept: prints nothing, does not change the result
+kernel_svm.json	137	SVC	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
+kernel_svm.json	343	SVR	verbose	libsvm log output	C	accept: prints nothing, does not change the result
+kernel_svm.json	350	SVR	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
+linear.json	59	LinearRegression	positive	nonnegative least squares	A	implement (E2, after C6's nnls: LinearRegression(positive) is nnls)
+linear.json	281	Ridge	positive	nonnegative ridge coefficients	A	implement (E2: scikit-learn's lbfgs with bounds, on minimize's L-BFGS-B body)
+linear_svm.json	52	LinearSVC	penalized_intercept	cuML: penalize appended bias	B	implement later (a column of ones penalized like the weights)
+linear_svm.json	103	LinearSVC	intercept_scaling	liblinear synthetic feature scale	B	implement later (the synthetic feature's value when the intercept is penalized)
+linear_svm.json	202	LinearSVR	penalized_intercept	cuML: penalize appended bias	B	as LinearSVC.penalized_intercept
+linear_svm.json	260	LinearSVR	intercept_scaling	liblinear synthetic feature scale	B	as LinearSVC.intercept_scaling
+logistic.json	49	LogisticRegression	dual	solve the dual problem	B	implement later (liblinear's dual coordinate descent for l2)
+logistic.json	180	QNRegressor	warm_start	start from previous coef_	A	implement with the warm_start rows (previous coef_ as the starting point)
+manifold.json	71	UMAP	densmap	density-preserving embedding	A	implement (E7 densMAP regularizer)
+mixedmodels.json	39	GEE	dep_data	dependence structure data	B	implement later (statsmodels' nested / autoregressive dependence data)
+mixedmodels.json	40	GEE	constraint	linear equality constraint	B	implement later (constrained GEE)
+mixedmodels.json	41	GEE	weights	observation weights	B	implement later (weighted estimating equations)
+mixedmodels.json	92	GEE	scale	fixed or estimated scale	B	implement later (scale='X2' / fixed float)
+mixedmodels.json	171	MixedLM	exog_vc	variance component design	B	implement later (variance components)
+mixedmodels.json	182	MixedLM	start_params	starting parameter values	B	implement later (optimizer start)
+mixedmodels.json	190	MixedLM	fe_pen	fixed-effect penalty	B	implement later (penalized MixedLM)
+mixedmodels.json	191	MixedLM	cov_pen	covariance penalty	B	implement later (penalized MixedLM)
+mixedmodels.json	192	MixedLM	free	free parameter pattern	B	implement later (constrained covariance pattern)
+mlp.json	108	MLPRegressor	early_stopping	stop on validation score	A	implement (E3: the validation split and scikit-learn's n_iter_no_change rule)
+mlp.json	119	MLPRegressor	warm_start	continue from previous weights	A	implement (E3)
+mlp.json	130	MLPRegressor	verbose	print loss per iteration	C	accept: prints nothing (the losses are in loss_curve_), does not change the result
+mlp.json	564	MLPClassifier	early_stopping	stop on validation score	A	implement with MLPRegressor.early_stopping
+mlp.json	575	MLPClassifier	warm_start	continue from previous weights	A	implement with MLPRegressor.warm_start
+mlp.json	586	MLPClassifier	verbose	print loss per iteration	C	accept: as MLPRegressor.verbose
+multitask.json	40	MultiTaskElasticNet	warm_start	start from previous coef_	A	implement with the CD warm_start
+multitask.json	106	MultiTaskLasso	warm_start	start from previous coef_	A	implement with the CD warm_start
+neighbors.json	150	NearestNeighbors	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
+neighbors.json	361	KNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	578	KNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	688	RadiusNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	898	RadiusNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+nlme.json	208	NonlinearMixedEffects.from_nmtran	model	set by the control stream	C	keep refused: the control stream sets it; a second spelling of one value is refused
+nlme.json	209	NonlinearMixedEffects.from_nmtran	theta	set by the control stream	C	keep refused: as model
+nlme.json	210	NonlinearMixedEffects.from_nmtran	omega	set by the control stream	C	keep refused: as model
+nlme.json	211	NonlinearMixedEffects.from_nmtran	sigma	set by the control stream	C	keep refused: as model
+nlme.json	212	NonlinearMixedEffects.from_nmtran	eta	set by the control stream	C	keep refused: as model
+nlme.json	213	NonlinearMixedEffects.from_nmtran	eta_model	set by the control stream	C	keep refused: as model
+nlme.json	214	NonlinearMixedEffects.from_nmtran	error	set by the control stream	C	keep refused: as model
+nlme.json	215	NonlinearMixedEffects.from_nmtran	covariates	set by the control stream	C	keep refused: as model
+nlme.json	216	NonlinearMixedEffects.from_nmtran	theta_bounds	set by the control stream	C	keep refused: as model
+nlme.json	217	NonlinearMixedEffects.from_nmtran	theta_fixed	set by the control stream	C	keep refused: as model
+nlme.json	218	NonlinearMixedEffects.from_nmtran	covariate_bounds	set by the control stream	C	keep refused: as model
+nlme.json	219	NonlinearMixedEffects.from_nmtran	covariate_fixed	set by the control stream	C	keep refused: as model
+nlme.json	220	NonlinearMixedEffects.from_nmtran	omega_fixed	set by the control stream	C	keep refused: as model
+nlme.json	221	NonlinearMixedEffects.from_nmtran	sigma_fixed	set by the control stream	C	keep refused: as model
+nlme.json	222	NonlinearMixedEffects.from_nmtran	parameterization	set by the control stream	C	keep refused: as model
+nlme.json	223	NonlinearMixedEffects.from_nmtran	dose_parameters	set by the control stream	C	keep refused: as model
+nn_blocks.json	556	Mamba1State	affine_boundary	affine state boundary transform	B	nn family: files owned by a lane in flight; not edited here
+nn_blocks.json	557	Mamba1State	affine_a	affine state coefficient a	B	nn family: not edited here
+nn_blocks.json	558	Mamba1State	affine_b	affine state coefficient b	B	nn family: not edited here
+nn_graph_layers.json	157	Embedding	max_norm	renormalize rows to max norm	B	nn family: not edited here
+nn_graph_layers.json	158	Embedding	norm_type	p of the max_norm	B	nn family: not edited here
+nn_graph_layers.json	159	Embedding	scale_grad_by_freq	scale gradient by frequency	B	nn family: not edited here
+nn_graph_layers.json	160	Embedding	sparse	sparse gradient tensor	C	nn family (accept: same values in another storage); not edited here
+nn_graph_layers.json	192	Embedding.from_pretrained	max_norm	renormalize rows to max norm	B	nn family: not edited here
+nn_graph_layers.json	193	Embedding.from_pretrained	norm_type	p of the max_norm	B	nn family: not edited here
+nn_graph_layers.json	194	Embedding.from_pretrained	scale_grad_by_freq	scale gradient by frequency	B	nn family: not edited here
+nn_graph_layers.json	195	Embedding.from_pretrained	sparse	sparse gradient tensor	C	nn family (accept); not edited here
+nn_optim.json	33	SGD	foreach	PyTorch multi-tensor implementation	C	nn family (accept: an implementation switch, same result); not edited here
+nn_optim.json	34	SGD	fused	PyTorch fused kernel	C	nn family (accept); not edited here
+nn_optim.json	35	SGD	capturable	CUDA-graph capture safety	C	nn family (accept); not edited here
+nn_optim.json	36	SGD	differentiable	autograd through the step	B	nn family: not edited here
+nn_optim.json	37	SGD	amsgrad	AMSGrad max of second moments	B	nn family: not edited here
+nn_optim.json	38	SGD	dtype	optimizer state dtype	B	nn family: not edited here
+nn_optim.json	39	SGD	param_groups	per-group hyperparameters	B	nn family: not edited here
+nn_optim.json	40	SGD	params_groups	per-group hyperparameters (spelling)	B	nn family: not edited here
+nn_optim.json	41	SGD	dropout	dropout rate (non-reference)	B	nn family: not edited here
+nn_optim.json	42	SGD	distributed	distributed data-parallel step	B	nn family: not edited here
+nn_optim.json	43	SGD	world_size	ranks of distributed step	B	nn family: not edited here
+nn_optim.json	44	SGD	rank	this process's rank	B	nn family: not edited here
+nn_optim.json	155	Adam	foreach	PyTorch multi-tensor implementation	C	nn family (accept); not edited here
+nn_optim.json	156	Adam	fused	PyTorch fused kernel	C	nn family (accept); not edited here
+nn_optim.json	157	Adam	capturable	CUDA-graph capture safety	C	nn family (accept); not edited here
+nn_optim.json	158	Adam	differentiable	autograd through the step	B	nn family: not edited here
+nn_optim.json	159	Adam	dtype	optimizer state dtype	B	nn family: not edited here
+nn_optim.json	160	Adam	param_groups	per-group hyperparameters	B	nn family: not edited here
+nn_optim.json	161	Adam	params_groups	per-group hyperparameters (spelling)	B	nn family: not edited here
+nn_optim.json	162	Adam	dropout	dropout rate (non-reference)	B	nn family: not edited here
+nn_optim.json	163	Adam	distributed	distributed data-parallel step	B	nn family: not edited here
+nn_optim.json	164	Adam	world_size	ranks of distributed step	B	nn family: not edited here
+nn_optim.json	165	Adam	rank	this process's rank	B	nn family: not edited here
+nn_sequential.json	616	Sequential	device	device of the parameters	B	nn family: not edited here
+pipeline.json	24	Pipeline	transform_input	route params through transforms	B	implement later (metadata routing of fit parameters through the earlier steps)
+pipeline.json	29	Pipeline	memory	cache fitted transformers	C	accept: no cache is written; does not change the result
+pipeline.json	34	Pipeline	verbose	print step fit times	C	accept: prints nothing, does not change the result
+prep.json	697	SplineTransformer	sparse_output	return a sparse matrix	A	implement (E7 sparse outputs: csgraph's CSR output form)
+prep.json	1503	LabelBinarizer	sparse_output	return a sparse matrix	A	implement with SplineTransformer.sparse_output
+prep.json	1557	MultiLabelBinarizer	sparse_output	return a sparse matrix	A	implement with SplineTransformer.sparse_output
+randstream.json	227	Sobol	optimization	scramble-point optimization pass	B	implement later (SciPy's 'random-cd' / 'lloyd' passes)
+randstream.json	275	Halton	optimization	scramble-point optimization pass	B	as Sobol.optimization
+robust_linear.json	17	RANSACRegressor	estimator	base estimator object	B	implement later (a Mojolearn regressor as the base model; the default LinearRegression is served)
+robust_linear.json	37	RANSACRegressor	is_data_valid	Python callable subset check	D	keep refused: a Python callable; the core never calls back into Python
+robust_linear.json	41	RANSACRegressor	is_model_valid	Python callable model check	D	keep refused: a Python callable
+seqmc.json	35	CategoricalHMM	verbose	print EM progress	C	accept: prints nothing (monitor_ holds the history), does not change the result
+seqmc.json	169	GaussianHMM	verbose	print EM progress	C	accept: as CategoricalHMM.verbose
+seqmc.json	324	ParticleFilter	verbose	print filter progress	C	accept: prints nothing, does not change the result
+seqmc.json	328	ParticleFilter	qmc	quasi-Monte Carlo draws	B	implement later (Sobol draws in the proposal)
+seqmc.json	332	ParticleFilter	collect	extra quantities to keep	C	keep refused: the weighted means and variances are always kept; accepting other names and not returning them would lie
+sequence.json	32	LSTMRegressor	class_weight	per-class loss weights	C	keep refused: a regressor has no classes
+sequence.json	216	GRURegressor	class_weight	per-class loss weights	C	keep refused: as LSTMRegressor.class_weight
+sequence.json	400	RNNRegressor	class_weight	per-class loss weights	C	keep refused: as LSTMRegressor.class_weight
+sgd.json	19	SGDClassifier	early_stopping	stop on validation score	A	implement (E3: validation split, n_iter_no_change on the validation score)
+sgd.json	20	SGDClassifier	average	averaged SGD coefficients	A	implement (E3: the running average of the weights from the average-th update)
+sgd.json	79	SGDRegressor	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	80	SGDRegressor	average	averaged SGD coefficients	A	implement with SGDClassifier.average
+sgd.json	133	Perceptron	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	186	PassiveAggressiveClassifier	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	187	PassiveAggressiveClassifier	average	averaged coefficients	A	implement with SGDClassifier.average
+sgd.json	238	PassiveAggressiveRegressor	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	239	PassiveAggressiveRegressor	average	averaged coefficients	A	implement with SGDClassifier.average
+sgd.json	287	SGDOneClassSVM	average	averaged coefficients	A	implement with SGDClassifier.average
+signal.json	34	Pelt	custom_cost	Python cost object	D	keep refused: a Python object; native alternative model= ('l1', 'l2', 'rbf', 'normal', ...)
+signal.json	41	Pelt	params	parameters of custom_cost	D	keep refused: read only with custom_cost
+spectral.json	70	SpectralClustering	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement (E4, after C17: the one Lanczos eigensolver under scikit-learn's names)
+spectral.json	100	SpectralClustering	degree	polynomial affinity degree	A	implement with kernel_params (E4: the pairwise_kernels body's degree)
+spectral.json	112	SpectralClustering	coef0	polynomial/sigmoid affinity offset	A	implement with kernel_params (E4)
+spectral.json	124	SpectralClustering	kernel_params	extra affinity kernel arguments	A	implement with Nystroem.kernel_params
+spectral.json	304	SpectralEmbedding	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement with SpectralClustering.eigen_solver
+statespace.json	195	UnscentedKalmanFilter	transition_functions	Python callable transition	D	keep refused: Python callables; native alternative a saved ops program
+statespace.json	199	UnscentedKalmanFilter	observation_functions	Python callable observation	D	keep refused: as transition_functions
+statespace.json	402	UnobservedComponents	callback	Python callback per iteration	D	keep refused: a Python callback
+statespace.json	421	UnobservedComponents	dynamic	dynamic prediction start	B	implement later (statsmodels' dynamic in-sample prediction)
+survival.json	174	CoxPHFitter	n_baseline_knots	spline baseline knot count	B	implement later (lifelines' spline / piecewise baseline)
+survival.json	177	CoxPHFitter	knots	spline baseline knots	B	with n_baseline_knots
+survival.json	180	CoxPHFitter	breakpoints	piecewise baseline breakpoints	B	with n_baseline_knots
+survival.json	233	CoxPHFitter	show_progress	print Newton iterations	C	accept: prints nothing, does not change the result
+survx.json	292	WeibullAFTFitter	fit_intercept	add an intercept column	B	implement later (lifelines' fit_intercept=False)
+survx.json	295	WeibullAFTFitter	model_ancillary	regress the ancillary parameter	B	implement later (covariates on rho)
+survx.json	311	WeibullAFTFitter	ancillary	ancillary regression design	B	with model_ancillary
+survx.json	397	ExponentialAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
+survx.json	400	ExponentialAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
+survx.json	416	ExponentialAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
+survx.json	502	LogNormalAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
+survx.json	505	LogNormalAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
+survx.json	521	LogNormalAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
+survx.json	607	LogLogisticAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
+survx.json	610	LogLogisticAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
+survx.json	626	LogLogisticAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
+tree.json	238	DecisionTreeClassifier	ccp_alpha	cost-complexity pruning strength	A	implement (E1: minimal cost-complexity pruning after growth, scikit-learn's _prune_tree)
+tree.json	278	DecisionTreeClassifier	monotonic_cst	per-feature monotonic constraints	A	implement (E1: split filter and child value bounds during growth)
+tree.json	774	DecisionTreeRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with DecisionTreeClassifier.ccp_alpha (one body)
+tree.json	791	DecisionTreeRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with DecisionTreeClassifier.monotonic_cst
+trees_extra.json	99	RandomTreesEmbedding	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+trees_extra.json	110	RandomTreesEmbedding	verbose	print tree progress	C	accept: prints nothing, does not change the result
+trees_extra.json	121	RandomTreesEmbedding	warm_start	add trees to fitted forest	A	implement with the forest warm_start
+tsne.json	74	TSNE	n_iter_without_progress	stop after stalled iterations	A	implement (E7 t-SNE stopping rules: scikit-learn's _gradient_descent checks every 50 iterations)
+tsne.json	78	TSNE	min_grad_norm	stop below gradient norm	A	implement with n_iter_without_progress
+xdecomp.json	490	DictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback; the error history is error_
+xdecomp.json	595	MiniBatchDictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback
+xlinear.json	16	PoissonRegressor	warm_start	start from previous coef_	A	implement with the warm_start rows (previous coef_ as the L-BFGS start)
+xlinear.json	46	GammaRegressor	warm_start	start from previous coef_	A	implement with PoissonRegressor.warm_start
+xlinear.json	77	TweedieRegressor	warm_start	start from previous coef_	A	implement with PoissonRegressor.warm_start
+xlinear.json	108	HuberRegressor	warm_start	start from previous coef_	A	implement with PoissonRegressor.warm_start
+xlinear.json	220	Lars	jitter	noise added to y	B	implement later (uniform noise on y from random_state, scikit-learn's form)
+xlinear.json	257	LassoLars	jitter	noise added to y	B	as Lars.jitter
+xlinear.json	299	QuantileRegressor	solver_options	HiGHS solver option dict	B	implement later (with linprog's HiGHS names, task 20)
+xlinear.json	323	RidgeClassifier	positive	nonnegative ridge coefficients	A	implement with Ridge.positive (one body)
+xlinear.json	357	RidgeCV	scoring	scorer for alpha selection	B	implement later (a scorer name in place of the leave-one-out squared error)
+xlinear.json	358	RidgeCV	alpha_per_target	one alpha per target	B	implement later (the leave-one-out choice per target column)
+xlinear.json	476	LogisticRegressionCV	dual	solve the dual problem	B	as LogisticRegression.dual
+xlinear.json	479	LogisticRegressionCV	use_legacy_attributes	scikit-learn 1.9 attribute shapes	B	implement later (the attribute layout switch of scikit-learn 1.9)
+xlinear.json	480	LogisticRegressionCV	refit	refit on best C or average	B	implement later (refit=False averages the fold coefficients)
+xlinear.json	671	RidgeClassifierCV	scoring	scorer for alpha selection	B	as RidgeCV.scoring
+xneighbors.json	116	LocalOutlierFactor	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params
+xneighbors.json	389	KernelPCA	kernel_params	extra kernel keyword arguments	A	implement with Nystroem.kernel_params
