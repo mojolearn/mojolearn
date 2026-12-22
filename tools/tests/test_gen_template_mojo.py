@@ -346,8 +346,8 @@ def test_non_fit_keywords_are_optional_arguments_of_every_overload():
     codes["output"] = {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}
     plain_codes = method("predict", "PREDICT", "rows")
     plain_codes["output"] = {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}
-    text = render(manifest([estimator(name="C", role="classifier", methods=[method(), codes]),
-                            estimator(name="D", role="classifier", methods=[method(), plain_codes])]))[OUT]
+    text = render(manifest([estimator(name="C", methods=[method(), codes]),
+                            estimator(name="D", methods=[method(), plain_codes])]))[OUT]
     c = text[text.index("struct C("):text.index("struct D(")]
     d = text[text.index("struct D("):]
     assert ("    def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) raises -> "
