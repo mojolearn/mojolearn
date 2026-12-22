@@ -155,7 +155,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   PyTorch's); `get_last_lr()`, `last_epoch`, `base_lrs` and `state_dict()` / `load_state_dict()` as PyTorch's.
   `ReduceLROnPlateau.step(metrics)` takes `mode`, `factor`, `patience`, `threshold`, `threshold_mode`, `cooldown`,
   `min_lr` and `eps`; `SequentialLR(optimizer, schedulers, milestones)` and `ChainedScheduler(schedulers)` are new.
-  `OneCycleLR` and `CyclicLR` with `cycle_momentum=True` cycle SGD's `momentum` and the Adam family's `betas[0]`; it is
+  `OneCycleLR` and `CyclicLR` with `cycle_momentum=True` cycle SGD's `momentum` and `Adam`'s and `AdamW`'s `betas[0]`; it is
   refused, as PyTorch's, for an optimizer without momentum (`Adagrad`, `Adadelta`, `Adafactor`), and for `RMSprop`,
   `Adamax`, `NAdam`, `LAMB`, `Lion` and `RAdam`, whose kernels carry their momentum's powers. `LambdaLR` and
   `MultiplicativeLR` are refused in words (they take a Python function). A schedule's rates are the fit's own body:
