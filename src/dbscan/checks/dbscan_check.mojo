@@ -575,6 +575,11 @@ def check_fused_eps_agrees_with_materialized() raises:
         grid_dim=(m, 1, 1), block_dim=(VD_TPB, 1, 1),
     )
     ctx.synchronize()
+    # past the drain: gemm_nt and the two launches after it only queue (lane w697b)
+    _ = yb2^
+    _ = xn^
+    _ = yn^
+    _ = dist^
 
     # --- the FUSED path -------------------------------------------------
     ctx.enqueue_memset(vd_new, Int32(0))

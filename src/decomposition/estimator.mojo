@@ -469,6 +469,8 @@ def tsvd_fit_device(
     pca_validate(n_rows, n_features, n_components)
     gemm_tn(ctx, gram, x, xa, xa2, n_features, n_features, n_rows)
     ctx.synchronize()
+    _ = xa^  # past the drain: gemm_tn only queues, its launches read both scratches (lane w697b)
+    _ = xa2^
     if trace.enabled:
         trace.record_device(ctx, "tsvd.gram", gram, n_features * n_features)
     var result = eig_and_truncate(ctx, gram, n_features, n_components, 1)
@@ -706,12 +708,12 @@ def _tsvd_explained_tail(
         _mp(var_t), Int32(n_components), _mp(var_x), Int32(n_features), _mp(d_exp), _mp(d_rat),
         grid_dim=1, block_dim=TSVD_FIN_TPB,
     )
-    _ = var_t^  # keep-alive: an address helper's argument (LASTUSE helpers)
-    _ = var_x^  # keep-alive: an address helper's argument (LASTUSE helpers)
     if n_components > 0:
         ctx.enqueue_copy(dst_ptr=explained_ptr, src_buf=d_exp)
         ctx.enqueue_copy(dst_ptr=ratio_ptr, src_buf=d_rat)
     ctx.synchronize()
+    _ = var_t^  # past the drain: the queued tail reads both variances (lane w697b)
+    _ = var_x^
     _ = d_exp^
     _ = d_rat^
     _ = components^
@@ -900,6 +902,9 @@ def inverse_transform_scores_dev(
         )
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
+    _ = components_t^  # past the drain: gemm_nt only queues (lane w697b)
+    _ = mean^
+    _ = out^
 
 
 # --------------------------------------------------------------------------
@@ -1134,3 +1139,6 @@ def pca_whiten_inverse_transform_scores(
         _pca_whiten_refuse_nonfinite(ctx, out, n_rows * n_features)
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
+    _ = components_t^  # past the drain: gemm_nt only queues (lane w697b)
+    _ = mean^
+    _ = out^

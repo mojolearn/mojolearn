@@ -500,6 +500,12 @@ def check_search_mode(ctx: DeviceContext, num_classes: Int) raises -> Int:
     download_host_into[DType.float32](ctx, d_srch, h_s)
     download_host_into[DType.float32](ctx, d_mag, h_m)
     ctx.synchronize()
+    # past the drain: both launches only queue (lane w697b)
+    _ = d_t^
+    _ = d_w^
+    _ = d_p^
+    _ = d_idx^
+    _ = d_fv^
 
     var bad = 0
     for i in range(n):
@@ -637,6 +643,12 @@ def check_one_vs_all(ctx: DeviceContext, num_classes: Int) raises -> Int:
     download_host_into[DType.float32](ctx, d_der, h_der)
     download_host_into[DType.float32](ctx, d_der2, h_d2)
     ctx.synchronize()
+    # past the drain: both launches only queue (lane w697b)
+    _ = d_t^
+    _ = d_p^
+    _ = d_idx^
+    _ = d_fv^
+    _ = d_mag^
 
     var bad = 0
     var h_c = ctx.enqueue_create_host_buffer[DType.float32](n)

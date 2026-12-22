@@ -938,6 +938,9 @@ def init_scalable_kmeans_plus_plus(
             block_dim=(256, 1, 1),
         )
         ctx.synchronize()
+        # past the drain: the incremental assignment only queues, its launches use both (lane w697b)
+        _ = len(incr_labels)
+        _ = len(incr_dist)
 
         # <<< Step-8 >>> (`:738-753`): UNWEIGHTED classic k-means++ over the
         # candidates, under the OUTER params (theirs passes `params` there),

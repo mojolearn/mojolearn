@@ -218,6 +218,16 @@ def check_permuted_leaf_ids(depth: Int = 0, replicas: Int = 1, permute: Bool = T
     )
     ctx.synchronize()
     _ = scale_keep^
+    # past the drain: the histogram launches only queue (lane w697b)
+    _ = dblocks^
+    _ = cindex^
+    _ = row_index^
+    _ = stats^
+    _ = p_off^
+    _ = p_sz^
+    _ = dense_ids^
+    _ = acc^
+    _ = block_hist^
 
     var out = ctx.enqueue_create_host_buffer[DType.float32](hist_cells)
     download_host_into[DType.float32](ctx, hist, out)

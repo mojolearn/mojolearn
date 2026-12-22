@@ -1070,6 +1070,11 @@ def check_assignment_arm_dispatch() raises:
         n, d, k, METRIC_L2_EXPANDED, 0, 0,
     )
     ctx.synchronize()
+    # past the drain: the unfused assignment only queues (lane w697b)
+    _ = x^
+    _ = xn^
+    _ = c^
+    _ = cn^
     var hdu = ctx.enqueue_create_host_buffer[DType.float32](n * k)
     var hlu = ctx.enqueue_create_host_buffer[DType.uint32](n)
     var hmu = ctx.enqueue_create_host_buffer[DType.float32](n)
@@ -1361,6 +1366,12 @@ def _run_both_arms_on(
         n, d, k, METRIC_L2_EXPANDED, 0, 0,
     )
     ctx.synchronize()
+    # past the drain: both assignments only queue (lane w697b)
+    _ = x^
+    _ = c^
+    _ = xn^
+    _ = cn^
+    _ = dist_buf^
     download_host_into[DType.uint32](ctx, labels, hl)
     download_host_into[DType.float32](ctx, min_dist, hm)
     download_host_into[DType.uint32](ctx, labels_u, hlu)

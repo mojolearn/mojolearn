@@ -160,6 +160,15 @@ def probe_mixed_histogram(binary: Int = 8, half: Int = 4, one: Int = 4, pre_brid
     )
     ctx.synchronize()
     _ = scale_keep^
+    # past the drain: the histogram launches only queue (lane w697b)
+    _ = dblocks^
+    _ = cindex^
+    _ = row_index^
+    _ = stats^
+    _ = p_off^
+    _ = p_sz^
+    _ = ids^
+    _ = dense_ids^
 
     # PRE-BRIDGE reads what the KERNEL wrote, in the per-block layout.
     # POST-BRIDGE reads the flat histogram the scorer sees. Comparing the two
