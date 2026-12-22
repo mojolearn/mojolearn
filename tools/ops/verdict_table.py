@@ -31,9 +31,12 @@ same inputs have the same key):
                      least one recorded reference, else among those with a lane) with the verify command's refusals and
                      the tamper check, keyed by that unit's verify row key (its unit key, the C runner's files, its
                      reach) and the unit's name; with them THE MODEL-IMPORT LANES (lane w621, Andrew 2026-12-23: "the
-                     model imports are cheap and belong in CI": src/capi/tests/smoke_verify.h SMOKE_MODEL_IMPORT_LANES,
-                     smoke_model_lanes), whose units' verify keys join the row's key (smoke_model_units) and whose
-                     counts line the row requires
+                     model imports are cheap and belong in CI": the data file src/capi/tests/verify_smoke_lanes.txt,
+                     which the C runner reads, smoke_model_lanes), whose units' verify keys join the row's key
+                     (smoke_model_units) and whose counts line the row requires: every listed lane run, none refused,
+                     unstable or answering wrong; a lane with no recorded reference yet is REFERENCE OWED, counted and
+                     named in the row's detail (the row passes: a round never records, AGENTS.md part 1), and the
+                     orchestrator records the CPU column (docs/verification/PAPER_EVIDENCE.md, the run list)
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
@@ -283,15 +286,16 @@ _C_RECORD_OWED_LINE = re.compile(r"^capi_smoke: verify RECORD OWED: .*$", re.M)
 #: wrong answer is a failure in every tier, never record owed), and the answer tamper's line per lane it moved
 _C_ANSWERS = re.compile(r"capi_smoke: verify answers: (\d+) correct, (\d+) wrong, (\d+) state no expectation")
 _C_UNITS_ANSWERS = re.compile(r"capi_smoke: verify units (\S+) answers: (\d+) correct, (\d+) wrong")
-#: lane w621: THE MODEL-IMPORT LANES the verify smoke runs beside its unit (smoke_verify.h SMOKE_MODEL_IMPORT_LANES,
-#: smoke_model_lanes below): their counts line, their answers line and their own RECORD OWED word
+#: lane w621: THE MODEL-IMPORT LANES the verify smoke runs beside its unit (SMOKE_LANES_SOURCE, smoke_model_lanes
+#: below): their counts line, their answers line and their own RECORD OWED word
 _C_VERIFY_MODELS = re.compile(r"capi_smoke: verify lanes model-import: exit -?\d+, (\d+) matched, (\d+) differ, "
                               r"(\d+) owed, (\d+) refused, (\d+) unstable")
 _C_MODELS_ANSWERS = re.compile(r"capi_smoke: verify lanes model-import answers: (\d+) correct, (\d+) wrong")
 _C_MODELS_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: \d+ lanes of lanes model-import ", re.M)
-#: THE MODEL-IMPORT LANES' one home (lane w621): the C runner's list, read here for the smoke row's key
-SMOKE_LANES_SOURCE = "src/capi/tests/smoke_verify.h"
-_SMOKE_LANES_BLOCK = re.compile(r"SMOKE_MODEL_IMPORT_LANES\[\]\s*=\s*((?:\s*\"[^\"]*\")+)\s*;")
+#: THE MODEL-IMPORT LANES' one home (lane w621; audit w621a: a data file, no longer a list in the C runner's source):
+#: the file the C runner reads (src/capi/tests/smoke_verify.h verify_smoke_lanes), read here for the smoke row's key and
+#: judgment. Under C_RUNNER, so an edit of it also moves every verify row key, as an edit of the runner always did
+SMOKE_LANES_SOURCE = "src/capi/tests/verify_smoke_lanes.txt"
 _C_TAMPER_ANSWER = re.compile(r"capi_smoke: verify tamper answer (\S+): untampered (\w+), expectation moved (\w+), "
                               r"digest (\w+)")
 _SECONDS = re.compile(r"\b(\d+)s\b")
@@ -1074,13 +1078,10 @@ def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
 
 
 def smoke_model_lanes(text: str) -> list[str]:
-    """THE MODEL-IMPORT LANES the verify smoke runs beside its unit (lane w621; src/capi/tests/smoke_verify.h
-    SMOKE_MODEL_IMPORT_LANES, the one list): the lane names of the C runner's TEXT, in order; [] when it has none."""
-    m = _SMOKE_LANES_BLOCK.search(text or "")
-    if not m:
-        return []
-    joined = "".join(re.findall(r"\"([^\"]*)\"", m.group(1)))
-    return [n.strip() for n in joined.split(",") if n.strip()]
+    """THE MODEL-IMPORT LANES the verify smoke runs beside its unit (lane w621; the one list, SMOKE_LANES_SOURCE): the
+    lane names of that file's TEXT, in order, read as the C runner reads it (smoke_verify.h verify_smoke_lanes: one name
+    a line, '#' lines and blank lines skipped, spaces around a name dropped); [] when it has none."""
+    return [s for s in (ln.strip(" \t\r") for ln in (text or "").split("\n")) if s and not s.startswith("#")]
 
 
 def smoke_model_units(repo: Path, lanes: list[str]) -> list[str]:
@@ -1692,9 +1693,13 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                      and t[3] == "unchanged"]
             ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks
                       or wrong != 0 or not moved)
-            # lane w621: THE MODEL-IMPORT LANES the runner lists (smoke_model_lanes of the run's C runner source) are
-            # judged as the unit's lanes are: their line is required, no refusal, no unstable lane, at least one lane,
-            # a differ only with their own RECORD OWED word, no wrong answer and an answers line
+            # lane w621: THE MODEL-IMPORT LANES the runner lists (smoke_model_lanes of the commit's SMOKE_LANES_SOURCE)
+            # are judged as the unit's lanes are: their line is required, no refusal, no unstable lane, a differ only
+            # with their own RECORD OWED word, no wrong answer and an answers line; and (audit w621a) EVERY listed lane
+            # ran (a lane the library left out, NOT_ON_COLUMN on the CPU, fails: no lane of the list may need a GPU).
+            # A lane with no recorded reference yet is REFERENCE OWED: counted and said in the detail, never a pass
+            # word and never a failure (AGENTS.md part 1: a round never records; the orchestrator records the CPU
+            # column at once, docs/verification/PAPER_EVIDENCE.md)
             source = _data_at(Path(repo), sha, SMOKE_LANES_SOURCE) if repo is not None else None
             listed = smoke_model_lanes(source.decode(errors="replace") if source else "")
             mm = _C_VERIFY_MODELS.search(c_text)
@@ -1709,11 +1714,16 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                     m_record_owed = bool(m_differ and _C_MODELS_RECORD_OWED.search(c_text))
                     ma = _C_MODELS_ANSWERS.search(c_text)
                     m_correct, m_wrong = (int(ma.group(1)), int(ma.group(2))) if ma else (0, -1)
-                    ok = ok and not (m_refused or m_unstable or m_lanes == 0 or (m_differ and not m_record_owed)
-                                     or m_wrong != 0)
-                    model_words = (f"; model-import lanes: {m_lanes} of {len(listed)}: {m_matched} matched, "
-                                   f"{m_differ} differ" + (" (RECORD OWED)" if m_differ and m_record_owed else "")
-                                   + f", {m_owed} owed, {m_refused} refused, {m_unstable} unstable; answers "
+                    ok = ok and not (m_refused or m_unstable or m_lanes != len(listed)
+                                     or (m_differ and not m_record_owed) or m_wrong != 0)
+                    model_words = (f"; model-import lanes: {m_lanes} of {len(listed)}"
+                                   + ("" if m_lanes == len(listed) else
+                                      f" (FAILED: {len(listed) - m_lanes} listed lanes did not run)")
+                                   + f": {m_matched} matched, {m_differ} differ"
+                                   + (" (RECORD OWED)" if m_differ and m_record_owed else "")
+                                   + f", {m_owed} owed" + (f" (REFERENCE OWED: {m_owed} lanes have no recorded "
+                                                           "reference; record the CPU column)" if m_owed else "")
+                                   + f", {m_refused} refused, {m_unstable} unstable; answers "
                                    + (f"{m_correct} correct, {m_wrong} wrong" if m_wrong >= 0 else "not judged"))
             row(*SMOKE, "passed" if ok else "failed", "",
                 _copy_log(c_log, table, f"logs/verify/smoke.{job}.log"),
