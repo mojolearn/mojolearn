@@ -208,7 +208,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   takes each language's own list of strings as `data` (and a categorical's `categories` as a list), and `get` gives
   it back as that language's list of strings. The container keeps its own copy of a list (also with `copy=False`),
   in the form `read_h5ad` keeps a file's string column in, so `write_h5ad` writes both alike. Rust passes a
-  `PackedText` where an array goes. `digest` takes a list of strings.
+  `PackedText` where an array goes. `digest` takes a list of strings, and in Python a NumPy string array too. A list
+  of strings is one axis of values in every language: a two-dimensional array of strings (Python) or cell matrix of
+  texts (MATLAB) given where a list goes is refused with a message (it was read as fewer values, or flattened), and a
+  Python `(n, 1)` column goes as its `n` values. In R a length-one character vector is one string, as R holds it;
+  `digest(as.array("a"))` or `digest(list("a"))` hashes the list of one string, as `digest(["a"])` does elsewhere.
+  An empty list of strings or an empty array is sent as given and empty in every language (Mojo and Go's
+  `SetAttribute` sent it as missing).
 - **`SingleCellData.set` checks a text column once.** A text column given as its bytes (with `offsets`, or each value
   NUL-ended) is now refused when its bytes are not valid UTF-8 or its offsets decrease, as a list of strings is; it
   was kept and answered as given.
