@@ -1,0 +1,53 @@
+{
+ "source": "lane w642 (2026-12-21; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md Task N, steps N4-N6): the Session's torch signatures at the C interface, each answer worked by hand in PyTorch 2.14.1's conventions and each refusal in the core's own words (autograd/session_op_admit.mojo, autograd/ops_api.mojo, autograd/nn_qkv.mojo): the options torch has and this Session does not serve are refused by name, never accepted and ignored.",
+ "cases": [
+  {"name": "w642_session_torch_forms",
+   "fixture": "an inference Session with x = tensor([[1, 2], [3, 4]]): torch.equal(x, x) is 1.0 and against a (1, 2) tensor 0.0 (other shape); torch.take(x, [3, 0]) reads x flat: [4, 1]; argmax with dim and NumPy's axis both given is refused; layer_norm's normalized_shape of two axes, or not x's last axis length, is refused; pad's counts must be pairs; embedding's max_norm and sparse=True and attention's dropout_p and differing heads without enable_gqa are refused by name.",
+   "estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "tensor", "as": "$row", "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}]},
+     {"method": "equal", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "other", "from": "$x.result", "kind": "int"}],
+      "expect": [{"of": "value", "values": [1.0]}]},
+     {"method": "equal", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "other", "from": "$row.result", "kind": "int"}],
+      "expect": [{"of": "value", "values": [0.0]}]},
+     {"method": "take", "as": "$t", "values": [{"key": "input", "from": "$x.result", "kind": "int"}], "arrays": [{"key": "index", "dtype": "I32", "rows": 2, "cols": 0, "data": [3, 0]}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$t.result", "kind": "int"}],
+      "expect": [{"of": "array", "values": [4.0, 1.0]}]},
+     {"method": "argmax", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "dim", "kind": "int", "integer": 1}, {"key": "axis", "kind": "int", "integer": 1}],
+      "refusal": {"contains": "give dim or its NumPy name axis, not both"}},
+     {"method": "layer_norm", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "normalized_shape", "kind": "integers", "integers": [2, 2]}],
+      "refusal": {"contains": "normalizing over more than the last axis is not supported"}},
+     {"method": "layer_norm", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "normalized_shape", "kind": "int", "integer": 3}],
+      "refusal": {"contains": "normalized_shape (3,) must be the length of input's last axis, 2"}},
+     {"method": "pad", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "pad", "kind": "integers", "integers": [1, 0, 1]}],
+      "refusal": {"contains": "pad must list (before, after) pairs"}},
+     {"method": "embedding", "values": [{"key": "weight", "from": "$x.result", "kind": "int"}, {"key": "max_norm", "kind": "float", "number": 1.0}], "arrays": [{"key": "input", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": {"contains": "max_norm= is not supported"}},
+     {"method": "embedding", "values": [{"key": "weight", "from": "$x.result", "kind": "int"}, {"key": "sparse", "kind": "bool", "integer": 1}], "arrays": [{"key": "input", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}],
+      "refusal": {"contains": "sparse=True is not supported"}},
+     {"method": "tensor", "as": "$q", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2, 1, 2], "data": [1.0, 0.0, 0.0, 1.0]}]},
+     {"method": "tensor", "as": "$kv", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1, 1, 2], "data": [1.0, 1.0]}]},
+     {"method": "attention", "values": [{"key": "query", "from": "$q.result", "kind": "int"}, {"key": "key", "from": "$kv.result", "kind": "int"}, {"key": "value", "from": "$kv.result", "kind": "int"}],
+      "refusal": {"contains": "give enable_gqa=True for grouped-query attention"}},
+     {"method": "attention", "values": [{"key": "query", "from": "$q.result", "kind": "int"}, {"key": "key", "from": "$kv.result", "kind": "int"}, {"key": "value", "from": "$kv.result", "kind": "int"}, {"key": "enable_gqa", "kind": "bool", "integer": 1}, {"key": "dropout_p", "kind": "float", "number": 0.25}],
+      "refusal": {"contains": "dropout_p must be 0.0"}},
+     {"method": "close"}
+   ]},
+  {"name": "w642_lstm_initial_state_gradient_refused",
+   "fixture": "a recording Session: Session.lstm over x (2 steps, batch 1, 2 inputs), hidden 1, from an h_0 that requires a gradient: torch differentiates h_0; this layer's backward does not, so the call is refused in words (autograd/ops_api.mojo _rnn_scan_options) rather than training without that term.",
+   "estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1, 2], "data": [0.5, -0.25, 0.25, 0.75]}]},
+     {"method": "tensor", "as": "$wih", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]}]},
+     {"method": "tensor", "as": "$whh", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.1, 0.2, 0.3, 0.4]}]},
+     {"method": "tensor", "as": "$b", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 4], "data": [0.0, 0.0, 0.0, 0.0]}]},
+     {"method": "tensor", "as": "$h0", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.5]}]},
+     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "h_0", "from": "$h0.result", "kind": "int"}],
+      "refusal": {"contains": "h_0 requires a gradient"}},
+     {"method": "lstm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight_ih", "from": "$wih.result", "kind": "int"}, {"key": "weight_hh", "from": "$whh.result", "kind": "int"}, {"key": "bias_ih", "from": "$b.result", "kind": "int"}, {"key": "bias_hh", "from": "$b.result", "kind": "int"}, {"key": "return_state", "kind": "bool", "integer": 1}],
+      "refusal": {"contains": "the final cell state c_n carries no gradient here"}},
+     {"method": "close"}
+   ]}
+ ]
+}
