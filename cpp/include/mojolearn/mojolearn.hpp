@@ -4164,6 +4164,25 @@ public:
         return detail::read_nested(kept.handle);
     }
 
+    /// A RESULT-VALUED attribute (a meta-estimator's cv_results_, best_params_, transformers_, estimator_: the schema's
+    /// "result" attribute, mojolearn_estimator_result: its fields by name) read ONCE, as Go's Model.AttributeResult and
+    /// Rust's Estimator::attr_result read it: an Outputs, each field by name (get / text / nested as the core nests it);
+    /// a field of fitted estimators holds NEW models the caller owns (Outputs::take_models), each sharing the buffers
+    /// lent to this model as estimators_attribute's do. The RESULT is freed after the read. Lane w646 (method parity):
+    /// was not offered in C++ ("no C++ reader of its fields here yet"). Cost: one C call and the one RESULT read per
+    /// call of the accessor, nothing per element; no other accessor changes.
+    Outputs attribute_result(const char *name) {
+        require();
+        detail::ResultGuard kept;
+        detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
+        Outputs out = detail::read_result(kept.handle);
+        for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
+            if (!e.states) continue;
+            for (detail::Adopted &s : *e.states) s.lent = lent_;  // small-loop(the field's few models)
+        }
+        return out;
+    }
+
     /// A STATE attribute keyed by another attribute (the manifest's "keys_from": CauseSpecificCoxFitter's fitters_ by
     /// causes_; contract K4 "Kept"): the core's one answer (mojolearn_estimator_present: the new models and their keys'
     /// texts, lane adopt-go-cpp, core-forms B1) as std::map; a count that differs is refused in words. K: double

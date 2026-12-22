@@ -190,6 +190,8 @@ MODEL_MEMBERS = {
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
+    # lane w646 (method parity): a RESULT attribute's one read
+    "attribute_result",
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
@@ -1609,9 +1611,12 @@ def attribute_form(a):
         return answer, None
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
-    if a.get("result"):
-        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-        return None, "a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet"
+    if a.get("result") and not a.get("state"):
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name); lane w646
+        # (method parity, as go_template.py's Model.AttributeResult): read once by Model::attribute_result as Outputs
+        # (was not offered: "no C++ reader of its fields here yet"). A RESULT attribute that is also "state" falls to
+        # the "state" form below (new models the caller owns), as Go's TypedEstimators.
+        return "result", None
     if a.get("keyed_states"):
         # a state attribute keyed by another (plan "keyed_states"): std::map of the two reads (contract K4 "Kept")
         return "keyed_states", None
@@ -1701,6 +1706,11 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    /// Python's %s as the core nests it (NestedValue: a tuple / list of items, one per row, or a "
                    "sparse matrix: sparse())." % (a.get("container") or "container"))
         out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, key))
+    elif form == "result":
+        # lane w646 (method parity): ONE mojolearn_estimator_result read (Model::attribute_result), its fields by name
+        out.append("    /// Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models "
+                   "the caller owns (take_models).")
+        out.append("    Outputs %s() { return attribute_result(%s); }" % (name, key))
     elif form == "keyed_states":
         ctype, expr = a["_keyed_cpp"]
         out.append("    /// Python's dict of new models keyed by %s (one core answer)." % a["keyed_states"])
