@@ -1137,6 +1137,31 @@ def scd_find(mut s: ScdState, slot: Int, key: String) raises -> Int:
     return _find(s, slot, key)
 
 
+def scd_store(mut s: ScdState, var e: ScdElement) raises:
+    """Element `e` (its parts owned: made by the core) into the container under THE SHAPE RULE, in the place of a
+    live element of its (slot, key) (whose borrowed parts are let go once), else appended: the write of a workflow
+    step the core executes (lane w657, task L9: formats/single_cell_exec.mojo). One shape check and one index lookup
+    per element."""
+    _check_shape(s, e)
+    _put(s, e^)
+
+
+def scd_drop_under(mut s: ScdState, slot: Int, root: String) raises:
+    """The live elements of `slot` whose key is `root` or lies under it ("root/..."), let go (their borrowed parts
+    released once) and left out: a metadata entry reset before a workflow step writes it again (Python's
+    `adata.uns[root] = {}`; lane w657). One pass over the elements, once per reset."""
+    var below = root + "/"
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per reset
+        if not s.elements[i].live or s.elements[i].slot != slot:
+            continue
+        var key = s.elements[i].key.copy()
+        if key == root or key.startswith(below):
+            _let_go(s.elements[i])
+            s.elements[i].live = False
+            if s.indexed:
+                _ = s.index.pop(_name(slot, key))
+
+
 def scd_keys(s: ScdState, slot: Int) -> List[String]:
     """The keys of `slot`'s live elements in order (module note, THE SLOTS: "" first where the slot's own value is
     set). One pass over the elements, once per keys call."""
