@@ -1,0 +1,13 @@
+diff --git a/survx/aft.mojo b/survx/aft.mojo
+--- a/survx/aft.mojo
++++ b/survx/aft.mojo
+@@ -456,7 +456,8 @@
+         fit.params[j] = b[j] / std[j]
+     var icpt = b[p]
+     for j in range(p):  # small-loop(p: the intercept's centring, j ascending)
+-        icpt = icpt - mul(b[j], mean[j] / std[j])
++        # SABOTAGE w699b-aft-intercept-centring (lane w699b): the covariates' centring added to the published intercept, not subtracted
++        icpt = icpt + mul(b[j], mean[j] / std[j])
+     fit.params[p] = icpt
+     if aft_has_scale(kind):
+         fit.params[p + 1] = mul(sign, b[p + 1])
