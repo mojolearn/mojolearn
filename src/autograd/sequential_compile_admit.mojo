@@ -633,10 +633,10 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
         o[_O_ALWAYS_ADAPT] = _sv_bool(_w(n, 11, 0.0) != 0.0)
     elif kind == _K_ADAMAX or kind == _K_NADAM or kind == _K_RADAM:
         # [2] beta1 [3] beta2 [4] eps [5] weight_decay; NAdam [6] momentum_decay [7] decoupled_weight_decay; RAdam
-        # [6] decoupled_weight_decay [7] maximize; Adamax / NAdam [12 ..] module
+        # [6] decoupled_weight_decay [7] maximize; [12 ..] module (RAdam's: lane w703)
         # lane w655 (task O): Adamax's maximize is word 6, NAdam's word 8 (RAdam's word 7, as before)
         var maximize_word = 7 if kind == _K_RADAM else (8 if kind == _K_NADAM else 6)
-        _no((kind != _K_RADAM and _w(n, 12, 0.0) != 0.0) or _w(n, maximize_word, 0.0) != 0.0, cls,
+        _no(_w(n, 12, 0.0) != 0.0 or _w(n, maximize_word, 0.0) != 0.0, cls,
             "an optimizer given to configure is made without parameters and minimizes (no module=, no maximize)")
         o[_O_OPTIMIZER] = _sv_text(String("adamax") if kind == _K_ADAMAX else (String("nadam") if kind == _K_NADAM
                                    else String("radam")))
@@ -650,7 +650,8 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
         elif kind == _K_RADAM:
             o[_X_DECOUPLED] = _sv_bool(_w(n, 6, 0.0) != 0.0)
     elif kind == _K_ADADELTA:
-        # [2] rho [3] eps [4] weight_decay [5] maximize
+        # [2] rho [3] eps [4] weight_decay [5] maximize [12 ..] module (lane w703)
+        _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
         _no(_w(n, 5, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
         o[_O_OPTIMIZER] = _sv_text("adadelta")
         o[_X_RHO] = _sv_float(_w(n, 2, 0.9))
