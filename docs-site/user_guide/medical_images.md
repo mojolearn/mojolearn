@@ -22,7 +22,7 @@ X, masks = medimage.read_pairs(["case1.nii.gz", "case2.nii.gz"],
                                ["case1_seg.nii.gz", "case2_seg.nii.gz"], classes=3)
 
 model = mojolearn.UNet(1, 3, X.shape[2:], depth=3, base_channels=16, norm="group")
-model = model.compile(loss="dice_ce", optimizer="adam", lr=1e-3)
+model = model.configure(loss="dice_ce", optimizer="adam", lr=1e-3)
 model = model.fit(X, masks, epochs=50, batch_size=8, seed=0)
 
 # Segment a new scan and save the mask beside it
@@ -119,7 +119,7 @@ masks[:, 1] = volumes[:, 0] > 0.5
 masks[:, 0] = 1 - masks[:, 1]
 
 model = mojolearn.UNet(1, 2, (16, 32, 32), depth=2, base_channels=8, norm="instance")
-model = model.compile(loss="dice_ce", optimizer="adam", lr=1e-3)
+model = model.configure(loss="dice_ce", optimizer="adam", lr=1e-3)
 model = model.fit(volumes, masks, epochs=2, batch_size=2, seed=0)
 ```
 

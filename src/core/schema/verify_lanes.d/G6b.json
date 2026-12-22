@@ -17,7 +17,7 @@
                {"method": "prelu"},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -46,7 +46,7 @@
                {"method": "glu"},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -60,7 +60,7 @@
                {"method": "transformer_encoder_layer", "values": [{"key": "d_model", "kind": "int", "integer": 8}, {"key": "nhead", "kind": "int", "integer": 2}, {"key": "dim_feedforward", "kind": "int", "integer": 16}, {"key": "activation", "kind": "str", "text": "gelu"}, {"key": "norm_first", "kind": "bool", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 24]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -73,7 +73,7 @@
                {"method": "multihead_attention", "values": [{"key": "embed_dim", "kind": "int", "integer": 8}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "kdim", "kind": "int", "integer": 4}, {"key": "vdim", "kind": "int", "integer": 4}, {"key": "source", "kind": "int", "integer": 0}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 24]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -88,7 +88,7 @@
                {"method": "conv_transpose1d", "values": [{"key": "out_channels", "kind": "int", "integer": 4}, {"key": "kernel_size", "kind": "int", "integer": 4}, {"key": "stride", "kind": "int", "integer": 2}, {"key": "padding", "kind": "int", "integer": 1}, {"key": "groups", "kind": "int", "integer": 2}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 128]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -103,7 +103,7 @@
                {"method": "adaptive_max_pool1d", "values": [{"key": "output_size", "kind": "int", "integer": 3}]},
                {"method": "global_max_pool"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 70]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -123,7 +123,7 @@
                {"method": "zero_pad1d", "values": [{"key": "padding", "kind": "int", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 40]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -139,7 +139,7 @@
                {"method": "upsample", "values": [{"key": "size", "kind": "int", "integer": 40}, {"key": "mode", "kind": "str", "text": "linear"}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 24]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -154,7 +154,7 @@
                {"method": "conv2d", "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "int", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 96]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -170,7 +170,7 @@
                {"method": "adaptive_avg_pool3d", "values": [{"key": "output_size", "kind": "int", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 64]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -184,7 +184,7 @@
                {"method": "max_pool3d", "values": [{"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "padding", "kind": "int", "integer": 1}, {"key": "ceil_mode", "kind": "bool", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 160]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -208,7 +208,7 @@
                {"method": "softmax"},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -224,7 +224,7 @@
                {"method": "conv2d", "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "int", "integer": 3}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 40]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -234,7 +234,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "centered", "kind": "bool", "integer": 1}, {"key": "momentum", "kind": "float", "number": 0.5}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "centered", "kind": "bool", "integer": 1}, {"key": "momentum", "kind": "float", "number": 0.5}]}],
      "fit_keywords": {"epochs": 2, "batch_size": 12, "shuffle": false, "seed": 7}},
 
     {"lane": "identity.sequence-composed-state.lm", "old_case": "nn_cov_state.py:sequence-composed-state (the language model)", "profile": "identity",
@@ -242,7 +242,7 @@
      "estimator": "Sequential", "fit": false,
      "calls": [{"method": "embedding", "values": [{"key": "num_embeddings", "kind": "int", "integer": 8}, {"key": "embedding_dim", "kind": "int", "integer": 4}]},
                {"method": "lm_head", "values": [{"key": "vocab", "kind": "int", "integer": 8}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "token_cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "centered", "kind": "bool", "integer": 1}, {"key": "momentum", "kind": "float", "number": 0.5}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "token_cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "centered", "kind": "bool", "integer": 1}, {"key": "momentum", "kind": "float", "number": 0.5}]},
                {"method": "train_step", "arrays": [{"key": "X", "dtype": "I32", "shape": [4, 3], "data": [1, 5, 2, 3, 0, 6, 2, 2, 5, 7, 3, 0]}, {"key": "y", "dtype": "I32", "shape": [4, 3], "data": [5, 2, 7, 0, 6, 4, 2, 5, 1, 3, 0, 6]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "train_step", "arrays": [{"key": "X", "dtype": "I32", "shape": [4, 3], "data": [1, 5, 2, 3, 0, 6, 2, 2, 5, 7, 3, 0]}, {"key": "y", "dtype": "I32", "shape": [4, 3], "data": [5, 2, 7, 0, 6, 4, 2, 5, 1, 3, 0, 6]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
@@ -256,7 +256,7 @@
                {"method": "spectral_conv1d", "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "modes", "kind": "int", "integer": 4}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -267,7 +267,7 @@
                {"method": "moe", "values": [{"key": "intermediate_size", "kind": "int", "integer": 32}, {"key": "num_experts", "kind": "int", "integer": 4}, {"key": "top_k", "kind": "int", "integer": 2}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 128]}, {"key": "y", "fill": "ramp", "shape": [4, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -279,7 +279,7 @@
                {"method": "transformer_block", "values": [{"key": "n_heads", "kind": "int", "integer": 2}, {"key": "intermediate_size", "kind": "int", "integer": 64}, {"key": "n_kv_heads", "kind": "int", "integer": 1}]},
                {"method": "rms_norm"},
                {"method": "lm_head", "values": [{"key": "tie", "kind": "int", "integer": 0}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "token_cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adamw"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "token_cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adamw"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "arrays": [{"key": "X", "dtype": "I32", "shape": [4, 8], "data": [3, 17, 8, 29, 1, 12, 25, 6, 19, 4, 31, 10, 22, 7, 14, 0, 9, 26, 2, 15, 30, 11, 5, 20, 13, 28, 18, 3, 24, 16, 27, 21]}, {"key": "y", "dtype": "I32", "shape": [4, 8], "data": [17, 8, 29, 1, 12, 25, 6, 19, 4, 31, 10, 22, 7, 14, 0, 9, 26, 2, 15, 30, 11, 5, 20, 13, 28, 18, 3, 24, 16, 27, 21, 23]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -290,7 +290,7 @@
                {"method": "mamba1_block"},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 128]}, {"key": "y", "fill": "ramp", "shape": [4, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -301,7 +301,7 @@
                {"method": "mamba2_block", "values": [{"key": "dt_limit", "kind": "numbers", "tuple": [0.001, 0.1]}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 256]}, {"key": "y", "fill": "ramp", "shape": [4, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -315,7 +315,7 @@
                {"method": "conv_transpose3d", "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "integers", "integers": [1, 3, 3]}, {"key": "padding", "kind": "integers", "integers": [0, 1, 1]}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 16]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -330,7 +330,7 @@
                {"method": "upsample3d", "values": [{"key": "size", "kind": "integers", "integers": [6, 7, 8]}, {"key": "mode", "kind": "str", "text": "trilinear"}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -348,7 +348,7 @@
                {"method": "append", "values": [{"key": "module", "ref":"make:1"}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 64]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -365,7 +365,7 @@
                {"method": "adaptive_avg_pool3d", "values": [{"key": "output_size", "kind": "int", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 96]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -378,7 +378,7 @@
                {"method": "append", "values": [{"key": "module", "ref":"make:0"}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 96]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -388,7 +388,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "l1"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "l1"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 1}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -398,7 +398,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "smooth_l1"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "beta", "kind": "float", "number": 0.5}, {"key": "reduction", "kind": "str", "text": "sum"}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "smooth_l1"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "beta", "kind": "float", "number": 0.5}, {"key": "reduction", "kind": "str", "text": "sum"}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 2}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -408,7 +408,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "bce_with_logits"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "pos_weight", "kind": "float", "number": 2.5}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "bce_with_logits"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "pos_weight", "kind": "float", "number": 2.5}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [1, 0, 0, 1, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 3}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -418,7 +418,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 2, 2, 1, 0, 2, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 4}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -428,7 +428,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "kl_div"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "reduction", "kind": "str", "text": "batchmean"}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "kl_div"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "reduction", "kind": "str", "text": "batchmean"}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 3], "data": [0.2, 0.3, 0.5, 0.5, 0.25, 0.25, 0.1, 0.6, 0.3, 0.4, 0.4, 0.2, 0.25, 0.5, 0.25, 0.7, 0.2, 0.1, 0.3, 0.3, 0.4, 0.05, 0.45, 0.5]}], "values": [{"key": "seed", "kind": "int", "integer": 5}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -439,7 +439,7 @@
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
                {"method": "sigmoid"},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "bce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "bce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 1], "data": [0.2, 0.7, 0.5, 0.9, 0.1, 0.4, 0.6, 0.3]}], "values": [{"key": "seed", "kind": "int", "integer": 11}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -449,7 +449,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "poisson_nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "full", "kind": "bool", "integer": 1}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "poisson_nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "full", "kind": "bool", "integer": 1}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 3, 2, 0, 4, 1, 2]}], "values": [{"key": "seed", "kind": "int", "integer": 12}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -460,7 +460,7 @@
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
                {"method": "sigmoid"},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "poisson_nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "log_input", "kind": "bool", "integer": 0}, {"key": "reduction", "kind": "str", "text": "sum"}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "poisson_nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "log_input", "kind": "bool", "integer": 0}, {"key": "reduction", "kind": "str", "text": "sum"}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 1], "data": [0, 1, 3, 2, 0, 4, 1, 2]}], "values": [{"key": "seed", "kind": "int", "integer": 13}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -470,7 +470,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "soft_margin"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "soft_margin"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 1], "data": [1, -1, -1, 1, 1, -1, 1, -1]}], "values": [{"key": "seed", "kind": "int", "integer": 14}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -480,7 +480,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "hinge_embedding"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "margin", "kind": "float", "number": 0.5}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "hinge_embedding"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "margin", "kind": "float", "number": 0.5}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 1], "data": [1, -1, -1, 1, 1, -1, 1, -1]}], "values": [{"key": "seed", "kind": "int", "integer": 15}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -490,7 +490,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "multilabel_soft_margin"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "reduction", "kind": "str", "text": "sum"}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "multilabel_soft_margin"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "reduction", "kind": "str", "text": "sum"}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 3], "data": [1, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 16}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -500,7 +500,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "fit", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [-100, 1, 2, 0, 1, -100, 2, 0]}], "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 8}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 21}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -510,7 +510,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "ignore_index", "kind": "int", "integer": 7}, {"key": "reduction", "kind": "str", "text": "sum"}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "ignore_index", "kind": "int", "integer": 7}, {"key": "reduction", "kind": "str", "text": "sum"}]},
                {"method": "fit", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [7, 1, 2, 0, 1, 7, 2, 0]}], "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 8}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 22}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -520,7 +520,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 6}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "multi_margin"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "p", "kind": "int", "integer": 2}, {"key": "margin", "kind": "float", "number": 0.5}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "multi_margin"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "p", "kind": "int", "integer": 2}, {"key": "margin", "kind": "float", "number": 0.5}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 2, 2, 1, 0, 2, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 23}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -531,7 +531,7 @@
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
                {"method": "log_softmax"},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "nll"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [2, 0, 1, 1, 0, 2, 2, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -542,7 +542,7 @@
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
                {"method": "log_softmax"},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "kl_div"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "reduction", "kind": "str", "text": "batchmean"}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "kl_div"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "reduction", "kind": "str", "text": "batchmean"}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "dtype": "F32", "shape": [8, 3], "data": [0.2, 0.3, 0.5, 0.5, 0.25, 0.25, 0.1, 0.6, 0.3, 0.4, 0.4, 0.2, 0.25, 0.5, 0.25, 0.7, 0.2, 0.1, 0.3, 0.3, 0.4, 0.05, 0.45, 0.5]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -553,7 +553,7 @@
                {"method": "gru", "values": [{"key": "hidden_size", "kind": "int", "integer": 8}]},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
                {"method": "log_softmax"},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "ctc"}, {"key": "blank", "kind": "int", "integer": 0}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "ctc"}, {"key": "blank", "kind": "int", "integer": 0}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 24]}, {"key": "y", "dtype": "F32", "shape": [8, 2], "data": [1, 2, 3, 1, 2, 3, 1, 1, 3, 2, 2, 2, 1, 3, 3, 3]}, {"key": "lengths", "dtype": "I64", "shape": [8], "data": [3, 4, 5, 6, 3, 4, 5, 6]}, {"key": "target_lengths", "dtype": "I64", "shape": [8], "data": [1, 2, 1, 2, 1, 2, 1, 2]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -564,7 +564,7 @@
                {"method": "gru", "values": [{"key": "hidden_size", "kind": "int", "integer": 8}]},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
                {"method": "log_softmax"},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "ctc"}, {"key": "blank", "kind": "int", "integer": 3}, {"key": "zero_infinity", "kind": "bool", "integer": 1}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "ctc"}, {"key": "blank", "kind": "int", "integer": 3}, {"key": "zero_infinity", "kind": "bool", "integer": 1}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 24]}, {"key": "y", "dtype": "F32", "shape": [8, 2], "data": [0, 1, 2, 0, 1, 2, 0, 0, 2, 1, 1, 1, 0, 2, 2, 2]}, {"key": "lengths", "dtype": "I64", "shape": [8], "data": [1, 2, 3, 4, 1, 2, 3, 4]}, {"key": "target_lengths", "dtype": "I64", "shape": [8], "data": [2, 1, 2, 1, 2, 1, 2, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -589,7 +589,7 @@
                {"method": "adaptive_avg_pool1d", "values": [{"key": "output_size", "kind": "int", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 1, 0, 1, 0, 0, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -606,7 +606,7 @@
                {"method": "adaptive_avg_pool1d", "values": [{"key": "output_size", "kind": "int", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 1, 0, 1, 0, 0, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -617,7 +617,7 @@
                {"method": "gru", "values": [{"key": "hidden_size", "kind": "int", "integer": 6}, {"key": "num_layers", "kind": "int", "integer": 2}, {"key": "bidirectional", "kind": "bool", "integer": 1}, {"key": "dropout", "kind": "float", "number": 0.25}, {"key": "output", "kind": "str", "text": "final"}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 1, 0, 1, 0, 0, 1]}, {"key": "lengths", "dtype": "I64", "shape": [8], "data": [1, 2, 3, 4, 5, 6, 7, 8]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -628,7 +628,7 @@
                {"method": "lstm", "values": [{"key": "hidden_size", "kind": "int", "integer": 6}, {"key": "bidirectional", "kind": "bool", "integer": 1}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 1, 0, 1, 0, 0, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -639,7 +639,7 @@
                {"method": "lstm", "values": [{"key": "hidden_size", "kind": "int", "integer": 3}, {"key": "proj_size", "kind": "int", "integer": 2}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 6], "data": [-0.5625, -0.5, -0.4375, -0.375, -0.3125, -0.25, -0.1875, -0.125, -0.0625, 0.0, 0.0625, 0.125, 0.1875, 0.25, 0.3125, 0.375, 0.4375, 0.5, 0.5625, 0.625, 0.6875, 0.75, 0.8125, 0.875]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 1, 0, 1]}, {"key": "lengths", "dtype": "I64", "shape": [4], "data": [1, 3, 2, 3]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -653,7 +653,7 @@
                {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.25}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "forward", "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}]},
                {"method": "train_step", "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
@@ -669,7 +669,7 @@
                {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.25}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 1, 2, 0, 1, 2, 0, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "forward", "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}]},
                {"method": "train_step", "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 32]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [1, 2, 0, 1, 2, 0, 1, 2]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
@@ -686,7 +686,7 @@
                {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.25}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_steps", "tamper": true, "arrays": [{"key": "X", "from": "x", "shape": [3, 12, 3]}, {"key": "y", "from": "y", "shape": [3, 12, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "evaluate", "arrays": [{"key": "X", "from": "x", "shape": [12, 3]}, {"key": "y", "from": "y", "shape": [12, 1]}]},
                {"method": "state_dict", "digest": true}]},
@@ -703,7 +703,7 @@
                {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.25}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "from": "x", "shape": [12, 3]}, {"key": "y", "from": "y", "shape": [12, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "train_step", "arrays": [{"key": "X", "from": "x", "shape": [12, 3]}, {"key": "y", "from": "y", "shape": [12, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "train_step", "arrays": [{"key": "X", "from": "x", "shape": [12, 3]}, {"key": "y", "from": "y", "shape": [12, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
@@ -716,7 +716,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "centered", "kind": "bool", "integer": 1}, {"key": "schedule", "kind": "str", "text": "cosine_warm_restarts"}, {"key": "T_0", "kind": "int", "integer": 2}, {"key": "T_mult", "kind": "int", "integer": 2}, {"key": "eta_min", "kind": "float", "number": 0.0001}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "centered", "kind": "bool", "integer": 1}, {"key": "schedule", "kind": "str", "text": "cosine_warm_restarts"}, {"key": "T_0", "kind": "int", "integer": 2}, {"key": "T_mult", "kind": "int", "integer": 2}, {"key": "eta_min", "kind": "float", "number": 0.0001}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-rmsprop.momentum", "old_case": "nn_optim.py:sequence-optim-rmsprop (momentum, multi_step)", "profile": "identity",
@@ -725,7 +725,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.005}, {"key": "momentum", "kind": "float", "number": 0.5}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "multi_step"}, {"key": "milestones", "kind": "integers", "integers": [2, 3]}, {"key": "gamma", "kind": "float", "number": 0.5}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "rmsprop"}, {"key": "lr", "kind": "float", "number": 0.005}, {"key": "momentum", "kind": "float", "number": 0.5}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "multi_step"}, {"key": "milestones", "kind": "integers", "integers": [2, 3]}, {"key": "gamma", "kind": "float", "number": 0.5}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adagrad.plateau", "old_case": "nn_optim.py:sequence-optim-adagrad (reduce_on_plateau)", "profile": "identity",
@@ -734,7 +734,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adagrad"}, {"key": "lr", "kind": "float", "number": 0.1}, {"key": "lr_decay", "kind": "float", "number": 0.01}, {"key": "initial_accumulator_value", "kind": "float", "number": 0.1}, {"key": "schedule", "kind": "str", "text": "reduce_on_plateau"}, {"key": "factor", "kind": "float", "number": 0.5}, {"key": "patience", "kind": "int", "integer": 0}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adagrad"}, {"key": "lr", "kind": "float", "number": 0.1}, {"key": "lr_decay", "kind": "float", "number": 0.01}, {"key": "initial_accumulator_value", "kind": "float", "number": 0.1}, {"key": "schedule", "kind": "str", "text": "reduce_on_plateau"}, {"key": "factor", "kind": "float", "number": 0.5}, {"key": "patience", "kind": "int", "integer": 0}]}],
      "fit_keywords": {"epochs": 5, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adagrad.cosine", "old_case": "nn_optim.py:sequence-optim-adagrad (cosine)", "profile": "identity",
@@ -743,7 +743,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adagrad"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "schedule", "kind": "str", "text": "cosine"}, {"key": "T_max", "kind": "int", "integer": 4}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adagrad"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "schedule", "kind": "str", "text": "cosine"}, {"key": "T_max", "kind": "int", "integer": 4}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-lamb.onecycle", "old_case": "nn_optim.py:sequence-optim-lamb (one_cycle)", "profile": "identity",
@@ -752,7 +752,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "lamb"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "schedule", "kind": "str", "text": "one_cycle"}, {"key": "total_steps", "kind": "int", "integer": 12}, {"key": "cycle_momentum", "kind": "bool", "integer": 0}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "lamb"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "schedule", "kind": "str", "text": "one_cycle"}, {"key": "total_steps", "kind": "int", "integer": 12}, {"key": "cycle_momentum", "kind": "bool", "integer": 0}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-lamb.warmup", "old_case": "nn_optim.py:sequence-optim-lamb (trust_clip, linear_warmup)", "profile": "identity",
@@ -761,7 +761,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "lamb"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "trust_clip", "kind": "bool", "integer": 1}, {"key": "max_grad_norm", "kind": "none"}, {"key": "schedule", "kind": "str", "text": "linear_warmup"}, {"key": "warmup_steps", "kind": "int", "integer": 3}, {"key": "total_steps", "kind": "int", "integer": 12}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "lamb"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "trust_clip", "kind": "bool", "integer": 1}, {"key": "max_grad_norm", "kind": "none"}, {"key": "schedule", "kind": "str", "text": "linear_warmup"}, {"key": "warmup_steps", "kind": "int", "integer": 3}, {"key": "total_steps", "kind": "int", "integer": 12}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-nadam-radam.nadam", "old_case": "nn_optim.py:sequence-optim-nadam-radam (nadam)", "profile": "identity",
@@ -770,7 +770,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nadam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "decoupled_weight_decay", "kind": "bool", "integer": 1}, {"key": "momentum_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "linear"}, {"key": "start_factor", "kind": "float", "number": 0.5}, {"key": "total_iters", "kind": "int", "integer": 3}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nadam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "decoupled_weight_decay", "kind": "bool", "integer": 1}, {"key": "momentum_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "linear"}, {"key": "start_factor", "kind": "float", "number": 0.5}, {"key": "total_iters", "kind": "int", "integer": 3}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-nadam-radam.radam", "old_case": "nn_optim.py:sequence-optim-nadam-radam (radam)", "profile": "identity",
@@ -779,7 +779,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "radam"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "warmup_cosine"}, {"key": "warmup_steps", "kind": "int", "integer": 3}, {"key": "total_steps", "kind": "int", "integer": 12}, {"key": "eta_min", "kind": "float", "number": 0.001}, {"key": "max_grad_norm", "kind": "float", "number": 0.5}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "radam"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "warmup_cosine"}, {"key": "warmup_steps", "kind": "int", "integer": 3}, {"key": "total_steps", "kind": "int", "integer": 12}, {"key": "eta_min", "kind": "float", "number": 0.001}, {"key": "max_grad_norm", "kind": "float", "number": 0.5}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adamax-adadelta.adamax", "old_case": "nn_optim.py:sequence-optim-adamax-adadelta (adamax)", "profile": "identity",
@@ -788,7 +788,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adamax"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "schedule", "kind": "str", "text": "polynomial"}, {"key": "total_iters", "kind": "int", "integer": 4}, {"key": "power", "kind": "float", "number": 2.0}, {"key": "clip_grad_value", "kind": "float", "number": 0.05}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adamax"}, {"key": "lr", "kind": "float", "number": 0.02}, {"key": "schedule", "kind": "str", "text": "polynomial"}, {"key": "total_iters", "kind": "int", "integer": 4}, {"key": "power", "kind": "float", "number": 2.0}, {"key": "clip_grad_value", "kind": "float", "number": 0.05}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adamax-adadelta.adadelta", "old_case": "nn_optim.py:sequence-optim-adamax-adadelta (adadelta)", "profile": "identity",
@@ -797,7 +797,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adadelta"}, {"key": "lr", "kind": "float", "number": 1.0}, {"key": "rho", "kind": "float", "number": 0.8}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "cyclic"}, {"key": "base_lr", "kind": "float", "number": 0.5}, {"key": "max_lr", "kind": "float", "number": 1.0}, {"key": "step_size_up", "kind": "int", "integer": 2}, {"key": "mode", "kind": "str", "text": "triangular2"}, {"key": "cycle_momentum", "kind": "bool", "integer": 0}, {"key": "accumulation_steps", "kind": "int", "integer": 2}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adadelta"}, {"key": "lr", "kind": "float", "number": 1.0}, {"key": "rho", "kind": "float", "number": 0.8}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "cyclic"}, {"key": "base_lr", "kind": "float", "number": 0.5}, {"key": "max_lr", "kind": "float", "number": 1.0}, {"key": "step_size_up", "kind": "int", "integer": 2}, {"key": "mode", "kind": "str", "text": "triangular2"}, {"key": "cycle_momentum", "kind": "bool", "integer": 0}, {"key": "accumulation_steps", "kind": "int", "integer": 2}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adamax-adadelta.accum", "old_case": "nn_optim.py:sequence-optim-adamax-adadelta (adam, accumulation_steps 3)", "profile": "identity",
@@ -806,14 +806,14 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "constant_factor"}, {"key": "factor", "kind": "float", "number": 0.5}, {"key": "total_iters", "kind": "int", "integer": 2}, {"key": "accumulation_steps", "kind": "int", "integer": 3}, {"key": "max_grad_norm", "kind": "float", "number": 1.0}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "constant_factor"}, {"key": "factor", "kind": "float", "number": 0.5}, {"key": "total_iters", "kind": "int", "integer": 2}, {"key": "accumulation_steps", "kind": "int", "integer": 3}, {"key": "max_grad_norm", "kind": "float", "number": 1.0}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adafactor", "old_case": "nn_pgseq.py:sequence-optim-adafactor", "profile": "identity",
      "note": "One matrix and one bias (linear 1) under adafactor (lr 0.01): two unshuffled epochs of two batches (seed 7) on the shared fixture; fitted state (params_, optimizer_m_ / _v_, loss curve) digested. The standalone-step and resume equalities are PROPERTY (map); the standalone Adafactor has its own EXISTING lane.",
      "estimator": "Sequential", "calls_first": true,
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adafactor"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adafactor"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
      "fit_keywords": {"epochs": 2, "batch_size": 6, "shuffle": false, "seed": 7}},
 
     {"lane": "identity.sequential-param-groups.momentum", "old_case": "nn_pgseq.py:sequential-param-groups (momentum)", "profile": "identity",
@@ -823,7 +823,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 12}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.002}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "step"}, {"key": "step_size", "kind": "int", "integer": 2}, {"key": "gamma", "kind": "float", "number": 0.5}, {"key": "param_groups", "refs": ["make:0"]}, {"key": "no_decay", "kind": "str", "text": "bias"}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.002}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "step"}, {"key": "step_size", "kind": "int", "integer": 2}, {"key": "gamma", "kind": "float", "number": 0.5}, {"key": "param_groups", "refs": ["make:0"]}, {"key": "no_decay", "kind": "str", "text": "bias"}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "seed": 0}},
 
     {"lane": "identity.sequential-param-groups.adamw", "old_case": "nn_pgseq.py:sequential-param-groups (adamw)", "profile": "identity",
@@ -833,7 +833,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 12}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adamw"}, {"key": "lr", "kind": "float", "number": 0.002}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "step"}, {"key": "step_size", "kind": "int", "integer": 2}, {"key": "gamma", "kind": "float", "number": 0.5}, {"key": "param_groups", "refs": ["make:0"]}, {"key": "no_decay", "kind": "str", "text": "bias"}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adamw"}, {"key": "lr", "kind": "float", "number": 0.002}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "step"}, {"key": "step_size", "kind": "int", "integer": 2}, {"key": "gamma", "kind": "float", "number": 0.5}, {"key": "param_groups", "refs": ["make:0"]}, {"key": "no_decay", "kind": "str", "text": "bias"}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "seed": 0}},
 
     {"lane": "identity.sequential-param-groups.lamb", "old_case": "nn_pgseq.py:sequential-param-groups (lamb)", "profile": "identity",
@@ -843,90 +843,90 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 12}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "lamb"}, {"key": "lr", "kind": "float", "number": 0.002}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "step"}, {"key": "step_size", "kind": "int", "integer": 2}, {"key": "gamma", "kind": "float", "number": 0.5}, {"key": "max_grad_norm", "kind": "float", "number": 0.05}, {"key": "param_groups", "refs": ["make:0"]}, {"key": "no_decay", "kind": "str", "text": "bias"}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "lamb"}, {"key": "lr", "kind": "float", "number": 0.002}, {"key": "weight_decay", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "step"}, {"key": "step_size", "kind": "int", "integer": 2}, {"key": "gamma", "kind": "float", "number": 0.5}, {"key": "max_grad_norm", "kind": "float", "number": 0.05}, {"key": "param_groups", "refs": ["make:0"]}, {"key": "no_decay", "kind": "str", "text": "bias"}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "seed": 0}},
 
     {"lane": "identity.sequence-composed-unet.dice_ce", "old_case": "nn_unet.py:sequence-composed-unet (three classes, batch norm, dice_ce)", "profile": "identity",
      "note": "UNet(1, 3, 4, depth 1, base_channels 2) (transposed upsampling, batch norm) under dice_ce (sgd lr 0.05): one train_step on 4 ramp images of 4 x 4 and one-hot masks (class (pixel + row) mod 3); state_dict digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 3, "size": 4, "depth": 1, "base_channels": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 48], "data": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
     {"lane": "identity.sequence-composed-unet.bce", "old_case": "nn_unet.py:sequence-composed-unet (one class, bilinear, group norm)", "profile": "identity",
      "note": "UNet(1, 1, 4, depth 1, base_channels 2, upsampling 'bilinear', norm 'group', num_groups 2) under dice_ce on 0/1 masks (one class: the binary form): one train_step; state_dict digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 1, "size": 4, "depth": 1, "base_channels": 2, "upsampling": "bilinear", "norm": "group", "num_groups": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 16], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
     {"lane": "identity.sequence-composed-unet.dice", "old_case": "nn_unet.py:sequence-composed-unet (two classes, instance norm, dice sum)", "profile": "identity",
      "note": "UNet(1, 2, 4, depth 1, base_channels 2, norm 'instance') under dice with reduction 'sum': one train_step on two-class one-hot masks; state_dict digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": 4, "depth": 1, "base_channels": 2, "norm": "instance"}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice"}, {"key": "reduction", "kind": "str", "text": "sum"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice"}, {"key": "reduction", "kind": "str", "text": "sum"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 32], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
     {"lane": "identity.sequence-composed-unet3d", "old_case": "nn_layers3d.py:sequence-composed-unet3d (transposed, batch norm)", "profile": "identity",
      "note": "UNet(1, 2, (2, 4, 4), depth 1, base_channels 2) (the 3-D U-Net: transposed upsampling, batch norm) under dice_ce (sgd lr 0.05): one train_step on 4 ramp volumes and two-class one-hot masks; state_dict digested. The size triple is given as a construct list (the size param is 'ignored'-typed, int|tuple|list).",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": {"integers": [2, 4, 4]}, "depth": 1, "base_channels": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 32]}, {"key": "y", "dtype": "F32", "shape": [4, 64], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
     {"lane": "identity.sequence-composed-unet3d.trilinear", "old_case": "nn_layers3d.py:sequence-composed-unet3d (trilinear, group norm)", "profile": "identity",
      "note": "The 3-D UNet with upsampling 'trilinear', norm 'group', num_groups 2: one train_step as identity.sequence-composed-unet3d; state_dict digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": {"integers": [2, 4, 4]}, "depth": 1, "base_channels": 2, "upsampling": "trilinear", "norm": "group", "num_groups": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 32]}, {"key": "y", "fill": "ramp", "shape": [4, 64]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
 
     {"lane": "identity.sequence-autocast-unet.batch", "old_case": "nn_autocast.py:sequence-autocast-unet (three classes, batch norm)", "profile": "identity",
      "note": "UNet(1, 3, 4, depth 1, base_channels 2) one dice_ce train_step (seed 7), then predict_labels(dtype 'float16') of 4 ramp images (1, 4, 4): the float16 forward's per-pixel labels digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 3, "size": 4, "depth": 1, "base_channels": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 48], "data": [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "predict_labels", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 1, 4, 4]}], "values": [{"key": "dtype", "kind": "str", "text": "float16"}], "digest": true}]},
 
     {"lane": "identity.sequence-autocast-unet.instance", "old_case": "nn_autocast.py:sequence-autocast-unet (two classes, instance norm)", "profile": "identity",
      "note": "UNet(1, 2, 4, depth 1, base_channels 2, norm 'instance') one dice_ce train_step, then predict_labels(dtype 'float16'); the labels digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": 4, "depth": 1, "base_channels": 2, "norm": "instance"}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 32], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "predict_labels", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 1, 4, 4]}], "values": [{"key": "dtype", "kind": "str", "text": "float16"}], "digest": true}]},
 
     {"lane": "identity.sequence-autocast-unet.group", "old_case": "nn_autocast.py:sequence-autocast-unet (one class, bilinear, group norm)", "profile": "identity",
      "note": "UNet(1, 1, 4, depth 1, base_channels 2, upsampling 'bilinear', norm 'group', num_groups 2) one dice_ce train_step, then the training-mode forward of the next batch digested (one class: a label map would be all zeros; predict(dtype 'float16') reads X as an input, which a lane's calls cannot pass).",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 1, "size": 4, "depth": 1, "base_channels": 2, "upsampling": "bilinear", "norm": "group", "num_groups": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 16], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "forward", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}], "digest": true}]},
 
     {"lane": "identity.sequence-autocast-conv3d.unet3d", "old_case": "nn_autocast.py:sequence-autocast-conv3d (the 3-D UNet, instance norm)", "profile": "identity",
      "note": "UNet(1, 2, (4, 4, 4), depth 1, base_channels 2, norm 'instance') one dice_ce train_step, then predict_labels(dtype 'float16') of 4 ramp volumes (1, 4, 4, 4); the labels digested. The Sequential conv3d regressor's predict(dtype 'float16') has no lane form (map: PROPERTY part).",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": {"integers": [4, 4, 4]}, "depth": 1, "base_channels": 2, "norm": "instance"}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 64]}, {"key": "y", "fill": "ramp", "shape": [4, 128]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "predict_labels", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 1, 4, 4, 4]}], "values": [{"key": "dtype", "kind": "str", "text": "float16"}], "digest": true}]},
 
     {"lane": "identity.sequence-sliding-window", "old_case": "nn_3d_infer.py:sequence-sliding-window (2-D, Gaussian, mirror axes)", "profile": "identity",
      "note": "UNet(1, 2, 4, depth 1, base_channels 2) one dice_ce train_step (seed 7), then sliding_window_inference of two (1, 7, 5) ramp images: 4 x 4 windows, overlap 0.5, Gaussian importance map, mirror axes (0, 1), sw_batch_size 3 (both images in each batch); the blended output digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": 4, "depth": 1, "base_channels": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 32], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "sliding_window_inference", "arrays": [{"key": "X", "fill": "ramp", "shape": [2, 1, 7, 5]}], "values": [{"key": "sw_batch_size", "kind": "int", "integer": 3}, {"key": "overlap", "kind": "float", "number": 0.5}, {"key": "mode", "kind": "str", "text": "gaussian"}, {"key": "mirror_axes", "kind": "integers", "integers": [0, 1]}], "digest": true}]},
 
     {"lane": "identity.sequence-sliding-window.reflect", "old_case": "nn_3d_infer.py:sequence-sliding-window (2-D, reflect padding)", "profile": "identity",
      "note": "The sliding-window lane's UNet and step, then sliding_window_inference of one (1, 3, 6) ramp image (smaller than the window along one axis) with padding_mode 'reflect' and the constant map; the output digested.",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": 4, "depth": 1, "base_channels": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 32], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "sliding_window_inference", "arrays": [{"key": "X", "fill": "ramp", "shape": [1, 1, 3, 6]}], "values": [{"key": "padding_mode", "kind": "str", "text": "reflect"}], "digest": true}]},
 
     {"lane": "identity.sequence-autocast-sliding-window", "old_case": "nn_autocast.py:sequence-autocast-sliding-window (2-D UNet, float16)", "profile": "identity",
      "note": "The sliding-window lane with dtype 'float16': each window predicted by the float16 forward, the blend in float32, the result rounded to float16 once; the output digested. The flip-layer model, the 3-D volume and the kept-weights second call are not laned (map).",
      "estimator": "UNet", "construct": {"in_channels": 1, "out_channels": 2, "size": 4, "depth": 1, "base_channels": 2}, "fit": false,
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "dice_ce"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.05}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 16]}, {"key": "y", "dtype": "F32", "shape": [4, 32], "data": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "sliding_window_inference", "arrays": [{"key": "X", "fill": "ramp", "shape": [2, 1, 7, 5]}], "values": [{"key": "sw_batch_size", "kind": "int", "integer": 3}, {"key": "overlap", "kind": "float", "number": 0.5}, {"key": "mode", "kind": "str", "text": "gaussian"}, {"key": "mirror_axes", "kind": "integers", "integers": [0, 1]}, {"key": "dtype", "kind": "str", "text": "float16"}], "digest": true}]},
 
@@ -949,7 +949,7 @@
                {"method": "softmax"},
                {"method": "gated", "values": [{"key": "gate", "ref": "make:0"}, {"key": "up", "ref": "make:1"}]},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 8]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -967,7 +967,7 @@
                {"method": "rnn", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 16]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -979,7 +979,7 @@
                {"method": "avg_pool1d", "values": [{"key": "kernel_size", "kind": "int", "integer": 2}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [8, 16]}, {"key": "y", "fill": "ramp", "shape": [8, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -992,7 +992,7 @@
                {"method": "rotary", "values": [{"key": "head_dim", "kind": "int", "integer": 8}]},
                {"method": "transformer_encoder", "values": [{"key": "encoder_layer", "ref": "make:0"}, {"key": "num_layers", "kind": "int", "integer": 1}]},
                {"method": "lm_head", "values": [{"key": "vocab", "kind": "int", "integer": 32}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "token_cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adamw"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "token_cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adamw"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "arrays": [{"key": "X", "dtype": "I32", "shape": [4, 8], "data": [3, 17, 8, 29, 1, 12, 25, 6, 19, 4, 31, 10, 22, 7, 14, 0, 9, 26, 2, 15, 30, 11, 5, 20, 13, 28, 18, 3, 24, 16, 27, 21]}, {"key": "y", "dtype": "I32", "shape": [4, 8], "data": [17, 8, 29, 1, 12, 25, 6, 19, 4, 31, 10, 22, 7, 14, 0, 9, 26, 2, 15, 30, 11, 5, 20, 13, 28, 18, 3, 24, 16, 27, 21, 23]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 
@@ -1006,7 +1006,7 @@
                {"method": "transformer_decoder", "values": [{"key": "decoder_layer", "ref": "make:0"}, {"key": "num_layers", "kind": "int", "integer": 1}, {"key": "memory", "kind": "int", "integer": 0}]},
                {"method": "flatten"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 128]}, {"key": "y", "fill": "ramp", "shape": [4, 1]}], "values": [{"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "state_dict", "digest": true}]},
 

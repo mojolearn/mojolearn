@@ -909,7 +909,7 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         return
     if query == SEQ_QUERY_COMPILE:
         if len(words) < SEQ_COMPILE_WORDS:
-            raise Error("RuntimeError: mojolearn core: Sequential.compile packed " + String(len(words))
+            raise Error("RuntimeError: mojolearn core: Sequential.configure packed " + String(len(words))
                 + " words, not " + String(SEQ_COMPILE_WORDS))
         # lane nn2b2: compile(param_groups=, no_decay=): the groups the compile hook stored after the compile words
         # (autograd/sequential_compile_admit.mojo SEQ_PG_MARK), decoded once here; resolved against the program's
@@ -957,18 +957,18 @@ def _fit(slot: _SlotP, call: _CallP) raises:
                 + "position in save_checkpoint; checkpoint_every applies to a fit on arrays")
         if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
             raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                        + "compile without them or fit without the plan")
+                        + "configure without them or fit without the plan")
         _fit_source(slot, call, w, lengths_a, tlen_a, vcount, plan_words)
         return
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
-        raise Error("ValueError: call compile before fit")
+        raise Error("ValueError: call configure before fit")
     if plan_words.given() and seq_compile_amp_at(slot[].compiled) >= 0:
         # audit-amp: the planned instances have no AMP form (autograd/model.mojo _dispatch_planned_fit_state keeps
         # the same words as the loop's own guard); refused here, at admission, before any array is read or uploaded
         raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                    + "compile without them or fit without the plan")
+                    + "configure without them or fit without the plan")
     if vcount != 0:
         if vcount == 3 and not lengths_a.given():
             raise Error("ValueError: validation_data=(X, y, lengths) needs the training lengths (fit(..., lengths=))")
@@ -1418,7 +1418,7 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
-        raise Error("ValueError: call compile before fit")
+        raise Error("ValueError: call configure before fit")
     if call[].x.data != 0 or call[].y.given():
         raise Error("TypeError: Sequential.fit(source=) takes no X or y: the source holds the records and their "
             + "targets")
@@ -1762,7 +1762,7 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before " + who)
     if len(slot[].compiled) == 0:
-        raise Error("ValueError: call compile before " + who)
+        raise Error("ValueError: call configure before " + who)
     var apply = part == STEP_PART_APPLY
     var evaluate = part == STEP_PART_EVAL
     var has_params = slot[].has_params
@@ -1842,7 +1842,7 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     if part == STEP_PART_STEP:
         plan_words = _plan_words_read(call, _SV_DEVICES, _SV_SHARDS, -1, -1, who)
         if plan_words.given() and seq_compile_amp_at(c) >= 0:
-            raise Error("NotImplementedError: autocast and grad_scaler train without devices=: compile without "
+            raise Error("NotImplementedError: autocast and grad_scaler train without devices=: configure without "
                         + "them or step without devices")
     # the training session (module note): continued when it stands for this parameter count, else settled first
     # (lane driver-gaps: and for this plan: a session opened on other devices or shards, or on one device, is
@@ -2389,7 +2389,7 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         return
     if slot[].wide != MEMBER_F32:
         raise Error("TypeError: an optimizer given model.parameters() steps a float32 Sequential's parameters in "
-            + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with compile and fit or "
+            + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with configure and fit or "
             + "train_step, which run in " + wide_dtype_name(slot[].wide) + ", or call .to(dtype='float32') first")
     if not slot[].has_params:
         # no parameters yet (a model not fitted, stepped or loaded): the optimizer binds at its first step and refuses
@@ -3809,7 +3809,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         var amp_at = seq_compile_amp_at(slot[].compiled)
         if (amp_at < 0 or slot[].compiled[amp_at + 2] != 1.0 or len(slot[].fit_state) != FIT_STATE_WORDS
                 or (Int(slot[].fit_state[FS_AMP]) & AMP_PART_SCALER) == 0):  # amp-fix: the flags word
-            raise Error("AttributeError: 'Sequential' object has no attribute 'grad_scaler_state_' (compile with "
+            raise Error("AttributeError: 'Sequential' object has no attribute 'grad_scaler_state_' (configure with "
                 + "grad_scaler=True and fit or train_step first)")
         ref c = slot[].compiled
         ref s = slot[].fit_state
@@ -4066,7 +4066,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before fit")
     if len(slot[].compiled) == 0:
-        raise Error("ValueError: call compile before fit")
+        raise Error("ValueError: call configure before fit")
     # lane seq-dtypes2: `_fit`'s admissions of validation_data, restore_best_weights and resume, in its words
     if vcount != 0:
         if vcount == 3 and not lengths_a.given():
@@ -4185,7 +4185,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     var st = WideState()
     if resume:
         if slot[].fit_state[FS_OPT] != Int64(opt) or Int(slot[].fit_state[FS_NPARAMS]) != plan.NP:
-            raise Error("ValueError: resume=True continues the optimizer the model was fitted with; call compile "
+            raise Error("ValueError: resume=True continues the optimizer the model was fitted with; call configure "
                 + "with it, or fit without resume")
         cfg.given_params = True
         cfg.given_moments = True
@@ -4323,7 +4323,7 @@ def _wide_eps_check(slot: _SlotP, opt: Int, eps: Float64) raises:
     param group, nothing per step."""
     if slot[].wide == WIDE_F16 and opt != WIDE_OPT_SGD and opt != 7 and eps > 0.0 and eps.cast[DType.float16]() == Float16(0):
         raise Error("ValueError: Sequential(dtype='float16').fit: eps=" + String(eps) + " rounds to 0 in float16, "
-            + "so the optimizer divides by zero and the loss becomes NaN; compile with eps >= 6e-8 (for example "
+            + "so the optimizer divides by zero and the loss becomes NaN; configure with eps >= 6e-8 (for example "
             + "eps=1e-4), or train in float32 (call .to(dtype='float32') first)")
 
 
@@ -4339,13 +4339,13 @@ def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
     model_layout(plan.spec, offsets, layout)
     if G < 1 or T != len(offsets) - 1 or len(gw) != 3 + G * PGSEQ_GROUP_WORDS + T:
         raise Error("model fit: the parameter groups do not match this model's " + String(len(offsets) - 1)
-                    + " parameter tensors; call compile again")
+                    + " parameter tensors; call configure again")
     var at = 3 + G * PGSEQ_GROUP_WORDS
     var k = 0
     while k < T:  # driver-loop: over parameter tensors (model structure, once a fit)
         var g = Int(gw[at + k])
         if g < 0 or g >= G:
-            raise Error("model fit: the parameter-group words are damaged; call compile again")
+            raise Error("model fit: the parameter-group words are damaged; call configure again")
         var e = k + 1
         while e < T and Int(gw[at + e]) == g:  # driver-loop: over the run's tensors
             e += 1
@@ -4492,7 +4492,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before " + who)
     if len(slot[].compiled) == 0:
-        raise Error("ValueError: call compile before " + who)
+        raise Error("ValueError: call configure before " + who)
     var apply = part == STEP_PART_APPLY
     var evaluate = part == STEP_PART_EVAL
     var has_params = slot[].has_params
@@ -5210,7 +5210,7 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: Refused: this Sequential has no layers")
     if len(slot[].compiled) < SEQ_COMPILE_WORDS:
-        raise Error("ValueError: Refused: this Sequential is not compiled: call compile(...) before recipe(...)")
+        raise Error("ValueError: Refused: this Sequential is not configured: call configure(...) before recipe(...)")
     ref c = slot[].compiled
     var description = json_add_array(doc)
     for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure, once per recipe)

@@ -906,7 +906,7 @@ struct FitConfig(Copyable, Movable):
     # lane mixed-precision: compile's autocast and GradScaler options (autograd/amp.mojo NN_AMP_MARK; off when
     # absent), read once a fit where the loop's instance is chosen (_dispatch_fit_state)
     var amp: AmpConfig
-    # lane w600a (S2): compile(weight=)'s per-class weights (torch's CrossEntropyLoss / NLLLoss weight), one float32 a
+    # lane w600a (S2): configure(weight=)'s per-class weights (torch's CrossEntropyLoss / NLLLoss weight), one float32 a
     # class in classes_' order; empty without weight (the unweighted loss, unchanged). Read once a fit by
     # model_fit_setup; uploaded once a fit (`class_weight_dev`, the device or host executor's words), never per batch
     var class_weight: List[Float32]
@@ -1020,7 +1020,7 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
                 cfg.huber_delta == Float32(0) or cfg.huber_delta == Float32(1)
                 or cfg.huber_delta == Float32(2) or cfg.huber_delta == Float32(3)
             ):
-                raise Error("model fit: the poisson_nll variant word is damaged; call compile again")
+                raise Error("model fit: the poisson_nll variant word is damaged; call configure again")
             ls_check_param(_elem_kind_p090n(cfg), cfg.huber_delta)
     # nn-losses begin
     if cfg.reduction != REDUCTION_MEAN and cfg.reduction != REDUCTION_SUM and cfg.reduction != REDUCTION_BATCHMEAN:
@@ -2356,7 +2356,7 @@ def model_loss[E: Exec](
             # target holds the (B, 1) codes as float values
             if cfg.masked or len(cfg.class_weight) > 0:
                 # lane w600a (merging w601a): ignore_index (its class dropped, its rows' codes -1:
-                # autograd/nn_losses3.mojo nn_ignore_class_drop) and / or compile(weight=) (one weight a class of
+                # autograd/nn_losses3.mojo nn_ignore_class_drop) and / or configure(weight=) (one weight a class of
                 # classes_, the ignored label no class, so no entry to drop): THE ONE class-code cross-entropy body,
                 # torch's weighted mean over the kept targets (NaN when their weights sum to 0). One length test a
                 # call for every other fit; the default keeps softmax_cross_entropy (the same row body, one launch
@@ -2816,7 +2816,7 @@ def _dispatch_planned_fit_state[E: Exec, streamed: Bool = False, stepped: Bool =
     if cfg_in.amp.on():
         # lane mixed-precision2: the planned instances have no AMP form (their shard waves run the float32 topology)
         raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                    + "compile without them or fit without the plan")
+                    + "configure without them or fit without the plan")
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
             return _model_fit_state[E, True, streamed, True, stepped, True](
@@ -3634,10 +3634,10 @@ def _model_fit_state[
     var weighted = len(cfg.class_weight) > 0
     if weighted:
         if (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
-            raise Error("ValueError: Sequential.fit: compile(weight=) weights the classes of cross_entropy or nll "
+            raise Error("ValueError: Sequential.fit: configure(weight=) weights the classes of cross_entropy or nll "
                         + "on class labels (one label a sample)")
         if len(cfg.class_weight) != spec.out_features():
-            raise Error("ValueError: Sequential.fit: compile(weight=) holds " + String(len(cfg.class_weight))
+            raise Error("ValueError: Sequential.fit: configure(weight=) holds " + String(len(cfg.class_weight))
                         + " weights; the model scores " + String(spec.out_features()) + " classes (one weight a "
                         + "class, as torch's weight)")
     # lane w600a (merging w601a): cross_entropy keeps its code and its class-code target, and model_loss runs the ONE
@@ -4228,7 +4228,7 @@ def _model_fit_state[
                             + "is a mean over its valid rows, not its rows; fit without devices")
             if len(cfg.class_weight) > 0:
                 # lane w600a (S2): a weighted mean divides by the kept targets' weights, not the rows
-                raise Error("ValueError: Sequential.fit(devices=): compile(weight=) makes a shard's loss a mean over "
+                raise Error("ValueError: Sequential.fit(devices=): configure(weight=) makes a shard's loss a mean over "
                             + "its targets' weights, not its rows; fit without devices")
             # audit-dist (2026-12-07): token_cross_entropy compiled with ignore_index is a mean over the tokens that
             # are not ignored (autograd/lm_head_ignore.mojo), so a shard's weight is not its rows / B either

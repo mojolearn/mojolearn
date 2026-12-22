@@ -2591,9 +2591,11 @@ def test_pool_defaults_are_torchs():
     assert (p["dilation"].default, p["return_indices"].default) == (1, False)
 
 
-def test_sequential_compile_takes_param_groups_and_no_decay_defaulting_to_none():
-    params = inspect.signature(ml.Sequential.compile).parameters
+def test_sequential_configure_takes_param_groups_and_no_decay_defaulting_to_none():
+    # lane w640 (S6): compile is renamed configure (no alias)
+    params = inspect.signature(ml.Sequential.configure).parameters
     assert params["param_groups"].default is None and params["no_decay"].default is None
+    assert not hasattr(ml.Sequential, "compile")
 
 
 @pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantLR", "WarmupLinearLR",

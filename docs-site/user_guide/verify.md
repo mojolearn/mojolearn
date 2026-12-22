@@ -174,7 +174,7 @@ X = np.arange(16, dtype="float32").reshape(8, 2) / 16
 y = X[:, 0] - X[:, 1] / 2
 net = ml.Sequential(numeric_mode="identical")
 net.linear(4).relu().linear(1)
-net.compile(loss="mse", optimizer="sgd", lr=0.01)
+net.configure(loss="mse", optimizer="sgd", lr=0.01)
 ml.recipe(net, X[:6], y[:6], X_test=X[6:],
           fit_params={"epochs": 2, "seed": 7},
           parameters=True, path="fit.json")

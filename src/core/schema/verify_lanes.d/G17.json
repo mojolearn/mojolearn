@@ -6,7 +6,7 @@
    "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
              {"method": "relu"},
              {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-             {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
+             {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
              {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [1.0, -1.0, 0.5, 2.0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
              {"method": "predict", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}]},
              {"method": "train_step", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [1.0, -1.0, 0.5, 2.0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},

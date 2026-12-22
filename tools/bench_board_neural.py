@@ -2547,9 +2547,10 @@ def _ours_sequential(ml, lane):
                     beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
                     schedule="constant", tol=0.0, n_iter_no_change=0)
     try:
-        model.compile(**accepted)
+        # lane w640: Mojolearn 0.9.2's configure, or compile on an older wheel this tool also times
+        (getattr(model, "configure", None) or model.compile)(**accepted)
     except TypeError as exc:
-        raise RuntimeError("REFUSED: %s: mojolearn.Sequential.compile does not take the lane's explicit Adam "
+        raise RuntimeError("REFUSED: %s: mojolearn.Sequential.configure does not take the lane's explicit Adam "
                            "settings %s (%r); every work setting is passed on every arm" % (lane, sorted(accepted), exc))
     return model, accepted
 
@@ -2589,7 +2590,7 @@ def _ours_seqfit(ml, lane, d):
     accepted = dict(loss="bce_with_logits", optimizer="adam", lr=FIT_ADAM["lr"], beta1=FIT_ADAM["betas"][0],
                     beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
                     schedule="constant", tol=0.0, n_iter_no_change=0)
-    model.compile(**accepted)
+    (getattr(model, "configure", None) or model.compile)(**accepted)  # lane w640: configure (compile before 0.9.2)
     return model, accepted
 
 

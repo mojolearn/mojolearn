@@ -712,7 +712,7 @@ def add0(handle: Int, method: String) raises:
 
 
 def compile_refusal(handle: Int, kw: Kw) raises -> String:
-    return call0_refusal(handle, String("compile"), kw)
+    return call0_refusal(handle, String("configure"), kw)  # lane w640 (S6): compile renamed configure
 
 
 def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:
@@ -795,10 +795,11 @@ def spec_new(name: String, kw: Kw) raises -> Int:
 
 
 def add_spec_refusal(handle: Int, spec: Int) raises -> String:
-    """Sequential.add(<layer object>): the specification's handle as add's `kind`."""
+    """Sequential.append(<layer object>): the specification's handle as append's `module` (lane w640, S4: was
+    add(kind))."""
     var kw = Kw()
-    put_handle(kw, "kind", spec)
-    return call0_refusal(handle, String("add"), kw)
+    put_handle(kw, "module", spec)
+    return call0_refusal(handle, String("append"), kw)
 
 
 def state_dict(handle: Int) raises -> List[ResultArray]:

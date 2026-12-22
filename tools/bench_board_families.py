@@ -94,6 +94,18 @@ def _ml():
     return _ML[0]
 
 
+def _configure(model, **kw):
+    """`model.configure(**kw)` (lane w640: Mojolearn 0.9.2's name, PyTorch alignment S6), or `compile` on an older
+    wheel this tool times beside the candidate (a prior wheel keeps its own name; one getattr per model build, outside
+    every clock's loop)."""
+    return (getattr(model, "configure", None) or model.compile)(**kw)
+
+
+def _append(model, *args):
+    """`model.append(...)` (lane w640: 0.9.2's name, PyTorch's), or `add` on an older wheel (as `_configure`)."""
+    return (getattr(model, "append", None) or model.add)(*args)
+
+
 def _small(D):
     return D.get("_cap") is not None
 
@@ -1818,7 +1830,7 @@ _lane("image-resample-to-spacing", "image", "image.resample_to_spacing", gen_ima
 def _unet_call(fn, X, P, p):
     m = fn(p["in_channels"], p["out_channels"], p["size"], depth=p["depth"], base_channels=p["base_channels"],
            upsampling=p["upsampling"], norm=p["norm"], num_groups=p["num_groups"], device="gpu")
-    m = m.compile(loss=p["loss"], optimizer=p["optimizer"], lr=p["lr"])
+    m = _configure(m, loss=p["loss"], optimizer=p["optimizer"], lr=p["lr"])
     return m.fit(X["X"], X["masks"], epochs=p["epochs"], batch_size=p["batch_size"], seed=SEED)
 
 
@@ -1873,8 +1885,9 @@ def _layer_call(which):
     def call(fn, X, P, p):
         ml = _ml()
         shape = tuple(X["X"].shape[1:])
-        m = ml.Sequential(input_shape=shape, device="gpu").add(LAYER_BUILD[which](ml, shape))
-        m = m.add("relu").add("flatten").add("linear", 1).compile(loss="mse", optimizer="adam", lr=1e-3)
+        m = _append(ml.Sequential(input_shape=shape, device="gpu"), LAYER_BUILD[which](ml, shape))
+        m = _append(_append(_append(m, "relu"), "flatten"), "linear", 1)
+        m = _configure(m, loss="mse", optimizer="adam", lr=1e-3)
         return m.fit(X["X"], X["y"], epochs=1, batch_size=p["batch_size"], seed=SEED)
     return call
 
@@ -2659,7 +2672,7 @@ def _seq_wide(fn, p, autocast=None):
     kw = dict(loss="mse", optimizer="adam", lr=1e-3)
     if autocast is not None:
         kw.update(autocast=autocast, grad_scaler=False)
-    return m.compile(**kw)
+    return _configure(m, **kw)
 
 
 def _wide_params(small):
@@ -2927,7 +2940,7 @@ _loop("loop-fn-logistic-conf-int", "prep", ("logistic_conf_int",),
 
 def _nn_fit(fn, X, P, p):
     m = fn(input_shape=(LOOP_FEATURES,), device="gpu").linear(p["units"]).relu().linear(1)
-    m = m.compile(loss="mse", optimizer="adam", lr=1e-3)
+    m = _configure(m, loss="mse", optimizer="adam", lr=1e-3)
     m.fit(X["X"], X["yr2"], epochs=p["epochs"], batch_size=p["batch_size"], seed=SEED)
     return m
 

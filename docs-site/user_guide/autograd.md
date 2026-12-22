@@ -27,7 +27,7 @@ y = (X[:, 0] + X[:, 1] > 0).astype(np.int64)
 clf = (mojolearn.Sequential()
        .linear(16).relu()
        .linear(2)
-       .compile(loss="cross_entropy", optimizer="adam", lr=0.01))
+       .configure(loss="cross_entropy", optimizer="adam", lr=0.01))
 clf.fit(X, y, epochs=20, batch_size=32, seed=0)
 
 proba = clf.predict_proba(X)   # (200, 2), columns in clf.classes_ order
@@ -43,11 +43,11 @@ Add `.dropout(0.2)` between layers to drop activations during training. Predicti
 use every activation. Its seeded masks continue across resumed training calls.
 
 To monitor held-out data, pass `validation_data=(X_valid, y_valid)` to `fit`. Configure
-`n_iter_no_change` and `tol` in `compile` to stop when validation loss stops improving:
+`n_iter_no_change` and `tol` in `configure` to stop when validation loss stops improving:
 
 ```python
-clf.compile(loss="cross_entropy", optimizer="adam", lr=0.01,
-            n_iter_no_change=5, tol=1e-4)
+clf.configure(loss="cross_entropy", optimizer="adam", lr=0.01,
+              n_iter_no_change=5, tol=1e-4)
 clf.fit(X_train, y_train, epochs=100, validation_data=(X_valid, y_valid),
         restore_best_weights=True)
 ```
@@ -292,7 +292,7 @@ cnn = (mojolearn.Sequential(input_shape=(1, 8, 8))
        .max_pool2d(2)                       # (4, 4, 4)
        .flatten()                           # 64 values
        .linear(2)
-       .compile(loss="cross_entropy", optimizer="adam", lr=0.01))
+       .configure(loss="cross_entropy", optimizer="adam", lr=0.01))
 cnn.fit(images, labels, epochs=10, batch_size=16, seed=0)
 
 proba = cnn.predict_proba(images)                   # (64, 2)
@@ -615,7 +615,7 @@ rng = np.random.default_rng(0)
 X = rng.random((256, 4), dtype=np.float32)
 labels = (X[:, 0] > X[:, 1]).astype(np.int64)
 clf = mojolearn.Sequential().linear(16).relu().linear(2)
-clf = clf.compile(loss="cross_entropy", optimizer="adam", lr=0.01)
+clf = clf.configure(loss="cross_entropy", optimizer="adam", lr=0.01)
 clf = clf.fit(X, labels, epochs=5, batch_size=32, seed=0)
 clf.export("classifier.ckpt")   # also writes classifier.ckpt.verify.json
 ```

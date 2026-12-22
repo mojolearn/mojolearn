@@ -38841,7 +38841,7 @@
      ]
     },
     {
-     "method": "compile",
+     "method": "configure",
      "values": [
       {
        "key": "loss",

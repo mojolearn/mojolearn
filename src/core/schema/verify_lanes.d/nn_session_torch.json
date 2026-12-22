@@ -138,7 +138,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
                {"method": "fit", "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [9.0, 9.0, 0.5, -1.0, 1.0, 0.25, -0.5, 0.75, 0.0, 1.5, 7.0, -7.0, -1.0, -0.25, 0.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [-100, 0, 1, 2, 0, -100, 1, 2]}], "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 8}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]},
     {"lane": "identity.session-torch.compiled-ce-kept-rows", "profile": "identity",
@@ -148,7 +148,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
                {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.5, -1.0, 1.0, 0.25, -0.5, 0.75, 0.0, 1.5, -1.0, -0.25, 0.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 1, 2, 0, 1, 2]}], "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 7}]},
                {"method": "state_dict", "digest": true}]}
   ]

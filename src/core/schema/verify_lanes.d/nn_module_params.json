@@ -125,7 +125,7 @@
      "estimator": "Sequential", "construct": {}, "fit": false,
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"},
                                         {"key": "lr", "kind": "float", "number": 7.0}, {"key": "ignore_index", "kind": "int", "integer": -100},
                                         {"key": "weight", "kind": "numbers", "tuple": [1.0, 3.0]}]},
        {"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}]},

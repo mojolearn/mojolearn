@@ -7,7 +7,7 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
                {"method": "relu"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
 
     {"lane": "identity.sequential-forms.declarations", "profile": "identity",
@@ -16,7 +16,7 @@
      "make": [{"estimator": "LazyLinear", "construct": {"out_features": 4}}, {"estimator": "ReLU", "construct": {}},
               {"estimator": "LazyLinear", "construct": {"out_features": 1}}],
      "refs": {"layers": [0, 1, 2]}, "construct": {}, "calls_first": true, "fixture": "shared",
-     "calls": [{"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+     "calls": [{"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0},
      "same_as": "identity.sequential-forms.builder"},
 
@@ -29,7 +29,7 @@
      "calls": [{"method": "append", "values": [{"key": "module", "ref": "make:0"}]},
                {"method": "append", "values": [{"key": "module", "ref": "make:1"}]},
                {"method": "append", "values": [{"key": "module", "ref": "make:2"}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]}],
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0},
      "same_as": "identity.sequential-forms.builder"},
 

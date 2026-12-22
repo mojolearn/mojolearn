@@ -159,20 +159,20 @@ def _class_weight_words(v: SchemaValue, loss_name: String) raises -> List[Float6
     a label equal to ignore_index not among them), read once per compile. Given with any other loss, refused in words
     (torch's other losses have no per-class weight of this meaning). The fit checks the count against the classes."""
     if loss_name != "cross_entropy" and loss_name != "nll":
-        raise Error("ValueError: Sequential.compile: weight= is the per-class weight of loss='cross_entropy' and "
+        raise Error("ValueError: Sequential.configure: weight= is the per-class weight of loss='cross_entropy' and "
             + "loss='nll'; loss='" + loss_name + "' takes none")
     if v.kind != SCHEMA_VALUE_NUMBERS and v.kind != SCHEMA_VALUE_ARRAY:
-        raise Error("TypeError: Sequential.compile: weight must be a 1-D sequence of numbers, one per class, or None")
+        raise Error("TypeError: Sequential.configure: weight must be a 1-D sequence of numbers, one per class, or None")
     if v.kind == SCHEMA_VALUE_ARRAY and v.cols > 1 and len(v.numbers) != v.cols:
-        raise Error("ValueError: Sequential.compile: weight must be 1-D, one value per class")
+        raise Error("ValueError: Sequential.configure: weight must be 1-D, one value per class")
     var n = len(v.numbers)
     if n < 1:
-        raise Error("ValueError: Sequential.compile: weight must hold one value per class; it is empty")
+        raise Error("ValueError: Sequential.configure: weight must hold one value per class; it is empty")
     var out = List[Float64](capacity=n)
     for k in range(n):  # small-loop(the classes' weights, once per compile)
         var x = v.numbers[k]
         if not (x == x and x > -3.0e38 and x < 3.0e38):
-            raise Error("ValueError: Sequential.compile: weight[" + String(k) + "] is not a finite float32 value")
+            raise Error("ValueError: Sequential.configure: weight[" + String(k) + "] is not a finite float32 value")
         out.append(Float64(Float32(x)))
     return out^
 
@@ -363,7 +363,7 @@ def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
 def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     """compile's checks and words (module note) from its 68 parameters' final values in the signature's order."""
     if len(o) != _COMPILE_PARAMS and len(o) != _COMPILE_PARAMS + _AMP_PARAMS and len(o) != _W_WEIGHT + 1:
-        raise Error("RuntimeError: mojolearn core: Sequential.compile reads " + String(_COMPILE_PARAMS) + ", "
+        raise Error("RuntimeError: mojolearn core: Sequential.configure reads " + String(_COMPILE_PARAMS) + ", "
             + String(_COMPILE_PARAMS + _AMP_PARAMS) + " or " + String(_W_WEIGHT + 1) + " parameters, got "
             + String(len(o)))
     var loss_name = _text(o[_O_LOSS])
@@ -685,11 +685,11 @@ def _pg_put(mut o: List[SchemaValue], g: Int, key: String, v: SchemaValue, optim
     var where = _pg_where(g)
     if key == "max_grad_norm" or key == "trust_clip" or key == "always_adapt":
         raise Error("ValueError: " + where + ": '" + key + "' is optimizer-wide: the clip is computed over the "
-            + "gradients of every group; pass it to compile, not to a group")
+            + "gradients of every group; pass it to configure, not to a group")
     if key == "dampening":
-        raise Error("ValueError: " + where + ": Sequential.compile has no 'dampening'")
+        raise Error("ValueError: " + where + ": Sequential.configure has no 'dampening'")
     if optimizer == "sgd" and (key == "momentum" or key == "nesterov"):
-        raise Error("ValueError: " + where + ": the sgd optimizer has no momentum; compile with "
+        raise Error("ValueError: " + where + ": the sgd optimizer has no momentum; configure with "
             + "optimizer='momentum' to give groups their own momentum")
     pg_admit_key(kind, key, g)
     if key == "lr":

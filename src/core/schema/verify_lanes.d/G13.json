@@ -1345,7 +1345,7 @@
                {"method": "flatten"},
                {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 0.25}]},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.05}]}],
+               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.05}]}],
      "fit_keywords": {"epochs": 2, "seed": 5},
      "fit_source": {"batch_size": 2}},
 

@@ -147,7 +147,7 @@ x = ids[:, :32].astype(np.float32)
 targets = ids[:, 1:]
 model = (mojolearn.Sequential(input_shape=(32,))
          .embedding(256, 64).mamba3_block().transformer_block(4, 128).rms_norm().lm_head(tie=0)
-         .compile(loss="token_cross_entropy", optimizer="adamw", lr=1e-3))
+         .configure(loss="token_cross_entropy", optimizer="adamw", lr=1e-3))
 model.fit(x, targets, epochs=1, batch_size=16)
 ```
 
@@ -190,7 +190,7 @@ afno = nn.Sequential(nn.AFNO2D(16, num_blocks=4), nn.Flatten(), nn.LazyLinear(1)
 ```
 
 `UNet` builds a 2-D or 3-D U-Net segmentation model as a `Sequential`, trained with the Dice losses
-(`compile(loss="dice")` or `loss="dice_ce"`); see [Medical images](medical_images.md). `SCVI` is the
+(`configure(loss="dice")` or `loss="dice_ce"`); see [Medical images](medical_images.md). `SCVI` is the
 scVI model of single-cell counts; see [Single-cell analysis](single_cell.md).
 
 ## Sequence estimators

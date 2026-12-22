@@ -11,7 +11,7 @@ There are four levels, from the most assembled to the most open:
 
 | You want | Use |
 |---|---|
-| A network of standard layers, trained with one call | `mojolearn.Sequential`: layer methods, `compile`, `fit` |
+| A network of standard layers, trained with one call | `mojolearn.nn.Sequential`: its layers, `configure`, `fit` |
 | Your own training loop around such a network | `Sequential.train_step`, `loss_and_grads`, `apply_gradients` |
 | Your own forward computation, loss and update | `mojolearn.ops.Session`: operations, `backward`, `optimizer`, `step` |
 | A recurrence or a gradient Mojolearn does not ship | `Session.scan` for a cell of your own, `Session.custom_op` for a backward rule of your own |
@@ -57,7 +57,7 @@ model = (S(input_shape=(4, 32))
          .parallel(wide, narrow, pooled).relu()     # 24 channels of 32 steps
          .flatten()
          .linear(2)
-         .compile(loss="cross_entropy", optimizer="adam", lr=0.01))
+         .configure(loss="cross_entropy", optimizer="adam", lr=0.01))
 model.fit(X, y, epochs=10, batch_size=32, seed=0)
 proba = model.predict_proba(X)
 ```
@@ -66,7 +66,7 @@ The branch models are copied into `model`; they are not trained themselves. The 
 recurrent layers (`lstm`, `gru`, `rnn`), attention (`attention`, `multihead_attention`,
 `transformer_block`), state-space blocks (`mamba1_block`, `mamba2_block`, `mamba3_block`),
 convolutions, pooling and normalization in one, two and three dimensions, and a wide set of
-activations. The full list is in the reference of `Sequential` and of `mojolearn.nn`. `compile` chooses the loss, the
+activations. The full list is in the reference of `Sequential` and of `mojolearn.nn`. `configure` chooses the loss, the
 optimizer and the learning-rate schedule; the parameters are initialized and the rows shuffled from
 `seed`.
 
@@ -84,7 +84,7 @@ rng = np.random.default_rng(0)
 X = rng.random((32, 4), dtype=np.float32)
 y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
 
-model = mojolearn.Sequential().linear(16).relu().linear(1).compile(loss="mse", lr=0.01)
+model = mojolearn.Sequential().linear(16).relu().linear(1).configure(loss="mse", lr=0.01)
 for start in range(0, 32, 8):
     loss = model.train_step(X[start:start + 8], y[start:start + 8])
 ```

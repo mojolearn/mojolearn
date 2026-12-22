@@ -937,7 +937,7 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
         raise _refused("a sequential model's layers is a list of layer calls")
     var entry = member_state_find(handle)
     ref e = schema_estimator_ref(entry[].record.index)[]
-    var refused_names: List[String] = [String("fit"), String("compile"), String("predict"), String("predict_proba"),
+    var refused_names: List[String] = [String("fit"), String("configure"), String("predict"), String("predict_proba"),
                                        String("save_checkpoint"), String("export"), String("load_state_dict")]
     for c in range(json_count(doc, calls)):  # driver-loop: over the recipe's layer calls (model structure)
         var call = json_item(doc, calls, c)
@@ -1064,8 +1064,9 @@ def _build(doc: JsonDoc, root: Int, mut made: _Made, mut fit_keys: List[String],
             if json_kind(doc, compile) == JSON_OBJECT:
                 for i in range(len(doc.names[compile])):  # small-loop(the compile options)
                     ck.append(doc.names[compile][i].copy())
-                    cv.append(_value_of(doc, doc.kids[compile][i], "Sequential.compile's options"))
-            _call_method(handle, String("compile"), ck, cv)
+                    cv.append(_value_of(doc, doc.kids[compile][i], "Sequential.configure's options"))
+            # lane w640 (S6): the recipe's "compile" options (the file's key, unchanged) are Sequential.configure's
+            _call_method(handle, String("configure"), ck, cv)
         else:
             # the model's own layer table and compile options (Sequential._mojolearn_device_twin's form)
             sequential_recipe_load(member_state_find(handle)[].state, doc, seq)
