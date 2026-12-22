@@ -2098,25 +2098,29 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
         item whose node is now a split node gave its two children (left id, left id + 1) the bounds of
         `mono_child_bounds` over its split column's constraint, its bounds and its middle value (`_tree.pyx:266-300`).
         An item that stayed a leaf (no valid split, or cut by the leaf budget) created nothing."""
+        for k in range(len(items)):  # driver-loop: over the batch's nodes
+            self._mono_push_node(tree, Int(items[k].idx))
+
+    def _mono_push_node(mut self, tree: TreeMetaDataNode[Self.O.DataT], node: Int):
+        """`_mono_push` for one item (audit w652a: the best-first expansion calls it directly, with no one-item list
+        made per expansion): a split node gives its two children (left id, left id + 1) their bounds."""
         var nodes = len(tree.sparsetree)
         if len(self.mono_lo) < nodes:
             self.mono_lo.resize(nodes, mono_lowest())
             self.mono_hi.resize(nodes, mono_highest())
             self.mono_mid.resize(nodes, Float32(0))
-        for k in range(len(items)):  # driver-loop: over the batch's nodes
-            var node = items[k].idx
-            ref parent = tree.sparsetree[node]
-            if parent.IsLeaf():
-                continue
-            var left = Int(parent.LeftChildId())
-            var b = mono_child_bounds(
-                self.mono_host_cst[Int(parent.ColumnId())], self.mono_lo[node], self.mono_hi[node],
-                self.mono_mid[node],
-            )
-            self.mono_lo[left] = b[0]
-            self.mono_hi[left] = b[1]
-            self.mono_lo[left + 1] = b[2]
-            self.mono_hi[left + 1] = b[3]
+        ref parent = tree.sparsetree[node]
+        if parent.IsLeaf():
+            return
+        var left = Int(parent.LeftChildId())
+        var b = mono_child_bounds(
+            self.mono_host_cst[Int(parent.ColumnId())], self.mono_lo[node], self.mono_hi[node],
+            self.mono_mid[node],
+        )
+        self.mono_lo[left] = b[0]
+        self.mono_hi[left] = b[1]
+        self.mono_lo[left + 1] = b[2]
+        self.mono_hi[left + 1] = b[3]
 
     def _mono_clip_leaves(mut self, ctx: DeviceContext, n_nodes: Int, n_out: Int) raises:
         """`clip_node_value` on the device tree's leaves (`leaf_d_tree` / `leaf_d_leaves`, the leaf pass's output),
@@ -3772,9 +3776,7 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = Fals
             var kids = ts.queue.bestfirst_expand(rec.item, parted)
             comptime if Self.MONO:
                 # (lane w652) the expanded node's children's bounds (its middle value is its search's)
-                var expanded = List[NodeWorkItem]()
-                expanded.append(rec.item)
-                self._mono_push(ts.queue.tree, expanded)
+                self._mono_push_node(ts.queue.tree, Int(rec.item.idx))
             instr.times.stop_host("host_queue_push", t_host)
             if len(kids) > 0:
                 t_host = instr.times.start()
