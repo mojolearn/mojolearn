@@ -112,6 +112,9 @@ _LOADED = re.compile(r"\s*(?:\[|\.\s*(?:unsafe_load|load)\s*[\[(])")
 #: lane w697: a String made of an address's bytes (`String(from_utf8=span)`, `String(StringSlice(..))`) copies them; it
 #: holds no address
 _STRING_COPY = re.compile(r"\s*String\s*\(")
+#: lane w697: an appended value that is a lower-case function's answer (`out.append(score_of(h, n))`) or a String copy
+#: (an address helper's answer, `f5_addr(x)`, is an address: still kept)
+_VALUE_OF = re.compile(r"\s*(?!" + _HELPER + r"\s*\()(?:[a-z_]\w*|String)\s*\(")
 #: lane w697: a declaration whose `[]` is an owning wrapper's value (an Optional, an ArcPointer, an OwnedPointer) or a
 #: pointer to another local of the function (`UnsafePointer(to=x)`): its `X[]` path is not a pointer to storage the
 #: function does not own
@@ -201,7 +204,7 @@ def _holder_of_take(stmt):
             return None
         return target if _stores(rhs) else None
     m = _APPEND.match(stmt)
-    if m and not _DEREF.search(stmt) and _stores(stmt[m.end():]):
+    if m and not _DEREF.search(stmt) and not _VALUE_OF.match(stmt[m.end():]):
         return m.group(1)
     return None
 
@@ -224,11 +227,9 @@ def _derived(stmt, held):
     m = _APPEND.match(stmt)
     if m and m.group(1) not in held:
         arg = stmt[m.end():]
-        carried = [h for h in held if _carries(arg, h)]
-        # lane w697: as an assignment, the appended value keeps the address only when it is a constructor (not a
-        # String) or the holder itself (with an offset); `out.append(f(h))` appends f's value
-        if carried and ((_CTOR.match(arg) and not _STRING_COPY.match(arg)) or any(
-                re.match(r"\s*" + re.escape(h) + r"\s*(?:[-+][^,()]*)?\)", arg) for h in carried)):
+        # lane w697: `out.append(f(h))` appends a lower-case function's value and `out.append(String(..h..))` a copy:
+        # neither keeps the address (an offset `h + 4 * k`, a constructor or a list still does)
+        if not _VALUE_OF.match(arg) and any(_carries(arg, h) for h in held):
             return m.group(1)
     return None
 

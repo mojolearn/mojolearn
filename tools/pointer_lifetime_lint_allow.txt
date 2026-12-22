@@ -85,3 +85,16 @@ training/mlp_member.mojo:ptr-outlives-owner:_score.w_fold  # the later `addresse
 sequence/opt_public.mojo:ptr-realloc:elementwise_step_host.gbuf  # the replacement is the other arm of the if / else (J > 1): one gather per step, before its address
 sequence/sequence_member.mojo:ptr-outlives-owner:_score_steps.words  # call[].params is restored in the finally before `_ = len(words)`; the later uses of call read other fields
 sequence/sequence_member.mojo:ptr-outlives-owner:_score.w_fold  # the later `addresses` is the else arm's own list (name reused); w_fold named after the weighted call
+model_selection/msel_search_run.mojo:ptr-realloc:_fold_view_side.column  # the replacement is the other arm of the if / elif (one column per side), before its own address
+model_selection/msel_search_run.mojo:ptr-outlives-owner:msel_search_run.te_at  # the scan closure's locals (rows, count) are names reused by later closures; the scan tasks end at host_parallelize, before `_ = len(te_at)`
+model_selection/msel_search_run.mojo:ptr-outlives-owner:msel_search_run.te_n  # as te_at: closure-local names reused; te_n named after the scan
+x_decomp/moves.mojo:ptr-realloc:dsum_sq_host.cur  # pc is taken again from the new cur on the line after `cur = nxt^`; the old address is not read after the replacement
+dbscan/host/dbscan_oracle.mojo:ptr-realloc:host_dbscan_fit.wght_sum  # the replacement is the other arm of the if / else (each arm makes wght_sum and its own wp once)
+cluster/checks/kmeans_check.mojo:addr-in-call:check_fused_policy_dispatch.probe_c  # the address is only tested for alignment (fused_veclen_for reads no memory)
+cluster/checks/kmeans_check.mojo:addr-in-call:check_fused_policy_dispatch.probe_x  # the address is only tested for alignment (fused_veclen_for reads no memory)
+cluster/graph_member.mojo:ptr-outlives-owner:_inner_fit.option  # the returned call's later readers (_adopt) read its state only; option named past the FIT
+cluster/graph_member.mojo:ptr-outlives-owner:_import.words  # the later use of made reads made.state; words named past NEW
+cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_self.words  # call[].params is restored in the finally before `_ = len(words)`
+cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_graph.dist  # call[].dst is restored in the finally; the later use of call writes call.value; dist named after the fill
+cluster/neighbors_member.mojo:ptr-outlives-owner:_member_kneighbors_graph.ids  # call[].y is restored in the finally; ids named after the fill
+cluster/neighbors_member.mojo:ptr-realloc:_member_radius_vote.proba_held  # the replacement is the other arm of the if / else (want_proba), before its own address
