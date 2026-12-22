@@ -37,7 +37,9 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
            fit's feature names (feature_names_in_; none given: 0) | int64 their convention
            (core/admission_feature_names.mojo FEATURE_NAMES_*) | MEMBER (depth + 1)
   VALUE    int64 kind | int64 number bits | int64 integer | int64 cols | TEXT text | F64S numbers | TEXTS keys
-           | I64S exact | TEXTS texts | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
+           (the integer of an estimator value is 0: its state is the CHILD below)
+           | I64S exact | TEXTS texts | (version 4) I64S extents | int64 element dtype (-1 unsaid; SchemaValue.shape /
+           .elem_dtype) | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
            1 a CHILD NAMED follows: the nested estimator's own settings, recursively; 2 a CHILD FOREIGN follows: the
            nested estimator's state blob, written by the library that made it)
   LABELS   int64 dtype (MEMBER_F64 / _I64 words, or MEMBER_LABELS_TEXT, | MEMBER_TEXT_OBJECTS when the fit's labels
@@ -45,7 +47,8 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
   MEMBER   a fitted member state, its walk (the nested states of a META member recursively):
            TEXT class (the public class of its family and kind; "" a kind no class names) | int64 family | int64 kind
            | int64 classes (MEMBER_IMPORT_DONE's) | I64S class counts | F64S NEW words (the existing packed form: the
-           words the state was made with and every call carries) | int64 present (0: no state, nothing follows)
+           words the state was made with and every call carries; of a META its kind word alone: the others name a plan
+           store entry of the saving process) | int64 present (0: no state, nothing follows)
            | int64 B | B x BLOCK
   BLOCK    int64 name (the block to import it under) | int64 form | form 0: int64 rows, int64 cols, int64 dtype, RAW
            bytes (rows x cols elements, row-major) | form 1 (META_BLOCK_NESTED of a META only): int64 n | n x (int64
@@ -254,7 +257,9 @@ comptime STATE_VALUES_WAITING = 2
 #: Version 4 (lane w696c): a fitted NAMED carries, after that word, the rank of the fit's y (a predict of a fit on an
 #: n x 1 matrix y answers n x 1) and its feature names with their convention (`META_RECORD_WORDS_FROM`): only a state
 #: blob's envelope held them, so `feature_names_in_` of a model saved with mojolearn_model_save was gone after the load
-#: and a table's columns were no longer checked by name. An older file still loads (none given, a vector y).
+#: and a table's columns were no longer checked by name. A VALUE carries an array parameter's own extents and element
+#: type (`SchemaValue.shape`, `.elem_dtype`), so a loaded state's next fit reads the array the saved one was given. An
+#: older file still loads (none given, a vector y, extents and type from the value's columns and kind).
 comptime META_ARCHIVE_VERSION = 4
 #: The oldest version this library reads, the first version whose fitted NAMED carries the label dtype word, and the
 #: first whose fitted NAMED carries the y rank and the feature names.
@@ -1524,7 +1529,10 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     record's own META plan (`seam_meta_plan_foreign`)."""
     w.word(v.kind)
     w.number(v.number)
-    w.word(Int(v.integer))
+    # lane w696c: an estimator value's `integer` is its state's HANDLE, a number of this process: 0 is written (a load
+    # never read it: `_read_value` puts the state it made). Written as it was, two saves of one model differed, so the
+    # model file of every estimator that holds an estimator had another model_sha256 in each process
+    w.word(0 if v.kind == SCHEMA_VALUE_ESTIMATOR else Int(v.integer))
     w.word(v.cols)
     w.text(v.text)
     # the elements WHERE THEY ARE (lane care-members): a LENT view (core/member_lent.mojo: `numbers` empty, the elements
@@ -1545,6 +1553,8 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     w.texts(v.keys)
     w.int64s(v.exact)
     w.texts(v.texts)
+    w.ints(v.shape)  # version 4: an array parameter's own extents and element type (SchemaValue.shape / elem_dtype)
+    w.word(v.elem_dtype)
     if v.kind != SCHEMA_VALUE_ESTIMATOR and v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
         w.word(0)
         return
@@ -1839,7 +1849,13 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
         classes = view.classes
     w.word(classes)
     w.ints(plan.class_counts)
-    w.numbers(plan.params)
+    if meta and len(plan.params) > 0:
+        # lane w696c: a META's NEW words after its kind name THIS process's plan store entry (and its thread cap): the
+        # load reads the kind word alone (`_load_member`, `_iterimp_step_plan`), so the others are not written; two
+        # saves of one model differed by them
+        w.numbers(List[Float64](length=1, fill=plan.params[0]))
+    else:
+        w.numbers(plan.params)
     if state == 0:
         w.word(0)  # no state (a search fitted with refit=False holds no refitted best)
         return
@@ -2350,6 +2366,10 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
     v.keys = r.texts("a value's keys")
     v.exact = r.int64s("a value's integers")
     v.texts = r.texts("a value's texts")
+    if r.version >= META_RECORD_WORDS_FROM:
+        v.shape = r.ints("a value's extents")
+        v.elem_dtype = r.word("a value's element type")
+        _extents_whole(v)
     var h = r.count("a value's estimators", 8)
     if h > 0 and (not estimators or (kind != SCHEMA_VALUE_ESTIMATOR and kind != SCHEMA_VALUE_ESTIMATOR_LIST)):
         raise Error("ValueError: mojolearn: the model bytes are malformed: a value of kind " + String(kind)
@@ -2390,6 +2410,26 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
         tree_check(v)
     archive_value_whole(v)
     return v^
+
+
+def _extents_whole(v: SchemaValue) raises:
+    """A saved array value's own extents (version 4) hold its elements exactly: at most 8 of them, each no longer than
+    the elements (or 0), their product the count, checked as it is taken so that none wraps. One length test for a
+    value with none (every vector and matrix), once per saved value of a load."""
+    var whole = len(v.shape) <= 8 and v.elem_dtype >= -1 and v.elem_dtype <= 255
+    if whole and len(v.shape) > 0:
+        var held = len(v.numbers)
+        var product = 1
+        for k in range(len(v.shape)):  # small-loop(the extents of one array: at most 8)
+            var e = v.shape[k]
+            if e < 0 or (held > 0 and e > held):
+                whole = False
+                break
+            product = 0 if (e == 0 or product == 0) else (product * e if product <= held // e else held + 1)
+        whole = whole and product == held
+    if not whole:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: a saved array's extents do not hold its "
+            + "elements")
 
 
 def _nested_of(handle: Int) raises -> SchemaNested:
