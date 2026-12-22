@@ -2538,7 +2538,15 @@ SESSION_OPS = [
                      "antialias"]),
     ("pixel_shuffle", ["self", "x", "upscale_factor"]),
     ("pixel_unshuffle", ["self", "x", "downscale_factor"]),
-    ("pad", ["self", "x", "pads", "value", "mode"]),
+    # lane w642 (PyTorch alignment N5): torch.nn.functional.pad, torch.take, torch.flatten, torch.argmax / argmin
+    # (then Mojolearn's keyword-only int32 and NumPy's aliases), torch.eq and torch.equal
+    ("pad", ["self", "input", "pad", "mode", "value"]),
+    ("take", ["self", "input", "index"]),
+    ("flatten", ["self", "input", "start_dim", "end_dim"]),
+    ("argmax", ["self", "input", "dim", "keepdim", "int32", "axis", "keepdims"]),
+    ("argmin", ["self", "input", "dim", "keepdim", "int32", "axis", "keepdims"]),
+    ("eq", ["self", "input", "other"]),
+    ("equal", ["self", "input", "other"]),
     ("batch_norm", ["self", "input", "running_mean", "running_var", "weight", "bias", "training", "momentum", "eps"]),
     ("group_norm", ["self", "input", "num_groups", "weight", "bias", "eps"]),
     ("instance_norm", ["self", "input", "running_mean", "running_var", "weight", "bias", "use_input_stats",
