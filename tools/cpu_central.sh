@@ -768,6 +768,19 @@ status)
         echo "== $CPC_KEY: pod $POD_ID, $GPU, \$$COST_HR/hr, ssh $SSH_TARGET"
         echo "watcher: $(tail -1 "$(ls -d "$STATE_ROOT/$CPC_KEY"/watch-* 2>/dev/null | tail -1)/watch.log" 2>/dev/null || echo none)"
         BOX_TIMEOUT=120 box "$NVQ lease-check; echo nproc=\$(nproc) load=\$(cut -d' ' -f1-3 /proc/loadavg) mem_avail_gib=\$(awk '/MemAvailable/ {print int(\$2/1048576)}' /proc/meminfo) slots=\$(cat $QD/slots 2> /dev/null); $NVQ queue" < /dev/null || echo "(no answer from $CPC_KEY)"
+        # each running job's current busy line and why its waiting units wait (lane w670: AGENTS.md "every report states
+        # busy cores of total"; tools/ops/box_mem_sched.sh WHY EACH UNIT WAITS): its log's last BUSY line, and the
+        # BELOW 80% lines of that same minute
+        cat > "$TMPD/busy.sh" <<'BUSY_EOF'
+for j in "$1"/*/; do
+    [ "$(cat "$j/status" 2> /dev/null)" = running ] && [ -f "$j/log" ] || continue
+    line=$(grep -a -n ' BUSY [0-9.?]* of [0-9]* cores' "$j/log" | tail -n 1)
+    [ -n "$line" ] || { echo "job $(basename "$j"): no BUSY line yet"; continue; }
+    echo "job $(basename "$j"): ${line#*:}" | cut -c1-300
+    tail -n +"${line%%:*}" "$j/log" | grep -a 'BELOW 80%' | head -n 14 | cut -c1-300 | sed 's/^/    /'
+done
+BUSY_EOF
+        BOX_TIMEOUT=120 box "bash -s -- $(sq "$QD")" < "$TMPD/busy.sh" 2> /dev/null || echo "(no busy line from $CPC_KEY)"
     done
     ;;
 log)
