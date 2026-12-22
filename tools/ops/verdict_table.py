@@ -481,10 +481,14 @@ ONE_TIME_PROGRAMS = tuple(CT.ADAPTER_PATHS[a][0] + "cross_language/" for a in CT
     "src/capi/cross_language/", "tools/ops/adapter_templates/cross_language.py")
 
 
+#: the prefixes install_program tests, made once at import (it is asked once per file of a key: was a tuple per call)
+_PROGRAM_PREFIXES = tuple(INSTALL_PROGRAMS.values()) + ONE_TIME_PROGRAMS
+
+
 def install_program(path: str) -> bool:
     """PATH is one language's install-check program (INSTALL_PROGRAMS), or a one-time test's program, which is in no
     row's key at all (ONE_TIME_PROGRAMS)."""
-    return CT._under(path, tuple(INSTALL_PROGRAMS.values()) + ONE_TIME_PROGRAMS)
+    return CT._under(path, _PROGRAM_PREFIXES)
 
 
 def forms_reads(adapter: str, path: str) -> bool:
