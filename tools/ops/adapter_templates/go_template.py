@@ -3385,7 +3385,10 @@ def _xl_states_go(plans):
         return "mojolearn.%s(%s)" % (r["options"][core], expr if gotype == "string" else "mojolearn.Str(%s)" % expr)
 
     out = ["\t// (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)",
-           '\tdir, dirErr := os.MkdirTemp("", "xlang_state_")']
+           '\tdir, dirErr := os.MkdirTemp("", "xlang_state_")',
+           # (audit w651a: used even when the h5ad case is a GAP, so the runner still compiles and prints its other
+           # cases; the verdict then fails on the gap by name)
+           "\t_, _ = dir, filepath.Join"]
     for c in states:
         out.append("\t// %s" % c["case"])
         if c["form"] == "h5ad":
