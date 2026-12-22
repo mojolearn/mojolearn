@@ -8850,7 +8850,8 @@ def fixtures():
     "counts": 12 rows x 3 small counts, class 1 = class 0 + 3 (the count-data estimators: MultinomialNB,
     ComplementNB, CategoricalNB, QDA). Lane cfix-shared: "positive_y": the shared X with y + 1 (every target > 0:
     GammaRegressor's loss); "one_feature": the shared X's first column (IsotonicRegression: X of one feature);
-    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; its 3 rows carry codes 0, 0, 1 and y the same
+    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; KernelCenterer's kernel K, which must be
+    square, lane w694; its 3 rows carry codes 0, 0, 1 and y the same
     codes as floats, PAGA's group of each node, numbered from 0; no other square estimator reads y); "series": the
     shared X (a forecaster's fit reads none) with y one POSITIVE, non-degenerate series of 12 observations, mean-reverting around 10.5 (not a line through 0: ARIMA(1,0,0) by maximum likelihood, the
     multiplicative Theta decomposition and ETS fit it; every value a multiple of 0.25, exact in float32).
