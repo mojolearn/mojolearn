@@ -2118,6 +2118,10 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_standalone_padding_droppe
 # sequence layer as batch_first=True (every column); identity.sequential-batch-first.time, .attention-time and
 # .declared WRONG (the length-first X is read batch first: other rows train, the digests are not .batch's)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_batch_first_ignored.patch	# column: cpu
+# coverage-c-w640b-branch-declared-dropped (item 7): sequence/sequential_member.mojo _emit drops a branch's pending
+# declared sizes (every column); identity.sequential-forms.branch-in-features-refused WRONG (Linear(5, 2) in a parallel
+# branch on 3 inputs is not refused)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640b_branch_declared_dropped.patch	# column: cpu
 # coverage-c-w640-init-glorot-linear (S5): autograd/model.mojo model_init_params draws Linear with the Glorot bound of
 # before (every column); checks/native_tests/sequential_init_torch.mojo case 0 FAILS (|w| beyond 1 / sqrt(64)); every
 # Sequential verify test that fits from the seeded init moves

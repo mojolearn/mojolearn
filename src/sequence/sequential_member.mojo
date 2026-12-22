@@ -224,7 +224,7 @@ from autograd.sequential_describe import (
     # lane w640 (S4): the declared input sizes checked when the program is built
     seq_check_declared,
     # lane w640b: PyTorch's batch_first at the boundary
-    SEQ_LAYOUT_TIME, SEQ_LAYOUT_NONE,
+    SEQ_LAYOUT_TIME, SEQ_LAYOUT_NONE, seq_note_layout, SeqDeclared,
 )
 from autograd.sequential_admit import SEQ_EMBEDDING  # lane w640b: a time-major model's rank-2 ids
 from autograd.sequential_admit import (
@@ -2844,16 +2844,17 @@ def _repr_names(names: List[String]) -> String:
 # ---------------------------------------------------------------- the containers (the door :1261-1424, :1812-1862)
 
 
-def _nested(handle: Int, what: String) raises -> List[SeqLayer]:
-    """The layers of the Sequential a C handle names, copied (the door's `_model_layers`; a container reads them at
-    the call and keeps nothing)."""
+def _nested(handle: Int, what: String) raises -> SeqDesc:
+    """The description of the Sequential a C handle names, copied (the door's `_model_layers`; a container reads it at
+    the call and keeps nothing): its layers, and (lane w640b, w640's doubt) the declared input sizes it could not
+    check yet and its sequence layers' layout, which `_emit` carries into the container's model (were dropped)."""
     if handle == 0:
         raise Error("TypeError: " + what + " must be a Sequential")
     var entry = member_state_find(handle)
     if entry[].family != _FAMILY_NN_SEQUENTIAL:
         raise Error("TypeError: " + what + " must be a Sequential")
     var other = _SlotP(unsafe_from_address=_STORE.lookup(entry[].state))
-    return other[].desc.layers.copy()
+    return other[].desc.copy()
 
 
 def _remap(r: Int, base: Int, entry: Int) -> Int:
@@ -2862,13 +2863,21 @@ def _remap(r: Int, base: Int, entry: Int) -> Int:
     return r + base
 
 
-def _emit(mut d: SeqDesc, sub: List[SeqLayer], entry: Int) -> Int:
+def _emit(mut d: SeqDesc, sub: SeqDesc, entry: Int) raises -> Int:
     """Copy the sub-model layers onto the model reading `entry` (-1 the model input) as their input (the door's
-    `_emit`); the last copied layer's index, `entry` when `sub` is empty."""
+    `_emit`); the last copied layer's index, `entry` when `sub` is empty. Lane w640b: the sub-model's declared sizes
+    still to check move with its layers (their indexes shifted, checked when the program is built,
+    `seq_check_declared`), and its sequence layers' layout is noted on the model (one layout per model,
+    `seq_note_layout`). Once per container call."""
     var base = len(d.layers)
-    var count = len(sub)
+    var count = len(sub.layers)
+    for k in range(len(sub.declared)):  # driver-loop: over the sub-model's pending declared sizes (model structure)
+        ref want = sub.declared[k]
+        d.declared.append(SeqDeclared(want.layer + base, want.size, want.code, want.name.copy()))
+    if sub.layout != SEQ_LAYOUT_NONE:
+        seq_note_layout(d, sub.layout == SEQ_LAYOUT_TIME, sub.layout_by)
     for k in range(count):  # driver-loop: over a container's sub-model layers (description only)
-        var layer = sub[k].copy()
+        var layer = sub.layers[k].copy()
         var code = layer.code
         if code == SEQ_RESIDUAL or code == SEQ_BRANCH or code == SEQ_MULTIPLY:
             var r = _remap(layer.a0, base, entry)
@@ -2907,9 +2916,9 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
     and words. The nested states are BORROWED (read during the call only)."""
     if query == _Q_RESIDUAL_BLOCK:
         var body = _nested(_first_handle(call, 0), "body")
-        if len(body) == 0:
+        if len(body.layers) == 0:
             raise Error("ValueError: body must hold at least one layer")
-        var shortcut = List[SeqLayer]()
+        var shortcut = SeqDesc()
         var has_shortcut = not seq_value_none(call, 1)
         if has_shortcut:
             shortcut = _nested(_first_handle(call, 1), "shortcut")
@@ -2925,13 +2934,13 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
         var handles = seq_value_handles(call, 0)
         if len(handles) < 1 or len(handles) > 6:
             raise Error("ValueError: parallel takes 1 to 6 branches")
-        var parts = List[List[SeqLayer]]()
+        var parts = List[SeqDesc]()
         for k in range(len(handles)):  # small-loop(at most six branches: admission before any copy)
             parts.append(_nested(handles[k], "each branch"))
         var entry = len(slot[].desc.layers) - 1
         var ends = List[Int]()
         for k in range(len(parts)):  # small-loop(at most six branches)
-            if len(parts[k]) == 0:
+            if len(parts[k].layers) == 0:
                 ends.append(entry)
                 continue
             if k > 0:
@@ -2943,7 +2952,7 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
     elif query == _Q_GATED:
         var gate = _nested(_first_handle(call, 0), "gate")
         var up = _nested(_first_handle(call, 1), "up")
-        if len(gate) == 0:
+        if len(gate.layers) == 0:
             raise Error("ValueError: gate must hold at least one layer")
         var entry = len(slot[].desc.layers) - 1
         var gate_end = _emit(slot[].desc, gate, entry)
@@ -2953,7 +2962,7 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
     else:
         var decoder = query == _Q_DECODER
         var template = _nested(_first_handle(call, 0), "decoder_layer" if decoder else "encoder_layer")
-        if len(template) == 0:
+        if len(template.layers) == 0:
             raise Error("ValueError: the layer must hold at least one layer")
         var n = seq_value_int(call, 1, "num_layers", 1)
         var memory = 0
@@ -2965,9 +2974,9 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
             else:
                 memory = seq_value_int(call, 2, "memory", -1)
             var unset = 0
-            for k in range(len(template)):  # driver-loop: over the decoder layer's description (admission)
-                if template[k].code == SEQ_MHA:
-                    var src = template[k].args[2]
+            for k in range(len(template.layers)):  # driver-loop: over the decoder layer's description (admission)
+                if template.layers[k].code == SEQ_MHA:
+                    var src = template.layers[k].args[2]
                     if src == SEQ_MHA_MEMORY_UNSET:
                         unset += 1
                     elif src != SEQ_MHA_SELF:
@@ -2975,7 +2984,7 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
                             + "sets it)")
             if unset == 0:
                 raise Error("ValueError: decoder_layer must hold a transformer_decoder_layer")
-        var norm = List[SeqLayer]()
+        var norm = SeqDesc()
         var has_norm = not seq_value_none(call, norm_at)
         if has_norm:
             norm = _nested(_first_handle(call, norm_at), "norm")

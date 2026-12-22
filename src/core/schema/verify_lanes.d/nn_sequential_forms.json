@@ -77,6 +77,16 @@
      "calls": [{"method": "load_state_dict", "on": 1, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [1.0, 10.0, 100.0, -1.0, 0.0, 2.0]}]}],
      "expect_refusal": "ValueError: linear: in_features=5 but its input has 3 features"},
 
+    {"lane": "identity.sequential-forms.branch-in-features-refused", "profile": "identity",
+     "note": "lane w640b (w640's doubt): a branch's pending declared size moves with its layers: Sequential().parallel(Sequential(Linear(5, 2, bias=False))) given a weight of 3 inputs is refused when load_state_dict builds the program for 3 inputs, in the core's words, as the plain model is (.linear-in-features-refused); before, parallel / residual_block / gated / the transformer stacks dropped the branch's check and the model ran. Fault arm w640b_branch_declared_dropped.",
+     "estimator": "Sequential", "fit": false,
+     "make": [{"estimator": "Linear", "construct": {"in_features": 5, "out_features": 2, "bias": false}},
+              {"estimator": "Sequential", "construct": {}, "refs": {"layers": [0]}},
+              {"estimator": "Sequential", "construct": {}}],
+     "calls": [{"method": "parallel", "on": 2, "values": [{"key": "branches", "ref": "make:1"}]},
+               {"method": "load_state_dict", "on": 2, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 3], "data": [1.0, 10.0, 100.0, -1.0, 0.0, 2.0]}]}],
+     "expect_refusal": "ValueError: linear: in_features=5 but its input has 3 features"},
+
     {"lane": "identity.sequential-forms.standalone-builder", "profile": "identity",
      "note": "lane w640b (S4 item 3): the reference of .standalone: by the builder over (1, 6, 6) samples, conv2d(2, 3, padding=1), batch_norm2d(2), max_pool2d(2), avg_pool2d(1), adaptive_avg_pool2d(2), flatten(), layer_norm(); its layer records digested, no fit.",
      "estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 6, 6]}}, "fit": false,

@@ -247,6 +247,7 @@ def test_sequential_torch_order() raises:
     _matched("identity.sequential-forms.standalone-embedding")
     _matched("identity.sequential-forms.standalone-embedding-builder")
     _matched("identity.sequential-forms.standalone-refused")
+    _matched("identity.sequential-forms.branch-in-features-refused")  # arm w640b_branch_declared_dropped
     # lane w640b (S4 item 1; core/schema/verify_lanes.d/nn_sequential_batch_first.json): batch_first both served, the
     # length-first input read transposed by its cast; arm w640b_batch_first_ignored
     _matched("identity.sequential-batch-first.batch")
