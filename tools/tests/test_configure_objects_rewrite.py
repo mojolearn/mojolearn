@@ -76,11 +76,38 @@ def test_loss_options_and_schedule():
     out = _rewrite(_call(_s("loss", "huber"), _f("huber_delta", 0.5), _s("reduction", "sum"), _s("optimizer", "sgd"),
                          _f("lr", 0.25), _s("schedule", "step"), _i("step_size", 2)))
     assert out[0] == {"make": "HuberLoss", "values": [_s("reduction", "sum"), _f("delta", 0.5)], "as": "$cfg_loss_1"}
-    assert out[2] == {"make": "StepLR", "values": [_f("base_lr", 0.25), _i("step_size", 2)], "as": "$cfg_sched_1"}
+    # audit w673: the schedule is made over the optimizer made beside it (lane w662: StepLR has no base_lr; the rate
+    # is the optimizer's lr), its gamma None read as the class default 0.1 and not written
+    assert out[1] == {"make": "SGD", "values": [_f("lr", 0.25)], "as": "$cfg_opt_1"}
+    assert out[2] == {"make": "StepLR", "values": [{"key": "optimizer", "ref": "$cfg_opt_1"}, _i("step_size", 2)],
+                      "as": "$cfg_sched_1"}
     assert out[3]["values"][2] == {"key": "scheduler", "ref": "$cfg_sched_1"}
     # StepLR's step_size is required: the old default 1 is written
     out = _rewrite(_call(_s("loss", "mse"), _s("optimizer", "sgd"), _s("schedule", "step")))
-    assert out[2]["values"] == [_f("base_lr", 0.001), _i("step_size", 1)]
+    assert out[2]["values"] == [{"key": "optimizer", "ref": "$cfg_opt_1"}, _i("step_size", 1)]
+
+
+def test_member_case_schedule_takes_its_optimizer():
+    # audit w673: the member-case grammar's made-state argument is {"param", "ref"} (conformance_cases.py _construct);
+    # OneCycleLR's max_lr is the old lr, cycle_momentum False is the old form's only served value
+    call = _call(_s("loss", "mse"), _s("optimizer", "adam"), _f("lr", 0.5), _s("schedule", "one_cycle"),
+                 _i("total_steps", 8), {"key": "cycle_momentum", "kind": "bool", "integer": 0})
+    out = _rewrite(call, CASE)
+    assert out[2] == {"make": {"estimator": "OneCycleLR", "construct": [
+        {"param": "optimizer", "ref": "$cfg_opt_1"}, {"param": "max_lr", "kind": "float", "value": 0.5},
+        {"param": "total_steps", "kind": "int", "value": 8}, {"param": "cycle_momentum", "kind": "bool", "value": False}]},
+        "as": "$cfg_sched_1"}
+
+
+def test_cross_entropy_options():
+    # the per-class weight and ignore_index travel to the loss object; ignore_index None was torch's -100 (not written)
+    out = _rewrite(_call(_s("loss", "cross_entropy"), {"key": "weight", "kind": "numbers", "tuple": [1.0, 2.0]},
+                         _i("ignore_index", 0), _s("optimizer", "sgd")))
+    assert out[0] == {"make": "CrossEntropyLoss", "values": [_i("ignore_index", 0),
+                                                             {"key": "weight", "kind": "numbers", "tuple": [1.0, 2.0]}],
+                      "as": "$cfg_loss_1"}
+    out = _rewrite(_call(_s("loss", "token_cross_entropy"), {"key": "ignore_index", "kind": "None"}))
+    assert out[0] == {"make": "TokenCrossEntropyLoss", "as": "$cfg_loss_1"}
 
 
 def test_configure_keywords_and_scaler():
@@ -111,6 +138,34 @@ def test_refused_forms_fail():
         except rw.RewriteError:
             continue
         raise AssertionError("not refused: %r" % call)
+    # audit w673: a call that expects a refusal, a value read from an earlier call, momentum 0 with Nesterov
+    for call in (dict(_call(_s("loss", "mse"), _s("optimizer", "adam")), refusal={"text": "ValueError: x"}),
+                 _call(_s("loss", "mse"), {"key": "lr", "kind": "float", "from": "$k.lr"}),
+                 _call(_s("loss", "mse"), _s("optimizer", "momentum"), _f("momentum", 0.0),
+                       {"key": "nesterov", "kind": "bool", "integer": 1})):
+        try:
+            _rewrite(call)
+        except rw.RewriteError:
+            continue
+        raise AssertionError("not refused: %r" % call)
+    try:
+        _rewrite(dict(_call(_s("loss", "mse")), refusal={"any": True}))
+    except rw.RewriteError as error:
+        assert "expects a refusal" in str(error)
+
+
+def test_indented_file_keeps_its_form():
+    # audit w673: member_cases_conv_c.json is json.dump's indented form (one space a level); a call written so is
+    # rewritten so, at the call's own indent
+    text = ('{"cases": [\n {\n  "name": "c",\n  "calls": [\n   {\n    "method": "configure",\n    "values": [\n'
+            '     {\n      "key": "loss",\n      "kind": "str",\n      "text": "mse"\n     }\n    ]\n   }\n  ]\n }\n]}\n')
+    new, count, failures = rw.rewrite_text(text, Path(CASE))
+    assert (count, failures) == (1, [])
+    assert ('\n   {\n    "make": {\n     "estimator": "MSELoss",\n     "construct": []\n    },\n'
+            '    "as": "$cfg_loss_1"\n   },\n   {\n    "make": {\n     "estimator": "Adam",\n') in new
+    assert '\n   {\n    "method": "configure",\n    "values": [\n     {\n      "key": "loss",\n' in new
+    json.loads(new)
+    assert rw.rewrite_text(new, Path(CASE)) == (new, 0, [])
 
 
 def test_text_rewrite_keeps_the_file_and_is_idempotent(tmp_path):
@@ -144,6 +199,15 @@ def test_main_check_and_write(tmp_path, capsys):
     case.write_text('{"cases": [{"name": "c", "calls": [{"method": "configure", "values": [{"key": "loss", "kind": '
                     '"str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nonesuch"}]}]}]}\n')
     before = lane.read_text()
+    # audit w673: the dry run's summary per file (found, rewritten, failed) and its failures; nothing written
+    assert rw.main(["--dry-run", "--root", str(src)]) == 2
+    out = capsys.readouterr().out
+    assert "found  rewritten  failed  file\n" in out
+    assert "    1          1       0  %s\n" % lane in out
+    assert "    1          0       1  %s\n" % case in out
+    assert "    2          1       1  total\n" in out
+    assert "optimizer 'nonesuch' has no optimizer class" in out
+    assert lane.read_text() == before
     assert rw.main(["--check", "--root", str(src)]) == 2  # the case fails: nothing written
     assert lane.read_text() == before
     case.write_text(case.read_text().replace("nonesuch", "adagrad"))

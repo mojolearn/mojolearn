@@ -15,16 +15,22 @@ with references to them, in the case grammar the readers take today:
   member cases (tools/ops/conformance_cases.py `make`, `_construct`, `_values`):
     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$cfg_opt_1"}
     {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_1"}, ...]}
+  a schedule is made over the optimizer made beside it (audit w673; lane w662: torch's schedules take it first):
+    verify tests {"make": "StepLR", "values": [{"key": "optimizer", "ref": "$cfg_opt_1"}, ...], "as": "$cfg_sched_1"}
+    member cases {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$cfg_opt_1"}, ...]}, ...}
 
 EQUIVALENT means the same compile words, hence the same bits: each old option is written only where it changes the
 object from its class default, and every class default that differs from the old configure default is written
 (AdamW's weight_decay 0.0, the optimizers' lr). A call whose old options cannot be said by the objects (an option of
 another loss, optimizer or schedule with a value other than its default; reduction='batchmean' with a loss other than
-KLDivLoss; one_cycle or cyclic with cycle_momentum=True, which the old form refused) FAILS, naming the file and the
-call; nothing is written while any call fails. The text of each file is kept: only the configure call's own text is
-replaced (the object calls are put before it, on its line or, when it began a line, one per line at its indent).
+KLDivLoss; one_cycle or cyclic with cycle_momentum=True, which the old form refused; a call that expects a refusal,
+whose refusal may now be met at an object's construction; a value read from an earlier call) FAILS, naming the file
+and the call; nothing is written while any call fails. The text of each file is kept: only the configure call's own
+text is replaced (the object calls are put before it, on its line or, when it began a line, one per line at its
+indent; a call written in json.dump's indented form is rewritten in that form, at its indent unit).
 
 Usage (the orchestrator, once, at the merge; laptop, no library, no network):
+    python3 tools/ops/once/configure_objects_rewrite.py --dry-run   # per file found / rewritten / failed, failures
     python3 tools/ops/once/configure_objects_rewrite.py --check     # counts per file; changes nothing; exit 1 if any
     python3 tools/ops/once/configure_objects_rewrite.py             # rewrites in place; prints counts per file
 Idempotent: a configure call already in the object form (its loss a reference) is left as it is.
@@ -115,15 +121,18 @@ OPTIMIZER_OPTIONS = {"momentum", "nesterov", "beta1", "beta2", "eps", "weight_de
                      "lr_decay", "initial_accumulator_value", "trust_clip", "always_adapt", "momentum_decay",
                      "decoupled_weight_decay", "rho"}
 
-#: schedule name -> (class, {old option: class parameter}); "lr" marks the class's own rate (set from lr)
+#: schedule name -> (class, {old option: class parameter}); "lr" marks the class's own rate (set from lr: only
+#: OneCycleLR's max_lr, which sets the training's rate as torch's OneCycleLR sets the optimizer's). Audit w673: lane w662
+#: removed StepLR's / ExponentialLR's base_lr and the warmup schedules' peak_lr (the rate is the optimizer's lr, written
+#: on the optimizer object) and made every schedule take its optimizer first, as torch's: each schedule made here is
+#: made over the optimizer made beside it (`rewrite_call`), which configure checks (`_schedule_into`)
 SCHEDULES = {
-    "step": ("StepLR", {"lr": "base_lr", "step_size": "step_size", "gamma": "gamma"}),
-    "exponential": ("ExponentialLR", {"lr": "base_lr", "gamma": "gamma"}),
+    "step": ("StepLR", {"step_size": "step_size", "gamma": "gamma"}),
+    "exponential": ("ExponentialLR", {"gamma": "gamma"}),
     "multi_step": ("MultiStepLR", {"milestones": "milestones", "gamma": "gamma"}),
     "cosine": ("CosineAnnealingLR", {"T_max": "T_max", "eta_min": "eta_min"}),
     "cosine_warm_restarts": ("CosineAnnealingWarmRestarts", {"T_0": "T_0", "T_mult": "T_mult", "eta_min": "eta_min"}),
-    "linear_warmup": ("WarmupLinearLR", {"lr": "peak_lr", "warmup_steps": "warmup_steps",
-                                         "total_steps": "total_steps"}),
+    "linear_warmup": ("WarmupLinearLR", {"warmup_steps": "warmup_steps", "total_steps": "total_steps"}),
     "one_cycle": ("OneCycleLR", {"lr": "max_lr", "total_steps": "total_steps", "pct_start": "pct_start",
                                  "anneal_strategy": "anneal_strategy", "div_factor": "div_factor",
                                  "final_div_factor": "final_div_factor", "three_phase": "three_phase"}),
@@ -137,8 +146,8 @@ SCHEDULES = {
     "cyclic": ("CyclicLR", {"base_lr": "base_lr", "max_lr": "max_lr", "step_size_up": "step_size_up",
                             "step_size_down": "step_size_down", "mode": "mode", "gamma": "gamma",
                             "scale_mode": "scale_mode"}),
-    "warmup_cosine": ("WarmupCosineLR", {"lr": "peak_lr", "warmup_steps": "warmup_steps",
-                                         "total_steps": "total_steps", "eta_min": "min_lr"}),
+    "warmup_cosine": ("WarmupCosineLR", {"warmup_steps": "warmup_steps", "total_steps": "total_steps",
+                                         "eta_min": "min_lr"}),
 }
 SCHEDULE_OPTIONS = {"step_size", "gamma", "milestones", "T_max", "eta_min", "T_0", "T_mult", "warmup_steps",
                     "total_steps", "pct_start", "anneal_strategy", "div_factor", "final_div_factor", "three_phase",
@@ -184,9 +193,14 @@ def _same(a, b):
     return a == b
 
 
+class Ref(str):
+    """A "$name" of a state made earlier in the case, given as a make's argument (a schedule's optimizer)."""
+
+
 class Encoder:
-    """The value forms of one file kind: verify tests ("values" with number / integer / text) or member cases
-    ("construct" with value)."""
+    """The value forms of one file kind: verify tests ("values" with number / integer / text; a made state
+    {"key", "ref"}: tools/ops/gen_verify_table.py `calls_lines`) or member cases ("construct" with value; a made state
+    {"param", "ref"}: tools/ops/conformance_cases.py `_construct`)."""
 
     def __init__(self, member_case):
         self.member_case = member_case
@@ -194,6 +208,8 @@ class Encoder:
     def value(self, key, x):
         if self.member_case:
             return self._construct(key, x)
+        if isinstance(x, Ref):
+            return {"key": key, "ref": str(x)}
         if x is None:
             return {"key": key, "kind": "None"}
         if isinstance(x, bool):
@@ -211,6 +227,8 @@ class Encoder:
         raise RewriteError("value %r of %s has no case form" % (x, key))
 
     def _construct(self, key, x):
+        if isinstance(x, Ref):
+            return {"param": key, "ref": str(x)}
         if x is None:
             return {"param": key, "kind": "None", "value": None}
         if isinstance(x, bool):
@@ -255,10 +273,23 @@ def rewrite_call(call, enc, names, where, constant_lr_torch):
     if any(isinstance(v, dict) and v.get("key") in ("loss", "optimizer") and ("ref" in v or "refs" in v)
            for v in values):
         return None  # already the object form (a refusal case of the object form keeps its planted value)
+    if "refusal" in call:
+        # audit w673: an old-form call that expects a refusal now meets it at one of the objects' constructions (a
+        # GradScaler's growth_factor, a loss's option it does not take) or at configure (autocast): which one is the
+        # case author's decision, never this script's guess
+        raise RewriteError("%s: a configure call that expects a refusal (%s): write its object form by hand (the "
+                           "refusal moves to the make that refuses it, or stays on configure)"
+                           % (where, json.dumps(call["refusal"])[:120]))
     old, raw = {}, {}
     for v in values:
         if not isinstance(v, dict) or not isinstance(v.get("key"), str):
             raise RewriteError("%s: a configure value is not {key, ...}" % where)
+        extra = set(v) - {"key", "kind", "number", "integer", "text", "tuple", "integers", "ref", "refs"}
+        if extra:
+            # audit w673: a value read from an earlier call ("from"), flagged or shaped is no literal this script can
+            # say again on an object
+            raise RewriteError("%s: configure value %r carries %s, which this rewrite does not read"
+                               % (where, v["key"], ", ".join(sorted(extra))))
         key = v["key"]
         if key not in OLD_DEFAULTS:
             raise RewriteError("%s: configure option %r is not one of the old signature's" % (where, key))
@@ -287,6 +318,8 @@ def rewrite_call(call, enc, names, where, constant_lr_torch):
         args.append(("reduction", reduction))
     for opt, param in reads.items():
         used.add(opt)
+        if opt == "ignore_index" and get(opt) is None:
+            continue  # audit w673: the old form read None as torch's -100, the loss classes' default
         if _given(old, opt):
             x = get(opt)
             if opt == "weight" and not isinstance(x, list):
@@ -312,6 +345,11 @@ def rewrite_call(call, enc, names, where, constant_lr_torch):
             continue
         if opt_name == "momentum" and opt == "momentum":
             m = get("momentum")
+            if m is not None and float(m) == 0.0 and get("nesterov"):
+                # audit w673: the old 'momentum' at momentum 0 with nesterov kept the Nesterov flag word; SGD(momentum=0)
+                # is configure's plain 'sgd' (and torch refuses nesterov without momentum): not the same words
+                raise RewriteError("%s: optimizer 'momentum' with momentum=0 and nesterov=True has no SGD form"
+                                   % where)
             args.append(("momentum", 0.9 if m is None else float(m)))
             continue
         if _given(old, opt):
@@ -352,7 +390,7 @@ def rewrite_call(call, enc, names, where, constant_lr_torch):
             raise RewriteError("%s: cyclic with a scale_fn (the old form refused it) has no object form" % where)
         used.add("scale_fn")
         cls, reads = SCHEDULES[sched_name]
-        args = []
+        args = [("optimizer", Ref(opt_ref))]  # audit w673: torch's schedules take their optimizer first (lane w662)
         for opt, param in reads.items():
             used.add(opt)
             if opt == "lr":
@@ -369,7 +407,9 @@ def rewrite_call(call, enc, names, where, constant_lr_torch):
             # a parameter the class requires (StepLR's step_size, CosineAnnealingLR's T_max, ...) is always written
             if _given(old, opt) or x is not None and param in REQUIRED_SCHEDULE_PARAMS:
                 args.append((param, x))
-        if sched_name == "cyclic":
+        if sched_name in ("cyclic", "one_cycle"):
+            # both classes default to torch's cycle_momentum=True, which configure refuses (the old form's only served
+            # value is False); audit w673: OneCycleLR was missing here, so every rewritten one_cycle call was refused
             args.append(("cycle_momentum", False))
         sched_ref = "$cfg_sched_%d" % n
         calls.append(enc.make(cls, args, sched_ref))
@@ -448,24 +488,41 @@ def _where_name(text, start):
     return found[-1].group(1) if found else "?"
 
 
-def rewrite_text(text, path, constant_lr_torch=False):
-    """(new text, count of calls rewritten, failures) for one file's text."""
+#: a call written in json.dump's indented form: "{", a newline, then its first key on the next line (audit w673:
+#: capi/tests/member_cases_conv_c.json is indented one space a level; its calls are rewritten in that form)
+INDENTED_CALL = re.compile(r'\{[ \t]*\n([ \t]*)"')
+
+
+def _call_texts(new, original, lead):
+    """The texts of the rewritten calls, in the original call's layout: json.dump's indented form (the original's
+    indent unit, every line after the first at `lead`) when the original was written so, else one line each."""
+    m = INDENTED_CALL.match(original)
+    if m is None:
+        return [json.dumps(c, ensure_ascii=False) for c in new]
+    unit = max(1, len(m.group(1)) - len(lead))
+    return [json.dumps(c, ensure_ascii=False, indent=unit).replace("\n", "\n" + lead) for c in new]
+
+
+def rewrite_text(text, path, constant_lr_torch=False, stats=None):
+    """(new text, count of calls rewritten, failures) for one file's text; `stats` (a dict, optional) gets "found",
+    the configure calls of either form."""
     member_case = "/capi/tests/" in str(path).replace("\\", "/")
     enc = Encoder(member_case)
     used = [int(m.group(1)) for m in NAME_RE.finditer(text)]
     names = {"n": max(used) if used else 0}
-    out, last, count, failures = [], 0, 0, []
+    out, last, count, failures, found = [], 0, 0, [], 0
     for m in CALL_START.finditer(text):
         start = m.start()
         if start < last:
             continue
+        found += 1
         end = _call_end(text, start)
         where = "%s: %s, configure call at line %d" % (path, _where_name(text, start), text.count("\n", 0, start) + 1)
         try:
             call = json.loads(text[start:end])
             new = rewrite_call(call, enc, names, where, constant_lr_torch)
-        except (RewriteError, ValueError) as error:
-            failures.append(str(error))
+        except (RewriteError, ValueError, TypeError) as error:
+            failures.append(str(error) if isinstance(error, RewriteError) else "%s: %s" % (where, error))
             continue
         if new is None:
             continue
@@ -473,10 +530,12 @@ def rewrite_text(text, path, constant_lr_torch=False):
         lead = text[line_start:start]
         sep = (",\n" + lead) if lead.strip() == "" else ", "
         out.append(text[last:start])
-        out.append(sep.join(json.dumps(c, ensure_ascii=False) for c in new))
+        out.append(sep.join(_call_texts(new, text[start:end], lead if lead.strip() == "" else "")))
         last = end
         count += 1
     out.append(text[last:])
+    if stats is not None:
+        stats["found"] = found
     return "".join(out), count, failures
 
 
@@ -502,6 +561,9 @@ def constant_lr_is_torch(root=SRC):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--check", action="store_true", help="report the calls to rewrite; change nothing")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="per file: configure calls found, rewritten and failed, then every failure; change nothing "
+                         "(exit 2 when a call fails, else 0)")
     ap.add_argument("--root", default=str(SRC), help="the source tree (default: this checkout's src)")
     args = ap.parse_args(argv)
     root = Path(args.root)
@@ -509,12 +571,22 @@ def main(argv=None):
     results, failures, total = [], [], 0
     for path in target_files(root):
         text = path.read_text()
+        stats = {}
         new, count, fails = rewrite_text(text, path.relative_to(root.parent) if root.parent in path.parents
-                                         else path, torch_constant)
+                                         else path, torch_constant, stats)
         failures += fails
-        results.append((path, text, new, count))
+        results.append((path, text, new, count, stats.get("found", 0), len(fails)))
         total += count
-    for path, _text, _new, count in results:
+    if args.dry_run:
+        # audit w673: the summary the orchestrator reads before the unattended run at the merge
+        print("found  rewritten  failed  file")
+        for path, _text, _new, count, found, failed in results:
+            print("%5d  %9d  %6d  %s" % (found, count, failed, path))
+        print("%5d  %9d  %6d  total" % (sum(r[4] for r in results), total, len(failures)))
+        for f in failures:
+            print("FAIL " + f)
+        return 2 if failures else 0
+    for path, _text, _new, count, _found, _failed in results:
         print("%5d  %s" % (count, path))
     print("%5d  configure calls in the old form" % total)
     if failures:
@@ -524,7 +596,7 @@ def main(argv=None):
         return 2
     if args.check:
         return 1 if total else 0
-    for path, text, new, count in results:
+    for path, _text, new, count, _found, _failed in results:
         if count:
             path.write_text(new)
     return 0
