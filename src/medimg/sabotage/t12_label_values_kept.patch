@@ -1,0 +1,8 @@
+diff --git a/medimg/fn_entry.mojo b/medimg/fn_entry.mojo
+--- a/medimg/fn_entry.mojo
++++ b/medimg/fn_entry.mojo
+@@ -638,3 +638,3 @@
+     host_parallelize(_nonzero, tasks)
+-    var count = _run(a, MI_OP_LABEL, [mask_at, Int(labels.unsafe_ptr())], ints, [0.0])
++    var count = _run(a, MI_OP_LABEL, [src_at, Int(labels.unsafe_ptr())], ints, [0.0])  # SABOTAGE (t12-label-values-kept)
+     var y_at = _out(a, 0, x.dims.copy())
