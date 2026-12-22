@@ -164,9 +164,27 @@ def _check_layout(ck: Checkpoint, offsets: List[Int], names: List[String], path:
                     + " parameters in " + String(ck.j_count()) + " tensors and its model description has "
                     + String(offsets[len(offsets) - 1]) + " in " + String(len(names)))
     for j in range(len(names)):  # driver-loop: over parameter tensors
-        if ck.names[j] != names[j] or ck.offsets[j + 1] != offsets[j + 1]:
+        if not model_layout_name_ok(ck.names[j], names[j]) or ck.offsets[j + 1] != offsets[j + 1]:
             raise Error(String(CKPT_REFUSE_SHAPE) + ": '" + path + "' tensor " + String(j) + " is '"
                         + ck.names[j] + "' and the description's is '" + names[j] + "'")
+
+
+def model_layout_name_ok(held: String, derived: String) -> Bool:
+    """Whether a file's tensor name fits the description's: the derived `l<i><tensor>` itself, or (lane w677, S6) the
+    Sequential's state_dict key the save wrote (sequence/sequential_member.mojo `_checkpoint_names`): a non-empty
+    module path, then the derived tensor name (from its first '.'), then at most a recurrent layer's `_l<k>` /
+    `_l<k>_reverse`. Once per tensor of a load."""
+    if held == derived:
+        return True
+    var dot = derived.find(".")
+    if dot < 0:
+        return False
+    var tensor = String(derived[dot:])
+    var at = held.find(tensor)
+    if at <= 0:
+        return False
+    var rest = String(held[at + tensor.byte_length():])
+    return rest.byte_length() == 0 or rest.startswith("_l")
 
 
 def _floats_of(p: FP, n: Int) -> List[Float32]:
