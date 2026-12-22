@@ -7753,6 +7753,7 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
         var fin = MemberCall(res.final_plan.route, res.final_state)
         member_free(res.final_plan, fin)
     _ = step.n_te  # read by every step score through its address
+    _ = step_score  # (lane w693) the run called it through its address, after its last named use
     _ = len(x_tr)  # read by the run through its address
     _ = len(y_tr)
     _ = len(w_tr)
@@ -10775,9 +10776,9 @@ def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     else:
         _zero_dst(call, n * k)
     var refused = calibrated_proba_run(glue, rows, members, cal_pairs, cals, k, acc)
-    _ = len(placed)  # the placed class codes are read through the RUN above
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], rows)
+    _ = len(placed)  # the placed class codes are read through the RUN above (named past the refusal: lane w693)
     if operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(glue, acc, call[].dst.data, n, k)
     _ = len(scratch)
@@ -10966,12 +10967,14 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     finally:
         if staged:
             xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
+    if refused != VOTE_ALL_ANSWERED:
+        _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
+    # (lane w693) named past the refusal too: `_raise_member` calls the refused unit again over `xs[refused]`, its
+    # gathered block (blocks were named before it, so the words call read freed rows)
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(order)
     _ = len(dec_iota)  # the decision members' column map, read through the RUN above
-    if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
     if classifier and operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(glue, acc, call[].dst.data, n, k)
     _ = len(scratch)
