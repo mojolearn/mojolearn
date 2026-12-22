@@ -37,7 +37,7 @@ print(clf.loss_curve_[-1])
 
 The parameters are initialized from `seed`, the rows are shuffled from `seed` every epoch, and
 `clf.params_` holds every trained parameter as one flat float32 vector. For regression, use
-`loss="mse"` or `loss="huber"` with one output per target column.
+`mojolearn.nn.MSELoss()` or `mojolearn.nn.HuberLoss()` with one output per target column.
 
 Add `.dropout(0.2)` between layers to drop activations during training. Prediction and validation
 use every activation. Its seeded masks continue across resumed training calls.
