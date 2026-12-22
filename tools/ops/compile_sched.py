@@ -170,7 +170,9 @@ def cores_here():
         return max(1, os.cpu_count() or 1)
 
 
-_UNIT_FILE = re.compile(r"^libmojolearn_(?:unit_([a-z]+)|(core))((?:_[a-z0-9]+_[a-z]+)?)\.(?:so|dylib)$")
+#: capi_split.library_suffix: "" for the host, else _<target>_<mode> (a target may hold "_": sm_80)
+_UNIT_FILE = re.compile(r"^libmojolearn_(?:unit_([a-z]+)|(core))((?:_(?:sm_[0-9]+[a-z]*|[a-z0-9]+)_(?:identical|fast))?)"
+                        r"\.(?:so|dylib)$")
 
 
 def compile_unit(argv):
@@ -189,7 +191,7 @@ def compile_unit(argv):
     name = got.group(1) or "front"
     suffix = got.group(3)
     if suffix:
-        target, mode = suffix[1:].split("_", 1)
+        target, mode = suffix[1:].rsplit("_", 1)
     else:
         target = "host"
         mode = "identical" if any("MOJOLEARN_NUMERIC_IDENTICAL=1" in w for w in argv) else "fast"
@@ -331,8 +333,7 @@ def cmd_slot(a):
         else:
             raise SystemExit(128 + signum)
 
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(sig, on_signal)
+    before = {sig: signal.signal(sig, on_signal) for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
     held = None
     try:
         _write_entry(waiting, [priority, "-" if took is None else "%.2f" % took, arrival, name, target, mode, out or "-"])
@@ -347,6 +348,8 @@ def cmd_slot(a):
         running.unlink(missing_ok=True)
         if held is not None:
             os.close(held)  # the core is free for the next waiting compile
+        for sig, handler in before.items():
+            signal.signal(sig, handler)
 
 
 def running_units(directory):
