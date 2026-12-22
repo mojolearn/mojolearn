@@ -301,6 +301,8 @@ def _arm(
     ctx.synchronize()
     _ = p_off^  # past the drain: compute_partition_stats only queues (lane w697b)
     _ = p_sz^
+    _ = leaves^
+    _ = stats^
 
     var got_partial = ctx.enqueue_create_host_buffer[DType.float32](
         partial_cells

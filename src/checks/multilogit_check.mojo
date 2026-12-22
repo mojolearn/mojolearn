@@ -241,6 +241,11 @@ def run_case(
     var h_der = ctx.enqueue_create_host_buffer[DType.float32](eff * n)
     download_host_into[DType.float32](ctx, d_der, h_der)
     ctx.synchronize()
+    # past the drain: the value launch only queues (lane w697b)
+    _ = d_target^
+    _ = d_idx^
+    _ = d_fv^
+    _ = d_magdummy^
 
     var bad = 0
     var shown = 0
@@ -420,6 +425,16 @@ def check_two_class_collapse(ctx: DeviceContext) raises -> Int:
     download_host_into[DType.float32](ctx, d_der2, h_d2)
     download_host_into[DType.float32](ctx, d_ce, h_ce)
     ctx.synchronize()
+    # past the drain: the three launches only queue (lane w697b)
+    _ = d_target^
+    _ = d_w^
+    _ = d_pred^
+    _ = d_idx^
+    _ = d_fv^
+    _ = d_magdummy^
+    _ = d_ce_target^
+    _ = d_ce_fv^
+    _ = d_mg^
 
     var bad = 0
     for i in range(n):

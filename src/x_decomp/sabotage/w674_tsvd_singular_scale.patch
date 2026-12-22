@@ -14,8 +14,8 @@ diff --git a/x_decomp/pca_oracle.mojo b/x_decomp/pca_oracle.mojo
 diff --git a/decomposition/estimator.mojo b/decomposition/estimator.mojo
 --- a/decomposition/estimator.mojo
 +++ b/decomposition/estimator.mojo
-@@ -471,7 +471,8 @@
-     ctx.synchronize()
+@@ -473,7 +473,8 @@
+     _ = xa2^
      if trace.enabled:
          trace.record_device(ctx, "tsvd.gram", gram, n_features * n_features)
 -    var result = eig_and_truncate(ctx, gram, n_features, n_components, 1)

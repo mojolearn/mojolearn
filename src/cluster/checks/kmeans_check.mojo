@@ -2237,6 +2237,14 @@ def _policy_arm_correct(d: Int, expect_veclen: Int) raises:
         n, d, k, METRIC_L2_EXPANDED, 0, 0,
     )
     ctx.synchronize()
+    # past the drain: both assignments only queue (lane w697b)
+    _ = x^
+    _ = c^
+    _ = xn^
+    _ = cn^
+    _ = dist_buf^
+    _ = min_dist^
+    _ = min_dist_u^
 
     var hl = ctx.enqueue_create_host_buffer[DType.uint32](n)
     var hlu = ctx.enqueue_create_host_buffer[DType.uint32](n)

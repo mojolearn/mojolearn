@@ -487,6 +487,7 @@ def measure_subtraction_blast_radius() raises:
     _ = stats^
     _ = p_off^
     _ = p_sz^
+    _ = ids^
     _ = dense_ids^
     _ = acc^
     _ = block_hist^

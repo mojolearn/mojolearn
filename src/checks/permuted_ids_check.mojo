@@ -225,6 +225,7 @@ def check_permuted_leaf_ids(depth: Int = 0, replicas: Int = 1, permute: Bool = T
     _ = stats^
     _ = p_off^
     _ = p_sz^
+    _ = ids^
     _ = dense_ids^
     _ = acc^
     _ = block_hist^
