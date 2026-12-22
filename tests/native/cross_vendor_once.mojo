@@ -1,4 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+# ============================================================================================================
+# THE JOINT AMD + NVIDIA TEST (two GPUs of DIFFERENT vendors, AT THE SAME TIME, training ONE model).
+# ONE TIME. AD HOC. NEVER PART OF CI / CD. NEVER PART OF VERIFY. NEVER RUN BY A RELEASE, A BOX TIER OR A WORKFLOW.
+# It is run ONCE, by hand, when Andrew asks for it, and its passing record is committed to the repository
+# (docs/verification/cross-vendor-training.json), where the release archive (and so Zenodo) holds it.
+# Do NOT add it to CI, to verify, to the release tool or to any tier. (Andrew, 2026-12-19 and 2026-12-23.)
+# ============================================================================================================
 """THE ONE-TIME CROSS-VENDOR TEST'S PROGRAM (lane w507, 2026-12-19; not a native check: no `# native-check` line, so no
 tier plans it and no release runs it). Started by tools/ops/cross_vendor_once_job.sh, once per role, on an NVIDIA and an
 AMD machine training one causal transformer language model together (lane w604; or on one machine's CPU library by
