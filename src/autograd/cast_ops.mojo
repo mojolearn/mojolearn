@@ -30,8 +30,14 @@ comptime OP_CAST_GATHER = 3501
 # int32 words the embedding op reads
 comptime OP_CAST_I32 = 3502
 comptime OP_CAST_LABEL_CODES = 3503
+# lane w640b (PyTorch's batch_first=False): the cast of a STEPPED view (core/cast_in.mojo CastIn.stepped): the
+# caller's (steps, n, inner) array written as the (n, steps * inner) float32 / int32 rows the model takes, in the
+# same one launch an input cast is (the transpose costs no pass of its own; only a float32 C-order input, which
+# took no launch, now takes this one)
+comptime OP_CAST_F32_STEPS = 3504
+comptime OP_CAST_I32_STEPS = 3505
 comptime OP_CAST_FIRST = OP_CAST_F32
-comptime OP_CAST_LAST = OP_CAST_LABEL_CODES
+comptime OP_CAST_LAST = OP_CAST_I32_STEPS
 
 comptime _BP = MutPointer[UInt8, MutUntrackedOrigin]
 
@@ -57,6 +63,31 @@ def op_cast_i32(t: Int, a: Args):
     var r = t // a.i2
     var c = t - r * a.i2
     var raw = cast_raw_bits(a.p0, a.i5 + r * a.i3 + c * a.i4, a.i1)
+    a.p1.unsafe_store(t, bitcast[DType.float32](cast_i32_bits(raw, a.i0, a.i1)))
+
+
+@always_inline
+def _stepped_off(t: Int, a: Args) -> Int:
+    """The byte offset of row-major element t of a stepped view: row r, step j, element e of the step; i2 the
+    columns (steps * inner), i3 the sample stride, i4 the element stride, i6 the step stride, i7 inner, i5 element
+    (0, 0)'s offset (lane w640b)."""
+    var r = t // a.i2
+    var c = t - r * a.i2
+    var j = c // a.i7
+    return a.i5 + r * a.i3 + j * a.i6 + (c - j * a.i7) * a.i4
+
+
+@always_inline
+def op_cast_f32_steps(t: Int, a: Args):
+    """op_cast_f32 over a stepped view (`_stepped_off`)."""
+    var raw = cast_raw_bits(a.p0, _stepped_off(t, a), a.i1)
+    a.p1.unsafe_store(t, bitcast[DType.float32](cast_f32_bits(raw, a.i0, a.i1)))
+
+
+@always_inline
+def op_cast_i32_steps(t: Int, a: Args):
+    """op_cast_i32 over a stepped view (`_stepped_off`)."""
+    var raw = cast_raw_bits(a.p0, _stepped_off(t, a), a.i1)
     a.p1.unsafe_store(t, bitcast[DType.float32](cast_i32_bits(raw, a.i0, a.i1)))
 
 
@@ -134,6 +165,10 @@ def apply_cast[OP: Int](t: Int, a: Args):
         op_cast_i32(t, a)
     elif OP == OP_CAST_LABEL_CODES:
         op_cast_label_codes(t, a)
+    elif OP == OP_CAST_F32_STEPS:
+        op_cast_f32_steps(t, a)
+    elif OP == OP_CAST_I32_STEPS:
+        op_cast_i32_steps(t, a)
 
 
 # ---------------------------------------------------------------- drivers
@@ -228,7 +263,13 @@ def upload_cast[E: Exec](mut ex: E, dst: FP, src: CastIn) raises:
         a.i3 = src.s0
         a.i4 = src.s1
         a.i5 = src.origin()
-        ex.launch[OP_CAST_F32](a, src.count())
+        if src.steps > 0:
+            # lane w640b: a stepped view (batch_first=False) is transposed by its cast, the one launch
+            a.i6 = src.s2
+            a.i7 = src.inner
+            ex.launch[OP_CAST_F32_STEPS](a, src.count())
+        else:
+            ex.launch[OP_CAST_F32](a, src.count())
     except error:
         ex.free(raw)
         raise error
@@ -258,7 +299,12 @@ def upload_cast_i32[E: Exec](mut ex: E, dst: FP, src: CastIn, what: String) rais
         a.i3 = src.s0
         a.i4 = src.s1
         a.i5 = src.origin()
-        ex.launch[OP_CAST_I32](a, src.count())
+        if src.steps > 0:
+            a.i6 = src.s2
+            a.i7 = src.inner
+            ex.launch[OP_CAST_I32_STEPS](a, src.count())
+        else:
+            ex.launch[OP_CAST_I32](a, src.count())
     except error:
         ex.free(raw)
         raise error

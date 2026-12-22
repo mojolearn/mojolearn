@@ -98,6 +98,12 @@ struct CastIn(ImplicitlyCopyable, Movable):
     var cols: Int
     var s0: Int
     var s1: Int
+    # lane w640b (PyTorch's batch_first=False at a Sequential's boundary): a STEPPED view, `steps` > 0: the caller's
+    # (steps, rows, inner) array read as the (rows, steps * inner) one the model takes, element (r, j * inner + e) at
+    # r * s0 + j * s2 + e * s1 (s0 the stride between samples, s2 between steps). 0: the plain 2-D view above.
+    var steps: Int
+    var inner: Int
+    var s2: Int
 
     def __init__(out self, addr: Int, kind: Int, itemsize: Int, rows: Int, cols: Int, s0: Int, s1: Int):
         self.addr = addr
@@ -107,6 +113,18 @@ struct CastIn(ImplicitlyCopyable, Movable):
         self.cols = cols
         self.s0 = s0
         self.s1 = s1
+        self.steps = 0
+        self.inner = 0
+        self.s2 = 0
+
+    def stepped(self, steps: Int, s2: Int) -> CastIn:
+        """This (rows, steps * inner) view read from a (steps, rows, inner) array: `s0` the stride between samples,
+        `s1` between elements of one step, `s2` between steps (above). Once per call (lane w640b)."""
+        var v = self
+        v.steps = steps
+        v.inner = self.cols // steps
+        v.s2 = s2
+        return v
 
     @staticmethod
     def f32_c(addr: Int, rows: Int, cols: Int) -> CastIn:
@@ -121,14 +139,20 @@ struct CastIn(ImplicitlyCopyable, Movable):
         """Byte offset (<= 0) from element (0, 0) to the lowest byte of the
         array: the sum of the negative corner steps."""
         var d0 = (self.rows - 1) * self.s0
-        var d1 = (self.cols - 1) * self.s1
-        return (d0 if d0 < 0 else 0) + (d1 if d1 < 0 else 0)
+        var d1 = (self._last_col() - 1) * self.s1
+        var d2 = (self.steps - 1) * self.s2 if self.steps > 0 else 0
+        return (d0 if d0 < 0 else 0) + (d1 if d1 < 0 else 0) + (d2 if d2 < 0 else 0)
 
     def hi_end(self) -> Int:
         """Byte offset from element (0, 0) to the end of the highest item."""
         var d0 = (self.rows - 1) * self.s0
-        var d1 = (self.cols - 1) * self.s1
-        return (d0 if d0 > 0 else 0) + (d1 if d1 > 0 else 0) + self.itemsize
+        var d1 = (self._last_col() - 1) * self.s1
+        var d2 = (self.steps - 1) * self.s2 if self.steps > 0 else 0
+        return (d0 if d0 > 0 else 0) + (d1 if d1 > 0 else 0) + (d2 if d2 > 0 else 0) + self.itemsize
+
+    def _last_col(self) -> Int:
+        """The elements along `s1`: the columns, or one step's `inner` of a stepped view."""
+        return self.inner if self.steps > 0 else self.cols
 
     def start(self) -> Int:
         """Host address of the span's first byte (the lowest one)."""
@@ -154,11 +178,15 @@ struct CastIn(ImplicitlyCopyable, Movable):
         return self.kind == CAST_KIND_FLOAT and self.itemsize == 4 and self.is_c_order()
 
     def is_c_order(self) -> Bool:
+        if self.steps > 0:
+            return False  # lane w640b: a stepped view is read through its cast (the transpose is that launch)
         return (self.cols == 1 or self.s1 == self.itemsize) and (
             self.rows == 1 or self.s0 == self.cols * self.itemsize
         )
 
     def is_f_order(self) -> Bool:
+        if self.steps > 0:
+            return False
         return (self.rows == 1 or self.s0 == self.itemsize) and (
             self.cols == 1 or self.s1 == self.rows * self.itemsize
         )
