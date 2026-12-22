@@ -763,8 +763,12 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var nb = _blocks(n)
     var part = prog.work(3 * nb * d)
     var rr = prog.work(d)
+    # lane w656 (T9): one int word, zeroed, that SM_PEARSON_FIN sets to 1 when some slice is constant (SciPy's
+    # ConstantInputWarning); read once below, one notice per call
+    var konst = prog.alloc(1)
+    prep_program_stage(prog.program, SP_ZERO, 1, konst, 0)
     prep_program_stage(prog.program, SM_PEARSON, nb * d, zx, zy, n, d, csx, csy, part, nb)
-    prep_program_stage(prog.program, SM_PEARSON_FIN, d, part, nb, d, csx, csy, n, rr)
+    prep_program_stage(prog.program, SM_PEARSON_FIN, d, part, nb, d, csx, csy, n, rr, konst)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
     var o_n = prog.alloc(2 * d)
@@ -774,8 +778,12 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _copy_words(f_stat, arena, o_stat, 2 * d)
     _copy_words(f_p, arena, o_p, 2 * d)
     _copy_words(f_n, arena, o_n, 2 * d)
+    var constant = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena + 4 * konst)[]) != 0
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
+    if constant:
+        # SciPy's ConstantInputWarning (a RuntimeWarning: scipy.stats DegenerateDataWarning's base), its words
+        fields.notice(2, String("An input array is constant; the correlation coefficient is not defined."))
     _mint(result, fields)
 
 

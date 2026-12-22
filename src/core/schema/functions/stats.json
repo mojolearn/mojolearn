@@ -94,7 +94,7 @@
     {
       "name": "ttest_ind",
       "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
-      "doc": "t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).",
+      "doc": "t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.",
       "signature": ["a", "b", "*", "axis", "equal_var", "nan_policy", "alternative", "trim", "method", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.functions.v1", "operation": 3, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
@@ -127,7 +127,7 @@
     {
       "name": "ttest_rel",
       "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
-      "doc": "t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).",
+      "doc": "t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.",
       "signature": ["a", "b", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.functions.v1", "operation": 4, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
@@ -157,7 +157,7 @@
     {
       "name": "ttest_1samp",
       "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
-      "doc": "t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).",
+      "doc": "t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.",
       "signature": ["a", "popmean", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.functions.v1", "operation": 5, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
@@ -282,7 +282,7 @@
     {
       "name": "ks_2samp",
       "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
-      "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.",
+      "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.",
       "signature": ["data1", "data2", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 7, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
@@ -366,7 +366,7 @@
     {
       "name": "spearmanr",
       "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
-      "doc": "Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.",
+      "doc": "Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.",
       "signature": ["a", "b", "axis", "nan_policy", "alternative", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.measures.v1", "operation": 1, "host": "x_prep/stats_measures_entry.mojo stats_measures_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 34, "floats": 4},
@@ -393,7 +393,7 @@
     {
       "name": "kendalltau",
       "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
-      "doc": "Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.",
+      "doc": "Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.",
       "signature": ["x", "y", "*", "nan_policy", "method", "variant", "alternative", "axis", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.measures.v1", "operation": 2, "host": "x_prep/stats_measures_entry.mojo stats_measures_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 34, "floats": 4},

@@ -260,10 +260,12 @@ def sm_pearson_unit(t: Int, f: FP, q: IP):
 
 
 def sm_pearson_fin_unit(t: Int, f: FP, q: IP):
-    """q = [P, nb, d, CSX, CSY, n, R]; t = column c. SM_PEARSON's partials folded ascending from zero, then r by
+    """q = [P, nb, d, CSX, CSY, n, R, CONST]; t = column c. SM_PEARSON's partials folded ascending from zero, then r by
     `pearson_r`, held to [-1, 1] (SciPy's clip). NaN where a column holds a NaN (its count below n: SciPy's pearsonr
     propagates it) or is constant (its minimum equals its maximum: SciPy's ConstantInputWarning case), or a spread is
-    not positive."""
+    not positive. CONST (an int word the entry zeroes): a column without NaN whose x or y is constant writes 1 there
+    (lane w656: the entry's one ConstantInputWarning of the call; every writer writes the same 1, so the word is the
+    same whatever their order)."""
     var nb = p(q, 1)
     var d = p(q, 2)
     var nbd = nb * d
@@ -289,6 +291,8 @@ def sm_pearson_fin_unit(t: Int, f: FP, q: IP):
             r = Float32(1)
         elif r < Float32(-1):
             r = Float32(-1)
+    elif full and not varies:
+        sti(f, p(q, 7), 1)
     _put(f, p(q, 6) + t, r)
 
 
