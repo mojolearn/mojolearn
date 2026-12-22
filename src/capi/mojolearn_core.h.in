@@ -403,7 +403,8 @@ extern "C" {
  *   is POSITIONAL, in the declared order, so the generated method's positional arrays go first and the caller's own
  *   keyword arrays after them, named, in one block); an array the method declares float32 only (a model's weights or
  *   state) given in another dtype is refused by its name, never rounded to float32, and given column-major float32 is
- *   copied once by the core into C order; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32 row-major; an array
+ *   copied once by the core into C order; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32, in any layout (one
+ *   in another layout is written back after the call: THE CORE'S RULE FOR AN ARRAY WRITTEN IN PLACE); an array
  *   whose dtypes include sparse takes a mojolearn_sparse descriptor (MOJOLEARN_LAYOUT_SPARSE); (b) by op FIT: the
  *   fit's keyword arrays by name (GradientBoosting's eval_set, one entry per tuple item, its key repeated; group_id,
  *   pairs, pairs_weight), refused as Python refuses an unexpected keyword for any other class. Any other array block is
@@ -640,7 +641,8 @@ extern "C" {
 #define MOJOLEARN_DTYPE_NONE @mojo
 #define MOJOLEARN_DTYPE_DATETIME_NS @mojo
 /* ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
- * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. Or-ed into
+ * array in place during the call (an optimizer step's parameters); it must then be float32, in any layout (THE CORE'S
+ * RULE FOR AN ARRAY WRITTEN IN PLACE, below: another layout is written back after the call). Or-ed into
  * the x_dtype of mojolearn_member_call / _call_named (lane doors-data P9): X is writable, for a scaler's copy=False
  * (mojolearn_member_call's note); every other X is const. */
 #define MOJOLEARN_ARRAY_INOUT @mojo
@@ -964,10 +966,19 @@ typedef struct mojolearn_device_array {
  * int64 (Python numpy.int64 / int, Go int64, Rust i64, C++ std::int64_t, Julia Int64, MATLAB int64, Lean Int64 / an
  * exact Nat, Mojo Int64, R doubles with the exact words in attr "ml_int64", a bit64::integer64 where installed),
  * never a narrower type chosen because the values fit it and never a truncation. THE CORE'S RULE FOR AN ARRAY
- * WRITTEN IN PLACE (MOJOLEARN_ARRAY_INOUT, a method's in-place block array): one the method declares float32 only
- * must be float32 in C order; any other dtype or layout the core refuses in its words ("is written in place, so it
- * must be float32 in C order"); one declared in several dtypes (an optimizer's gradients) has its dtype checked by
- * the member in its words, its layout by the same rule. No adapter refuses or writes back such an array itself. */
+ * WRITTEN IN PLACE (MOJOLEARN_ARRAY_INOUT, a method's in-place block array; and a function's array its
+ * mojolearn_function_array documents as written in place: nn.init's tensor, clip_grad_norm_'s gradients, an out=): one
+ * the method declares float32 only must be float32, any other dtype refused in the core's words ("is written in place,
+ * so it must be float32"); one declared in several dtypes (an optimizer's gradients) has its dtype checked by the
+ * member in its words. ANY LAYOUT of such a dtype is written (lane w682c, THE WRITE-BACK): C order is written in place;
+ * a column-major matrix, a mojolearn_strided array of any rank and byte strides (negative ones included) or of the
+ * other byte order is copied once into C order, the call works on the copy, and the copy is written back once into the
+ * caller's memory in its own layout after the call succeeded; a refused or failing call leaves the array as it was.
+ * A function's array given in a dtype it casts from (float64 for a float32 computation) is written back in that dtype
+ * (float32 values widened exactly). Refused in words before anything is read: a broadcast view (a stride 0 along an
+ * axis of more than one element), two planes (MOJOLEARN_STRIDED_IMAG_PLANE), and an element type the core would
+ * convert (float16, bool, integers holding NA). Two in-place arrays of one call lending the same memory are not
+ * detected. No adapter refuses, reorders or writes back such an array itself. */
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
@@ -1844,7 +1855,9 @@ typedef struct mojolearn_device_array {
 /* An ARRAY is (key, data, rank, shape, dtype): rank 0 .. MOJOLEARN_FUNCTION_RANK_MAX, shape its `rank` extents,
  * row-major (a rank-2 matrix may be MOJOLEARN_LAYOUT_COLUMN_MAJOR in its dtype word, an array of rank above 2 is
  * row-major), dtype a MOJOLEARN_DTYPE_*; borrowed for the call, except an array the function writes in place (its
- * mojolearn_function_array says so in its documentation): that buffer is written. A NULL array is an absent optional
+ * mojolearn_function_array says so in its documentation): that buffer is written, in its own dtype and layout (THE
+ * CORE'S RULE FOR AN ARRAY WRITTEN IN PLACE, lane w682c: another layout through a copy written back after the
+ * call). A NULL array is an absent optional
  * one. The named values are as mojolearn_estimator_new_with_handles takes them, or positional (keys NULL: the
  * function's parameters in their order). Each call refuses in the Python function's words.
  * ABI 10 (decision (c)): an array of LABELS (a metric's y_true / y_pred on str labels) may be TEXT: dtype
