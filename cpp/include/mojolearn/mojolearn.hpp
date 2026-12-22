@@ -1660,21 +1660,22 @@ public:
         return in;
     }
 
-    /// lane w687 (L4): the tensor a DLPackTensor owns, described by the core as above (borrowed: the owner outlives the
-    /// call and frees it once afterwards). `out` true marks it a CALLER'S OUTPUT of a Program's run on device arrays
+    /// lane w687 (L4; ABI 17, the DIRECT FORM): the tensor a DLPackTensor owns, given to an ESTIMATOR OR MODEL call as
+    /// itself (X, y, sample_weight or an array of a method's block: a Program's `run_torch` / `run` on CUDA / ROCm
+    /// tensors): its address where the array goes, MOJOLEARN_LAYOUT_DLPACK (| MOJOLEARN_DLPACK_VERSIONED) as its dtype
+    /// word; the core describes it at the call's entry and refuses in its words anything it cannot read. Borrowed: the
+    /// owner outlives the call and frees the tensor once afterwards. `out` true marks it a CALLER'S OUTPUT of a run
     /// (MOJOLEARN_ARRAY_INOUT: "the core writes this array"), given after the inputs, one per program output in order,
-    /// sized from io_layout's `outputs` rows; without such outputs the core allocates them (Outputs::take_dlpack). The
-    /// core cannot see a READ_ONLY flag in the descriptor, so a tensor its producer marked read-only is refused here.
-    static Input dlpack(const DLPackTensor &tensor, bool out = false) {
-        Input in = dlpack(tensor.get(), tensor.versioned());
-        if (out) {
-            const auto *words = static_cast<const std::int64_t *>(in.data_);
-            if (words[23] != 1) {
-                throw Error("ValueError: mojolearn: a DLPack tensor its producer marked read-only cannot be a run's "
-                            "output (out): give a writable tensor");
-            }
-            in.dtype_ |= MOJOLEARN_ARRAY_INOUT;
-        }
+    /// sized from io_layout's `outputs` rows; without such outputs the core allocates them (Outputs::take_dlpack). A
+    /// function's array takes the described form above (`Input::dlpack(managed, versioned)`, host tensors).
+    /// SYNCHRONIZATION: pass the producer's stream as the run's `stream` keyword (a CUstream / hipStream_t as an
+    /// integer; the core waits on it before it reads), or synchronize your framework first and pass 0.
+    static Input dlpack(const DLPackTensor &tensor, bool out = false) noexcept {
+        Input in;
+        in.data_ = tensor.get();
+        in.dtype_ = MOJOLEARN_LAYOUT_DLPACK | (tensor.versioned() ? MOJOLEARN_DLPACK_VERSIONED : 0) |
+                    (out ? MOJOLEARN_ARRAY_INOUT : 0);
+        in.rank_ = 0;  // (unread: the tensor states its rank and extents)
         return in;
     }
 
@@ -2984,6 +2985,10 @@ public:
         // thin6-g1: `items` / `rows`, a function output's container the adapter built: the core nests it, `tree`.)
         std::optional<bool> flag;
         std::string given;
+        // lane w687 (L4): a field that LIVES ON THE DEVICE (a Program's run on device tensors with no output arrays
+        // given: MOJOLEARN_LAYOUT_DEVICE in its dtype word): the core's DLPack export of it (mojolearn_result_dlpack,
+        // kDLCUDA / kDLROCM, no copy), owned here until Outputs::take_dlpack moves it out; null for every host field
+        std::shared_ptr<DLPackTensor> dlpack;
     };
 
     std::size_t size() const noexcept { return entries_.size(); }
@@ -3050,6 +3055,19 @@ public:
     /// one state returns that model, as Python's does; no data is copied).
     template <class M>
     M take_model(std::string_view name);
+
+    /// lane w687 (L4): the DEVICE output `name` (run_torch / run on CUDA / ROCm tensors: "output0", "output1", ...) as
+    /// the owner of the core's DLPack export, moved out: hand it to your framework with `release()` (at::fromDLPack,
+    /// cupy.fromDlpack; the framework then calls the deleter), or let the owner free it. The data is complete when the
+    /// call returns (the core synchronized its queue). A host read of such a field is refused in the core's words; an
+    /// output that is no device field is refused here in words.
+    DLPackTensor take_dlpack(std::string_view name) {
+        for (Entry &e : entries_) {  // small-loop(the answer's few fields)
+            if (e.name == name && e.dlpack) return std::move(*e.dlpack);
+        }
+        throw Error("KeyError: mojolearn: no device output '" + std::string(name) + "' (a device output is a run's "
+                    "output on CUDA / ROCm tensors given no output arrays)");
+    }
 
     /// The warnings the call's RESULT carried, in the order Python raises them.
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
@@ -3730,6 +3748,15 @@ inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles
                 e.is_text = true;
                 e.text = raw.substr(0, !raw.empty() && raw.back() == '\0' ? raw.size() - 1 : raw.size());
             }
+            entries.push_back(std::move(e));
+            continue;
+        }
+        if (dtype >= 0 && (dtype & MOJOLEARN_LAYOUT_DEVICE) != 0) {
+            // lane w687 (L4): a field on the device: its DLPack export, owned (one bit test per field, once per RESULT;
+            // never in an element loop). The export holds the RESULT's device bytes until its deleter runs.
+            std::int64_t managed = 0;
+            check(mojolearn_result_dlpack(handle, e.name.c_str(), 0, &managed), "result_dlpack");
+            e.dlpack = std::make_shared<DLPackTensor>(reinterpret_cast<void *>(managed), false);
             entries.push_back(std::move(e));
             continue;
         }
