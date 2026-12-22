@@ -30,7 +30,7 @@ structure MakeColumnTransformerParams where
   sparseThreshold : Arg := .unset
   /-- As ColumnTransformer's n_jobs. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- As ColumnTransformer's verbose (only False is accepted, at fit). Default: `false`. -/
+  /-- As ColumnTransformer's verbose: accepted, nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- As ColumnTransformer's verbose_feature_names_out. Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
@@ -811,11 +811,11 @@ namespace Pipeline
 structure MakePipelineParams where
   /-- The estimators in order (Python: given one by one); every one but the last is a transformer, and a step may be 'passthrough' or None. Required. -/
   steps : Arg := .unset
-  /-- As Pipeline's memory (only None is accepted, at fit). Default: `none`. -/
+  /-- As Pipeline's memory: None or a cache directory path, accepted and changing nothing. Default: `none`. -/
   memory : Arg := .unset
   /-- As Pipeline's transform_input (only None is accepted, at fit). Default: `none`. -/
   transformInput : Arg := .unset
-  /-- As Pipeline's verbose (only False is accepted, at fit). Default: `false`. -/
+  /-- As Pipeline's verbose: accepted, nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -836,7 +836,7 @@ structure MakeUnionParams where
   transformers : Arg := .unset
   /-- As FeatureUnion's n_jobs. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- As FeatureUnion's verbose (only False is accepted, at fit). Default: `false`. -/
+  /-- As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

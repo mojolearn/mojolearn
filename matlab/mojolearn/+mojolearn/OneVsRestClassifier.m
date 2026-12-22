@@ -8,7 +8,7 @@ classdef OneVsRestClassifier < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     estimator: A binary classifier, cloned at construction (the handle may be freed at once) (estimator, required).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
-%     verbose: Only 0 is accepted (int, default 0).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: decision_function

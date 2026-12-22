@@ -515,7 +515,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 986743458467466683
+comptime MOJO_API_SCHEMA_HASH = 9640006606419713
 
 
 trait MojolearnModel:
@@ -1467,7 +1467,7 @@ struct CoxTimeVaryingFitter(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], rows: Int, cols: Int, *, event_col: Optional[Int] = None, start_col: Optional[Int] = None, stop_col: Optional[Int] = None, id_col: Optional[Int] = None, weights_col: Optional[Int] = None, show_progress: Optional[Bool] = None, robust: Optional[Bool] = None, strata: Optional[Int] = None, initial_point: Optional[List[Float64]] = None, formula: Optional[String] = None, fit_options: Optional[Value] = None, step_size: Optional[Float64] = None, precision: Optional[Float64] = None, r_precision: Optional[Float64] = None, max_steps: Optional[Int] = None) raises:
-        """`fit`: X -> self. Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Must be False; read iterations_ and converged_ after the fit; `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps'])."""
+        """`fit`: X -> self. Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps'])."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if event_col:
@@ -2568,14 +2568,15 @@ struct ElasticNet(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, l1_ratio: Float64 = 0.5, fit_intercept: Bool = True, precompute: Bool = False, max_iter: Int = 1000, copy_X: Bool = True, tol: Float64 = 0.0001, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, alpha: Float64 = 1.0, *, l1_ratio: Float64 = 0.5, fit_intercept: Bool = True, precompute: Optional[Value] = None, max_iter: Int = 1000, copy_X: Bool = True, tol: Float64 = 0.0001, warm_start: Bool = False, positive: Bool = False, random_state: Optional[Int] = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto', devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
         put(keys, values, "l1_ratio", named_float(l1_ratio))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "precompute", named_bool(precompute))
+        if precompute:
+            put(keys, values, "precompute", precompute.value().named())
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "copy_X", named_bool(copy_X))
         put(keys, values, "tol", named_float(tol))
@@ -2671,13 +2672,14 @@ struct Lasso(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, precompute: Bool = False, copy_X: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, warm_start: Bool = False, positive: Bool = False, random_state: Seed = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Linear regression with an l1 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, alpha: Float64 = 1.0, *, fit_intercept: Bool = True, precompute: Optional[Value] = None, copy_X: Bool = True, max_iter: Int = 1000, tol: Float64 = 0.0001, warm_start: Bool = False, positive: Bool = False, random_state: Seed = None, selection: String = "cyclic", numeric_mode: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Linear regression with an l1 penalty, fitted by coordinate descent (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: precompute='auto', random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "alpha", named_float(alpha))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "precompute", named_bool(precompute))
+        if precompute:
+            put(keys, values, "precompute", precompute.value().named())
         put(keys, values, "copy_X", named_bool(copy_X))
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "tol", named_float(tol))
@@ -9674,7 +9676,7 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
         """Extra-trees classifier with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -9690,6 +9692,7 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
         put(keys, values, "bootstrap", named_bool(bootstrap))
         put(keys, values, "oob_score", named_bool(oob_score))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "verbose", named_int(verbose))
@@ -9917,7 +9920,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = False, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
         """Extra-trees regressor with scikit-learn's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, max_samples=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -9933,6 +9936,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
         put(keys, values, "bootstrap", named_bool(bootstrap))
         put(keys, values, "oob_score", named_bool(oob_score))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "verbose", named_int(verbose))
@@ -12210,7 +12214,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
         """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12226,6 +12230,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
         put(keys, values, "bootstrap", named_bool(bootstrap))
         put(keys, values, "oob_score", named_bool(oob_score))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "verbose", named_int(verbose))
@@ -12456,7 +12461,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
         """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12472,6 +12477,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
         put(keys, values, "bootstrap", named_bool(bootstrap))
         put(keys, values, "oob_score", named_bool(oob_score))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "verbose", named_int(verbose))
@@ -16336,7 +16342,7 @@ struct IsolationForest(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Seed = None, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+    def __init__(out self, *, n_estimators: Int = 100, max_samples: Optional[Value] = None, max_depth: Optional[Int] = None, max_features: Optional[Value] = None, bootstrap: Bool = False, contamination: Optional[Value] = None, random_state: Seed = None, warm_start: Bool = False, n_jobs: Optional[Int] = None, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
         """Isolation Forest anomaly detector with scikit-learn's interface (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_samples='auto', max_features=1.0, contamination='auto', random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16352,6 +16358,7 @@ struct IsolationForest(MojolearnModelFile, Movable):
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "warm_start", named_bool(warm_start))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
@@ -52712,7 +52719,7 @@ struct CoxPHFitter(MojolearnModel, Movable):
         return self.member.words()
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, event_observed: Optional[List[Float64]] = None, *, strata: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None, cluster: Optional[List[Float64]] = None, robust: Optional[Bool] = None, initial_point: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, fit_options: Optional[Value] = None, show_progress: Optional[Bool] = None, batch_mode: Optional[Value] = None) raises:
-        """`fit`: X, y -> self. Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `strata` (default null): Stratum label of each subject; give strata here or to the constructor, not both; `weights` (default null): Positive weight of each subject; `cluster` (default null): Cluster label of each subject: the robust variance with the score residuals summed within clusters; `robust` (default false): Use the robust (sandwich) variance; `initial_point` (default null): Starting coefficients on the standardized covariates (zeros when None); `timeline` (default null): Times at which predictions are reported (sorted); None uses the unique durations; `entry` (default null): Time each subject entered the study (left truncation): at risk on (entry, duration]; `fit_options` (default null): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations; `show_progress` (default false): Must be False; read iterations_ and converged_ after the fit; `batch_mode` (default null): Accepted for lifelines compatibility and fixed: every value gives the same fit."""
+        """`fit`: X, y -> self. Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter. Keywords: `event_observed` (default null): 1 when the event was observed, 0 when censored; None means every event was observed; `strata` (default null): Stratum label of each subject; give strata here or to the constructor, not both; `weights` (default null): Positive weight of each subject; `cluster` (default null): Cluster label of each subject: the robust variance with the score residuals summed within clusters; `robust` (default false): Use the robust (sandwich) variance; `initial_point` (default null): Starting coefficients on the standardized covariates (zeros when None); `timeline` (default null): Times at which predictions are reported (sorted); None uses the unique durations; `entry` (default null): Time each subject entered the study (left truncation): at risk on (entry, duration]; `fit_options` (default null): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `batch_mode` (default null): Accepted for lifelines compatibility and fixed: every value gives the same fit."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if event_observed:
@@ -54611,7 +54618,7 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = 5, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, sparse_output: Bool = False, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_estimators: Int = 100, *, max_depth: Optional[Int] = 5, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, sparse_output: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """An unsupervised embedding by totally random trees (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -54623,6 +54630,7 @@ struct RandomTreesEmbedding(MojolearnModel, Movable):
         put(keys, values, "max_leaf_nodes", named_opt_int(max_leaf_nodes))
         put(keys, values, "min_impurity_decrease", named_float(min_impurity_decrease))
         put(keys, values, "sparse_output", named_bool(sparse_output))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "verbose", named_int(verbose))

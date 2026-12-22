@@ -15,7 +15,7 @@ stacking_classifier(estimators, final_estimator = NULL, ..., cv = NULL,
 \item{stack_method}{The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has (default "auto").}
 \item{n_jobs}{The most members fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{passthrough}{Also give the final estimator the original features (default FALSE).}
-\item{verbose}{Only 0 is accepted (default 0).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

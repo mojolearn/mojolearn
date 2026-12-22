@@ -18,8 +18,8 @@ isolation_forest(..., n_estimators = 100, max_samples = "auto", max_depth = NULL
 \item{contamination}{Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores (default "auto").}
 \item{random_state}{Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{warm_start}{Only False is accepted (default FALSE).}
-\item{n_jobs}{Only None is accepted (default NULL).}
-\item{verbose}{Only 0 is accepted: no progress is printed (default 0).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (default NULL).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
 \item{output_type}{Only None is accepted (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and scores. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

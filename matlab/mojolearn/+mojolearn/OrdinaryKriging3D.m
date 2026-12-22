@@ -20,7 +20,7 @@ classdef OrdinaryKriging3D < mojolearn.Model
 %     anisotropy_angle_x: Three-dimensional anisotropy is not available; must be 0.0 (float, default 0.0).
 %     anisotropy_angle_y: Three-dimensional anisotropy is not available; must be 0.0 (float, default 0.0).
 %     anisotropy_angle_z: Three-dimensional anisotropy is not available; must be 0.0 (float, default 0.0).
-%     verbose: Must be False (bool, default false).
+%     verbose: Accepted for PyKrige compatibility; nothing is printed and it does not change the result (bool, default false).
 %     enable_plotting: Must be False (bool, default false).
 %     exact_values: Whether the estimate honours the data at the data points (bool, default true).
 %     pseudo_inv: Must be False (bool, default false).

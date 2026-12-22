@@ -757,7 +757,7 @@
 # LEFT: SingleCellData.keys: Python's positional keywords (slot) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "986743458467466683"
+.ml_schema_hash <- "9640006606419713"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2499,12 +2499,12 @@ x_learner <- function(..., models = NULL, cate_models = NULL, propensity_model =
 }
 
 # elastic_net: Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent. (man/elastic_net.Rd)
-elastic_net <- function(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, precompute = FALSE, max_iter = 1000, copy_X = TRUE, tol = 0.0001, warm_start = FALSE, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, devices = NULL) {
+elastic_net <- function(alpha = 1.0, ..., l1_ratio = 0.5, fit_intercept = TRUE, precompute = "auto", max_iter = 1000, copy_X = TRUE, tol = 0.0001, warm_start = FALSE, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, devices = NULL) {
   .ml_model("ElasticNet", c(list(alpha = alpha, l1_ratio = l1_ratio, fit_intercept = fit_intercept, precompute = precompute, max_iter = max_iter, copy_X = copy_X, tol = tol, warm_start = warm_start, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, devices = devices)[c(!missing(alpha), !missing(l1_ratio), !missing(fit_intercept), !missing(precompute), !missing(max_iter), !missing(copy_X), !missing(tol), !missing(warm_start), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode), !missing(devices))], .ml_extra("elastic_net", 1L, ...)))
 }
 
 # lasso: Linear regression with an l1 penalty, fitted by coordinate descent. (man/lasso.Rd)
-lasso <- function(alpha = 1.0, ..., fit_intercept = TRUE, precompute = FALSE, copy_X = TRUE, max_iter = 1000, tol = 0.0001, warm_start = FALSE, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, devices = NULL) {
+lasso <- function(alpha = 1.0, ..., fit_intercept = TRUE, precompute = "auto", copy_X = TRUE, max_iter = 1000, tol = 0.0001, warm_start = FALSE, positive = FALSE, random_state = NULL, selection = "cyclic", numeric_mode = NULL, devices = NULL) {
   .ml_model("Lasso", c(list(alpha = alpha, fit_intercept = fit_intercept, precompute = precompute, copy_X = copy_X, max_iter = max_iter, tol = tol, warm_start = warm_start, positive = positive, random_state = random_state, selection = selection, numeric_mode = numeric_mode, devices = devices)[c(!missing(alpha), !missing(fit_intercept), !missing(precompute), !missing(copy_X), !missing(max_iter), !missing(tol), !missing(warm_start), !missing(positive), !missing(random_state), !missing(selection), !missing(numeric_mode), !missing(devices))], .ml_extra("lasso", 1L, ...)))
 }
 

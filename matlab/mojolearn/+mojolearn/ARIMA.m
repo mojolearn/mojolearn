@@ -10,7 +10,7 @@ classdef ARIMA < mojolearn.Model
 %     trend: 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0) (str|None, default null).
 %     method: Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit (str, default "ml").
 %     maxiter: L-BFGS iteration cap, at least 1 (int, default 1000).
-%     verbose: Must be False; True raises NotImplementedError (bool, default false).
+%     verbose: Accepted for compatibility with cuML; nothing is printed and it does not change the result (bool, default false).
 %     output_type: Must be None (cuML's array-type selector is not supported) (None, default null).
 %     numeric_mode: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
