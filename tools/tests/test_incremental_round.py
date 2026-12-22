@@ -89,7 +89,7 @@ def test_the_evidences_library_bytes_are_written_only_with_a_passed_whole_replay
     assert doc["record"] == rec and doc["row_bytes"] == "b" * 64 and doc["ran_sha"] == "a" * 40
     # the update writes it from the record the job's bytes keys were made of (a CPU column's only)
     src = _text("tools/ops/verdict_table.py")
-    assert "write_library_bytes(table, new, bytes_record, bytes_now)" in src
+    assert "write_library_bytes(table, new, bytes_record, bytes_now, repo)" in src
     assert 'bytes_record=record if a.column == "cpu" else None' in src
     # the repository copy carries it only beside the adapter c row it belongs to
     assert 'lib_bytes["row_bytes"] == crow.get(BYTES_FIELD)' in src and "dest / LIBRARY_BYTES" in src
@@ -99,8 +99,109 @@ def test_the_box_job_decides_the_case_scope_against_the_tables_library_bytes():
     job = _text("tools/ops/cpu_box_checks_job.sh")
     assert '--reference "$TABLE/library-bytes.json" --system-out "$RES/store-keys/host-identical.json"' in job
     tiers = _text("tools/ops/check_tiers.py")
-    assert "scope, why = evidence_scope(bytes_now, doc[\"record\"] if doc else None, reach)" in tiers
+    assert "scope, why = evidence_scope(bytes_now, doc[\"record\"] if doc else None, reach," in tiers
+    assert 'pins=(VT.toolchain_pin(repo), (doc or {}).get("toolchain")))' in tiers
     assert "(placed: {plan}; compiled here: " in tiers and "rebuilt: {plan}" not in tiers
+    # the C runner's own files and records against the same reference (cases --reference, audit w679a)
+    assert '--units "${9:-none}" --out-dir "$5" --reference "${11}"; then cases=$5' in job
+    assert '"${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;' in job
+
+
+# ---- audit w679a: every dependency of a carried or narrowed result is in its key; each planted change reruns ------
+
+def test_a_toolchain_pin_other_than_the_evidences_puts_every_case_in_scope(tmp_path):
+    # the Mojo runtime the units load is in no library's bytes: same unit bytes, another pixi.lock, every case
+    reach = {"alpha": [], "beta": ["alpha"]}
+    rec = _record(front="F", alpha="A", beta="B")
+    pin = {"pixi.toml": "1", "pixi.lock": "2"}
+    assert CT.evidence_scope(rec, rec, reach, pins=(pin, dict(pin)))[0] == "none"
+    scope, why = CT.evidence_scope(rec, rec, reach, pins=(pin, dict(pin, **{"pixi.lock": "3"})))
+    assert scope == "all" and "toolchain pin" in why
+    assert CT.evidence_scope(rec, rec, reach, pins=(pin, None))[0] == "all"      # a record with no pin
+    # the record carries the pin of the checkout the replay ran in
+    passed = {("adapter", "c"): {"verdict": "passed", "ran_sha": "a" * 40}}
+    assert VT.write_library_bytes(tmp_path, passed, rec, {}, ROOT)
+    doc = VT.read_library_bytes(tmp_path)
+    assert doc["toolchain"] == VT.toolchain_pin(ROOT)
+    assert doc["toolchain"]["pixi.lock"] == hashlib.sha256((ROOT / "pixi.lock").read_bytes()).hexdigest()
+
+
+def test_a_changed_library_with_no_seam_reach_puts_every_case_in_scope():
+    evidence = _record(front="F", alpha="A", beta="B")
+    for reach in (None, {}):
+        scope, why = CT.evidence_scope(_record(front="F", alpha="A2", beta="B"), evidence, reach)
+        assert scope == "all" and "seam reach is not known" in why
+
+
+def test_the_cases_of_a_unit_that_runs_other_units_by_a_value_are_kept_when_any_library_changed():
+    # a Bagging case names only its meta-estimator; its default tree runs through the member door
+    keep = CT.c_keep("trees", set())
+    assert keep("E", frozenset({"BaggingClassifier"}), frozenset({"meta"}), "line")
+    assert keep("X", frozenset({"adapters.single_cell.run"}), frozenset({"formats"}), "line2")
+    assert not keep("E", frozenset({"Ridge"}), frozenset({"linear"}), "line3")
+    assert not CT.c_keep("none", set())("E", frozenset({"BaggingClassifier"}), frozenset({"meta"}), "line")
+    assert {"meta", "recipe", "formats"} <= set(CT.WRAPPING_UNITS)
+    units = {u["unit"] for u in capi_split.load_map()["units"]}
+    assert set(CT.WRAPPING_UNITS) <= units                          # real unit names
+
+
+def test_an_oracle_the_c_runner_opens_is_in_the_adapter_c_key_and_selects_it():
+    data = CT.c_runner_data(ROOT)
+    # read from the runner's own sources (smoke_p3lm1.h opens tokenizer_lm1/ranks.tsv, the block parts blocks/*.oracle)
+    assert "src/checks/oracle_fixtures/tokenizer_lm1/" in data and "src/checks/oracle_fixtures/blocks/" in data
+    ranks = "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"
+    assert (ROOT / ranks).is_file()
+    assert VT.adapter_reads("c", ranks, data) and not VT.adapter_reads("c", ranks)
+    # the planted change: the oracle's blob moves, the `adapter c` key moves, so the row runs
+    blobs = {"src/capi/tests/capi_smoke.c": "b1", ranks: "r1"}
+    k1 = VT.adapter_key(blobs, "c", "lib", data=data)
+    assert VT.adapter_key(dict(blobs, **{ranks: "r2"}), "c", "lib", data=data) != k1
+    assert "runner_data = CT.c_runner_data(repo)" in _text("tools/ops/verdict_table.py")
+    assert "c" in CT.select_adapters([ranks], [], ROOT)
+    # a fixture no part of the runner names selects no replay
+    assert CT.select_adapters(["src/checks/oracle_fixtures/zz_never_named/x.json"], [], ROOT) == {}
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_the_c_runners_own_files_are_read_against_the_evidences_replay_too(tmp_path):
+    repo = tmp_path / "r"
+    (repo / "src" / "capi" / "tests").mkdir(parents=True)
+    import conformance_cases as cc
+    (repo / CT.CASES_FILE).write_text("# conformance cases\n" + "".join(f"# count {k} 0\n" for k in cc.KINDS))
+    (repo / "src" / "capi" / "tests" / "smoke_x.h").write_text("/* 1 */\n")
+    (repo / "other.txt").write_text("1\n")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "evidence")
+    ran = _git(repo, "rev-parse", "HEAD")
+    (repo / "src" / "capi" / "tests" / "smoke_x.h").write_text("/* 2 */\n")    # the runner, after the evidence
+    _git(repo, "commit", "-q", "-am", "runner")
+    since = _git(repo, "rev-parse", "HEAD")
+    (repo / "other.txt").write_text("2\n")
+    _git(repo, "commit", "-q", "-am", "other")
+    sha = _git(repo, "rev-parse", "HEAD")
+    ref = tmp_path / "library-bytes.json"
+    passed = {("adapter", "c"): {"verdict": "passed", "ran_sha": ran}}
+    assert VT.write_library_bytes(tmp_path, passed, _record(front="F"), {})
+    base = ["--repo", str(repo), "cases", "--sha", sha, "--since", since, "--tier", "affected", "--adapters", "c",
+            "--units", "none"]
+    # against <since> alone the runner looks unchanged: a scoped replay
+    assert CT.main(base + ["--out-dir", str(tmp_path / "a")]) == 0
+    assert (tmp_path / "a" / "scope.tsv").read_text().startswith("c\t0 of 0 records")
+    # with the evidence's replay as the reference, the runner's edit since then replays every case
+    assert CT.main(base + ["--out-dir", str(tmp_path / "b"), "--reference", str(ref)]) == 0
+    assert (tmp_path / "b" / "scope.tsv").read_text() == "c\tall\n"
+    # a replay commit not in this history: every case
+    bad = json.loads(ref.read_text())
+    bad["ran_sha"] = "f" * 40
+    ref.write_text(json.dumps(bad))
+    assert CT.main(base + ["--out-dir", str(tmp_path / "c"), "--reference", str(ref)]) == 0
+    assert (tmp_path / "c" / "scope.tsv").read_text() == "c\tall\n"
 
 
 # ---- item 2: the library step's minutes when every library is fetched ---------------------------------------------
@@ -335,6 +436,36 @@ def test_the_parts_run_side_by_side_and_a_crashed_part_names_itself_at_once(tmp_
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_a_gpu_column_runs_the_one_process_whatever_the_jobs(tmp_path):
+    # audit w679a: one device, its memory unreserved: parts side by side only on the host column
+    repo = _fake_repo(tmp_path)
+    ext = "dylib" if sys.platform == "darwin" else "so"
+    (repo / "build" / "capi" / f"libmojolearn_core_sm_80_fast.{ext}").write_bytes(b"lib")
+    env = dict(os.environ, PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}", CAPI_SMOKE_JOBS="3")
+    env.pop("MOJOLEARN_CASE_DIR", None)
+    done = subprocess.run(["bash", "tools/ops/capi_smoke.sh", "--target", "sm_80", "--mode", "fast"], cwd=repo, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert "the whole run" in done.stdout and "capi_smoke: part " not in done.stdout
+    assert "capi_smoke: target sm_80: the one process" in done.stderr
+    adapters = _text("tools/ops/adapter_tests_job.sh")
+    assert '[ "$LIB_NAME" = mojolearn_core ] || smoke_jobs=1' in adapters
+    assert '[ "$LIB_NAME" = mojolearn_core ] || CAPI_SMOKE_JOBS=1' in adapters
+
+
+def test_no_two_parts_or_programs_share_a_fixed_cache_path():
+    # audit w679a: p3lm1's corpus cache was build/capi/lm1-cache, the cache_dir of the function smoke's
+    # lm_corpus.prepare case too; the two programs now run at once, so the part takes its own case directory
+    lm1 = _text("src/capi/tests/smoke_p3lm1.h")
+    assert 'const char *case_dir = getenv("MOJOLEARN_CASE_DIR");' in lm1
+    assert 'int n = snprintf(cache, sizeof cache, "%s/lm1-cache", case_dir);' in lm1
+    assert '"build/capi/lm1-cache"' in _text("src/capi/tests/function_conformance_lm1.json")   # the function smoke's
+    # every part's case directory and TMPDIR are its own
+    smoke = _text("tools/ops/capi_smoke.sh")
+    assert 'MOJOLEARN_CASE_DIR="$CAPI_SMOKE_PART_CASES/part_$p"' in smoke and 'TMPDIR="$d.tmp"' in smoke
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
 def test_without_jobs_the_one_process_runs_as_before(tmp_path):
     repo = _fake_repo(tmp_path)
     env = dict(os.environ, PATH=f"{tmp_path / 'bin'}:{os.environ['PATH']}")
@@ -349,7 +480,8 @@ def test_without_jobs_the_one_process_runs_as_before(tmp_path):
 def test_the_box_job_deals_the_replay_cores_and_forwards_its_stop_lines():
     job = _text("tools/ops/cpu_box_checks_job.sh")
     assert 'lines+=("adapters	adapters	$AD_PEAK	each=$CORES")' in job
-    assert 'CAPI_SMOKE_JOBS="${10}"' in job and '"$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}") ;;' in job
+    assert 'CAPI_SMOKE_JOBS="${10}"' in job
+    assert '"$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;' in job
     tick = job[job.index("sched_on_tick() {"):job.index("sched_pending_note() {")]
     assert "    capi_stop_tick\n" in tick
     assert "grep -a '^CAPI_SMOKE_STOP: ' \"$log\"" in job and 'say "C REPLAY ${l}"' in job
@@ -399,6 +531,42 @@ def test_explain_prints_each_library_the_tests_and_the_stages_and_simulates_only
     assert "EXPLAIN tests carried: 1 adapter rows by the built library's bytes" in out
     assert "| host identical | lib-cpu |" in out and "| tests (checks, adapters, verify smoke) |" in out
     assert re.search(r"EXPLAIN wall: about \d+ min on 4 cores", out)
+
+
+def test_explain_never_gives_an_optimistic_wall_without_its_words(tmp_path, capsys):
+    # audit w679a: round 6's results hold no store keys, no table and no compile records
+    umap = tmp_path / "units.json"
+    umap.write_text(json.dumps({"units": [{"unit": "alpha"}]}))
+    rc = CS.main(["plan", "--explain", "--cores", "4", "--build", "host:identical:0", "--units-map", str(umap),
+                  "--only", "--toolchain", "t", "--tests-s", "0"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "EXPLAIN libraries host identical: no decide file: every library counted as compiled (an upper bound)" in out
+    assert "EXPLAIN tests: NOT ESTIMATED: no evidence plan of the last job" in out
+    assert "A LOWER BOUND: it leaves out the tests" in out
+    # the decide file's verdicts are said to be a prediction
+    decide = tmp_path / "decide.tsv"
+    decide.write_text("front\tfetch\tR2 holds it\nalpha\tfetch\tR2 holds it\n")
+    ev = tmp_path / "ev"
+    ev.mkdir()
+    (ev / "run.tsv").write_text("")
+    (ev / "carried.txt").write_text("CARRIED adapter c passed at 2222222222\nCARRIED verify-smoke cpu passed at 2222222222\n")
+    rows = tmp_path / "rows.tsv"
+    rows.write_text("adapter\tc\nverify-smoke\tcpu\n")
+    rc = CS.main(["plan", "--explain", "--cores", "4", "--build", "host:identical:0", "--units-map", str(umap),
+                  "--decide", f"host:identical:{decide}", "--only", "--toolchain", "t", "--tests-s", "60",
+                  "--evidence-dir", str(ev), "--reached-rows", str(rows), "--reached-why", "w"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "A PREDICTION from the change since the last job and R2's listing" in out
+    # the C replay and the verify smoke the change reaches run (they left the carried rows), the stage priced as a replay
+    assert "EXPLAIN tests run: 1 adapter rows, reached (c)" in out
+    assert "EXPLAIN tests run: 1 verify-smoke rows, reached (cpu)" in out
+    assert "EXPLAIN tests carried" not in out
+    assert "the tests' stage at least %d s" % CS.REPLAY_S in out
+    script = _text("tools/ops/round_explain.sh")
+    assert "$REACHED $REACHED_ROWS" in script and "printf 'verify-smoke\\tcpu\\n'" in script
+    assert 'f=$(record_of compile_history.tsv)' in script and '"$RESTORE"/*/final/"$1"' in script
 
 
 def test_the_stages_table_sets_the_actual_end_beside_the_expected_one(tmp_path):
