@@ -1504,6 +1504,12 @@ def cross_language_m(plans, estimators, functions):
         "status = 1;", "ran = 0;", "try",
         "    % the dtype word of the class an answer is held in (the verdict compares it across languages)",
         "    words = containers.Map({'single', 'double', 'int32', 'int64'}, {'F32', 'F64', 'I32', 'I64'});",
+        "    % (lane w620b) THE ANSWER'S FORM in MATLAB: mojolearn.digest hands a 1x1 numeric value to the core as a",
+        "    % NUMBER (its tree branch: ~isscalar), never as a 1 x 1 array, so a 1 x 1 answer would be hashed as",
+        "    % another value than every other language's 1 x 1 array: every answer goes through digest's ARRAY branch",
+        "    % itself (Model.call_function with the 'value' array, what mojolearn.digest calls for any other array)",
+        "    dspec = mojolearn.internal.ml_function_spec('digest');",
+        "    dspec = dspec.spec;",
         "    report = mojolearn.runtime_report();",
         "    if isa(report, 'uint8')", "        report = char(report(report ~= 0));", "    end",
         "    fprintf('INSTALL_CHECK report %s\\n', reshape(char(report), 1, []));"]
@@ -1511,7 +1517,8 @@ def cross_language_m(plans, estimators, functions):
     def digest_line(case, expr):
         # the answer as MATLAB holds it (A), the JSON text of the core's digest of it (a char row, or its bytes: the
         # same text), its class's dtype word and its rows x cols, one line
-        return ["        A = %s;" % expr, "        t = mojolearn.digest(A);", "        if isa(t, 'uint8')",
+        return ["        A = %s;" % expr, "        t = mojolearn.Model.call_function('digest', dspec, 'value', A);",
+                "        if isa(t, 'uint8')",
                 "            t = char(t(t ~= 0));", "        end",
                 "        fprintf('XLANG\\t%%s\\t%%s\\t%%s\\t%%s\\t%%dx%%d\\n', %s, part, reshape(char(t), 1, []), "
                 "words(class(A)), size(A, 1), size(A, 2));" % m_str(case)]
