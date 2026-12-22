@@ -10651,6 +10651,12 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
         return _arguments("mojolearn_result_digest: name must not be NULL")
     try:
         var kept = result_at(result)
+        for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, once per digest)
+            # lane w683: a device field's data is its header (device address words), never its elements: refused
+            if kept[].arrays[i].on_device():
+                raise Error("TypeError: mojolearn_result_digest: result field '" + kept[].arrays[i].name + "' lives "
+                    + "on the device; the digest is over host fields (run on host arrays, or digest the device "
+                    + "output after its owner copied it to the host)")
         var digest = result_digest_hex(_c_text(name), kept[].arrays)
         _put_or_skip(length, digest.byte_length())
         _copy_name(digest, buf, cap, "the digest")
