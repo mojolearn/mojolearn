@@ -15,7 +15,7 @@ entries; plans["function_conformance"]: the functions' cases) and the manifest's
 answer, the function's one output): every value, every array's bytes and every shape is decided HERE, once, so the ten
 runners differ only in how their language spells the same calls. Each template's `cross_language_<lang>` writes its
 runner from these cases (tools/ops/gen_adapters.py); a case this module cannot make plain is a GAP (`GAPS`, printed by
-gen_adapters.py, which then fails), never left out in silence.
+gen_adapters.py as a note, and failed by the run's verdict: below), never left out in silence.
 
 A normalized case:
   estimator: {"case", "kind": "estimator", "family", "estimator" (the class), "values": [(param, kind, value)] (kind
@@ -29,19 +29,35 @@ A normalized case:
 
 WHAT EVERY RUNNER PRINTS (stdout; tools/ops/cross_language_verdict.py reads it), one line each:
   INSTALL_CHECK report <runtime_report's JSON>     the library it loaded (version, vendor, schema hash)
-  XLANG<TAB><case><TAB><part><TAB><the core's digest text>
+  XLANG<TAB><case><TAB>state<TAB><the core's fitted digest>
+  XLANG<TAB><case><TAB><part><TAB><the digest text><TAB><dtype><TAB><rows>x<cols>[<TAB>held=<dtype>]
   XLANG<TAB><case><TAB><part><TAB>REFUSED<TAB><the error's text, one line>
   XLANG_END<TAB><the number of cases run>
 The digest text is the core's answer as the language holds it (the function `digest` answers JSON text: the 64 hex
-digits, possibly in JSON quotes); the verdict takes the 64 hex digits and nothing else.
+digits, possibly in JSON quotes); the verdict takes the 64 hex digits and nothing else. An answer's line (every part
+but `state`) also names the dtype word (F32, F64, I32, I64) and the rows x cols of the array the language handed to
+`digest`, read from that array in the language (never from the case list), so the verdict records what each language
+saw and fails when two languages saw another dtype or shape. `held=<dtype>` is printed only by a runner whose language
+cannot hold the answer's dtype and hands `digest` an exact retype of what it holds (R's doubles of a float32 answer;
+the Mojo API's float64 values of a function's outputs): the record says so, and since every other language hands the
+core's own dtype, a retype can never hide an answer of the wrong dtype (its digest then differs from theirs).
+
+THE STATE PART is the core's fitted digest of the model the language built (mojolearn_member_digest): it proves the
+language handed the core the same construction values, X and y, not what the language received back. Every other part
+is the digest of the bytes the language RECEIVED and holds in its own array, handed back to the core's `digest`.
 
 THE ANSWER'S FORM, ONE RULE FOR EVERY LANGUAGE: the digest hashes the dtype, the extents and the bytes, and the
 languages hold a vector differently (MATLAB has no rank-1 array; R and Julia hold matrices column-major), so every
 runner hands `digest` each answer as a RANK-2 rows x cols array in its own dtype: a matrix as it is, a vector (rank 1,
 or a method's "[n]") as n x 1, a number (rank 0) as 1 x 1. Only the shape words are set; no element is touched, copied
 in another order or converted (a language that holds the matrix column-major hands it as such, and its adapter
-describes it so; R's doubles of a float32 answer go as as_float32, exact). An answer of rank above 2 is refused by
-the runner in words.
+describes it so: MOJOLEARN_LAYOUT_COLUMN_MAJOR or its strides, and the core reads the same logical row-major
+elements; a vector n x 1 is the same bytes in either order; R's doubles of a float32 answer go as as_float32, exact).
+An answer of rank above 2 is refused by the runner in words.
+
+A CASE THAT CANNOT BE MADE PLAIN (GAPS) is left out of every runner and printed by gen_adapters.py as a CROSS_LANGUAGE
+GAP note; it never fails the generator (whose --check the merge check runs: this test's list must never hold a merge),
+and the run's verdict fails on it (rule 4: the case printed nothing), naming it.
 
 CARE (AGENTS.md): nothing here or in a runner touches an adapter's call path. The digest is ONE core call per case
 output (mojolearn_member_digest of the fitted state; the public function `digest` of each answer), never a loop over
@@ -163,10 +179,19 @@ def _rank_of(shape):
 
 def _estimator_case(name, target, method, plans):
     conf = plans.get("conformance") or {}
-    entry = next((e for e in conf.get("estimators") or [] if e.get("name") == target), None)
+    # (audit w620a) `Class@lane`: the class made and called as the named verify lane of the case file makes it (its V
+    # record, the same plain form as an entry's "verify"): a class with several entries (ImportedTreeModel's XGBoost
+    # JSON, LightGBM text and CatBoost JSON models) is reached per entry. A bare class name is its E entry.
+    target, _sep, lane = target.partition("@")
+    if lane:
+        entry = next((e for e in conf.get("verify_lanes") or [] if e.get("name") == lane), None)
+        if entry is not None and "verify" not in entry:
+            return None, "verify lane %s has no plain form" % lane
+    else:
+        entry = next((e for e in conf.get("estimators") or [] if e.get("name") == target), None)
     plan = next((e for e in plans["estimators"] if e["name"] == target), None)
     if entry is None or plan is None:
-        return None, "%s has no conformance entry or no manifest entry" % target
+        return None, "%s has no conformance entry%s or no manifest entry" % (target, " " + lane if lane else "")
     if "verify" in entry:
         v = entry["verify"]
         if v.get("estimator") != target:
@@ -460,7 +485,19 @@ static char *call_text(const char *path, const void *array, int64_t rank, const 
     return text;
 }
 
-/* THE DIGEST of one answer: the core's public function `digest` of the array, ONE call; printed as one line */
+/* the dtype word of an answer this program holds (the verdict compares it across languages) */
+static const char *dtype_word(int64_t dtype) {
+    switch (dtype) {
+        case MOJOLEARN_DTYPE_F32: return "F32";
+        case MOJOLEARN_DTYPE_F64: return "F64";
+        case MOJOLEARN_DTYPE_I32: return "I32";
+        case MOJOLEARN_DTYPE_I64: return "I64";
+        default: return "OTHER";
+    }
+}
+
+/* THE DIGEST of one answer: the core's public function `digest` of the array, ONE call; printed as one line with the
+ * dtype and the rows x cols of the array handed over (rank 2: shape[0] x shape[1]) */
 static void print_digest(const char *name, const char *part, const void *data, int64_t rank, const int64_t *shape,
                          int64_t dtype) {
     char *text = call_text("digest", data, rank, shape, dtype);
@@ -468,7 +505,8 @@ static void print_digest(const char *name, const char *part, const void *data, i
         refused(name, part);
         return;
     }
-    printf("XLANG\t%s\t%s\t%s\n", name, part, text);
+    printf("XLANG\t%s\t%s\t%s\t%s\t%lldx%lld\n", name, part, text, dtype_word(dtype), (long long)shape[0],
+           (long long)shape[1]);
     free(text);
 }
 
@@ -511,6 +549,13 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
             return;
         }
         if (dtype < 0) dtype = said;
+        if (out_rows < 1 || out_cols < 1) {
+            /* (audit w620a) a zero-width or unsized answer is no buffer size: never allocated, refused in words */
+            printf("XLANG\t%s\t%s\tREFUSED\tthe answer is sized %lld x %lld (no rows x cols array to digest)\n", name,
+                   method, (long long)out_rows, (long long)out_cols);
+            mojolearn_member_free(family, state);
+            return;
+        }
         size_t item = item_of(dtype);
         void *answer = calloc((size_t)(out_rows * out_cols > 0 ? out_rows * out_cols : 1), item ? item : 1);
         if (answer == NULL || mojolearn_member_call(family, state, op, x, rows, cols, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
@@ -586,7 +631,10 @@ def _c_estimator(case, k):
             y_dtype, classes = "MOJOLEARN_DTYPE_I32", "MOJOLEARN_CLASSES_GIVEN"
         else:
             out.append("    static const float y%d[] = %s;" % (k, _c_data("float", data, "F32")))
-            y_dtype = "MOJOLEARN_DTYPE_F32"
+            # (audit w620a) the targets AS GIVEN too, MOJOLEARN_CLASSES_GIVEN, the word every adapter's fit sends with
+            # any y (python_capi _runtime "y AS THE CALLER HOLDS IT", mojo_template data_args): was 0, another route
+            # than the nine adapters' for the same y
+            y_dtype, classes = "MOJOLEARN_DTYPE_F32", "MOJOLEARN_CLASSES_GIVEN"
         y = "y%d" % k
     out.append("    estimator_case(%s, %s, v%d_n, v%d_keys, v%d_kinds, v%d_numbers, v%d_integers, v%d_texts, %d, x%d, %d, "
                "%d, %s, %s, %s, %s);" % (
