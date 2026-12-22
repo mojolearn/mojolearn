@@ -20,7 +20,10 @@ The lanes:
   total_steps=10, pct_start=0.25, anneal_strategy='linear', div_factor=4.0, final_div_factor=2.0, three_phase=True,
   cycle_momentum=False) on a dummy SGD: the rates of steps 0 .. 3 (Mojolearn's lr_at(1) .. lr_at(4)), as float32.
 And (lane w662) torch's own get_last_lr() sequences of the schedule member cases of
-src/capi/tests/member_cases_w662.json (`schedule_case_values`), compared with the cases' hand work.
+src/capi/tests/member_cases_w662.json (`schedule_case_values`), compared with the cases' hand work. And (lane w667)
+torch's parameters and state after the parameter-group member cases of src/capi/tests/member_cases_w667.json
+(`group_case_values`: SGD's two rates, AdamW's no-decay group, add_param_group over SGD and RMSprop, a group's lr set
+as param_groups[1]['lr'] = x), compared with the cases' hand work.
 """
 import json
 import pathlib
@@ -226,11 +229,98 @@ def schedule_case_problems():
     return problems
 
 
+GROUP_CASES = ROOT / "src" / "capi" / "tests" / "member_cases_w667.json"
+
+
+def group_case_values():
+    """{case: {expect name: values}} from torch for the parameter-group member cases of member_cases_w667.json (lane
+    w667): the same models (a layer_norm's weight [1, 1, 1] and bias [0, 0, 0], or two layers), the same groups and
+    gradients, the parameters after the steps (the cases' state_dict "<layer>.weight" / "<layer>.bias") and the
+    optimizer state's buffers ("state.<i>.<buffer>", "state.<i>.step"), each as float32."""
+    import torch
+
+    o = torch.optim
+
+    def f32(t):
+        return [float(x) for x in t.detach().to(torch.float32).reshape(-1).tolist()]
+
+    def layer():
+        return (torch.nn.Parameter(torch.ones(3)), torch.nn.Parameter(torch.zeros(3)))
+
+    g_w = torch.tensor([0.25, 0.5, -0.5])
+    g_b = torch.tensor([1.0, -0.25, 0.125])
+    out = {}
+    w, b = layer()
+    opt = o.SGD([{"params": [w]}, {"params": [b], "lr": 0.25}], lr=0.5, foreach=False)
+    w.grad, b.grad = g_w.clone(), g_b.clone()
+    opt.step()
+    out["w667_sgd_two_groups_two_rates"] = {"0.weight": f32(w), "0.bias": f32(b)}
+    w0, b0 = layer()
+    w1, b1 = layer()
+    opt = o.AdamW([{"params": [w0, b0]}, {"params": [w1, b1], "weight_decay": 0.0}], lr=0.5, betas=(0.5, 0.75),
+                  eps=0.0, weight_decay=0.5, foreach=False)
+    for p, g in ((w0, g_w), (b0, g_b), (w1, g_w), (b1, g_b)):
+        p.grad = g.clone()
+    opt.step()
+    out["w667_adamw_no_decay_group"] = {"0.weight": f32(w0), "0.bias": f32(b0), "1.weight": f32(w1), "1.bias": f32(b1)}
+    # (Lion is not torch's; its first step is sign(g) at each group's rate, worked in the case)
+    a = torch.nn.Parameter(torch.tensor([1.0, 2.0, -1.0]))
+    opt = o.SGD([a], lr=0.5, momentum=0.5, foreach=False)
+    a.grad = g_w.clone()
+    opt.step()
+    c = torch.nn.Parameter(torch.zeros(3))
+    opt.add_param_group({"params": [c], "lr": 0.25})
+    a.grad, c.grad = g_w.clone(), g_b.clone()
+    opt.step()
+    out["w667_add_param_group_keeps_old_state"] = {
+        "state.0.momentum_buffer": f32(opt.state[a]["momentum_buffer"]),
+        "state.1.momentum_buffer": f32(opt.state[c]["momentum_buffer"])}
+    a = torch.nn.Parameter(torch.tensor([1.0, 2.0, -1.0]))
+    opt = o.RMSprop([a], lr=0.25, alpha=0.5, foreach=False)
+    a.grad = g_w.clone()
+    opt.step()
+    c = torch.nn.Parameter(torch.zeros(3))
+    opt.add_param_group({"params": [c], "lr": 0.5})
+    a.grad, c.grad = g_w.clone(), g_b.clone()
+    opt.step()
+    out["w667_add_param_group_sequence_optimizer"] = {
+        "state.0.square_avg": f32(opt.state[a]["square_avg"]), "state.0.step": [float(opt.state[a]["step"])],
+        "state.1.square_avg": f32(opt.state[c]["square_avg"]), "state.1.step": [float(opt.state[c]["step"])]}
+    w, b = layer()
+    opt = o.SGD([{"params": [w]}, {"params": [b], "lr": 0.25}], lr=0.5, foreach=False)
+    opt.param_groups[1]["lr"] = 0.125
+    w.grad, b.grad = g_w.clone(), g_b.clone()
+    opt.step()
+    out["w667_set_group_option_lr"] = {"0.weight": f32(w), "0.bias": f32(b)}
+    return out
+
+
+def group_case_problems():
+    """Every w667 member case expectation (of the names torch computes) that differs from torch's value; the LAST
+    expectation of each name in a case is the one after every step."""
+    doc = json.loads(GROUP_CASES.read_text())
+    want = group_case_values()
+    problems = []
+    for case in doc["cases"]:
+        got = want.get(case["name"])
+        if got is None:
+            continue
+        last = {}
+        for call in case["calls"]:
+            for e in call.get("expect", []):
+                if e.get("of") in got and "values" in e:
+                    last[e["of"]] = e["values"]
+        for key, values in sorted(last.items()):
+            if values != got[key]:
+                problems.append("%s %s: case %s, torch %s" % (case["name"], key, values, got[key]))
+    return problems
+
+
 def main(argv):
     write = "--write" in argv
     doc = json.loads(LANES.read_text())
     want = torch_values()
-    member = member_case_problems() + schedule_case_problems()
+    member = member_case_problems() + schedule_case_problems() + group_case_problems()
     problems = []
     for lane in doc["lanes"]:
         got = want.get(lane["lane"], {})
