@@ -493,15 +493,15 @@ def _s_text(ns: Int) -> String:
     return _ms_text(ns // 1000)
 
 
-def _time_lines(r: VerifyRun, slowest: Int, mut lines: List[String]):
+def _time_lines(r: VerifyRun, slowest: Int, lane_names: List[String], mut lines: List[String]):
     """THE RUN'S TIMES (lane w644, Andrew 2026-12-23: "are we timing verify runs"): the total and the slowest test
     (the line of lane fixtures-fast round 2, kept), then one OVER BUDGET line per test whose wall time is over
     VERIFY_TEST_BUDGET_NS with its seconds, the count of them, and with `slowest` K > 0 the K slowest tests, slowest
     first. Each test's time is its own clock (`VerifyOutcome.ns`: two clock reads around the test's run in
     core/verify_run.mojo `_outcome_of`, nothing per row). Fail-soft: an over-budget test is a loud line and a count,
     never a verdict. Verification tool, once per call: the selection below is K passes over the run's lanes (K at
-    most _SLOWEST_CAP), no sort, nothing of the product."""
-    var lane_names = verify_lane_names()  # the table split once
+    most _SLOWEST_CAP), no sort, nothing of the product. `lane_names` is the caller's split of the table (once per
+    call)."""
     var total = 0
     var slowest_at = -1
     var over = 0
@@ -535,7 +535,7 @@ def _time_lines(r: VerifyRun, slowest: Int, mut lines: List[String]):
             break
         taken[best] = True
         lines.append(String("  ") + _s_text(r.outcomes[best].ns) + " s  " + lane_names[r.lanes[best]]
-            + ("  OVER BUDGET" if r.outcomes[best].ns > VERIFY_TEST_BUDGET_NS else ""))
+            + (String("  OVER BUDGET") if r.outcomes[best].ns > VERIFY_TEST_BUDGET_NS else String("")))
 
 
 def _run_lines(r: VerifyRun, smoke: Bool, slowest: Int = 0) raises -> List[String]:
@@ -574,7 +574,7 @@ def _run_lines(r: VerifyRun, smoke: Bool, slowest: Int = 0) raises -> List[Strin
         + ", no expectation (digest only) " + String(c.no_expectation) + ", not judged " + String(c.unjudged))
     # lane fixtures-fast round 2: the lanes' summed wall time and the slowest lane (each lane's own clock); lane w644:
     # with every test over the budget and, with `slowest`, the K slowest (`_time_lines`)
-    _time_lines(r, slowest, lines)
+    _time_lines(r, slowest, lane_names, lines)
     if smoke:
         # the old --smoke: a lane this box can run but cannot judge (OWED) ran twice; SMOKE is never VERIFIED
         lines.append(String("SMOKE: ") + String(c.owed) + " lanes with no reference ran twice to the same bits, "
