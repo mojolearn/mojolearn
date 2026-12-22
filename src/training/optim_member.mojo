@@ -193,6 +193,7 @@ comptime Q_SET_T = 14             # opt.t = value (the sequence optimizers' step
 comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (finals [0] which: 1 / 2; 0 state)
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
+comptime Q_PARAM_GROUPS = 18      # the `param_groups` property: each group's options and parameter indices (lane w655)
 comptime Q_PARAM_DEVICE = 30      # param_device(j, session=): tensor j as a tensor id of the session (lane parity-nn2)
 # lane mixed-precision2: the GradScaler's methods (kind 11); state_dict / load_state_dict are Q_STATE_DICT / Q_LOAD_STATE_DICT
 comptime Q_GS_SCALE = 40          # scale(outputs): RESULT `scaled`, the outputs times the scale
@@ -1608,6 +1609,55 @@ def _group_shape(g: TorchGroup, j: Int, at: Int) -> List[Int]:
     return shape^
 
 
+def _torch_group_options(slot: _SlotPtr, call: _CallPtr, gi: Int, gp: String, indices: List[Int],
+                         mut nesting: ResultNesting):
+    """Group gi's options under `gp`, torch's keys (torch 2.11 sgd.py:52-62 and adam.py:89-101 `defaults`, the
+    execution knobs left out: they change nothing here), and its parameters' indices: the one writer of
+    `state_dict()["param_groups"]` and of the `param_groups` property (lane w655, task O). Once per group per call."""
+    ref g = slot[].groups[gi]
+    _put_f64(call, gp + "lr", g.hyper.lr)
+    if slot[].kind == OPTIM_SGD:
+        _put_f64(call, gp + "momentum", g.hyper.momentum)
+        _put_f64(call, gp + "dampening", g.hyper.dampening)
+        _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
+        _put_u8(call, gp + "nesterov", g.hyper.nesterov != 0)
+        _put_u8(call, gp + "maximize", g.hyper.maximize)
+    else:
+        nesting.as_tuple(gp + "betas", 2)
+        _put_pair(call, gp + "betas", g.hyper.beta1, g.hyper.beta2)
+        _put_f64(call, gp + "eps", g.hyper.eps)
+        _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
+        _put_u8(call, gp + "amsgrad", slot[].amsgrad)
+        _put_u8(call, gp + "maximize", g.hyper.maximize)
+        # torch's Adam and AdamW keep decoupled_weight_decay in every group (AdamW's True: adamw.py:48)
+        _put_u8(call, gp + "decoupled_weight_decay", g.hyper.kind == OPTIM_ADAMW)
+    nesting.as_list(gp + "params", len(indices))
+    _put_i64s(call, gp + "params", indices)
+
+
+def _param_groups(slot: _SlotPtr, call: _CallPtr) raises:
+    """The `param_groups` property (lane w655, task O; torch's `Optimizer.param_groups`): a list of each group's
+    options and its parameters' indices (torch lists the parameter tensors; an optimizer here holds no tensor of its
+    own, so a group names its parameters by their index in `state_dict()`, as torch's state_dict does). Read only:
+    an option is changed through the optimizer (`lr`, its schedule) or by `load_state_dict`. Once per read, nothing
+    downloaded."""
+    _need_bound(slot)
+    var nesting = ResultNesting()
+    if _torch(slot[].kind):
+        nesting.as_list(String(""), len(slot[].groups))
+        var index = 0
+        for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups (once per read)
+            var indices = List[Int](capacity=slot[].groups[gi].count)
+            for j in range(slot[].groups[gi].count):  # driver-loop: over one group's parameters (their indices)
+                indices.append(index + j)
+            index += slot[].groups[gi].count
+            _torch_group_options(slot, call, gi, String(gi) + ".", indices, nesting)
+    else:
+        nesting.as_list(String(""), 1)
+        _seq_group_options(slot, call, String("0."), nesting)
+    _put_nesting(call, nesting)
+
+
 def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
     """`state_dict()` in torch's layout (lane w655, task O; torch 2.11 torch/optim/optimizer.py `Optimizer.state_dict`):
     {"state": {i: per-parameter buffers}, "param_groups": [{options..., "params": [i, ...]}]}, every optimizer one
@@ -1653,25 +1703,7 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
                     _put_f32_shaped(call, p + "max_exp_avg_sq", Int(g.vmax.unsafe_ptr()) + off, shape)
             indices.append(index)
             index += 1
-        var gp = "param_groups." + String(gi) + "."
-        _put_f64(call, gp + "lr", g.hyper.lr)
-        if sgd:
-            _put_f64(call, gp + "momentum", g.hyper.momentum)
-            _put_f64(call, gp + "dampening", g.hyper.dampening)
-            _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
-            _put_u8(call, gp + "nesterov", g.hyper.nesterov != 0)
-        else:
-            nesting.as_tuple(gp + "betas", 2)
-            _put_pair(call, gp + "betas", g.hyper.beta1, g.hyper.beta2)
-            _put_f64(call, gp + "eps", g.hyper.eps)
-            _put_f64(call, gp + "weight_decay", g.hyper.weight_decay)
-            _put_u8(call, gp + "amsgrad", slot[].amsgrad)
-        _put_u8(call, gp + "maximize", g.hyper.maximize)
-        if not sgd:
-            # torch's Adam and AdamW keep decoupled_weight_decay in every group (AdamW's True: adamw.py:48)
-            _put_u8(call, gp + "decoupled_weight_decay", g.hyper.kind == OPTIM_ADAMW)
-        nesting.as_list(gp + "params", len(indices))
-        _put_i64s(call, gp + "params", indices)
+        _torch_group_options(slot, call, gi, "param_groups." + String(gi) + ".", indices, nesting)
     if not written:
         nesting.as_empty_mapping(String("state"))
     _put_nesting(call, nesting)
@@ -2093,22 +2125,9 @@ def _adafactor_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
             ref s = slot[].slots[2 * i + k]
             _put_f32s(call, "state." + String(i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
-    # fp: [beta2_decay, eps0, eps1, d, weight_decay] (`_new`); flags: maximize
-    var gp = String("param_groups.0.")
-    _put_f64(call, gp + "lr", slot[].lr)
-    _put_f64(call, gp + "beta2_decay", slot[].fp[0])
-    _put_pair(call, gp + "eps", slot[].fp[1], slot[].fp[2])
-    _put_f64(call, gp + "d", slot[].fp[3])
-    _put_f64(call, gp + "weight_decay", slot[].fp[4])
-    _put_u8(call, gp + "maximize", slot[].flags != 0)
-    var indices = List[Int](capacity=len(slot[].ranks))
-    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (their indices)
-        indices.append(i)
-    _put_i64s(call, gp + "params", indices)
     var nesting = ResultNesting()
     nesting.as_list(String("param_groups"), 1)
-    nesting.as_tuple(gp + "eps", 2)
-    nesting.as_list(gp + "params", len(indices))
+    _seq_group_options(slot, call, String("param_groups.0."), nesting)
     if t < 1:
         nesting.as_empty_mapping(String("state"))
     _put_nesting(call, nesting)
@@ -2221,9 +2240,23 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
                 # carried scalar sc[2] (1.0 before the first step)
                 _put_f64(call, p + "mu_product", Float64(sc[2]) if t > 0 else 1.0)
         off += slot[].sizes[i]
-    # param_groups[0]: lr, the stored options (Python's `dict(options)`: one value per name, betas two ("betas.0",
-    # "betas.1": a tuple to the flat-dict rule), the two flags as bools), maximize where torch has it, params
-    var gp = String("param_groups.0.")
+    # lane core-state (row 13): the nesting from the core: param_groups a list of one, its params a list, betas a pair
+    var nesting = ResultNesting()
+    nesting.as_list(String("param_groups"), 1)
+    _seq_group_options(slot, call, String("param_groups.0."), nesting)
+    if not written:
+        nesting.as_empty_mapping(String("state"))
+    _put_nesting(call, nesting)
+    _ = out^
+    _ = sc^
+
+
+def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, mut nesting: ResultNesting):
+    """The one group of a sequence optimizer under `gp`: lr, the stored options (Python's `dict(options)`: one value
+    per name, betas two ("betas.0", "betas.1": a tuple to the flat-dict rule), the two flags as bools), LAMB's and
+    Adafactor's options from their step words, maximize where torch has it, and params (the parameters' indices):
+    the one writer of `state_dict()["param_groups"][0]` and of the `param_groups` property (lane w655, task O). Once
+    per call."""
     _put_f64(call, gp + "lr", slot[].lr)
     var has_betas = False
     for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
@@ -2247,23 +2280,24 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
             _put_f64(call, gp + "max_grad_norm", slot[].fp[4])
         _put_u8(call, gp + "trust_clip", (slot[].flags & 1) != 0)
         _put_u8(call, gp + "always_adapt", (slot[].flags & 2) != 0)
+    elif slot[].kind == OPTIM_ADAFACTOR:
+        # fp: [beta2_decay, eps0, eps1, d, weight_decay] (`_new`); flags: maximize
+        _put_f64(call, gp + "beta2_decay", slot[].fp[0])
+        _put_pair(call, gp + "eps", slot[].fp[1], slot[].fp[2])
+        nesting.as_tuple(gp + "eps", 2)
+        _put_f64(call, gp + "d", slot[].fp[3])
+        _put_f64(call, gp + "weight_decay", slot[].fp[4])
+        _put_u8(call, gp + "maximize", slot[].flags != 0)
     elif slot[].kind != OPTIM_LION:
         _put_u8(call, gp + "maximize", slot[].negate)
+    var J = len(slot[].sizes) if slot[].kind != OPTIM_ADAFACTOR else len(slot[].ranks)
     var indices = List[Int](capacity=J)
     for i in range(J):  # driver-loop: over the parameter tensors (their indices)
         indices.append(i)
     _put_i64s(call, gp + "params", indices)
-    # lane core-state (row 13): the nesting from the core: param_groups a list of one, its params a list, betas a pair
-    var nesting = ResultNesting()
-    nesting.as_list(String("param_groups"), 1)
     nesting.as_list(gp + "params", J)
     if has_betas:
         nesting.as_tuple(gp + "betas", 2)
-    if not written:
-        nesting.as_empty_mapping(String("state"))
-    _put_nesting(call, nesting)
-    _ = out^
-    _ = sc^
 
 
 def _seq_state_names(slot: _SlotPtr) -> List[String]:
@@ -2310,6 +2344,21 @@ def _seq_options_agree(slot: _SlotPtr, v: _Vals, name: String) raises:
             raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved " + slot[].options[i]
                 + " is " + String(x) + ", this optimizer's " + String(slot[].option_values[i])
                 + "; make the optimizer with the saved options")
+    # Adafactor's and LAMB's options are their step words (`_seq_group_options` writes them from there)
+    var keys = List[String]()
+    var mine_words = List[Float64]()
+    if slot[].kind == OPTIM_ADAFACTOR:
+        keys = ["beta2_decay", "eps.0", "eps.1", "d", "weight_decay"]
+        mine_words = [slot[].fp[0], slot[].fp[1], slot[].fp[2], slot[].fp[3], slot[].fp[4]]
+    elif slot[].kind == OPTIM_LAMB:
+        keys = ["betas.0", "betas.1", "eps", "weight_decay"]
+        mine_words = [slot[].fp[0], slot[].fp[1], slot[].fp[2], slot[].fp[3]]
+    for i in range(len(keys)):  # small-loop(at most five step words)
+        var y = v.dict_number(0, gp + keys[i], found)
+        if found and y != mine_words[i]:
+            raise Error("ValueError: mojolearn." + name + ".load_state_dict: the saved " + keys[i] + " is "
+                + String(y) + ", this optimizer's " + String(mine_words[i]) + "; make the optimizer with the saved "
+                + "options")
     var x = v.dict_number(0, gp + "maximize", found)
     var mine = slot[].flags != 0 if slot[].kind == OPTIM_ADAFACTOR else slot[].negate
     if found and (x != 0.0) != mine:
@@ -3460,6 +3509,9 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error(_live_unbound_text(slot))
     if query == Q_SET_STATE:
         _set_state(slot, call)
+        return
+    if query == Q_PARAM_GROUPS:
+        _param_groups(slot, call)  # lane w655 (task O, hunk "param_groups"): every optimizer kind
         return
     _method_body(slot, call, query, kind)
 
