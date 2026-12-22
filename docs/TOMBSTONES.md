@@ -27614,3 +27614,36 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: change for every test of the two functions (the default method, the data form, the exact test, BCa of the
   order statistics and pearson): RECORD OWED at the next record. Recoverable at: `4c395907c2` (the branch base of
   lane/w602-scipy-t2). No patch: not an experiment.
+
+## PUBLIC MODULE removed: linalg_fast (2026-12-23, lane w641)
+
+- What it was: `mojolearn.linalg_fast.to_bf16(x)`, `from_bf16(bits)`, `matmul_bf16(a, b, *, transpose_a,
+  transpose_b, out)` and `has_bf16()` (core/schema/functions/linalg_fast.json), the fast Apple GPU library's own
+  BFloat16 kernels (gemm/apple_fast_bf16_public_run.mojo) behind their own table `mojolearn.linalg_fast.functions.v1`
+  (gemm/linalg_fast_fn_entry.mojo, routed by decomposition/function_rows_f3a.mojo; refused on every other library).
+  Each was a second name of an operation `linalg` already had: `linalg.to_bf16`, `from_bf16`, `matmul_bf16`.
+- Why: task T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D5 (Andrew, 2026-12-21: consolidate the
+  duplicate bf16 functions after the rounding difference is resolved); AGENTS.md "No duplicates; what can be a
+  parameter is a parameter". The rounding difference: the identical build flushed a float32 subnormal to zero before
+  rounding (`ftz` in checks/numerics.mojo `f32_to_bf16_bits_rne`), the fast build kept it; ONE rounding now,
+  subnormals kept (PyTorch's), integer arithmetic on the bits, the same words on every column.
+- Now: `linalg.to_bf16`, `from_bf16` and `matmul_bf16` (with `numeric_mode`) run the Apple kernels in the fast Apple
+  library (gemm/linalg_fn_entry.mojo ops 4, 5 and 8 under `comptime if AFN_GEMM_BF16_MMA`, false in every identical
+  build), the lowbit table elsewhere; `has_bf16` is the field `has_bf16` of `linalg.profile()`; the table's op 21 is
+  retired (the number not reused). Deleted with it: gemm/linalg_fast_fn_entry.mojo, its route row, its schema, its
+  CPU-column refusal cases (capi/tests/function_conformance_f3a.json) and its coverage-table rows.
+- Bits: change for subnormal inputs of every bf16 narrowing (linalg.to_bf16, the bf16 GEMM's float32 operand, the
+  low-bit packers), on every column together; no recorded test has such an input except the new
+  identity.fn-linalg-to-bf16-subnormal. Recoverable at: `6e3cb34ef2` (the branch base of lane/w641-scipy-t3). No
+  patch: not an experiment.
+
+## PUBLIC PATH moved to SciPy's module: linalg.expm_multiply to sparse.linalg (2026-12-23, lane w641)
+
+- What it was: `mojolearn.linalg.expm_multiply(A, B, start, stop, num, endpoint, traceA, *, t, u, numeric_mode,
+  device)` (core/schema/functions/linalg.json). It is now `mojolearn.sparse.linalg.expm_multiply` with the same
+  signature (core/schema/functions/sparse_linalg.json), the same entry and operation (mojolearn.linalg.functions.v1
+  operation 18). No alias.
+- Why: task T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3 (Andrew, 2026-12-21: a function lives in
+  its SciPy module, no alias kept): SciPy's expm_multiply is scipy.sparse.linalg's.
+- Verify: the function's own test is keyed by the new path (sparse.linalg.expm_multiply); identity.fn-pkpd-expm-multiply
+  keeps its name. Bits: none move (the same body). Recoverable at: `6e3cb34ef2`. No patch: not an experiment.

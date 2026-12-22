@@ -46,3 +46,23 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `permutation_test` p-values always from random permutations, `(count + 1) / (n_resamples + 1)` | exact when the distinct rearrangements number at most `n_resamples`: `count / n_max`, the null every rearrangement once | Nothing; a small sample's p-value is now SciPy's exact one |
 | `mojolearn.resample.STATISTICS`, `METHODS`, `ALTERNATIVES` | `mojolearn.stats.STATISTICS`, `METHODS`, `ALTERNATIVES` | Import from `stats` |
 | `resample.monte_carlo_integrate(..., i_first, numeric_mode)` and `resample.resample_indices(..., numeric_mode)` positional | keyword-only | Pass `i_first=` and `numeric_mode=` by keyword |
+
+## Linear algebra
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| `linalg.qr(a, mode='reduced', *, device)`, numpy's modes `'reduced'`, `'complete'`, `'r'`, `'raw'`; a `QRResult` | `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True, *, device)`, SciPy's modes `'full'` (or `'qr'`), `'economic'`, `'r'`, `'raw'`; a plain tuple | Pass `mode='economic'` for the old default; `'complete'` is `'full'` |
+| `qr(a, mode='r')` returned R, (N, N) for a tall a | the tuple `(R,)`, R (M, N) (zero rows below the N x N factor) | `r, = qr(a, mode='r')`; take `r[:n]` for the square factor |
+| `qr(a, mode='raw')` returned `(h, tau)`, h (N, M) | `((qr, tau), R)`, qr (M, N) (geqrf's array as SciPy returns it), R (K, N) | `(qr, tau), r = qr(a, mode='raw')`; `qr` is the old `h.T` |
+| `linalg.svd(a, full_matrices, compute_uv, hermitian)`; an `SVDResult` | `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd', *, hermitian=False)`; a plain tuple `(U, s, Vh)` | Pass `hermitian=` by keyword |
+| `linalg.svdvals(a, *, device)`, `linalg.lu_factor(a, *, numeric_mode, device)` | `svdvals(a, overwrite_a=False, check_finite=True, ...)`, `lu_factor(a, overwrite_a=False, check_finite=True, ...)` | Nothing |
+| `linalg.lu_solve(lu_and_piv, b, *, ..., trans=0, ...)` | `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True, *, ...)` | Nothing; `trans` may be passed third |
+| `linalg.solve(a, b, *, numeric_mode, device)` (numpy's); a singular a gave non-finite x with a warning | `solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None, transposed=False, *, ...)` (SciPy's); a singular a raises `LinAlgError` | Catch the error where you tested x for non-finite values |
+| `linalg.lstsq(a, b, rcond=None, ...)`, the cut eps * max(M, N) | `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None, *, ...)`, the cut eps (SciPy's) | Rename `rcond=` to `cond=`; pass `cond=eps * max(M, N)` for the old cut |
+| `lstsq` residuals empty when rank < N < M | NaN, one per column (SciPy's) | Test the residues for NaN |
+| `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd`, `svdvals` refused stacks and empty arrays | stacks (..., M, N) and empty inputs answered as SciPy's | Nothing |
+| `linalg.expm` refused above 17 x 17 and stacks of rank above 3 | any order and any stack rank | Nothing |
+| `linalg.matmul` refused an operand with a zero extent | a zero inner extent gives zeros, a zero outer extent an empty product (numpy's) | Nothing |
+| `mojolearn.linalg.expm_multiply` | `mojolearn.sparse.linalg.expm_multiply` (SciPy's module) | Import from `sparse.linalg` |
+| `mojolearn.linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16`, `has_bf16` | `linalg.to_bf16`, `from_bf16`, `matmul_bf16` (in the fast Apple library they run its own kernels); `linalg.profile().has_bf16` | Call the `linalg` names |
+| `linalg.to_bf16` flushed float32 subnormals to zero in the identical build | rounds them to nearest even, kept (one rounding in every build) | Nothing |

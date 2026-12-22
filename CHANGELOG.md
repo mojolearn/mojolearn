@@ -244,7 +244,37 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `cho_factor` does, and `cond` takes `inv`'s inverse.
 - **One sign rule for `svd` and `qr`.** `svd` signs each column of U so that its largest entry is positive, with Vh's
   rows following; `qr` makes R's diagonal non-negative. The rule is the same on every route and every device, so
-  some factors change sign. `qr`'s default mode is now NumPy's, `'reduced'` (it was `'r'`).
+  some factors change sign.
+- **`linalg` follows SciPy.** The functions of `linalg` take `scipy.linalg`'s arguments, defaults and return forms,
+  as SciPy 1.18 gives them:
+  - `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True)`: the default is SciPy's
+    `'full'` (Q (M, M), R (M, N)); the modes are `'full'` (or `'qr'`), `'economic'`, `'r'` and `'raw'`; `'r'` returns
+    the tuple `(R,)` with R (M, N), `'raw'` returns `((qr, tau), R)` with qr (M, N); the results are plain tuples.
+    `pivoting=True` is refused.
+  - `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd', *,
+    hermitian=False)` returns the tuple `(U, s, Vh)`; `lapack_driver='gesvd'` is refused. `svdvals(a, overwrite_a,
+    check_finite)`, `lu_factor(a, overwrite_a, check_finite)`.
+  - `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True)`: `trans` is the third positional
+    argument.
+  - `solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None,
+    transposed=False)`: an exactly singular matrix raises `LinAlgError` ("A singular matrix detected: slice(s) [0]
+    are singular."), where it returned non-finite values with a warning; `assume_a` reads only the part of a SciPy's
+    solver for that structure reads (`'pos'` solves by Cholesky).
+  - `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None)`: `cond`
+    for NumPy's `rcond`; its default cut is float32's epsilon times the largest singular value (it was that times
+    max(M, N)); the residues of a matrix of rank below N are NaN; `'gelsy'` and `'gelss'` are refused.
+  - `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd` and `svdvals` take stacks of matrices (..., M, N) and
+    answer an empty input as SciPy does (they refused both).
+  - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank.
+  - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
+  Results and their bits change wherever a default or a result changed, on every device together.
+- **`expm_multiply` is in `sparse.linalg`.** `linalg.expm_multiply` is now `sparse.linalg.expm_multiply`, SciPy's
+  place for it, in every language. The old name is gone.
+- **One bfloat16 rounding; `linalg_fast` is gone.** Every conversion to bfloat16 rounds to nearest even with
+  subnormal numbers kept, as PyTorch's `Tensor.to(torch.bfloat16)` (the identical build flushed them to zero first),
+  so a bfloat16 subnormal converts back to itself; bits change for subnormal inputs only. The module `linalg_fast` is
+  removed: `linalg.to_bf16`, `from_bf16` and `matmul_bf16` run the fast Apple library's own bfloat16 kernels there,
+  and `linalg_fast.has_bf16()` is `linalg.profile()`'s field `has_bf16`.
 - **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are
   unchanged except where a cutoff falls among subnormal numbers.
 
