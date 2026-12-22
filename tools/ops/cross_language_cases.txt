@@ -86,46 +86,46 @@ cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integrati
 heat	function	pde.heat	-	a time-stepped partial differential equation
 simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core)
 # ---- families with no case, and why
-family	BAYES	-	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes
-family	CAUSAL	-	-	every causal estimator takes nested models (a list value); covered by its functions in verify
-family	CD	-	-	the coordinate-descent estimators' entries fit through cross-validation folds of a list value
-family	CNN	-	-	CNNClassifier takes input_shape as a list value, which no case here passes
-family	CONFORMAL	-	-	every conformal estimator takes a nested model (a reference)
-family	COPULA	-	-	no entry with a fitted digest on the shared fixture
-family	CROSS_VENDOR	-	-	the multi-device drivers: the joint AMD + NVIDIA test (docs/verification/CROSS_VENDOR_ONCE.md)
-family	DISCRIMINANT	-	-	no entry with a fitted digest on the shared fixture in the plain form
-family	ENSEMBLE	-	-	every ensemble takes nested models (a list value or a reference)
-family	FFT	-	-	spherical transforms take no fit on the fixture; the fft functions are the numerics
-family	FORECAST	-	-	the forecasters fit a series (no X): another fit form than the cases here
-family	FORECAST_SEQ	-	-	the forecasters fit a series (no X): another fit form than the cases here
-family	FORECAST_X	-	-	the forecasters fit a series (no X): another fit form than the cases here
-family	GEOSTAT	-	-	the kriging entries fit two-feature coordinates with a variogram object (a reference)
-family	HDBSCAN	-	-	no entry with a fitted digest in the plain form
-family	HIERARCHY	-	-	covered by the function linkage (cluster.hierarchy.linkage)
-family	KERNEL_SVM	-	-	SVC and SVR have no plain entry with a fitted digest
-family	LINEAR_SVM	-	-	LinearSVC and LinearSVR have no plain entry with a fitted digest
-family	LM_BYTE	-	-	the language model trainers take a parameter array and a schedule text: the step is covered by the functions lm_embedding, lm_rms_norm and lm_linear
-family	LM_CAUSAL	-	-	a causal language model needs a checkpoint file: its step is covered by the functions lm_embedding, lm_rms_norm and lm_linear
-family	LM_TOKENIZER	-	-	the tokenizers take byte tables and text inputs, another input form than the cases here
-family	MIXEDMODELS	-	-	mixed models take their data in the constructor (another fit form)
-family	NEIGHBORS	-	-	the indexes answer neighbors (several outputs), not one array
-family	NLME	-	-	nonlinear mixed effects take a records fixture with list values
-family	NN_BLOCK	-	-	blocks need their weights loaded (a fill rule); the layers are covered by the neural functions
-family	NN_GENERATOR	-	-	a generator samples from a trained model (a reference)
-family	NN_LAYER	-	-	layers are driven by a Session (references); covered by the neural functions
-family	NN_OPTIM	-	-	optimizers step a parameter group made by another class (a reference); covered by mlp's adam training
-family	NN_SCHEDULE	-	-	learning-rate schedules are read by a trainer (a reference); covered by mlp's training
-family	NN_SEQUENTIAL	-	-	Sequential is built by method calls (linear, relu, compile) before its fit; covered by mlp and scvi
-family	NN_SESSION	-	-	a Session's tensors are references between calls; covered by the neural functions and mlp
-family	RANDSTREAM	-	-	random streams are values read by other estimators, with no fit
-family	SELECT	-	-	feature selectors take a scoring function or a nested model
-family	SEQMC	-	-	particle filters take a state-space model object (a reference)
-family	SEQUENCE	-	-	the recurrent estimators read X as rank-3 sequences, another input form than the cases here
-family	SIGNAL	-	-	change-point and wavelet entries have no plain entry with a fitted digest
-family	SPECTRAL	-	-	spectral clustering and embedding have no plain entry with a fitted digest
-family	SPLIT	-	-	splitters answer index lists (several outputs per fold), not one array
-family	STATESPACE	-	-	the Kalman filters take their models in the constructor (another fit form)
-family	SURVIVAL	-	-	the survival fitters take durations and events (another fit form)
-family	SURVX	-	-	the competing-risk fitters take list values
-family	TEXT_FEATURES	-	-	the text vectorizers take text inputs, another input form than the cases here
-family	TSNE	-	-	TSNE answers its embedding only through fit_transform, not a fitted digest with a method
+BAYES	family	BAYES	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes
+CAUSAL	family	CAUSAL	-	every causal estimator takes nested models (a list value); covered by its functions in verify
+CD	family	CD	-	the coordinate-descent estimators' entries fit through cross-validation folds of a list value
+CNN	family	CNN	-	CNNClassifier takes input_shape as a list value, which no case here passes
+CONFORMAL	family	CONFORMAL	-	every conformal estimator takes a nested model (a reference)
+COPULA	family	COPULA	-	no entry with a fitted digest on the shared fixture
+CROSS_VENDOR	family	CROSS_VENDOR	-	the multi-device drivers: the joint AMD + NVIDIA test (docs/verification/CROSS_VENDOR_ONCE.md)
+DISCRIMINANT	family	DISCRIMINANT	-	no entry with a fitted digest on the shared fixture in the plain form
+ENSEMBLE	family	ENSEMBLE	-	every ensemble takes nested models (a list value or a reference)
+FFT	family	FFT	-	spherical transforms take no fit on the fixture; the fft functions are the numerics
+FORECAST	family	FORECAST	-	the forecasters fit a series (no X): another fit form than the cases here
+FORECAST_SEQ	family	FORECAST_SEQ	-	the forecasters fit a series (no X): another fit form than the cases here
+FORECAST_X	family	FORECAST_X	-	the forecasters fit a series (no X): another fit form than the cases here
+GEOSTAT	family	GEOSTAT	-	the kriging entries fit two-feature coordinates with a variogram object (a reference)
+HDBSCAN	family	HDBSCAN	-	no entry with a fitted digest in the plain form
+HIERARCHY	family	HIERARCHY	-	covered by the function linkage (cluster.hierarchy.linkage)
+KERNEL_SVM	family	KERNEL_SVM	-	SVC and SVR have no plain entry with a fitted digest
+LINEAR_SVM	family	LINEAR_SVM	-	LinearSVC and LinearSVR have no plain entry with a fitted digest
+LM_BYTE	family	LM_BYTE	-	the language model trainers take a parameter array and a schedule text: the step is covered by the functions lm_embedding, lm_rms_norm and lm_linear
+LM_CAUSAL	family	LM_CAUSAL	-	a causal language model needs a checkpoint file: its step is covered by the functions lm_embedding, lm_rms_norm and lm_linear
+LM_TOKENIZER	family	LM_TOKENIZER	-	the tokenizers take byte tables and text inputs, another input form than the cases here
+MIXEDMODELS	family	MIXEDMODELS	-	mixed models take their data in the constructor (another fit form)
+NEIGHBORS	family	NEIGHBORS	-	the indexes answer neighbors (several outputs), not one array
+NLME	family	NLME	-	nonlinear mixed effects take a records fixture with list values
+NN_BLOCK	family	NN_BLOCK	-	blocks need their weights loaded (a fill rule); the layers are covered by the neural functions
+NN_GENERATOR	family	NN_GENERATOR	-	a generator samples from a trained model (a reference)
+NN_LAYER	family	NN_LAYER	-	layers are driven by a Session (references); covered by the neural functions
+NN_OPTIM	family	NN_OPTIM	-	optimizers step a parameter group made by another class (a reference); covered by mlp's adam training
+NN_SCHEDULE	family	NN_SCHEDULE	-	learning-rate schedules are read by a trainer (a reference); covered by mlp's training
+NN_SEQUENTIAL	family	NN_SEQUENTIAL	-	Sequential is built by method calls (linear, relu, compile) before its fit; covered by mlp and scvi
+NN_SESSION	family	NN_SESSION	-	a Session's tensors are references between calls; covered by the neural functions and mlp
+RANDSTREAM	family	RANDSTREAM	-	random streams are values read by other estimators, with no fit
+SELECT	family	SELECT	-	feature selectors take a scoring function or a nested model
+SEQMC	family	SEQMC	-	particle filters take a state-space model object (a reference)
+SEQUENCE	family	SEQUENCE	-	the recurrent estimators read X as rank-3 sequences, another input form than the cases here
+SIGNAL	family	SIGNAL	-	change-point and wavelet entries have no plain entry with a fitted digest
+SPECTRAL	family	SPECTRAL	-	spectral clustering and embedding have no plain entry with a fitted digest
+SPLIT	family	SPLIT	-	splitters answer index lists (several outputs per fold), not one array
+STATESPACE	family	STATESPACE	-	the Kalman filters take their models in the constructor (another fit form)
+SURVIVAL	family	SURVIVAL	-	the survival fitters take durations and events (another fit form)
+SURVX	family	SURVX	-	the competing-risk fitters take list values
+TEXT_FEATURES	family	TEXT_FEATURES	-	the text vectorizers take text inputs, another input form than the cases here
+TSNE	family	TSNE	-	TSNE answers its embedding only through fit_transform, not a fitted digest with a method
