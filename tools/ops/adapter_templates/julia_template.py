@@ -1994,7 +1994,7 @@ def _xl_states_jl(plans, offered, by_path, methods):
     """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Julia runner, as a
     Julia user writes them: `data = ML.SingleCellData()`, `set(data, X; slot = "X", key = "")`, the generated
     write_h5ad / `back = ML.adapters.h5ad.read_h5ad(; path = p)` (the container it returns), `get(back; slot, key).data`;
-    `program = ML.import_model(; source = ...)`, `run(program, Dict(name => x))` and the first item of its per-output
+    `program = ML.import_model(; source = ...)`, `run(program; arrays = Dict(name => x))` and the first item of its per-output
     list. The names are the ones this template offers (julia_offered, julia_functions); the h5ad file goes in a
     directory the runner makes (mktempdir) and removes."""
     states = cross_language.state_cases(plans)
@@ -2046,7 +2046,10 @@ def _xl_states_jl(plans, offered, by_path, methods):
                     # (the input's elements all `fill`: Julia's column-major Array of the stated extents holds the same
                     # bytes the core reads row-major)
                     "            x = fill(Float32(%r), %s)" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
-                    "            answer = ML.%s(program, Dict(%s => x))" % (run, jl_string(c["input"])),
+                    # (audit w651a: the inputs by name are the `arrays` keyword, a Dict of the declared input names,
+                    # src/runtime.jl _call_rich's named-block branch; a Dict given by POSITION is one array item, which
+                    # the block cannot describe)
+                    "            answer = ML.%s(program; arrays = Dict(%s => x))" % (run, jl_string(c["input"])),
                     "            # (the per-output list's first item; one array answered as itself)",
                     "            answer_line(%s, %s, answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ?"
                     " first(answer) : answer)" % (jl_string(c["case"]), jl_string(c["output"])),
