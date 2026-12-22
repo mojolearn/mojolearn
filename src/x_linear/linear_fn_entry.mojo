@@ -67,6 +67,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_linear.lars import LARS_GRAM, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
 from x_linear.cd import ecv_path_base, ecv_path_words
+from solver.impl.cd_selection import cd_seed_word  # lane w689: random_state's low 32 bits as a signed request word
 
 comptime LMF_ABI = "mojolearn.linear_model.functions.v1"
 comptime LMF_RIDGE_REGRESSION = 0
@@ -364,9 +365,12 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var has_init = a[4] != 0
     # lane w689: ip[10] selection (ints 15: 0 'cyclic', 1 'random') and ip[11] random_state (ints 16), the
     # cross-validated fit's ECV_IP_RANDOM / ECV_IP_SEED; each alpha k of the path draws its own order (call k)
+    var random_word = 0
+    if fn_word_int(q, _I + 7) != 0:
+        random_word = 1
+    var seed_word = Int(cd_seed_word(fn_word_int(q, _I + 8)))
     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
-                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0,
-                         1 if fn_word_int(q, _I + 7) != 0 else 0, fn_word_int(q, _I + 8)]
+                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word]
     var fp: List[Float64] = [f[1], f[2], l1_ratio]
     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
         fp.append(explicit[k])

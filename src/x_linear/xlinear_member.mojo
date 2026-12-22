@@ -176,6 +176,7 @@ from x_linear.lars import LARS_RECORD_B, lars_path_words
 from x_linear.logcv import logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
+from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as a signed request word
 from x_decomp.ops import FP, IP
 from x_linear.door_run import xl_class_prep_run, xl_row_weights_check
 from core.base_helpers_calls import base_gather_rows_bytes
@@ -1373,7 +1374,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     # lane w689 (scikit-learn's selection='random' and random_state): the member's last two words, after the
     # l1_ratios and the alphas (x_linear/xlinear_schema.mojo's finish), read once per fit
     ip[ECV_IP_RANDOM] = 1 if p[10 + listed] != 0.0 else 0
-    ip[ECV_IP_SEED] = Int(p[11 + listed])
+    ip[ECV_IP_SEED] = Int(cd_seed_word(Int(p[11 + listed])))  # the low 32 bits as a signed word (an Int32 request)
     var fp: List[Float64] = [p[3], p[4]]
     for i in range(listed):  # driver-loop: over the l1_ratio and alpha grids
         fp.append(p[10 + i])
