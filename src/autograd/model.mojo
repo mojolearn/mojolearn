@@ -3634,10 +3634,11 @@ def _model_fit_state[
     var weighted = len(cfg.class_weight) > 0
     if weighted:
         if (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
-            raise Error("ValueError: Sequential.fit: configure(weight=) weights the classes of cross_entropy or nll "
+            # (lane w650: the weight is the loss object's, CrossEntropyLoss(weight=) / NLLLoss(weight=); the texts only)
+            raise Error("ValueError: Sequential.fit: a loss weight= weights the classes of CrossEntropyLoss or NLLLoss "
                         + "on class labels (one label a sample)")
         if len(cfg.class_weight) != spec.out_features():
-            raise Error("ValueError: Sequential.fit: configure(weight=) holds " + String(len(cfg.class_weight))
+            raise Error("ValueError: Sequential.fit: the loss's weight= holds " + String(len(cfg.class_weight))
                         + " weights; the model scores " + String(spec.out_features()) + " classes (one weight a "
                         + "class, as torch's weight)")
     # lane w600a (merging w601a): cross_entropy keeps its code and its class-code target, and model_loss runs the ONE
@@ -4228,7 +4229,7 @@ def _model_fit_state[
                             + "is a mean over its valid rows, not its rows; fit without devices")
             if len(cfg.class_weight) > 0:
                 # lane w600a (S2): a weighted mean divides by the kept targets' weights, not the rows
-                raise Error("ValueError: Sequential.fit(devices=): configure(weight=) makes a shard's loss a mean over "
+                raise Error("ValueError: Sequential.fit(devices=): a loss weight= makes a shard's loss a mean over "
                             + "its targets' weights, not its rows; fit without devices")
             # audit-dist (2026-12-07): token_cross_entropy compiled with ignore_index is a mean over the tokens that
             # are not ignored (autograd/lm_head_ignore.mojo), so a shard's weight is not its rows / B either
