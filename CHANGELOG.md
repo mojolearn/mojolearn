@@ -574,6 +574,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   and y of different shapes as SciPy does: the axes other than `axis` broadcast and the shorter signal is
   zero-padded along `axis`. `get_window` and every function given a window name refuse a bad name, parameters a
   window does not take, a missing parameter and a length that is not a positive integer in SciPy 1.18's words.
+  `get_window` takes a bool `Nx` as the integer it is (`True`: one point) and refuses an `fftbins` that is not a
+  bool, as SciPy 1.18 does.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the

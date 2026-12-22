@@ -185,6 +185,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `csd(x, y)` refused x and y of different shapes | SciPy's rule: the axes other than `axis` broadcast (counted from the end; a negative `axis` when the ranks differ), the shorter signal is zero-padded along `axis` | Nothing |
 | a bad `average` was refused as `average must be "median" or "mean", got ...` | SciPy's words: `Parameter average='...' must be 'median' or 'mean'!` | Match the new message if you test it |
 | window refusals said "Unknown window type." / "The 'kaiser' window needs one or more parameters -- pass a tuple."; `get_window` said "Nx must be a positive integer" | SciPy 1.18's words: "Invalid window name '...' in parameter window=...!", "'...' does not allow parameters, but window=...!", "'...' must have parameters, but window=...!", "Parameter Nx=... is not a positive integer" (checked before the window, as SciPy) | Match the new messages if you test them |
+| `get_window(window, Nx)` refused a bool `Nx` ("Nx must be an integer, not bool") and took any truthy `fftbins` (`1`, `0`, ...) | SciPy 1.18's rule: a bool `Nx` is its integer (`True` gives one point, `False` is refused as `Parameter Nx=False is not a positive integer`); `fftbins` must be `True` or `False` (`Parameter fftbins=1 is not of type bool!`) | Pass `fftbins=True` / `False` |
 
 ## NumPy-level functions
 
