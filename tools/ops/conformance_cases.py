@@ -30,6 +30,18 @@ then the record's VALUE as a pre-order token stream of the JSON value:
 <text> escapes: "\\\\" a backslash, "\\t" a TAB, "\\n" a newline, "\\r" a CR, "\\xNN" any other byte below 0x20.
 Lines starting "#" are comments; the header gives the source hashes and `# count <kind> <n>` per kind.
 
+A STATE A CALL RETURNS (lane w632, 2026-12-23; docs/plans/CONFORMANCE_MEMBER_CASES.md 8.3). A member case binds a state
+that a function (read_h5ad's `adata`, import_model's `program`, importers.onnx.read's `graph`) or a method returns in
+ONE form, `"states": [{"of": <output>, "at": <index, default 0>, "as": "$name"}]` on the call, never by the call's own
+`as`: the call's `as` names its ANSWER (its fields, read by `ref` / `from` / `same_as`), `states` names each state taken
+out of it, by output name (a function of several state outputs takes each by its name; an output of several states,
+cross_validate's `estimator`, each by `at`). The state is the case's from then on (`on` / `ref`), freed once at the
+case's end, also when a later call of the case fails (member_cases_run.h mc_take_states / mc_case_free: the one runner
+of the member cases, AGENTS.md "All testing is in verify"). The reader refuses, in words: `on` naming a call's answer
+(it says to take the state with `states`); `as` on a function every output of which is a state (it answers nothing
+else to name); and `states` naming an output the function's manifest marks as no state (`_state_output`). A value text
+"{case_dir}" is the case directory wherever a text is read (mc_text: values, construct values, files, expectations).
+
 Serial by nature: one pass over two small JSON documents and the few member case files, once per generator run (no
 product code; the work is a few hundred small records).
 """
@@ -1507,8 +1519,24 @@ def _refused_everywhere(refusal):
 
 def _state(case, ref, call):
     if not isinstance(ref, str) or ref not in case.states:
-        case.fail("on %r: no such state (the case's $self, or a make / load / clone's as)" % (ref,), call)
+        if isinstance(ref, str) and ref in case.outputs:
+            # (lane w632: the held read-back calls of lane w631 named read_h5ad's answer with `as` and called `get` on
+            # it: the answer is a call's fields, the state in it is taken with `states` (module note))
+            case.fail("on %r: no such state: %s is a call's answer (its as); a state a call returns is taken with "
+                      "\"states\": [{\"of\": <the output>, \"as\": %s}] on that call" % (ref, ref, json.dumps(ref)),
+                      call)
+        case.fail("on %r: no such state (the case's $self, a make / load / clone's as, or a call's states)" % (ref,),
+                  call)
     return case.states[ref]
+
+
+def _state_output(o):
+    """True for a manifest output that answers states, the outputs a call's `states` takes (module note): kind "state"
+    (one state as its [family, handle] words: read_h5ad's adata), "state_family" (n (family, handle) rows:
+    cross_validate's estimator), "handle_family" (one handle of a known family: lm_corpus.prepare's corpus) or dtype
+    ESTIMATOR (handles alone: from_nmtran)."""
+    return o.get("kind") == "state" or "state_family" in o or "handle_family" in o \
+        or str(o.get("dtype", "")).upper() == "ESTIMATOR"
 
 
 def _as(case, c, call, required=False):
@@ -1534,6 +1562,7 @@ def _call(case, c, index, man):
          "expect": [], "refusal": refusal}
     outputs = None
     positions = frozenset()  # lane core8 (mrun-g2): the outputs the manifest marks as positions
+    fn_outputs = None  # lane w632: a function call's manifest outputs (its state outputs: `_state_output`)
     cls = None
     if op in ("method", "attribute", "save", "clone", "set_params", "digest", "result", "training_digest",
               "get_param", "present", "get_params", "closed", "items_refuse", "state_save", "attribute_cm"):
@@ -1592,6 +1621,7 @@ def _call(case, c, index, man):
         # Julia and MATLAB, which answer them from 1, failed fn444 resample_indices' range [0, 4999] on 5000 and py107
         # fingerprint_kneighbors' not_in [29] on 30; the function's manifest outputs mark them as a method's do)
         positions = _positions_of(f.get("outputs")) if f else frozenset()
+        fn_outputs = list(f.get("outputs") or []) if f else None
     elif op == "result":
         name = c["result"]
         if not isinstance(name, str) or not name:
@@ -1719,6 +1749,11 @@ def _call(case, c, index, man):
     if op == "function" and "classes" in c:
         case.fail("classes is a method call's", index)
     n["as"] = _as(case, c, index, required=op in ("load", "make", "clone", "state_save", "state_load"))
+    if n["as"] and fn_outputs and all(_state_output(o) for o in fn_outputs):
+        # lane w632 (module note): such a function answers its states and nothing else to name; the state is taken by
+        # `states`, so a later `on` finds it (lane w631's held read_h5ad call named its answer and called get on that)
+        case.fail("as %s: %s answers only states (%s): take each with \"states\": [{\"of\": <the output>, \"as\": "
+                  "<a new $name>}]" % (n["as"], n["name"], ", ".join(o.get("name", "?") for o in fn_outputs)), index)
     n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
     if n["expect"] and _refused_everywhere(refusal):
         case.fail("a call refused on every column expects no outputs", index)
@@ -1746,6 +1781,13 @@ def _call(case, c, index, man):
                 case.fail("a state taken is {of (the output), at (its index, default 0), as}", index)
             if outputs is not None and not _has_output(outputs, s["of"]):
                 case.fail("states: the call answers no output %s" % s["of"], index)
+            if fn_outputs and not lenient and not any(o.get("name") == s["of"] and _state_output(o)
+                                                      for o in fn_outputs):
+                # lane w632: a function's states are its state outputs only (`_state_output`; its entry-made RESULT
+                # fields beside them are no states)
+                case.fail("states: %s has no state output %s (its state outputs: %s)" % (
+                    n["name"], s["of"], ", ".join(o.get("name", "?") for o in fn_outputs if _state_output(o))
+                    or "none"), index)
             name = _as(case, s, index, required=True)
             case.states[name] = None  # its class is the core's answer: later calls are not checked by name
             taken.append({"of": s["of"], "at": at, "as": name})

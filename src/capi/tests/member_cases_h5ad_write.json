@@ -186,6 +186,85 @@
        "ref": "$self"
       }
      ]
+    },
+    {
+     "function": "adapters.h5ad.read_h5ad",
+     "values": [
+      {
+       "key": "path",
+       "kind": "str",
+       "text": "{case_dir}/member_cases_h5ad_write.h5ad"
+      }
+     ],
+     "states": [
+      {
+       "of": "adata",
+       "as": "$back"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "X"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": ""
+      }
+     ],
+     "expect": [
+      {
+       "same_as": "$x0"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "obsm"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "X_pca"
+      }
+     ],
+     "expect": [
+      {
+       "same_as": "$p0"
+      }
+     ]
+    },
+    {
+     "method": "get",
+     "on": "$back",
+     "values": [
+      {
+       "key": "slot",
+       "kind": "str",
+       "text": "layers"
+      },
+      {
+       "key": "key",
+       "kind": "str",
+       "text": "counts"
+      }
+     ],
+     "expect": [
+      {
+       "same_as": "$c0"
+      }
+     ]
     }
    ]
   },
