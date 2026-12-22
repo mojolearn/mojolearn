@@ -603,6 +603,20 @@ def test_a_model_file_struct_with_a_core_load_writes_the_traits_load_over():
     assert "def load(" not in plain
 
 
+def test_a_model_file_struct_with_a_core_save_writes_the_traits_save_over():
+    # lane w685 (STRUCT_OVERLOADS): Sequential's core method save(path, optimizer) is an overload beside the trait's
+    # save() (the model file's bytes): the struct writes save() itself, and generation does not fail on the helper
+    save = method("save", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                  outputs=[{"name": "result", "kind": "none", "dtype": None, "shape": None, "role": "values"}])
+    text = render(manifest([estimator("Seq", methods=[method(), save], model_file=True)]))[OUT]
+    struct = text.split("struct Seq(")[1].split("\nstruct ")[0]
+    assert struct.count("    def save(self) raises -> List[UInt8]:") == 1
+    assert struct.count("    def save(") == 2
+    plain = render(manifest([estimator("T", model_file=True)]))[OUT].split("struct T(")[1].split("\nstruct ")[0]
+    assert "def save(" not in plain
+
+
 def test_a_core_member_named_core_words_fails_generation():
     # lane mojo-compact: the trait's required method is a helper of every struct (the names rule: generation fails)
     clash = method("core_words", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
