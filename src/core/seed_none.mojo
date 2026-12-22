@@ -27,9 +27,7 @@ THE TABLE: what None means, per caller group
                         stats.bootstrap's resamples and stats.permutation_test's random
                         rearrangements with rng=None (resample/fn_entry.mojo `_seed`: SciPy's
                         default_rng(None), new draws each call; the exact permutation test
-                        reads no seed; lane w602a, T2), mojolearn.nn.init's draws with
-                        generator=None (training/nn_init_run.mojo `NnInitStream.take`: torch's
-                        global generator, new draws each call; lane w682)
+                        reads no seed; lane w602a, T2)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
   SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, Conv1d/Conv2d, GCNConv,     fixed seed 0
