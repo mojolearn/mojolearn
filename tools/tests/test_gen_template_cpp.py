@@ -744,3 +744,11 @@ def test_another_operation_returning_the_model_returns_it():
     assert cpp.method_form(estimator([fit(), m]), m) == ("self_call", None)
     text = header(estimator([fit(), m]))
     assert "Toy &partial_reset(" in text and "(void)call_result(" in text and "return *this;" in text
+
+
+def test_a_required_in_place_array_is_the_callers_own():
+    # lane w620c (a parity defect: clip_grad_norm_ was left out of C++, "the C++ runtime passes arrays read-only"):
+    # a required in-place array is offered, the caller's own array written by the core; an optional one (an out=) is
+    # still not taken (the answer comes back)
+    assert cpp.function_reason({"arrays": [{"name": "grads", "inplace": True}]}) is None
+    assert cpp.function_reason({"arrays": [{"name": "out", "inplace": True, "optional": True}]}) is None

@@ -2330,9 +2330,12 @@ def function_reason(f):
     # (2026-12-14: only a REQUIRED in-place array leaves the function out; an optional one (fft.fft's / fft.fftn's out=)
     # is not taken by the C++ wrapper, which gets the answer back instead: function_lines drops it from the arrays.
     # Before, the whole function was missing in C++ while every other language offered it)
-    inplace = [a["name"] for a in f.get("arrays", []) if a.get("inplace") and not a.get("optional")]
-    if inplace:
-        return "writes %s in place: the C++ runtime passes arrays read-only in this pass" % ", ".join(inplace)
+    # (lane w620c, a parity defect: a REQUIRED in-place array, clip_grad_norm_'s grads, left the function out of C++,
+    # "the C++ runtime passes arrays read-only in this pass", while Go, Rust, Julia, Lean and Mojo hand the caller's own
+    # arrays and the core writes them in place. The C++ wrapper hands them the same way: each Input views the caller's
+    # buffer, which the core writes through the pointer it was given (the caller's array is not const: the C++ rule
+    # for writing an object through a pointer to it); its doc line says so. An OPTIONAL one (an out=) is still not
+    # taken, the answer comes back, function_lines)
     return None
 
 
@@ -2518,6 +2521,11 @@ def function_lines(f, scope_names, scope, mode=None):
                                                                          "const %s &, " % struct if struct else ""))
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
+    written = [a for a in order if arrays[a].get("inplace")]
+    if written:
+        # lane w620c (function_reason): a required in-place array is the caller's own, written by the core
+        out.append("/// %s: written IN PLACE by the core (pass your own writable arrays: each Input views it)." %
+                   ", ".join(written))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
     by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
