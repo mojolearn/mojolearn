@@ -1,8 +1,9 @@
 function varargout = from_bf16(varargin)
-%FROM_BF16  Bfloat16 bits to float32, exactly.
+%FROM_BF16  Bfloat16 bits to float32, exactly (a bfloat16 is the top half of a float32). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the widening runs on that library's own BF16 kernel, with the same words.
 %   [values] = mojolearn.linalg.from_bf16(bits, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     bits: an array (BF16).
+%     numeric_mode: Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own BF16 kernel) (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: values
 %

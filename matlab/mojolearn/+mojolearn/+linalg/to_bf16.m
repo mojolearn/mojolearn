@@ -1,8 +1,9 @@
 function varargout = to_bf16(varargin)
-%TO_BF16  Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+%TO_BF16  Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every column and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).
 %   [bits] = mojolearn.linalg.to_bf16(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
+%     numeric_mode: Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own BF16 kernel) (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: bits
 %

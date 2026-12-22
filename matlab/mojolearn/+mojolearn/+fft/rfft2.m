@@ -1,12 +1,15 @@
 function varargout = rfft2(varargin)
-%RFFT2  Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
-%   [result] = mojolearn.fft.rfft2(a, s, axes, norm, out, Name, Value, ...)
+%RFFT2  Two-dimensional discrete Fourier transform of real input (scipy.fft.rfft2): rfftn over the last two axes by default.
+%   [result] = mojolearn.fft.rfft2(x, s, axes, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/C64).
+%     x: an array (F32/C64).
 %     out: an array (F32/C64), optional.
 %     s: Lengths along axes (tuple|list|None, default null).
 %     axes: Axes to transform; (-2, -1) by default (tuple|list|None, default [-2, -1]).
 %     norm: Scaling over the product of the transformed lengths (str|None, default null).
+%     overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer (bool, default false).
+%     workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given (int|None, default null).
+%     plan: Reserved for a precomputed plan, as in SciPy: any value other than None is refused (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %     pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64 (bool, default false).
 %   Outputs, in this order: result

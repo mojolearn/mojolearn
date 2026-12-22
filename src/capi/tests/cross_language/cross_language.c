@@ -789,101 +789,84 @@ int main(void) {
         function_case("gcn_conv", "neuralops.gcn_conv", "y", v42_n, v42_keys, v42_kinds, v42_numbers, v42_integers, v42_texts, 3, k42, p42, r42, h42, d42);
     }
     {
-        /* cumsum: cumsum */
+        /* linkage: cluster.hierarchy.linkage */
         const int64_t v43_n = 0;
         const char *const *v43_keys = NULL;
         const int64_t *v43_kinds = NULL;
         const double *v43_numbers = NULL;
         const int64_t *v43_integers = NULL;
         const char *const *v43_texts = NULL;
-        static const float a43_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0, (float)5.0, (float)6.0, (float)7.0, (float)8.0, (float)9.0, (float)10.0, (float)11.0, (float)12.0, (float)13.0, (float)14.0, (float)15.0, (float)16.0, (float)17.0, (float)18.0, (float)19.0, (float)20.0, (float)21.0, (float)22.0, (float)23.0, (float)24.0, (float)25.0, (float)26.0, (float)27.0, (float)28.0, (float)29.0, (float)30.0, (float)31.0, (float)32.0, (float)33.0, (float)34.0, (float)35.0, (float)36.0, (float)37.0, (float)38.0, (float)39.0, (float)40.0, (float)41.0, (float)42.0, (float)43.0, (float)44.0, (float)45.0, (float)46.0, (float)47.0, (float)48.0, (float)49.0, (float)50.0, (float)51.0, (float)52.0, (float)53.0, (float)54.0, (float)55.0, (float)56.0, (float)57.0, (float)58.0, (float)59.0, (float)60.0, (float)61.0, (float)62.0, (float)63.0, (float)64.0, (float)65.0, (float)66.0, (float)67.0, (float)68.0, (float)69.0, (float)70.0};
-        static const int64_t s43_0[] = {70};
-        static const char *const k43[] = {"a"};
+        static const float a43_0[] = {(float)1.0, (float)3.0, (float)7.0, (float)15.0, (float)2.0, (float)6.0, (float)14.0, (float)4.0, (float)12.0, (float)8.0};
+        static const int64_t s43_0[] = {10};
+        static const char *const k43[] = {"y"};
         const void *const p43[] = {a43_0};
         static const int64_t r43[] = {1};
         const int64_t *const h43[] = {s43_0};
         static const int64_t d43[] = {MOJOLEARN_DTYPE_F32};
-        function_case("cumsum", "cumsum", "result", v43_n, v43_keys, v43_kinds, v43_numbers, v43_integers, v43_texts, 1, k43, p43, r43, h43, d43);
+        function_case("linkage", "cluster.hierarchy.linkage", "Z", v43_n, v43_keys, v43_kinds, v43_numbers, v43_integers, v43_texts, 1, k43, p43, r43, h43, d43);
     }
     {
-        /* linkage: cluster.hierarchy.linkage */
+        /* inverse: linalg.inv */
         const int64_t v44_n = 0;
         const char *const *v44_keys = NULL;
         const int64_t *v44_kinds = NULL;
         const double *v44_numbers = NULL;
         const int64_t *v44_integers = NULL;
         const char *const *v44_texts = NULL;
-        static const float a44_0[] = {(float)1.0, (float)3.0, (float)7.0, (float)15.0, (float)2.0, (float)6.0, (float)14.0, (float)4.0, (float)12.0, (float)8.0};
-        static const int64_t s44_0[] = {10};
-        static const char *const k44[] = {"y"};
+        static const float a44_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0};
+        static const int64_t s44_0[] = {2, 2};
+        static const char *const k44[] = {"a"};
         const void *const p44[] = {a44_0};
-        static const int64_t r44[] = {1};
+        static const int64_t r44[] = {2};
         const int64_t *const h44[] = {s44_0};
         static const int64_t d44[] = {MOJOLEARN_DTYPE_F32};
-        function_case("linkage", "cluster.hierarchy.linkage", "Z", v44_n, v44_keys, v44_kinds, v44_numbers, v44_integers, v44_texts, 1, k44, p44, r44, h44, d44);
-    }
-    {
-        /* inverse: linalg.inv */
-        const int64_t v45_n = 0;
-        const char *const *v45_keys = NULL;
-        const int64_t *v45_kinds = NULL;
-        const double *v45_numbers = NULL;
-        const int64_t *v45_integers = NULL;
-        const char *const *v45_texts = NULL;
-        static const float a45_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0};
-        static const int64_t s45_0[] = {2, 2};
-        static const char *const k45[] = {"a"};
-        const void *const p45[] = {a45_0};
-        static const int64_t r45[] = {2};
-        const int64_t *const h45[] = {s45_0};
-        static const int64_t d45[] = {MOJOLEARN_DTYPE_F32};
-        function_case("inverse", "linalg.inv", "ainv", v45_n, v45_keys, v45_kinds, v45_numbers, v45_integers, v45_texts, 1, k45, p45, r45, h45, d45);
+        function_case("inverse", "linalg.inv", "ainv", v44_n, v44_keys, v44_kinds, v44_numbers, v44_integers, v44_texts, 1, k44, p44, r44, h44, d44);
     }
     {
         /* cumulative_trapezoid: integrate.cumulative_trapezoid */
-        const int64_t v46_n = 1;
-        static const char *const v46_keys[] = {"initial"};
-        static const int64_t v46_kinds[] = {MOJOLEARN_VALUE_FLOAT};
-        static const double v46_numbers[] = {0.0};
-        static const int64_t v46_integers[] = {0};
-        static const char *const v46_texts[] = {NULL};
-        static const double a46_0[] = {1.0, 2.0, 3.0, 5.0};
-        static const int64_t s46_0[] = {4};
-        static const double a46_1[] = {0.0, 2.0, 6.0, 7.0};
-        static const int64_t s46_1[] = {4};
-        static const char *const k46[] = {"y", "x"};
-        const void *const p46[] = {a46_0, a46_1};
-        static const int64_t r46[] = {1, 1};
-        const int64_t *const h46[] = {s46_0, s46_1};
-        static const int64_t d46[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
-        function_case("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", v46_n, v46_keys, v46_kinds, v46_numbers, v46_integers, v46_texts, 2, k46, p46, r46, h46, d46);
+        const int64_t v45_n = 1;
+        static const char *const v45_keys[] = {"initial"};
+        static const int64_t v45_kinds[] = {MOJOLEARN_VALUE_FLOAT};
+        static const double v45_numbers[] = {0.0};
+        static const int64_t v45_integers[] = {0};
+        static const char *const v45_texts[] = {NULL};
+        static const double a45_0[] = {1.0, 2.0, 3.0, 5.0};
+        static const int64_t s45_0[] = {4};
+        static const double a45_1[] = {0.0, 2.0, 6.0, 7.0};
+        static const int64_t s45_1[] = {4};
+        static const char *const k45[] = {"y", "x"};
+        const void *const p45[] = {a45_0, a45_1};
+        static const int64_t r45[] = {1, 1};
+        const int64_t *const h45[] = {s45_0, s45_1};
+        static const int64_t d45[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
+        function_case("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", v45_n, v45_keys, v45_kinds, v45_numbers, v45_integers, v45_texts, 2, k45, p45, r45, h45, d45);
     }
     {
         /* heat: pde.heat */
-        const int64_t v47_n = 3;
-        static const char *const v47_keys[] = {"diffusivity", "dt", "steps"};
-        static const int64_t v47_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
-        static const double v47_numbers[] = {1.0, 0.1, 1.0};
-        static const int64_t v47_integers[] = {0, 0, INT64_C(1)};
-        static const char *const v47_texts[] = {NULL, NULL, NULL};
-        static const double a47_0[] = {0.0, 1.0, 0.0};
-        static const int64_t s47_0[] = {3};
-        static const char *const k47[] = {"u0"};
-        const void *const p47[] = {a47_0};
-        static const int64_t r47[] = {1};
-        const int64_t *const h47[] = {s47_0};
-        static const int64_t d47[] = {MOJOLEARN_DTYPE_F64};
-        function_case("heat", "pde.heat", "u", v47_n, v47_keys, v47_kinds, v47_numbers, v47_integers, v47_texts, 1, k47, p47, r47, h47, d47);
+        const int64_t v46_n = 3;
+        static const char *const v46_keys[] = {"diffusivity", "dt", "steps"};
+        static const int64_t v46_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT};
+        static const double v46_numbers[] = {1.0, 0.1, 1.0};
+        static const int64_t v46_integers[] = {0, 0, INT64_C(1)};
+        static const char *const v46_texts[] = {NULL, NULL, NULL};
+        static const double a46_0[] = {0.0, 1.0, 0.0};
+        static const int64_t s46_0[] = {3};
+        static const char *const k46[] = {"u0"};
+        const void *const p46[] = {a46_0};
+        static const int64_t r46[] = {1};
+        const int64_t *const h46[] = {s46_0};
+        static const int64_t d46[] = {MOJOLEARN_DTYPE_F64};
+        function_case("heat", "pde.heat", "u", v46_n, v46_keys, v46_kinds, v46_numbers, v46_integers, v46_texts, 1, k46, p46, r46, h46, d46);
     }
     {
         /* simulate_gbm: mcrisk.simulate_gbm */
-        const int64_t v48_n = 7;
-        static const char *const v48_keys[] = {"S0", "mu", "sigma", "T", "n_steps", "n_paths", "random_state"};
-        static const int64_t v48_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        static const double v48_numbers[] = {1.0, 0.25, 0.5, 1.0, 2.0, 2.0, 3.0};
-        static const int64_t v48_integers[] = {0, 0, 0, 0, INT64_C(2), INT64_C(2), INT64_C(3)};
-        static const char *const v48_texts[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-        function_case("simulate_gbm", "mcrisk.simulate_gbm", "paths", v48_n, v48_keys, v48_kinds, v48_numbers, v48_integers, v48_texts, 0, NULL, NULL, NULL, NULL, NULL);
+        const int64_t v47_n = 7;
+        static const char *const v47_keys[] = {"S0", "mu", "sigma", "T", "n_steps", "n_paths", "random_state"};
+        static const int64_t v47_kinds[] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+        static const double v47_numbers[] = {1.0, 0.25, 0.5, 1.0, 2.0, 2.0, 3.0};
+        static const int64_t v47_integers[] = {0, 0, 0, 0, INT64_C(2), INT64_C(2), INT64_C(3)};
+        static const char *const v47_texts[] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+        function_case("simulate_gbm", "mcrisk.simulate_gbm", "paths", v47_n, v47_keys, v47_kinds, v47_numbers, v47_integers, v47_texts, 0, NULL, NULL, NULL, NULL, NULL);
     }
     printf("XLANG_END\t%lld\n", (long long)cases_run);
     return 0;

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 712
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 9640006606419713LL
+#define MOJOLEARN_FUNCTION_COUNT 710
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 796661385463304934LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -135,23 +135,23 @@
  */
 
 #define MOJOLEARN_FN_CUMSUM "cumsum"
-/* cumsum: Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy sums those exactly in an integer type or in float64 and only the float32 sum is built. The sums are float32 with subnormal values flushed to zero, taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's float32 cumsum; beyond 64 values the order differs from numpy's, so the results can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding).
+/* cumsum: Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The result has numpy's dtype: a float32 array is summed in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer sums are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is summed in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 sums flush subnormal values to zero; the float sums are taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's; beyond 64 values the order differs from numpy's, so a float result can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding). The int8 array [100, 100, -128] gives the int64 [100, 200, 72], and with dtype='int8' the int8 [100, -56, 72].
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [...]
+ *   array  a                    data       F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64 [...]
  *   value  axis                 union                  fit_data  default null
  *   value  dtype                enum                   fit       default null
  *   value  out                  refuse_unless_default  construct default null
- *   output result               data   F32 [...]
+ *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_CUMPROD "cumprod"
-/* cumprod: Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy multiplies those exactly in an integer type or in float64 and only the float32 product is built. The products are float32 with subnormal values flushed to zero, taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so the results can differ from numpy's float32 cumprod in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]].
+/* cumprod: Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The result has numpy's dtype: a float32 array is multiplied in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer products are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is multiplied in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 products flush subnormal values to zero; the products are taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so a float result can differ from numpy's in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]]. The int32 array [65536, 65536, 65536, 65536] gives the int64 [65536, 4294967296, 281474976710656, 0] (2**64 wraps to 0).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [...]
+ *   array  a                    data       F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64 [...]
  *   value  axis                 union                  fit_data  default null
  *   value  dtype                enum                   fit       default null
  *   value  out                  refuse_unless_default  construct default null
- *   output result               data   F32 [...]
+ *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_ASTRO_QUATERNION_MULTIPLY "astro.quaternion_multiply"
@@ -1891,11 +1891,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_FFT "fft.fft"
-/* fft.fft: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+/* fft.fft: One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n along axis, scaled by norm. Differences from SciPy: the result is complex64 for every input (SciPy's is complex128 for float64 input; real input is cast once to float32), computed in one fixed order so the same bits come out on the CPU and every GPU; with pairs=True it is float32 (re, im) pairs, a last axis of 2.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axis                 number                 fit_data  default -1
@@ -1904,11 +1907,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IFFT "fft.ifft"
-/* fft.ifft: One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
+/* fft.ifft: One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to float32 rounding. The result is complex64 (SciPy's is complex128 for float64 input).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axis                 number                 fit_data  default -1
@@ -1917,11 +1923,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_RFFT "fft.rfft"
-/* fft.rfft: Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+/* fft.rfft: Discrete Fourier transform of real input (scipy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axis                 number                 fit_data  default -1
@@ -1930,11 +1939,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IRFFT "fft.irfft"
-/* fft.irfft: Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+/* fft.irfft: Inverse of rfft (scipy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axis                 number                 fit_data  default -1
@@ -1943,11 +1955,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_HFFT "fft.hfft"
-/* fft.hfft: Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.
+/* fft.hfft: Transform of a Hermitian-symmetric signal given by its first half (scipy.fft.hfft): irfft of conj(x) with the norm's direction swapped; real result.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axis                 number                 fit_data  default -1
@@ -1956,11 +1971,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IHFFT "fft.ihfft"
-/* fft.ihfft: Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
+/* fft.ihfft: Inverse of hfft (scipy.fft.ihfft): conj(rfft(x, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axis                 number                 fit_data  default -1
@@ -1969,11 +1987,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_FFTN "fft.fftn"
-/* fft.fftn: N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
+/* fft.fftn: N-dimensional discrete Fourier transform (scipy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default null
@@ -1982,11 +2003,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IFFTN "fft.ifftn"
-/* fft.ifftn: N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+/* fft.ifftn: N-dimensional inverse discrete Fourier transform (scipy.fft.ifftn); takes the parameters of fftn.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default null
@@ -1995,11 +2019,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_RFFTN "fft.rfftn"
-/* fft.rfftn: N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
+/* fft.rfftn: N-dimensional discrete Fourier transform of real input (scipy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default null
@@ -2008,11 +2035,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IRFFTN "fft.irfftn"
-/* fft.irfftn: Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
+/* fft.irfftn: Inverse of rfftn (scipy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default null
@@ -2021,11 +2051,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_FFT2 "fft.fft2"
-/* fft.fft2: Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+/* fft.fft2: Two-dimensional discrete Fourier transform (scipy.fft.fft2): fftn over the last two axes by default.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default [-2, -1]
@@ -2034,11 +2067,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IFFT2 "fft.ifft2"
-/* fft.ifft2: Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+/* fft.ifft2: Two-dimensional inverse discrete Fourier transform (scipy.fft.ifft2): ifftn over the last two axes by default.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default [-2, -1]
@@ -2047,11 +2083,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_RFFT2 "fft.rfft2"
-/* fft.rfft2: Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
+/* fft.rfft2: Two-dimensional discrete Fourier transform of real input (scipy.fft.rfft2): rfftn over the last two axes by default.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default [-2, -1]
@@ -2060,11 +2099,14 @@
  */
 
 #define MOJOLEARN_FN_FFT_IRFFT2 "fft.irfft2"
-/* fft.irfft2: Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+/* fft.irfft2: Inverse of rfft2 (scipy.fft.irfft2): irfftn over the last two axes by default.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/C64 [...]
+ *   array  x                    data       F32/C64 [...]
  *   array  out                  data       F32/C64 [...] (optional)
  *   value  norm                 union                  construct default null
+ *   value  overwrite_x          ignored                construct default false
+ *   value  workers              number                 construct default null
+ *   value  plan                 refuse_unless_default  construct default null
  *   value  pairs                union                  construct default false
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default [-2, -1]
@@ -2073,39 +2115,41 @@
  */
 
 #define MOJOLEARN_FN_FFT_FFTFREQ "fft.fftfreq"
-/* fft.fftfreq: Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
+/* fft.fftfreq: Sample frequencies of fft (scipy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   value  n                    number                 construct default null
+ *   value  xp                   refuse_unless_default  construct default null
  *   value  d                    number                 construct default 1.0
  *   output result               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_FFT_RFFTFREQ "fft.rfftfreq"
-/* fft.rfftfreq: Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+/* fft.rfftfreq: Sample frequencies of rfft (scipy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
  *   devices cpu, gpu, modes identical, fast
  *   value  device               device                 construct default null
  *   value  n                    number                 construct default null
+ *   value  xp                   refuse_unless_default  construct default null
  *   value  d                    number                 construct default 1.0
  *   output result               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_FFT_FFTSHIFT "fft.fftshift"
-/* fft.fftshift: Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
+/* fft.fftshift: Shift the zero-frequency term to the centre (scipy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/C64 [...]
+ *   array  x                    data       F32/F64/I32/I64/U32/U64/C64/C128/U8/I8/I16/U16/F16/BOOL [...]
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default null
- *   output result               data   F32 [...]
+ *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_FFT_IFFTSHIFT "fft.ifftshift"
-/* fft.ifftshift: Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+/* fft.ifftshift: Inverse of fftshift (scipy.fft.ifftshift): each of axes rolled by len - len // 2.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/C64 [...]
+ *   array  x                    data       F32/F64/I32/I64/U32/U64/C64/C128/U8/I8/I16/U16/F16/BOOL [...]
  *   value  device               device                 construct default null
  *   value  axes                 union                  fit_data  default null
- *   output result               data   F32 [...]
+ *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_VARIO_ESTIMATE "vario_estimate"
@@ -2452,62 +2496,6 @@
  *   output out                  data   F32 [...]
  */
 
-#define MOJOLEARN_FN_IMAGE_ZOOM "image.zoom"
-/* image.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  zoom                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  order                number                 construct default 3
- *   value  mode                 enum                   fit_x     default "constant"
- *   value  cval                 number                 fit_x     default 0.0
- *   value  prefilter            truthy                 fit_x     default true
- *   value  grid_mode            truthy                 fit_x     default false
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
- */
-
-#define MOJOLEARN_FN_IMAGE_MAP_COORDINATES "image.map_coordinates"
-/* image.map_coordinates: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   array  coordinates          coordinates labels [...]
- *   value  output               ignored                fit_x     default null
- *   value  order                number                 construct default 3
- *   value  mode                 enum                   fit_x     default "constant"
- *   value  cval                 number                 fit_x     default 0.0
- *   value  prefilter            truthy                 fit_x     default true
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
- */
-
-#define MOJOLEARN_FN_IMAGE_SPLINE_FILTER "image.spline_filter"
-/* image.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  order                number                 construct default 3
- *   value  output               ignored                fit_x     default null
- *   value  mode                 enum                   fit_x     default "mirror"
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
- */
-
-#define MOJOLEARN_FN_IMAGE_SPLINE_FILTER1D "image.spline_filter1d"
-/* image.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  order                number                 construct default 3
- *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
- *   value  mode                 enum                   fit_x     default "mirror"
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
- */
-
 #define MOJOLEARN_FN_IMAGE_RESAMPLE_TO_SPACING "image.resample_to_spacing"
 /* image.resample_to_spacing: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
  *   devices cpu, gpu, modes identical, fast
@@ -2620,7 +2608,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_MATMUL "linalg.matmul"
-/* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
+/* linalg.matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN) of two 2-D arrays; by default the identical build is required. A zero extent answers as numpy's matmul does: an inner extent k of 0 gives the (m, n) product of zeros (the empty sum), m or n of 0 an empty product. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product. Differences from numpy: the product is float32 (float64 input is converted once), its sums in one fixed order so the same bits come out on the CPU and on every GPU; a stack (..., m, k) @ (..., k, n) is taken as numpy's matmul takes it, the leading axes broadcast (an extent 1 stretches; extents that are neither equal nor 1 are refused in numpy's words), transpose_a / transpose_b applying to every matrix, the product (..., m, n); a 1-D a is taken as a row and a 1-D b as a column, as numpy takes them, and that added axis is removed from the product ((k,) @ (k, n) is (n,), (k,) @ (k,) a 0-d array); transpose_a and transpose_b apply to matrices, so either is refused for a 1-D operand.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
  *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
@@ -2633,7 +2621,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_PROFILE "linalg.profile"
-/* linalg.profile: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+/* linalg.profile: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, has_bf16 (whether to_bf16, from_bf16 and matmul_bf16 run the fast Apple library's own BF16 kernels).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   output profile              data   TEXT 
  *   output profile_version      data   I64 
@@ -2651,6 +2639,7 @@
  *   output identity_required    data   I64 
  *   output qualification        data   TEXT 
  *   output experiment_source    data   TEXT 
+ *   output has_bf16             data   I64 
  */
 
 #define MOJOLEARN_FN_LINALG_REQUIRE_IDENTICAL "linalg.require_identical"
@@ -2659,17 +2648,19 @@
  */
 
 #define MOJOLEARN_FN_LINALG_TO_BF16 "linalg.to_bf16"
-/* linalg.to_bf16: Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+/* linalg.to_bf16: Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every column and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    x          F32 [n]
+ *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output bits                 array  BF16 
  */
 
 #define MOJOLEARN_FN_LINALG_FROM_BF16 "linalg.from_bf16"
-/* linalg.from_bf16: Bfloat16 bits to float32, exactly.
+/* linalg.from_bf16: Bfloat16 bits to float32, exactly (a bfloat16 is the top half of a float32). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the widening runs on that library's own BF16 kernel, with the same words.
  *   devices cpu, gpu, modes identical, fast
  *   array  bits                 bits       BF16 [n]
+ *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output values               array  F32 
  */
@@ -2693,13 +2684,14 @@
  */
 
 #define MOJOLEARN_FN_LINALG_MATMUL_BF16 "linalg.matmul_bf16"
-/* linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
+/* linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every column). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
  *   array  b                    bits       F32/F64/I32/I64/BF16/I8 [rb,cb]
  *   value  transpose_a          truthy                 construct default false
  *   value  transpose_b          truthy                 construct default false
  *   value  out                  refuse_unless_default  fit_data  default null
+ *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output product              array  F32 [m,n]
  */
@@ -2751,15 +2743,17 @@
  */
 
 #define MOJOLEARN_FN_LINALG_QR "linalg.qr"
-/* linalg.qr: QR decomposition a = Q R as numpy.linalg.qr: mode 'reduced' (the default) gives Q (M, K) and R (K, N), K = min(M, N); 'complete' Q (M, M) and R (M, N); 'r' R only; 'raw' the Householder factor h (N, M, LAPACK geqrf's array as numpy returns it) and its scales tau. The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own). Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: qr([[1, 2], [3, 4]], mode='complete') is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+/* linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
- *   value  mode                 union                  construct default "reduced"
+ *   value  overwrite_a          ignored                construct default false
+ *   value  lwork                ignored                construct default null
+ *   value  mode                 union                  construct default "full"
+ *   value  pivoting             refuse_unless_default  construct default false
+ *   value  check_finite         truthy                 construct default true
  *   value  device               device                 construct default null
  *   output Q                    data   F32 
  *   output R                    data   F32 
- *   output h                    data   F32 
- *   output tau                  data   F32 
  */
 
 #define MOJOLEARN_FN_LINALG_EIGH "linalg.eigh"
@@ -2799,19 +2793,24 @@
  */
 
 #define MOJOLEARN_FN_LINALG_SVDVALS "linalg.svdvals"
-/* linalg.svdvals: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
+/* linalg.svdvals: Compute the singular values of a matrix (scipy.linalg.svdvals), in descending order (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. a may be a stack (..., M, N): the values are (..., min(M, N)); an empty a gives an empty (..., 0) array, as SciPy's. Differences from SciPy: the values are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a of fewer than two dimensions or (with check_finite) for an infinity or NaN. Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
  *   value  device               device                 construct default null
  *   output values               data   F32 
  */
 
 #define MOJOLEARN_FN_LINALG_SVD "linalg.svd"
-/* linalg.svd: Singular value decomposition a = U diag(S) Vh as numpy.linalg.svd: S descending (ties keep the factorization's order); full_matrices=True gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives S only (linalg.svdvals' values); hermitian=True factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], S = [4, 3], Vh = [[0, 1], [-1, 0]].
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+/* linalg.svd: Singular value decomposition a = U diag(s) Vh (scipy.linalg.svd), returned as the tuple (U, s, Vh): s descending (ties keep the factorization's order); full_matrices=True (the default) gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives s alone (linalg.svdvals' values). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (s (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and (..., 0, N)). hermitian=True (this library's keyword, numpy's) factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from SciPy: the results are float32 (float64 input is converted once), computed by a one-sided Jacobi SVD in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an a of fewer than two dimensions, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN; TypeError for a lapack_driver that is not a string. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], s = [4, 3], Vh = [[0, 1], [-1, 0]].
+ *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  full_matrices        truthy                 construct default true
  *   value  compute_uv           truthy                 construct default true
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  lapack_driver        union                  construct default "gesdd"
  *   value  hermitian            truthy                 construct default false
  *   value  device               device                 construct default null
  *   output U                    data   F32 
@@ -2820,29 +2819,12 @@
  */
 
 #define MOJOLEARN_FN_LINALG_EXPM "linalg.expm"
-/* linalg.expm: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+/* linalg.expm: Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    x          F32 [n]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output expm                 data   F32 
- */
-
-#define MOJOLEARN_FN_LINALG_EXPM_MULTIPLY "linalg.expm_multiply"
-/* linalg.expm_multiply: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
- *   devices cpu, gpu, modes identical, fast
- *   array  A                    x          F32 [n]
- *   array  B                    x          F32 [nb]
- *   array  u                    x          F32 [nu] (optional)
- *   value  start                union                  fit_data  default null
- *   value  stop                 union                  fit_data  default null
- *   value  num                  union                  fit_data  default null
- *   value  endpoint             union                  fit_data  default null
- *   value  traceA               ignored                fit_data  default null
- *   value  t                    union                  fit_data  default null
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output values               data   F32 
  */
 
 #define MOJOLEARN_FN_LINALG_EIGH_TRIDIAGONAL "linalg.eigh_tridiagonal"
@@ -2876,9 +2858,11 @@
  */
 
 #define MOJOLEARN_FN_LINALG_LU_FACTOR "linalg.lu_factor"
-/* linalg.lu_factor: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+/* linalg.lu_factor: LU factorization with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (its diagonal not stored) and U, piv the 0-based row interchanges (row i was interchanged with row piv[i]). a is (M, M), or a stack (..., M, M) factored matrix by matrix: lu (..., M, M) and piv (..., M). A zero pivot is kept and warned of as SciPy warns, 'Diagonal number <i> is exactly zero. Singular matrix.' (a RuntimeWarning; SciPy's LinAlgWarning is one), the field singular holding its number (one per matrix of a stack). An empty a gives an empty lu of a's shape and an empty piv, as SciPy's. The result is the pair to pass to lu_solve as lu_and_piv (C: its RESULT handle, which keeps what lu_solve's refinement or device solve reads), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way. Differences from SciPy: the factor is float32 (float64 input is converted once); overwrite_a never writes a; a must be square (SciPy's getrf also factors a rectangular matrix). Raises ValueError for an infinity or NaN in a (with check_finite), for an a of fewer than two dimensions or not square, and for a stack holding no matrix. Example: lu_factor([[2, 1], [4, 3]]) is lu = [[4, 3], [0.5, -0.5]], piv = [1, 1].
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [n,m]
+ *   array  a                    data       F32 [n]
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output lu                   data   F32 [...]
@@ -2889,13 +2873,15 @@
  */
 
 #define MOJOLEARN_FN_LINALG_LU_SOLVE "linalg.lu_solve"
-/* linalg.lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+/* linalg.lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's result (C: its RESULT handle; the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (no refinement). A stack of factors (..., M, M) with pivots (..., M) and b (..., M) or (..., M, K) is solved item by item, the stacks broadcast as SciPy's (b of one or two dimensions is one right-hand side). A zero pivot gives 0 in that component of x. An empty b gives an empty x of b's shape. Differences from SciPy: x is float32 (float64 input is converted once); overwrite_b never writes b. Raises ValueError for b's rows other than lu's, for an infinity or NaN in b (with check_finite), and for a stack holding no item. Example: with lu, piv = lu_factor([[2, 1], [4, 3]]), lu_solve((lu, piv), [1, 1], 1) solves a^T x = [1, 1]: x = [-0.5, 0.5].
  *   devices cpu, gpu, modes identical, fast
- *   array  lu                   data       F32 [n,m] (optional)
+ *   array  lu                   data       F32 [n] (optional)
  *   array  piv                  labels     I32 [p] (optional)
- *   array  a                    data       F32 [n,m] (optional)
- *   array  b                    data       F32 [r] or [r,k]
+ *   array  a                    data       F32 [q] (optional)
+ *   array  b                    data       F32 [r]
  *   value  trans                number                 construct default 0
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
  *   value  lu_and_piv           number                 construct default null
  *   value  pair                 number                 construct default 0
  *   value  numeric_mode         mode                   construct default null
@@ -2904,24 +2890,33 @@
  */
 
 #define MOJOLEARN_FN_LINALG_SOLVE "linalg.solve"
-/* linalg.solve: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+/* linalg.solve: Solve the equation a @ x = b for x, where a is a square matrix (scipy.linalg.solve), by LU factorization with partial pivoting. a is (N, N) or a stack (..., N, N); b is (N,) or (N, K), or a stack (..., N, K), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape (a 1-D b gives a 1-D x). assume_a reads only the part of a SciPy's solver for that structure reads: 'diagonal' its diagonal, 'tridiagonal' its three central diagonals, 'upper triangular' or 'lower triangular' that triangle, 'sym' / 'symmetric' and 'her' / 'hermitian' the symmetric matrix of the triangle `lower` names; 'pos' / 'positive definite' factors that symmetric matrix by Cholesky and solves on the factor (linalg.cho_factor's and cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x = b. An a of one element divides b, as SciPy's. Empty a or b give an empty x. Differences from SciPy: x is float32 (float64 input is converted once), solved in one fixed order so the same bits come out on the CPU and on every GPU; overwrite_a and overwrite_b never write the inputs; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization; no ill-conditioning warning is given; with check_finite=False an infinity or NaN in a or b gives NaN everywhere. Raises LinAlgError for an exactly singular matrix (a zero pivot of the factorization, or with 'pos' a matrix that is not positive definite), naming every singular matrix of the stack ('A singular matrix detected: slice(s) [0] are singular.'), and ValueError for an a that is not square, for b's rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an infinity or NaN. Example: solve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, 4, -1]) is [2, -2, 9].
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [n,m]
- *   array  b                    data       F32 [r] or [r,k]
+ *   array  a                    data       F32 [n]
+ *   array  b                    data       F32 [r]
+ *   value  lower                truthy                 construct default false
+ *   value  overwrite_a          ignored                construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  assume_a             union                  construct default null
+ *   value  transposed           truthy                 construct default false
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output x                    data   F32 [...]
- *   output singular             data   I64 [...]
  */
 
 #define MOJOLEARN_FN_LINALG_LSTSQ "linalg.lstsq"
-/* linalg.lstsq: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+/* linalg.lstsq: Compute the least-squares solution to the equation a @ x = b (scipy.linalg.lstsq) through the SVD of a: the minimum-norm x of the smallest |b - a x|; singular values at or below cond * s.max() count as zero. a is (M, N) or a stack (..., M, N); b is (M,) or (M, K), or a stack (..., M, K), the stacks broadcast as in SciPy. Returns x ((..., N) or (..., N, K)), residues (the squared column norms of b - a x when M > N, NaN for a matrix of rank below N; an empty (..., 0) array when M <= N; a 1-D b gives one value per matrix), rank (an int, or one per matrix of a stack) and s ((..., min(M, N)), descending). An a with no row or no column gives x zeros of shape (N,) + b's trailing shape, rank 0, empty s, and residues the squared column norms of b when N is 0, as SciPy's. Differences from SciPy: the results are float32 (float64 input is converted once); cond's default is float32's epsilon (SciPy's np.finfo(a.dtype).eps for float32 words); lapack_driver accepts None or 'gelsd' (SciPy's default) only: 'gelsy' and 'gelss' are refused, this library solves by the SVD; overwrite_a and overwrite_b never write the inputs; with check_finite=False an infinity or NaN may be refused by the factorization. Raises ValueError for an a of fewer than two dimensions, for b's rows other than a's, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN. Example: lstsq([[1, 0], [0, 1], [1, 1]], [1, 1, 3]) is x = [1.3333333, 1.3333333], residues 1/3, rank 2.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32 [m,n]
- *   array  b                    data       F32 [r] or [r,k]
+ *   array  a                    data       F32 [m]
+ *   array  b                    data       F32 [r]
+ *   value  cond                 union                  fit_data  default null
+ *   value  overwrite_a          ignored                construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  lapack_driver        union                  construct default null
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
- *   value  rcond                union                  fit_data  default null
  *   output x                    data   F32 [...]
  *   output residuals            data   F32 [...]
  *   output rank                 data   I64 [...]
@@ -2978,7 +2973,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_PINV "linalg.pinv"
-/* linalg.pinv: Compute the (Moore-Penrose) pseudo-inverse of a matrix (scipy.linalg.pinv): B = V diag(w) U^T from the singular value decomposition a = U diag(s) V^T, w = 1/s for every singular value s above atol + rtol * max(s) and 0 for the rest. a is (M, N), or a stack (..., M, N) taken matrix by matrix; B is (N, M) (or (..., N, M)). The factorization is linalg.svd's and every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and atol and rtol are rounded to float32 as SciPy rounds them against a float32 array. Raises ValueError for a negative atol or rtol, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08], [0.08, 0.16]], 1).
+/* linalg.pinv: Compute the (Moore-Penrose) pseudo-inverse of a matrix (scipy.linalg.pinv): B = V diag(w) U^T from the singular value decomposition a = U diag(s) V^T, w = 1/s for every singular value s above atol + rtol * max(s) and 0 for the rest. a is (M, N), or a stack (..., M, N) taken matrix by matrix; B is (N, M) (or (..., N, M)). The factorization is linalg.svd's and every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and atol and rtol are rounded to float32 as SciPy rounds them against a float32 array; the default rtol is max(M, N) times float32's epsilon for every input dtype (SciPy's is the input dtype's epsilon), the right cut for float32 singular values. Raises ValueError for a negative atol or rtol, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08], [0.08, 0.16]], 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32 [n]
  *   value  atol                 union                  fit_data  default null
@@ -3064,37 +3059,6 @@
  *   value  device               device                 construct default null
  *   output R                    data   F32 
  *   output scale                data   F32 
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_HAS_BF16 "linalg_fast.has_bf16"
-/* linalg_fast.has_bf16: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
- *   devices cpu, gpu, modes identical, fast
- *   output available            scalar I64 
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_TO_BF16 "linalg_fast.to_bf16"
-/* linalg_fast.to_bf16: Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
- *   devices gpu, modes fast
- *   array  x                    x          F32/F64/I32/I64/BF16/I8 [n]
- *   output bits                 data   BF16 
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_FROM_BF16 "linalg_fast.from_bf16"
-/* linalg_fast.from_bf16: Bfloat16 bits to float32 on the Apple fast GPU kernel.
- *   devices gpu, modes fast
- *   array  bits                 bits       F32/F64/I32/I64/BF16/I8 [n]
- *   output values               data   F32 
- */
-
-#define MOJOLEARN_FN_LINALG_FAST_MATMUL_BF16 "linalg_fast.matmul_bf16"
-/* linalg_fast.matmul_bf16: Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
- *   devices gpu, modes fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    bits       F32/F64/I32/I64/BF16/I8 [rb,cb]
- *   value  transpose_a          truthy                 construct default false
- *   value  transpose_b          truthy                 construct default false
- *   value  out                  refuse_unless_default  fit_data  default null
- *   output product              array  F32 [m,n]
  */
 
 #define MOJOLEARN_FN_LINEAR_MODEL_RIDGE_REGRESSION "linear_model.ridge_regression"
@@ -4027,82 +3991,6 @@
  *   output out                  data   U8 [...]
  */
 
-#define MOJOLEARN_FN_MEDIMG_BINARY_FILL_HOLES "medimg.binary_fill_holes"
-/* medimg.binary_fill_holes: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
- *   array  structure            structure  F32 [...] (optional)
- *   value  output               ignored                fit_x     default null
- *   value  origin               union                  fit_x     default 0
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   U8 [...]
- */
-
-#define MOJOLEARN_FN_MEDIMG_BINARY_EROSION "medimg.binary_erosion"
-/* medimg.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
- *   array  structure            structure  F32 [...] (optional)
- *   value  iterations           number                 fit_x     default 1
- *   value  mask                 ignored                fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  border_value         truthy                 fit_x     default 0
- *   value  origin               union                  fit_x     default 0
- *   value  brute_force          truthy                 fit_x     default false
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   U8 [...]
- */
-
-#define MOJOLEARN_FN_MEDIMG_BINARY_DILATION "medimg.binary_dilation"
-/* medimg.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation).
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
- *   array  structure            structure  F32 [...] (optional)
- *   value  iterations           number                 fit_x     default 1
- *   value  mask                 ignored                fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  border_value         truthy                 fit_x     default 0
- *   value  origin               union                  fit_x     default 0
- *   value  brute_force          truthy                 fit_x     default false
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   U8 [...]
- */
-
-#define MOJOLEARN_FN_MEDIMG_BINARY_OPENING "medimg.binary_opening"
-/* medimg.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
- *   array  structure            structure  F32 [...] (optional)
- *   value  iterations           number                 fit_x     default 1
- *   value  output               ignored                fit_x     default null
- *   value  origin               union                  fit_x     default 0
- *   value  mask                 ignored                fit_x     default null
- *   value  border_value         truthy                 fit_x     default 0
- *   value  brute_force          truthy                 fit_x     default false
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   U8 [...]
- */
-
-#define MOJOLEARN_FN_MEDIMG_BINARY_CLOSING "medimg.binary_closing"
-/* medimg.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
- *   array  structure            structure  F32 [...] (optional)
- *   value  iterations           number                 fit_x     default 1
- *   value  output               ignored                fit_x     default null
- *   value  origin               union                  fit_x     default 0
- *   value  mask                 ignored                fit_x     default null
- *   value  border_value         truthy                 fit_x     default 0
- *   value  brute_force          truthy                 fit_x     default false
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   U8 [...]
- */
-
 #define MOJOLEARN_FN_MEDIMG_REGISTER_RIGID "medimg.register_rigid"
 /* medimg.register_rigid: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
  *   devices cpu, gpu, modes identical, fast
@@ -4149,23 +4037,6 @@
  *   array  initial_displacement_field field      F32 [...] (optional)
  *   value  number_of_iterations number                 fit_x     default 50
  *   value  standard_deviations  number_list            fit_x     default 1.0
- *   value  numeric_mode         mode                   fit_data  default null
- *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
- */
-
-#define MOJOLEARN_FN_MEDIMG_AFFINE_TRANSFORM "medimg.affine_transform"
-/* medimg.affine_transform: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      F32 [...]
- *   array  matrix               transform  F32 [...]
- *   value  offset               union                  fit_x     default 0.0
- *   value  output_shape         int_list               fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  order                number                 fit_x     default 3
- *   value  mode                 enum                   fit_x     default "constant"
- *   value  cval                 number                 fit_x     default 0.0
- *   value  prefilter            truthy                 fit_x     default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output out                  data   F32 [...]
@@ -5604,6 +5475,172 @@
  *   output value                data   U8 [m]
  */
 
+#define MOJOLEARN_FN_NDIMAGE_ZOOM "ndimage.zoom"
+/* ndimage.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels/U8/U32 [...]
+ *   value  zoom                 union                  fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  order                number                 construct default 3
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  grid_mode            truthy                 fit_x     default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_MAP_COORDINATES "ndimage.map_coordinates"
+/* ndimage.map_coordinates: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels/U8/U32 [...]
+ *   array  coordinates          coordinates labels [...]
+ *   value  output               ignored                fit_x     default null
+ *   value  order                number                 construct default 3
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_SPLINE_FILTER "ndimage.spline_filter"
+/* ndimage.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels/U8/U32 [...]
+ *   value  order                number                 construct default 3
+ *   value  output               ignored                fit_x     default null
+ *   value  mode                 enum                   fit_x     default "mirror"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_SPLINE_FILTER1D "ndimage.spline_filter1d"
+/* ndimage.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      labels/U8/U32 [...]
+ *   value  order                number                 construct default 3
+ *   value  axis                 number                 fit_x     default -1
+ *   value  output               ignored                fit_x     default null
+ *   value  mode                 enum                   fit_x     default "mirror"
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_AFFINE_TRANSFORM "ndimage.affine_transform"
+/* ndimage.affine_transform: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  matrix               transform  F32 [...]
+ *   value  offset               union                  fit_x     default 0.0
+ *   value  output_shape         int_list               fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  order                number                 fit_x     default 3
+ *   value  mode                 enum                   fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_BINARY_FILL_HOLES "ndimage.binary_fill_holes"
+/* ndimage.binary_fill_holes: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  output               ignored                fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  axes                 refuse_unless_default  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_BINARY_EROSION "ndimage.binary_erosion"
+/* ndimage.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  mask                 ignored                fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  origin               union                  fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  axes                 refuse_unless_default  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_BINARY_DILATION "ndimage.binary_dilation"
+/* ndimage.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  mask                 ignored                fit_x     default null
+ *   value  output               ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  origin               union                  fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  axes                 refuse_unless_default  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_BINARY_OPENING "ndimage.binary_opening"
+/* ndimage.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  output               ignored                fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  mask                 ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  axes                 refuse_unless_default  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_BINARY_CLOSING "ndimage.binary_closing"
+/* ndimage.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  iterations           number                 fit_x     default 1
+ *   value  output               ignored                fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  mask                 ignored                fit_x     default null
+ *   value  border_value         truthy                 fit_x     default 0
+ *   value  brute_force          truthy                 fit_x     default false
+ *   value  axes                 refuse_unless_default  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output out                  data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_NDIMAGE_LABEL "ndimage.label"
+/* ndimage.label: Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  input                image      F32 [...]
+ *   array  structure            structure  F32 [...] (optional)
+ *   value  output               refuse_unless_default  fit_x     default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output labeled              data   I32 [...]
+ *   output num_features         data   I64 [...]
+ */
+
 #define MOJOLEARN_FN_NEIGHBORS_KNEIGHBORS_GRAPH "neighbors.kneighbors_graph"
 /* neighbors.kneighbors_graph: The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
  *   devices cpu, gpu, modes identical, fast
@@ -6181,7 +6218,7 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINPROG "optimize.linprog"
-/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
+/* optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, the default, or PDLP). The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, with 'simplex', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis, as scipy's HiGHS result gives them). Differences from scipy: the default method is 'simplex' (scipy's 'highs' and its 'highs-ds' / 'highs-ipm' are not built yet and are refused, naming 'simplex' and 'pdlp'); 'pdlp' answers no lower / upper. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64 [...]
  *   array  A_ub                 data       F64 [...] (optional)
@@ -6206,12 +6243,16 @@
  *   output con                  data   F64 [...]
  *   output ineqlin_marginals    data   F64 [...]
  *   output eqlin_marginals      data   F64 [...]
+ *   output lower_residual       data   F64 [...]
+ *   output lower_marginals      data   F64 [...]
+ *   output upper_residual       data   F64 [...]
+ *   output upper_marginals      data   F64 [...]
  *   output digest_              data   TEXT 
  *   output training_digest_     data   TEXT 
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
-/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), Nelder-Mead's clip of every trial point into the box and SLSQP's rows; x0 is clipped into the bounds, and Nelder-Mead warns (OptimizeWarning) when it was outside. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B'; scipy's 'BFGS' without bounds is answered by 'L-BFGS-B'). options take scipy's keys for each method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing; an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: the result holds no hess_inv (scipy's L-BFGS-B gives a LinearOperator of its memory).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  args_0               data       F32 [...] (optional)
@@ -6224,7 +6265,10 @@
  *   value  user_objective       estimator              construct default null
  *   value  args_2               number                 construct default null
  *   value  fun                  union                  construct default null
- *   value  method               enum                   construct default "L-BFGS-B"
+ *   value  method               union                  construct default null
+ *   value  hess                 refuse_unless_default  construct default null
+ *   value  hessp                refuse_unless_default  construct default null
+ *   value  callback             refuse_unless_default  construct default null
  *   value  jac                  union                  construct default null
  *   value  tol                  union                  construct default null
  *   value  options              dict                   construct default null
@@ -6241,6 +6285,18 @@
  *   output njev                 data   I32 [...]
  *   output digest_              data   TEXT 
  *   output training_digest_     data   TEXT 
+ */
+
+#define MOJOLEARN_FN_OPTIMIZE_ISOTONIC_REGRESSION "optimize.isotonic_regression"
+/* optimize.isotonic_regression: Nonparametric isotonic regression (scipy's optimize.isotonic_regression), float32: the monotone sequence x nearest y in weighted least squares, by the pool adjacent violators algorithm. Returns scipy's OptimizeResult: x, the fit, (n,); blocks, the start index of each pool (block) of equal fitted values and then n, (B + 1,); weights, each pool's summed case weights, (B,). increasing=False fits a decreasing (antitonic) sequence. Differences from scipy: x and weights are float32 (scipy answers float64).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    y          F32 [n]
+ *   array  weights              weights    F32 [n] (optional)
+ *   value  increasing           truthy                 fit_data  default true
+ *   value  device               device                 construct default null
+ *   output x                    data   F32 
+ *   output weights              data   F32 
+ *   output blocks               data   I64 
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINEAR_SUM_ASSIGNMENT "optimize.linear_sum_assignment"
@@ -8058,6 +8114,23 @@
  *   output bins                 data   entry [...]
  *   output rows                 data   I64 [...]
  *   output values               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_LINALG_EXPM_MULTIPLY "sparse.linalg.expm_multiply"
+/* sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u, through one exponential of the augmented matrix). A is a dense (n, n) matrix with n at most 16, or a stack (b, n, n) with B (b, n). Differences from SciPy: A is dense (SciPy also takes a sparse matrix); the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   array  B                    x          F32 [nb]
+ *   array  u                    x          F32 [nu] (optional)
+ *   value  start                union                  fit_data  default null
+ *   value  stop                 union                  fit_data  default null
+ *   value  num                  union                  fit_data  default null
+ *   value  endpoint             union                  fit_data  default null
+ *   value  traceA               ignored                fit_data  default null
+ *   value  t                    union                  fit_data  default null
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output values               data   F32 
  */
 
 #define MOJOLEARN_FN_SPATIAL_DISTANCE_CDIST "spatial.distance.cdist"

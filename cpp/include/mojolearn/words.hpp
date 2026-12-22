@@ -51,6 +51,7 @@ inline const char *category_word(std::int64_t code) noexcept {
         case 6: return "ComplexWarning";
         case 7: return "NumericProfileSpeedWarning";
         case 8: return "FitFailedWarning";
+        case 9: return "OptimizeWarning";
         default: return "Warning";
     }
 }

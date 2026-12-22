@@ -1,6 +1,6 @@
 function varargout = connected_components(varargin)
 %CONNECTED_COMPONENTS  Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
-%   [n_components, labels] = mojolearn.sparse.csgraph.connected_components(csgraph, directed, connection, return_labels, numeric_mode, Name, Value, ...)
+%   [n_components, labels] = mojolearn.sparse.csgraph.connected_components(csgraph, directed, connection, return_labels, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32).
 %     directed: Whether the graph is directed (Python truthiness) (bool|int|float|str|None, default true).

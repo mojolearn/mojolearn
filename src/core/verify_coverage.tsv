@@ -478,8 +478,8 @@ median	function	1	1	median[answer]		-
 nanquantile	function	1	1	nanquantile[answer]		-
 nanpercentile	function	1	1	nanpercentile[answer]		-
 nanmedian	function	1	1	nanmedian[answer]		-
-cumsum	function	1	1	cumsum[answer]		-
-cumprod	function	1	1	cumprod[answer]		-
+cumsum	function	1	6	cumsum[answer]; identity.fn-cumsum-int8[answer]; identity.fn-cumsum-float64[answer]; identity.fn-cumsum-dtype-int8[answer]; identity.fn-cumsum-uint8[answer]; identity.fn-cumsum-float-to-int[answer]		-
+cumprod	function	1	4	cumprod[answer]; identity.fn-cumprod-int32-wraps[answer]; identity.fn-cumprod-float64[answer]; identity.fn-cumprod-uint32-wraps[answer]		-
 astro.quaternion_multiply	function	1	2	astro.quaternion_multiply[answer]; identity.fn-astro-attitude.multiply-scalar-first[answer]		-
 astro.quaternion_rotate	function	1	2	astro.quaternion_rotate[answer]; identity.fn-astro-attitude.rotate-inverse[answer]		-
 astro.quaternion_slerp	function	1	2	astro.quaternion_slerp[answer]; identity.fn-astro-attitude.slerp-flip[answer]		-
@@ -603,7 +603,7 @@ feature_selection.f_regression	function	1	3	feature_selection.f_regression[answe
 feature_selection.r_regression	function	1	2	feature_selection.r_regression[answer]; identity.fn-r-regression[answer]		-
 feature_selection.mutual_info_classif	function	1	2	feature_selection.mutual_info_classif[answer]; identity.x-prep-mi-discrete[answer]		-
 feature_selection.mutual_info_regression	function	1	2	feature_selection.mutual_info_regression[answer]; identity.fn-mutual-info-regression[answer]		-
-fft.fft	function	1	2	fft.fft[answer]; identity.fn-fft-c2c[answer]		-
+fft.fft	function	1	3	fft.fft[answer]; identity.fn-fft-c2c[answer]; identity.fn-fft-scipy-arguments[answer]	identity.fn-fft-plan-refused; identity.fn-fft-workers-zero-refused	-
 fft.ifft	function	1	1	fft.ifft[answer]		-
 fft.rfft	function	1	1	fft.rfft[answer]		-
 fft.irfft	function	1	2	fft.irfft[answer]; identity.fn-fft-real[answer]		-
@@ -617,10 +617,10 @@ fft.fft2	function	1	1	fft.fft2[answer]		-
 fft.ifft2	function	1	1	fft.ifft2[answer]		-
 fft.rfft2	function	1	1	fft.rfft2[answer]		-
 fft.irfft2	function	1	1	fft.irfft2[answer]		-
-fft.fftfreq	function	1	1	fft.fftfreq[answer]		-
+fft.fftfreq	function	1	1	fft.fftfreq[answer]	identity.fn-fft-fftfreq-xp-refused	-
 fft.rfftfreq	function	1	1	fft.rfftfreq[answer]		-
-fft.fftshift	function	1	1	fft.fftshift[answer]		-
-fft.ifftshift	function	1	2	fft.ifftshift[answer]; identity.fn-fft-helpers[answer]		-
+fft.fftshift	function	1	3	fft.fftshift[answer]; identity.fn-fft-fftshift-int64[answer]; identity.fn-fft-fftshift-bool[answer]		-
+fft.ifftshift	function	1	4	fft.ifftshift[answer]; identity.fn-fft-helpers[answer]; identity.fn-fft-ifftshift-float64[answer]; identity.fn-fft-ifftshift-int16[answer]		-
 vario_estimate	function	1	4	vario_estimate[answer]; identity.fn-geostat-variogram.cressie[answer]; identity.fn-geostat-variogram.direction[answer]; identity.fn-geostat-variogram.angles[answer]		-
 standard_bins	function	1	1	standard_bins[answer]		-
 shared_neighbors_graph	function	1	3	shared_neighbors_graph[answer]; identity.x-neighbors-snn[]; identity.x-neighbors-snn.prune0[]		-
@@ -643,10 +643,6 @@ cluster.hierarchy.leaves_list	function	1	1	cluster.hierarchy.leaves_list[answer]
 cluster.hierarchy.inconsistent	function	1	1	cluster.hierarchy.inconsistent[answer]		-
 image.resize	function	1	3	image.resize[answer]; identity.fn-image-resample.skimage_aa[answer]; identity.fn-image-resample.pil[answer]		-
 image.rescale	function	1	1	image.rescale[answer]		-
-image.zoom	function	1	1	image.zoom[answer]		-
-image.map_coordinates	function	1	1	image.map_coordinates[answer]		-
-image.spline_filter	function	1	1	image.spline_filter[answer]		-
-image.spline_filter1d	function	1	1	image.spline_filter1d[answer]		-
 image.resample_to_spacing	function	1	1	image.resample_to_spacing[answer]		-
 inspection.permutation_importance	function	1	1	inspection.permutation_importance[answer]		-
 inspection.partial_dependence	function	1	1	inspection.partial_dependence[answer]		-
@@ -655,11 +651,11 @@ integrate.cumulative_trapezoid	function	1	1	integrate.cumulative_trapezoid[answe
 integrate.simpson	function	1	1	integrate.simpson[answer]		-
 isotonic.isotonic_regression	function	1	1	isotonic.isotonic_regression[answer]		-
 isotonic.check_increasing	function	1	1	isotonic.check_increasing[answer]		-
-linalg.matmul	function	1	4	linalg.matmul[answer]; identity.gemm-transposed.tn[answer]; identity.fn-linalg-matmul[answer]; identity.fn-linalg-matmul-nn[answer]		-
+linalg.matmul	function	1	11	linalg.matmul[answer]; identity.gemm-transposed.tn[answer]; identity.fn-linalg-matmul[answer]; identity.fn-linalg-matmul-nn[answer]; identity.fn-linalg-matmul-degenerate[answer]; identity.fn-linalg-matmul-stack[answer]; identity.fn-linalg-matmul-stack-broadcast[answer]; identity.fn-linalg-matmul-vector-left[answer]; identity.fn-linalg-matmul-vector-right[answer]; identity.fn-linalg-matmul-vectors[answer]; identity.fn-linalg-matmul-vector-stack[answer]	identity.fn-linalg-matmul-stack-mismatch	-
 linalg.profile	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
 linalg.require_identical	function	0	0			it has no outputs to digest
-linalg.to_bf16	function	1	1	linalg.to_bf16[answer]		-
-linalg.from_bf16	function	1	1	linalg.from_bf16[answer]		-
+linalg.to_bf16	function	1	2	linalg.to_bf16[answer]; identity.fn-linalg-to-bf16-subnormal[answer]		-
+linalg.from_bf16	function	1	2	linalg.from_bf16[answer]; identity.fn-linalg-from-bf16-subnormal[answer]		-
 linalg.quantize_int8	function	1	1	linalg.quantize_int8[answer]		-
 linalg.dequantize_int8	function	1	1	linalg.dequantize_int8[answer]		-
 linalg.matmul_bf16	function	1	3	linalg.matmul_bf16[answer]; identity.gemm-bf16[answer]; identity.fn-linalg-matmul-bf16[answer]		-
@@ -667,19 +663,18 @@ linalg.matmul_int8	function	1	1	linalg.matmul_int8[answer]		-
 linalg.quantize_int15	function	1	1	linalg.quantize_int15[answer]		-
 linalg.dequantize_int15	function	1	1	linalg.dequantize_int15[answer]		-
 linalg.matmul_int15	function	1	1	linalg.matmul_int15[answer]		-
-linalg.qr	function	1	6	linalg.qr[answer]; identity.linalg-qr.two_slice[]; identity.linalg-qr.rank_deficient[]; identity.fn-linalg-qr[]; identity.x-decomp-lu.qr_raw[]; identity.fn-linalg-qr-complete-sign-rule[answer]		-
+linalg.qr	function	1	11	linalg.qr[answer]; identity.linalg-qr.two_slice[]; identity.linalg-qr.rank_deficient[]; identity.fn-linalg-qr[]; identity.x-decomp-lu.qr_raw[]; identity.fn-linalg-qr-complete-sign-rule[answer]; identity.fn-linalg-qr-full-tall[answer]; identity.fn-linalg-qr-r-tuple[answer]; identity.fn-linalg-qr-raw-tuple[answer]; identity.fn-linalg-qr-economic-stack[answer]; identity.fn-linalg-qr-empty-full[answer]		-
 linalg.eigh	function	1	9	linalg.eigh[answer]; identity.linalg-eigh.gram[answer]; identity.linalg-eigh.repeated[answer]; identity.x-decomp-eigh-wide-linalg.n72[answer]; identity.x-decomp-eigh-wide-linalg.n65[answer]; identity.x-decomp-eigh-wide-linalg.repeated[answer]; identity.fn-linalg-eigh[answer]; identity.x-decomp-lu[answer]; identity.fn-linalg-eigh-subset-index[answer]		-
 linalg.eigvalsh	function	1	2	linalg.eigvalsh[answer]; identity.fn-linalg-eigvalsh-value-stack[answer]		-
-linalg.svdvals	function	1	3	linalg.svdvals[answer]; identity.linalg-svdvals.rank_deficient[answer]; identity.linalg-svdvals.constant_columns[answer]		-
-linalg.svd	function	1	4	linalg.svd[answer]; identity.fn-linalg-svd[answer]; identity.x-decomp-lu.svd_dup[answer]; identity.fn-linalg-svd-sign-rule[answer]		-
-linalg.expm	function	1	2	linalg.expm[answer]; identity.fn-pkpd-expm[answer]		-
-linalg.expm_multiply	function	1	2	linalg.expm_multiply[answer]; identity.fn-pkpd-expm-multiply[answer]		-
+linalg.svdvals	function	1	4	linalg.svdvals[answer]; identity.linalg-svdvals.rank_deficient[answer]; identity.linalg-svdvals.constant_columns[answer]; identity.fn-linalg-svdvals-stack[answer]		-
+linalg.svd	function	1	5	linalg.svd[answer]; identity.fn-linalg-svd[answer]; identity.x-decomp-lu.svd_dup[answer]; identity.fn-linalg-svd-sign-rule[answer]; identity.fn-linalg-svd-empty-full[answer]		-
+linalg.expm	function	1	4	linalg.expm[answer]; identity.fn-pkpd-expm[answer]; identity.fn-linalg-expm-order-18[answer]; identity.fn-linalg-expm-wide[answer]		-
 linalg.eigh_tridiagonal	function	1	7	linalg.eigh_tridiagonal[answer]; identity.fn-linalg-eigh-tridiagonal-f64-vectors[answer]; identity.fn-linalg-eigh-tridiagonal-f32-index[answer]; identity.fn-linalg-eigh-tridiagonal-batch[answer]; identity.fn-linalg-eigh-tridiagonal-zero[answer]; identity.fn-linalg-eigh-tridiagonal-f32-fallback[answer]; identity.fn-linalg-eigh-tridiagonal-f64-cluster[answer]		-
 linalg.eigvalsh_tridiagonal	function	1	2	linalg.eigvalsh_tridiagonal[answer]; identity.fn-linalg-eigvalsh-tridiagonal-f32-value[answer]		-
-linalg.lu_factor	function	1	1	linalg.lu_factor[answer]		-
-linalg.lu_solve	function	1	2	linalg.lu_solve[answer]; identity.fn-linalg-lu-solve[answer]		-
-linalg.solve	function	1	2	linalg.solve[answer]; identity.fn-linalg-solve[answer]		-
-linalg.lstsq	function	1	2	linalg.lstsq[answer]; identity.fn-linalg-lstsq[answer]		-
+linalg.lu_factor	function	1	2	linalg.lu_factor[answer]; identity.fn-linalg-lu-factor-stack[answer]		-
+linalg.lu_solve	function	1	3	linalg.lu_solve[answer]; identity.fn-linalg-lu-solve[answer]; identity.fn-linalg-lu-solve-stack[answer]		-
+linalg.solve	function	1	6	linalg.solve[answer]; identity.fn-linalg-solve[answer]; identity.fn-linalg-solve-stack[answer]; identity.fn-linalg-solve-pos-lower[answer]; identity.fn-linalg-solve-tridiagonal[answer]; identity.fn-linalg-solve-transposed[answer]	identity.fn-linalg-solve-singular	-
+linalg.lstsq	function	1	3	linalg.lstsq[answer]; identity.fn-linalg-lstsq[answer]; identity.fn-linalg-lstsq-default-cond[answer]		-
 linalg.solve_triangular	function	1	3	linalg.solve_triangular[answer]; identity.fn-linalg-solve-triangular-upper-trans-unit[answer]; identity.fn-linalg-solve-triangular-upper-matrix[answer]		-
 linalg.cholesky	function	1	2	linalg.cholesky[answer]; identity.fn-linalg-cholesky-lower-stack[answer]		-
 linalg.cho_factor	function	1	1	linalg.cho_factor[answer]		-
@@ -692,10 +687,6 @@ linalg.norm	function	1	3	linalg.norm[answer]; identity.fn-linalg-norm-axes-moved
 linalg.cond	function	1	2	linalg.cond[answer]; identity.fn-linalg-cond-one[answer]		-
 linalg.polar	function	1	4	linalg.polar[answer]; identity.fn-linalg-polar-left[answer]; identity.fn-linalg-polar-wide[answer]; identity.fn-linalg-polar-stack[answer]		-
 linalg.orthogonal_procrustes	function	1	2	linalg.orthogonal_procrustes[answer]; identity.fn-linalg-procrustes-broadcast[answer]		-
-linalg_fast.has_bf16	function	0	0			describes the library (its column, mode, vendor, host or activity): differs by column by design
-linalg_fast.to_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
-linalg_fast.from_bf16	function	0	0			A fast-only Apple GPU kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
-linalg_fast.matmul_bf16	function	0	0			A fast-only Apple GPU BF16 kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane.
 linear_model.ridge_regression	function	1	1	linear_model.ridge_regression[answer]		-
 linear_model.lars_path	function	1	1	linear_model.lars_path[answer]		-
 linear_model.lars_path_gram	function	1	1	linear_model.lars_path_gram[answer]		-
@@ -763,15 +754,9 @@ medimg.compute_average_surface_distance	function	1	2	medimg.compute_average_surf
 medimg.label	function	1	4	medimg.label[answer]; identity.fn-medimg-regions.label-background[answer]; identity.fn-medimg-regions.label-3d-full[answer]; identity.fn-medimg-regions.label-3d-edges[answer]		-
 medimg.region_sizes	function	1	1	medimg.region_sizes[answer]		-
 medimg.get_largest_connected_component_mask	function	1	3	medimg.get_largest_connected_component_mask[answer]; identity.fn-medimg-regions.largest-two[answer]; identity.fn-medimg-regions.largest-connectivity1[answer]		-
-medimg.binary_fill_holes	function	1	2	medimg.binary_fill_holes[answer]; identity.fn-medimg-regions.fill-ring-full[answer]		-
-medimg.binary_erosion	function	1	2	medimg.binary_erosion[answer]; identity.fn-medimg-regions.erode-border1[answer]		-
-medimg.binary_dilation	function	1	2	medimg.binary_dilation[answer]; identity.fn-medimg-regions.dilate-twice[answer]		-
-medimg.binary_opening	function	1	2	medimg.binary_opening[answer]; identity.fn-medimg-regions.open-cross3[answer]		-
-medimg.binary_closing	function	1	2	medimg.binary_closing[answer]; identity.fn-medimg-regions.close-until-stable[answer]		-
 medimg.register_rigid	function	1	5	medimg.register_rigid[answer]; identity.fn-medimg-registration.rigid-pyramid[answer]; identity.fn-medimg-registration.rigid-correlation[answer]; identity.fn-medimg-registration.rigid-1d[answer]; identity.fn-medimg-registration.rigid-3d[answer]		-
 medimg.register_affine	function	1	2	medimg.register_affine[answer]; identity.fn-medimg-registration.affine-3d-correlation[answer]		-
 medimg.demons_registration	function	1	3	medimg.demons_registration[answer]; identity.fn-medimg-registration.demons-smoothed[answer]; identity.fn-medimg-registration.demons-initial-field[answer]		-
-medimg.affine_transform	function	1	4	medimg.affine_transform[answer]; identity.fn-medimg-registration.affine-cubic-nearest[answer]; identity.fn-medimg-registration.affine-output-shape-cval[answer]; identity.fn-medimg-registration.affine-order2-no-prefilter[answer]		-
 medimg.warp	function	1	4	medimg.warp[answer]; identity.fn-medimg-registration.warp-nearest-reflect[answer]; identity.fn-medimg-registration.warp-mirror[answer]; identity.fn-medimg-registration.warp-wrap-cval[answer]		-
 medimg.compose_displacement_fields	function	1	1	medimg.compose_displacement_fields[answer]		-
 metrics.r2_score	function	1	4	metrics.r2_score[answer]; identity.fn-metrics-r2-score[answer]; identity.x-metrics-regression[answer]; identity.resident-scope.metric-regression[resident,same_as,answer]		-
@@ -884,6 +869,17 @@ model_selection.validation_curve	function	1	1	model_selection.validation_curve[a
 model_selection.learning_curve	function	1	1	model_selection.learning_curve[answer]		-
 model_selection.permutation_test_score	function	1	1	model_selection.permutation_test_score[answer]		-
 verification.model	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+ndimage.zoom	function	1	2	ndimage.zoom[answer]; identity.fn-ndimage-zoom-float64[answer]		-
+ndimage.map_coordinates	function	1	1	ndimage.map_coordinates[answer]		-
+ndimage.spline_filter	function	1	1	ndimage.spline_filter[answer]		-
+ndimage.spline_filter1d	function	1	1	ndimage.spline_filter1d[answer]		-
+ndimage.affine_transform	function	1	5	ndimage.affine_transform[answer]; identity.fn-medimg-registration.affine-cubic-nearest[answer]; identity.fn-medimg-registration.affine-output-shape-cval[answer]; identity.fn-medimg-registration.affine-order2-no-prefilter[answer]; identity.fn-ndimage-affine-float64[answer]		-
+ndimage.binary_fill_holes	function	1	3	ndimage.binary_fill_holes[answer]; identity.fn-medimg-regions.fill-ring-full[answer]; identity.fn-ndimage-binary-fill-holes-bool[answer]		-
+ndimage.binary_erosion	function	1	3	ndimage.binary_erosion[answer]; identity.fn-medimg-regions.erode-border1[answer]; identity.fn-ndimage-binary-erosion-bool[answer]		-
+ndimage.binary_dilation	function	1	3	ndimage.binary_dilation[answer]; identity.fn-medimg-regions.dilate-twice[answer]; identity.fn-ndimage-binary-dilation-bool-input[answer]	identity.fn-ndimage-axes-refused	-
+ndimage.binary_opening	function	1	2	ndimage.binary_opening[answer]; identity.fn-medimg-regions.open-cross3[answer]		-
+ndimage.binary_closing	function	1	3	ndimage.binary_closing[answer]; identity.fn-medimg-regions.close-until-stable[answer]; identity.fn-ndimage-binary-closing-bool[answer]		-
+ndimage.label	function	0	1	identity.fn-ndimage-label-nonzero[answer]		every conformance case is a refusal
 neighbors.kneighbors_graph	function	0	1	identity.neighbors.kneighbors-graph-fn[]		no succeeding conformance case (owes a case)
 neighbors.radius_neighbors_graph	function	0	1	identity.neighbors.radius-neighbors-graph-fn[]		no succeeding conformance case (owes a case)
 neighbors.sort_graph_by_row_values	function	0	1	identity.fn-neighbors-sort-graph-by-row-values[answer]		every conformance case is a refusal
@@ -926,8 +922,9 @@ cross_entropy	function	1	9	cross_entropy[answer]; identity.cross-entropy-arms.no
 layer_norm_forward	function	1	3	layer_norm_forward[answer]; identity.fn-layer-norm-forward[answer]; identity.sequence-layernorm.functional[answer]		-
 layer_norm_backward	function	1	2	layer_norm_backward[answer]; identity.sequence-layernorm-backward[answer]		-
 optimize.solve_qp	function	1	8	optimize.solve_qp[answer]; identity.fn-optimize-qp.batch-q[answer]; identity.fn-optimize-qp.batched-all[answer]; identity.fn-optimize-qp.unconstrained[answer]; identity.fn-optimize-qp.plain[answer]; identity.fn-optimize-qp.primal-infeasible[answer]; identity.fn-optimize-qp.non-convex[answer]; identity.fn-optimize-qp.max-iter[answer]		-
-optimize.linprog	function	1	7	optimize.linprog[answer]; identity.fn-optimize-lp-pdlp.feasible[answer]; identity.fn-optimize-lp-simplex.beale[answer]; identity.fn-optimize-lp-simplex.kinds[answer]; identity.fn-optimize-lp-simplex.batch[answer]; identity.fn-optimize-lp-simplex.infeasible[answer]; identity.fn-optimize-lp-simplex.unbounded[answer]		-
-optimize.minimize	function	1	12	identity.usermodel-optimize.lbfgsb[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,answer]; identity.usermodel-optimize.lbfgsb.fun-state[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,same_as,answer]; identity.usermodel-optimize.nelder-mead[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,answer]; optimize.minimize[answer]; identity.fn-optimize-minimize.rosen-lbfgs-batch[answer]; identity.fn-optimize-minimize.rosen-nelder-mead[answer]; identity.fn-optimize-minimize.quadratic[answer]; identity.fn-optimize-minimize.least-squares-batch[answer]; identity.fn-optimize-minimize.logistic-l2[answer]; identity.fn-optimize-minimize.logistic-nelder-mead[answer]; identity.fn-optimize-minimize-slsqp.rosen-bounds[answer]; identity.fn-optimize-minimize-slsqp.quadratic-box[answer]		-
+optimize.linprog	function	1	8	optimize.linprog[answer]; identity.fn-optimize-lp-pdlp.feasible[answer]; identity.fn-optimize-lp-simplex.beale[answer]; identity.fn-optimize-lp-simplex.kinds[answer]; identity.fn-optimize-lp-simplex.batch[answer]; identity.fn-optimize-lp-simplex.infeasible[answer]; identity.fn-optimize-lp-simplex.unbounded[answer]; identity.fn-optimize-lp-simplex.bound-marginals[answer]	identity.fn-optimize-lp-nan-c	-
+optimize.minimize	function	1	19	identity.usermodel-optimize.lbfgsb[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,answer]; identity.usermodel-optimize.lbfgsb.fun-state[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,same_as,answer]; identity.usermodel-optimize.nelder-mead[call:full,call:tensor,call:sub,call:mul,call:sum,call:capture,call:save,make:UserObjective,fn:optimize.minimize,tamper,answer]; optimize.minimize[answer]; identity.fn-optimize-minimize.rosen-lbfgs-batch[answer]; identity.fn-optimize-minimize.rosen-nelder-mead[answer]; identity.fn-optimize-minimize.quadratic[answer]; identity.fn-optimize-minimize.least-squares-batch[answer]; identity.fn-optimize-minimize.logistic-l2[answer]; identity.fn-optimize-minimize.logistic-nelder-mead[answer]; identity.fn-optimize-minimize-slsqp.rosen-bounds[answer]; identity.fn-optimize-minimize-slsqp.quadratic-box[answer]; identity.fn-optimize-min-lbfgsb-bound-active[answer]; identity.fn-optimize-min-lbfgsb-bound-inactive[answer]; identity.fn-optimize-min-method-none-bounds[answer]; identity.fn-optimize-min-method-none-constraints[answer]; identity.fn-optimize-min-nm-bounds[answer]; identity.fn-optimize-min-nm-adaptive[answer]; identity.fn-optimize-min-maxfun[answer]		-
+optimize.isotonic_regression	function	0	2	identity.fn-optimize-isotonic-pools[answer]; identity.fn-optimize-isotonic-decreasing[answer]	identity.fn-optimize-isotonic-weight-zero	every conformance case is a refusal
 optimize.linear_sum_assignment	function	1	1	optimize.linear_sum_assignment[answer]		-
 parallel_training.ordered_sum_gradients	function	1	2	parallel_training.ordered_sum_gradients[answer]; identity.ordered-gradient-sum[]		-
 pde.heat	function	1	7	pde.heat[answer]; identity.fn-pde-heat.explicit-dirichlet-2d[answer]; identity.fn-pde-heat.jacobi-neumann[answer]; identity.fn-pde-heat.jacobi-dirichlet[answer]; identity.fn-pde-heat.cg-dirichlet[answer]; identity.fn-pde-heat.cg-neumann-3d[answer]; identity.fn-pde-heat.cg-two-levels[answer]		-
@@ -1047,6 +1044,7 @@ adapters.single_cell.name_positions	function	0	2	identity.extras-name-positions.
 adapters.single_cell.category_codes	function	0	1	identity.extras-category-codes.names[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.intersect_names	function	0	1	identity.extras-intersect-names.three[answer]		no succeeding conformance case (owes a case)
 adapters.single_cell.long_frame	function	0	1	identity.extras-long-frame.ripley[answer]		every conformance case is a refusal
+sparse.linalg.expm_multiply	function	1	2	sparse.linalg.expm_multiply[answer]; identity.fn-pkpd-expm-multiply[answer]		-
 spatial.distance.cdist	function	1	1	spatial.distance.cdist[answer]		-
 spatial.distance.pdist	function	1	1	spatial.distance.pdist[answer]		-
 spatial.distance.squareform	function	1	1	spatial.distance.squareform[answer]		-

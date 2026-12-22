@@ -1,10 +1,14 @@
 function varargout = lstsq(varargin)
-%LSTSQ  Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
-%   [x, residuals, rank, s] = mojolearn.linalg.lstsq(a, b, rcond, Name, Value, ...)
+%LSTSQ  Compute the least-squares solution to the equation a @ x = b (scipy.linalg.lstsq) through the SVD of a: the minimum-norm x of the smallest |b - a x|; singular values at or below cond * s.max() count as zero. a is (M, N) or a stack (..., M, N); b is (M,) or (M, K), or a stack (..., M, K), the stacks broadcast as in SciPy. Returns x ((..., N) or (..., N, K)), residues (the squared column norms of b - a x when M > N, NaN for a matrix of rank below N; an empty (..., 0) array when M <= N; a 1-D b gives one value per matrix), rank (an int, or one per matrix of a stack) and s ((..., min(M, N)), descending). An a with no row or no column gives x zeros of shape (N,) + b's trailing shape, rank 0, empty s, and residues the squared column norms of b when N is 0, as SciPy's. Differences from SciPy: the results are float32 (float64 input is converted once); cond's default is float32's epsilon (SciPy's np.finfo(a.dtype).eps for float32 words); lapack_driver accepts None or 'gelsd' (SciPy's default) only: 'gelsy' and 'gelss' are refused, this library solves by the SVD; overwrite_a and overwrite_b never write the inputs; with check_finite=False an infinity or NaN may be refused by the factorization. Raises ValueError for an a of fewer than two dimensions, for b's rows other than a's, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN. Example: lstsq([[1, 0], [0, 1], [1, 1]], [1, 1, 3]) is x = [1.3333333, 1.3333333], residues 1/3, rank 2.
+%   [x, residuals, rank, s] = mojolearn.linalg.lstsq(a, b, cond, overwrite_a, overwrite_b, check_finite, lapack_driver, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).
 %     b: an array (F32).
-%     rcond: Relative cutoff for small singular values; None is float32 epsilon times max(M, N) (float|None, default null).
+%     cond: Cutoff for small singular values: those at or below cond * s.max() are zero; None is float32's epsilon (float|None, default null).
+%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     overwrite_b: Accepted for SciPy's signature; b is never written (bool, default false).
+%     check_finite: Refuse an infinity or NaN in a or b before solving; False skips the scan (bool, default true).
+%     lapack_driver: None or 'gelsd' (SciPy's default): the SVD of a. SciPy's other drivers, 'gelsy' and 'gelss', are refused in words: this library has the SVD method only (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x, residuals, rank, s
