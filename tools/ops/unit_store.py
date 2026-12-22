@@ -1122,18 +1122,28 @@ class EarlyPut:
 
 class _Lines:
     """sys.stdout while a build runs (`assemble`): every write passes through as before, and each whole line also goes
-    to `on_line` (A FINISHED UNIT IS STORED AT ONCE: the build's runner writes the build's output through it)."""
+    to `on_line` (A FINISHED UNIT IS STORED AT ONCE: the build's runner writes the build's output through it).
+    ONE PARTIAL LINE PER THREAD (audit w645a): `print` writes its text and its newline in two calls, and the early puts'
+    threads `say` while the runner writes the build's lines, so one shared buffer could join a put's text to the front
+    of a `capi_split: <unit> rc=0` line, which then matched nothing and that library waited for the end put. Each
+    thread's text is joined only with its own; a partial line is never handed on (only text up to a newline is)."""
 
     def __init__(self, inner, on_line):
         import threading
-        self.inner, self.on_line, self.buf, self.lock = inner, on_line, "", threading.Lock()
+        self.inner, self.on_line, self.bufs, self.lock = inner, on_line, {}, threading.Lock()
+        self._ident = threading.get_ident
 
     def write(self, text):
         n = self.inner.write(text)
+        me = self._ident()
         with self.lock:
-            self.buf += text
-            parts = self.buf.split("\n")
-            self.buf = parts.pop()
+            buf = self.bufs.get(me, "") + text
+            parts = buf.split("\n")
+            rest = parts.pop()
+            if rest:
+                self.bufs[me] = rest
+            else:
+                self.bufs.pop(me, None)
         for line in parts:
             self.on_line(line)
         return n
