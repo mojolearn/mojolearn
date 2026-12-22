@@ -172,6 +172,18 @@ def test_a_length_read_in_the_same_call_does_not_keep_the_owner():
     assert found(kept) == []
 
 
+def test_an_address_helper_is_a_take():
+    # core/fn_f5_shared.mojo `f5_addr(field)` answers Int(field.data.unsafe_ptr()): its holder is followed like one
+    text = ("def pack(n: Int) raises:\n"
+            "    var slack = f5_field(\"s\", 1, n, False)\n"
+            "    var s_at = f5_addr(slack)\n"
+            "    _ = len(slack.data)\n"
+            "    run(s_at)\n")
+    assert found(text) == [(PATH, 3, "ptr-outlives-owner", "pack.slack")]
+    kept = text.replace("    _ = len(slack.data)\n    run(s_at)\n", "    run(s_at)\n    _ = len(slack.data)\n")
+    assert found(kept) == []
+
+
 def test_the_allow_list_is_judged_with_the_name_lints_reader():
     findings = lint.analyze(PATH, TREE_BEFORE)
     allow, bad = lint.names.read_allow("ensemble/forest_fixture.mojo:ptr-outlives-owner:_tree_arrays.syy  # fixture\n")

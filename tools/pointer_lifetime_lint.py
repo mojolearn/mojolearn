@@ -14,7 +14,8 @@ C estimator smoke segfaulted in the next allocation), and scvi_member.mojo's `Fl
 (the load read the allocator's bytes). Pure Python, standard library only, no Mojo toolchain.
 
 WHAT IS AN ADDRESS (the forms that drop the owner's origin): `Int(OWNER.unsafe_ptr())`, `Int(OWNER.f[k].unsafe_ptr())`,
-`Int(UnsafePointer(to=OWNER))` and `OWNER.unsafe_ptr().unsafe_origin_cast[...]`, where OWNER is a `var` of the
+`Int(UnsafePointer(to=OWNER))`, `OWNER.unsafe_ptr().unsafe_origin_cast[...]` and the helpers of ADDRESS_HELPERS
+(`f5_addr(OWNER)`, core/fn_f5_shared.mojo: `Int(field.data.unsafe_ptr())`), where OWNER is a `var` of the
 function's body declared before the statement (a `ref R = OWNER...` makes R an alias of OWNER). A pointer that keeps
 its origin (`OWNER.unsafe_ptr()` handed on as it is) is not followed; arguments are the caller's to keep.
 
@@ -82,10 +83,15 @@ _CTOR = re.compile(r"\s*(?:Int\(|\[|_?[A-Z]\w*\s*[\[(])")
 #: a read or a write through a fresh address inside the expression: T(unsafe_from_address=Int(x.unsafe_ptr()))[i]
 _DEREF = re.compile(r"unsafe_from_address\s*=\s*Int\([^()]*(?:\([^()]*\))?[^()]*\)\s*\)\s*\[")
 _EXPR = r"([A-Za-z_]\w*)((?:\[[^\]\[]*\]|\.[A-Za-z_]\w*)*)"
-#: the origin-dropping address forms (group 1 / 3 / 5 the owner's name)
+#: the repository's helpers that answer a value's words as an `Int` address (core/fn_f5_shared.mojo `f5_addr(field)`:
+#: `Int(field.data.unsafe_ptr())`): the same take as the spelled-out form
+ADDRESS_HELPERS = ("f5_addr",)
+_HELPER = r"(?:" + "|".join(ADDRESS_HELPERS) + r")"
+#: the origin-dropping address forms (group 1 / 3 / 5 / 7 the owner's name)
 _TAKE = re.compile(r"(?<![\w.])Int\(\s*" + _EXPR + r"\.unsafe_ptr\(\)"
                    r"|(?<![\w.])Int\(\s*UnsafePointer\(\s*to\s*=\s*" + _EXPR + r"\s*\)"
-                   r"|(?<![\w.])" + _EXPR + r"\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\[")
+                   r"|(?<![\w.])" + _EXPR + r"\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\["
+                   r"|(?<![\w.])" + _HELPER + r"\(\s*" + _EXPR + r"\s*\)")
 #: callees whose argument is read before the call it sits in (a whole argument of these keeps nothing alive)
 SCALAR_CALLS = frozenset(("len", "Int", "Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64",
                           "Float16", "Float32", "Float64", "Bool", "String", "max", "min", "abs"))
@@ -93,7 +99,7 @@ SCALAR_CALLS = frozenset(("len", "Int", "Int8", "Int16", "Int32", "Int64", "UInt
 KEYWORDS = frozenset(("if", "elif", "else", "for", "while", "return", "try", "except", "finally", "with", "raise",
                       "comptime", "def", "struct", "var", "ref", "pass", "break", "continue"))
 #: a right side that is the owner's pointer recast to an untracked origin (`var cp = col.unsafe_ptr().unsafe_origin_cast[..]()`)
-_RECAST = re.compile(r"\s*[A-Za-z_][\w.\[\]]*\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\[")
+_RECAST = re.compile(r"\s*(?:[A-Za-z_][\w.\[\]]*\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\[|" + _HELPER + r"\()")
 
 
 @functools.lru_cache(maxsize=None)
@@ -340,7 +346,7 @@ def analyze(path, text):
         for s, e in fn.stmts:
             stmt = fn.text[s]
             for m in _TAKE.finditer(stmt):
-                base = m.group(1) or m.group(3) or m.group(5)
+                base = m.group(1) or m.group(3) or m.group(5) or m.group(7)
                 owner = fn.aliases.get(base, base)
                 if owner == "self" or owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
                     continue
