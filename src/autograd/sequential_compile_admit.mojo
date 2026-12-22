@@ -3,10 +3,11 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SEQUENTIAL.COMPILE'S ADMISSION, IN CORE (lane NN2a, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 4.2, 5): the
 door's `sequential_compile` (bindings/sequential_description_pack.mojo:1424-1523) and `nn_optim_compile_words`
-(bindings/nn_optim_compile_pack.mojo:97-305), every check in their order and words, as the compile method's schema
-hook (`sequential_compile_hook`, on its first parameter `loss`; the other 69 parameters are "ignored": the hook reads
-their final values in the signature's order, which is the order of the door's option tuples:
-bindings/mojolearn/_x_sequence_model.py:2733-2736). The admissions the fit repeats are the same core bodies
+(bindings/nn_optim_compile_pack.mojo:97-305), every check in their order and words, as the configure method's schema
+hook (`sequential_configure_hook`, on its first parameter `loss`; lane w650, S6: configure takes a loss object, an
+optimizer object and a schedule object, whose words `seq_configure_options` reads once into the 75 option values of
+the old signature's order, the order of the door's option tuples: bindings/mojolearn/_x_sequence_model.py:2733-2736;
+`seq_compile_words` below is their one body). The admissions the fit repeats are the same core bodies
 (autograd/nn_optim.mojo `nn_optim_admit`, `nn_train_admit`; autograd/nn_losses3_ops.mojo `nn_loss_admit`).
 
 THE COMPILE WORDS (the method's option words; the door's `_options` dict, read by the member's fit exactly where the
@@ -24,6 +25,12 @@ that never take groups, and stored after the compile words (SEQ_PG_MARK).
 
 Python-free; once per compile call (never inside a fit's loop). Serial by nature.
 """
+from core.member_schema_types import SchemaNested  # lane w650: configure's objects (`_object_of`, `_w`)
+# lane w650 (S6): the loss objects' words (a leaf)
+from autograd.sequential_loss_spec import (
+    SEQ_LOSS_WORDS, SEQ_LOSS_W_CODE, SEQ_LOSS_W_REDUCTION, SEQ_LOSS_W_SCALAR, SEQ_LOSS_W_IGNORE, SEQ_LOSS_W_FLAGS,
+    SEQ_LOSS_W_P, SEQ_LOSS_W_WEIGHTS, seq_is_loss_kind, seq_loss_name,
+)
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_INT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_ARRAY,
@@ -360,8 +367,448 @@ def _amp_words(o: List[SchemaValue], opt: Int) raises -> List[Float64]:
     return w^
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# lane w650 (S6, docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S, decisions T2 + T4): CONFIGURE TAKES OBJECTS.
+# `configure(loss, optimizer, scheduler=None, *, max_grad_norm, clip_grad_value, accumulation_steps, tol,
+# n_iter_no_change, param_groups, no_decay, autocast, grad_scaler)`: a loss object of mojolearn.nn
+# (autograd/sequential_loss_spec.mojo), an optimizer of mojolearn.optim made WITHOUT parameters (the model supplies
+# them: training/optim_member.mojo `_bind_entry`), a schedule of mojolearn.optim and a GradScaler. Their words are
+# read ONCE here into the 75 option values the compile words have always been built from (`seq_compile_words`, which
+# LanguageModel and the parameter groups call as before), so the stored words, the fit, the training step and its
+# cost are exactly what the old string form gave for the same settings: nothing new per step, batch or epoch.
+# The old form (loss='mse', optimizer='adam', lr=..., the ~70 flattened options) is removed (TOMBSTONE below).
+# TOMBSTONE: Sequential.configure's string tables and flattened options (the public form) deleted 2026-12-23 by lane
+# w650; code recoverable at the parent of that commit. Restore: docs/TOMBSTONES.md "Sequential.configure: the string
+# tables and the flattened options".
+comptime _N_LOSS = 0
+comptime _N_OPTIMIZER = 1
+comptime _N_SCHEDULER = 2
+comptime _N_MAX_GRAD_NORM = 3
+comptime _N_CLIP_VALUE = 4
+comptime _N_ACCUMULATION = 5
+comptime _N_TOL = 6
+comptime _N_NO_CHANGE = 7
+comptime _N_PARAM_GROUPS = 8
+comptime _N_NO_DECAY = 9
+comptime _N_AUTOCAST = 10
+comptime _N_GRAD_SCALER = 11
+comptime _CONFIGURE_PARAMS = 12
+#: the families and kinds configure reads (core/member_families.mojo; core/schema/nn_optim.json, nn_schedule.json)
+comptime _FAMILY_NN_LAYER = 64
+comptime _FAMILY_NN_OPTIM = 66
+comptime _FAMILY_NN_SCHEDULE = 67
+comptime _K_SGD = 0
+comptime _K_ADAM = 1
+comptime _K_ADAMW = 2
+comptime _K_RMSPROP = 3
+comptime _K_ADAGRAD = 4
+comptime _K_LION = 5
+comptime _K_ADAFACTOR = 6
+comptime _K_LAMB = 7
+comptime _K_ADAMAX = 8
+comptime _K_NADAM = 9
+comptime _K_GRAD_SCALER = 11
+comptime _K_RADAM = 12
+comptime _K_ADADELTA = 13
+comptime _S_STEP = 0
+comptime _S_EXPONENTIAL = 1
+comptime _S_ONECYCLE = 2
+comptime _S_CONSTANT = 3
+comptime _S_WARMUP_LINEAR = 4
+comptime _S_WARMUP_COSINE = 5
+comptime _S_MULTI_STEP = 6
+comptime _S_COSINE = 7
+comptime _S_WARM_RESTARTS = 8
+comptime _S_PLATEAU = 9
+comptime _S_LINEAR = 10
+comptime _S_POLYNOMIAL = 11
+comptime _S_CYCLIC = 12
+#: MultiStepLR's words: [1] the milestone count, [2 .. 9] the milestones (training/schedule_member.mojo)
+comptime _MS_COUNT = 1
+comptime _MS_FIRST = 2
+comptime _MS_GAMMA = 10
+comptime _MS_LAST_EPOCH = 11
+
+
+def _sv_int(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, x, String(""))
+
+
+def _sv_float(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, x, String(""))
+
+
+def _sv_bool(x: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if x else 0.0, String(""))
+
+
+def _sv_text(x: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, x)
+
+
+def _sv_none() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _configure_defaults() -> List[SchemaValue]:
+    """The 75 option values of the compile words at the old signature's defaults (the order of the `_O_*`, `_X_*`,
+    `_A_*` and `_W_WEIGHT` places above; the same values LanguageModel's list gives its first 68). Once per configure."""
+    var o: List[SchemaValue] = [
+        _sv_text("mse"), _sv_text("adam"), _sv_float(0.001), _sv_none(), _sv_bool(False),
+        _sv_float(0.9), _sv_float(0.999), _sv_none(), _sv_none(), _sv_text("constant"),
+        _sv_int(1.0), _sv_none(), _sv_float(1.0), _sv_float(1e-4), _sv_int(0.0),
+        _sv_text("mean"), _sv_float(1.0), _sv_float(1.0), _sv_int(0.0), _sv_bool(False),
+        _sv_float(0.99), _sv_bool(False), _sv_float(0.0), _sv_float(0.0), _sv_none(),
+        _sv_bool(False), _sv_bool(False), _sv_none(), _sv_none(), _sv_float(0.0),
+        _sv_none(), _sv_int(1.0), _sv_int(0.0), _sv_none(), _sv_float(0.3),
+        _sv_text("cos"), _sv_float(25.0), _sv_float(1e4), _sv_bool(False), _sv_none(),
+        _sv_int(10.0), _sv_float(1e-4), _sv_int(0.0), _sv_float(0.0), _sv_bool(True),
+        _sv_none(), _sv_none(),
+        _sv_float(1.0 / 3.0), _sv_float(1.0), _sv_int(5.0), _sv_float(1.0), _sv_none(),
+        _sv_none(), _sv_int(2000.0), _sv_none(), _sv_text("triangular"), _sv_none(),
+        _sv_text("cycle"), _sv_float(4e-3), _sv_bool(False), _sv_float(0.9), _sv_none(),
+        _sv_int(1.0), _sv_bool(True), _sv_bool(False), _sv_float(1.0), _sv_int(-100.0),
+        _sv_int(1.0),
+        _sv_none(), _sv_bool(False), _sv_float(65536.0), _sv_float(2.0), _sv_float(0.5), _sv_int(2000.0),
+        _sv_none(),
+    ]
+    return o^
+
+
+def _object_of(v: SchemaValue, what: String, takes: String, family: Int) raises -> Int:
+    """The kind of the object `v` gives configure's `what`, refused in words when it is not one (`takes` says what
+    it takes; a text is an old loss / optimizer / schedule name, removed in lane w650)."""
+    if v.kind == SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: Sequential.configure: " + what + " takes " + takes + "; a name such as '" + v.text
+            + "' is not taken (the names were removed: docs/MIGRATION_0.9.2.md)")
+    if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
+        raise Error("TypeError: Sequential.configure: " + what + " takes " + takes)
+    ref n = v.nested[0]
+    if n.family != family or len(n.words) < 1:
+        raise Error("TypeError: Sequential.configure: " + what + " takes " + takes + ", got "
+            + (n.name if n.name.byte_length() > 0 else String("another object")))
+    return n.kind
+
+
+def _w(n: SchemaNested, k: Int, default: Float64) -> Float64:
+    """Word k of a nested object's words (`default` past their end)."""
+    return n.words[k] if k < len(n.words) else default
+
+
+def _no(cond: Bool, cls: String, text: String) raises:
+    if cond:
+        raise Error("ValueError: Sequential.configure: " + cls + ": " + text)
+
+
+def _loss_into(mut o: List[SchemaValue], v: SchemaValue) raises:
+    """The loss object's words (autograd/sequential_loss_spec.mojo THE LOSS WORDS) into the option values."""
+    var kind = _object_of(v, "loss", "a loss of mojolearn.nn (nn.MSELoss(), nn.CrossEntropyLoss(), ...)",
+                          _FAMILY_NN_LAYER)
+    ref n = v.nested[0]
+    if not seq_is_loss_kind(kind) or len(n.words) < SEQ_LOSS_WORDS:
+        raise Error("TypeError: Sequential.configure: loss takes a loss of mojolearn.nn (nn.MSELoss(), "
+            + "nn.CrossEntropyLoss(), ...), got " + n.name)
+    var code = Int(n.words[SEQ_LOSS_W_CODE])
+    var name = seq_loss_name(code)
+    o[_O_LOSS] = _sv_text(name)
+    var red = Int(n.words[SEQ_LOSS_W_REDUCTION])
+    o[_O_REDUCTION] = _sv_text(String("sum") if red == 1 else (String("batchmean") if red == 2 else String("mean")))
+    var scalar = n.words[SEQ_LOSS_W_SCALAR]
+    var flags = Int(n.words[SEQ_LOSS_W_FLAGS])
+    if code == SEQ_LOSS_HUBER:
+        o[_O_HUBER] = _sv_float(scalar)
+    elif code == SEQ_LOSS_SMOOTH_L1:
+        o[_O_BETA] = _sv_float(scalar)
+    elif code == SEQ_LOSS_BCE_WITH_LOGITS:
+        o[_O_POS_WEIGHT] = _sv_float(scalar)
+    elif code == SEQ_LOSS_CTC:
+        o[_O_BLANK] = _sv_int(scalar)
+        o[_O_ZERO_INFINITY] = _sv_bool((flags & 1) != 0)
+    elif code == SEQ_LOSS_POISSON_NLL:
+        o[_X_LOG_INPUT] = _sv_bool((flags & 1) != 0)
+        o[_X_FULL] = _sv_bool((flags & 2) != 0)
+    elif code == SEQ_LOSS_HINGE_EMBEDDING or code == SEQ_LOSS_MULTI_MARGIN:
+        o[_X_MARGIN] = _sv_float(scalar)
+    o[_X_IGNORE_INDEX] = _sv_int(n.words[SEQ_LOSS_W_IGNORE])
+    o[_X_P] = _sv_int(n.words[SEQ_LOSS_W_P])
+    var count = Int(n.words[SEQ_LOSS_W_WEIGHTS])
+    if count > 0:
+        if len(n.words) < SEQ_LOSS_WORDS + count:
+            raise Error("RuntimeError: mojolearn core: " + n.name + "'s class weights are cut short")
+        var items = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(the classes' weights, once per configure)
+            items.append(n.words[SEQ_LOSS_WORDS + k])
+        o[_W_WEIGHT] = SchemaValue(items^)
+
+
+def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
+    """The optimizer object's NEW words (training/optim_member.mojo THE C FORM) into the option values; returns its
+    kind. A setting the fit's optimizer does not have is refused in words naming it."""
+    var kind = _object_of(v, "optimizer", "an optimizer of mojolearn.optim made without parameters "
+                          + "(optim.AdamW(lr=1e-3), optim.SGD(lr=0.1, momentum=0.9), ...)", _FAMILY_NN_OPTIM)
+    ref n = v.nested[0]
+    var cls = n.name.copy()
+    o[_O_LR] = _sv_float(_w(n, 1, 0.001))
+    if kind == _K_SGD or kind == _K_ADAM or kind == _K_ADAMW:
+        # the torch trio: [6] accumulation_steps [7] maximize [8] resident [9 .. 13] lr_schedule [15 ..] module
+        _no(_w(n, 6, 1.0) != 1.0, cls, "accumulation_steps is configure's (configure(accumulation_steps=...))")
+        _no(_w(n, 7, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
+        _no(_w(n, 8, -1.0) != -1.0, cls, "resident is the standalone optimizer's; Sequential's fit keeps its "
+            + "optimizer state with the model: give resident=None")
+        _no(_w(n, 9, 0.0) != 0.0, cls, "give the schedule to configure as scheduler=, not as lr_schedule=")
+        _no(_w(n, 15, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters (the model "
+            + "supplies them), not over module=")
+    if kind == _K_SGD:
+        # [2] momentum [3] dampening [4] weight_decay [5] nesterov: momentum 0 is the fit's 'sgd', else 'momentum'
+        _no(_w(n, 3, 0.0) != 0.0, cls, "dampening is not served by Sequential's fit; give dampening=0")
+        var momentum = _w(n, 2, 0.0)
+        o[_O_WD] = _sv_float(_w(n, 4, 0.0))
+        if momentum == 0.0:
+            o[_O_OPTIMIZER] = _sv_text("sgd")
+        else:
+            o[_O_OPTIMIZER] = _sv_text("momentum")
+            o[_O_MOMENTUM] = _sv_float(momentum)
+            o[_O_NESTEROV] = _sv_bool(_w(n, 5, 0.0) != 0.0)
+    elif kind == _K_ADAM or kind == _K_ADAMW:
+        # [2] beta1 [3] beta2 [4] eps [5] weight_decay [14] amsgrad (-1 None)
+        _no(_w(n, 14, -1.0) > 0.0, cls, "amsgrad=True is not served by Sequential's fit")
+        o[_O_OPTIMIZER] = _sv_text(String("adam") if kind == _K_ADAM else String("adamw"))
+        o[_O_BETA1] = _sv_float(_w(n, 2, 0.9))
+        o[_O_BETA2] = _sv_float(_w(n, 3, 0.999))
+        o[_O_EPS] = _sv_float(_w(n, 4, 1e-8))
+        o[_O_WD] = _sv_float(_w(n, 5, 0.0))
+    elif kind == _K_RMSPROP:
+        # [2] alpha [3] eps [4] weight_decay [5] momentum [6] centered [12 ..] module
+        _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
+        o[_O_OPTIMIZER] = _sv_text("rmsprop")
+        o[_O_ALPHA] = _sv_float(_w(n, 2, 0.99))
+        o[_O_EPS] = _sv_float(_w(n, 3, 1e-8))
+        o[_O_WD] = _sv_float(_w(n, 4, 0.0))
+        o[_O_MOMENTUM] = _sv_float(_w(n, 5, 0.0))
+        o[_O_CENTERED] = _sv_bool(_w(n, 6, 0.0) != 0.0)
+    elif kind == _K_ADAGRAD:
+        # [2] lr_decay [3] weight_decay [4] initial_accumulator_value [5] eps [12 ..] module
+        _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
+        o[_O_OPTIMIZER] = _sv_text("adagrad")
+        o[_O_LR_DECAY] = _sv_float(_w(n, 2, 0.0))
+        o[_O_WD] = _sv_float(_w(n, 3, 0.0))
+        o[_O_INITIAL_ACC] = _sv_float(_w(n, 4, 0.0))
+        o[_O_EPS] = _sv_float(_w(n, 5, 1e-10))
+    elif kind == _K_ADAFACTOR:
+        # [2] beta2_decay [3] eps1 [4] eps1 given [5] eps2 [6] d [7] weight_decay [8] maximize [12 ..] module: the
+        # fit's Adafactor is torch's at beta2_decay -0.8, eps2 1e-3 and d 1 (its eps is torch's eps1, None: the float32
+        # machine epsilon)
+        _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
+        _no(_w(n, 2, -0.8) != -0.8 or _w(n, 5, 1e-3) != 1e-3 or _w(n, 6, 1.0) != 1.0, cls,
+            "Sequential's fit trains Adafactor at beta2_decay=-0.8, eps=(eps1, 1e-3) and d=1.0")
+        _no(_w(n, 8, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
+        o[_O_OPTIMIZER] = _sv_text("adafactor")
+        o[_O_EPS] = _sv_float(_w(n, 3, 0.0)) if _w(n, 4, 0.0) != 0.0 else _sv_none()
+        o[_O_WD] = _sv_float(_w(n, 7, 0.0))
+    elif kind == _K_LAMB:
+        # [2] bias_correction [3] beta1 [4] beta2 [5] eps [6] weight_decay [7] grad_averaging [8] max_grad_norm
+        # [9] max_grad_norm given [10] trust_clip [11] always_adapt [12 ..] module
+        _no(_w(n, 12, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters, not over module=")
+        _no(_w(n, 2, 1.0) == 0.0 or _w(n, 7, 1.0) == 0.0, cls,
+            "Sequential's fit trains LAMB with bias_correction=True and grad_averaging=True")
+        o[_O_OPTIMIZER] = _sv_text("lamb")
+        o[_O_BETA1] = _sv_float(_w(n, 3, 0.9))
+        o[_O_BETA2] = _sv_float(_w(n, 4, 0.999))
+        o[_O_EPS] = _sv_float(_w(n, 5, 1e-6))
+        o[_O_WD] = _sv_float(_w(n, 6, 0.01))
+        o[_O_MAX_GRAD_NORM] = _sv_float(_w(n, 8, 1.0)) if _w(n, 9, 1.0) != 0.0 else _sv_none()
+        o[_O_TRUST_CLIP] = _sv_bool(_w(n, 10, 0.0) != 0.0)
+        o[_O_ALWAYS_ADAPT] = _sv_bool(_w(n, 11, 0.0) != 0.0)
+    elif kind == _K_ADAMAX or kind == _K_NADAM or kind == _K_RADAM:
+        # [2] beta1 [3] beta2 [4] eps [5] weight_decay; NAdam [6] momentum_decay [7] decoupled_weight_decay; RAdam
+        # [6] decoupled_weight_decay [7] maximize; Adamax / NAdam [12 ..] module
+        _no((kind != _K_RADAM and _w(n, 12, 0.0) != 0.0) or (kind == _K_RADAM and _w(n, 7, 0.0) != 0.0), cls,
+            "an optimizer given to configure is made without parameters and minimizes (no module=, no maximize)")
+        o[_O_OPTIMIZER] = _sv_text(String("adamax") if kind == _K_ADAMAX else (String("nadam") if kind == _K_NADAM
+                                   else String("radam")))
+        o[_O_BETA1] = _sv_float(_w(n, 2, 0.9))
+        o[_O_BETA2] = _sv_float(_w(n, 3, 0.999))
+        o[_O_EPS] = _sv_float(_w(n, 4, 1e-8))
+        o[_O_WD] = _sv_float(_w(n, 5, 0.0))
+        if kind == _K_NADAM:
+            o[_X_MOMENTUM_DECAY] = _sv_float(_w(n, 6, 4e-3))
+            o[_X_DECOUPLED] = _sv_bool(_w(n, 7, 0.0) != 0.0)
+        elif kind == _K_RADAM:
+            o[_X_DECOUPLED] = _sv_bool(_w(n, 6, 0.0) != 0.0)
+    elif kind == _K_ADADELTA:
+        # [2] rho [3] eps [4] weight_decay [5] maximize
+        _no(_w(n, 5, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
+        o[_O_OPTIMIZER] = _sv_text("adadelta")
+        o[_X_RHO] = _sv_float(_w(n, 2, 0.9))
+        o[_O_EPS] = _sv_float(_w(n, 3, 1e-6))
+        o[_O_WD] = _sv_float(_w(n, 4, 0.0))
+    elif kind == _K_LION:
+        raise Error("ValueError: Sequential.configure: Lion is not one of the optimizers Sequential's fit trains "
+            + "with (SGD, Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB, Adamax, NAdam, RAdam, Adadelta)")
+    else:
+        raise Error("TypeError: Sequential.configure: optimizer takes an optimizer of mojolearn.optim, got " + cls)
+    return kind
+
+
+def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
+    """The schedule object's NEW words (training/schedule_member.mojo NEW WORDS) into the option values; None is the
+    constant rate. A schedule that names its own rate (StepLR's and ExponentialLR's base_lr, OneCycleLR's max_lr, the
+    warmup schedules' peak_lr) sets the training's rate, as torch's OneCycleLR sets the optimizer's."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return
+    var kind = _object_of(v, "scheduler", "a learning-rate schedule of mojolearn.optim (StepLR, CosineAnnealingLR, "
+                          + "OneCycleLR, ...) or None", _FAMILY_NN_SCHEDULE)
+    ref n = v.nested[0]
+    var cls = n.name.copy()
+    if kind == _S_STEP:
+        o[_O_SCHEDULE] = _sv_text("step")
+        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
+        o[_O_STEP_SIZE] = _sv_int(_w(n, 2, 1.0))
+        o[_O_GAMMA] = _sv_float(_w(n, 3, 0.1))
+    elif kind == _S_EXPONENTIAL:
+        o[_O_SCHEDULE] = _sv_text("exponential")
+        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
+        o[_O_GAMMA] = _sv_float(_w(n, 2, 0.1))
+    elif kind == _S_ONECYCLE:
+        # [1] max_lr [2] total_steps [3] pct_start [4] anneal_strategy (0 cos, 1 linear) [5] div_factor
+        # [6] final_div_factor [7] three_phase; the rate only cycles (no momentum: the class has none)
+        o[_O_SCHEDULE] = _sv_text("one_cycle")
+        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
+        o[_O_TOTAL_STEPS] = _sv_int(_w(n, 2, 0.0))
+        o[_O_PCT_START] = _sv_float(_w(n, 3, 0.3))
+        o[_O_ANNEAL] = _sv_text(String("linear") if _w(n, 4, 0.0) == 1.0 else String("cos"))
+        o[_O_DIV_FACTOR] = _sv_float(_w(n, 5, 25.0))
+        o[_O_FINAL_DIV] = _sv_float(_w(n, 6, 1e4))
+        o[_O_THREE_PHASE] = _sv_bool(_w(n, 7, 0.0) != 0.0)
+        o[_O_CYCLE_MOMENTUM] = _sv_bool(False)
+    elif kind == _S_CONSTANT or kind == _S_WARMUP_LINEAR or kind == _S_WARMUP_COSINE:
+        # [1] peak_lr [2] warmup_steps [3] total_steps [4] total_steps given [5] min_lr
+        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
+        var warmup = _w(n, 2, 0.0)
+        if kind == _S_CONSTANT:
+            _no(warmup != 0.0, cls, "a warmup is served by WarmupLinearLR and WarmupCosineLR; ConstantLR is the "
+                + "constant rate peak_lr (warmup_steps=0)")
+            return
+        _no(_w(n, 4, 0.0) == 0.0, cls, "Sequential's fit needs total_steps (optimizer steps)")
+        o[_O_WARMUP] = _sv_int(warmup)
+        o[_O_TOTAL_STEPS] = _sv_int(_w(n, 3, 0.0))
+        if kind == _S_WARMUP_LINEAR:
+            _no(_w(n, 5, 0.0) != 0.0, cls, "Sequential's fit decays linearly to 0: give min_lr=0.0")
+            o[_O_SCHEDULE] = _sv_text("linear_warmup")
+        else:
+            o[_O_SCHEDULE] = _sv_text("warmup_cosine")
+            o[_O_ETA_MIN] = _sv_float(_w(n, 5, 0.0))
+    elif kind == _S_MULTI_STEP:
+        var count = Int(_w(n, _MS_COUNT, 0.0))
+        var items = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(1 .. 8 milestones, once per configure)
+            items.append(_w(n, _MS_FIRST + k, 0.0))
+        o[_O_SCHEDULE] = _sv_text("multi_step")
+        o[_O_MILESTONES] = SchemaValue(items^)
+        o[_O_GAMMA] = _sv_float(_w(n, _MS_GAMMA, 0.1))
+        _no(_w(n, _MS_LAST_EPOCH, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
+    elif kind == _S_COSINE:
+        o[_O_SCHEDULE] = _sv_text("cosine")
+        o[_O_T_MAX] = _sv_float(_w(n, 1, 0.0))
+        o[_O_ETA_MIN] = _sv_float(_w(n, 2, 0.0))
+        _no(_w(n, 3, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
+    elif kind == _S_WARM_RESTARTS:
+        o[_O_SCHEDULE] = _sv_text("cosine_warm_restarts")
+        o[_O_T_0] = _sv_float(_w(n, 1, 0.0))
+        o[_O_T_MULT] = _sv_int(_w(n, 2, 1.0))
+        o[_O_ETA_MIN] = _sv_float(_w(n, 3, 0.0))
+        _no(_w(n, 4, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
+    elif kind == _S_PLATEAU:
+        # [1] mode (0 'min') [2] factor [3] patience [4] threshold [5] threshold_mode (0 'rel') [6] cooldown
+        # [7] min_lr [8] eps
+        _no(_w(n, 1, 0.0) != 0.0, cls, "Sequential's fit lowers the rate when the loss stops falling: give mode='min'")
+        _no(_w(n, 5, 0.0) != 0.0, cls, "Sequential's fit compares relative improvements: give threshold_mode='rel'")
+        _no(_w(n, 8, 1e-8) != 1e-8, cls, "Sequential's fit skips rate changes below 1e-8 (PyTorch's eps default)")
+        o[_O_SCHEDULE] = _sv_text("reduce_on_plateau")
+        o[_O_FACTOR] = _sv_float(_w(n, 2, 0.1))
+        o[_O_PATIENCE] = _sv_int(_w(n, 3, 10.0))
+        o[_O_THRESHOLD] = _sv_float(_w(n, 4, 1e-4))
+        o[_O_COOLDOWN] = _sv_int(_w(n, 6, 0.0))
+        o[_O_MIN_LR] = _sv_float(_w(n, 7, 0.0))
+    elif kind == _S_LINEAR:
+        o[_O_SCHEDULE] = _sv_text("linear")
+        o[_X_START_FACTOR] = _sv_float(_w(n, 1, 1.0 / 3.0))
+        o[_X_END_FACTOR] = _sv_float(_w(n, 2, 1.0))
+        o[_X_TOTAL_ITERS] = _sv_int(_w(n, 3, 5.0))
+        _no(_w(n, 4, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
+    elif kind == _S_POLYNOMIAL:
+        o[_O_SCHEDULE] = _sv_text("polynomial")
+        o[_X_TOTAL_ITERS] = _sv_int(_w(n, 1, 5.0))
+        o[_X_POWER] = _sv_float(_w(n, 2, 1.0))
+        _no(_w(n, 3, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
+    elif kind == _S_CYCLIC:
+        # [1] base_lr [2] given [3] max_lr [4] step_size_up [5] step_size_down [6] given [7] mode (0 triangular,
+        # 1 triangular2, 2 exp_range) [8] gamma [9] scale_mode (0 cycle, 1 iterations) [10] cycle_momentum
+        # [11] base_momentum [12] max_momentum [13] last_epoch
+        o[_O_SCHEDULE] = _sv_text("cyclic")
+        o[_X_BASE_LR] = _sv_float(_w(n, 1, 0.0)) if _w(n, 2, 0.0) != 0.0 else _sv_none()
+        o[_X_MAX_LR] = _sv_float(_w(n, 3, 0.0))
+        o[_X_STEP_SIZE_UP] = _sv_int(_w(n, 4, 2000.0))
+        o[_X_STEP_SIZE_DOWN] = _sv_int(_w(n, 5, 0.0)) if _w(n, 6, 0.0) != 0.0 else _sv_none()
+        var mode = Int(_w(n, 7, 0.0))
+        o[_X_MODE] = _sv_text(String("triangular2") if mode == 1 else (String("exp_range") if mode == 2
+                              else String("triangular")))
+        o[_O_GAMMA] = _sv_float(_w(n, 8, 1.0))
+        o[_X_SCALE_MODE] = _sv_text(String("iterations") if _w(n, 9, 0.0) == 1.0 else String("cycle"))
+        o[_O_CYCLE_MOMENTUM] = _sv_bool(_w(n, 10, 1.0) != 0.0)
+        _no(_w(n, 13, -1.0) != -1.0, cls, "the fit starts at step 0: give last_epoch=-1")
+    else:
+        raise Error("TypeError: Sequential.configure: scheduler takes a learning-rate schedule of mojolearn.optim, "
+            + "got " + cls)
+
+
+def _scaler_into(mut o: List[SchemaValue], v: SchemaValue) raises:
+    """grad_scaler: None (no scaling) or a GradScaler (training/optim_member.mojo: [1] init_scale [2] growth_factor
+    [3] backoff_factor [4] growth_interval [5] enabled) into the mixed-precision option values."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return
+    var kind = _object_of(v, "grad_scaler", "a mojolearn.optim.GradScaler or None", _FAMILY_NN_OPTIM)
+    ref n = v.nested[0]
+    if kind != _K_GRAD_SCALER:
+        raise Error("TypeError: Sequential.configure: grad_scaler takes a mojolearn.optim.GradScaler or None, got "
+            + n.name)
+    if _w(n, 5, 1.0) == 0.0:
+        return  # GradScaler(enabled=False): no scaling, as torch's
+    o[_A_GRAD_SCALER] = _sv_bool(True)
+    o[_A_INIT_SCALE] = _sv_float(_w(n, 1, 65536.0))
+    o[_A_GROWTH_FACTOR] = _sv_float(_w(n, 2, 2.0))
+    o[_A_BACKOFF_FACTOR] = _sv_float(_w(n, 3, 0.5))
+    o[_A_GROWTH_INTERVAL] = _sv_int(_w(n, 4, 2000.0))
+
+
+def seq_configure_options(f: List[SchemaValue]) raises -> List[SchemaValue]:
+    """configure's 12 final values (loss, optimizer, scheduler and the training options) as the 75 option values of
+    the compile words (`seq_compile_words`). Once per configure call."""
+    if len(f) != _CONFIGURE_PARAMS:
+        raise Error("RuntimeError: mojolearn core: Sequential.configure reads " + String(_CONFIGURE_PARAMS)
+            + " parameters, got " + String(len(f)))
+    var o = _configure_defaults()
+    _loss_into(o, f[_N_LOSS])
+    var kind = _optimizer_into(o, f[_N_OPTIMIZER])
+    _schedule_into(o, f[_N_SCHEDULER])
+    if f[_N_MAX_GRAD_NORM].kind != SCHEMA_VALUE_NONE:
+        _no(kind == _K_LAMB, "LAMB", "LAMB clips with its own max_grad_norm (LAMB(max_grad_norm=...)); give "
+            + "configure's max_grad_norm=None")
+        o[_O_MAX_GRAD_NORM] = f[_N_MAX_GRAD_NORM].copy()
+    o[_X_CLIP_GRAD_VALUE] = f[_N_CLIP_VALUE].copy()
+    o[_X_ACCUMULATION_STEPS] = f[_N_ACCUMULATION].copy()
+    o[_O_TOL] = f[_N_TOL].copy()
+    o[_O_NO_CHANGE] = f[_N_NO_CHANGE].copy()
+    o[_O_PARAM_GROUPS] = f[_N_PARAM_GROUPS].copy()
+    o[_O_NO_DECAY] = f[_N_NO_DECAY].copy()
+    o[_A_AUTOCAST] = f[_N_AUTOCAST].copy()
+    _scaler_into(o, f[_N_GRAD_SCALER])
+    return o^
+
+
 def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
-    """compile's checks and words (module note) from its 68 parameters' final values in the signature's order."""
+    """compile's checks and words (module note) from its 75 option values in the old signature's order (configure's
+    objects read into them by `seq_configure_options`; LanguageModel's own list)."""
     if len(o) != _COMPILE_PARAMS and len(o) != _COMPILE_PARAMS + _AMP_PARAMS and len(o) != _W_WEIGHT + 1:
         raise Error("RuntimeError: mojolearn core: Sequential.configure reads " + String(_COMPILE_PARAMS) + ", "
             + String(_COMPILE_PARAMS + _AMP_PARAMS) + " or " + String(_W_WEIGHT + 1) + " parameters, got "
@@ -636,8 +1083,9 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     if o[_O_PARAM_GROUPS].kind != SCHEMA_VALUE_NONE or o[_O_NO_DECAY].kind != SCHEMA_VALUE_NONE:
         if (optimizer == "nadam" or optimizer == "adamax" or optimizer == "radam" or optimizer == "adadelta"
                 or sched >= NN_SCHED_LINEAR):
-            raise Error("ValueError: param_groups and no_decay are not available with " + optimizer
-                + " or the schedule " + schedule)
+            # lane w650 (S6): the public names (the objects configure takes), never the internal option words
+            raise Error("ValueError: param_groups and no_decay are not available with NAdam, Adamax, RAdam, Adadelta "
+                + "or the schedules LinearLR, PolynomialLR, CyclicLR and WarmupCosineLR")
         seq_compile_groups_encode(o, optimizer, sched, opt, w)
     return w^
 
@@ -689,8 +1137,8 @@ def _pg_put(mut o: List[SchemaValue], g: Int, key: String, v: SchemaValue, optim
     if key == "dampening":
         raise Error("ValueError: " + where + ": Sequential.configure has no 'dampening'")
     if optimizer == "sgd" and (key == "momentum" or key == "nesterov"):
-        raise Error("ValueError: " + where + ": the sgd optimizer has no momentum; configure with "
-            + "optimizer='momentum' to give groups their own momentum")
+        raise Error("ValueError: " + where + ": SGD with momentum=0 has no momentum; configure with "
+            + "optim.SGD(momentum=...) to give groups their own momentum")
     pg_admit_key(kind, key, g)
     if key == "lr":
         o[_O_LR] = v.copy()
@@ -820,11 +1268,13 @@ def seq_compile_groups_encode(o: List[SchemaValue], optimizer: String, sched: In
         w.append(words[k])
 
 
-def sequential_compile_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
-                            validate: Bool) raises:
-    """compile's admission and words (module note). Once per compile call."""
+def sequential_configure_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                              validate: Bool) raises:
+    """configure's admission and words (module note): its objects read once into the option values
+    (`seq_configure_options`), then compile's one body. Once per configure call (lane w650: was
+    `sequential_compile_hook` over the 75 flattened options)."""
     try:
-        var w = seq_compile_words(finals)
+        var w = seq_compile_words(seq_configure_options(finals))
         for k in range(len(w)):  # small-loop(the compile words)
             schema_word_put(words, k, w[k])
     except error:
