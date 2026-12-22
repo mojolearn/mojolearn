@@ -89,7 +89,7 @@ linkage	function	cluster.hierarchy.linkage	-	agglomerative merges (ties and floa
 inverse	function	linalg.inv	-	a matrix inverse
 cumulative_trapezoid	function	integrate.cumulative_trapezoid	-	float64 integration
 heat	function	pde.heat	-	a time-stepped partial differential equation
-simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core)
+simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random numbers inside the core): its first case, sigma 0.5 and random_state 3, draws from the core's stream
 # ---- families with no case, and why
 BAYES	family	BAYES	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes
 CAUSAL	family	CAUSAL	-	every causal estimator takes nested models (a list value); covered by its functions in verify
