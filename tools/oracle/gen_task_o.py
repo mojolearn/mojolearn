@@ -19,6 +19,8 @@ The lanes:
 - identity.native-schedule-series.onecycle_three_phase_hand: torch.optim.lr_scheduler.OneCycleLR(max_lr=1.0,
   total_steps=10, pct_start=0.25, anneal_strategy='linear', div_factor=4.0, final_div_factor=2.0, three_phase=True,
   cycle_momentum=False) on a dummy SGD: the rates of steps 0 .. 3 (Mojolearn's lr_at(1) .. lr_at(4)), as float32.
+And (lane w662) torch's own get_last_lr() sequences of the schedule member cases of
+src/capi/tests/member_cases_w662.json (`schedule_case_values`), compared with the cases' hand work.
 """
 import json
 import pathlib
@@ -121,11 +123,114 @@ def member_case_problems():
     return problems
 
 
+#: lane w662 (task O): the schedules in PyTorch's form, src/capi/tests/member_cases_w662.json (compared only, as w661's):
+#: torch's own get_last_lr() after construction and after each step, each case's sequence of `lrs` expectations in
+#: the case's order, and (OneCycleLR with cycle_momentum) the group's momentum after construction and each step
+SCHEDULE_CASES = ROOT / "src" / "capi" / "tests" / "member_cases_w662.json"
+
+
+def _sgd(lr, momentum=0.0):
+    import torch
+    return torch.optim.SGD([torch.nn.Parameter(torch.zeros(1))], lr=lr, momentum=momentum)
+
+
+def _lrs(sched, opt, steps, metrics=None, epochs=None):
+    """get_last_lr()[0] after construction and after each of `steps` steps (opt.step() first, as torch asks);
+    `metrics` a ReduceLROnPlateau's per-step metric, `epochs` a deprecated step(epoch) per step (None: step())."""
+    out = [] if metrics is not None else [float(sched.get_last_lr()[0])]
+    for k in range(steps):
+        opt.step()
+        if metrics is not None:
+            sched.step(metrics[k])
+        elif epochs is not None and epochs[k] is not None:
+            sched.step(epochs[k])
+        else:
+            sched.step()
+        out.append(float(sched.get_last_lr()[0]))
+    return out
+
+
+def schedule_case_values():
+    """{case: {"lrs": [rates in order], "momentum": [...]}} from torch."""
+    import warnings
+    import torch
+    s = torch.optim.lr_scheduler
+    warnings.simplefilter("ignore")  # the deprecated step(epoch) and the step-order warnings
+    out = {}
+    o = _sgd(1.0)
+    out["w662_step_lr_five_steps"] = {"lrs": _lrs(s.StepLR(o, step_size=2, gamma=0.5), o, 5)}
+    o = _sgd(0.1)
+    sc = s.OneCycleLR(o, max_lr=1.0, total_steps=10, pct_start=0.25, anneal_strategy="linear", div_factor=4.0,
+                      final_div_factor=2.0, three_phase=True, cycle_momentum=False)
+    out["w662_one_cycle_three_phase_boundaries"] = {"lrs": _lrs(sc, o, 4, epochs=[None, None, None, 9])}
+    o = _sgd(1.0)
+    pl = s.ReduceLROnPlateau(o, factor=0.5, patience=2, threshold=0.0)
+    seq = _lrs(pl, o, 4, metrics=[1.0, 1.0, 1.0, 1.0])
+    out["w662_reduce_lr_on_plateau_after_patience"] = {"lrs": [seq[2], seq[3]]}
+    o = _sgd(1.0)
+    pl = s.ReduceLROnPlateau(o, mode="max", threshold_mode="abs", threshold=0.5, patience=0, factor=0.25)
+    out["w662_reduce_lr_on_plateau_max_abs"] = {"lrs": _lrs(pl, o, 2, metrics=[1.0, 1.25])}
+    o = _sgd(1.0)
+    c = s.ConstantLR(o, factor=0.5, total_iters=10)
+    e = s.ExponentialLR(o, gamma=0.5)
+    out["w662_sequential_lr_switches_at_its_milestone"] = {"lrs": _lrs(s.SequentialLR(o, [c, e], milestones=[2]), o,
+                                                                       4)}
+    o = _sgd(1.0)
+    c = s.ConstantLR(o, factor=0.5, total_iters=2)
+    e = s.ExponentialLR(o, gamma=0.5)
+    out["w662_chained_scheduler_multiplies_its_factors"] = {"lrs": _lrs(s.ChainedScheduler([c, e]), o, 3)}
+    o = _sgd(0.1, momentum=0.9)
+    oc = s.OneCycleLR(o, max_lr=1.0, total_steps=10, pct_start=0.3, anneal_strategy="linear", div_factor=4.0,
+                      base_momentum=0.5, max_momentum=1.0)
+    lrs, mom = [float(o.param_groups[0]["lr"])], [float(o.param_groups[0]["momentum"])]
+    for _ in range(2):
+        o.step()
+        oc.step()
+        lrs.append(float(o.param_groups[0]["lr"]))
+        mom.append(float(o.param_groups[0]["momentum"]))
+    out["w662_one_cycle_cycles_sgd_momentum"] = {"0.lr": lrs, "0.momentum": mom}
+    o = _sgd(1.0)
+    st = s.StepLR(o, step_size=1, gamma=0.5)
+    first = _lrs(st, o, 2)[-1]
+    o2 = _sgd(1.0)
+    t = s.StepLR(o2, step_size=1, gamma=0.5)
+    t.load_state_dict(st.state_dict())
+    loaded = float(t.get_last_lr()[0])
+    o2.step()
+    t.step()
+    out["w662_state_dict_round_trip"] = {"_last_lr": [float(first)], "lrs": [loaded, float(t.get_last_lr()[0])]}
+    return out
+
+
+def schedule_case_problems():
+    """Every w662 member case expectation that differs from torch's value (each named output's expectations, in the
+    case's order, against torch's sequence)."""
+    doc = json.loads(SCHEDULE_CASES.read_text())
+    want = schedule_case_values()
+    problems = []
+    for case in doc["cases"]:
+        got = want.get(case["name"])
+        if got is None:
+            continue
+        seen = {}
+        for call in case["calls"]:
+            for e in call.get("expect", []):
+                key = e.get("of")
+                if key not in got:
+                    continue
+                k = seen.get(key, 0)
+                seen[key] = k + 1
+                if k >= len(got[key]) or e["values"] != [got[key][k]]:
+                    problems.append("%s %s #%d: case %s, torch %s" % (case["name"], key, k, e["values"],
+                                                                     got[key][k] if k < len(got[key]) else None))
+    return problems
+
+
 def main(argv):
     write = "--write" in argv
     doc = json.loads(LANES.read_text())
     want = torch_values()
-    member = member_case_problems()
+    member = member_case_problems() + schedule_case_problems()
     problems = []
     for lane in doc["lanes"]:
         got = want.get(lane["lane"], {})
